@@ -464,13 +464,12 @@ func TestAFoldedQueueStillShowsItsEvictedMember(t *testing.T) {
 	}
 }
 
-func TestAnEmptyMergeQueueIsDrawnAsItsHeaderAlone(t *testing.T) {
+func TestAnEmptyHeldMergeQueueIsDrawnAsItsHeaderAlone(t *testing.T) {
 	tests := []struct {
 		name    string
 		pause   *wsm.MergeQueuePause
 		wantRun string
 	}{
-		{name: "an empty running queue", wantRun: "running"},
 		{name: "an empty paused queue", pause: &wsm.MergeQueuePause{}, wantRun: "paused"},
 	}
 	for _, tt := range tests {

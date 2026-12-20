@@ -532,8 +532,12 @@ func TestAVisibilityTheStoreAlreadyHoldsIsNotWrittenAgain(t *testing.T) {
 	r, _ := newResolver(t, sidebar.WithVisibilitySink(sink.record))
 	ws := workspace(string(theWS), "one")
 	reg := registry(ws)
+	// The empty merge queue's lead is not drawn, so its derived value is
+	// not_visible; every other workspace is drawn unselected.
 	for i := range reg.Workspaces {
-		reg.Workspaces[i].Visibility = wsm.UnselectedVisible
+		if reg.Workspaces[i].ID != wsmtest.MergeQueueLeadID(reg.Repositories[0].ID) {
+			reg.Workspaces[i].Visibility = wsm.UnselectedVisible
+		}
 	}
 
 	// Act
@@ -853,7 +857,8 @@ func TestEveryVisibilityChangeIsCountedWithItsReason(t *testing.T) {
 	r, _ := newResolver(t, sidebar.WithVisibilityTelemetry(tel))
 
 	// Act: drawn first, then folded away while idle. The repository's lead
-	// and its merge queue lead are drawn with it and fold away with it.
+	// is drawn with it and folds away with it; the empty merge queue's lead
+	// is never drawn.
 	r.SetRegistry(registry(workspace(string(theWS), "one")))
 	liveRegistry(r, registry(workspace(string(theWS), "one")))
 	r.SetRegistry(foldedOne())
@@ -863,9 +868,7 @@ func TestEveryVisibilityChangeIsCountedWithItsReason(t *testing.T) {
 	want := []string{
 		"not_visible>unselected_visible:uncovered",
 		"not_visible>unselected_visible:unfolded_lead",
-		"not_visible>unselected_visible:unfolded_lead",
 		"unselected_visible>not_visible:covered",
-		"unselected_visible>not_visible:not_open",
 		"unselected_visible>not_visible:not_open",
 	}
 	got := slices.Clone(tel.changes)
@@ -1162,20 +1165,34 @@ func TestAMergeInTheQueueDrawsItsVisibility(t *testing.T) {
 	}
 }
 
-func TestAnUnfoldedRepositorysLeadsAreVisible(t *testing.T) {
-	// Arrange
-	reg := withSpaceLeads(registry(workspace(string(theWS), "one")))
-	repo := reg.Repositories[0].ID
-	r := arrange(t)
+func TestAnUnfoldedRepositorysDrawnLeadsAreVisible(t *testing.T) {
+	tests := []struct {
+		name          string
+		pause         *wsm.MergeQueuePause
+		wantQueueLead wsm.Visibility
+	}{
+		{name: "an empty running queue's lead is not drawn", wantQueueLead: wsm.NotVisible},
+		{name: "an empty paused queue's lead is drawn", pause: &wsm.MergeQueuePause{}, wantQueueLead: wsm.UnselectedVisible},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			reg := withSpaceLeads(registry(workspace(string(theWS), "one")))
+			repo := reg.Repositories[0].ID
+			r := arrange(t)
+			r.SetMergeQueue(theRepo, sidebar.MergeQueue{Repository: repo, Pause: tt.pause})
 
-	// Act
-	r.SetRegistry(reg)
+			// Act
+			r.SetRegistry(reg)
 
-	// Assert
-	for name, id := range map[string]ids.WorkspaceID{"repository lead": wsmtest.RepositoryLeadID(repo), "merge queue lead": wsmtest.MergeQueueLeadID(repo)} {
-		if got := r.Visibility(id); got != wsm.UnselectedVisible {
-			t.Fatalf("%s visibility = %v, want unselected_visible: an unfolded repository keeps its leads' pages loaded", name, got)
-		}
+			// Assert
+			if got := r.Visibility(wsmtest.RepositoryLeadID(repo)); got != wsm.UnselectedVisible {
+				t.Fatalf("repository lead visibility = %v, want unselected_visible: an unfolded repository keeps its lead's page loaded", got)
+			}
+			if got := r.Visibility(wsmtest.MergeQueueLeadID(repo)); got != tt.wantQueueLead {
+				t.Fatalf("merge queue lead visibility = %v, want %v", got, tt.wantQueueLead)
+			}
+		})
 	}
 }
 

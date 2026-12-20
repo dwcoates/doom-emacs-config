@@ -174,9 +174,9 @@ func TestASubsectionMovedBeforeAWorkspaceIsRefusedAndTheRowsStayFirst(t *testing
 	}
 	awaitRoster(t, d, roster, "the rows above the subsection", func(r *frontendv1.RosterPush) bool {
 		entries := r.GetWorkspaces().GetRepository().GetSpaces()[0].GetChildren()
-		// The repository's merge queue space, drawn members or not, stands last.
-		return len(entries) == 5 && entries[3].GetSpace().GetSubsection().GetKey().GetSubsectionId() == created.GetId() &&
-			entries[4].GetSpace().GetMergeQueue() != nil &&
+		// The repository's empty, running merge queue is not drawn, so the
+		// subsection stands last.
+		return len(entries) == 4 && entries[3].GetSpace().GetSubsection().GetKey().GetSubsectionId() == created.GetId() &&
 			sameOrder(tabBarIDs(r), []string{order[0], order[1], order[2], order[3]})
 	})
 }
