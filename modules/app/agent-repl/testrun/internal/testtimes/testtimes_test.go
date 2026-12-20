@@ -25,6 +25,11 @@ func TestTakeTarget(t *testing.T) {
 		{name: "a root without a trigger is refused", env: map[string]string{EnvRoot: "/m"}, wantErr: "names both or neither"},
 		{name: "a trigger without a root is refused", env: map[string]string{EnvTrigger: "merge_queue"}, wantErr: "names both or neither"},
 		{name: "an empty root is refused", env: map[string]string{EnvRoot: "", EnvTrigger: "merge_queue"}, wantErr: "names both or neither"},
+		{name: "a merge's identity rides the push", env: map[string]string{EnvRoot: "/m", EnvTrigger: "merge_queue", EnvMerge: "l1", EnvWorkspace: "w", EnvGate: "rules"},
+			want: Target{Root: "/m", Trigger: "merge_queue", Merge: "l1", Workspace: "w", Gate: "rules"}},
+		{name: "a merge without its gate kind is refused", env: map[string]string{EnvRoot: "/m", EnvTrigger: "merge_queue", EnvMerge: "l1", EnvWorkspace: "w"}, wantErr: "names all three or none"},
+		{name: "an empty workspace is refused", env: map[string]string{EnvRoot: "/m", EnvTrigger: "merge_queue", EnvMerge: "l1", EnvWorkspace: "", EnvGate: "main"}, wantErr: "names all three or none"},
+		{name: "an identity with no push is refused", env: map[string]string{EnvMerge: "l1", EnvWorkspace: "w", EnvGate: "main"}, wantErr: "names no push"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -33,6 +38,10 @@ func TestTakeTarget(t *testing.T) {
 			t.Setenv(EnvTrigger, "")
 			os.Unsetenv(EnvRoot)
 			os.Unsetenv(EnvTrigger)
+			for _, name := range []string{EnvMerge, EnvWorkspace, EnvGate} {
+				t.Setenv(name, "")
+				os.Unsetenv(name)
+			}
 			for k, v := range tt.env {
 				t.Setenv(k, v)
 			}
@@ -50,7 +59,10 @@ func TestTakeTarget(t *testing.T) {
 			}
 			_, root := os.LookupEnv(EnvRoot)
 			_, trigger := os.LookupEnv(EnvTrigger)
-			if root || trigger {
+			_, merge := os.LookupEnv(EnvMerge)
+			_, workspace := os.LookupEnv(EnvWorkspace)
+			_, gate := os.LookupEnv(EnvGate)
+			if root || trigger || merge || workspace || gate {
 				t.Fatalf("the environment still names the push, so a unit would inherit it")
 			}
 		})
@@ -329,6 +341,7 @@ func TestEncodeStampsEverySampleWithTheTriggerAndTheRunsEnd(t *testing.T) {
 		`agentrepl_test_run_seconds` + run + ` 95.5 1700000000123` + "\n" +
 		`agentrepl_test_run_predicted_seconds` + run + ` 80 1700000000123` + "\n" +
 		`agentrepl_test_run_idle_capacity_seconds` + run + ` 0 1700000000123` + "\n" +
+		`agentrepl_test_run_cpu_seconds` + run + ` 2.5 1700000000123` + "\n" +
 		`agentrepl_test_suite_units{suite="webapp",state="run",trigger="merge_queue",batching="max30-min8"} 15 1700000000123` + "\n" +
 		`agentrepl_test_suite_units{suite="webapp",state="reused",trigger="merge_queue",batching="max30-min8"} 2 1700000000123` + "\n" +
 		`agentrepl_test_unit_wall_seconds` + unit + ` 3 1700000000123` + "\n" +
@@ -338,6 +351,49 @@ func TestEncodeStampsEverySampleWithTheTriggerAndTheRunsEnd(t *testing.T) {
 		`agentrepl_test_unit_block_writes` + unit + ` 9 1700000000123` + "\n"
 	if got != want {
 		t.Fatalf("Encode =\n%s\nwant\n%s", got, want)
+	}
+}
+
+func TestEncodeLabelsTheRunSeriesWithTheMergeEntryAndSumsTheRunsCPU(t *testing.T) {
+	tests := []struct {
+		name       string
+		run        Run
+		wantLabels string
+	}{
+		{name: "a merge's gate labels cost series with its entry", run: Run{Seconds: 10, PredictedSeconds: 8, Outcome: Pass, Merge: "l\"1", Workspace: "ws-one", Gate: "rerun"},
+			wantLabels: `,merge="l\"1",workspace="ws-one",gate="rerun"`},
+		{name: "a run outside a gate carries no entry labels", run: Run{Seconds: 10, PredictedSeconds: 8, Outcome: Pass}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			at := time.UnixMilli(1_700_000_000_123)
+			report := Report{
+				Units:    []Unit{{Suite: "a", ID: "a#00", Outcome: Pass, CPU: 1.5}, {Suite: "b", ID: "b#00", Outcome: Pass, CPU: 2.25}},
+				Run:      &tt.run,
+				Batching: "b",
+			}
+			base := `{outcome="pass",trigger="merge_queue",batching="b"`
+
+			// Act
+			got := string(Encode(report, "merge_queue", at))
+
+			// Assert
+			for _, name := range []string{RunSeriesName, RunPredictedSeriesName} {
+				if !strings.Contains(got, name+base+tt.wantLabels+"} ") {
+					t.Errorf("%s lacks the labels %q in:\n%s", name, tt.wantLabels, got)
+				}
+			}
+			if want := RunCPUSeriesName + base + tt.wantLabels + "} 3.75 1700000000123\n"; !strings.Contains(got, want) {
+				t.Errorf("want the run's CPU sum line %q in:\n%s", want, got)
+			}
+			if want := RunIdleCapacitySeriesName + base + "} 0 "; !strings.Contains(got, want) {
+				t.Errorf("want the idle capacity series unlabeled with the entry: %q in:\n%s", want, got)
+			}
+			if strings.Contains(got, `unit_cpu_seconds{suite="a",unit="a#00",outcome="pass",trigger="merge_queue",merge`) {
+				t.Errorf("a unit series carries the merge label:\n%s", got)
+			}
+		})
 	}
 }
 

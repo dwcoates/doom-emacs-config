@@ -39,6 +39,12 @@ import (
 const (
 	EnvRoot    = "AGENT_REPL_TEST_METRICS_ROOT"
 	EnvTrigger = "AGENT_REPL_TEST_METRICS_TRIGGER"
+	// EnvMerge, EnvWorkspace and EnvGate name the merge a gate's run belongs
+	// to: its lease ID, its workspace's name, and which of the merge's runs
+	// this is. The merge queue's gate names all three or none.
+	EnvMerge     = "AGENT_REPL_TEST_METRICS_MERGE"
+	EnvWorkspace = "AGENT_REPL_TEST_METRICS_WORKSPACE"
+	EnvGate      = "AGENT_REPL_TEST_METRICS_GATE"
 )
 
 // SeriesName is the gauge every test's time lands in, one sample per run.
@@ -161,6 +167,10 @@ type Decision struct {
 // their target (Run.IdleCapacitySeconds), labeled as RunSeriesName.
 const RunIdleCapacitySeriesName = "agentrepl_test_run_idle_capacity_seconds"
 
+// RunCPUSeriesName is the gauge a run's CPU lands in: the sum of its units'
+// CPU, labeled as RunSeriesName.
+const RunCPUSeriesName = "agentrepl_test_run_cpu_seconds"
+
 // RunSeriesName is the gauge a whole run's wall time lands in, from its
 // first unit's start to its last unit's end, one sample per run;
 // RunPredictedSeriesName the plan's predicted makespan beside it.
@@ -280,6 +290,10 @@ type Run struct {
 	// IdleCapacitySeconds is how long any of the run's units waited while
 	// the tests' measured cores were under their target.
 	IdleCapacitySeconds float64
+	// Merge, Workspace and Gate identify the merge entry whose gate ran the
+	// run (Target's): the run-level series carry them as labels. All empty
+	// for a run no merge's gate started.
+	Merge, Workspace, Gate string
 }
 
 // SuiteUnits is how many of a suite's units a run ran and reused.
@@ -308,6 +322,11 @@ type Report struct {
 type Target struct {
 	Root    string
 	Trigger string
+	// Merge, Workspace and Gate identify the merge entry whose gate started
+	// the run: its lease ID, its workspace's name, and the gate run's kind
+	// (the daemon's merge.GateRules, GateMain or GateRerun). All empty for a
+	// run no merge's gate started.
+	Merge, Workspace, Gate string
 }
 
 // TakeTarget reads the push's target from the environment and removes both
@@ -316,9 +335,20 @@ type Target struct {
 func TakeTarget() (Target, error) {
 	root, hasRoot := os.LookupEnv(EnvRoot)
 	trigger, hasTrigger := os.LookupEnv(EnvTrigger)
-	for _, name := range []string{EnvRoot, EnvTrigger} {
+	merge, hasMerge := os.LookupEnv(EnvMerge)
+	workspace, hasWorkspace := os.LookupEnv(EnvWorkspace)
+	gate, hasGate := os.LookupEnv(EnvGate)
+	for _, name := range []string{EnvRoot, EnvTrigger, EnvMerge, EnvWorkspace, EnvGate} {
 		if err := os.Unsetenv(name); err != nil {
 			return Target{}, fmt.Errorf("testtimes: unset %s: %w", name, err)
+		}
+	}
+	if hasMerge || hasWorkspace || hasGate {
+		if merge == "" || workspace == "" || gate == "" {
+			return Target{}, fmt.Errorf("testtimes: %s=%q, %s=%q and %s=%q: a merge's identity names all three or none", EnvMerge, merge, EnvWorkspace, workspace, EnvGate, gate)
+		}
+		if !hasRoot {
+			return Target{}, fmt.Errorf("testtimes: %s names a merge but %s names no push", EnvMerge, EnvRoot)
 		}
 	}
 	switch {
@@ -327,7 +357,7 @@ func TakeTarget() (Target, error) {
 	case root == "" || trigger == "":
 		return Target{}, fmt.Errorf("testtimes: %s=%q and %s=%q: a push names both or neither", EnvRoot, root, EnvTrigger, trigger)
 	}
-	return Target{Root: root, Trigger: trigger}, nil
+	return Target{Root: root, Trigger: trigger, Merge: merge, Workspace: workspace, Gate: gate}, nil
 }
 
 // Enabled reports whether the run pushes.
@@ -567,12 +597,21 @@ func Encode(report Report, trigger string, at time.Time) []byte {
 			SuiteSeriesName, labelValue(s.Name), s.Outcome, labelValue(trigger), labelValue(s.Batching), num(s.Seconds), ms)
 	}
 	if r := report.Run; r != nil {
+		var runCPU float64
+		for _, u := range report.Units {
+			runCPU += u.CPU
+		}
 		for _, v := range []struct {
 			name  string
 			value float64
-		}{{RunSeriesName, r.Seconds}, {RunPredictedSeriesName, r.PredictedSeconds}, {RunIdleCapacitySeriesName, r.IdleCapacitySeconds}} {
-			fmt.Fprintf(&b, "%s{outcome=\"%s\",trigger=\"%s\",batching=\"%s\"} %s %d\n",
-				v.name, r.Outcome, labelValue(trigger), batching, num(v.value), ms)
+		}{{RunSeriesName, r.Seconds}, {RunPredictedSeriesName, r.PredictedSeconds}, {RunIdleCapacitySeriesName, r.IdleCapacitySeconds}, {RunCPUSeriesName, runCPU}} {
+			labels := fmt.Sprintf("outcome=\"%s\",trigger=\"%s\",batching=\"%s\"", r.Outcome, labelValue(trigger), batching)
+			// ONLY THE SERIES THAT ARE ABOUT THE RUN'S COST CARRY THE MERGE:
+			// the idle capacity series stays as it was.
+			if r.Merge != "" && v.name != RunIdleCapacitySeriesName {
+				labels += fmt.Sprintf(",merge=\"%s\",workspace=\"%s\",gate=\"%s\"", labelValue(r.Merge), labelValue(r.Workspace), labelValue(r.Gate))
+			}
+			fmt.Fprintf(&b, "%s{%s} %s %d\n", v.name, labels, num(v.value), ms)
 		}
 	}
 	for _, su := range report.SuiteUnits {

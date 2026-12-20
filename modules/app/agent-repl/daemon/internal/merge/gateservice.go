@@ -118,7 +118,7 @@ func (g *gateRun) serviceRun(ctx context.Context, dir string, argv []string) (st
 		}
 		return "", err
 	}
-	r.o.log(ctx, r.ws).Info("daemon.merge.tests", "started the gate's run on the test service", withField(fields, "run", run))
+	r.o.log(ctx, r.ws).Info("daemon.merge.tests", "started the gate's run on the test service", withField(withField(withField(withField(fields, "run", run), "merge", string(r.lease.ID)), "workspace_name", name), "gate", g.kind))
 	return run, nil
 }
 

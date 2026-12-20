@@ -1255,3 +1255,102 @@ func TestRulesFirstSplitsAFullSelectionIntoPhasesAFullRunRuns(t *testing.T) {
 		t.Fatalf("the rest phase = %v, want every full-run suite that is no rule %v", phases[1].Suites, rest)
 	}
 }
+
+// metricsArgs answers the AGENT_REPL_TEST_METRICS_* settings of each runner
+// invocation, in order, as KEY=value strings.
+func (h *harness) metricsArgs() [][]string {
+	h.runner.mu.Lock()
+	defer h.runner.mu.Unlock()
+	var out [][]string
+	for _, argv := range h.runner.argv {
+		var args []string
+		for _, a := range argv {
+			if strings.HasPrefix(a, "AGENT_REPL_TEST_METRICS_") {
+				args = append(args, a)
+			}
+		}
+		out = append(out, args)
+	}
+	return out
+}
+
+func TestAGatesRunsNameTheMergeEntryAndTheirKind(t *testing.T) {
+	tests := []struct {
+		name      string
+		attempt   int
+		wantGates []string
+		wantRoot  bool
+		noMetrics bool
+	}{
+		{name: "the rule suites run first and the main run follows", wantGates: []string{"rules", "main"}},
+		{name: "every run after a fixing attempt is a rerun", attempt: 1, wantGates: []string{"rerun", "rerun"}},
+		{name: "a daemon recording no metrics names no entry", noMetrics: true, wantGates: []string{"", ""}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange.
+			h := newHarness(t)
+			if !tt.noMetrics {
+				h.metricsRoot = "/m"
+			}
+			h.o.deps.TestMetricsRoot = h.metricsRoot
+			r := phasedGateRun(t, h, shimChange)
+			h.gatePasses("repo-scans,shellcheck")
+			h.gatePasses("shim")
+			r.mu.Lock()
+			r.prog.FixAttempt = tt.attempt
+			r.mu.Unlock()
+			round := r.openTab(context.Background(), TabTests)
+
+			// Act.
+			verdict, err := r.gatePhases(context.Background(), round, "tip", "head", noCheckpoint)
+
+			// Assert.
+			if err != nil || !verdict.result.Passed {
+				t.Fatalf("gate = %+v, %v; want a pass", verdict, err)
+			}
+			got := h.metricsArgs()
+			if len(got) != len(tt.wantGates) {
+				t.Fatalf("runs = %v, want %d", got, len(tt.wantGates))
+			}
+			for i, args := range got {
+				if tt.wantGates[i] == "" {
+					if len(args) != 0 {
+						t.Fatalf("run %d settings = %v, want none", i, args)
+					}
+					continue
+				}
+				want := []string{
+					"AGENT_REPL_TEST_METRICS_ROOT=/m", "AGENT_REPL_TEST_METRICS_TRIGGER=merge_queue",
+					"AGENT_REPL_TEST_METRICS_MERGE=" + string(r.lease.ID),
+					"AGENT_REPL_TEST_METRICS_WORKSPACE=" + h.gateWorkspaces[0],
+					"AGENT_REPL_TEST_METRICS_GATE=" + tt.wantGates[i],
+				}
+				if !slices.Equal(args, want) {
+					t.Fatalf("run %d settings = %v, want %v", i, args, want)
+				}
+			}
+		})
+	}
+}
+
+func TestTheStartedGateRunsRecordNamesTheMergeEntry(t *testing.T) {
+	// Arrange.
+	h := newHarness(t)
+	r := phasedGateRun(t, h, shimChange)
+	h.gatePasses("repo-scans,shellcheck")
+	h.gatePasses("shim")
+	round := r.openTab(context.Background(), TabTests)
+
+	// Act.
+	_, err := r.gatePhases(context.Background(), round, "tip", "head", noCheckpoint)
+
+	// Assert.
+	if err != nil {
+		t.Fatalf("gate: %v", err)
+	}
+	rec, ok := serviceRecord(h, "info", "started the gate's run on the test service")
+	if !ok || rec.Context["merge"] != string(r.lease.ID) || rec.Context["workspace_name"] != h.gateWorkspaces[0] || rec.Context["gate"] != GateRules {
+		t.Fatalf("record = %+v (%v), want the first run's merge, workspace name and gate", rec, ok)
+	}
+}

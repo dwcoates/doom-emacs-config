@@ -51,6 +51,11 @@
 #                                    (default 1d), by how each ended: runs,
 #                                    mean keep-alives per run, and their
 #                                    price-weighted spend.
+#   --merge-cost [window]            The merge queue's test cost per merge
+#                                    entry over the last [window] (default
+#                                    7d), most CPU first: merge (lease ID),
+#                                    workspace, gate runs, their wall seconds
+#                                    summed, and their CPU seconds summed.
 #   --why                            Three tables, now: why each visible
 #                                    workspace is visible (visibility,
 #                                    reason, count), why each page is loaded
@@ -64,7 +69,7 @@
 #      --catalog: no runtime advertises a metrics surface
 #      --query / --range / --latency-by-version / --process-trend /
 #      --restarts / --restart-by-version / --spend / --spend-over /
-#      --keepalive-runs / --why: no series
+#      --keepalive-runs / --merge-cost / --why: no series
 #      --first-version-over: no version went over (the versions seen are
 #      printed)
 #   2  script/usage error, or the metrics store refused the query
@@ -395,6 +400,23 @@ case "${1:-}" in
 %s
 ' "$lines"
     ;;
+  --merge-cost)
+    window_of "${2:-}" 7
+    sel='{merge!=""}'
+    runs="$(promql_data query "sum by (merge, workspace) (count_over_time(agentrepl_test_run_seconds${sel}[$WINDOW]))")" || exit 2
+    wall="$(promql_data query "sum by (merge, workspace) (sum_over_time(agentrepl_test_run_seconds${sel}[$WINDOW]))")" || exit 2
+    cpu="$(promql_data query "sum by (merge, workspace) (sum_over_time(agentrepl_test_run_cpu_seconds${sel}[$WINDOW]))")" || exit 2
+    lines="$(jq -rn --argjson r "$runs" --argjson w "$wall" --argjson c "$cpu" '
+      def keyed($a): [$a[] | {key: "\(.metric.merge)\t\(.metric.workspace)", value: (.value[1] | tonumber)}] | from_entries;
+      keyed($w) as $wall | keyed($c) as $cpu
+      | [$r[] | "\(.metric.merge)\t\(.metric.workspace)" as $k
+         | {m: .metric.merge, ws: .metric.workspace, n: (.value[1] | tonumber | round), w: ($wall[$k] // 0), c: ($cpu[$k] // 0)}]
+      | sort_by(-.c)[] | [.m, .ws, .n, (.w * 10 | round / 10), (.c * 10 | round / 10)] | @tsv')" || die "could not read the merge cost series"
+    [ -n "$lines" ] || exit 1
+    printf 'merge	workspace	runs	wall_seconds	cpu_seconds
+%s
+' "$lines"
+    ;;
   --why)
     visible="$(promql_data query 'sum by (visibility, reason) (agentrepl_workspaces_visible{visibility!="not_visible"})')" || exit 2
     pages="$(promql_data query 'sum by (reason, session) (agentrepl_pages_loaded)')" || exit 2
@@ -416,7 +438,7 @@ case "${1:-}" in
         ($rows | sort_by(-.n)[] | "\(.r)\t\(.n)\t\(.ws)")' || die "could not read the session series"
     ;;
   *)
-    printf 'usage: run.sh --status | --catalog | --query <promql> | --range <promql> <hours> <step> | --latency-by-version <latency> [days] | --first-version-over <latency> [seconds] [days] | --process-trend <process> [days] | --restarts [window] | --restart-by-version <restart> <phase> [days] | --spend [window] [by] [selector] | --spend-over <hours> <step> | --keepalive-runs [window] | --why\n' >&2
+    printf 'usage: run.sh --status | --catalog | --query <promql> | --range <promql> <hours> <step> | --latency-by-version <latency> [days] | --first-version-over <latency> [seconds] [days] | --process-trend <process> [days] | --restarts [window] | --restart-by-version <restart> <phase> [days] | --spend [window] [by] [selector] | --spend-over <hours> <step> | --keepalive-runs [window] | --merge-cost [window] | --why\n' >&2
     exit 1
     ;;
 esac

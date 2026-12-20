@@ -51,6 +51,9 @@ case "$query" in
   *agentrepl_vendor_tokens_total*) key="${key}_tokens" ;;
   *"sum by (workspace, context)"*agentrepl_vendor_calls_total*) key="${key}_peaks" ;;
   *agentrepl_vendor_calls_total*) key="${key}_calls" ;;
+  *count_over_time*agentrepl_test_run_seconds*) key="${key}_mergeruns" ;;
+  *sum_over_time*agentrepl_test_run_seconds*) key="${key}_mergewall" ;;
+  *sum_over_time*agentrepl_test_run_cpu_seconds*) key="${key}_mergecpu" ;;
   *agentrepl_keepalive_run_beats_count*) key="${key}_runs" ;;
   *agentrepl_keepalive_run_beats_sum*) key="${key}_beats" ;;
   *agentrepl_keepalive_run_tokens_total*) key="${key}_runtokens" ;;
@@ -347,6 +350,33 @@ test_process_trend_sums_the_group_before_averaging_the_day() {
      && grep -qF 'avg_over_time((sum(increase_pure(agentrepl_process_cpu_seconds_total{process="daemon"}[5m])) / 300)[1d:5m])' "$CASE/requests"; then
     pass "process-trend sums the group at each instant before averaging the day"
   else fail "trend queries" "$(cat "$CASE/requests")"; fi
+}
+
+test_merge_cost_sums_each_entrys_runs_wall_and_cpu_most_cpu_first() {
+  new_case
+  answer api_v1_query_mergeruns '{"status":"success","data":{"result":[{"metric":{"merge":"L1","workspace":"ws-a"},"value":[1,"3"]},{"metric":{"merge":"L2","workspace":"ws-b"},"value":[1,"1"]}]}}'
+  answer api_v1_query_mergewall '{"status":"success","data":{"result":[{"metric":{"merge":"L1","workspace":"ws-a"},"value":[1,"600.04"]},{"metric":{"merge":"L2","workspace":"ws-b"},"value":[1,"90"]}]}}'
+  answer api_v1_query_mergecpu '{"status":"success","data":{"result":[{"metric":{"merge":"L1","workspace":"ws-a"},"value":[1,"1200.5"]},{"metric":{"merge":"L2","workspace":"ws-b"},"value":[1,"2000"]}]}}'
+  run --merge-cost 7d
+  if [ "$RC" -eq 0 ] && grep -q $'^L1\tws-a\t3\t600\t1200.5$' <<<"$OUT" && grep -q $'^L2\tws-b\t1\t90\t2000$' <<<"$OUT" \
+     && [ "$(grep -n '^L2' <<<"$OUT" | cut -d: -f1)" -lt "$(grep -n '^L1' <<<"$OUT" | cut -d: -f1)" ]; then
+    pass "merge-cost prints each entry's runs, wall and CPU, most CPU first"
+  else fail "merge cost" "rc=$RC" "$OUT"; fi
+}
+
+test_merge_cost_reads_only_runs_a_merge_labeled() {
+  new_case
+  for k in mergeruns mergewall mergecpu; do answer "api_v1_query_$k" '{"status":"success","data":{"result":[]}}'; done
+  run --merge-cost 1d
+  if [ "$RC" -eq 1 ] && grep -qF 'agentrepl_test_run_seconds{merge!=""}[1d]' "$CASE/requests"; then
+    pass "merge-cost selects only merge-labeled runs and exits 1 with none"
+  else fail "merge cost none" "rc=$RC" "$OUT"; fi
+}
+
+test_merge_cost_refuses_a_bad_window() {
+  new_case
+  run --merge-cost soon
+  if [ "$RC" -eq 2 ] && has "the window must be"; then pass "merge-cost refuses a window that is not a duration"; else fail "merge cost window" "rc=$RC" "$OUT"; fi
 }
 
 test_an_unknown_verb_prints_usage() {

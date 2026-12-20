@@ -4182,6 +4182,9 @@ type harness struct {
 	// ruleSuites is what Deps.RuleSuites answers: none, so every gate runs
 	// its selection in one round, unless a test names some.
 	ruleSuites []string
+	// metricsRoot is what Deps.TestMetricsRoot answers: none, so no gate
+	// names a push, unless a test names one.
+	metricsRoot string
 	// handover is the fake handover check Deps.HandoverCheck runs.
 	handover fakeHandoverCheck
 	// meter keeps every metric the orchestrator recorded.
@@ -4759,11 +4762,12 @@ func (h *harness) deps() Deps {
 			defer h.mu.Unlock()
 			return h.ruleSuites
 		},
-		HandoverCheck: h.handover.check,
-		TestRunner:    h.runner,
-		Tests:         h.tests,
-		GateEnv:       []string{"PATH=/toolchains/bin"},
-		Painter:       fakePainter{},
+		HandoverCheck:   h.handover.check,
+		TestRunner:      h.runner,
+		Tests:           h.tests,
+		GateEnv:         []string{"PATH=/toolchains/bin"},
+		TestMetricsRoot: h.metricsRoot,
+		Painter:         fakePainter{},
 		PublishRegistry: func(context.Context) error {
 			h.mu.Lock()
 			defer h.mu.Unlock()

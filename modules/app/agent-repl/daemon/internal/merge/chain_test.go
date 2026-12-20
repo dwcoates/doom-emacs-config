@@ -704,16 +704,22 @@ func TestEveryGateNamesTheNicenessItsTreeRunsAt(t *testing.T) {
 	tests := []struct {
 		name        string
 		metricsRoot string
+		id          *gateIdentity
 		want        []string
 	}{
 		{name: "a daemon recording no metrics", want: []string{"env", "AGENT_REPL_TEST_NICENESS=10", "AGENT_REPL_TEST_EVENTS_FILE=/l/e", "bash", "s"}},
 		{name: "a daemon recording metrics", metricsRoot: "/m", want: []string{
 			"env", "AGENT_REPL_TEST_NICENESS=10", "AGENT_REPL_TEST_EVENTS_FILE=/l/e", "AGENT_REPL_TEST_METRICS_ROOT=/m", "AGENT_REPL_TEST_METRICS_TRIGGER=merge_queue", "bash", "s"}},
+		{name: "a merge's gate names its entry and its kind of run", metricsRoot: "/m", id: &gateIdentity{Merge: "lease-1", Workspace: "ws-one", Kind: GateRerun}, want: []string{
+			"env", "AGENT_REPL_TEST_NICENESS=10", "AGENT_REPL_TEST_EVENTS_FILE=/l/e", "AGENT_REPL_TEST_METRICS_ROOT=/m", "AGENT_REPL_TEST_METRICS_TRIGGER=merge_queue",
+			"AGENT_REPL_TEST_METRICS_MERGE=lease-1", "AGENT_REPL_TEST_METRICS_WORKSPACE=ws-one", "AGENT_REPL_TEST_METRICS_GATE=rerun", "bash", "s"}},
+		{name: "a daemon recording no metrics names no entry even for a merge's gate", id: &gateIdentity{Merge: "lease-1", Workspace: "ws-one", Kind: GateMain}, want: []string{
+			"env", "AGENT_REPL_TEST_NICENESS=10", "AGENT_REPL_TEST_EVENTS_FILE=/l/e", "bash", "s"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			// Act.
-			got := gateArgv([]string{"bash", "s"}, tt.metricsRoot, "/l/e")
+			got := gateArgv([]string{"bash", "s"}, tt.metricsRoot, "/l/e", tt.id)
 
 			// Assert.
 			if !slices.Equal(got, tt.want) {
@@ -1011,4 +1017,29 @@ func TestTheLeaseChangeOfAMergeBehindTheHeadOffersItsQueueTheChainAgain(t *testi
 	}
 	joined[len(joined)-1].cancel(errors.New("the test is over"))
 	receiveWithin(t, (<-chan struct{})(joined[len(joined)-1].finished), "the chain member's run ending")
+}
+
+func TestGateKindTellsTheRulesRunFromTheMainRunAndARepairsRerun(t *testing.T) {
+	tests := []struct {
+		name                   string
+		phase, phases, attempt int
+		want                   string
+	}{
+		{name: "the first of two phases is the rules run", phase: 0, phases: 2, want: GateRules},
+		{name: "the second of two phases is the main run", phase: 1, phases: 2, want: GateMain},
+		{name: "a single phase is the main run", phase: 0, phases: 1, want: GateMain},
+		{name: "a run after a fixing attempt is a rerun", phase: 1, phases: 2, attempt: 1, want: GateRerun},
+		{name: "a rules run after a fixing attempt is a rerun", phase: 0, phases: 2, attempt: 2, want: GateRerun},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Act.
+			got := gateKind(tt.phase, tt.phases, tt.attempt)
+
+			// Assert.
+			if got != tt.want {
+				t.Fatalf("gateKind(%d, %d, %d) = %q, want %q", tt.phase, tt.phases, tt.attempt, got, tt.want)
+			}
+		})
+	}
 }
