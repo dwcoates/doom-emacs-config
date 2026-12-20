@@ -297,6 +297,43 @@ func TestRecordPromptSentKeepsTheFirstKnownInstant(t *testing.T) {
 	}
 }
 
+func TestRecordRestoredDrawnKeepsTheRecordedInstant(t *testing.T) {
+	stamped := func(at int64) *frontendv1.FeedRow {
+		return &frontendv1.FeedRow{Hover: &frontendv1.FeedHoverStamp{AtMs: at}}
+	}
+	tests := []struct {
+		name string
+		do   func(f *feedState)
+		want int64
+	}{
+		{name: "a recorded instant is restored", do: func(f *feedState) { recordRestoredDrawn(f, "p", stamped(3_000)) }, want: 3_000},
+		{name: "a stamp with no instant records nothing", do: func(f *feedState) { recordRestoredDrawn(f, "p", stamped(0)) }, want: 0},
+		{name: "a row with no stamp records nothing", do: func(f *feedState) { recordRestoredDrawn(f, "p", &frontendv1.FeedRow{}) }, want: 0},
+		{name: "the restored instant outlives this daemon's draw", do: func(f *feedState) {
+			recordRestoredDrawn(f, "p", stamped(3_000))
+			recordPromptDrawn(f, "p", 9_000)
+		}, want: 3_000},
+		{name: "an entry's place replaces the restored instant", do: func(f *feedState) {
+			recordRestoredDrawn(f, "p", stamped(3_000))
+			recordPromptSent(f, "p", 2_000)
+		}, want: 2_000},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange.
+			f := &feedState{sentAtMs: map[string]int64{}, sentDrawn: map[string]bool{}}
+
+			// Act.
+			tc.do(f)
+
+			// Assert.
+			if got := f.sentAtMs["p"]; got != tc.want {
+				t.Fatalf("sent = %d, want %d", got, tc.want)
+			}
+		})
+	}
+}
+
 func TestRecordPromptDrawnStandsInUntilTheEntryPlaceArrives(t *testing.T) {
 	tests := []struct {
 		name string

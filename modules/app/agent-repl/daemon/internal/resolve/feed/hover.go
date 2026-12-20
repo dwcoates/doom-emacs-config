@@ -263,6 +263,20 @@ func recordPromptSent(f *feedState, id string, at int64) {
 	delete(f.sentDrawn, id)
 }
 
+// recordRestoredDrawn gives the durable row ID of feed F, drawn again by a new
+// daemon, the instant ROW's recorded hover stamp states, so the redraw shows
+// when the row was first drawn rather than when this daemon drew it again. A
+// stamp stating no instant records nothing. A stamp whose instant is the row's
+// own restates it on every draw anyway, so the recorded instant matters only
+// where the stamp reads the drawn one, and there it is exactly that instant.
+// Like recordPromptDrawn's, it is a stand-in a conversation entry's place
+// replaces.
+func recordRestoredDrawn(f *feedState, id string, row *frontendv1.FeedRow) {
+	if at := row.GetHover().GetAtMs(); at != 0 {
+		recordPromptDrawn(f, id, at)
+	}
+}
+
 // recordPromptDrawn gives the prompt row ID of feed F, drawn outside any
 // conversation entry (the prompt queue's mirror of an accepted prompt), the
 // instant NOW it was first drawn, so a hover over it shows a time at once. It
