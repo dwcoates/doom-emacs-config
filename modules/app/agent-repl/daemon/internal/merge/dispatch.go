@@ -56,7 +56,7 @@ func (o *orchestrator) dispatch(ctx context.Context, q checkedQueue, m wsm.Deplo
 		o.deps.Log.Global().Warn(opDeployCheck, "refused a dispatch on a check a newer deploy replaced or a decision ended meanwhile", fields)
 		return refuse(ArmNoDeployCheckOwed, ws, "the check this dispatch was for ended meanwhile")
 	}
-	o.observeDispatch(m, at)
+	o.observeDispatch(ctx, q.key, m, at)
 	o.endDeployingMerge(ctx, q.key, DeployCheckDispatched)
 	// THE MEDIATOR IS IN SIGHT WHILE IT FIXES (owner ruling, 2026-11-17).
 	if err := o.deps.DeployChecks.Resume(ctx, ws); err != nil {
@@ -72,12 +72,13 @@ func (o *orchestrator) dispatch(ctx context.Context, q checkedQueue, m wsm.Deplo
 // observeDispatch records check M's assessment ended dispatched at AT, and
 // the chain's earlier remediation, if any, ended redispatched: its fix's
 // deploy was still broken.
-func (o *orchestrator) observeDispatch(m wsm.DeployCheck, at time.Time) {
+func (o *orchestrator) observeDispatch(ctx context.Context, repo wsm.RepoKey, m wsm.DeployCheck, at time.Time) {
+	repository := o.repositoryName(ctx, repo)
 	if m.PromptedAt != nil {
-		o.deps.Meter.ObserveDeployCheckSpan(DeployCheckSpanAssessment, DeployCheckDispatched, at.Sub(*m.PromptedAt))
+		o.deps.Meter.ObserveDeployCheckSpan(repository, DeployCheckSpanAssessment, DeployCheckDispatched, at.Sub(*m.PromptedAt))
 	}
 	if m.LastDispatchedAt != nil {
-		o.deps.Meter.ObserveRemediation(RemediationRedispatched, at.Sub(*m.LastDispatchedAt))
+		o.deps.Meter.ObserveRemediation(repository, RemediationRedispatched, at.Sub(*m.LastDispatchedAt))
 	}
 }
 

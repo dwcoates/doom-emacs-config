@@ -86,13 +86,13 @@ func (r *run) timeEnd(out outcome, endedMS int64) {
 	}
 	r.mu.Unlock()
 	for _, kind := range RoundCountKinds {
-		t.ObserveMergeRounds(kind, result, rounds[kind])
+		t.ObserveMergeRounds(r.repoName, kind, result, rounds[kind])
 	}
 	if r.startedMS > 0 {
-		t.ObserveMergeSpan(SpanQueued, result, time.Duration(r.startedMS-r.queuedMS)*time.Millisecond)
-		t.ObserveMergeSpan(SpanRunning, result, time.Duration(endedMS-r.startedMS)*time.Millisecond)
+		t.ObserveMergeSpan(r.repoName, SpanQueued, result, time.Duration(r.startedMS-r.queuedMS)*time.Millisecond)
+		t.ObserveMergeSpan(r.repoName, SpanRunning, result, time.Duration(endedMS-r.startedMS)*time.Millisecond)
 	}
-	t.ObserveMergeSpan(SpanTotal, result, time.Duration(endedMS-r.queuedMS)*time.Millisecond)
+	t.ObserveMergeSpan(r.repoName, SpanTotal, result, time.Duration(endedMS-r.queuedMS)*time.Millisecond)
 }
 
 // concludedTerminal publishes a concluded run's terminal: failed with its area,

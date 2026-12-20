@@ -910,6 +910,15 @@ func TestAChainOfRemediationsIsRecordedWhenTheQueueAdvances(t *testing.T) {
 	if !slices.Equal(got, want) {
 		t.Fatalf("recorded %v, want %v", got, want)
 	}
+	var named []string
+	for _, m := range h.meter.recordedFor(string(theRepository)) {
+		if strings.HasPrefix(m, "chain:") || strings.HasPrefix(m, "in_a_row:") || strings.HasPrefix(m, "remediation:") {
+			named = append(named, m)
+		}
+	}
+	if !slices.Equal(named, want) {
+		t.Fatalf("recorded for %s = %v, want every one named for the check's repository, %v", theRepository, named, want)
+	}
 	// The chain is held from the FIRST deploy: its duration reaches back to
 	// deployStarted, not to its fix's deploy a minute later.
 	h.mu.Lock()

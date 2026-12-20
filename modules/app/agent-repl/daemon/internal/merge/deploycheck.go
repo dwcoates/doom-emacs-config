@@ -186,23 +186,24 @@ const (
 // assessment span when its intake was told and decided nothing else of it,
 // and its total. An end that lets the queue advance (all but a replacement)
 // ends M's chain too, and the remediation the chain dispatched last.
-func (o *orchestrator) observeDeployCheckEnd(m wsm.DeployCheck, outcome string, at time.Time) {
+func (o *orchestrator) observeDeployCheckEnd(ctx context.Context, repo wsm.RepoKey, m wsm.DeployCheck, outcome string, at time.Time) {
+	repository := o.repositoryName(ctx, repo)
 	// A DISPATCHED CHECK'S ASSESSMENT ENDED AT ITS DISPATCH, recorded then.
 	if m.PromptedAt != nil && !m.Dispatched {
-		o.deps.Meter.ObserveDeployCheckSpan(DeployCheckSpanAssessment, outcome, at.Sub(*m.PromptedAt))
+		o.deps.Meter.ObserveDeployCheckSpan(repository, DeployCheckSpanAssessment, outcome, at.Sub(*m.PromptedAt))
 	}
-	o.deps.Meter.ObserveDeployCheckSpan(DeployCheckSpanTotal, outcome, at.Sub(m.OwedAt))
+	o.deps.Meter.ObserveDeployCheckSpan(repository, DeployCheckSpanTotal, outcome, at.Sub(m.OwedAt))
 	if outcome == DeployCheckDispatched || outcome == DeployCheckSuperseded {
 		return
 	}
-	o.deps.Meter.ObserveDeployCheckChain(outcome, m.ChainRedeploys, at.Sub(m.ChainStartedAt))
-	o.deps.Meter.SetRemediationsInARow(0)
+	o.deps.Meter.ObserveDeployCheckChain(repository, outcome, m.ChainRedeploys, at.Sub(m.ChainStartedAt))
+	o.deps.Meter.SetRemediationsInARow(repository, 0)
 	if m.LastDispatchedAt != nil {
 		ended := RemediationEscalated
 		if outcome == DeployCheckApproved {
 			ended = RemediationLanded
 		}
-		o.deps.Meter.ObserveRemediation(ended, at.Sub(*m.LastDispatchedAt))
+		o.deps.Meter.ObserveRemediation(repository, ended, at.Sub(*m.LastDispatchedAt))
 	}
 }
 
@@ -325,7 +326,7 @@ func (o *orchestrator) OweDeployChecks(ctx context.Context, at time.Time) error 
 		}
 		if replaced != nil {
 			outcome := replacedOutcome(*replaced)
-			o.observeDeployCheckEnd(replaced.DeployCheck, outcome, at)
+			o.observeDeployCheckEnd(ctx, q.key, replaced.DeployCheck, outcome, at)
 			o.deps.Log.Global().Info(opDeployCheck, "a newer deploy replaced the check owed; its chain carries on", dlog.Context{
 				"repo": string(q.key), "outcome": outcome,
 				"dispatch_carried": replaced.DispatchCarried, "replaced_deploy_started": replaced.OwedAt.UTC().Format(time.RFC3339Nano)})
@@ -726,7 +727,7 @@ func (o *orchestrator) releaseCheck(ctx context.Context, repo wsm.RepoKey, m wsm
 	// WRITE (wsm.ReleaseDeployCheck), so the head is never held by it once
 	// the check is released; its stage is measured here.
 	if release.Deploying != nil {
-		o.closeDeploying(*release.Deploying, outcome)
+		o.closeDeploying(ctx, *release.Deploying, outcome)
 	}
 	// A CHECK RELEASED WITH NOTHING TO FIX IS QUIET: approved, or a deploy
 	// that changed nothing. It compacts the lead only past
@@ -742,7 +743,7 @@ func (o *orchestrator) releaseCheck(ctx context.Context, repo wsm.RepoKey, m wsm
 // deploy begins another chain, which the same lead takes in the session
 // it already runs.
 func (o *orchestrator) endChain(ctx context.Context, repo wsm.RepoKey, m wsm.DeployCheck, outcome string) {
-	o.observeDeployCheckEnd(m, outcome, o.deps.Now())
+	o.observeDeployCheckEnd(ctx, repo, m, outcome, o.deps.Now())
 	fields := dlog.Context{"repo": string(repo), "outcome": outcome, "chain_started": m.ChainStartedAt.UTC().Format(time.RFC3339Nano)}
 	if _, err := o.deps.DB.EndRemediationFinishesOf(ctx, repo); err != nil {
 		o.deps.Log.Global().Error(opDeployCheck, "the chain ended but what its remediations landed could not be forgotten", withField(fields, "error", err.Error()))
@@ -798,7 +799,7 @@ func (o *orchestrator) intakeRound(ctx context.Context, q checkedQueue, m wsm.De
 		"chain_started": m.ChainStartedAt.UTC().Format(time.RFC3339Nano), "chain_redeploys": m.ChainRedeploys}
 	// EVERY ROUND STATES THE CHAIN IT CHECKS, so a daemon that booted on a
 	// remediation's deploy serves the count the chain carries.
-	o.deps.Meter.SetRemediationsInARow(m.ChainRedeploys)
+	o.deps.Meter.SetRemediationsInARow(o.repositoryName(ctx, q.key), m.ChainRedeploys)
 	if m.Dispatched {
 		o.deps.Log.Global().Info(opDeployCheck, "a fix is dispatched for this deploy; the lead is at work on it, and its deploy owes the next check", fields)
 		o.watchFixer(ctx, q, m, fields)
@@ -1013,7 +1014,7 @@ func (o *orchestrator) tellIntake(ctx context.Context, q checkedQueue, ws ids.Wo
 		o.deps.Log.Global().Info(opDeployCheck, "the check was replaced or released before its window was recorded; this round ends", fields)
 		return "", nil
 	}
-	o.deps.Meter.ObserveDeployCheckSpan(DeployCheckSpanRollout, DeployCheckTold, at.Sub(m.OwedAt))
+	o.deps.Meter.ObserveDeployCheckSpan(o.repositoryName(ctx, q.key), DeployCheckSpanRollout, DeployCheckTold, at.Sub(m.OwedAt))
 	if _, err := o.submitCheckPrompt(ctx, ws, turn, brief, conversationv1.PromptOrigin_PROMPT_ORIGIN_DEPLOY_MEDIATION); err != nil {
 		o.roundFailed(ctx, q, m, "the merge queue lead's brief of the check could not be submitted", err, fields)
 		return "", err

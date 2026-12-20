@@ -78,7 +78,7 @@ func (o *orchestrator) vacateHeadLocked(r *run) {
 		return
 	}
 	delete(o.running, r.repo)
-	o.deps.Meter.ObserveMergeHead(r.headExitLocked(), o.deps.Now().Sub(r.headSince))
+	o.deps.Meter.ObserveMergeHead(r.repoName, r.headExitLocked(), o.deps.Now().Sub(r.headSince))
 	r.headSince = time.Time{}
 }
 

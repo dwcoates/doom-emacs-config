@@ -296,7 +296,7 @@ func (o *orchestrator) promoteRaces(ctx context.Context, repo wsm.RepoKey, passe
 	}
 	for _, p := range result.Promoted {
 		event := raceEvent(p)
-		o.deps.Meter.CountRaceFinding(event)
+		o.deps.Meter.CountRaceFinding(o.repositoryName(ctx, repo), event)
 		o.deps.Log.Global().Info(opRaceFinding, "a test that failed in a merge gate passed on the same inputs: its failure is a race, handed to the merge queue lead's next check", dlog.Context{
 			"repo": string(repo), "finding": p.Finding.Ref.String(), "event": event,
 			"recurrences": p.Finding.Recurrences, "merges": strings.Join(p.Finding.Merges, ","),

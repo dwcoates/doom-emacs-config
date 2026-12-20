@@ -973,52 +973,55 @@ type DeployCheckWorkspaces interface {
 }
 
 // Meter records the merge queue's metrics. Each call is an atomic add and
-// never blocks the merge.
+// never blocks the merge. Every merge's, deploy check's and race finding's
+// call names its REPOSITORY, the registered repository's name
+// (wsm.Repository.Name, the `repository` label of agentrepl_workspaces), so
+// one repository's queue is told from another's.
 type Meter interface {
 	// ObserveMergeStep records how long a run spent on one step before it
 	// left it, by the step's footer.MergeStep spelling.
-	ObserveMergeStep(step string, took time.Duration)
+	ObserveMergeStep(repository, step string, took time.Duration)
 	// ObserveMergeSpan records one span of a merge (SpanQueued,
 	// SpanRunning, SpanTotal) by how it ended.
-	ObserveMergeSpan(span, outcome string, took time.Duration)
+	ObserveMergeSpan(repository, span, outcome string, took time.Duration)
 	// ObserveDeployCheckSpan records one span of a deploy check
 	// (DeployCheckSpanRollout, DeployCheckSpanAssessment, DeployCheckSpanTotal) by
 	// how it ended (deploycheck.go's outcomes).
-	ObserveDeployCheckSpan(span, outcome string, took time.Duration)
+	ObserveDeployCheckSpan(repository, span, outcome string, took time.Duration)
 	// ObserveDeployCheckChain records a chain of deploy checks the queue advanced
 	// past, by how its last ended: how many remediations were deployed in a
 	// row, and how long the queue was held from the chain's first deploy.
-	ObserveDeployCheckChain(outcome string, redeploys int, took time.Duration)
+	ObserveDeployCheckChain(repository, outcome string, redeploys int, took time.Duration)
 	// SetRemediationsInARow is the chain owed now: how many remediations
 	// were deployed in a row since the queue last advanced, 0 when none is
 	// owed.
-	SetRemediationsInARow(n int)
+	SetRemediationsInARow(repository string, n int)
 	// ObserveRemediation records one remediation, from its dispatch to the
 	// check that ended it, by how it ended (RemediationLanded,
 	// RemediationEscalated, RemediationRedispatched).
-	ObserveRemediation(outcome string, took time.Duration)
+	ObserveRemediation(repository, outcome string, took time.Duration)
 	// ObserveRemediationGateRounds records how many of a remediation
 	// finish's gates failed before it landed or was given up, by how it
 	// ended (RemediationGateLanded, RemediationGateGivenUp).
-	ObserveRemediationGateRounds(outcome string, n int)
+	ObserveRemediationGateRounds(repository, outcome string, n int)
 	// ObserveMergeRound records one round of a merge's tab (a rebase, a
 	// conflict resolution, a test gate, a fixing attempt) by its ledger
 	// outcome.
-	ObserveMergeRound(kind, outcome string, took time.Duration)
+	ObserveMergeRound(repository, kind, outcome string, took time.Duration)
 	// ObserveMergeRounds records how many rounds of one repair tab kind
 	// (RoundCountKinds) a concluded merge took, by how the merge ended.
-	ObserveMergeRounds(kind, outcome string, n int)
+	ObserveMergeRounds(repository, kind, outcome string, n int)
 	// CountQueueChange records one change to a queue's line, by its
 	// QueueChangeKind spelling and, for a merge leaving, its cause.
-	CountQueueChange(change, cause string)
+	CountQueueChange(repository, change, cause string)
 	// ObserveMergeHead records one stay of a merge at its queue's head, from
 	// taking the head to leaving it, by how it left (the HeadExit values, or
 	// an AbandonCause's spelling for a merge abandoned at the head).
-	ObserveMergeHead(exit string, took time.Duration)
+	ObserveMergeHead(repository, exit string, took time.Duration)
 	// CountRaceFinding records one race finding the queue found, by its
 	// RaceFinding event (RaceFindingNew, RaceFindingRecurred,
 	// RaceFindingReopened).
-	CountRaceFinding(event string)
+	CountRaceFinding(repository, event string)
 	// ObserveLeadTurnTokens records the tokens of one KIND
 	// (LeadTokenKinds) a merge queue lead's turn spent, by the phase of
 	// its run the turn ended in (the LeadPhase constants).

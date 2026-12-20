@@ -622,7 +622,7 @@ func (o *orchestrator) resumeRemediation(ctx context.Context, f wsm.RemediationF
 // MaxFixAttempts times. The daemon escalates for the lead, so the queue
 // is never left held by a fix that cannot land (abandonFinish).
 func (o *orchestrator) giveUpRemediation(ctx context.Context, f wsm.RemediationFinish, fields dlog.Context) error {
-	o.deps.Meter.ObserveRemediationGateRounds(RemediationGateGivenUp, f.GateRounds)
+	o.deps.Meter.ObserveRemediationGateRounds(o.repositoryName(ctx, f.Repo), RemediationGateGivenUp, f.GateRounds)
 	// A MEDIATOR WHOSE FIX IS GIVEN UP IS SHOWN AGAIN, for the escalation
 	// it is handed: nothing finishes the fix now.
 	if err := o.deps.DeployChecks.Resume(ctx, f.Workspace); err != nil {
@@ -904,7 +904,7 @@ func (o *orchestrator) remediationLand(ctx context.Context, f wsm.RemediationFin
 	_ = o.recordLanding(ctx, wsm.MergeLanding{
 		Repo: f.Repo, Head: after, Path: wsm.LandingMergeQueueLead, Branch: record.Branch,
 		Workspace: f.Workspace, WorkspaceName: record.Name, LandedAt: o.deps.Now()})
-	o.deps.Meter.ObserveRemediationGateRounds(RemediationGateLanded, f.GateRounds)
+	o.deps.Meter.ObserveRemediationGateRounds(o.repositoryName(ctx, f.Repo), RemediationGateLanded, f.GateRounds)
 	o.endLeadRun(f.Repo, finishPhase(f), finishRunEnd(f))
 	o.deps.Log.Global().Info(opRemediationFinish, "the remediation landed directly on the main branch; it deploys", withField(withField(fields, "head", after), "paths", len(paths)))
 	f.Step, f.StepAt = wsm.RemediationDeploying, o.deps.Now()

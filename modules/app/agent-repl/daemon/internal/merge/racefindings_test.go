@@ -200,6 +200,7 @@ func TestAGateFailureThatPassesInTheRepairsRerunIsARaceAndTheSuitesRunAgain(t *t
 	// Arrange: the gate fails TestRacy under d1; the repair's rerun passes it
 	// under d1 and commits nothing; the next gate passes.
 	h := newHarness(t)
+	namedRepository(h, "agent-repl")
 	landing(h, 1)
 	h.runner.runs = []scriptedRun{
 		{Output: "[agent-repl-tests] ERROR: daemon failed after 4s with exit code 1\n", Code: 1, Units: []*testrunv1.TestRunUnitEnded{unit("daemon", "d1", "racy_test.go:9: lost the race", "!TestRacy")}},
@@ -223,8 +224,8 @@ func TestAGateFailureThatPassesInTheRepairsRerunIsARaceAndTheSuitesRunAgain(t *t
 	if err != nil || len(findings) != 1 || findings[0].Ref != racyRef || len(findings[0].Merges) != 1 || !strings.Contains(findings[0].Failure, "lost the race") {
 		t.Fatalf("findings = (%+v, %v), want TestRacy found in the merge with its failure", findings, err)
 	}
-	if !slices.Contains(h.meter.all(), "race_finding:new") {
-		t.Fatalf("metrics %v, want the new finding counted", h.meter.all())
+	if !slices.Contains(h.meter.recordedFor("agent-repl"), "race_finding:new") {
+		t.Fatalf("metrics %v, want the new finding counted for agent-repl", h.meter.byRepository)
 	}
 	if got := h.recordsFor("info", "daemon.merge.fixes", "the fixing attempt committed nothing, but every test the gate failed passed on its inputs and is a race finding the merge queue lead owns; the suites run again"); len(got) != 1 {
 		t.Fatalf("records %+v, want the rerun of the suites recorded once", got)

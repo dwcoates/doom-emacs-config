@@ -88,6 +88,9 @@ func TestADispatchIsTheLeadsOwnFixOfItsTurnAndShowsIt(t *testing.T) {
 	if !slices.Contains(h.meter.all(), "deploy check:"+DeployCheckSpanAssessment+":"+DeployCheckDispatched) && m.PromptedAt != nil {
 		t.Fatalf("timed %v, want the assessment ended dispatched", h.meter.all())
 	}
+	if !slices.Contains(h.meter.recordedFor(string(theRepository)), "deploy check:"+DeployCheckSpanAssessment+":"+DeployCheckDispatched) && m.PromptedAt != nil {
+		t.Fatalf("recorded for %s = %v, want the check's spans named for its repository", theRepository, h.meter.recordedFor(string(theRepository)))
+	}
 }
 
 func TestALaterDispatchEndsTheEarlierRemediationRedispatched(t *testing.T) {
@@ -104,8 +107,8 @@ func TestALaterDispatchEndsTheEarlierRemediationRedispatched(t *testing.T) {
 	if err != nil || len(h.checks.made) != 0 || len(h.queue.submissions) != 0 {
 		t.Fatalf("dispatch = %v, made %v, submitted %d; want the lead to fix it itself", err, h.checks.made, len(h.queue.submissions))
 	}
-	if !slices.Contains(h.meter.all(), "remediation:"+RemediationRedispatched) {
-		t.Fatalf("recorded %v, want the earlier remediation ended redispatched", h.meter.all())
+	if !slices.Contains(h.meter.recordedFor(string(theRepository)), "remediation:"+RemediationRedispatched) {
+		t.Fatalf("recorded %v, want the earlier remediation ended redispatched, named for %s", h.meter.byRepository, theRepository)
 	}
 }
 

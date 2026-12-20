@@ -71,7 +71,7 @@ func (r *run) timeStep(step footer.MergeStep, began, now time.Time) {
 		r.mu.Unlock()
 		return
 	}
-	r.o.deps.Meter.ObserveMergeStep(string(step), now.Sub(began))
+	r.o.deps.Meter.ObserveMergeStep(r.repoName, string(step), now.Sub(began))
 }
 
 // updateFacts changes the standing step's facts in place -- a rebase's

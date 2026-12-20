@@ -58,6 +58,9 @@ type run struct {
 	job wsm.CreationJob
 	// repo is the queue this merge was admitted from.
 	repo wsm.RepoKey
+	// repoName is the name of the repository the queue belongs to, the
+	// repository label of the run's metrics (repositoryName).
+	repoName string
 	// lease is the occupancy lease held for the merge's whole duration.
 	lease wsm.Lease
 	// joined reports that the run is a member of its repository's chain
@@ -429,7 +432,7 @@ func (r *run) closeTab(ctx context.Context, round tabRound, outcome string) {
 			logsite.Msg("could not record a tab interval's end; the round stays open: the run's context ended under the write"), round, err)
 		return
 	}
-	r.o.deps.Meter.ObserveMergeRound(round.kind, outcome, ended.Sub(round.started))
+	r.o.deps.Meter.ObserveMergeRound(r.repoName, round.kind, outcome, ended.Sub(round.started))
 	// A ROUND LEAVES openRounds ONLY ONCE ITS END IS RECORDED. It used to
 	// leave before the write, so an abandon that cancelled the write left its
 	// interval open in the ledger for good, since the abandon's own close
@@ -659,7 +662,7 @@ func (o *orchestrator) newBackgroundRun(ctx context.Context, cancel context.Canc
 // buildRun is the run newRun and newBackgroundRun share.
 func (o *orchestrator) buildRun(ctx context.Context, cancel context.CancelCauseFunc, repo wsm.RepoKey, ws ids.WorkspaceID, queuedMS int64) *run {
 	return &run{
-		o: o, ws: ws, repo: repo, queuedMS: queuedMS,
+		o: o, ws: ws, repo: repo, repoName: o.repositoryName(ctx, repo), queuedMS: queuedMS,
 		ctx: ctx, cancel: cancel, finished: make(chan struct{}), atBoundary: make(chan struct{}),
 		rounds:     map[string]int{},
 		openRounds: map[string]tabRound{},

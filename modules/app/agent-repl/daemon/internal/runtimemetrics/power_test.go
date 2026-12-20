@@ -16,10 +16,10 @@ import (
 func observeEveryDeploymentSeries(s *Surface) {
 	s.ObserveRestart(restarttiming.OfWorkspaceStart("ws1", restarttiming.StartFresh, restarttiming.StartBoot, restarttiming.OK, time.Second))
 	s.ObserveAffected(restarttiming.OfAffected(restarttiming.AffectedHost, restarttiming.ReconnectCold, 3))
-	s.ObserveDeployCheckSpan("total", "approved", time.Minute)
-	s.ObserveDeployCheckChain("approved", 1, time.Minute)
-	s.ObserveRemediation("landed", time.Minute)
-	s.ObserveRemediationGateRounds("landed", 1)
+	s.ObserveDeployCheckSpan("agent-repl", "total", "approved", time.Minute)
+	s.ObserveDeployCheckChain("agent-repl", "approved", 1, time.Minute)
+	s.ObserveRemediation("agent-repl", "landed", time.Minute)
+	s.ObserveRemediationGateRounds("agent-repl", "landed", 1)
 	s.ObserveLeadTurnTokens("assessing", "output", 3000)
 	s.ObserveLeadCompaction("compacted", time.Second)
 	s.ObserveLeadActivity("testing", "passed", time.Second)
@@ -67,15 +67,15 @@ func TestADeploymentSeriesSplitsWhenThePowerChanges(t *testing.T) {
 	s.power, s.restarts.power = power, power
 
 	// Act
-	s.ObserveRemediation("landed", time.Minute)
+	s.ObserveRemediation("agent-repl", "landed", time.Minute)
 	power.Labels = powerlabels.Labels{Source: "battery", Mode: powerlabels.ModeHigh}
-	s.ObserveRemediation("landed", 2*time.Minute)
+	s.ObserveRemediation("agent-repl", "landed", 2*time.Minute)
 	body := scrape(t, s)
 
 	// Assert
 	mustContain(t, body,
-		`agentrepl_deploy_remediation_seconds_count{outcome="landed",power_mode="standard",power_source="ac"} 1`,
-		`agentrepl_deploy_remediation_seconds_count{outcome="landed",power_mode="high",power_source="battery"} 1`,
+		`agentrepl_deploy_remediation_seconds_count{outcome="landed",power_mode="standard",power_source="ac",repository="agent-repl"} 1`,
+		`agentrepl_deploy_remediation_seconds_count{outcome="landed",power_mode="high",power_source="battery",repository="agent-repl"} 1`,
 	)
 }
 
