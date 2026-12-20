@@ -48,7 +48,7 @@ func TestRepositoryNameReadsTheRegistryOnce(t *testing.T) {
 	}
 }
 
-func TestRepositoryNameOfAnUnregisteredQueueIsRecordedAtError(t *testing.T) {
+func TestRepositoryNameOfAForgottenRepositorysQueueIsRecordedAtInfo(t *testing.T) {
 	// Arrange
 	h := newHarness(t)
 	key := wsm.RepoKey("/nowhere/.git")
@@ -60,9 +60,14 @@ func TestRepositoryNameOfAnUnregisteredQueueIsRecordedAtError(t *testing.T) {
 	if got != "" {
 		t.Fatalf("repositoryName = %q, want no name for an unregistered queue", got)
 	}
-	records := h.recordsFor("error", opRepositoryName, "no registered repository keys the queue a metric was recorded for")
+	records := h.recordsFor("info", opRepositoryName, "the repository whose queue a metric was recorded for is no longer registered; the metric names none")
 	if len(records) != 1 || records[0].Context["repo"] != string(key) {
-		t.Fatalf("records = %+v, want one error naming the queue key", records)
+		t.Fatalf("records = %+v, want one info record naming the queue key", h.logs.Records())
+	}
+	for _, r := range h.logs.Records() {
+		if r.Level == "error" {
+			t.Fatalf("records = %+v, want no ERROR for a forgotten repository", h.logs.Records())
+		}
 	}
 }
 
@@ -80,7 +85,7 @@ func TestRepositoryNameWhenTheRegistryCannotBeReadIsRecordedAtError(t *testing.T
 	if got != "" {
 		t.Fatalf("repositoryName = %q, want no name when the registry cannot be read", got)
 	}
-	records := h.recordsFor("error", opRepositoryName, "could not list the registered repositories to name a queue's metrics")
+	records := h.recordsFor("error", opRepositoryName, "could not read the registered repositories to name a queue's metrics")
 	if len(records) != 1 || records[0].Context["repo"] != string(h.repoKey()) {
 		t.Fatalf("records = %+v, want one error naming the queue key", records)
 	}
