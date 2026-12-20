@@ -488,7 +488,7 @@ non-nil, is the gate the host view states for \"cur\".  SIDEBAR says
 whether the sidebar's window stands (it does unless nil), and
 SIDEBAR-SHOWN, a thunk, is called with each connection the sidebar was
 shown on.  INPUT-LINES is the composer height the frame derives
-\(`agent-repl-window--input-height'), the input window's own height when nil.
+\(`agent-repl-window--input-height'), the input window's own body lines when nil.
 Returns the list of workspaces a repair was dispatched for."
   (let ((view-buf (generate-new-buffer " *elt-view*"))
         (input-buf (generate-new-buffer " *elt-input*"))
@@ -519,7 +519,7 @@ Returns the list of workspaces a repair was dispatched for."
                        (lambda (&rest _)
                          (or input-lines
                              (let ((win (get-buffer-window input-buf)))
-                               (and win (window-total-height win))))))
+                               (and win (agent-repl-window--input-body-lines win))))))
                       ((symbol-function 'agent-repl-host-conn) (lambda (_ws) 'conn))
                       ((symbol-function 'agent-repl-sidebar-view-show)
                        (lambda () (when sidebar-shown (funcall sidebar-shown)))))
@@ -559,16 +559,20 @@ repair is dispatched."
     (agent-repl-window-test--run-ensure-layout
      :show-view t :show-input t :input-lines 3
      :after (lambda ()
-              (push (window-total-height (get-buffer-window " *elt-input*")) heights)))
+              (push (agent-repl-window--input-body-lines (get-buffer-window " *elt-input*"))
+                    heights)))
     (should (equal heights '(3)))))
 
 (ert-deftest agent-repl-window-test-ensure-layout-leaves-an-exact-composer-alone ()
   "A composer already at the derived height is not resized."
-  (let ((resized nil))
-    (cl-letf (((symbol-function 'agent-repl-window--apply-height)
-               (lambda (&rest _) (setq resized t) 0)))
-      (agent-repl-window-test--run-ensure-layout :show-view t :show-input t))
-    (should-not resized)))
+  (let ((before nil) (after nil))
+    (agent-repl-window-test--run-ensure-layout
+     :show-view t :show-input t
+     :setup (lambda ()
+              (setq before (window-pixel-height (get-buffer-window " *elt-input*"))))
+     :after (lambda ()
+              (setq after (window-pixel-height (get-buffer-window " *elt-input*")))))
+    (should (= after before))))
 
 (ert-deftest agent-repl-window-test-ensure-input-height-answers-nil-when-the-frame-refuses ()
   "A resize that leaves the height unchanged answers nil, so no reconcile loops on it."
@@ -583,9 +587,8 @@ repair is dispatched."
   "A resize that moves the height answers non-nil."
   (agent-repl-window-test--with-temp-frame
     (let* ((win (split-window))
-           (target (1+ (window-total-height win))))
-      (cl-letf (((symbol-function 'agent-repl-window--input-height) (lambda (&rest _) target))
-                ((symbol-function 'agent-repl-window--apply-height) (lambda (&rest _) target)))
+           (target (1+ (agent-repl-window--input-body-lines win))))
+      (cl-letf (((symbol-function 'agent-repl-window--input-height) (lambda (&rest _) target)))
         (should (agent-repl-window--ensure-input-height "cur" win))))))
 
 ;; A POPUP STANDS IN FOR THE VIEW (popup.el): the lone composer it leaves is
@@ -1451,7 +1454,7 @@ workspace mounted while the frame carried something else came out short."
       ;; Act
       (agent-repl-window--apply-height win 6 nil)
       ;; Assert
-      (should (= (window-total-height win) 6)))))
+      (should (= (agent-repl-window--input-body-lines win) 6)))))
 
 (ert-deftest agent-repl-window-test-apply-height-returns-the-real-height ()
   "The return value is the height the window HAS, never the one requested."
@@ -1461,7 +1464,7 @@ workspace mounted while the frame carried something else came out short."
       ;; Act
       (let ((actual (agent-repl-window--apply-height win 10000 nil)))
         ;; Assert
-        (should (= actual (window-total-height win)))
+        (should (= actual (agent-repl-window--input-body-lines win)))
         (should (< actual 10000))))))
 
 (ert-deftest agent-repl-window-test-apply-height-records-a-refused-resize ()
