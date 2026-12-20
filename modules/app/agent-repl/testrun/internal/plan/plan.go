@@ -188,6 +188,7 @@ func Build(est Estimates, all []suites.Units, slots int, remeasure bool) (Planne
 			peak, measured := est.Peak(UnitKey(s.ID))
 			bound(est, &s, peak, measured && !remeasure)
 			s.Cores = expectedCores(est, s)
+			s.ExpectedCPU = s.Expected.Seconds() * s.Cores
 			out.Specs = append(out.Specs, s)
 			continue
 		}

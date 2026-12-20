@@ -178,3 +178,49 @@ func TestSamplerFoldsEachIntervalsProgramsIntoTheirLabels(t *testing.T) {
 		t.Fatalf("Take(a) = %+v; want one interval with programs %v", got, want)
 	}
 }
+
+func TestMeterAnswersTheCPUAUnitUsedInAll(t *testing.T) {
+	// Arrange: the first read is the baseline; another run's unit (8/x) is
+	// on the host too.
+	r := &reads{now: time.Unix(1_800_000_000, 0), growth: []map[string]cores.MarkGrowth{
+		{"7/a": {CPU: 5}},
+		{"7/a": {CPU: 1}, "7/b": {CPU: 0.5}},
+		{"7/a": {CPU: 2.25}, "8/x": {CPU: 3}},
+	}}
+	m := &Meter{Read: r.read, Log: &run.Log{Out: &bytes.Buffer{}, Err: &bytes.Buffer{}}, Pid: 7}
+
+	// Act
+	for range r.growth {
+		m.read()
+	}
+
+	// Assert
+	for id, want := range map[string]float64{"a": 8.25, "b": 0.5, "never-started": 0} {
+		if got, err := m.Used(id); err != nil || got != want {
+			t.Fatalf("Used(%s) = %v, %v; want %v", id, got, err, want)
+		}
+	}
+}
+
+func TestMeterRefusesToAnswerAfterAFailedReadAndLogsIt(t *testing.T) {
+	// Arrange
+	r := &reads{now: time.Unix(1_800_000_000, 0),
+		growth: []map[string]cores.MarkGrowth{{}, nil},
+		errs:   []error{nil, errors.New("proc_info answered EIO")},
+	}
+	var errOut bytes.Buffer
+	m := &Meter{Read: r.read, Log: &run.Log{Out: &bytes.Buffer{}, Err: &errOut}, Pid: 7}
+
+	// Act
+	m.read()
+	m.read()
+	_, err := m.Used("a")
+
+	// Assert
+	if err == nil || !strings.Contains(err.Error(), "proc_info answered EIO") {
+		t.Fatalf("Used error = %v, want the read's own error", err)
+	}
+	if want := "cputime: reading the units' CPU for their time limits failed: proc_info answered EIO"; !strings.Contains(errOut.String(), want) {
+		t.Fatalf("error log = %q, want %q", errOut.String(), want)
+	}
+}

@@ -42,6 +42,13 @@ type Spec struct {
 	// Expected is the expected time Bound was sized from, which a unit that
 	// ran past its bound is reported against.
 	Expected time.Duration
+	// ExpectedCPU is the CPU seconds the unit is expected to use, its
+	// expected time at its expected cores (plan.Build). A unit running past
+	// Bound is killed only once it has used CPU past BoundFactor times it,
+	// or has stopped using any, or has run to its hard wall limit
+	// (HardWallFactor times Bound). Zero means the CPU is not known, and the
+	// unit is killed at Bound.
+	ExpectedCPU float64
 	// Cores is how many cores the unit is expected to use while it runs
 	// (cores.ExpectedCores: its own measured history, or a default a slot),
 	// which the host's CPU governor admits it by. REQUIRED, positive.
@@ -212,6 +219,10 @@ type Runner struct {
 	// each of the unit's tests is given its share of
 	// (testtimes.AttributeCPU). Nil measures no test's CPU.
 	CPU UnitCPU
+	// Used answers the CPU each running unit's tree has used so far, which
+	// tells a unit starved of CPU from one that hangs when its Bound passes
+	// (cputime.Meter). Nil kills every unit at its Bound.
+	Used UnitCPUUsed
 	// Pid is this run's process, whose units' trees the runner tags
 	// (cores.UnitEnvEntry): EVERY UNIT IS TAGGED, measured or not, since the
 	// CPU governor tells a just-started unit's use apart by its tag.
@@ -223,6 +234,13 @@ type Runner struct {
 type UnitCPU interface {
 	// Take answers unit ID's CPU intervals and forgets them.
 	Take(id string) []testtimes.CPUSlice
+}
+
+// UnitCPUUsed answers the CPU a running unit has used (cputime.Meter).
+type UnitCPUUsed interface {
+	// Used is the CPU seconds unit ID's tagged processes have used since it
+	// started.
+	Used(id string) (float64, error)
 }
 
 // GoCache keeps cmd/go's trim of the build cache every unit's go commands
@@ -551,29 +569,93 @@ func (r *Runner) Run(ctx context.Context, specs []Spec) ([]Result, []SuiteResult
 }
 
 // await waits for a started unit to exit and reports it on done. A unit still
-// running at its deadline is killed, and reported as timed out.
+// running at its limit is killed, and reported as timed out.
 //
 // THE TIME LIMIT IS THE UNIT'S OWN. Its deadline is fixed once the unit holds
 // its cores (GoCache.Deadline), so a wait for CPU or seats, or for the Go
 // cache's trim, never counts against it.
+//
+// A UNIT IS KILLED FOR TOO MUCH CPU OR FOR A HANG, NEVER FOR A SLOW HOST
+// (2026-12-20: byte-compile was killed at its 50.8s wall bound after 14.0s of
+// CPU, on a host in Low Power Mode with 2.8 to 3.7 cores of other load; it
+// takes 10.6s of wall on AC power). When the wall bound passes, the unit's
+// CPU decides (overrun): past BoundFactor times its expected CPU it runs away
+// and is killed; one that used none in the last Expected of wall hangs and is
+// killed; every other unit was only starved of CPU, and gets another Expected
+// of wall, until HardWallFactor times its Bound ends even that.
 func (r *Runner) await(s Spec, deadline time.Time, p Process, out *bytes.Buffer, done chan<- completion) {
 	waited := make(chan completion, 1)
 	go func() {
 		exit, usage, err := p.Wait()
 		waited <- completion{id: s.ID, exit: exit, usage: usage, err: err, output: out}
 	}()
-	select {
-	case c := <-waited:
-		done <- c
-	case <-r.At(deadline):
-		r.Log.Errorf("unit %s (%s) ran past its time limit of %s (%d times its expected %s) and is killed", s.ID, s.Suite, s.Bound, BoundFactor, s.Expected)
-		p.Kill()
-		c := <-waited
-		c.timedOut = true
-		fmt.Fprintf(c.output, "\n%s unit %s was KILLED: it ran past its time limit of %s (%d times its expected %s). A unit that legitimately got slower is re-measured with -remeasure.\n", Prefix, s.ID, s.Bound, BoundFactor, s.Expected)
-		done <- c
+	hard := deadline.Add(time.Duration(HardWallFactor-1) * s.Bound)
+	lastCPU, checked := 0.0, false
+	for {
+		select {
+		case c := <-waited:
+			done <- c
+			return
+		case <-r.At(deadline):
+		}
+		reason, extend := r.overrun(s, deadline, hard, &lastCPU, &checked)
+		if !extend {
+			r.Log.Errorf("unit %s (%s) %s and is killed", s.ID, s.Suite, reason)
+			p.Kill()
+			c := <-waited
+			c.timedOut = true
+			fmt.Fprintf(c.output, "\n%s unit %s was KILLED: it %s. A unit that legitimately got slower is re-measured with -remeasure.\n", Prefix, s.ID, reason)
+			done <- c
+			return
+		}
+		deadline = deadline.Add(s.Expected)
+		if deadline.After(hard) {
+			deadline = hard
+		}
 	}
 }
+
+// overrun decides at a passed deadline whether the unit is extended another
+// Expected of wall (true) or killed (false), and says why it is killed. LAST
+// is the unit's CPU at the previous decision, which CHECKED says was read.
+func (r *Runner) overrun(s Spec, deadline, hard time.Time, last *float64, checked *bool) (string, bool) {
+	past := fmt.Sprintf("ran past its time limit of %s (%d times its expected %s)", s.Bound, BoundFactor, s.Expected)
+	if r.Used == nil || s.ExpectedCPU <= 0 {
+		return past, false
+	}
+	used, err := r.Used.Used(s.ID)
+	if err != nil {
+		r.Log.Errorf("unit %s (%s) passed its time limit of %s and its CPU cannot be read, so it is killed: %v", s.ID, s.Suite, s.Bound, err)
+		return past, false
+	}
+	prev := *last
+	*last = used
+	if !deadline.Before(hard) {
+		return fmt.Sprintf("ran past its hard wall limit of %s (%d times its time limit of %s, expected %s), having used %.1fs of CPU against an expected %.1fs", HardWallFactor*s.Bound, HardWallFactor, s.Bound, s.Expected, used, s.ExpectedCPU), false
+	}
+	cpuBound := BoundFactor * s.ExpectedCPU
+	switch {
+	case used > cpuBound:
+		return fmt.Sprintf("used %.1fs of CPU, past its CPU limit of %.1fs (%d times its expected %.1fs, time limit %s passed)", used, cpuBound, BoundFactor, s.ExpectedCPU, s.Bound), false
+	case *checked && used-prev < HungCPUPerSecond*s.Expected.Seconds():
+		return fmt.Sprintf("hung: past its time limit of %s (expected %s) it used %.2fs of CPU in the last %s, %.1fs in all", s.Bound, s.Expected, used-prev, s.Expected, used), false
+	}
+	*checked = true
+	r.Log.Infof("unit %s (%s) passed its time limit of %s (expected %s) having used %.1fs of CPU against an expected %.1fs, so the host starved it and it runs on", s.ID, s.Suite, s.Bound, s.Expected, used, s.ExpectedCPU)
+	return "", true
+}
+
+// HardWallFactor is how many times its Bound a unit may run, whatever its
+// CPU: the hard wall limit for a unit that keeps trickling CPU and never
+// finishes. 3 times the Bound is 15 times the expected time, which is
+// ruled by the CPU governor's lowest tier (Low Power Mode caps the tests at
+// 35% of the host, measured 2026-12-20 at 14.0s of CPU in 50.8s of wall).
+const HardWallFactor = 3
+
+// HungCPUPerSecond is the cores a unit past its time limit must average over
+// an Expected of wall not to be hung: a hung unit uses none, and a starved
+// one measured 0.28 cores (14.0s of CPU in 50.8s, 2026-12-20).
+const HungCPUPerSecond = 0.02
 
 // BoundFactor is how many times its expected time a unit may run before it
 // is killed. The expected time is the unit's peak passing time (plan.Build).
