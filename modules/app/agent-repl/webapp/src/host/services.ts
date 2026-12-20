@@ -2,7 +2,7 @@
  * The webhost chrome view's own services: what it draws, where a workspace has
  * no page loaded, from its own daemon connection (host/host.ts): the shown
  * workspace's cold gate (gate.ts), in the composer's slot, and a held-back
- * page's load button (load-button.ts).
+ * page's load button (load-button.ts) and topbar (topbar.ts).
  *
  * THE SIDEBAR IS NOT HERE. It runs in a web view of its own, in a window that
  * runs the frame's whole height (sidebar-page.ts).
@@ -22,6 +22,7 @@ import { startWebhostDocument, type WebhostDocumentDeps, type WebhostRuntime } f
 import type { Host } from "./host.js";
 import { createWebhostGate, type WebhostGate } from "./gate.js";
 import { createWebhostLoadButton, type WebhostLoadButton } from "./load-button.js";
+import { createWebhostTopbar, type WebhostTopbar } from "./topbar.js";
 import { errorCause } from "../error-cause.js";
 import { overlayDismissal } from "../overlay/dismiss.js";
 import { sidebarPopupRelay } from "./sidebar-popup-relay.js";
@@ -49,6 +50,14 @@ export interface WebhostServicesDeps extends WebhostDocumentDeps {
   createLoadButton?: typeof createWebhostLoadButton;
   /** The relay a dismiss key is handed to the shown page on; the daemon's own when absent. */
   popupTransport?: PopupTransport<SidebarPopupMessage, PagePopupMessage>;
+  /**
+   * The elements a held-back page's topbar and its login overlay are drawn in
+   * (host/topbar.ts); no topbar is drawn when either is absent.
+   */
+  topbar?: HTMLElement;
+  login?: HTMLElement;
+  /** Create the webhost's topbar; the real one watches the daemon. */
+  createTopbar?: typeof createWebhostTopbar;
 }
 
 /**
@@ -125,9 +134,18 @@ export function startWebhostServices(
     // (overlay/dismiss.ts), relayed to the page as the sidebar's is.
     const dismissRelay = deps.popupTransport ?? sidebarPopupRelay(ctx);
     const stopDismissKey = overlayDismissal(doc).onDismissKey(() => dismissRelay.post({ kind: "dismissKey" }));
+    // THE SHOWN HELD-BACK PAGE'S TOPBAR follows the same holds: only the feed
+    // waits for the load button.
+    const topbar: WebhostTopbar | null =
+      deps.topbar === undefined || deps.login === undefined
+        ? null
+        : (deps.createTopbar ?? createWebhostTopbar)({ el: deps.topbar, loginEl: deps.login, ctx });
+    const stopTopbar = topbar === null ? () => undefined : host.onHeldBackShown((shown) => topbar.setShown(shown));
     stop = () => {
       stopDismissKey();
       dismissRelay.close();
+      stopTopbar();
+      topbar?.dispose();
       stopShown();
       stopSlots();
       stopHeldBack();

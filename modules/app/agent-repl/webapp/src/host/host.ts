@@ -10,7 +10,8 @@
  *
  *   - the workspace's cold gate (host/gate.ts), in the composer's slot at the
  *     view's bottom (a LOADED page docks its own gate, feed/gate-dock.ts);
- *   - a held-back page's load button (host/load-button.ts), above the gate.
+ *   - a held-back page's topbar (host/topbar.ts), at the view's top, and its
+ *     load button (host/load-button.ts), between the topbar and the gate.
  *
  * EMACS OWNS THE DESIRED STATE; THIS PAGE APPLIES IT. Every call states an end
  * state (this workspace is shown; this one's page is held back; this one's
