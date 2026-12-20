@@ -1,6 +1,8 @@
 package workspace
 
 import (
+	conversationv1 "agentrepl/proto/conversation/v1"
+
 	"context"
 	"errors"
 	"fmt"
@@ -31,7 +33,7 @@ func (v *verbs) SetModel(ctx context.Context, ws ids.WorkspaceID, model string) 
 // and answers only once the session runs on it: a switch held behind work
 // ahead of it is waited out (promptqueue.Act.AwaitApplied).
 func (v *verbs) ApplyModel(ctx context.Context, ws ids.WorkspaceID, model string) error {
-	return v.switchModel(ctx, "ApplyModel", ws, model, modelSwitch{servedOnly: true, await: true})
+	return v.switchModel(ctx, "ApplyModel", ws, model, modelSwitch{servedOnly: true, await: true, origin: conversationv1.PromptOrigin_PROMPT_ORIGIN_MERGE_MODEL_SWITCH})
 }
 
 // RestoreModel switches the session back, through the queue as SetModel does,
@@ -48,7 +50,7 @@ func (v *verbs) ApplyModel(ctx context.Context, ws ids.WorkspaceID, model string
 // the served catalog's aliases never list, so a catalog check refused every
 // such restore (2026-12-05).
 func (v *verbs) RestoreModel(ctx context.Context, ws ids.WorkspaceID, model string) error {
-	return v.switchModel(ctx, "RestoreModel", ws, model, modelSwitch{})
+	return v.switchModel(ctx, "RestoreModel", ws, model, modelSwitch{origin: conversationv1.PromptOrigin_PROMPT_ORIGIN_MERGE_MODEL_SWITCH})
 }
 
 // modelSwitch is how a switchModel call is checked and answered.
@@ -57,6 +59,10 @@ type modelSwitch struct {
 	servedOnly bool
 	// await answers once the switch is applied rather than once it is queued.
 	await bool
+	// origin is the act's origin. The merge's switches carry
+	// PROMPT_ORIGIN_MERGE_MODEL_SWITCH so its holding lease exempts them
+	// (promptqueue.mergeOrigin); the picker's leave it unspecified.
+	origin conversationv1.PromptOrigin
 }
 
 // switchModel is SetModel, ApplyModel and RestoreModel's one body, VERB naming
@@ -78,7 +84,7 @@ func (v *verbs) switchModel(ctx context.Context, verb string, ws ids.WorkspaceID
 			return err
 		}
 	}
-	act := promptqueue.Act{Kind: actSetModel, Value: model, AwaitApplied: how.await}
+	act := promptqueue.Act{Kind: actSetModel, Value: model, AwaitApplied: how.await, Origin: how.origin}
 	if err := v.deps.Queue.SubmitSessionAct(ctx, ws, act); err != nil {
 		fields := dlog.Context{"model": model, "awaited": how.await, "cause": err.Error()}
 		if ctx.Err() != nil {

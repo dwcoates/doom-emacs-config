@@ -419,7 +419,12 @@ func waitsOutColdGate(origin conversationv1.PromptOrigin) bool {
 // mergeOrigin reports whether an origin is one the merge orchestrator submits
 // under: conversation.v1 PromptOrigin's merge arms, and the deploy stage's
 // prompt hook, which runs as the deploy's own turn while the deploy holds the
-// lease (internal/merge/deploy.go's stageDeploy).
+// lease (internal/merge/deploy.go's stageDeploy), and the two things a merge
+// submits to the session while it holds the lease and waits on the result:
+// its model switches (MERGE_MODEL_SWITCH) and the compaction before a test
+// repair (MERGE_ENQUEUE_COMPACTION). Every such submission carries one of
+// these, never a user origin, so the merge's lease cannot hold what the merge
+// is waiting on.
 func mergeOrigin(origin conversationv1.PromptOrigin) bool {
 	switch origin {
 	case conversationv1.PromptOrigin_PROMPT_ORIGIN_MERGE_CONFLICT_REPAIR,
@@ -427,6 +432,8 @@ func mergeOrigin(origin conversationv1.PromptOrigin) bool {
 		conversationv1.PromptOrigin_PROMPT_ORIGIN_MERGE_BEFORE_ACTION,
 		conversationv1.PromptOrigin_PROMPT_ORIGIN_MERGE_AFTER_ACTION,
 		conversationv1.PromptOrigin_PROMPT_ORIGIN_MERGE_DISPLACED_TURN_RESUME,
+		conversationv1.PromptOrigin_PROMPT_ORIGIN_MERGE_ENQUEUE_COMPACTION,
+		conversationv1.PromptOrigin_PROMPT_ORIGIN_MERGE_MODEL_SWITCH,
 		conversationv1.PromptOrigin_PROMPT_ORIGIN_DEPLOY_HOOK:
 		return true
 	}

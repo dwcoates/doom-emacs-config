@@ -335,4 +335,14 @@ enum PromptOrigin {
   // bubble for it (feed.PromptRowHidden). Delivered as a turn that starts no
   // agent work of its own accounting (promptorigin.StartsAgentTurn).
   PROMPT_ORIGIN_MODEL_CHANGE_CONTINUE = 58 [(spend_cause) = VENDOR_CALL_CAUSE_AUTOMATED];
+
+  // The model switch a workspace's own merge submits as a session act
+  // (workspace.verbs.ApplyModel to the enqueue model, workspace.verbs.RestoreModel
+  // back to the model the workspace ran before): held through the queue in
+  // order with the prompts around it, like any model change. It is the
+  // merge's own act, so the merge's holding lease exempts it
+  // (promptqueue.mergeOrigin); under a user origin the lease held the act
+  // the merge was waiting on and the merge waited for it with no end. No
+  // turn is started and no prompt bubble is drawn.
+  PROMPT_ORIGIN_MERGE_MODEL_SWITCH = 59 [(spend_cause) = VENDOR_CALL_CAUSE_MERGE];
 }

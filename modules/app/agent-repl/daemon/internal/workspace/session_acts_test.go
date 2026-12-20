@@ -1,6 +1,8 @@
 package workspace
 
 import (
+	conversationv1 "agentrepl/proto/conversation/v1"
+
 	"context"
 	"errors"
 	"fmt"
@@ -383,6 +385,41 @@ func TestEveryModelVerbChecksTheCatalogThroughRequireServedModel(t *testing.T) {
 			// Assert
 			if got.Reason != want.Reason {
 				t.Fatalf("%s reason = %q, want the shared helper's %q", name, got.Reason, want.Reason)
+			}
+		})
+	}
+}
+
+// TestModelVerbsSubmitTheOriginTheMergesLeaseKeysOn covers the merge's own
+// acts carrying a merge origin, so its holding lease exempts them, and the
+// picker's carrying none.
+func TestModelVerbsSubmitTheOriginTheMergesLeaseKeysOn(t *testing.T) {
+	tests := []struct {
+		name string
+		call func(f *fixture) error
+		want conversationv1.PromptOrigin
+	}{
+		{"ApplyModel is the merge's own switch", func(f *fixture) error { return f.verbs.ApplyModel(context.Background(), "w1", "sonnet") }, conversationv1.PromptOrigin_PROMPT_ORIGIN_MERGE_MODEL_SWITCH},
+		{"RestoreModel is the merge's own switch back", func(f *fixture) error { return f.verbs.RestoreModel(context.Background(), "w1", "opus") }, conversationv1.PromptOrigin_PROMPT_ORIGIN_MERGE_MODEL_SWITCH},
+		{"SetModel is the picker's and carries no origin", func(f *fixture) error { return f.verbs.SetModel(context.Background(), "w1", "opus") }, conversationv1.PromptOrigin_PROMPT_ORIGIN_UNSPECIFIED},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			f := newFixture(t)
+			f.workspace("w1", t.TempDir())
+			f.cards.models, f.cards.hasModels = []string{"opus", "sonnet"}, true
+
+			// Act
+			err := tt.call(f)
+
+			// Assert
+			if err != nil {
+				t.Fatalf("call: %v", err)
+			}
+			acts := f.queue.acts["w1"]
+			if len(acts) != 1 || acts[0].Origin != tt.want {
+				t.Fatalf("session acts = %+v, want one act of origin %v", acts, tt.want)
 			}
 		})
 	}

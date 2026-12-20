@@ -338,7 +338,7 @@ func TestNextDeliverablePrefersTheSemanticHead(t *testing.T) {
 	h.q.waitForClassifications()
 	h.q.state(theWorkspace).head = &head
 	// Act
-	got, ok, _, err := h.q.nextDeliverable(context.Background(), theWorkspace, nil)
+	got, ok, _, err := h.q.nextDeliverable(context.Background(), theWorkspace, nil, dlog.NewTestLogger())
 	// Assert
 	if err != nil || !ok {
 		t.Fatalf("nextDeliverable: %v, ok=%v", err, ok)
