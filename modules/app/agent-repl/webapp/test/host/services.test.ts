@@ -13,6 +13,8 @@ import { appContext, pushOf, roster, rosterStream } from "../sidebar/harness.js"
 import { captureLogRecords, forwardedRecord } from "../log-capture.js";
 import { quietWebhostRuntime } from "./webhost-runtime.js";
 import { beginPage, tearDownPage } from "../../src/page-teardown.js";
+import { fakePopupTransport, quietPopupTransport } from "./popup-transport.js";
+import type { PagePopupMessage, SidebarPopupMessage } from "../../src/host/sidebar-popups.js";
 
 let stop: { dispose(): void } | null = null;
 
@@ -74,6 +76,7 @@ function start(host: Host, deps: WebhostServicesDeps) {
     installCensus: () => ({ stop: () => undefined }),
     webappBuild: () => "Web1",
     watchColdGates: recordingColdGates().watchColdGates,
+    popupTransport: quietPopupTransport<SidebarPopupMessage, PagePopupMessage>(),
     ...deps,
   });
   return logged;
@@ -300,5 +303,44 @@ describe("watchColdGates", () => {
     const record = await forwardedRecord(capture, "rpc.stream-frame-undecodable");
     expect([told, record.context?.path]).toEqual([[["ws-2"]], "WatchWorkspaceRosterResponse.streams"]);
     handle.cancel();
+  });
+});
+
+describe("a dismiss key pressed in the webhost", () => {
+  it.each(["Enter", "Escape"])("relays %s to the shown page", (key) => {
+    // Arrange
+    const { transport, posted } = fakePopupTransport<SidebarPopupMessage, PagePopupMessage>();
+    start(recordingHost().host, { popupTransport: transport });
+
+    // Act
+    document.body.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }));
+
+    // Assert
+    expect(posted).toEqual([{ kind: "dismissKey" }]);
+  });
+
+  it("relays nothing for a key that is no dismiss key", () => {
+    // Arrange
+    const { transport, posted } = fakePopupTransport<SidebarPopupMessage, PagePopupMessage>();
+    start(recordingHost().host, { popupTransport: transport });
+
+    // Act
+    document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "a", bubbles: true }));
+
+    // Assert
+    expect(posted).toEqual([]);
+  });
+
+  it("closes its relay when the services stop", () => {
+    // Arrange
+    const { transport, closed } = fakePopupTransport<SidebarPopupMessage, PagePopupMessage>();
+    start(recordingHost().host, { popupTransport: transport });
+
+    // Act
+    stop?.dispose();
+    stop = null;
+
+    // Assert
+    expect(closed()).toBe(true);
   });
 });
