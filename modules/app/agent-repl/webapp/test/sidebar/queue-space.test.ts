@@ -284,7 +284,7 @@ describe("the merge queue's header", () => {
     decorateQueueHeader(box, label, u, sc, "h");
 
     // Assert
-    expect([...box.children].map((el) => el.textContent)).toEqual([MERGE_GLYPH, "", `last merge ${formatAge(sc.ctx.ticker.now() - 1_000)} ago`]);
+    expect([...box.children].map((el) => el.textContent)).toEqual([MERGE_GLYPH, "", `last merge ${formatAge(sc.ctx.ticker.now() - 1_000)} ago - 3 today`]);
   });
 
   it("repaints the last merge's age on each tick and draws nothing when no merge landed", () => {
