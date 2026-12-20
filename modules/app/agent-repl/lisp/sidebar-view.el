@@ -73,10 +73,9 @@
   "The agent-repl sidebar's own window."
   :group 'agent-repl)
 
-(defcustom agent-repl-sidebar-view-width-fraction 0.22
+(defcustom agent-repl-sidebar-view-width-fraction 0.177165
   "Fraction of the frame's width the sidebar's window takes when it opens.
-A tenth wider than the fifth the sidebar took of the feed's window when it
-was drawn there.
+The default is the size the owner had resized it to (owner ruling 2026-12-19).
 Resizing the window, by its divider or a command, replaces this default
 with the size the user gave it (window-sizes.el), across restarts."
   :type 'number

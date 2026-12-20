@@ -452,7 +452,7 @@ Binds `made' to that buffer; it is killed afterwards."
   (agent-repl-test-sv--with-created
     (agent-repl-test-sv--with-frame
       (let ((win (agent-repl-sidebar-view-show)))
-        (should (= (window-total-width win) (round (* 0.22 (frame-width)))))))))
+        (should (= (window-total-width win) (round (* 0.177165 (frame-width)))))))))
 
 (ert-deftest agent-repl-test-sv-showing-again-keeps-the-window-standing ()
   "Showing a sidebar already on screen answers its window and makes no other."
