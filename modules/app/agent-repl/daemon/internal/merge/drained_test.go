@@ -713,6 +713,7 @@ func TestRegisteredRepositoryOfResolvesAQueuesRepository(t *testing.T) {
 		wantErr  func(error) bool
 	}{
 		{name: "a registered repository's queue", repo: scopedKey, wantID: theRepository, wantErr: func(err error) bool { return err == nil }},
+		{name: "a registered repository's queue spelled another way", repo: func(h *harness) wsm.RepoKey { return wsm.RepoKey(h.repoRoot + "/./.git/") }, wantID: theRepository, wantErr: func(err error) bool { return err == nil }},
 		{name: "a queue no registered repository keys", repo: func(*harness) wsm.RepoKey { return "/elsewhere/.git" },
 			wantErr: func(err error) bool { return errors.Is(err, errQueueUnregistered) }},
 		{name: "a registry that will not read", repo: func(h *harness) wsm.RepoKey { return h.repoKey() }, reposErr: errors.New("disk gone"),

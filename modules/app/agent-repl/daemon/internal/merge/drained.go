@@ -303,10 +303,8 @@ func (o *orchestrator) registeredRepositoryOf(ctx context.Context, op string, re
 	if err != nil {
 		return wsm.Repository{}, fmt.Errorf("merge: reading the repository registry: %w", err)
 	}
-	for _, q := range registered {
-		if q.key == repo {
-			return q.repository, nil
-		}
+	if q, ok := queueKeyed(registered, repo); ok {
+		return q.repository, nil
 	}
 	return wsm.Repository{}, fmt.Errorf("%w: %s", errQueueUnregistered, repo)
 }

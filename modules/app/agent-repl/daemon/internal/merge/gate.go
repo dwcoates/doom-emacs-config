@@ -321,7 +321,11 @@ func (g *gateRun) hostFault(ctx context.Context, result GateResult, cause string
 		return g.unrun(ctx, err)
 	}
 	held := make(chan error, 1)
-	inflight.Go(func() { held <- r.o.holdForHostFault(context.WithoutCancel(ctx), r.repo, cause) })
+	r.o.live.Add(1)
+	inflight.Go(func() {
+		defer r.o.live.Done()
+		held <- r.o.holdForHostFault(context.WithoutCancel(ctx), r.repo, cause)
+	})
 	// THE HOLD'S PAUSE CUTS THIS RUN before it finishes: the pause suspends
 	// every running merge of the queue and waits for each to let go, so the
 	// cut is what returns here. A hold that failed, or found the queue
