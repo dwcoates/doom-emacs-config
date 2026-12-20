@@ -369,6 +369,41 @@ func TestTheMergeQueueHeaderCarriesWhenTheLastMergeLanded(t *testing.T) {
 	}
 }
 
+func TestTheMergeQueueHeaderCountsTheMergesThatLandedToday(t *testing.T) {
+	dayStart := time.Date(epoch.Year(), epoch.Month(), epoch.Day(), 0, 0, 0, 0, epoch.Location())
+	today, earlierToday, yesterday := dayStart.Add(time.Second), dayStart.Add(time.Minute), dayStart.Add(-time.Second)
+	tests := []struct {
+		name   string
+		merges map[ids.WorkspaceID]*time.Time
+		want   uint32
+	}{
+		{name: "one merge today", merges: map[ids.WorkspaceID]*time.Time{"w-testing": &today}, want: 1},
+		{name: "every merge of today", merges: map[ids.WorkspaceID]*time.Time{"w-testing": &today, "w-evicted": &earlierToday}, want: 2},
+		{name: "a merge of yesterday is not counted", merges: map[ids.WorkspaceID]*time.Time{"w-testing": &earlierToday, "w-evicted": &yesterday}, want: 1},
+		{name: "only merges of yesterday", merges: map[ids.WorkspaceID]*time.Time{"w-testing": &yesterday}, want: 0},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			r, _ := newResolver(t)
+			f := newQueueFixture()
+			for i, ws := range f.reg.Workspaces {
+				f.reg.Workspaces[i].MergedAt = tt.merges[ws.ID]
+			}
+			r.SetRegistry(f.reg)
+			queueAll(r, nil)
+
+			// Act
+			header := queueSpaceOf(t, latest(t, r)).GetSpace().GetMergeQueue()
+
+			// Assert
+			if got := header.GetLastMerge().GetMergesToday(); got != tt.want {
+				t.Fatalf("merges today = %d, want %d", got, tt.want)
+			}
+		})
+	}
+}
+
 func TestAFoldedQueueStillShowsItsEvictedMember(t *testing.T) {
 	tests := []struct {
 		name   string

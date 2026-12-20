@@ -3526,8 +3526,8 @@ type RosterOpenRowSpaceMergeQueue struct {
 	// does not draw (RosterOpenRowSpaceMergeQueueCount.hidden). Always set.
 	Count *RosterOpenRowSpaceMergeQueueCount `protobuf:"bytes,6,opt,name=count,proto3" json:"count,omitempty"`
 	// WHEN THE REPOSITORY'S LAST MERGE LANDED, drawn after the header's name as
-	// "last merge D ago", folded or not, in the name's own ink in a smaller,
-	// regular weight. UNSET while no merge of the repository ever landed.
+	// "last merge D ago - N today", folded or not, in the name's own ink in a
+	// smaller, regular weight. UNSET while no merge of the repository ever landed.
 	LastMerge     *RosterOpenRowSpaceMergeQueueLastMerge `protobuf:"bytes,7,opt,name=last_merge,json=lastMerge,proto3,oneof" json:"last_merge,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -3642,7 +3642,10 @@ type RosterOpenRowSpaceMergeQueueLastMerge struct {
 	MergedAtMs int64 `protobuf:"varint,1,opt,name=merged_at_ms,json=mergedAtMs,proto3" json:"merged_at_ms,omitempty"`
 	// THE WORKSPACE WHOSE MERGE LANDED, the one the header's "last merge D ago"
 	// names: a click on it switches to this workspace. Always set.
-	Workspace     *v1.WorkspaceRef `protobuf:"bytes,2,opt,name=workspace,proto3" json:"workspace,omitempty"`
+	Workspace *v1.WorkspaceRef `protobuf:"bytes,2,opt,name=workspace,proto3" json:"workspace,omitempty"`
+	// How many of the repository's merges landed today, on the daemon's local
+	// calendar day, counting the last one: drawn as "N today". 0 when the last merge landed before today.
+	MergesToday   uint32 `protobuf:"varint,3,opt,name=merges_today,json=mergesToday,proto3" json:"merges_today,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -3689,6 +3692,13 @@ func (x *RosterOpenRowSpaceMergeQueueLastMerge) GetWorkspace() *v1.WorkspaceRef 
 		return x.Workspace
 	}
 	return nil
+}
+
+func (x *RosterOpenRowSpaceMergeQueueLastMerge) GetMergesToday() uint32 {
+	if x != nil {
+		return x.MergesToday
+	}
+	return 0
 }
 
 // How many workspaces under a merge queue's space are hidden.
@@ -15631,11 +15641,12 @@ const file_frontend_v1_sidebar_proto_rawDesc = "" +
 	"last_merge\x18\a \x01(\v22.frontend.v1.RosterOpenRowSpaceMergeQueueLastMergeH\x02R\tlastMerge\x88\x01\x01B\x05\n" +
 	"\x03runB\r\n" +
 	"\v_escalationB\r\n" +
-	"\v_last_mergeJ\x04\b\x04\x10\x05R\thead_word\"\x83\x01\n" +
+	"\v_last_mergeJ\x04\b\x04\x10\x05R\thead_word\"\xa6\x01\n" +
 	"%RosterOpenRowSpaceMergeQueueLastMerge\x12 \n" +
 	"\fmerged_at_ms\x18\x01 \x01(\x03R\n" +
 	"mergedAtMs\x128\n" +
-	"\tworkspace\x18\x02 \x01(\v2\x1a.workspace.v1.WorkspaceRefR\tworkspace\";\n" +
+	"\tworkspace\x18\x02 \x01(\v2\x1a.workspace.v1.WorkspaceRefR\tworkspace\x12!\n" +
+	"\fmerges_today\x18\x03 \x01(\rR\vmergesToday\";\n" +
 	"!RosterOpenRowSpaceMergeQueueCount\x12\x16\n" +
 	"\x06hidden\x18\x01 \x01(\rR\x06hidden\"t\n" +
 	"&RosterOpenRowSpaceMergeQueueEscalation\x12J\n" +

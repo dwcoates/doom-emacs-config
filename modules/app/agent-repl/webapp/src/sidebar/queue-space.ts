@@ -249,9 +249,9 @@ function pauserWords(by: RosterMergeQueuePauser | undefined, path: string): stri
   }
 }
 
-/** The header's words for a last merge that landed at LANDED_MS, at NOW_MS: "last merge 5m 30s ago". */
-export function lastMergeText(landedMs: number, nowMs: number): string {
-  return `last merge ${formatAge(nowMs - landedMs)} ago`;
+/** The header's words for a last merge that landed at LANDED_MS, at NOW_MS, the Nth of TODAY: "last merge 5m 30s ago - 3 today". */
+export function lastMergeText(landedMs: number, nowMs: number, today: number): string {
+  return `last merge ${formatAge(nowMs - landedMs)} ago - ${today} today`;
 }
 
 /** The glyph's hover on the queue U at NOW_MS: whether it runs, or how and by whom it was paused, and what a click does. */
@@ -313,6 +313,7 @@ export function decorateQueueHeader(box: HTMLElement, label: HTMLElement, u: Ros
   let last: HTMLElement = count ?? label;
   if (u.lastMerge !== undefined) {
     const landedMs = msOf(u.lastMerge.mergedAtMs, `${path}.last_merge.merged_at_ms`);
+    const mergesToday = u.lastMerge.mergesToday;
     const age = document.createElement("span");
     age.className = QUEUE_LAST_MERGE_CLASS;
     // A CLICK SWITCHES TO THE WORKSPACE WHOSE MERGE LANDED, and never reaches
@@ -324,7 +325,7 @@ export function decorateQueueHeader(box: HTMLElement, label: HTMLElement, u: Ros
       void selectWorkspace(age, sc, workspace);
     });
     tickPaint(sc, (nowMs) => {
-      age.textContent = lastMergeText(landedMs, nowMs);
+      age.textContent = lastMergeText(landedMs, nowMs, mergesToday);
     });
     last.after(age);
     last = age;
