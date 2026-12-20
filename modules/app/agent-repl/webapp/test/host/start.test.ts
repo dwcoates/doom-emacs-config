@@ -8,6 +8,7 @@ import { quietWebhostRuntime } from "./webhost-runtime.js";
 import { HOST_ROOT_CLASS, startHost } from "../../src/host/main.js";
 import { WEBHOST_GATE_ID } from "../../src/host/gate.js";
 import { WEBHOST_LOAD_ID } from "../../src/host/load-button.js";
+import { WEBHOST_LOGIN_ID, WEBHOST_TOPBAR_ID } from "../../src/host/topbar.js";
 import type { Host } from "../../src/host/host.js";
 
 let started: Host | null = null;
@@ -60,13 +61,24 @@ describe("startHost", () => {
     expect(document.head.querySelector('style[data-source="render-colors.json#color_values"]')).not.toBeNull();
   });
 
-  it("lays out the load button, and the gate below it, and holds no workspace page", () => {
+  it("lays out the load button, the gate below it, then a held-back page's topbar and login overlay, and holds no workspace page", () => {
     // Act
     started = startHost(document, window, {
       runtime: quiet(), startServices: noServices });
 
     // Assert
-    expect([...document.body.children].map((e) => e.id)).toEqual([WEBHOST_LOAD_ID, WEBHOST_GATE_ID]);
+    expect([...document.body.children].map((e) => e.id)).toEqual(
+      [WEBHOST_LOAD_ID, WEBHOST_GATE_ID, WEBHOST_TOPBAR_ID, WEBHOST_LOGIN_ID]);
+  });
+
+  it("lays out the topbar and its login overlay hidden until a held-back page is shown", () => {
+    // Act
+    started = startHost(document, window, {
+      runtime: quiet(), startServices: noServices });
+
+    // Assert
+    expect([WEBHOST_TOPBAR_ID, WEBHOST_LOGIN_ID].map((id) => document.getElementById(id)?.hidden))
+      .toEqual([true, true]);
   });
 
   it("hands the services' start the load button's element to draw in", () => {
@@ -99,6 +111,22 @@ describe("startHost", () => {
 
     // Assert
     expect(handed?.id).toBe(WEBHOST_GATE_ID);
+  });
+
+  it("hands the services' start the topbar and login overlay elements to draw in", () => {
+    // Arrange
+    let handed: string[] = [];
+
+    // Act
+    started = startHost(document, window, {
+      runtime: quiet(),
+      startServices: (_doc, _win, _host, _runtime, deps) => {
+        handed = [deps.topbar.id, deps.login.id];
+      },
+    });
+
+    // Assert
+    expect(handed).toEqual([WEBHOST_TOPBAR_ID, WEBHOST_LOGIN_ID]);
   });
 
   it("starts the services before the queued calls run", () => {
