@@ -92,7 +92,7 @@ import { EXPANDED_CLASS } from "../../src/expand.js";
 import { selectable } from "../selectable.js";
 import { sentTo } from "./addresses.js";
 import { plainProse } from "../prose.js";
-import stylesheet from "../../src/styles.css?raw";
+import { cascadedValue, inDocument } from "../stylesheet.js";
 
 /** A scroll box's rect, for fixtures whose box is never measured for a collapse. */
 const boxRect = (): DOMRect => ({ top: 0 }) as DOMRect;
@@ -5594,15 +5594,21 @@ describe("createFeedController: the empty-feed prompt", () => {
     expect(prompt(host)?.textContent).toBe("Send a prompt");
   });
 
-  describe("its rule in the stylesheet", () => {
-    const rule = stylesheet.match(/\n\.feed-empty-prompt \{([^}]*)\}/)?.[1] ?? "";
+  describe("as the real stylesheet paints it", () => {
+    const cascaded = (property: string): string => {
+      const { controller, host } = fixture();
+      controller.applyPage(page([]), "replace");
+      const drawn = prompt(host);
+      if (drawn === null) throw new Error("the empty feed drew no prompt");
+      return inDocument(drawn, (el) => cascadedValue(el, property));
+    };
 
     it("is drawn in a sans serif face", () => {
-      expect(rule).toContain("font-family: ui-sans-serif, system-ui, sans-serif;");
+      expect(cascaded("font-family")).toBe("ui-sans-serif, system-ui, sans-serif");
     });
 
     it("is drawn at one and a half times a bubble's size", () => {
-      expect(rule).toContain("font-size: calc(var(--bubble-font-rem) * 1.5rem * var(--feed-text-scale));");
+      expect(cascaded("font-size")).toBe("calc(var(--bubble-font-rem) * 1.5rem * var(--feed-text-scale))");
     });
   });
 
