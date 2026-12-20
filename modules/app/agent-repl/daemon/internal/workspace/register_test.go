@@ -1855,3 +1855,64 @@ func TestBringUpViews(t *testing.T) {
 		})
 	}
 }
+
+func TestTopbarNameDrawsALeadUnderItsDisplayName(t *testing.T) {
+	tests := []struct {
+		name   string
+		record wsm.Workspace
+		want   string
+	}{
+		{name: "an ordinary workspace keeps its own name", record: wsm.Workspace{ID: "w1", Name: "sample", Repo: "repo-1"}, want: "sample"},
+		{name: "a merge queue lead is Merge Queue of its repository", record: wsm.Workspace{ID: "w2", Name: wsm.MergeQueueLeadName, Repo: "repo-1", Leads: wsm.SpaceMergeQueue}, want: "Merge Queue (doom)"},
+		{name: "a repository lead is Production Mediator of its repository", record: wsm.Workspace{ID: "w3", Name: "main (doom)", Repo: "repo-1", Leads: wsm.SpaceRepository}, want: "Production Mediator (doom)"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange.
+			f := newFixture(t)
+			v := f.verbs.(*verbs)
+			f.db.repositories = []wsm.Repository{{ID: "repo-1", Name: "doom", Dir: t.TempDir()}}
+
+			// Act.
+			got, err := v.topbarName(context.Background(), v.deps.Log.Global(), tt.record)
+
+			// Assert.
+			if err != nil || got != tt.want {
+				t.Fatalf("topbarName = %q, %v, want %q", got, err, tt.want)
+			}
+		})
+	}
+}
+
+func TestTopbarNameRecordsALeadsUnreadableRepositoryAtError(t *testing.T) {
+	tests := []struct {
+		name         string
+		repositories []wsm.Repository
+		listErr      error
+		wantErr      string
+		wantMessage  string
+	}{
+		{name: "the registry cannot be read", listErr: errors.New("the state client is closed"), wantErr: "the state client is closed", wantMessage: "could not read the repositories for the lead's topbar name"},
+		{name: "the repository is not registered", repositories: []wsm.Repository{{ID: "other", Name: "x"}}, wantErr: "is not registered", wantMessage: "the lead's repository is not registered, so its topbar name has no repository name"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange.
+			f := newFixture(t)
+			v := f.verbs.(*verbs)
+			f.db.repositories, f.db.listRepositoriesErr = tt.repositories, tt.listErr
+			record := wsm.Workspace{ID: "w2", Name: wsm.MergeQueueLeadName, Repo: "repo-1", Leads: wsm.SpaceMergeQueue}
+
+			// Act.
+			got, err := v.topbarName(context.Background(), v.deps.Log.Global(), record)
+
+			// Assert.
+			if err == nil || !strings.Contains(err.Error(), tt.wantErr) || got != "" {
+				t.Fatalf("topbarName = %q, %v, want an error naming %q", got, err, tt.wantErr)
+			}
+			if _, ok := dlog.FindRecord(f.log.logger.Records(), dlog.RecordQuery{Level: dlog.LevelError, Operation: opRegister, Message: tt.wantMessage}); !ok {
+				t.Fatalf("no ERROR record %q: %+v", tt.wantMessage, f.log.logger.Records())
+			}
+		})
+	}
+}

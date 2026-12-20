@@ -48,7 +48,7 @@ func TestLeadDisplayName(t *testing.T) {
 		want string
 	}{
 		{"repository lead", Workspace{Name: "main (doom)", Leads: SpaceRepository}, "Production Mediator (doom)"},
-		{"merge queue lead", Workspace{Name: MergeQueueLeadName, Leads: SpaceMergeQueue}, "Deploy Mediator (doom)"},
+		{"merge queue lead", Workspace{Name: MergeQueueLeadName, Leads: SpaceMergeQueue}, "Merge Queue (doom)"},
 		{"ordinary workspace", Workspace{Name: "fix-it"}, "fix-it"},
 	}
 	for _, c := range cases {
