@@ -92,6 +92,7 @@ import { EXPANDED_CLASS } from "../../src/expand.js";
 import { selectable } from "../selectable.js";
 import { sentTo } from "./addresses.js";
 import { plainProse } from "../prose.js";
+import { cascadedValue, inDocument } from "../stylesheet.js";
 
 /** A scroll box's rect, for fixtures whose box is never measured for a collapse. */
 const boxRect = (): DOMRect => ({ top: 0 }) as DOMRect;
@@ -5591,6 +5592,24 @@ describe("createFeedController: the empty-feed prompt", () => {
     const { controller, host } = fixture();
     controller.applyPage(page([]), "replace");
     expect(prompt(host)?.textContent).toBe("Send a prompt");
+  });
+
+  describe("as the real stylesheet paints it", () => {
+    const cascaded = (property: string): string => {
+      const { controller, host } = fixture();
+      controller.applyPage(page([]), "replace");
+      const drawn = prompt(host);
+      if (drawn === null) throw new Error("the empty feed drew no prompt");
+      return inDocument(drawn, (el) => cascadedValue(el, property));
+    };
+
+    it("is drawn in a sans serif face", () => {
+      expect(cascaded("font-family")).toBe("ui-sans-serif, system-ui, sans-serif");
+    });
+
+    it("is drawn at one and a half times a bubble's size", () => {
+      expect(cascaded("font-size")).toBe("calc(var(--bubble-font-rem) * 1.5rem * var(--feed-text-scale))");
+    });
   });
 
   it("is detached once a row arrives", () => {

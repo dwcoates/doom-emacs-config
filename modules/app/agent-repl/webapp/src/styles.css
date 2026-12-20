@@ -2509,8 +2509,8 @@ html.sb-resizing, html.sb-resizing * { cursor: row-resize !important; }
 
 /* THE EMPTY-FEED PROMPT (feed/feed-view.ts): a feed that has never emitted
    anything reads "Send a prompt" at the center of the feed viewport, in a
-   bubble's face at three times a bubble's size. #feed-scroll is the nearest
-   positioned ancestor. */
+   sans serif at one and a half times a bubble's size. #feed-scroll is the
+   nearest positioned ancestor. */
 .feed-empty-prompt {
   position: absolute;
   inset: 0;
@@ -2518,8 +2518,8 @@ html.sb-resizing, html.sb-resizing * { cursor: row-resize !important; }
   align-items: center;
   justify-content: center;
   pointer-events: none;
-  font-family: var(--bubble-font-family);
-  font-size: calc(var(--bubble-font-rem) * 3rem * var(--feed-text-scale));
+  font-family: ui-sans-serif, system-ui, sans-serif;
+  font-size: calc(var(--bubble-font-rem) * 1.5rem * var(--feed-text-scale));
   color: var(--muted);
 }
 
