@@ -96,7 +96,6 @@
 (declare-function agent-repl-window--harden "agent-repl-window" (win &rest recipe))
 (declare-function agent-repl-window--input-height "agent-repl-window" (&optional frame ws))
 (declare-function agent-repl-window-sizes-note "window-sizes" (kind win))
-(declare-function agent-repl-window--input-target-height "agent-repl-window" (ws input-win))
 (declare-function agent-repl-window--apply-height "agent-repl-window" (win lines &optional ws))
 (declare-function agent-repl--panels-visible-p "agent-repl-panels" ())
 (declare-function agent-repl--call-in-background-workspace "workspace" (ws fn))
@@ -1235,8 +1234,8 @@ panels — the extra-windows-on-first-switch bug."
             (agent-repl--info ws "display-webview: mounted webview-window={webview_window} input-hidden-by-gate=t"
                               :webview_window win))
       ;; Hybrid UI: the classic input panel sits below the webview,
-      ;; hardened with the standard panel recipe (dedicated,
-      ;; height-locked, delete-protected, mini-window-shrink-proof).
+      ;; hardened with the panel recipe (dedicated,
+      ;; delete-protected, mini-window-shrink-proof).
       ;; Focus lands there — typing is the whole point of the panel.
       ;;
       ;; The composer's height is the frame's, not this window's: it
@@ -1246,19 +1245,14 @@ panels — the extra-windows-on-first-switch bug."
       ;; at the instant of the mount, so workspaces disagreed with each
       ;; other and a remount changed one workspace's composer under the
       ;; user.  The resize after the split is the check that the frame
-      ;; granted the lines the split asked for, and it runs BEFORE the
-      ;; hardening that locks the height.
-      ;; The split takes the floor; once the buffer is in the window, its
-      ;; text decides how far above the floor it grows
-      ;; (`agent-repl-window--input-target-height'), so a workspace shown
-      ;; with a long draft shows all of it.
-      (let* ((floor-height (agent-repl-window--input-height (window-frame win) ws))
-             (input-win (split-window win (- floor-height) 'below))
-             (target-height nil)
+      ;; granted the lines the split asked for.  The height is not
+      ;; locked, so the owner can resize the composer by hand
+      ;; (window-sizes.el stores it).
+      (let* ((height (agent-repl-window--input-height (window-frame win) ws))
+             (input-win (split-window win (- height) 'below))
              (actual-height nil))
         (set-window-buffer input-win input-buf)
-        (setq target-height (agent-repl-window--input-target-height ws input-win))
-        (setq actual-height (agent-repl-window--apply-height input-win target-height ws))
+        (setq actual-height (agent-repl-window--apply-height input-win height ws))
         (agent-repl-window--harden input-win
                                    :dedicate       t
                                    :delete-protect t
@@ -1266,8 +1260,8 @@ panels — the extra-windows-on-first-switch bug."
         ;; No size-fix: the user resizes the composer (window-sizes.el stores it).
         (agent-repl-window-sizes-note 'input input-win)
         (select-window input-win)
-        (agent-repl--log ws "display-webview: mounted webview-window={webview_window} input-window={input_window} input-height={input_height} target-height={target_height}"
-                         :webview_window win :input_window input-win :input_height actual-height :target_height target-height))))
+        (agent-repl--log ws "display-webview: mounted webview-window={webview_window} input-window={input_window} input-height={input_height}"
+                         :webview_window win :input_window input-win :input_height actual-height))))
     ;; THE SIDEBAR STANDS BESIDE THE PANELS, in a full-height window of its
     ;; own at the frame's left edge (sidebar-view.el).  One for every
     ;; workspace: a switch leaves the standing one where it is.

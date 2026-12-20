@@ -2900,7 +2900,7 @@ Emacs build, so an adopted panel routes the reload keystroke to
               ;; Act
               (agent-repl--frontend-display-webview "ws1" buf)
               ;; Assert
-              (should (= (window-total-height (get-buffer-window input-buf))
+              (should (= (agent-repl-window--input-body-lines (get-buffer-window input-buf))
                          (agent-repl-window--input-height)))))
         (delete-other-windows)
         (kill-buffer buf)
@@ -2985,37 +2985,26 @@ while a bottom side window stood came out shorter than its siblings."
         (kill-buffer input-buf)
         (kill-buffer side-buf)))))
 
-(ert-deftest agent-repl-test-frontend-a-restored-composer-mounts-grown-to-its-text ()
-  "A RESTORED workspace — composer buffer already alive and full of text —
-mounts grown to its text, which stops at `agent-repl-input-max-height-factor'
-times the height a freshly created one mounts at."
-  (let ((buf1 (generate-new-buffer "*fake-webview-h5a*"))
-        (buf2 (generate-new-buffer "*fake-webview-h5b*"))
-        (fresh (generate-new-buffer "*agent-panel-input-ws1*"))
-        (restored (generate-new-buffer "*agent-panel-input-ws2*"))
-        (created nil))
-    (unwind-protect
-        (agent-repl-test-frontend--mounting
-          ;; Arrange — ws1 is created; ws2's composer pre-exists with content.
-          (with-current-buffer restored
-            (insert (mapconcat #'identity (make-list 40 "carried-over text") "\n")))
-          (agent-repl-test--with-frontend-ws "ws1" '(:project-dir "/w")
-            (cl-letf (((symbol-function 'agent-repl--ensure-input-buffer)
-                       (lambda (_ws) fresh)))
-              (agent-repl--frontend-display-webview "ws1" buf1)
-              (setq created (window-total-height (get-buffer-window fresh)))))
-          (agent-repl-test--with-frontend-ws "ws2" '(:project-dir "/w2")
-            (cl-letf (((symbol-function 'agent-repl--ensure-input-buffer)
-                       (lambda (_ws) restored)))
-              ;; Act
-              (let ((agent-repl-input-max-height-factor 3))
-                (agent-repl--frontend-display-webview "ws2" buf2))
-              ;; Assert
-              (should (= (window-total-height (get-buffer-window restored))
-                         (* 3 created))))))
-      (delete-other-windows)
-      (dolist (b (list buf1 buf2 fresh restored))
-        (when (buffer-live-p b) (kill-buffer b))))))
+(ert-deftest agent-repl-test-frontend-the-composer-mounts-without-a-height-lock ()
+  "The mount hardens the composer but never size-locks it, so a hand resize takes."
+  (agent-repl-test--with-frontend-ws "ws1" '(:project-dir "/w")
+    (let ((buf (generate-new-buffer "*fake-webview-h5*"))
+          (input-buf (generate-new-buffer "*agent-panel-input-ws1*"))
+          (harden-args nil))
+      (unwind-protect
+          (cl-letf (((symbol-function 'agent-repl--panels-visible-p) (lambda () nil))
+                    ((symbol-function 'agent-repl-window--harden)
+                     (lambda (_win &rest args) (setq harden-args args)))
+                    ((symbol-function 'agent-repl--ensure-input-buffer)
+                     (lambda (_ws) input-buf)))
+            ;; Act
+            (agent-repl--frontend-display-webview "ws1" buf)
+            ;; Assert
+            (should harden-args)
+            (should-not (plist-member harden-args :size-fix)))
+        (delete-other-windows)
+        (kill-buffer buf)
+        (kill-buffer input-buf)))))
 
 (ert-deftest agent-repl-test-frontend-composer-mount-records-its-height ()
   "The mount record carries the height the composer actually got."
@@ -3034,7 +3023,7 @@ times the height a freshly created one mounts at."
               ;; Assert
               (should (cl-find-if
                        (lambda (m)
-                         (string-match-p "display-webview: mounted .*input-height=[0-9]+ target-height=[0-9]+" m))
+                         (string-match-p "display-webview: mounted .*input-height=[0-9]+" m))
                        records))))
         (delete-other-windows)
         (kill-buffer buf)

@@ -18,7 +18,7 @@
 ;; as the user's only while the frame's own extent (its width for the sidebar,
 ;; the root window's height for the composer) is unchanged since that sighting:
 ;; a frame resize, or a tab bar line appearing, moves the windows too and is
-;; not a choice.  The composer's own growth to fit its text
+;; not a choice.  The program's own sizing of the composer
 ;; (`agent-repl-window--apply-height') tells the observer its new height
 ;; (`agent-repl-window-sizes-note') so it is never taken for one.
 ;;

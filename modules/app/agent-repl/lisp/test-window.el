@@ -488,7 +488,7 @@ non-nil, is the gate the host view states for \"cur\".  SIDEBAR says
 whether the sidebar's window stands (it does unless nil), and
 SIDEBAR-SHOWN, a thunk, is called with each connection the sidebar was
 shown on.  INPUT-LINES is the composer height the frame derives
-\(`agent-repl-window--input-height'), the input window's own height when nil.
+\(`agent-repl-window--input-height'), the input window's own body lines when nil.
 Returns the list of workspaces a repair was dispatched for."
   (let ((view-buf (generate-new-buffer " *elt-view*"))
         (input-buf (generate-new-buffer " *elt-input*"))
@@ -519,7 +519,7 @@ Returns the list of workspaces a repair was dispatched for."
                        (lambda (&rest _)
                          (or input-lines
                              (let ((win (get-buffer-window input-buf)))
-                               (and win (window-total-height win))))))
+                               (and win (agent-repl-window--input-body-lines win))))))
                       ((symbol-function 'agent-repl-host-conn) (lambda (_ws) 'conn))
                       ((symbol-function 'agent-repl-sidebar-view-show)
                        (lambda () (when sidebar-shown (funcall sidebar-shown)))))
@@ -559,16 +559,20 @@ repair is dispatched."
     (agent-repl-window-test--run-ensure-layout
      :show-view t :show-input t :input-lines 3
      :after (lambda ()
-              (push (window-total-height (get-buffer-window " *elt-input*")) heights)))
+              (push (agent-repl-window--input-body-lines (get-buffer-window " *elt-input*"))
+                    heights)))
     (should (equal heights '(3)))))
 
 (ert-deftest agent-repl-window-test-ensure-layout-leaves-an-exact-composer-alone ()
   "A composer already at the derived height is not resized."
-  (let ((resized nil))
-    (cl-letf (((symbol-function 'agent-repl-window--apply-height)
-               (lambda (&rest _) (setq resized t) 0)))
-      (agent-repl-window-test--run-ensure-layout :show-view t :show-input t))
-    (should-not resized)))
+  (let ((before nil) (after nil))
+    (agent-repl-window-test--run-ensure-layout
+     :show-view t :show-input t
+     :setup (lambda ()
+              (setq before (window-pixel-height (get-buffer-window " *elt-input*"))))
+     :after (lambda ()
+              (setq after (window-pixel-height (get-buffer-window " *elt-input*")))))
+    (should (= after before))))
 
 (ert-deftest agent-repl-window-test-ensure-input-height-answers-nil-when-the-frame-refuses ()
   "A resize that leaves the height unchanged answers nil, so no reconcile loops on it."
@@ -583,9 +587,8 @@ repair is dispatched."
   "A resize that moves the height answers non-nil."
   (agent-repl-window-test--with-temp-frame
     (let* ((win (split-window))
-           (target (1+ (window-total-height win))))
-      (cl-letf (((symbol-function 'agent-repl-window--input-height) (lambda (&rest _) target))
-                ((symbol-function 'agent-repl-window--apply-height) (lambda (&rest _) target)))
+           (target (1+ (agent-repl-window--input-body-lines win))))
+      (cl-letf (((symbol-function 'agent-repl-window--input-height) (lambda (&rest _) target)))
         (should (agent-repl-window--ensure-input-height "cur" win))))))
 
 ;; A POPUP STANDS IN FOR THE VIEW (popup.el): the lone composer it leaves is
@@ -605,95 +608,33 @@ repair is dispatched."
         (with-current-buffer popup (setq agent-repl-popup--stand-in nil))
         (kill-buffer popup)))))
 
-;; THE COMPOSER GROWS TO FIT ITS TEXT, between its normal height and
-;; `agent-repl-input-max-height-factor' times it.
-
-(defmacro agent-repl-window-test--with-composer (text &rest body)
-  "Run BODY with `win' showing a visual-line composer buffer holding TEXT.
-The window is split off the bottom of a fresh frame layout, owned by \"ws\"."
-  (declare (indent 1))
+(defmacro agent-repl-window-test--with-hand-composer (&rest body)
+  "Run BODY with `win' a program-sized, input-mode composer of 6 lines.
+`window-min-height' is 1 so a test may resize the composer as far down as
+it needs."
+  (declare (indent 0))
   `(agent-repl-window-test--with-temp-frame
-     (let ((buf (generate-new-buffer " *elt-grow*")))
-       (unwind-protect
-           (let ((win (split-window nil -4 'below)))
-             (with-current-buffer buf
-               (visual-line-mode 1)
-               (insert ,text))
-             (set-window-buffer win buf)
-             ,@body)
-         (kill-buffer buf)))))
+     (agent-repl-window-test--with-fresh-height-cache
+       (let ((buf (generate-new-buffer " *elt-hand*"))
+             (window-min-height 1))
+         (unwind-protect
+             (let ((win (split-window nil -6 'below)))
+               (with-current-buffer buf (agent-repl-input-mode))
+               (set-window-buffer win buf)
+               (set-frame-parameter nil agent-repl-window--input-height-parameter
+                                    (cons (cons (frame-height) nil) 6))
+               (agent-repl-window--apply-height win 6 "ws")
+               ,@body)
+           (kill-buffer buf))))))
 
-(ert-deftest agent-repl-window-test-input-content-lines-counts-wrapped-lines ()
-  "A long line counts every screen line it wraps to, plus the window's border rows."
-  (agent-repl-window-test--with-composer (make-string 300 ?a)
-    (let ((overhead (- (window-total-height win) (window-body-height win)))
-          (wrapped (ceiling 300 (1- (window-width win)))))
-      (should (= (+ overhead wrapped)
-                 (agent-repl-window--input-content-lines win 100))))))
-
-(ert-deftest agent-repl-window-test-input-content-lines-stops-at-the-bound ()
-  "Text taller than the bound answers the bound."
-  (agent-repl-window-test--with-composer (make-string 40 ?\n)
-    (should (= 6 (agent-repl-window--input-content-lines win 6)))))
-
-(ert-deftest agent-repl-window-test-input-content-lines-of-an-empty-composer-is-one-line ()
-  "An empty composer takes one line besides its border rows."
-  (agent-repl-window-test--with-composer ""
-    (should (= (1+ (- (window-total-height win) (window-body-height win)))
-               (agent-repl-window--input-content-lines win 100)))))
-
-(defun agent-repl-window-test--target-for (content-lines)
-  "The target height with a floor of 5, a factor of 3, and CONTENT-LINES of text.
-Returns (TARGET . BOUND), BOUND being the bound the text was measured to."
-  (let ((agent-repl-input-max-height-factor 3)
-        (bound nil))
-    (cl-letf (((symbol-function 'agent-repl-window--input-height) (lambda (&rest _) 5))
-              ((symbol-function 'agent-repl-window--input-content-lines)
-               (lambda (_win max) (setq bound max) (min max content-lines))))
-      (cons (agent-repl-window--input-target-height "ws" (selected-window)) bound))))
-
-(ert-deftest agent-repl-window-test-input-target-height-is-the-floor-for-short-text ()
-  "Text shorter than the normal height leaves the composer at it."
-  (should (= 5 (car (agent-repl-window-test--target-for 2)))))
-
-(ert-deftest agent-repl-window-test-input-target-height-follows-text-above-the-floor ()
-  "Text taller than the normal height grows the composer to the text."
-  (should (= 9 (car (agent-repl-window-test--target-for 9)))))
-
-(ert-deftest agent-repl-window-test-input-target-height-stops-at-the-factor ()
-  "Text taller than the factor times the floor stops at that ceiling."
-  (should (equal '(15 . 15) (agent-repl-window-test--target-for 40))))
-
-(ert-deftest agent-repl-window-test-ensure-layout-leaves-a-grown-composer-grown ()
-  "A reconcile sizes the composer to its text, never back down to the floor."
-  (let ((heights nil))
-    (cl-letf (((symbol-function 'agent-repl-window--input-content-lines)
-               (lambda (&rest _) 6)))
-      (agent-repl-window-test--run-ensure-layout
-       :show-view t :show-input t :input-lines 3
-       :after (lambda ()
-                (push (window-total-height (get-buffer-window " *elt-input*")) heights))))
-    (should (equal heights '(6)))))
-
-(ert-deftest agent-repl-window-test-fit-input-resizes-when-the-line-count-changes ()
-  "An edit that changes how many lines the text takes re-asserts the height."
-  (agent-repl-window-test--with-composer "one line"
-    (let ((ensured nil))
-      (cl-letf (((symbol-function 'agent-repl-window--ensure-input-height)
-                 (lambda (ws w) (push (list ws w) ensured) t)))
-        (should (agent-repl-window-fit-input "ws" win))
-        (should (equal ensured (list (list "ws" win))))))))
-
-(ert-deftest agent-repl-window-test-fit-input-skips-an-edit-that-keeps-the-line-count ()
-  "A second fit with the text on as many lines resizes nothing."
-  (agent-repl-window-test--with-composer "one line"
-    (let ((ensured 0))
-      (cl-letf (((symbol-function 'agent-repl-window--ensure-input-height)
-                 (lambda (&rest _) (setq ensured (1+ ensured)) t)))
-        (agent-repl-window-fit-input "ws" win)
-        (with-current-buffer (window-buffer win) (insert "x"))
-        (should-not (agent-repl-window-fit-input "ws" win))
-        (should (= 1 ensured))))))
+(ert-deftest agent-repl-window-test-the-grow-to-fit-feature-is-gone ()
+  "Neither the fit entry points nor the growth ceiling exist."
+  (dolist (sym '(agent-repl-window-fit-input
+                 agent-repl-window--input-content-lines
+                 agent-repl-window--input-target-height
+                 agent-repl--input-fit-on-change))
+    (should-not (fboundp sym)))
+  (should-not (boundp 'agent-repl-input-max-height-factor)))
 
 (ert-deftest agent-repl-window-test-apply-height-re-preserves-a-preserved-height ()
   "A resize of a window whose height is preserved preserves the new height."
@@ -1513,7 +1454,7 @@ workspace mounted while the frame carried something else came out short."
       ;; Act
       (agent-repl-window--apply-height win 6 nil)
       ;; Assert
-      (should (= (window-total-height win) 6)))))
+      (should (= (agent-repl-window--input-body-lines win) 6)))))
 
 (ert-deftest agent-repl-window-test-apply-height-returns-the-real-height ()
   "The return value is the height the window HAS, never the one requested."
@@ -1523,7 +1464,7 @@ workspace mounted while the frame carried something else came out short."
       ;; Act
       (let ((actual (agent-repl-window--apply-height win 10000 nil)))
         ;; Assert
-        (should (= actual (window-total-height win)))
+        (should (= actual (agent-repl-window--input-body-lines win)))
         (should (< actual 10000))))))
 
 (ert-deftest agent-repl-window-test-apply-height-records-a-refused-resize ()
@@ -1723,15 +1664,15 @@ frame's line height: the gate neither overlaps the feed nor leaves a gap."
                     (should (= live (* lines (frame-char-height)))))))
             (kill-buffer buffer)))))))
 
-(ert-deftest agent-repl-window-test-the-dock-of-a-grown-composer-is-its-normal-height ()
-  "A composer grown by its text docks the gate at its normal height."
+(ert-deftest agent-repl-window-test-the-dock-of-a-hand-sized-composer-is-its-own-height ()
+  "A composer the owner sized docks the gate at the height it has."
   (agent-repl-window-test--with-temp-frame
     (agent-repl-test--with-clean-state
       (let ((win (split-window nil -7 'below)))
         (cl-letf (((symbol-function 'agent-repl-window--panel-window)
                    (lambda (_kind &optional _ws _frame) win))
                   ((symbol-function 'agent-repl-window--input-height) (lambda (&rest _) 4)))
-          (should (= (- (window-pixel-height win) (* 3 (frame-char-height)))
+          (should (= (window-pixel-height win)
                      (agent-repl-window--gate-dock-pixels "ws"))))))))
 
 (ert-deftest agent-repl-window-test-the-dock-height-with-no-host-is-recorded ()
@@ -1923,3 +1864,45 @@ the foreign window stood), :selected (`:input', `:view' or `:other'), and
                         "window--focus-input: ws=cur panels alone .* selecting input window=#<window .* from=#<window"
                         line))
                      (plist-get run :logs)))))
+
+;; THE COMPOSER'S BODY IS A WHOLE NUMBER OF TEXT LINES, so Emacs never
+;; scrolls its first line out of view to show the cursor on a partial one.
+
+(defmacro agent-repl-window-test--with-line-height (height &rest body)
+  "Run BODY with every window's default line height reading HEIGHT pixels."
+  (declare (indent 1))
+  `(cl-letf (((symbol-function 'window-default-line-height) (lambda (&optional _w) ,height)))
+     ,@body))
+
+(ert-deftest agent-repl-window-test-derived-height-is-whole-lines ()
+  "A composer given 3 lines at a 4-pixel line has a body of exactly 12 pixels."
+  (agent-repl-window-test--with-hand-composer
+    (agent-repl-window-test--with-line-height 4
+      (should (= 3 (agent-repl-window--apply-height win 3 "ws")))
+      (should (= 12 (- (window-pixel-height win)
+                       (agent-repl-window--input-chrome-pixels win)))))))
+
+(ert-deftest agent-repl-window-test-stored-size-is-applied-as-whole-lines ()
+  "A stored hand-resize fraction reconciles to a body of whole lines at a 4-pixel line."
+  (agent-repl-window-test--with-hand-composer
+    (agent-repl-window-test--with-line-height 4
+      (let* ((base (window-total-height (frame-root-window)))
+             (fraction (/ 3.0 base)))
+        (cl-letf (((symbol-function 'agent-repl-window-sizes-get)
+                   (lambda (_kind) fraction)))
+          (should (agent-repl-window--ensure-input-height "ws" win))
+          (should (= 3 (agent-repl-window--input-body-lines win)))
+          (should (= 12 (- (window-pixel-height win)
+                           (agent-repl-window--input-chrome-pixels win)))))))))
+
+(ert-deftest agent-repl-window-test-body-stays-whole-lines-after-a-reconcile ()
+  "A reconcile of a composer off its whole-line height snaps its body to the cache."
+  (agent-repl-window-test--with-hand-composer
+    (agent-repl-window-test--with-line-height 4
+      (set-frame-parameter nil agent-repl-window--input-height-parameter
+                           (cons (cons (frame-height) nil) 3))
+      (should (agent-repl-window--ensure-input-height "ws" win))
+      (should (= 0 (mod (- (window-pixel-height win)
+                           (agent-repl-window--input-chrome-pixels win))
+                        4)))
+      (should-not (agent-repl-window--ensure-input-height "ws" win)))))

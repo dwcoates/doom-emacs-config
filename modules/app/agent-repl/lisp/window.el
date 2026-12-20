@@ -66,7 +66,7 @@
 (defvar agent-repl-input-height-line-offset)
 (declare-function agent-repl-window-sizes-get "window-sizes")
 (declare-function agent-repl-window-sizes-note "window-sizes")
-(defvar agent-repl-input-max-height-factor)
+(defvar agent-repl-input-border-width)
 (defvar agent-repl-host-update-functions)
 
 (require 'cl-lib)
@@ -325,10 +325,11 @@ Each keyword is independent and may be omitted:
                                  "window--harden: fringes=unrecognized value={value} window={window}"
                                  :value (prin1-to-string fringes) :window (prin1-to-string win)))))))
 
-;;;; --- The composer's fixed height ----------------------------------------
+;;;; --- The composer's frame-wide height ----------------------------------------
 ;;
 ;; The composer (`*agent-panel-input-WS*') must be the SAME height in
-;; every workspace and stay that height for the life of the frame.  It
+;; every workspace and keep that height for the life of the frame, unless
+;; the owner resizes it by hand (window-sizes.el stores it).  It
 ;; used not to be: the mount split its host window by
 ;; `agent-repl-input-height-fraction' of THAT WINDOW's height at THAT
 ;; INSTANT, so the number of lines depended on what the frame happened
@@ -348,17 +349,24 @@ Each keyword is independent and may be omitted:
 ;; (`frame-root-window'), which is exactly what the host window measured
 ;; when the mount found the frame in the state it expects.
 ;;
+;; The height is a number of WHOLE TEXT LINES of the composer's body, and
+;; it is applied in pixels: the body is that many `window-default-line-height's
+;; tall, with the border's header and mode lines and the divider added on
+;; top (`agent-repl-window--input-chrome-pixels').  Sizing a window by
+;; total lines left a body of a line count with a fraction in it, and
+;; Emacs scrolls the first line half out of view to show the cursor on the
+;; partial last one.
+;;
 ;; The cache key is the frame's TEXT height, so a genuine frame resize
 ;; re-derives while a tab-bar row appearing or disappearing (which
 ;; shrinks the main area without changing the frame's text height) does
 ;; not.
 
 (defconst agent-repl-window--input-height-minimum 2
-  "Fewest total lines the composer may be given.
+  "Fewest body text lines the composer may be given.
 A frame small enough to drive the declared fraction below this would
 produce a composer with no usable body; the floor keeps two typing lines
-rather than letting the arithmetic decide.  The composer draws no mode
-line, so every one of its lines is body.")
+rather than letting the arithmetic decide.")
 
 (defconst agent-repl-window--input-height-parameter 'agent-repl-input-height
   "Frame parameter caching the composer height for a frame.
@@ -368,7 +376,7 @@ STORED the user's stored fraction (window-sizes.el) or nil.  A mismatch on the
 car re-derives.")
 
 (defun agent-repl-window--input-height (&optional frame ws)
-  "Return the composer's fixed height in total lines for FRAME.
+  "Return the composer's height in whole body text lines for FRAME.
 
 FRAME defaults to the selected frame; WS names the workspace for
 diagnostics only.  The value is derived once per frame geometry from
@@ -376,7 +384,8 @@ diagnostics only.  The value is derived once per frame geometry from
 `agent-repl-input-height-line-offset', and cached
 in `agent-repl-window--input-height-parameter', so every mount on the
 frame — including a remount, a layout repair, and a restored workspace
-— receives the same number.  Never smaller than
+— receives the same number.  A hand resize of a composer is stored by
+window-sizes.el and replaces the derived number.  Never smaller than
 `agent-repl-window--input-height-minimum'."
   (let* ((frame (or frame (selected-frame)))
          (log-ws (agent-repl--ws-log-scope (or ws (agent-repl--ws-current-name))))
@@ -404,11 +413,33 @@ frame — including a remount, a layout repair, and a restored workspace
                          :floor agent-repl-window--input-height-minimum :lines lines)
         lines))))
 
-(defun agent-repl-window--apply-height (win lines &optional ws)
-  "Make WIN exactly LINES total lines tall, returning the height it ends at.
+(defun agent-repl-window--input-chrome-pixels (win)
+  "Return the pixels of WIN that are not its body text: the composer's chrome.
+The border's header and mode lines (`agent-repl--input-border-line'), each
+`agent-repl-input-border-width' tall when the buffer shows one, and the
+bottom divider.  Counted from what the program draws, not measured off
+WIN, because a window's header and mode line heights read as an estimate
+until its first redisplay, and a mount sizes the composer before that."
+  (with-current-buffer (window-buffer win)
+    (+ (* agent-repl-input-border-width
+          (cl-count-if #'identity (list header-line-format mode-line-format)))
+       (window-bottom-divider-width win))))
 
-The split that creates the composer already asks for LINES, so this is
-the check that the frame actually granted them: `split-window' clamps
+(defun agent-repl-window--input-body-lines (win)
+  "Return the whole text lines WIN's body holds, rounded to the nearest."
+  (round (- (window-pixel-height win) (agent-repl-window--input-chrome-pixels win))
+         (window-default-line-height win)))
+
+(defun agent-repl-window--apply-height (win lines &optional ws)
+  "Make WIN's body exactly LINES whole text lines, returning the lines it ends at.
+
+The body's pixel height is LINES times `window-default-line-height', so
+the text area never ends in a partial line, which Emacs scrolls the first
+line out of view to show the cursor on.  The chrome around it
+\(`agent-repl-window--input-chrome-pixels') is added on top.
+
+The split that creates the composer already asks for about LINES, so this
+is the check that the frame actually granted them: `split-window' clamps
 against `window-min-height' and the host's own size, and a clamped
 composer is the visible defect.  A refused resize is RECORDED with the
 error it refused with (at debug — a composer a line short is cosmetic
@@ -418,14 +449,16 @@ and never the request."
   (let ((log-ws (agent-repl--ws-log-scope (or ws (agent-repl--ws-current-name)))))
     (unless (window-live-p win)
       (error "agent-repl-window--apply-height: window %S is not live" win))
-    (let ((actual (window-total-height win)))
-      (if (= actual lines)
+    (let ((actual (window-pixel-height win))
+          (target (+ (* lines (window-default-line-height win))
+                     (agent-repl-window--input-chrome-pixels win))))
+      (if (= actual target)
           (agent-repl--log log-ws
                            "window--apply-height: outcome=already-exact window={window} lines={lines}"
                            :window (prin1-to-string win) :lines lines)
         (condition-case err
             (progn
-              (window-resize win (- lines actual) nil t)
+              (window-resize win (- target actual) nil nil t)
               ;; A preserved height is the size Emacs defends for WIN, so a
               ;; height preserved before this resize is re-taken at the new
               ;; one, or the next rebalance would put the old one back.
@@ -434,85 +467,34 @@ and never the request."
               (agent-repl-window-sizes-note 'input win)
               (agent-repl--log log-ws
                                "window--apply-height: outcome=resized window={window} from={from} to={to} actual={actual}"
-                               :window (prin1-to-string win) :from actual :to lines :actual (window-total-height win)))
+                               :window (prin1-to-string win) :from actual :to target :actual (window-pixel-height win)))
           (error
            (agent-repl--log log-ws
                             "window--apply-height: outcome=refused window={window} from={from} requested={requested} actual={actual} err={err}"
-                            :window (prin1-to-string win) :from actual :requested lines :actual (window-total-height win) :err (prin1-to-string err)))))
-      (window-total-height win))))
+                            :window (prin1-to-string win) :from actual :requested target :actual (window-pixel-height win) :err (prin1-to-string err)))))
+      (agent-repl-window--input-body-lines win))))
 
-;;;; --- The composer grows to fit its text ---------------------------------
+;;;; --- Re-asserting the composer's height ---------------------------------
 ;;
-;; The fixed height above is the composer's FLOOR.  Text that wraps past
-;; it grows the composer, up to `agent-repl-input-max-height-factor' times
-;; the floor, and the composer scrolls inside beyond that; deleting the
-;; text (a send clears it) shrinks it back.  The grown height is not a
-;; second number the reconcile could disagree with: every resize, the
-;; mount's, the reconcile's and the typing's, asks
-;; `agent-repl-window--input-target-height', so a reconcile can never undo
-;; a grown composer and the typing can never undo the floor.
-
-(defun agent-repl-window--input-content-lines (win max-lines)
-  "Total lines WIN needs to show all of its buffer, at most MAX-LINES.
-Measured by the display engine (`window-text-pixel-size') in WIN's own
-width, so soft-wrapped lines and the composer's images count at the
-height they are drawn at.  The measurement stops at MAX-LINES, so a long
-draft costs no more than a ceiling's worth of layout.  The lines WIN
-spends on anything but its body (its border rows) are added back."
-  (let* ((line (window-default-line-height win))
-         (overhead (- (window-total-height win) (window-body-height win)))
-         (pixels (cdr (window-text-pixel-size win nil nil nil (* max-lines line)))))
-    (min max-lines (+ overhead (max 1 (ceiling pixels line))))))
-
-(defun agent-repl-window--input-target-height (ws input-win)
-  "The height WS's composer INPUT-WIN should have for the text it holds.
-Never below the frame's composer height (`agent-repl-window--input-height'),
-never above `agent-repl-input-max-height-factor' times it, and otherwise
-the lines its text takes (`agent-repl-window--input-content-lines')."
-  (let* ((floor (agent-repl-window--input-height (window-frame input-win) ws))
-         (ceiling (* floor agent-repl-input-max-height-factor)))
-    (max floor (agent-repl-window--input-content-lines input-win ceiling))))
+;; The owner may resize the composer by hand, such as by dragging its
+;; divider.  The window is not size-locked, so the drag takes, and
+;; window-sizes.el stores it as the user's size, which
+;; `agent-repl-window--input-height' then derives every composer's height
+;; from, so a reconcile or a remount keeps it.
 
 (defun agent-repl-window--ensure-input-height (ws input-win)
   "Re-assert WS's composer height on INPUT-WIN, non-nil when it changed.
 The mount sizes the composer once (`agent-repl-window--apply-height'), but
-the frame can change under it afterwards: the tab bar's line appearing for
-a zettel chat thread took a line off the view and gave one to the
-composer, so a thread's composer stood a line taller than a workspace's.
-Every composer therefore answers to `agent-repl-window--input-target-height',
-the one source, at the mount, at every layout reconcile, and as its text
-grows or shrinks.  A resize the frame refuses leaves the height as it was
-and answers nil, so the reconcile does not re-trigger itself on a height it
-cannot change."
-  (let* ((target (agent-repl-window--input-target-height ws input-win))
-         (before (window-total-height input-win)))
-    (unless (= before target)
-      (/= before (agent-repl-window--apply-height input-win target ws)))))
-
-(defvar-local agent-repl-window--input-fitted-lines nil
-  "The lines the composer's text took when its height was last fitted.
-Compared on every edit, so the composer is resized, and its resize logged,
-only when an edit changes how many lines its text takes.")
-
-(defun agent-repl-window-fit-input (ws win)
-  "Fit WS's composer window WIN to its text as an edit leaves it.
-Called from the composer's `after-change-functions'
-\(`agent-repl--input-fit-on-change'), so per keystroke: it measures the
-text's lines (`agent-repl-window--input-content-lines') and does nothing
-more unless that count changed since the last fit, then re-asserts the
-height (`agent-repl-window--ensure-input-height').  A composer with no
-window (hidden behind a gate, or WS not on screen) is fitted by its next
-mount instead, so the caller passes only a live WIN.  Returns non-nil when
-the height changed."
-  ;; Bounded by the frame's main area, not the ceiling, so a keystroke
-  ;; that changes nothing reads no height (whose read is logged).
-  (let ((lines (agent-repl-window--input-content-lines
-                win (window-total-height (frame-root-window (window-frame win)))))
-        (buf (window-buffer win)))
-    (unless (eql lines (buffer-local-value 'agent-repl-window--input-fitted-lines buf))
-      (with-current-buffer buf
-        (setq agent-repl-window--input-fitted-lines lines))
-      (agent-repl-window--ensure-input-height ws win))))
+the frame's composer height can move afterwards: a hand resize in another
+workspace changed it, or the frame did.  Every composer therefore answers
+to `agent-repl-window--input-height', the one source, at the mount and at
+every layout reconcile.  A resize the frame refuses leaves the height as
+it was and answers nil, so the reconcile does not re-trigger itself on a
+height it cannot change."
+  (let* ((target (agent-repl-window--input-height (window-frame input-win) ws))
+         (before (window-pixel-height input-win)))
+    (agent-repl-window--apply-height input-win target ws)
+    (/= before (window-pixel-height input-win))))
 
 (defun agent-repl-window--unharden (win)
   "Undo every lock `agent-repl-window--harden' can put on WIN, but its fringes.
@@ -843,18 +825,13 @@ hides the input too."
 
 (defun agent-repl-window--gate-dock-pixels (ws)
   "The pixel height of the space WS's input window takes, for the docked gate.
-The input's normal height, never the height its text grew it to
-\(`agent-repl-window-fit-input'), so a gate's size never depends on the
-draft under it.  The live input window's own pixel height, less the lines
-it grew by, when it is on screen; otherwise the height a mount would give
-it, its line count on the frame (`agent-repl-window--input-height') at the
-frame's line height."
+The live input window's own pixel height when it is on screen, so the
+gate fills exactly the slot the composer had, however the owner sized it;
+otherwise the height a mount would give it, its line count on the frame
+\(`agent-repl-window--input-height') at the frame's line height."
   (let ((win (agent-repl-window--panel-window :input ws)))
     (if (window-live-p win)
-        (let ((floor (agent-repl-window--input-height (window-frame win) ws)))
-          (- (window-pixel-height win)
-             (* (max 0 (- (window-total-height win) floor))
-                (frame-char-height (window-frame win)))))
+        (window-pixel-height win)
       (* (agent-repl-window--input-height nil ws) (frame-char-height)))))
 
 (defun agent-repl-window-tell-gate-dock (ws)
