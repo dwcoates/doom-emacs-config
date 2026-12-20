@@ -123,19 +123,60 @@ events notify, so Slack's per-channel settings hold.
   invalid `NotificationSeconds`. A macOS update that breaks the closer
   shows in the log the first time, never as notifications that silently
   stay up.
-- The Accessibility permission is the installer's
+- The Accessibility permission (which the Space switch's event tap needs too) is the installer's
   `launcher-accessibility-permission` entry (`--check-accessibility`,
   `--request-accessibility`). macOS keys it to the app's signature, which is
   why Zettel is signed with the local identity (`bin/lib-signing.sh`) rather
   than ad hoc: an ad hoc signature changes with every build, and every deploy
   would lose the permission.
 
+## Space switches are instant
+
+macOS slides between Spaces (each native fullscreen app is a Space) for about a
+second. The resident launcher takes over macOS's own Space shortcuts,
+Control-Left and Control-Right, through a session event tap
+(`SpaceSwitchTap`, `SpaceSwitchSystem.swift`) and performs the switch itself
+(`SpaceSwitcher`, `SpaceSwitch.swift`): it posts the Dock swipe gesture a
+trackpad swipe between Spaces makes (CGEvent type 30, HID type 23, horizontal
+motion, phases began, changed and ended, progress `0.000016`, velocity
+`2000`), a progress too small to show and a velocity high enough to commit, so
+macOS completes the change at once. No yabai and no change to System Integrity
+Protection are involved. The fields are the ones the open-source
+InstantSpaceSwitcher reads from real swipes; the code is the launcher's own.
+
+- Measured on macOS 26.2, arm64: the new Space is the active one 14 to 20 ms
+  after the key press (`CGSGetActiveSpace`, polled), where a native
+  Control-Left takes about 1000 ms.
+- The switcher reads the Spaces' order through CGS (`CGSCopyManagedDisplaySpaces`,
+  the display under the pointer) and does nothing at the first or last Space:
+  the key is swallowed, so macOS's own bounce never plays. A switch's target
+  stands in for the layout for `predictionTTL` (3 times the measured 20 ms), so
+  a held key never reads the Space it just left.
+- THE SWITCH IS POSTED AFTER THE TAP'S CALLBACK RETURNS (`schedule`), never
+  from inside it.
+- It needs the Accessibility permission (the `launcher-accessibility-permission`
+  entry): without it `CGEvent.tapCreate` answers no tap and posting is silently
+  dropped, so both are ERRORs (`launcher.space_switch`), as is macOS disabling
+  the tap (timeout or user input; the tap is enabled again), a Space layout that
+  cannot be read and a refused post. A failed switch swallows its key and logs;
+  macOS's slide never stands in for it. macOS 27 needs the Dock's events
+  rewritten, which the launcher does not do, so on 27 and later the tap is not
+  installed and the launcher logs an ERROR.
+- ACTIVATING AN APP ON ANOTHER SPACE (Cmd-Tab, a Dock click) STAYS MACOS'S
+  SLIDE. macOS decides the target Space inside the app switcher and the Dock at
+  the moment of activation, and announces it (`NSWorkspace` activation) only
+  after the slide has begun. The launcher cannot learn the target before that
+  without reimplementing the switcher, and switching to a Space by ID with no
+  animation (`CGSManagedDisplaySetCurrentSpace`) works only from a Dock-injected
+  connection, which needs SIP disabled (yabai's route). A swipe posted after
+  the activation would stack on the running slide.
+
 ## Layout
 
 | Path | What |
 |---|---|
 | `Package.swift`, `Package.resolved` | the SwiftPM package; `swift-protobuf` pinned exactly |
-| `Sources/ZettelLauncher/` | everything the launcher does, unit-tested: `BannerServer` (the exchange and the accept loop), `Delimited` (the framing, `SocketChannel`), `HolderSocket` (`takeHeldSocket`), `Resident` (the instance lock, the build report), `Clicks` (`ClickReporter`, `ConnectDaemon`), `Connect` (the unary Connect client over HTTP/1.1, binary protobuf), `DaemonAddress`, `Focus` (the Do Not Disturb store's reader), `NotificationCenter`, `NotificationCloser`, `AccessibilityScreen`, `Options` (`--resident`, `--log`, `--holder`, `--run-dir`, `--state-dir`, `--check-notifications`, `--request-notifications`, `--check-accessibility`, `--request-accessibility`), `Log` |
+| `Sources/ZettelLauncher/` | everything the launcher does, unit-tested: `BannerServer` (the exchange and the accept loop), `Delimited` (the framing, `SocketChannel`), `HolderSocket` (`takeHeldSocket`), `Resident` (the instance lock, the build report), `Clicks` (`ClickReporter`, `ConnectDaemon`), `Connect` (the unary Connect client over HTTP/1.1, binary protobuf), `DaemonAddress`, `Focus` (the Do Not Disturb store's reader), `NotificationCenter`, `NotificationCloser`, `AccessibilityScreen`, `SpaceSwitch` and `SpaceSwitchSystem` (the instant Space switch: the logic behind injectable boundaries, and the CGS reader, CGEvent poster and event tap), `Options` (`--resident`, `--log`, `--holder`, `--run-dir`, `--state-dir`, `--check-notifications`, `--request-notifications`, `--check-accessibility`, `--request-accessibility`), `Log` |
 | `Sources/Zettel/main.swift` | the AppKit shell: the app delegate, the notification delegate, the permission modes |
 | `Sources/ZettelIcon/` | renders the icon at one size (`bin/build-launcher.sh` packs every size) |
 | `Sources/ZettelProto` | a link to `proto/gen/swift`, the generated bindings |
