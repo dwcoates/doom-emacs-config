@@ -180,6 +180,39 @@ Binds `records' to every emitted record, as (LEVEL . TEXT), newest first."
     (should (= (max window-min-width (round (* 0.4 (frame-width))))
                (agent-repl--sidebar-view-width (selected-frame))))))
 
+(defmacro agent-repl-test-ws--with-standing-sidebar (current &rest body)
+  "Run BODY with a stubbed sidebar window CURRENT columns wide.
+Binds `resizes' to each (DELTA) asked and `noted' to each kind noted."
+  (declare (indent 1))
+  `(let ((width ,current) (resizes nil) (noted nil))
+     (cl-letf (((symbol-function 'window-total-width) (lambda (&rest _) width))
+               ((symbol-function 'window-frame) (lambda (&rest _) (selected-frame)))
+               ((symbol-function 'window-resize)
+                (lambda (_win delta &rest _) (push delta resizes) (cl-incf width delta)))
+               ((symbol-function 'window-preserve-size) #'ignore)
+               ((symbol-function 'agent-repl-window-sizes-note)
+                (lambda (kind _win) (push kind noted))))
+       ,@body)))
+
+(ert-deftest agent-repl-window-sizes-test-standing-sidebar-is-put-back-to-the-shared-width ()
+  (agent-repl-test-ws--with-fresh-record
+    (agent-repl-window-sizes-record 'sidebar 0.4)
+    (let ((want (max window-min-width (round (* 0.4 (frame-width))))))
+      (agent-repl-test-ws--with-standing-sidebar (+ want 7)
+        (agent-repl--sidebar-view-apply-width 'win)
+        (should (equal resizes '(-7)))
+        (should (= width want))
+        (should (equal noted '(sidebar)))))))
+
+(ert-deftest agent-repl-window-sizes-test-standing-sidebar-at-the-shared-width-is-left-alone ()
+  (agent-repl-test-ws--with-fresh-record
+    (agent-repl-window-sizes-record 'sidebar 0.4)
+    (let ((want (max window-min-width (round (* 0.4 (frame-width))))))
+      (agent-repl-test-ws--with-standing-sidebar want
+        (agent-repl--sidebar-view-apply-width 'win)
+        (should-not resizes)
+        (should-not noted)))))
+
 (ert-deftest agent-repl-window-sizes-test-input-height-uses-the-stored-fraction ()
   (agent-repl-test-ws--with-fresh-record
     (let ((wconf (current-window-configuration)))
