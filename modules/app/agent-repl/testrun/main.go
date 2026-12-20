@@ -514,6 +514,17 @@ func runIn(ctx context.Context, log *run.Log, args cli.Args, self, histPath, roo
 	// EACH TEST'S CPU (cputime): measured only for a run that pushes its
 	// times, since every read scans the user's processes.
 	var unitCPU run.UnitCPU
+	// EACH UNIT'S CPU SO FAR (cputime.Meter): read in every run, since every
+	// unit's time limit is decided by it.
+	meterMarked, err := proctable.NewMarked(cores.UnitEnv)
+	if err != nil {
+		log.Errorf("read the units' CPU for their time limits: %v", err)
+		return 1
+	}
+	meterTicks := time.NewTicker(cores.Tick)
+	defer meterTicks.Stop()
+	meter := &cputime.Meter{Read: (&cores.TestsCPU{Scan: meterMarked.Scan}).ReadGrowthByMark, Ticks: meterTicks.C, Log: log, Pid: os.Getpid()}
+	background.Go("the units' CPU meter", meter.Run)
 	if metricsTarget.Enabled() {
 		tagged, err := proctable.NewMarked(cores.UnitEnv)
 		if err != nil {
@@ -528,6 +539,7 @@ func runIn(ctx context.Context, log *run.Log, args cli.Args, self, histPath, roo
 	}
 	return cli.Run(ctx, cli.Deps{
 		CPU:         unitCPU,
+		Used:        meter,
 		Events:      emitter,
 		Reuse:       reuse.Runner{Deps: reuseDeps, Files: func() ([]string, error) { return reuse.ExecRepoFiles(reuseDeps.Repo) }},
 		Log:         log,

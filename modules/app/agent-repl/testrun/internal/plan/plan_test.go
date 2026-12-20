@@ -541,3 +541,29 @@ func TestBuildHoldsAUnitsExpectedTimeAboveItsFloors(t *testing.T) {
 		})
 	}
 }
+
+func TestBuildExpectsTheCPUItsExpectedTimeAtItsExpectedCores(t *testing.T) {
+	tests := []struct {
+		name string
+		est  estimates
+		want float64
+	}{
+		{"a unit with a measured width", estimates{UnitKey("a"): 10, CoresKey("a"): 1.5}, 15},
+		{"a unit never measured for cores takes the default a slot", estimates{UnitKey("a"): 10}, 10 * cores.ExpectedCores(1, 0, false)},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Act
+			p, err := Build(tt.est, []suites.Units{{Atomic: []run.Spec{atomic("a", "s")}}}, 4, false)
+
+			// Assert
+			if err != nil {
+				t.Fatal(err)
+			}
+			s := specByID(p)["a"]
+			if want := s.Expected.Seconds() * s.Cores; s.ExpectedCPU != want || s.ExpectedCPU != tt.want {
+				t.Fatalf("ExpectedCPU = %v, want %v (expected %v at %v cores)", s.ExpectedCPU, tt.want, s.Expected, s.Cores)
+			}
+		})
+	}
+}

@@ -1515,3 +1515,102 @@ func TestRunFailsAPassingUnitWhosePhaseCPUCannotBeRead(t *testing.T) {
 		}
 	}
 }
+
+// fakeUsed answers a unit's CPU so far from a script of readings, one per
+// ask, and ends the held unit (hold) once the readings run out, as a starved
+// unit finishing after it was let run on.
+type fakeUsed struct {
+	mu       sync.Mutex
+	readings []float64
+	err      error
+	asked    int
+	hold     chan struct{}
+	once     sync.Once
+}
+
+func (f *fakeUsed) Used(string) (float64, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.err != nil {
+		return 0, f.err
+	}
+	v := f.readings[min(f.asked, len(f.readings)-1)]
+	f.asked++
+	if f.asked >= len(f.readings) && f.hold != nil {
+		f.once.Do(func() { close(f.hold) })
+	}
+	return v, nil
+}
+
+func TestRunDecidesAUnitPastItsWallBoundByTheCPUItUsed(t *testing.T) {
+	ramp := make([]float64, 10)
+	for i := range ramp {
+		ramp[i] = float64(i + 1)
+	}
+	tests := []struct {
+		name        string
+		expectedCPU float64
+		readings    []float64
+		readErr     error
+		fires       int
+		// finishes is whether the unit ends by itself after its last reading.
+		finishes bool
+		killed   bool
+		wantLog  string
+		wantOut  string
+	}{
+		{name: "starved of CPU, it is let run on and passes", expectedCPU: 10, readings: []float64{14}, fires: 1, finishes: true, wantLog: "the host starved it and it runs on"},
+		{name: "past its CPU limit, it is killed", expectedCPU: 10, readings: []float64{51}, fires: 1, killed: true, wantLog: "used 51.0s of CPU, past its CPU limit of 50.0s (5 times its expected 10.0s", wantOut: "unit u was KILLED: it used 51.0s of CPU"},
+		{name: "hung, using no CPU in the last window, it is killed", expectedCPU: 10, readings: []float64{14, 14}, fires: 2, killed: true, wantLog: "hung: past its time limit of 1m0s (expected 12s) it used 0.00s of CPU in the last 12s, 14.0s in all", wantOut: "unit u was KILLED: it hung"},
+		{name: "trickling CPU, it is killed at its hard wall limit", expectedCPU: 10, readings: ramp, fires: 11, killed: true, wantLog: "ran past its hard wall limit of 3m0s (3 times its time limit of 1m0s, expected 12s), having used 10.0s of CPU against an expected 10.0s", wantOut: "unit u was KILLED: it ran past its hard wall limit"},
+		{name: "its CPU unknown, it is killed at its wall bound", expectedCPU: 0, readings: []float64{1}, fires: 1, killed: true, wantLog: "ran past its time limit of 1m0s (5 times its expected 12s) and is killed", wantOut: "unit u was KILLED: it ran past its time limit of 1m0s"},
+		{name: "its CPU unreadable, it is killed and the read error is logged", expectedCPU: 10, readErr: errors.New("scan refused"), fires: 1, killed: true, wantLog: "passed its time limit of 1m0s and its CPU cannot be read, so it is killed: scan refused", wantOut: "unit u was KILLED: it ran past its time limit of 1m0s"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			hold := make(chan struct{})
+			e := &fakeExec{scripts: map[string]script{"u": {hold: hold}}}
+			r, out, errOut := newRunner(1, e)
+			used := &fakeUsed{readings: tc.readings, err: tc.readErr}
+			if tc.finishes {
+				used.hold = hold
+			}
+			r.Used = used
+			tm := &timers{expire: make(chan time.Time, tc.fires)}
+			for range tc.fires {
+				tm.expire <- time.Time{}
+			}
+			r.At = tm.At
+			sp := spec("u", "s")
+			sp.ExpectedCPU = tc.expectedCPU
+
+			// Act
+			results, _, err := r.Run(context.Background(), []Spec{sp})
+
+			// Assert
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := results[0].TimedOut; got != tc.killed {
+				t.Fatalf("TimedOut = %v, want %v", got, tc.killed)
+			}
+			if got := slices.Equal(e.killed, []string{"u"}); got != tc.killed {
+				t.Fatalf("killed = %v, want killed %v", e.killed, tc.killed)
+			}
+			if !tc.killed && results[0].Outcome != Passed {
+				t.Fatalf("outcome = %v, want passed", results[0].Outcome)
+			}
+			all := errOut.String() + out.String()
+			if !strings.Contains(all, tc.wantLog) {
+				t.Fatalf("run log = %q, want it to contain %q", all, tc.wantLog)
+			}
+			if tc.wantOut != "" && !strings.Contains(out.String(), tc.wantOut) {
+				t.Fatalf("unit output = %q, want %q", out.String(), tc.wantOut)
+			}
+			if tc.killed && !strings.Contains(errOut.String(), "ERROR: unit u (s)") {
+				t.Fatalf("error log = %q, want the kill logged as an ERROR naming the unit", errOut.String())
+			}
+		})
+	}
+}

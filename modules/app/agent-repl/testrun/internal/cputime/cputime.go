@@ -114,3 +114,63 @@ func (s *Sampler) Take(id string) []testtimes.CPUSlice {
 	delete(s.slices, tag)
 	return out
 }
+
+// Meter is the CPU each running unit's tree has used in all, read at every
+// tick, so the runner can tell a unit starved of CPU from one that hangs
+// when its time limit passes (run.Runner.Used). It runs in every run, since
+// a unit's limit applies in every run.
+type Meter struct {
+	// Read is as Sampler.Read.
+	Read  func() (map[string]cores.MarkGrowth, error)
+	Ticks <-chan time.Time
+	Log   *run.Log
+	// Pid tells this run's tags from every other run's on the host.
+	Pid int
+
+	mu     sync.Mutex
+	totals map[string]float64
+	failed error
+}
+
+// Run reads at every tick until ctx ends. The first read only takes the
+// baseline.
+func (m *Meter) Run(ctx context.Context) {
+	m.read()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-m.Ticks:
+			m.read()
+		}
+	}
+}
+
+func (m *Meter) read() {
+	growth, err := m.Read()
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if err != nil {
+		m.failed = err
+		m.Log.Errorf("cputime: reading the units' CPU for their time limits failed: %v", err)
+		return
+	}
+	m.failed = nil
+	if m.totals == nil {
+		m.totals = map[string]float64{}
+	}
+	for tag, g := range growth {
+		m.totals[tag] += g.CPU
+	}
+}
+
+// Used is the CPU seconds unit ID's tree has used so far, or the error of the
+// last failed read.
+func (m *Meter) Used(id string) (float64, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.failed != nil {
+		return 0, m.failed
+	}
+	return m.totals[cores.UnitTag(m.Pid, id)], nil
+}
