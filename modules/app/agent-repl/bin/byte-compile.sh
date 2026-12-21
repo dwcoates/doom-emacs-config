@@ -17,6 +17,14 @@ cd "$MODULE_DIR" || exit 1
 OUT="$(mktemp -d "${TMPDIR:-/tmp}/byte-compile.XXXXXX")" || exit 1
 trap 'rm -rf "$OUT"' EXIT
 
+# NO EMACS, NO GATE: a PATH without emacs once passed every source as clean
+# (2026-12-21), because the shell's "command not found" matched no warning and
+# the compile's exit status went unread. The gate refuses to run instead.
+if ! command -v emacs >/dev/null 2>&1; then
+  printf 'byte-compile.sh: no emacs on PATH (%s); nothing was compiled\n' "$PATH" >&2
+  exit 2
+fi
+
 SOURCES=()
 for f in lisp/*.el; do
   case "$f" in lisp/test-*) ;; *) SOURCES+=("$f") ;; esac
@@ -27,9 +35,15 @@ dest="(setq byte-compile-dest-file-function
 
 status=0
 for f in "${SOURCES[@]}"; do
+  rc=0
   out="$(emacs -batch -Q -L lisp -l bin/compile-prelude.el --eval "$dest" \
-               -f batch-byte-compile "$f" 2>&1)"
-  if grep -q 'Warning:\|Error' <<<"$out"; then
+               -f batch-byte-compile "$f" 2>&1)" || rc=$?
+  # A COMPILE THAT DID NOT END WELL FAILS THE FILE whatever it printed: emacs
+  # exiting nonzero is a failure the warning grep cannot be trusted to see.
+  if [ "$rc" -ne 0 ]; then
+    printf '=== %s\nemacs exited %d\n%s\n' "$f" "$rc" "$out"
+    status=1
+  elif grep -q 'Warning:\|Error' <<<"$out"; then
     printf '=== %s\n%s\n' "$f" "$out"
     status=1
   fi
