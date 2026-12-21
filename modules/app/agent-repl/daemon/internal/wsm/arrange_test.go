@@ -1896,6 +1896,61 @@ func TestReadArrangementReadsTheOpenSubsectionsLeadsApart(t *testing.T) {
 	}
 }
 
+// A space's lead is a workspace like any other to the registry's one listing:
+// the handover, the orphan pass, the drains and the sweeps read it, and on
+// 2026-12-21 a listing without the leads left two live sessions behind at a
+// deploy. Only the arrangement's members leave them out, for the roster.
+func TestListWorkspacesCarriesTheSpaceLeadsTheArrangementReadsApart(t *testing.T) {
+	tests := []struct {
+		name string
+		kind SpaceKind
+	}{
+		{name: "a subsection's lead is listed", kind: SpaceSubsection},
+		{name: "the one-shots lead is listed", kind: SpaceOneShots},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			s, _ := testStore(t)
+			ws := registerIn(t, s, arrangeRepo(t, "repo"), "w", nil)
+			mustSubsection(t, s, ws.Repo, "later")
+
+			// Act
+			listed, err := s.ListWorkspaces(context.Background())
+			if err != nil {
+				t.Fatalf("ListWorkspaces: %v", err)
+			}
+			arrangement, err := s.ReadArrangement(context.Background())
+			if err != nil {
+				t.Fatalf("ReadArrangement: %v", err)
+			}
+
+			// Assert
+			var leads []Workspace
+			for _, w := range listed {
+				if w.Leads == tt.kind {
+					leads = append(leads, w)
+				}
+			}
+			if len(leads) != 1 {
+				t.Fatalf("listed leads of kind %q = %+v, want exactly the one the repository holds", tt.kind, leads)
+			}
+			for _, member := range arrangement.Workspaces {
+				if member.ID == leads[0].ID {
+					t.Fatalf("the arrangement's members carry the lead %q, want it read apart as a space lead", leads[0].ID)
+				}
+			}
+			var apart bool
+			for _, lead := range arrangement.SpaceLeads {
+				apart = apart || lead.ID == leads[0].ID
+			}
+			if !apart {
+				t.Fatalf("SpaceLeads = %+v, want the lead %q among them", arrangement.SpaceLeads, leads[0].ID)
+			}
+		})
+	}
+}
+
 func TestRosterWorkspacesAreTheListingThenTheSpaceLeads(t *testing.T) {
 	// Arrange
 	arrangement := Arrangement{Workspaces: []Workspace{{ID: "w"}}, SpaceLeads: []Workspace{{ID: "lead"}}}

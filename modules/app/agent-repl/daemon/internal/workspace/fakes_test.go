@@ -436,7 +436,7 @@ type fakeDB struct {
 	forgetRepositoryErr   error
 	lateWorkspaces        []ids.WorkspaceID
 	// spaceLeads are space leads' ids its report names beside the listed
-	// workspaces, as deleted and as space leads: rows no listing carries.
+	// workspaces, as deleted and as space leads.
 	spaceLeads []ids.WorkspaceID
 	// owedNukes is every nuke OwePurge recorded, in order; oweNukeErr fails it.
 	owedNukes  []ids.WorkspaceID
@@ -923,31 +923,27 @@ func (d *fakeDB) ListWorkspaces(context.Context) ([]wsm.Workspace, error) {
 	if d.listWorkspacesErr != nil {
 		return nil, d.listWorkspacesErr
 	}
-	// AS THE STORE LISTS THEM (wsm's listWorkspaces): a subsection's or the
-	// one-shots' lead is no listed workspace, and the arrangement carries it
-	// as a space lead (ReadArrangement).
+	// AS THE STORE LISTS THEM (wsm's listWorkspaces): every workspace, the
+	// subsections' and the one-shots' leads among them.
 	out := make([]wsm.Workspace, 0, len(d.workspaces))
 	for _, ws := range d.workspaces {
-		if !listedLeadKind(ws.Leads) {
-			continue
-		}
 		out = append(out, ws)
 	}
 	return out, nil
 }
 
-// listedLeadKind reports whether the store lists a workspace leading a space
-// of KIND among its workspaces (wsm's listWorkspaces).
-func listedLeadKind(kind wsm.SpaceKind) bool {
-	return kind != wsm.SpaceSubsection && kind != wsm.SpaceOneShots
+// spaceLeadKind reports whether a workspace leading a space of KIND is one
+// the arrangement reads apart as a space lead (wsm's listSpaceLeads).
+func spaceLeadKind(kind wsm.SpaceKind) bool {
+	return kind == wsm.SpaceSubsection || kind == wsm.SpaceOneShots
 }
 
 // heldSpaceLeads answers the open subsection and one-shots leads the fake
-// holds, which ListWorkspaces leaves out, as wsm's listSpaceLeads does.
+// holds, as wsm's listSpaceLeads does.
 func (d *fakeDB) heldSpaceLeads() []wsm.Workspace {
 	var out []wsm.Workspace
 	for _, ws := range d.workspaces {
-		if !listedLeadKind(ws.Leads) && !ws.Finished {
+		if spaceLeadKind(ws.Leads) && !ws.Finished {
 			out = append(out, ws)
 		}
 	}

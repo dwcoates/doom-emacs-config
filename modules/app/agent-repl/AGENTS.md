@@ -1298,10 +1298,15 @@ normal workspace written with the subsection and owing its worktree until
 repository, standing only while it holds a member. A root in no subsection is
 its repository lead's QUIET child (`parent_follows` 0), and a subsection's
 member its lead's; the store reads such a member as top-level
-(`wsm/spacetree.go`). No listing of workspaces carries a subsection's
-lead: the arrangement reads them apart (`wsm.Arrangement.SpaceLeads`), and
-only the roster's composition takes them in (`RosterWorkspaces`), drawing
-each as its space's header. A repository's lead never sits in a subsection.
+(`wsm/spacetree.go`). The registry's one listing (`wsm.ListWorkspaces`)
+carries every workspace, a subsection's and the one-shots' leads among
+them: a space's lead runs a session, is served, handed over, stood down and
+swept like any workspace, and a listing without the leads left two leads'
+live sessions behind at a deploy (2026-12-21). Only the arrangement sets
+them apart, reading the members (`wsm.Arrangement.Workspaces`) and the leads
+(`wsm.Arrangement.SpaceLeads`) each on their own, and the roster's
+composition takes both in (`RosterWorkspaces`), drawing each lead as its
+space's header. A repository's lead never sits in a subsection.
 
 - The sidebar and the Emacs tab bar walk ONE order (`resolve/sidebar/arrangement.go`):
   repository by repository, its walk's entries in order (a subsection's

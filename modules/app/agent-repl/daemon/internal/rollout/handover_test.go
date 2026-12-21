@@ -424,6 +424,64 @@ func TestHandoverHandsOverALiveSessionWhoseRowNamesAnotherInstance(t *testing.T)
 	}
 }
 
+// subsectionLeadLiveSession registers a repository's main workspace, creates a
+// subsection of it whose lead this daemon serves with a live shim, and
+// answers the lead. Its worktree is made where the store planned it, since a
+// lead whose directory is gone has nothing to hand over.
+func subsectionLeadLiveSession(t *testing.T, h *harness) ids.WorkspaceID {
+	t.Helper()
+	repoDir := t.TempDir()
+	main, _, err := h.db.RegisterWorkspace(context.Background(), repoDir, wsm.RegisterFacts{
+		Name: filepath.Base(repoDir), Branch: "master", ParentBranch: "master", RepoDir: repoDir,
+	})
+	if err != nil {
+		t.Fatalf("RegisterWorkspace(main): %v", err)
+	}
+	sub, err := h.db.CreateSubsection(context.Background(), main.Repo, "Report look and feel")
+	if err != nil {
+		t.Fatalf("CreateSubsection: %v", err)
+	}
+	lead, err := h.db.Workspace(context.Background(), ids.WorkspaceID(sub.ID))
+	if err != nil {
+		t.Fatalf("Workspace(lead): %v", err)
+	}
+	if err := os.MkdirAll(lead.Dir, 0o755); err != nil {
+		t.Fatalf("MkdirAll(lead.Dir): %v", err)
+	}
+	h.serveLive(t, lead)
+	return lead.ID
+}
+
+// On 2026-12-21 the handover's served set was read from a listing without
+// the space leads, so the incumbent exited with two leads' live sessions
+// neither transferred nor stood down, their serving rows naming a dead
+// daemon, and the successor refused every call for them (daemon.server.forward
+// "serving row names ..., which is not running") until Emacs announced each
+// lead again.
+func TestHandoverHandsOverASubsectionLeadsLiveSession(t *testing.T) {
+	// Arrange
+	h := newHarness(t)
+	lead := subsectionLeadLiveSession(t, h)
+
+	// Act
+	if err := runHandover(t, h, 1); err != nil {
+		t.Fatalf("Handover: %v", err)
+	}
+
+	// Assert
+	calls := h.pusher.Calls()
+	if len(calls) != 1 || calls[0].WS != lead {
+		t.Fatalf("pushes = %+v, want the subsection lead's live session transferred", calls)
+	}
+	owner, err := h.db.Serving(context.Background(), lead)
+	if err != nil {
+		t.Fatalf("Serving: %v", err)
+	}
+	if owner != nil {
+		t.Fatalf("serving owner = %q, want the lead's row released for the successor", *owner)
+	}
+}
+
 func TestHandoverStatesALiveSessionWithAForeignServingRowAtError(t *testing.T) {
 	// Arrange
 	h := newHarness(t)

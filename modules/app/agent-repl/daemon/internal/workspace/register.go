@@ -883,11 +883,11 @@ func (v *verbs) PublishRegistry(ctx context.Context) error {
 		}
 	}
 	// A SPACE'S LEAD WHOSE DIRECTORY IS GONE IS SETTLED TOO. The leads of the
-	// subsections and the one-shots are no listed workspaces
-	// (wsm.Arrangement.SpaceLeads), so the walk above never met them, and a
-	// lead whose worktree went stayed open with no directory. Only the
-	// settle is theirs here: their views are bound where a lead's are, never
-	// by this walk.
+	// subsections and the one-shots are not among the arrangement's members
+	// (wsm.Arrangement.SpaceLeads reads them apart), so the walk above never
+	// met them, and a lead whose worktree went stayed open with no directory.
+	// Only the settle is theirs here: their views are bound where a lead's
+	// are, never by this walk.
 	for _, lead := range arrangement.SpaceLeads {
 		if _, err := v.settleGoneDirectory(ctx, lead); err != nil {
 			return fmt.Errorf("publish the opening roster: %w", err)
