@@ -4,6 +4,7 @@ import (
 	"agent-repld/internal/lifecycleconfig"
 	"context"
 	"errors"
+	"fmt"
 	"maps"
 	"os"
 	"path/filepath"
@@ -962,9 +963,82 @@ func TestDeployConfigFiles(t *testing.T) {
 }
 
 func TestGateEnvCarriesTheDaemonsPath(t *testing.T) {
-	// Act / Assert
-	if got := gateEnv("/opt/homebrew/bin:/usr/bin"); !slices.Equal(got, []string{"PATH=/opt/homebrew/bin:/usr/bin"}) {
-		t.Fatalf("gateEnv = %v, want the PATH alone", got)
+	tests := []struct {
+		name     string
+		emacsDir string
+		want     string
+	}{
+		{name: "no configured app: the daemon's PATH alone", want: "PATH=/opt/homebrew/bin:/usr/bin"},
+		{name: "a configured app: its executables ahead of the daemon's PATH", emacsDir: "/Applications/Zettel Emacs.app/Contents/MacOS", want: "PATH=/Applications/Zettel Emacs.app/Contents/MacOS:/opt/homebrew/bin:/usr/bin"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Act / Assert
+			if got := gateEnv("/opt/homebrew/bin:/usr/bin", tt.emacsDir); !slices.Equal(got, []string{tt.want}) {
+				t.Fatalf("gateEnv = %v, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestGateEmacsDirIsTheConfiguredAppOrTheBoot(t *testing.T) {
+	const manifest = `{"requirements": [{"id": "emacs", "kind": "emacs", "install": {"source": {"darwin": {"app": %q}}}}]}`
+	tests := []struct {
+		name      string
+		body      string
+		goos      string
+		installed bool
+		wantDir   bool
+		wantErr   bool
+		wantLevel string
+		wantMsg   string
+	}{
+		{name: "an installed app is the gates' Emacs", body: manifest, goos: "darwin", installed: true, wantDir: true, wantLevel: dlog.LevelInfo, wantMsg: "the merge gates run the configured Emacs app"},
+		{name: "an app with no executable is still named, at WARN", body: manifest, goos: "darwin", wantDir: true, wantLevel: dlog.LevelWarn, wantMsg: "the configured Emacs app has no executable, so every ERT gate fails until it is installed"},
+		{name: "a platform with no app leaves the PATH's emacs", body: manifest, goos: "linux", wantLevel: dlog.LevelInfo, wantMsg: "the platform names no Emacs app, so the merge gates run the emacs on the daemon's PATH"},
+		{name: "a manifest with no emacs requirement refuses the boot", body: `{"requirements": []}`, goos: "darwin", wantErr: true, wantLevel: dlog.LevelError, wantMsg: "the configured Emacs could not be read from the requirements manifest; the boot is refused"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			app := filepath.Join(t.TempDir(), "Zettel Emacs.app")
+			dir := filepath.Join(app, "Contents", "MacOS")
+			if tt.installed {
+				if err := os.MkdirAll(dir, 0o755); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(filepath.Join(dir, "emacs"), []byte("#!/bin/sh\n"), 0o755); err != nil {
+					t.Fatal(err)
+				}
+			}
+			body := tt.body
+			if strings.Contains(body, "%q") {
+				body = fmt.Sprintf(body, app)
+			}
+			path := filepath.Join(t.TempDir(), "requirements.json")
+			if err := os.WriteFile(path, []byte(body), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			log := dlog.NewTestLogger()
+
+			// Act
+			got, err := gateEmacsDir(path, tt.goos, log)
+
+			// Assert
+			if (err != nil) != tt.wantErr {
+				t.Fatalf("gateEmacsDir error = %v, want error %v", err, tt.wantErr)
+			}
+			want := ""
+			if tt.wantDir {
+				want = dir
+			}
+			if got != want {
+				t.Fatalf("gateEmacsDir = %q, want %q", got, want)
+			}
+			if _, ok := dlog.FindRecord(log.Records(), dlog.RecordQuery{Level: tt.wantLevel, Message: tt.wantMsg}); !ok {
+				t.Fatalf("records = %+v, want a %s record %q", log.Records(), tt.wantLevel, tt.wantMsg)
+			}
+		})
 	}
 }
 
@@ -977,7 +1051,7 @@ func TestGateEnvRefusesADaemonWithNoPath(t *testing.T) {
 	}()
 
 	// Act
-	gateEnv("")
+	gateEnv("", "")
 }
 
 func TestServiceLogsDirIsWhereTheServicesWriteTheirLogs(t *testing.T) {
