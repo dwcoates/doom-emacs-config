@@ -13,10 +13,10 @@
 package emacsapp
 
 import (
-	"encoding/json"
 	"fmt"
-	"os"
 	"path/filepath"
+
+	"agent-repld/internal/reqmanifest"
 )
 
 // BinDir is the directory holding the configured Emacs app's executables
@@ -29,10 +29,6 @@ import (
 // A manifest with no `emacs` requirement is a broken manifest, an error: the
 // installer's requirement is the one place the configured app is named.
 func BinDir(path, goos string) (string, error) {
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return "", fmt.Errorf("emacsapp: read the requirements manifest: %w", err)
-	}
 	var manifest struct {
 		Requirements []struct {
 			Kind    string `json:"kind"`
@@ -43,8 +39,8 @@ func BinDir(path, goos string) (string, error) {
 			} `json:"install"`
 		} `json:"requirements"`
 	}
-	if err := json.Unmarshal(data, &manifest); err != nil {
-		return "", fmt.Errorf("emacsapp: %s is not a requirements manifest: %w", path, err)
+	if err := reqmanifest.Read("emacsapp", path, &manifest); err != nil {
+		return "", err
 	}
 	for _, r := range manifest.Requirements {
 		if r.Kind != "emacs" {
