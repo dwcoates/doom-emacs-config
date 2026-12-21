@@ -528,6 +528,8 @@ message CreateWorkspaceError {
   // Tag 54 (`requester_bypassing_queue`) is RETIRED (owner ruling,
   // 2026-11-14): the merge queue keeps running while a workspace holds the
   // queue bypass mode, so what it creates lands through the queue as usual.
+  // That ruling is itself reversed (2026-12-21): a holder creates nothing,
+  // refused as `requested_while_bypassing_queue` (tag 74).
   // Tag 64 (`requested_by_production_mediator`) is RETIRED (2026-12-05): the
   // repository's lead, which replaced the production mediator, creates its
   // children like any other workspace.
@@ -683,6 +685,12 @@ message CreateWorkspaceError {
     // joins the merge queue's space only by joining the queue, through a
     // merge, never by a create. Nothing was created.
     CreateWorkspaceMergeQueueSpace merge_queue_space = 72;
+    // The requester holds its repository's queue bypass mode, which never
+    // uses the merge queue and does its own work, creating no workspace
+    // (owner ruling, 2026-12-21, reversing 2026-11-14's). Only a create the
+    // user asks for explicitly, sent as the user's own, is let through.
+    // Nothing was created.
+    CreateWorkspaceRequestedWhileBypassingQueue requested_while_bypassing_queue = 74;
   }
 }
 // A create into the merge queue's space. DELIBERATELY EMPTY: the request
@@ -723,6 +731,15 @@ message CreateWorkspaceGatherNotGatherable {
 // workspace it made would carry work the lead owns out of its session and
 // out of the deploy check that follows its fix. Refused before anything is
 // named or built.
+// A create a workspace holding its repository's queue bypass mode asked for.
+message CreateWorkspaceRequestedWhileBypassingQueue {
+  // The workspace that holds the mode and asked.
+  workspace.v1.WorkspaceRef workspace = 1;
+  // Why the create is refused and what the requester does instead, as a
+  // sentence its agent reads: the work is done in its own session and lands
+  // directly with land-direct.sh.
+  string detail = 2;
+}
 message CreateWorkspaceRequestedByMergeQueueLead {
   // The merge queue lead that asked.
   workspace.v1.WorkspaceRef workspace = 1;

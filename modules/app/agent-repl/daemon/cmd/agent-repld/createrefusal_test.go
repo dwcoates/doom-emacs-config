@@ -88,6 +88,9 @@ var createRefusals = func() []describedRefusal {
 			&agentreplv1.CreateWorkspaceRequestedByMergeQueueLead{Workspace: ref("/w/m"), Detail: "do the work in your own session"},
 			"the requester at /w/m is its repository's merge queue lead, which never creates a workspace: do the work in your own session"),
 		plain("merge_queue_space", "a workspace joins the merge queue's space only by joining the queue, never by a create"),
+		set("requested_while_bypassing_queue", "requested_while_bypassing_queue",
+			&agentreplv1.CreateWorkspaceRequestedWhileBypassingQueue{Workspace: ref("/w/b"), Detail: "land it directly"},
+			"the requester at /w/b holds its repository's queue bypass mode, which creates no workspace: land it directly"),
 	}
 	cases = append(cases, parentNotOpenCases(e, "create it again")...)
 	return []describedRefusal{{name: "create", empty: e, oneof: "cause", cases: cases,

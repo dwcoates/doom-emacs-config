@@ -18,6 +18,10 @@ const (
 	// ArmRequestedByMergeQueueLead is a create the repository's merge
 	// queue lead asked for, which it never does (owner ruling, 2026-11-18).
 	ArmRequestedByMergeQueueLead = "requested_by_merge_queue_lead"
+	// ArmRequestedWhileBypassingQueue is a create asked by a workspace that
+	// holds its repository's queue bypass mode, which does its own work
+	// (owner ruling, 2026-12-21).
+	ArmRequestedWhileBypassingQueue = "requested_while_bypassing_queue"
 	// ArmPlacementRequiresWorkspace is a placement asked by the user.
 	ArmPlacementRequiresWorkspace = "placement_requires_workspace"
 	// ArmUnknownPlacementSubsection names a subsection the repository lacks.

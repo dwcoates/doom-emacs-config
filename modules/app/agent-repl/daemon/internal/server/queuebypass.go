@@ -108,15 +108,15 @@ const ArmRequesterBypassingQueue = "requester_bypassing_queue"
 
 // bypassReminder is what the refused mark reminds its workspace to do.
 const bypassReminder = "this workspace holds its repository's queue bypass mode, so it lands its own work on the main branch " +
-	"with land-direct.sh and never finishes through the queue; the workspaces it creates, its landing children among them, land through the queue as usual"
+	"with land-direct.sh, never finishes through the queue, and creates no workspace"
 
 // refuseWhileBypassing answers the refusal for WS doing WHAT while WS holds
 // its repository's queue bypass mode, and false when WS holds no such mode:
 // a workspace in the mode lands its own work directly, so it never becomes a
-// one-shot that would finish through the queue. Its dispatches (a create, a
-// landing child among them) are not refused (owner ruling, 2026-11-14: the queue keeps
-// running while the mode is held, so they land through it as usual). A
-// failed read of the standing is the rpc's failure.
+// one-shot that would finish through the queue. Its creates are refused too,
+// by refuseBypassingCreate (owner ruling, 2026-12-21, reversing 2026-11-14's,
+// which let them land through the queue). A failed read of the standing is
+// the rpc's failure.
 func (s *server) refuseWhileBypassing(ctx context.Context, log dlog.Logger, rpc string, resp proto.Message, ws ids.WorkspaceID, what string) (*connect.Error, bool, error) {
 	standing, err := s.deps.DB.QueueBypass(ctx, ws)
 	if err != nil {

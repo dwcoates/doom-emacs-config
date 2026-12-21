@@ -4142,6 +4142,85 @@ func TestCreateWorkspaceFailsWhenTheRequestersStandingCannotBeRead(t *testing.T)
 	}
 }
 
+func TestCreateWorkspaceRefusesARequesterHoldingTheQueueBypassMode(t *testing.T) {
+	// Arrange
+	h := newHarness(t)
+	h.DB.bypass = map[ids.WorkspaceID]wsm.QueueBypass{testWorkspaceID: {Holds: true}}
+	req := standardCreate(registeredRepoRef(h), "")
+	req.Requester = workspaceRequester(&workspacev1.WorkspaceRef{Id: string(testWorkspaceID)})
+
+	// Act
+	resp, err := h.Client.CreateWorkspace(context.Background(), connect.NewRequest(req))
+
+	// Assert
+	if err != nil {
+		t.Fatalf("CreateWorkspace: %v", err)
+	}
+	refused := resp.Msg.GetError().GetRequestedWhileBypassingQueue()
+	if refused == nil || refused.GetWorkspace().GetId() != string(testWorkspaceID) {
+		t.Fatalf("result = %v, want requested_while_bypassing_queue naming the requester", resp.Msg.GetResult())
+	}
+	if !strings.Contains(refused.GetDetail(), "land-direct.sh") {
+		t.Fatalf("detail = %q, want it to say the work lands directly with land-direct.sh", refused.GetDetail())
+	}
+}
+
+func TestCreateWorkspaceLetsTheUsersOwnCreatePassWhileTheModeIsHeld(t *testing.T) {
+	// Arrange: the user's own create names no requesting workspace.
+	h := newHarness(t)
+	h.DB.bypass = map[ids.WorkspaceID]wsm.QueueBypass{testWorkspaceID: {Holds: true}}
+	req := standardCreate(registeredRepoRef(h), "")
+
+	// Act
+	resp, _ := h.Client.CreateWorkspace(context.Background(), connect.NewRequest(req))
+
+	// Assert
+	if resp != nil && resp.Msg.GetError().GetRequestedWhileBypassingQueue() != nil {
+		t.Fatalf("result = %v, want the user's own create let through", resp.Msg.GetResult())
+	}
+}
+
+func TestCreateWorkspaceDoesNotRefuseARequesterThatHoldsNoBypassMode(t *testing.T) {
+	// Arrange
+	h := newHarness(t)
+	req := standardCreate(registeredRepoRef(h), "")
+	req.Requester = workspaceRequester(&workspacev1.WorkspaceRef{Id: string(testWorkspaceID)})
+
+	// Act
+	resp, _ := h.Client.CreateWorkspace(context.Background(), connect.NewRequest(req))
+
+	// Assert
+	if resp != nil && resp.Msg.GetError().GetRequestedWhileBypassingQueue() != nil {
+		t.Fatalf("result = %v, want no bypass refusal for a requester without the mode", resp.Msg.GetResult())
+	}
+}
+
+func TestCreateWorkspaceFailsWhenTheRequestersBypassStandingCannotBeRead(t *testing.T) {
+	// Arrange
+	log := &recordingLogger{}
+	h := newHarness(t, func(deps *Deps) { deps.Log = &fakeSurfaces{global: log, workspace: log} })
+	h.DB.bypassErr = errors.New("database is locked")
+	req := standardCreate(registeredRepoRef(h), "")
+	req.Requester = workspaceRequester(&workspacev1.WorkspaceRef{Id: string(testWorkspaceID)})
+
+	// Act
+	_, err := h.Client.CreateWorkspace(context.Background(), connect.NewRequest(req))
+
+	// Assert
+	if connect.CodeOf(err) != connect.CodeInternal {
+		t.Fatalf("err = %v, want an internal failure for an unreadable bypass standing", err)
+	}
+	logged := false
+	for _, rec := range log.at("ERROR") {
+		if strings.Contains(fmt.Sprint(rec.Context), "queue bypass standing") {
+			logged = true
+		}
+	}
+	if !logged {
+		t.Fatalf("ERROR records = %+v, want the failed standing read recorded", log.at("ERROR"))
+	}
+}
+
 // oneShotForm is a one-shot peer of PROMPT, edited by EDIT.
 func oneShotForm(edit func(*agentreplv1.CreateWorkspaceOneShot)) *agentreplv1.CreateWorkspaceRequest_OneShot {
 	form := &agentreplv1.CreateWorkspaceOneShot{Prompt: workspace.SaidText("land the fix"), Relationship: peerRelationship()}

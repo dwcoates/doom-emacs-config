@@ -113,6 +113,9 @@ func describeCreateRefusal(e *agentreplv1.CreateWorkspaceError) (string, error) 
 	case *agentreplv1.CreateWorkspaceError_RequestedByMergeQueueLead:
 		return fmt.Sprintf("the requester at %s is its repository's merge queue lead, which never creates a workspace: %s",
 			r.RequestedByMergeQueueLead.GetWorkspace().GetDir(), r.RequestedByMergeQueueLead.GetDetail()), nil
+	case *agentreplv1.CreateWorkspaceError_RequestedWhileBypassingQueue:
+		return fmt.Sprintf("the requester at %s holds its repository's queue bypass mode, which creates no workspace: %s",
+			r.RequestedWhileBypassingQueue.GetWorkspace().GetDir(), r.RequestedWhileBypassingQueue.GetDetail()), nil
 	case *agentreplv1.CreateWorkspaceError_MergeQueueSpace:
 		return "a workspace joins the merge queue's space only by joining the queue, never by a create", nil
 	}

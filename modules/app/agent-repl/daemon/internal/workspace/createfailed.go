@@ -125,6 +125,8 @@ var createRefusalArms = map[string]bool{
 	ArmGatherNotGatherable:          true,
 	// The merge queue lead asked: it does its work in its own session.
 	ArmRequestedByMergeQueueLead: true,
+	// A workspace holding the queue bypass mode asked: it does its own work.
+	ArmRequestedWhileBypassingQueue: true,
 	// A fault of the daemon, the repository or the machine.
 	ArmBriefMissing:            false,
 	ArmUnknownRepository:       false,

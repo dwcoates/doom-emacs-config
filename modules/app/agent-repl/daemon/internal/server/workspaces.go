@@ -139,6 +139,9 @@ func (s *server) CreateWorkspace(
 	if refused, done := s.refuseLeadCreate(ctx, rpc, resp, req.Msg.GetRequester()); done {
 		return answer(resp, refused)
 	}
+	if refused, done := s.refuseBypassingCreate(ctx, rpc, resp, req.Msg.GetRequester()); done {
+		return answer(resp, refused)
+	}
 	if origin := req.Msg.GetSlackOrigin(); origin != nil {
 		// A WORKSPACE MADE FOR A SLACK MESSAGE lives in Slack: its thread is
 		// followed and told of its lifecycle, which the Slack features serve.
@@ -360,6 +363,35 @@ func (s *server) refuseLeadCreate(ctx context.Context, rpc string, resp *agentre
 	}
 	return s.refuse(s.log, rpc, resp, s.fill(refusal{Arm: workspace.ArmRequestedByMergeQueueLead, Info: true, Reason: mergeQueueLeadCreateDetail,
 		Fields: map[string]any{"workspace": record.Ref()}})), true
+}
+
+// bypassingCreateDetail is the requested_while_bypassing_queue refusal's
+// sentence for the requester's agent.
+const bypassingCreateDetail = "this workspace holds its repository's queue bypass mode, which never uses the merge queue and does its own work: " +
+	"do this work in your own session and land it directly with land-direct.sh. A workspace the user explicitly asks for is created when the user sends the create as their own (-as-user)"
+
+// refuseBypassingCreate refuses a create an agent's workspace asks for while
+// it holds its repository's queue bypass mode (owner ruling, 2026-12-21): the
+// mode does its own work, so nothing it creates can reach the merge queue. A
+// create sent as the user's own names no requesting workspace and passes. A
+// failed read of the standing is the rpc's failure.
+func (s *server) refuseBypassingCreate(ctx context.Context, rpc string, resp *agentreplv1.CreateWorkspaceResponse, requester *agentreplv1.WorkspaceRequester) (*connect.Error, bool) {
+	id := requesterID(requester)
+	if id == nil {
+		return nil, false
+	}
+	standing, err := s.deps.DB.QueueBypass(ctx, *id)
+	switch {
+	case errors.Is(err, wsm.ErrNotFound):
+		return nil, false
+	case err != nil:
+		return failResolution(s.log, rpc, fmt.Errorf("read the requester %s's queue bypass standing: %w", *id, err)), true
+	}
+	if !standing.Holds {
+		return nil, false
+	}
+	return s.refuse(s.log, rpc, resp, s.fill(refusal{Arm: workspace.ArmRequestedWhileBypassingQueue, Info: true, Reason: bypassingCreateDetail,
+		Fields: map[string]any{"workspace": &workspacev1.WorkspaceRef{Id: string(*id)}}})), true
 }
 
 func requesterID(r *agentreplv1.WorkspaceRequester) *ids.WorkspaceID {
