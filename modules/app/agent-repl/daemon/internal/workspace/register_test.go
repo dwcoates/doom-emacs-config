@@ -1865,6 +1865,8 @@ func TestTopbarNameDrawsALeadUnderItsDisplayName(t *testing.T) {
 		{name: "an ordinary workspace keeps its own name", record: wsm.Workspace{ID: "w1", Name: "sample", Repo: "repo-1"}, want: "sample"},
 		{name: "a merge queue lead is Merge Queue of its repository", record: wsm.Workspace{ID: "w2", Name: wsm.MergeQueueLeadName, Repo: "repo-1", Leads: wsm.SpaceMergeQueue}, want: "Merge Queue (doom)"},
 		{name: "a repository lead is Production Mediator of its repository", record: wsm.Workspace{ID: "w3", Name: "main (doom)", Repo: "repo-1", Leads: wsm.SpaceRepository}, want: "Production Mediator (doom)"},
+		{name: "a subsection lead is its name with its repository", record: wsm.Workspace{ID: "w4", Name: "docs", Repo: "repo-1", Leads: wsm.SpaceSubsection}, want: "docs (doom)"},
+		{name: "a one-shots lead is its name with its repository", record: wsm.Workspace{ID: "w5", Name: "One-shots", Repo: "repo-1", Leads: wsm.SpaceOneShots}, want: "One-shots (doom)"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
