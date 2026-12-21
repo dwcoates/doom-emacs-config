@@ -9,7 +9,10 @@ import (
 
 const manifestWithApp = `{"requirements": [
   {"id": "git", "kind": "program", "command": "git"},
+  {"id": "release", "kind": "download", "install": {"source": "https://example.invalid/release.zip"}},
+  {"id": "agent-repld-on-path", "kind": "command_link", "source": {"repo": "bin/agent-repld"}},
   {"id": "emacs", "kind": "emacs", "command": "emacs", "install": {"source": {
+    "repo": "https://github.com/dwcoates/zettel-emacs.git",
     "darwin": {"app": "/Applications/Zettel Emacs.app"},
     "linux": {"configure": ["--with-x"]}}}}
 ]}`
@@ -59,6 +62,8 @@ func TestBinDirRefusesAManifestItCannotRead(t *testing.T) {
 		{name: "a missing manifest", wantErr: "read the requirements manifest"},
 		{name: "a manifest that does not parse", body: ptr(`{"requirements": [`), wantErr: "is not a requirements manifest"},
 		{name: "a manifest with no emacs requirement", body: ptr(`{"requirements": [{"id": "git", "kind": "program"}]}`), wantErr: "declares no emacs requirement"},
+		{name: "an emacs requirement whose install is not the installer's shape", body: ptr(`{"requirements": [{"id": "emacs", "kind": "emacs", "install": {"source": "zettel-emacs"}}]}`), wantErr: "the emacs requirement's install is not the installer's shape"},
+		{name: "an emacs requirement whose platform install is not the installer's shape", body: ptr(`{"requirements": [{"id": "emacs", "kind": "emacs", "install": {"source": {"darwin": "Zettel Emacs.app"}}}]}`), wantErr: "the emacs requirement's darwin install is not the installer's shape"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -80,3 +85,26 @@ func TestBinDirRefusesAManifestItCannotRead(t *testing.T) {
 }
 
 func ptr(s string) *string { return &s }
+
+// The module's own manifest is the one the daemon reads at boot, so a shape
+// its entries take that BinDir cannot decode refuses every boot (2026-12-21).
+func TestBinDirReadsTheModulesOwnManifest(t *testing.T) {
+	tests := []struct {
+		goos string
+		want string
+	}{
+		{goos: "darwin", want: "/Applications/Zettel Emacs.app/Contents/MacOS"},
+		{goos: "linux", want: ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.goos, func(t *testing.T) {
+			// Act
+			got, err := BinDir(filepath.Join("..", "..", "..", "requirements.json"), tt.goos)
+
+			// Assert
+			if err != nil || got != tt.want {
+				t.Fatalf("BinDir(%s) = (%q, %v), want (%q, nil)", tt.goos, got, err, tt.want)
+			}
+		})
+	}
+}

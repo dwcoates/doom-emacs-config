@@ -13,6 +13,7 @@
 package emacsapp
 
 import (
+	"encoding/json"
 	"fmt"
 	"path/filepath"
 
@@ -29,14 +30,13 @@ import (
 // A manifest with no `emacs` requirement is a broken manifest, an error: the
 // installer's requirement is the one place the configured app is named.
 func BinDir(path, goos string) (string, error) {
+	// ONLY THE EMACS ENTRY'S INSTALL IS TYPED: every kind shapes its
+	// `install` its own way, so the other entries' are left raw (2026-12-21:
+	// typing them all refused the real manifest at boot).
 	var manifest struct {
 		Requirements []struct {
-			Kind    string `json:"kind"`
-			Install struct {
-				Source map[string]struct {
-					App string `json:"app"`
-				} `json:"source"`
-			} `json:"install"`
+			Kind    string          `json:"kind"`
+			Install json.RawMessage `json:"install"`
 		} `json:"requirements"`
 	}
 	if err := reqmanifest.Read("emacsapp", path, &manifest); err != nil {
@@ -46,11 +46,28 @@ func BinDir(path, goos string) (string, error) {
 		if r.Kind != "emacs" {
 			continue
 		}
-		app := r.Install.Source[goos].App
-		if app == "" {
+		// The source names its repository (a string) beside each platform's
+		// object, so only the platform's member is typed.
+		var install struct {
+			Source map[string]json.RawMessage `json:"source"`
+		}
+		if err := json.Unmarshal(r.Install, &install); err != nil {
+			return "", fmt.Errorf("emacsapp: %s: the emacs requirement's install is not the installer's shape: %w", path, err)
+		}
+		raw, ok := install.Source[goos]
+		if !ok {
 			return "", nil
 		}
-		return filepath.Join(app, "Contents", "MacOS"), nil
+		var platform struct {
+			App string `json:"app"`
+		}
+		if err := json.Unmarshal(raw, &platform); err != nil {
+			return "", fmt.Errorf("emacsapp: %s: the emacs requirement's %s install is not the installer's shape: %w", path, goos, err)
+		}
+		if platform.App == "" {
+			return "", nil
+		}
+		return filepath.Join(platform.App, "Contents", "MacOS"), nil
 	}
 	return "", fmt.Errorf("emacsapp: %s declares no emacs requirement", path)
 }
