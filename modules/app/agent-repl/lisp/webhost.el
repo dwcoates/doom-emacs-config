@@ -835,6 +835,16 @@ takes its views with it; so this runs at a view's creation and on every
 window change (`agent-repl--webhost-reattach-pages').  Non-nil when it
 attached."
   (when-let ((xw (agent-repl--webhost-view-xwidget view)))
+    ;; A VIEW IN A DELETED WINDOW IS GONE, and is deleted before the attach.
+    ;; Left standing, Emacs refused the attach ("XWIDGET is shown in another
+    ;; window"), the error ended `window-configuration-change-hook' before
+    ;; `xwidget-delete-zombies' ran, and the dead window's views stayed drawn
+    ;; over whatever replaced it (2026-12-19 on: `SPC .' from a workspace
+    ;; hid the sidebar window the hidden pages were attached to).
+    (let ((deleted (agent-repl--frontend-delete-dead-views xw)))
+      (when (> deleted 0)
+        (agent-repl--log agent-repl--webhost-central "elisp.webhost.dead-views-deleted id={id} deleted={deleted}"
+                         :id (agent-repl-webhost-view-id view) :deleted deleted)))
     (unless (agent-repl--frontend-widget-view-window xw)
       (let ((window (agent-repl--webhost-anchor-window)))
         (agent-repl--frontend-attach-hidden xw window)

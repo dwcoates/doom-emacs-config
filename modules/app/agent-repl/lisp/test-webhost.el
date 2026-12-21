@@ -41,6 +41,9 @@
 (defvar agent-repl-test-wh--views nil
   "Every page view buffer the harness made, newest first, as (URL . BUFFER).")
 
+(defvar agent-repl-test-wh--in-dead-window nil
+  "The xwidgets whose only view the harness keeps in a deleted window.")
+
 (defvar agent-repl-test-wh--attached nil
   "Every attach-hidden the harness saw, newest first, as (XW . WINDOW).")
 
@@ -118,6 +121,7 @@ Page views are stand-ins: each a temporary buffer whose xwidget is a symbol."
            (agent-repl-test-wh--pids nil)
            (agent-repl-test-wh--xw-props nil)
            (agent-repl-test-wh--in-window nil)
+           (agent-repl-test-wh--in-dead-window nil)
            (agent-repl-test-wh--timers nil)
            (agent-repl-test-wh--cancelled nil)
            (agent-repl-test-wh--calls nil)
@@ -159,6 +163,14 @@ Page views are stand-ins: each a temporary buffer whose xwidget is a symbol."
                   (lambda (xw window) (push (cons xw window) agent-repl-test-wh--attached)))
                  ((symbol-function 'agent-repl--frontend-widget-view-window)
                   (lambda (xw) (and (memq xw agent-repl-test-wh--in-window) (selected-window))))
+                 ((symbol-function 'agent-repl--frontend-delete-dead-views)
+                  (lambda (xw)
+                    (push (cons xw 'dead-views-deleted) agent-repl-test-wh--attached)
+                    (if (memq xw agent-repl-test-wh--in-dead-window)
+                        (progn (setq agent-repl-test-wh--in-dead-window
+                                     (delq xw agent-repl-test-wh--in-dead-window))
+                               1)
+                      0)))
                  ((symbol-function 'agent-repl--frontend-webview-process-id)
                   (lambda (xw) (alist-get xw agent-repl-test-wh--pids)))
                  ((symbol-function 'agent-repl--frontend-webview-navigate-widget)
@@ -2367,6 +2379,39 @@ The calls sent before BODY are forgotten, so BODY reads only its own."
     (agent-repl--webhost-reattach-pages)
     ;; Assert
     (should-not agent-repl-test-wh--attached)))
+
+(ert-deftest agent-repl-test-wh-a-view-in-a-deleted-window-is-deleted-before-the-attach ()
+  "A view left in a deleted window is deleted, then its page is attached."
+  (agent-repl-test-wh--with-host
+    (agent-repl-webhost-ensure-page "alpha" 'shown)
+    (let ((xw (agent-repl-test-wh--view-xw "alpha")))
+      (setq agent-repl-test-wh--attached nil
+            agent-repl-test-wh--in-dead-window (list xw))
+      ;; Act
+      (agent-repl--webhost-reattach-pages)
+      ;; Assert
+      (should (equal (reverse agent-repl-test-wh--attached)
+                     (list (cons xw 'dead-views-deleted) (cons xw (selected-window))))))))
+
+(ert-deftest agent-repl-test-wh-a-deleted-dead-view-is-logged ()
+  "Deleting a dead window's view writes the canonical record naming the page."
+  (agent-repl-test-wh--with-host
+    (agent-repl-webhost-ensure-page "alpha" 'shown)
+    (let ((records nil))
+      (setq agent-repl-test-wh--in-dead-window (list (agent-repl-test-wh--view-xw "alpha")))
+      (cl-letf (((symbol-function 'agent-repl--log)
+                 (lambda (_ws fmt &rest kv) (push (cons fmt kv) records))))
+        ;; Act
+        (agent-repl--webhost-reattach-pages))
+      ;; Assert
+      (should (cl-find-if (lambda (r) (and (string-prefix-p "elisp.webhost.dead-views-deleted" (car r))
+                                           (equal (plist-get (cdr r) :deleted) 1)))
+                          records)))))
+
+(ert-deftest agent-repl-test-wh-emacs-stock-webkit-resizer-is-off-the-size-hook ()
+  "Emacs's stock auto-adjust never resizes agent-repl's pages."
+  (require 'xwidget nil t)
+  (should-not (memq 'xwidget-webkit-adjust-size-in-frame window-size-change-functions)))
 
 (ert-deftest agent-repl-test-wh-window-changes-reattach-the-pages ()
   "Every window change runs the reattach."

@@ -416,10 +416,15 @@ Registered in `agent-repl--external-boundary-functions'."
 ;;
 ;; A WEBVIEW IS SIZED BY ITS WINDOW, ALWAYS.  Emacs creates a webkit xwidget at
 ;; the size of whatever window is SELECTED at that instant
-;; (`xwidget-webkit--create-new-session-buffer') and never resizes it: the
-;; stock auto-adjust hangs off `eval-after-load' on a feature nothing provides,
-;; so `xwidget-webkit-adjust-size-in-frame' is never on
-;; `window-size-change-functions'.  A page created while the composer window
+;; (`xwidget-webkit--create-new-session-buffer') and never resizes it.
+;;
+;; EMACS'S STOCK AUTO-ADJUST IS TAKEN OFF THE HOOK.  xwidget.el passes
+;; `eval-after-load' an unquoted `add-to-list', which runs as xwidget.el
+;; loads, so `xwidget-webkit-adjust-size-in-frame' IS on
+;; `window-size-change-functions'.  It resizes each `xwidget-webkit-mode'
+;; window's `xwidget-webkit-current-session', which in a workspace slot is
+;; some other page: a feed window's resize resized another workspace's
+;; hidden page to it (2026-12-21, page cfd24b11 in xwidget-board's slot).  A page created while the composer window
 ;; was selected was therefore drawn 255 px tall inside a 1189 px window, the
 ;; rest blank (observed 2026-10-06).  So agent-repl fits each of its webviews
 ;; to the window showing it whenever a window's size or buffer changes.
@@ -450,6 +455,8 @@ Registered on `window-size-change-functions' and
                 (or frame (selected-frame))))
 
 (add-hook 'window-size-change-functions #'agent-repl--frontend-fit-webviews)
+(with-eval-after-load 'xwidget
+  (remove-hook 'window-size-change-functions 'xwidget-webkit-adjust-size-in-frame))
 (add-hook 'window-buffer-change-functions #'agent-repl--frontend-fit-webviews)
 
 ;; THE PAGE SHOWN IS THE PAGE ON SCREEN.  Every workspace's slot displays its
@@ -651,6 +658,20 @@ Nil before the view has a process.  Registered in
 `agent-repl--external-boundary-functions'."
   (require 'xwidget)
   (xwidget-webkit-process-id xw)) ;; ALLOW-EXTERNAL-BOUNDARY
+
+(defun agent-repl--frontend-delete-dead-views (xw)
+  "External-boundary wrapper: delete every view of XW whose window is dead.
+Answers how many it deleted.  A deleted window leaves its views behind until
+`xwidget-delete-zombies' runs, and Emacs refuses to attach XW anywhere else
+while one stands.  Registered in `agent-repl--external-boundary-functions'."
+  (require 'xwidget)
+  (let ((deleted 0))
+    (dolist (view xwidget-view-list) ;; ALLOW-EXTERNAL-BOUNDARY
+      (when (and (eq (xwidget-view-model view) xw) ;; ALLOW-EXTERNAL-BOUNDARY
+                 (not (window-live-p (xwidget-view-window view)))) ;; ALLOW-EXTERNAL-BOUNDARY
+        (delete-xwidget-view view) ;; ALLOW-EXTERNAL-BOUNDARY
+        (setq deleted (1+ deleted))))
+    deleted))
 
 (defun agent-repl--frontend-widget-view-window (xw)
   "External-boundary wrapper: a live window holding a view of XW, or nil.
