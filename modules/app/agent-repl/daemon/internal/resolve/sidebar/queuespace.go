@@ -35,6 +35,9 @@ type queueMembership interface {
 	member(ws wsm.Workspace) bool
 	// compare orders two members of one queue's space as A15 draws them.
 	compare(a, b ids.WorkspaceID) int
+	// held reports whether REPO's queue is paused or escalated, a state its
+	// space's header carries and so keeps drawn while the queue has no rows.
+	held(repo ids.RepoID) bool
 }
 
 // storedQueueMembership is the store's own statement of membership
@@ -47,6 +50,7 @@ func (storedQueueMembership) member(ws wsm.Workspace) bool { return ws.QueueJoin
 func (storedQueueMembership) compare(ids.WorkspaceID, ids.WorkspaceID) int {
 	return 0
 }
+func (storedQueueMembership) held(ids.RepoID) bool { return false }
 
 // queueTier is the band of the queue's space a member is drawn in, top
 // first (A15). The lead's own workspaces stand above every band.
@@ -131,6 +135,12 @@ func (q queueSpace) evicted(id ids.WorkspaceID) bool {
 func (q queueSpace) compare(a, b ids.WorkspaceID) int {
 	sa, sb := q.standings[a], q.standings[b]
 	return cmp.Or(cmp.Compare(sa.tier, sb.tier), cmp.Compare(sb.progress, sa.progress), cmp.Compare(sa.seq, sb.seq))
+}
+
+// held reports whether REPO's queue is paused or escalated.
+func (q queueSpace) held(repo ids.RepoID) bool {
+	h := q.headers[repo]
+	return h.paused != nil || h.escalated
 }
 
 // rowOf is WS's row standing: set for a member and for a workspace in a

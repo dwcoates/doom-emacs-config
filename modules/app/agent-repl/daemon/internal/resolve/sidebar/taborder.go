@@ -217,16 +217,14 @@ func openTree(reg Registry, queue queueMembership, log dlog.Logger, fail func(lo
 		slices.SortStableFunc(members, func(a, b openNode) int { return queue.compare(a.ws.ID, b.ws.ID) })
 		head := *mergeQueue
 		head.children = append(head.children, members...)
-		// A FOLDED REPOSITORY DRAWS ITS MERGE QUEUE SPACE ONLY WHILE THE QUEUE
-		// HOLDS ROWS (the lead's own workspaces or members): a header over
-		// nothing, under a repository whose rows are folded away, stands
-		// alone. An unfolded repository always draws it (below).
-		if out[i].ws.ChildrenFolded && len(head.children) == 0 {
+		// A MERGE QUEUE'S SPACE IS DRAWN ONLY WHILE THE QUEUE HOLDS ROWS (the
+		// lead's own workspaces or members) or is held (paused or escalated,
+		// which its header carries): a header over nothing is left out.
+		if len(head.children) == 0 && !queue.held(placedRepo.repo.ID) {
 			continue
 		}
 		// THE MERGE QUEUE'S SPACE IS BUILT IN (wsm.SpaceKind.BuiltIn): drawn
-		// at the bottom of its repository, members or not, so an empty queue
-		// still shows its header and its pause (owner ruling, 2026-12-07).
+		// at the bottom of its repository, folded or not.
 		head.space = &openSpace{kind: wsm.SpaceMergeQueue, name: MergeQueueSpaceLabel, repo: placedRepo.repo}
 		out[i].children = append(out[i].children, head)
 	}
@@ -250,7 +248,7 @@ func openTree(reg Registry, queue queueMembership, log dlog.Logger, fail func(lo
 // workspaces the lead created, then the repository's walk (its rows in no
 // subsection and its subsections' headers, each holding the workspaces its
 // lead created and then its members), and last the merge queue's space,
-// drawn members or not.
+// drawn while it holds a row or is held.
 func repositorySpace(placed repoArrangement, order blockOrder, log dlog.Logger, fail func(logsite.Message, dlog.Context)) (openNode, *openNode) {
 	repo := placed.repo
 	// The leads are roots of the repository's runs (a space's member reads as
@@ -317,7 +315,7 @@ func repositorySpace(placed repoArrangement, order blockOrder, log dlog.Logger, 
 	// (wsm.SpaceKind.BuiltIn; docs/PLAN-sidebar-spaces-and-leads.md section 4):
 	// the one-shots space, drawn only while it holds a member (it stands only
 	// then, wsm's openSubsectionLeadW), and below it the merge queue's, drawn
-	// members or not by openTree once its members are lifted into it.
+	// by openTree once its members are lifted into it, while it holds a row or is held.
 	if oneShots != nil {
 		space.children = append(space.children, *oneShots)
 	}

@@ -111,6 +111,9 @@ func (r *resolver) restoreDurable(s *wsState, primed *primedWorkspace) {
 			log.Error(opDurable, "a durable row's order key cannot be read and the row is drawn nowhere", fields)
 			continue
 		}
+		// The row keeps the instant it was first drawn, which its hover
+		// stamp recorded, rather than this daemon's (hover.go).
+		recordRestoredDrawn(r.feed(s, ref.Feed), row.GetId().GetValue(), row)
 		r.upsert(s, placement{feed: ref.Feed, inherit: &rank}, row, true)
 		drawn++
 	}

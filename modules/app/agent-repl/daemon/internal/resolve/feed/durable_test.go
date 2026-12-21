@@ -221,8 +221,11 @@ func TestANewDaemonDrawsTheDurableRowsAgainWhereTheyStood(t *testing.T) {
 	wantHead := feedRows(first, rootFeed())
 	wantTabs := feedRows(first, tabFeed)
 
-	// Act
-	second, log := daemonOver(t, store)
+	// Act: the second daemon's clock reads a minute later, so a row it
+	// stamped with its own draw instant would differ.
+	second, log := daemonOverWith(t, store, func(d *Deps) {
+		d.Now = func() time.Time { return time.Now().Add(time.Minute) }
+	})
 	gotHead := feedRows(second, rootFeed())
 	gotTabs := feedRows(second, tabFeed)
 

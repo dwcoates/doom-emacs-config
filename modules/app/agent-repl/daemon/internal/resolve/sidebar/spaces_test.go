@@ -177,19 +177,19 @@ func TestTheWorkspacesALeadCreatedComeFirstInItsSpace(t *testing.T) {
 	r.SetRegistry(reg)
 
 	// Assert
-	if got := entryShape(latest(t, r).GetRepository().GetSpaces()[0]); !equal(got, withEmptyQueue([]string{"own", "loose"})) {
+	if got := entryShape(latest(t, r).GetRepository().GetSpaces()[0]); !equal(got, []string{"own", "loose"}) {
 		t.Fatalf("the repository's members = %v, want [own loose]: the lead's own first", got)
 	}
 }
 
-func TestTheMergeQueuesLeadIsDrawnMembersOrNot(t *testing.T) {
+func TestTheMergeQueuesLeadIsDrawnOnlyWhileItHoldsRows(t *testing.T) {
 	tests := []struct {
 		name      string
 		withFix   bool
 		wantShape []string
 	}{
 		{name: "with a fix it dispatched, at the bottom of its repository", withFix: true, wantShape: []string{"one", "[Merge queue: fix]"}},
-		{name: "with no member, its header alone at the bottom of its repository", wantShape: []string{"one", "[Merge queue:]"}},
+		{name: "with no member, no header at all", wantShape: []string{"one"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -208,6 +208,9 @@ func TestTheMergeQueuesLeadIsDrawnMembersOrNot(t *testing.T) {
 			space := latest(t, r).GetRepository().GetSpaces()[0]
 			if got := entryShape(space); !equal(got, tt.wantShape) {
 				t.Fatalf("the repository's members = %v, want %v", got, tt.wantShape)
+			}
+			if !tt.withFix {
+				return
 			}
 			if got := spaceKindName(openRowOf(t, latest(t, r), "w-mq")); got != "merge_queue" {
 				t.Fatalf("the mediator's header kind = %s, want merge_queue", got)

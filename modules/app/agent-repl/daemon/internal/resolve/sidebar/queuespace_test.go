@@ -207,6 +207,33 @@ func TestARepairingHeadKeepsFixingInAPausedQueue(t *testing.T) {
 	}
 }
 
+func TestAnEmptyMergeQueueIsDrawnOnlyWhileItIsHeld(t *testing.T) {
+	tests := []struct {
+		name     string
+		queue    sidebar.MergeQueue
+		wantRows []string
+	}{
+		{name: "running and empty is not drawn", wantRows: []string{"parent"}},
+		{name: "paused and empty is drawn", queue: sidebar.MergeQueue{Pause: &wsm.MergeQueuePause{}}, wantRows: []string{"parent", "[Merge queue:]"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			r, _ := newResolver(t)
+			r.SetRegistry(registry(newQueueFixture().parent))
+
+			// Act
+			tt.queue.Repository = repo.ID
+			r.SetMergeQueue(theRepo, tt.queue)
+
+			// Assert
+			if got := entryShape(latest(t, r).GetRepository().GetSpaces()[0]); !equal(got, tt.wantRows) {
+				t.Fatalf("the repository's members = %v, want %v", got, tt.wantRows)
+			}
+		})
+	}
+}
+
 // standingName spells a row's queue standing for a comparison.
 func standingName(q *frontendv1.RosterRowQueue) string {
 	switch s := q.GetStanding().(type) {
@@ -239,8 +266,8 @@ func TestAWorkspaceInAGithubMergeQueueStaysWhereItIsFiled(t *testing.T) {
 
 	// Assert
 	space := latest(t, r).GetRepository().GetSpaces()[0]
-	if got := entryShape(space); !equal(got, []string{"pr", "[Merge queue:]"}) {
-		t.Fatalf("the repository's members = %v, want [pr] where it is filed, above the empty queue", got)
+	if got := entryShape(space); !equal(got, []string{"pr"}) {
+		t.Fatalf("the repository's members = %v, want [pr] where it is filed", got)
 	}
 	if got := standingName(openRowOf(t, latest(t, r), "w-pr").GetRow().GetQueue()); got != "github:3/5" {
 		t.Fatalf("standing = %s, want github:3/5", got)
@@ -437,13 +464,12 @@ func TestAFoldedQueueStillShowsItsEvictedMember(t *testing.T) {
 	}
 }
 
-func TestAnEmptyMergeQueueIsDrawnAsItsHeaderAlone(t *testing.T) {
+func TestAnEmptyHeldMergeQueueIsDrawnAsItsHeaderAlone(t *testing.T) {
 	tests := []struct {
 		name    string
 		pause   *wsm.MergeQueuePause
 		wantRun string
 	}{
-		{name: "an empty running queue", wantRun: "running"},
 		{name: "an empty paused queue", pause: &wsm.MergeQueuePause{}, wantRun: "paused"},
 	}
 	for _, tt := range tests {
@@ -635,7 +661,7 @@ func TestAFoldedRepositoryDrawsItsMergeQueueSpaceOnlyWhileTheQueueHoldsRows(t *t
 		wantRows   []string
 	}{
 		{name: "an unfolded repository draws a non-empty queue", wantRows: []string{"parent", space}},
-		{name: "an unfolded repository draws an empty queue", empty: true, wantRows: []string{"parent", "[Merge queue:]"}},
+		{name: "an unfolded repository draws no empty queue", empty: true, wantRows: []string{"parent"}},
 		{name: "a folded repository draws a non-empty queue", repoFolded: true, wantRows: []string{"parent", space}},
 		{name: "a folded repository draws no empty queue", repoFolded: true, empty: true, wantRows: []string{"parent"}},
 	}
