@@ -53,9 +53,7 @@ fixture() {
 # run_gate MODULE: the gate's output and exit code, in OUT and RC, with its
 # TMPDIR at MODULE/tmp so a case sees what it leaves behind.
 run_gate() {
-  mkdir -p "$1/tmp"
-  RC=0
-  OUT="$(TMPDIR="$1/tmp" "$1/bin/byte-compile.sh" 2>&1)" || RC=$?
+  run_gate_with_path "$1" "$PATH"
 }
 
 # utilities_only_path DIR: a PATH holding only the utilities the gate itself
