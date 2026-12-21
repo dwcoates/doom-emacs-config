@@ -786,6 +786,10 @@ case "\$3" in
 esac
 EOF
   chmod +x "$CASE/stubs/emacs"
+  # A source install's app holds the same stub: on macOS the configured app is
+  # the one Emacs the check reads (check_emacs).
+  mkdir -p "$CASE/Applications/Zettel Emacs.app/Contents/MacOS"
+  cp "$CASE/stubs/emacs" "$CASE/Applications/Zettel Emacs.app/Contents/MacOS/emacs"
 }
 
 test_an_emacs_with_its_features_is_ok() {
@@ -840,7 +844,8 @@ case "$1" in
 esac'
   write_stub make '
 if [ "$1" = install ] && [ -z "${STUB_MAKE_NO_APP:-}" ]; then
-  mkdir -p nextstep/Emacs.app && echo new >nextstep/Emacs.app/marker
+  mkdir -p nextstep/Emacs.app/Contents/MacOS && echo new >nextstep/Emacs.app/marker
+  cp "$STUB_DIR/emacs" nextstep/Emacs.app/Contents/MacOS/emacs
   cp .checked-out "$STUB_DIR/.emacs-revision"
 fi'
   # The signing identity's keychain and the tools that brand and sign the app:
@@ -858,13 +863,20 @@ no_backup() { ! ls -d "$CASE/Applications/Emacs-"*.app >/dev/null 2>&1; }
 test_an_emacs_at_its_pinned_revision_is_ok() {
   new_case; manifest "[$(source_emacs_entry)]"; fake_emacs 30.2 "" "$PINNED" "NS XWIDGETS NATIVE_COMP"
   run check
-  if [ "$RC" -eq 0 ] && has "ok          emacs: $CASE/stubs/emacs Emacs 30.2 at $PINNED"; then pass "an emacs built from its pinned revision with its configuration is ok"; else fail "pinned emacs ok" "rc=$RC" "$OUT"; fi
+  if [ "$RC" -eq 0 ] && has "ok          emacs: $CASE/Applications/Zettel Emacs.app/Contents/MacOS/emacs Emacs 30.2 at $PINNED"; then pass "an emacs built from its pinned revision with its configuration is ok"; else fail "pinned emacs ok" "rc=$RC" "$OUT"; fi
+}
+
+test_an_emacs_outside_the_configured_app_is_missing() {
+  new_case; manifest "[$(source_emacs_entry)]"; fake_emacs 30.2 "" "$PINNED" "NS XWIDGETS NATIVE_COMP"
+  rm -rf "$CASE/Applications/Zettel Emacs.app"
+  run check
+  if [ "$RC" -eq 1 ] && has "missing     emacs: $CASE/Applications/Zettel Emacs.app is not installed"; then pass "an emacs at the pinned revision but outside the configured app leaves the requirement missing, naming the app"; else fail "app path" "rc=$RC" "$OUT"; fi
 }
 
 test_an_emacs_built_from_another_revision_is_outdated() {
   new_case; manifest "[$(source_emacs_entry)]"; fake_emacs 30.2 "" 636f166cfc86 "NS XWIDGETS NATIVE_COMP"
   run check
-  if [ "$RC" -eq 1 ] && has "outdated    emacs: $CASE/stubs/emacs (Emacs 30.2) was built from 636f166cfc86, not the pinned $PINNED"; then pass "an emacs built from another revision is outdated, naming both"; else fail "other revision" "rc=$RC" "$OUT"; fi
+  if [ "$RC" -eq 1 ] && has "outdated    emacs: $CASE/Applications/Zettel Emacs.app/Contents/MacOS/emacs (Emacs 30.2) was built from 636f166cfc86, not the pinned $PINNED"; then pass "an emacs built from another revision is outdated, naming both"; else fail "other revision" "rc=$RC" "$OUT"; fi
 }
 
 test_an_emacs_with_no_recorded_revision_is_outdated() {
@@ -876,7 +888,7 @@ test_an_emacs_with_no_recorded_revision_is_outdated() {
 test_an_emacs_configured_without_a_feature_is_outdated() {
   new_case; manifest "[$(source_emacs_entry)]"; fake_emacs 30.2 "" "$PINNED" "NS XWIDGETS NATIVE_COMP_X"
   run check
-  if [ "$RC" -eq 1 ] && has "outdated    emacs: $CASE/stubs/emacs (Emacs 30.2) was configured without: NATIVE_COMP"; then pass "an emacs configured without a feature is outdated, naming it"; else fail "configuration feature" "rc=$RC" "$OUT"; fi
+  if [ "$RC" -eq 1 ] && has "outdated    emacs: $CASE/Applications/Zettel Emacs.app/Contents/MacOS/emacs (Emacs 30.2) was configured without: NATIVE_COMP"; then pass "an emacs configured without a feature is outdated, naming it"; else fail "configuration feature" "rc=$RC" "$OUT"; fi
 }
 
 test_an_emacs_source_fix_names_the_build() {
@@ -962,7 +974,7 @@ test_installing_an_emacs_source_builds_and_replaces_the_app() {
      && ran "configure --with-xwidgets LIBS=/brew/opt/tree-sitter/lib/x.a CPPFLAGS=-I/brew/include" \
      && ran "make install" && [ "$(cat "$CASE/Applications/Zettel Emacs.app/marker")" = new ] \
      && no_backup && [ ! -e "$CASE/Applications/Zettel Emacs.app.new" ] \
-     && has "restart Emacs to run it" && has "ok          emacs: $CASE/stubs/emacs Emacs 30.2 at $PINNED"; then
+     && has "restart Emacs to run it" && has "ok          emacs: $CASE/Applications/Zettel Emacs.app/Contents/MacOS/emacs Emacs 30.2 at $PINNED"; then
     pass "installing a source emacs builds the pinned revision and replaces the app in place, leaving no backup"
   else fail "source install" "rc=$RC" "$OUT" "$(cat "$CASE/transcript")"; fi
 }

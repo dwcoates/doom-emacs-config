@@ -714,7 +714,19 @@ check_emacs() {
   local e="$1" cmd path min have lacking
   cmd="$(field "$e" .command)"
   FIX="$(install_text "$e")"
-  if ! path="$(find_program "$cmd")"; then
+  # THE CONFIGURED APP IS THE ONE EMACS THAT COUNTS where the platform names
+  # one (macOS's install.source.darwin.app): the launcher brings forward only
+  # that app, so an Emacs found anywhere else, even at the pinned commit, left
+  # the requirement met while every banner click failed to bring Emacs
+  # forward (2026-12-20).
+  local app
+  app="$(printf '%s\n' "$e" | jq -r --arg p "$(platform)" '.install.source[$p].app // empty')"
+  if [ -n "$app" ]; then
+    path="$app/Contents/MacOS/$cmd"
+    if [ ! -x "$path" ]; then
+      STATUS=missing; DETAIL="$app is not installed"; return
+    fi
+  elif ! path="$(find_program "$cmd")"; then
     STATUS=missing; DETAIL="$cmd is not on PATH"; return
   fi
   min="$(field "$e" .min)"
