@@ -715,6 +715,7 @@ func (r *resolver) render(log dlog.Logger, cause string) (*frontendv1.RosterPush
 	var judged map[ids.WorkspaceID]string
 	rc.arms, judged = r.resolveArms(rc)
 	r.resolveVisibility(spaces, rc, judged)
+	spaces = dropIdleSubsections(spaces, r.state.visibility)
 	r.resolvePages(rc, rc.arms)
 
 	workspaces := &frontendv1.WorkspaceRoster{

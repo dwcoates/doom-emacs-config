@@ -931,9 +931,8 @@ func TestAVisibilityChangeRecordNamesItsReason(t *testing.T) {
 }
 
 // subsectionFamily is a parent with a child and a grandchild, all in one
-// subsection of a collapsed repository section, beside a workspace in no
-// subsection.
-func subsectionFamily(subsectionFolded bool) sidebar.Registry {
+// subsection of a repository section, beside a workspace in no subsection.
+func subsectionFamily(repositoryFolded, subsectionFolded bool) sidebar.Registry {
 	sub := subsection("sub-1", "work", 1)
 	sub.Folded = subsectionFolded
 	parent := in(placed(workspace("s-p", "parent"), 1), sub)
@@ -942,7 +941,7 @@ func subsectionFamily(subsectionFolded bool) sidebar.Registry {
 	grand := in(placed(workspace("s-g", "grand"), 1), sub)
 	grand.Parent = &kid.ID
 	reg := registry(parent, kid, grand, placed(workspace("s-loose", "loose"), 2))
-	reg.Repositories[0].Folded = true
+	reg.Repositories[0].Folded = repositoryFolded
 	reg.Subsections = []wsm.Subsection{sub}
 	return reg
 }
@@ -950,24 +949,34 @@ func subsectionFamily(subsectionFolded bool) sidebar.Registry {
 func TestTheNearestFoldDecidesASubsectionsRows(t *testing.T) {
 	tests := []struct {
 		name             string
+		repositoryFolded bool
 		subsectionFolded bool
-		want             map[string]string
+		// want maps a row to its visibility; "" is a row not drawn at all.
+		want map[string]string
 	}{
 		{
 			name:             "an unfolded subsection in a collapsed repository shows its whole family",
+			repositoryFolded: true,
 			subsectionFolded: false,
 			want:             map[string]string{"s-p": "unselected_visible", "s-k": "unselected_visible", "s-g": "unselected_visible", "s-loose": "not_visible"},
 		},
 		{
 			name:             "a folded subsection hides its rows at every depth",
+			repositoryFolded: false,
 			subsectionFolded: true,
-			want:             map[string]string{"s-p": "not_visible", "s-k": "not_visible", "s-g": "not_visible", "s-loose": "not_visible"},
+			want:             map[string]string{"s-p": "not_visible", "s-k": "not_visible", "s-g": "not_visible", "s-loose": "unselected_visible"},
+		},
+		{
+			name:             "a folded subsection with no visible row is not drawn in a collapsed repository",
+			repositoryFolded: true,
+			subsectionFolded: true,
+			want:             map[string]string{"s-p": "", "s-k": "", "s-g": "", "s-loose": "not_visible"},
 		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			// Arrange
-			reg := subsectionFamily(tt.subsectionFolded)
+			reg := subsectionFamily(tt.repositoryFolded, tt.subsectionFolded)
 			r := arrange(t)
 			r.SetRegistry(reg)
 
@@ -987,7 +996,7 @@ func TestTheNearestFoldDecidesASubsectionsRows(t *testing.T) {
 
 func TestAFoldedSubsectionsWorkingGrandchildIsVisibleWithItsChain(t *testing.T) {
 	// Arrange
-	reg := subsectionFamily(true)
+	reg := subsectionFamily(true, true)
 	r := arrange(t)
 	r.SetRegistry(reg)
 	liveRegistry(r, reg)

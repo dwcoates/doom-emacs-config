@@ -1256,7 +1256,8 @@ func TestEverySpacesFoldIsItsLeadsChildrenFoldWhateverIsCurrent(t *testing.T) {
 	tests := []struct {
 		name    string
 		arrange func(reg *sidebar.Registry)
-		// want is the repository's arm, then the empty subsection's, then later's.
+		// want is the repository's arm, then the empty subsection's when it is
+		// drawn, then later's.
 		want []string
 	}{
 		{name: "nothing is current", arrange: func(*sidebar.Registry) {}, want: []string{"expanded", "none", "expanded"}},
@@ -1273,7 +1274,9 @@ func TestEverySpacesFoldIsItsLeadsChildrenFoldWhateverIsCurrent(t *testing.T) {
 		{
 			name:    "a folded repository's own fold is collapsed and its subsections keep theirs",
 			arrange: func(reg *sidebar.Registry) { reg.Repositories[0].Folded = true },
-			want:    []string{"collapsed", "none", "expanded"},
+			// The empty subsection has no visible member, so a folded
+			// repository does not draw it.
+			want: []string{"collapsed", "expanded"},
 		},
 	}
 	for _, tt := range tests {

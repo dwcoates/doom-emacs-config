@@ -241,6 +241,61 @@ func TestASubsectionsHeaderIsDrawnUnderAFoldedRepository(t *testing.T) {
 	}
 }
 
+func TestASubsectionWithNoVisibleMembersIsDrawnOnlyUnderAnUnfoldedRepository(t *testing.T) {
+	sub := func(id string, folded bool) wsm.Subsection {
+		s := subsection(id, id, 1)
+		s.Folded = folded
+		return s
+	}
+	tests := []struct {
+		name       string
+		repoFolded bool
+		sub        wsm.Subsection
+		members    func(sub wsm.Subsection) []wsm.Workspace
+		want       []string
+	}{
+		{name: "an empty subsection under an unfolded repository is drawn", sub: sub("notes", false), want: []string{"[notes:]"}},
+		{name: "an empty subsection under a folded repository is hidden", repoFolded: true, sub: sub("notes", false), want: nil},
+		{
+			name: "a folded subsection whose members are all hidden under a folded repository is hidden", repoFolded: true, sub: sub("notes", true),
+			members: func(s wsm.Subsection) []wsm.Workspace { return []wsm.Workspace{in(workspace("wa", "wa"), s)} },
+			want:    nil,
+		},
+		{
+			name: "a folded subsection whose members are all hidden under an unfolded repository is drawn", sub: sub("notes", true),
+			members: func(s wsm.Subsection) []wsm.Workspace { return []wsm.Workspace{in(workspace("wa", "wa"), s)} },
+			want:    []string{"[notes: wa]"},
+		},
+		{
+			name: "a subsection with a visible member under a folded repository is drawn", repoFolded: true, sub: sub("notes", false),
+			members: func(s wsm.Subsection) []wsm.Workspace { return []wsm.Workspace{in(workspace("wa", "wa"), s)} },
+			want:    []string{"[notes: wa]"},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			r, _ := newResolver(t)
+			var members []wsm.Workspace
+			if tt.members != nil {
+				members = tt.members(tt.sub)
+			}
+			reg := registry(members...)
+			reg.Subsections = []wsm.Subsection{tt.sub}
+			reg.Repositories[0].Folded = tt.repoFolded
+
+			// Act
+			r.SetRegistry(reg)
+			liveRegistry(r, withSpaceLeads(reg))
+
+			// Assert
+			if got := entryShape(latest(t, r).GetRepository().GetSpaces()[0]); !equal(got, tt.want) {
+				t.Fatalf("the repository's members = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
 func TestAFoldedSubsectionHidesItsMembers(t *testing.T) {
 	// Arrange
 	r, _ := newResolver(t)
