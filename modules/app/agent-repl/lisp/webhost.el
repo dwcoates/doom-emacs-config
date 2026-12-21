@@ -857,9 +857,25 @@ attached."
   "Attach every page view that a window change left in no window.
 On `window-configuration-change-hook': a window deleted (a layout change, a
 perspective switch) deletes the views in it, and a page in no window is
-frozen by WebKit until it is attached again."
+frozen by WebKit until it is attached again.
+
+THIS RUNS INSIDE WHOEVER CHANGED THE WINDOWS, so an error from one view's
+attach must never escape: it would abort that caller (2026-12-21: pygn-mode's
+board popup split a window, a nested redisplay made the view lookup transiently
+nil, and `xwidget-webkit-attach-hidden' signaled \"shown in another window\",
+killing the caller's buffer).  Each failure is recorded at ERROR with the view
+and the anchor window, and the next window change attaches the view again."
   (dolist (table (list agent-repl--webhost-views agent-repl--webhost-incoming))
-    (maphash (lambda (_id view) (agent-repl--webhost-attach view)) table)))
+    (maphash (lambda (id view)
+               (condition-case err
+                   (agent-repl--webhost-attach view)
+                 (error
+                  (agent-repl--error agent-repl--webhost-central
+                                     "elisp.webhost.reattach-failed id={id} window={window} error={error}: the page view stays unattached until the next window change"
+                                     :id id
+                                     :window (prin1-to-string (agent-repl--webhost-anchor-window))
+                                     :error (error-message-string err)))))
+             table)))
 
 (add-hook 'window-configuration-change-hook #'agent-repl--webhost-reattach-pages)
 

@@ -2417,6 +2417,38 @@ The calls sent before BODY are forgotten, so BODY reads only its own."
   (require 'xwidget nil t)
   (should-not (memq 'xwidget-webkit-adjust-size-in-frame window-size-change-functions)))
 
+(ert-deftest agent-repl-test-wh-a-failed-reattach-is-logged-and-does-not-escape-the-hook ()
+  "An attach that signals is recorded at ERROR with its context and never escapes."
+  (agent-repl-test-wh--with-host
+    (agent-repl-webhost-ensure-page "alpha" 'shown)
+    (agent-repl-test-wh--capturing
+      (cl-letf (((symbol-function 'agent-repl--frontend-attach-hidden)
+                 (lambda (_xw _window) (error "xwidget-webkit-attach-hidden: XWIDGET is shown in another window"))))
+        ;; Act
+        (agent-repl--webhost-reattach-pages)
+        ;; Assert
+        (should (agent-repl-test-wh--logged-p 'error "reattach-failed id=id-alpha"))
+        (should (agent-repl-test-wh--logged-p 'error "shown in another window"))))))
+
+(ert-deftest agent-repl-test-wh-one-failed-reattach-leaves-the-other-views-attached ()
+  "A view whose attach signals does not stop the next view's attach."
+  (agent-repl-test-wh--with-host
+    (agent-repl-webhost-ensure-page "alpha" 'shown)
+    (agent-repl-webhost-ensure-page "beta" 'slot)
+    (setq agent-repl-test-wh--attached nil)
+    (let ((failing (agent-repl-test-wh--view-xw "alpha")))
+      (agent-repl-test-wh--capturing
+        (cl-letf (((symbol-function 'agent-repl--frontend-attach-hidden)
+                   (lambda (xw window)
+                     (if (eq xw failing)
+                         (error "XWIDGET is shown in another window")
+                       (push (cons xw window) agent-repl-test-wh--attached)))))
+          ;; Act
+          (agent-repl--webhost-reattach-pages)
+          ;; Assert
+          (should (equal (mapcar #'car agent-repl-test-wh--attached)
+                         (list (agent-repl-test-wh--view-xw "beta")))))))))
+
 (ert-deftest agent-repl-test-wh-window-changes-reattach-the-pages ()
   "Every window change runs the reattach."
   (should (memq #'agent-repl--webhost-reattach-pages window-configuration-change-hook)))
