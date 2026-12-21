@@ -486,6 +486,11 @@ walked for KEY followed by its #\\='COMMAND."
   (should (eq (agent-repl-test-keybindings--leader-prefix-binding '("j" . "claude") "d")
               'agent-repl-finish-workspace)))
 
+(ert-deftest agent-repl-test-keybindings-spc-tab-d-finishes-or-forgets-the-repository ()
+  "`SPC TAB d\=' is the finish command, which forgets the repository on its lead."
+  (should (eq (agent-repl-test-keybindings--leader-prefix-binding "TAB" "d")
+              'agent-repl-finish-workspace)))
+
 (ert-deftest agent-repl-test-keybindings-spc-j-d-is-described-as-a-finish ()
   "`SPC j d\=' says the finish is delivered or abandoned."
   (should (string-match-p

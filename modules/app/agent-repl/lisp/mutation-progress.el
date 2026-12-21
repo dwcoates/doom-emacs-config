@@ -75,7 +75,11 @@
     (:register-repository
      (:requested . "registering the repository holding %s…")
      (:completed . "%s repository %s; workspace %s %s")
-     (:failed . "registering the repository FAILED: %s")))
+     (:failed . "registering the repository FAILED: %s"))
+    (:forget-repository
+     (:requested . "forgetting the repository %s…")
+     (:completed . "repository forgotten: %s, %d workspace(s) removed from agent-repl, no file touched")
+     (:failed . "forgetting the repository FAILED: %s")))
   "The sentence every workspace create/open/register phase is echoed as.
 
 KIND -> ((PHASE . TEMPLATE) ...).  A template\='s `%s\=' holes are filled by

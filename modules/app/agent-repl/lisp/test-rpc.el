@@ -83,6 +83,9 @@ would abort the very branch a test is asserting."
     ("RegisterRepository" agent-repl-rpc-register-repository
      agent-repl-wire-encode-register-repository-request
      agent-repl-wire-decode-register-repository-response)
+    ("ForgetRepository" agent-repl-rpc-forget-repository
+     agent-repl-wire-encode-forget-repository-request
+     agent-repl-wire-decode-forget-repository-response)
     ("OpenWorkspace" agent-repl-rpc-open-workspace
      agent-repl-wire-encode-open-workspace-request
      agent-repl-wire-decode-open-workspace-response)

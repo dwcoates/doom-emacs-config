@@ -533,6 +533,14 @@ success carrying the same ref, with `already-known' set.  A repository
 registered this way has NO workspace; it appears on the roster as an empty
 section, and every later create can name it.")
 
+(agent-repl-rpc--defverb agent-repl-rpc-forget-repository
+  "ForgetRepository"
+  agent-repl-wire-encode-forget-repository-request
+  agent-repl-wire-decode-forget-repository-response
+  "Make the daemon stop knowing the repository holding a path.
+Every workspace of the repository is stood down and its record deleted;
+no file, worktree or branch is touched.")
+
 (agent-repl-rpc--defverb agent-repl-rpc-open-workspace
   "OpenWorkspace"
   agent-repl-wire-encode-open-workspace-request

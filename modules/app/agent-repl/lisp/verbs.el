@@ -134,6 +134,7 @@
 (declare-function agent-repl-mutation-progress-forget "mutation-progress" (op-id))
 (declare-function agent-repl-workspace-progress-report "mutation-progress" (kind phase &rest details))
 (declare-function agent-repl-rpc-register-repository "agent-repl-rpc" (conn request &rest keys))
+(declare-function agent-repl-rpc-forget-repository "agent-repl-rpc" (conn request &rest keys))
 (declare-function agent-repl-rpc-set-workspace-priority "agent-repl-rpc" (conn request &rest keys))
 (declare-function agent-repl-rpc-set-workspace-backlogged "agent-repl-rpc" (conn request &rest keys))
 (declare-function agent-repl-rpc-swap-workspaces "agent-repl-rpc" (conn request &rest keys))
@@ -2294,10 +2295,69 @@ and the daemon purges it three days later.  A landing is
 `agent-repl-land-workspace\='."
   (interactive)
   (let* ((ws (agent-repl-verbs--target-ws ws "Finish workspace: "))
-         (outcome (or outcome (agent-repl-verbs--read-finish-outcome ws))))
-    (agent-repl--info ws "elisp.verbs.finish-chosen ws={ws} outcome={outcome}"
-                      :ws ws :outcome (prin1-to-string outcome))
-    (agent-repl-verb-finish ws outcome)))
+         (repository (agent-repl-verbs--repository-led-by ws)))
+    (if repository
+        (agent-repl-forget-repository ws repository)
+      (let ((outcome (or outcome (agent-repl-verbs--read-finish-outcome ws))))
+        (agent-repl--info ws "elisp.verbs.finish-chosen ws={ws} outcome={outcome}"
+                          :ws ws :outcome (prin1-to-string outcome))
+        (agent-repl-verb-finish ws outcome)))))
+
+(defun agent-repl-verbs--repository-led-by (ws)
+  "Return the `RepositoryRef\=' of the repository WS leads, or nil.
+WS leads a repository when it is the open row leading that repository\='s
+space (`agent-repl-roster-ws-repository-lead').  A lead is never finished:
+the daemon refuses it (`repository_lead\='), so the delete key forgets the
+whole repository instead."
+  (let ((lead (agent-repl-roster-ws-repository-lead ws))
+        (ref (agent-repl-host-ref ws)))
+    (when (and lead ref (equal (plist-get lead :id) (plist-get ref :id)))
+      (agent-repl-roster-ws-repository ws))))
+
+(defun agent-repl-forget-repository (ws repository)
+  "Make agent-repl stop tracking REPOSITORY, the project WS leads.
+Bound through `agent-repl-finish-workspace\=' (`SPC TAB d\=') when the
+workspace is a repository\='s lead.  Asks y/n first, since every workspace
+of the repository, open ones included, is stood down and its record
+deleted.  NO FILE IS TOUCHED: the repository, its worktrees and its
+branches stay on disk (`ForgetRepository\=')."
+  (let ((dir (plist-get repository :dir)))
+    (if (y-or-n-p (format "Stop tracking %s in agent-repl, standing down all its workspaces? (no file is touched) " dir))
+        (agent-repl-verb-forget-repository ws repository)
+      (agent-repl--info ws "elisp.verbs.forget-repository-declined ws={ws} dir={dir}"
+                        :ws ws :dir dir))))
+
+(defun agent-repl-verb-forget-repository (ws repository)
+  "Ask the daemon to forget REPOSITORY, sent from the lead workspace WS.
+The editor drops the tabs when the roster that no longer holds them
+arrives, so success only reports.  The two handover arms name a daemon
+that is not the one asked: nothing was forgotten, so they are reported as
+the failure they are rather than routed as a workspace\='s handover."
+  (let ((dir (plist-get repository :dir)))
+    (agent-repl-workspace-progress-report :forget-repository :requested dir)
+    (agent-repl-verbs--send
+     #'agent-repl-rpc-forget-repository (agent-repl-verbs--conn ws)
+     (list :path dir)
+     :ws ws :op "forget-repository"
+     :on-success
+     (lambda (value)
+       (let ((forgotten (plist-get value :forgotten)))
+         (agent-repl-workspace-progress-report
+          :forget-repository :completed dir
+          (apply #'+ (mapcar (lambda (entry) (length (plist-get entry :workspaces)))
+                             forgotten)))))
+     :on-error
+     (lambda (value)
+       (let ((arm (agent-repl-verbs--refusal-arm value)))
+         (when (memq (plist-get arm :arm) '(:transferring-away :not-yet-adopted))
+           (agent-repl--warn ws "elisp.verbs.forget-repository-handover ws={ws} dir={dir} arm={arm} fields={fields}"
+                             :ws ws :dir dir :arm (prin1-to-string (plist-get arm :arm))
+                             :fields (prin1-to-string (plist-get arm :value)))
+           (agent-repl-workspace-progress-report
+            :forget-repository :failed
+            (format "a daemon handover is in progress (%s); ask again once it settles"
+                    (substring (symbol-name (plist-get arm :arm)) 1)))
+           t))))))
 
 (defun agent-repl-kill-workspace (&optional ws)
   "Kill the current workspace's session by force (`SPC j x', `SPC TAB x').

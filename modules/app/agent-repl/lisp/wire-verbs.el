@@ -2614,6 +2614,93 @@ arm this codec does not know is refused as an unknown field."
    #'agent-repl-wire-decode-register-repository-response-error))
 
 
+;;;; ---- ForgetRepository -----------------------------------------------
+;;
+;; THE REGISTRY STOPS KNOWING A REPOSITORY, and no file is touched.  The
+;; editor names the repository by a path inside it (the `containing' arm);
+;; the `under' arm is the CLI's.  Every open workspace of the repository is
+;; stood down by the daemon, so the request needs no such workspace gone
+;; first.
+
+(defun agent-repl-wire-encode-forget-repository-request (request)
+  "Encode ForgetRepositoryRequest from plist REQUEST (:path PATH).
+PATH is any absolute path inside the repository, sent as the `containing'
+arm of the request's `target' oneof."
+  (agent-repl--log '(:agent-repl-context "a codec call outside a request has no workspace") "elisp.wire.verbs-encode-forget-repository-request")
+  (list (cons 'containing
+              (list (cons 'path
+                          (agent-repl-wire-verbs--require-string
+                           "ForgetRepositoryContaining" "path" (plist-get request :path)))))))
+
+(defun agent-repl-wire-decode-forgotten-repository (json)
+  "Decode ForgottenRepository from JSON into (:repository REF :workspaces REFS)."
+  (let ((message "ForgottenRepository"))
+    (agent-repl-wire-verbs--check-keys message json '(repository workspaces))
+    (list :repository (agent-repl-wire-verbs--decode-required-message
+                       message 'repository json #'agent-repl-wire-decode-repository-ref)
+          :workspaces (agent-repl-wire-verbs--decode-repeated
+                       message 'workspaces json #'agent-repl-wire-decode-workspace-ref))))
+
+(defun agent-repl-wire-decode-forget-repository-success (json)
+  "Decode ForgetRepositorySuccess from JSON into (:forgotten LIST).
+The list is empty only for an `under' request, so a caller that sent
+`containing' reads at least one element."
+  (let ((message "ForgetRepositorySuccess"))
+    (agent-repl-wire-verbs--check-keys message json '(forgotten))
+    (list :forgotten (agent-repl-wire-verbs--decode-repeated
+                      message 'forgotten json #'agent-repl-wire-decode-forgotten-repository))))
+
+(defun agent-repl-wire-decode-forget-repository-error-unknown-repository (json)
+  "Decode ForgetRepositoryUnknownRepository from JSON into (:dir DIR)."
+  (let ((message "ForgetRepositoryUnknownRepository"))
+    (agent-repl-wire-verbs--check-keys message json '(dir))
+    (list :dir (agent-repl-wire-verbs--decode-string message 'dir json))))
+
+(defun agent-repl-wire-decode-forget-repository-error-merge-pending (json)
+  "Decode ForgetRepositoryMergePending from JSON into (:workspace REF :merge-state S)."
+  (let ((message "ForgetRepositoryMergePending"))
+    (agent-repl-wire-verbs--check-keys message json '(workspace mergeState))
+    (list :workspace (agent-repl-wire-verbs--decode-required-message
+                      message 'workspace json #'agent-repl-wire-decode-workspace-ref)
+          :merge-state (agent-repl-wire-verbs--decode-string message 'mergeState json))))
+
+(defun agent-repl-wire-decode-forget-repository-error-transferring-away (json)
+  "Decode ForgetRepositoryTransferringAway from JSON into (:address ADDRESS)."
+  (let ((message "ForgetRepositoryTransferringAway"))
+    (agent-repl-wire-verbs--check-keys message json '(address))
+    (list :address (agent-repl-wire-verbs--decode-string message 'address json))))
+
+(defun agent-repl-wire-decode-forget-repository-error (json)
+  "Decode ForgetRepositoryError from JSON into (:cause (:arm ARM :value V)).
+THE ARM IS THE REFUSAL, so an unset cause is a contract breach and an
+arm this codec does not know is refused as an unknown field."
+  (let ((message "ForgetRepositoryError"))
+    (agent-repl-wire-verbs--check-keys
+     message json '(notInARepository unreadablePath unknownRepository mergePending transferringAway notYetAdopted))
+    (list :cause
+          (agent-repl-wire-verbs--decode-oneof
+           message "cause" json
+           (list (list 'notInARepository :not-in-a-repository
+                       (agent-repl-wire-verbs--empty-arm "ForgetRepositoryNotInARepository"))
+                 (list 'unreadablePath :unreadable-path
+                       (agent-repl-wire-verbs--empty-arm "ForgetRepositoryUnreadablePath"))
+                 (list 'unknownRepository :unknown-repository
+                       #'agent-repl-wire-decode-forget-repository-error-unknown-repository)
+                 (list 'mergePending :merge-pending
+                       #'agent-repl-wire-decode-forget-repository-error-merge-pending)
+                 (list 'transferringAway :transferring-away
+                       #'agent-repl-wire-decode-forget-repository-error-transferring-away)
+                 (list 'notYetAdopted :not-yet-adopted
+                       (agent-repl-wire-verbs--not-yet-adopted-arm "ForgetRepositoryNotYetAdopted")))))))
+
+(defun agent-repl-wire-decode-forget-repository-response (json)
+  "Decode ForgetRepositoryResponse from JSON into (:arm ARM :value V)."
+  (agent-repl-wire-verbs--decode-result
+   "ForgetRepositoryResponse" json
+   #'agent-repl-wire-decode-forget-repository-success
+   #'agent-repl-wire-decode-forget-repository-error))
+
+
 ;;;; ---- SubmitPrompt: encode -------------------------------------------
 
 (defun agent-repl-wire-encode-submit-prompt-request-said (said)
