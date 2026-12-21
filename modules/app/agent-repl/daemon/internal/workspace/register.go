@@ -631,10 +631,10 @@ func (v *verbs) bringUpViewsAlone(ctx context.Context, log dlog.Logger, record w
 }
 
 // topbarName is the name the topbar draws for RECORD: a repository's lead and
-// its merge queue's lead are shown under wsm.LeadDisplayName, every other
-// workspace under its own name. The failure is recorded here, at ERROR.
+// its merge queue's lead, and a subsection's or the one-shots space's lead are
+// shown under wsm.LeadDisplayName, every other workspace under its own name. The failure is recorded here, at ERROR.
 func (v *verbs) topbarName(ctx context.Context, log dlog.Logger, record wsm.Workspace) (string, error) {
-	if !record.LeadsRepository() && !record.LeadsMergeQueue() {
+	if record.Leads == wsm.LeadsNothing {
 		return record.Name, nil
 	}
 	repos, err := v.deps.DB.ListRepositories(ctx)
