@@ -8561,6 +8561,19 @@ describe("the session-started record", () => {
     }
   });
 
+  it("states the landing and standing the system prompt was composed for", async () => {
+    // Arrange.
+    const h = harness();
+    const mark = logSinkMark();
+
+    // Act.
+    await started(h);
+
+    // Assert.
+    const record = logRecordsSince(mark).find((entry) => entry.message === "session started");
+    expect(record?.context).toMatchObject({ profile: "agent", landing: "through_queue", standing: "linked_workspace" });
+  });
+
   it("is not held back by a context reading the vendor has not answered", async () => {
     // Arrange: the vendor never answers getContextUsage.
     const h = harness({

@@ -6401,6 +6401,16 @@ export function createEngine(deps: EngineDeps): SessionEngine {
    * the session, a start of its own when it was refused or failed. The wait
    * is bounded by the earlier start's own bounds, which always settle it.
    */
+  /** The landing and standing a started session's system prompt was composed for. */
+  function profileFacts(started: SessionProfile | undefined): Record<string, string> {
+    if (started === undefined) {
+      throw new Error("shim session: the session started with no profile recorded");
+    }
+    if (started.kind !== "agent") return { profile: started.kind };
+    const standing = started.standing.kind === "lead" ? `lead:${started.standing.space}` : started.standing.kind;
+    return { profile: "agent", landing: started.landing, standing };
+  }
+
   async function startSession(
     request: shimv1.StartSessionRequest,
   ): Promise<shimv1.StartSessionResponse> {
@@ -6904,6 +6914,11 @@ export function createEngine(deps: EngineDeps): SessionEngine {
         live_work: liveWork.length,
         mcp_status_ms: mcpStatusMs,
         live_work_ms: liveWorkMs,
+        // THE LANDING AND STANDING THE SYSTEM PROMPT WAS COMPOSED FOR, so a
+        // session missing its landing rules leaves a record of what it was
+        // given (2026-12-21: a lead holding queue bypass mode ran without the
+        // bypass section, and nothing recorded which landing it started with).
+        ...profileFacts(profile),
       },
       "session started",
     );
