@@ -3073,13 +3073,16 @@ a close order by the roster's interaction instant
 (`agent-repl-roster-selection-recency-order`, roster.el), led by the workspace
 shown, or by a running walk's origin (`agent-repl--recency-walk-origin`).
 
-**THE WALK AND THE PREVIOUS-WORKSPACE JUMP SPAN EVERY SECTION** (owner ruling,
-2026-12-15). Their ring is one list of every workspace the daemon still holds
-and can select (`agent-repl-roster-selectable-entries`, roster.el): the Open
-section, the Backlog and the Recently Merged section (its merged pages, read
-as `SPC p p` reads them), never a finished row. A workspace selected in the
-Backlog or Recently Merged is therefore reachable by `s-[`/`s-]` like an Open
-one, and a step to a not-open workspace selects it by ref
+**THE WALK SKIPS MERGED AND CLOSED WORKSPACES** (owner ruling, 2026-12-21).
+`s-[`/`s-]` step over the Open section and the Backlog alone
+(`agent-repl-roster-unmerged-entries`, roster.el), never the Recently Merged
+section or a finished row. A merged workspace that was reopened is an open one,
+so the walk reaches it.
+**THE PREVIOUS-WORKSPACE JUMP SPANS EVERY SECTION** (owner ruling,
+2026-12-15): its ring also holds the Recently Merged section
+(`agent-repl-roster-selectable-entries`, its merged pages read as `SPC p p`
+reads them).
+A step or jump to a not-open workspace selects it by ref
 (`agent-repl-host-request-switch-ref`), so the sidebar's section follows it.
 Deliberately SECTION-SCOPED, not unified: the tab cycle (`s-{`/`s-}`) and the
 working ring walk the tab bar; the number keys select within the shown section

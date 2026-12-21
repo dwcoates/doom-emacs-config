@@ -1609,7 +1609,8 @@ perspective activation feeds, so a tab click, a numeral, a picker, a
 thread command or a close's landing all count.  The switch itself is an
 activation, so pressing again comes back: the command toggles between the
 two most recent, a thread being one of them when it was looked at last.
-The selection-history walk (`agent-repl-switch-older') stays on the tabs.
+The selection-history walk (`agent-repl-switch-older') skips merged
+workspaces; this jump does not.
 
 No other open workspace or thread is a reported, logged no-op.  The
 target is REQUESTED of the daemon, never switched to here."
@@ -2015,29 +2016,27 @@ start from."
   (interactive)
   (agent-repl--step-workspace 1 #'agent-repl--working-ring "working-cycle" 'cycle))
 
-;; The ring's merged read is bounded as the switcher's is.
+;; The jump's merged read is bounded as the switcher's is.
 (defun agent-repl--recency-entries ()
   "Return every selectable workspace's entry, whatever its section.
 `agent-repl-roster-selectable-entries' over the daemon connection, the
 merged pages bounded as `SPC p p' bounds them
-(`agent-repl--switch-merged-pages')."
+\(`agent-repl--switch-merged-pages')."
   (agent-repl-roster-selectable-entries (agent-repl-verbs--conn)
                                         (agent-repl--switch-merged-pages nil)))
 
 (defun agent-repl--recency-ring (current &optional entries)
-  "Return every selectable workspace, and CURRENT, most recently interacted first.
+  "Return the workspaces the walk steps over, most recently interacted first.
 The ONE recency order (`agent-repl-roster-selection-recency-order') over
-EVERY workspace the daemon still holds and can select
-\(`agent-repl-roster-selectable-entries', defaulting to
-`agent-repl--recency-entries'), whatever its section or visibility: the Open
-section, the Backlog and the Recently Merged section alike, the ones a fold
-hides and this editor holds no tab for included.  `s-[' and `s-]' reach a
-workspace that is not visible (owner rulings 2026-11-24 and 2026-12-15),
-which a step selects and so draws, and which returns to not visible once
-the walk moves on.  A workspace the daemon no longer holds (finished,
-purged) is not in it.  CURRENT joins the ring when it is not among them, so
-it still has a place to step from."
-  (let* ((entries (or entries (agent-repl--recency-entries)))
+every workspace that is neither merged nor closed
+\(`agent-repl-roster-unmerged-entries', which ENTRIES default to): the Open
+section and the Backlog, the ones a fold hides and this editor holds no tab
+for included.  `s-[' and `s-]' reach a workspace that is not visible (owner
+ruling, 2026-11-24), which a step selects and so draws, and which returns to
+not visible once the walk moves on.  Merged and closed workspaces are exempt
+\(owner ruling, 2026-12-21).  CURRENT joins the ring when it is not among
+them, a merged one included, so it still has a place to step from."
+  (let* ((entries (or entries (agent-repl-roster-unmerged-entries)))
          (names (mapcar (lambda (entry) (plist-get entry :name)) entries)))
     (agent-repl-roster-selection-recency-order
      (if (or (null current) (member current names))
@@ -2079,8 +2078,8 @@ entry, so it is requested by its ref."
 (defun agent-repl--recency-walk (n)
   "Switch N places along the interaction history, positive being older.
 `s-[' and `s-]' walk the recency order (`agent-repl--recency-ring'),
-wrapping at both ends, and land on ANY workspace of it, whatever its
-section, not only a drawn tab: a step to a workspace this editor holds no
+wrapping at both ends, and land on ANY workspace of it, Open or Backlog,
+not only a drawn tab: a step to a workspace this editor holds no
 tab for selects it through the daemon by its ref
 \(`agent-repl-host-request-switch'), and the sidebar's section follows
 the selection.
@@ -2092,7 +2091,7 @@ The order therefore holds still under the walk, and the current
 workspace's place in it IS the walk's position: `s-[' pressed again lands
 one older, and `s-]' comes back toward the most recent, with no cursor to
 keep."
-  (let ((entries (agent-repl--recency-entries)))
+  (let ((entries (agent-repl-roster-unmerged-entries)))
     (agent-repl--step-workspace-to
      n (lambda (current _drawn)
          ;; A ring holding only CURRENT has nowhere to walk: a step that would

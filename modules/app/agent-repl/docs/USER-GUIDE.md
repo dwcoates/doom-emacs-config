@@ -1239,6 +1239,7 @@ The top bar's phone chip, on the left after the account and just left of the wif
   - `s-[` goes to the workspace you worked in before this one, and pressed again to the one before that.
   - `s-]` goes back toward the one you worked in most recently.
   - Both wrap at the ends, as `s-{` and `s-}` do.
+  - Neither steps onto a merged or closed workspace.
   - Switching to a workspace, by any means, does not move it in the order: only working in it does.
   - While you step, the workspace you started from stays first, so `s-]` walks back to it.
 - **An idle workspace's name keeps its status color until you work in it.**

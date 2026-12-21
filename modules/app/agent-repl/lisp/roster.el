@@ -996,23 +996,17 @@ One read of the push\='s index (`agent-repl-roster--open-index'); the first
 entry carrying NAME, in walk order, when two do."
   (gethash name (plist-get (agent-repl-roster--open-index) :by-name)))
 
-(defun agent-repl-roster-selectable-entries (conn merged-pages)
-  "Return every workspace the daemon still holds and can select, as entries.
+(defun agent-repl-roster--listed-entries (merged)
+  "Return the Open and Backlog workspaces, then MERGED, as named entries.
 Each is a plist `(:name NAME :ref REF :row ROW :section SECTION)'.  The Open
 section first (`agent-repl-roster-open-entries', SECTION `:repository'),
-then the Backlog (`:backlog'), then the merged workspaces
-\(`:merged', paged on CONN, at most MERGED-PAGES pages, nil for every page:
-`agent-repl-roster-merged-entries-sync', which signals a list nobody could
-read).  A finished row is not among them: it is closed, and the walk does
-not reopen it.  NAME is the row\='s tab name, the open entries\=' collision
-rule applied across the backlog too, and a name an earlier entry already
-carries is left out, so a NAME stands for exactly one entry.  THE ONE
-LISTING THE RECENCY WALK (`agent-repl--recency-ring') READS: whatever
-section a workspace sits in, a selection of it joins the same history."
+then the Backlog (`:backlog'), then MERGED, walk entries of the merged
+workspaces (`:merged').  NAME is the row\='s tab name, the open entries\='
+collision rule applied across the other sections too, and a name an earlier
+entry already carries is left out, so a NAME stands for exactly one entry."
   (let* ((walked (agent-repl-roster-walk agent-repl-roster-view))
          (backlog (seq-filter (lambda (entry) (eq (plist-get entry :section) :backlog))
                               walked))
-         (merged (agent-repl-roster-merged-entries-sync conn merged-pages))
          (collisions (agent-repl-roster--colliding-names
                       (append (agent-repl-roster--tab-bar-entries walked) merged)))
          (seen (make-hash-table :test 'equal))
@@ -1031,6 +1025,24 @@ section a workspace sits in, a selection of it joins the same history."
         (puthash (plist-get entry :name) t seen)
         (push entry entries)))
     (nreverse entries)))
+
+(defun agent-repl-roster-unmerged-entries ()
+  "Return every workspace that is neither merged nor closed, as entries.
+The Open section and the Backlog (`agent-repl-roster--listed-entries').  A
+merged workspace is listed only by the merged pages and a finished row by
+neither section, so no daemon read is needed.  THE ONE LISTING THE RECENCY
+WALK (`agent-repl--recency-ring') READS."
+  (agent-repl-roster--listed-entries nil))
+
+(defun agent-repl-roster-selectable-entries (conn merged-pages)
+  "Return every workspace the daemon still holds and can select, as entries.
+`agent-repl-roster-unmerged-entries' and then the merged workspaces, paged on
+CONN, at most MERGED-PAGES pages, nil for every page
+\(`agent-repl-roster-merged-entries-sync', which signals a list nobody could
+read).  A finished row is not among them: it is closed.  THE ONE LISTING THE
+PREVIOUS-WORKSPACE JUMP (`agent-repl-switch-to-previous-workspace') READS."
+  (agent-repl-roster--listed-entries
+   (agent-repl-roster-merged-entries-sync conn merged-pages)))
 
 (defun agent-repl-roster--misnumbered (entries)
   "Return the first of ENTRIES whose tab number is not its place, or nil.
