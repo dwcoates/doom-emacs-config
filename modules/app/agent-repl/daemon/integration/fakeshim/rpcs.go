@@ -23,6 +23,8 @@ const (
 	RPCRetryVendorErrorNow      = "RetryVendorErrorNow"
 	RPCNetworkChanged           = "NetworkChanged"
 	RPCKillSession              = "KillSession"
+	RPCDescribeCarry            = "DescribeCarry"
+	RPCDetachSession            = "DetachSession"
 	RPCStartTurn                = "StartTurn"
 	RPCWatchAgent               = "WatchAgent"
 	RPCUpdateAgent              = "UpdateAgent"
@@ -67,6 +69,10 @@ func newResponse(rpc string) proto.Message {
 		return &shimv1.NetworkChangedResponse{}
 	case RPCKillSession:
 		return &shimv1.KillSessionResponse{}
+	case RPCDescribeCarry:
+		return &shimv1.DescribeCarryResponse{}
+	case RPCDetachSession:
+		return &shimv1.DetachSessionResponse{}
 	case RPCRollBackSession:
 		return &shimv1.RollBackSessionResponse{}
 	case RPCStartTurn:

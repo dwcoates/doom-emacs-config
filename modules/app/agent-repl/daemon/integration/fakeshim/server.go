@@ -214,9 +214,12 @@ type server struct {
 	// (holdSessionReopen).
 	reopenHeld    bool
 	reopenRelease chan struct{}
-	// sessionKilled records an accepted KillSession: the process exits once
-	// its answer has been written.
-	sessionKilled bool
+	// leaving records that this shim holds no session any more and exits once
+	// the daemon hangs up: an accepted KillSession, a DetachSession, or an
+	// attach that failed.
+	leaving bool
+	// carryDir is where a let-go session is kept for the next fake (carry.go).
+	carryDir string
 	// resumed records that this session was started as a RESUME, which is what
 	// makes the profile's recorded conversation the opening page.
 	resumed  bool
@@ -540,6 +543,9 @@ func (s *server) startSession(ctx context.Context, req *connect.Request[shimv1.S
 			s.noteVendorSession(resp.Msg)
 		}
 		return resp, err
+	}
+	if attach := req.Msg.GetAttach(); attach != nil {
+		return connect.NewResponse(s.attachSession(attach.GetDetached().GetCarryPath())), nil
 	}
 	if _, isResume := req.Msg.GetSource().(*shimv1.StartSessionRequest_Resume); isResume && s.profile.ColdOnResume != nil && req.Msg.GetResume().GetColdRemediation() == nil {
 		return connect.NewResponse(&shimv1.StartSessionResponse{
@@ -1138,12 +1144,25 @@ func (s *server) RollBackSession(ctx context.Context, req *connect.Request[shimv
 	}), nil
 }
 
-// killedSession reports that a KillSession was ACCEPTED, which is the process's
-// cue to exit once the answer is written.
-func (s *server) killedSession() bool {
+// isLeaving reports that this shim is done with its session, which is the
+// process's cue to exit once the daemon hangs up.
+func (s *server) isLeaving() bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.sessionKilled
+	return s.leaving
+}
+
+// liveState is what an unforced KillSession would end, nil for nothing.
+func (s *server) liveState() *conversationv1.SessionLive {
+	started := s.startedSession()
+	if started == nil || (started.GetTurnInFlight() == nil && len(started.GetLiveWork()) == 0) {
+		return nil
+	}
+	live := &conversationv1.SessionLive{TurnInFlight: started.GetTurnInFlight()}
+	for _, item := range started.GetLiveWork() {
+		live.LiveWork = append(live.LiveWork, item.GetWork())
+	}
+	return live
 }
 
 func (s *server) KillSession(ctx context.Context, req *connect.Request[shimv1.KillSessionRequest]) (*connect.Response[shimv1.KillSessionResponse], error) {
@@ -1153,20 +1172,22 @@ func (s *server) KillSession(ctx context.Context, req *connect.Request[shimv1.Ki
 	if resp, done, err := scripted[shimv1.KillSessionResponse, *shimv1.KillSessionResponse](s, RPCKillSession); done {
 		if err == nil && resp.Msg.GetSuccess() != nil {
 			s.mu.Lock()
-			s.sessionKilled = true
+			s.leaving = true
 			s.mu.Unlock()
 		}
 		return resp, err
 	}
-	s.mu.Lock()
-	s.sessionKilled = true
-	s.mu.Unlock()
+	// AN UNFORCED KILL NEVER ENDS WORK, as the real shim's does not.
+	if live := s.liveState(); live != nil && !req.Msg.GetForce() {
+		return connect.NewResponse(&shimv1.KillSessionResponse{Result: &shimv1.KillSessionResponse_Failure{Failure: &shimv1.KillSessionFailure{
+			Detail: "the session is working",
+			Cause:  &shimv1.KillSessionFailure_Live{Live: live},
+		}}}), nil
+	}
 	// BOTH LOCKS GO WITH THE SESSION. The process exits right after this
 	// answer is written, but releasing them here is what the real shim does
 	// and is what a stand-down's successor waits on.
-	if s.releaseLocks != nil {
-		s.releaseLocks()
-	}
+	s.leave()
 	return connect.NewResponse(&shimv1.KillSessionResponse{
 		Result: &shimv1.KillSessionResponse_Success{Success: &shimv1.KillSessionSuccess{
 			Closed: &conversationv1.SessionKilled{How: &conversationv1.SessionKilled_Idle{Idle: &conversationv1.SessionKilledIdle{}}},

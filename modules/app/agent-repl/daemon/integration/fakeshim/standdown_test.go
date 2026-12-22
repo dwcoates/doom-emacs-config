@@ -100,20 +100,24 @@ func TestStandDownOnHangUpDoesNotEndBeforeTheHangUp(t *testing.T) {
 }
 
 func TestStandDownOnHangUpEndsOnTheHangUp(t *testing.T) {
-	// Arrange.
-	ended := make(chan struct{})
-	client, served := standDownServer(t, true, func() { close(ended) })
-	call(t, client, "/shim.v1.Shim/KillSession")
-	<-served
+	for _, verb := range []string{"KillSession", "DetachSession", "StartSession"} {
+		t.Run(verb, func(t *testing.T) {
+			// Arrange.
+			ended := make(chan struct{})
+			client, served := standDownServer(t, true, func() { close(ended) })
+			call(t, client, "/shim.v1.Shim/"+verb)
+			<-served
 
-	// Act.
-	client.CloseIdleConnections()
+			// Act.
+			client.CloseIdleConnections()
 
-	// Assert.
-	select {
-	case <-ended:
-	case <-time.After(hungUpWait):
-		t.Fatal("the process did not end once the daemon hung up")
+			// Assert.
+			select {
+			case <-ended:
+			case <-time.After(hungUpWait):
+				t.Fatal("the process did not end once the daemon hung up")
+			}
+		})
 	}
 }
 
@@ -150,6 +154,6 @@ func TestStandDownOnHangUpIgnoresAnotherVerb(t *testing.T) {
 
 	// Assert.
 	if ended {
-		t.Fatal("a verb other than KillSession ended the process on the hang-up")
+		t.Fatal("a verb that ends no session ended the process on the hang-up")
 	}
 }
