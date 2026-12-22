@@ -26,7 +26,7 @@
  * request, 2026-10-13).
  */
 import { addRowMemory, showRowMemory } from "./memory.js";
-import { createControl } from "../control.js";
+import { createControl, onOwnClick } from "../control.js";
 import { renameOnDoubleClick } from "./rename.js";
 import { COVERED_ROW_CLASS, DRAWN_IF_COVERED_ATTRIBUTE, SURFACED_ROW_CLASS } from "./fold-cover-names.js";
 import { spaceFold, type SpaceFold } from "./fold.js";
@@ -485,10 +485,7 @@ export function drawRosterRow(
  * reaches the row's click.
  */
 export function swallowMarkClick(mark: HTMLElement): void {
-  mark.addEventListener("click", (event) => {
-    event.preventDefault();
-    event.stopPropagation();
-  });
+  onOwnClick(mark, () => {});
 }
 
 /** The attribute a drawn row or space header wears while it is drawn as the selection. */
@@ -670,9 +667,7 @@ export function drawRosterOpenRowRepositoryDivider(
     if (main.id === "") throw new Error(`${path}.main_workspace.id: a divider's main workspace names a workspace`);
     label.setAttribute(DIVIDER_MAIN_WORKSPACE_ATTRIBUTE, main.id);
     label.setAttribute("data-select", "");
-    label.addEventListener("click", (event) => {
-      event.preventDefault();
-      event.stopPropagation();
+    onOwnClick(label, () => {
       selectMain(label, main);
     });
   }
@@ -1193,9 +1188,7 @@ export function drawMenuControl(ws: HTMLElement, target: VerbTarget): HTMLElemen
   more.className = "sb-more";
   more.textContent = "⋯";
   more.title = `${target.kind} actions`;
-  more.addEventListener("click", (event) => {
-    event.preventDefault();
-    event.stopPropagation();
+  onOwnClick(more, () => {
     toggleRowMenu(ws, target);
   });
   return more;
@@ -1343,9 +1336,7 @@ export function drawReturnChoices(
     entry.className = "sb-menu-item";
     entry.setAttribute("data-row-return", back.operation);
     entry.textContent = back.label;
-    entry.addEventListener("click", (event) => {
-      event.preventDefault();
-      event.stopPropagation();
+    onOwnClick(entry, () => {
       choices.hidden = true;
       sc.dropdowns.released(choices);
       void guardMalformed(sc.ctx, back.operation, returnToOpen(back, line, sc, workspace));

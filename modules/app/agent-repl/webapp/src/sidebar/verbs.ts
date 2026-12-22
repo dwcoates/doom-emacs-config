@@ -21,7 +21,7 @@
  * with its own dozen call sites and its own refusal handling. Splitting them
  * keeps each file's tests about one thing.
  */
-import { createControl, isControl, type Control } from "../control.js";
+import { createControl, isControl, onOwnClick, type Control } from "../control.js";
 import { create, type Message, type MessageInitShape } from "@bufbuild/protobuf";
 import {
   KillWorkspaceRequestSchema,
@@ -184,9 +184,7 @@ function drawDiscardMergeItem(target: VerbTarget, merge: WorkspaceRef): HTMLElem
   button.setAttribute("data-verb", "discard-merge");
   button.textContent = "discard merge";
   button.title = "end this evicted merge's request";
-  button.addEventListener("click", (event) => {
-    event.preventDefault();
-    event.stopPropagation();
+  onOwnClick(button, () => {
     log.info("discarding an evicted merge from the sidebar", { operation: "sidebar.merge-queue.discard", context: { workspace: merge.id } });
     void fireVerb(button, {
       sc: target.sc,
@@ -219,9 +217,7 @@ function simpleVerbItem(
 ): HTMLElement {
   const row = menuRow();
   const button = verbButton(verb, target.kind);
-  button.addEventListener("click", (event) => {
-    event.preventDefault();
-    event.stopPropagation();
+  onOwnClick(button, () => {
     void guardMalformed(
       target.sc.ctx,
       `sidebar.verbs.${verb}`,
@@ -273,9 +269,7 @@ function drawFinishItem(target: VerbTarget): HTMLElement {
   const button = disclosureButton(`${verbLabel("finish", target.kind)}…`);
   const choice = drawFinishChoice(target.sc, target.workspace, target.kind);
   choice.hidden = true;
-  button.addEventListener("click", (event) => {
-    event.preventDefault();
-    event.stopPropagation();
+  onOwnClick(button, () => {
     choice.hidden = !choice.hidden;
   });
   row.appendChild(button);
@@ -321,9 +315,7 @@ export function drawFinishChoice(
     go.classList.add("sb-confirm-go");
     go.setAttribute("data-outcome", outcome);
     go.textContent = FINISH_OUTCOME_LABELS[outcome];
-    go.addEventListener("click", (event) => {
-      event.preventDefault();
-      event.stopPropagation();
+    onOwnClick(go, () => {
       const answered = fireVerb(go, finishWorkspaceCall(sc, workspace, outcome));
       sent?.(outcome, answered);
     });
@@ -338,9 +330,7 @@ function drawKillItem(target: VerbTarget): HTMLElement {
   const button = disclosureButton("Kill…");
   const confirm = drawKillConfirm(target);
   confirm.hidden = true;
-  button.addEventListener("click", (event) => {
-    event.preventDefault();
-    event.stopPropagation();
+  onOwnClick(button, () => {
     confirm.hidden = !confirm.hidden;
   });
   row.appendChild(button);
@@ -359,9 +349,7 @@ export function drawKillConfirm(target: VerbTarget): HTMLElement {
   const go = verbButton("kill", target.kind);
   go.classList.add("sb-confirm-go");
   go.textContent = "Kill";
-  go.addEventListener("click", (event) => {
-    event.preventDefault();
-    event.stopPropagation();
+  onOwnClick(go, () => {
     void fireVerb(go, {
       sc: target.sc,
       rpc: "KillWorkspace",
@@ -393,9 +381,7 @@ function drawPriorityItem(target: VerbTarget): HTMLElement {
     entry.setAttribute("data-verb", "priority");
     entry.setAttribute("value", choice);
     entry.textContent = PRIORITY_LABELS[choice];
-    entry.addEventListener("click", (event) => {
-      event.preventDefault();
-      event.stopPropagation();
+    onOwnClick(entry, () => {
       void fireVerb(entry, {
         sc: target.sc,
         rpc: "SetWorkspacePriority",
@@ -408,9 +394,7 @@ function drawPriorityItem(target: VerbTarget): HTMLElement {
     });
     submenu.appendChild(entry);
   }
-  button.addEventListener("click", (event) => {
-    event.preventDefault();
-    event.stopPropagation();
+  onOwnClick(button, () => {
     submenu.hidden = !submenu.hidden;
   });
   row.appendChild(button);

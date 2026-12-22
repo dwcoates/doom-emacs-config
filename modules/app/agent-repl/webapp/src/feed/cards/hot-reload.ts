@@ -22,7 +22,7 @@
  * clock from its arm, and composes nothing but "·" between words and
  * summary, and "→" between two builds.
  */
-import { armButtonRole } from "../../control.js";
+import { armButtonRole, onOwnClick } from "../../control.js";
 import { labelledControl } from "../../control.js";
 import { decorativeElement } from "../../dom.js";
 import { liveElapsedClock, settledElapsedClock } from "../../elapsed-clock.js";
@@ -123,9 +123,7 @@ function drawList(msg: FeedHotReload, rc: RowContext, select: (name: string | nu
     row.classList.add("hot-reload-service");
     row.setAttribute("data-service", name);
     armButtonRole(row);
-    row.addEventListener("click", (event) => {
-      event.preventDefault();
-      event.stopPropagation();
+    onOwnClick(row, () => {
       select(name);
     });
     el.append(row);

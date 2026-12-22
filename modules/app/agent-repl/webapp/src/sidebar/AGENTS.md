@@ -42,7 +42,10 @@ The settled rulings and their reasons are in
   and on the header (`RosterOpenRowSpaceMergeQueue`: the glyph that pauses
   and resumes it, the paused look, a folded queue's head word); a drag of a
   waiting member reorders the real queue. The retired Merge Queue section's
-  stream (`RosterPush.merge_queue`) is reserved and no longer sent.
+  stream (`RosterPush.merge_queue`) is reserved and no longer sent. On the
+  header's last merge words, a click on the duration selects the workspace
+  that merged and a click on "N today" shows the Recently Merged section
+  (`section-heading.ts` `showSection`); the rest is the header's own click.
 - ONE INDENTATION RULE (B19): a child stands one step in from its parent along
   a guide, except a repository's members, which stand at the header's own
   depth, level with its subsections' headers.

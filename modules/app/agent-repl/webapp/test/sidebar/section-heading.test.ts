@@ -15,6 +15,7 @@ import {
   SECTION_MENU_ATTRIBUTE,
   SECTION_OPTION_ATTRIBUTE,
   SECTION_TITLE_ATTRIBUTE,
+  showSection,
 } from "../../src/sidebar/section-heading.js";
 import { sectionMenu, type TestShownSection } from "../roster-families.js";
 import {
@@ -183,5 +184,19 @@ describe("the heading", () => {
     titleOf(drawn).click();
     // Assert
     expect([section.classList.contains("folded"), section.querySelector(":scope > .repo-head[data-section-fold]"), asked]).toEqual([false, null, []]);
+  });
+});
+
+describe("showSection", () => {
+  it.each(["open", "recentlyMerged", "backlog"] as const)("asks the daemon to show the %s section", async (shown) => {
+    // Arrange
+    const { first, sc } = recording();
+
+    // Act
+    showSection(sc.ctx, create(RosterShownSectionSchema, { section: { case: shown, value: {} } }), shown);
+
+    // Assert
+    const change = (await first).change;
+    expect(change.case === "showSection" ? change.value.section?.section.case : change.case).toBe(shown);
   });
 });

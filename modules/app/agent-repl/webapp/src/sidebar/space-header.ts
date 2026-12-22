@@ -27,7 +27,7 @@
  * selection, and folds or unfolds the space only once it is. A header whose lead
  * takes a tab draws its number in a tab slot, as a row does.
  */
-import { createControl } from "../control.js";
+import { createControl, onOwnClick } from "../control.js";
 import type { RosterOpenRow, RosterRepoDivergence } from "../../../proto/gen/ts/frontend/v1/sidebar_pb";
 import { childrenMatching } from "../dom.js";
 import { guardMalformed } from "../rpc/guard.js";
@@ -355,9 +355,7 @@ function decorateNamedSubsection(head: HTMLElement, label: HTMLElement, id: stri
   remove.setAttribute("data-subsection-delete", id);
   remove.textContent = "×";
   remove.title = "remove this subsection; its workspaces return to the repository";
-  remove.addEventListener("click", (event) => {
-    event.preventDefault();
-    event.stopPropagation();
+  onOwnClick(remove, () => {
     void sendArrangement(sc, sc.arrange.status, { case: "deleteSubsection", value: { subsection: { id } } });
   });
   head.appendChild(remove);

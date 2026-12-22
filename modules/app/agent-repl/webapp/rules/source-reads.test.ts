@@ -109,6 +109,11 @@ describe("sourceReads", () => {
       want: [{ kind: "module glob", text: 'import.meta.glob("../src/**/*.ts", { eager: true })' }],
     },
     {
+      name: "a module glob given a type argument",
+      text: 'const sources = import.meta.glob<string>("../src/**/*.ts", { eager: true });',
+      want: [{ kind: "module glob", text: 'import.meta.glob("../src/**/*.ts", { eager: true })' }],
+    },
+    {
       name: "a raw import of a stylesheet",
       text: 'import css from "../../src/styles.css?raw";',
       want: [{ kind: "raw import", text: "../../src/styles.css?raw" }],

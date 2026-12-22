@@ -33,7 +33,7 @@
  * runtime and a cron's next fire are all instants on the wire and durations on
  * screen, animated off the shared ticker.
  */
-import { armButtonRole, createControl } from "../control.js";
+import { armButtonRole, createControl, onOwnClick } from "../control.js";
 import { drawFinishChoice } from "../sidebar/verbs.js";
 import type { WorkspaceRef } from "../../../proto/gen/ts/workspace/v1/workspace_pb";
 import type {
@@ -1126,9 +1126,7 @@ export function drawFooterChildRowClose(target: WorkspaceRef, deps: ExpandedDeps
   button.setAttribute("aria-label", "Finish this workspace");
   const choice = drawFinishChoice(deps, target, "workspace");
   choice.hidden = true;
-  button.addEventListener("click", (event) => {
-    event.preventDefault();
-    event.stopPropagation();
+  onOwnClick(button, () => {
     choice.hidden = !choice.hidden;
   });
   // A click inside the choice is never the row's jump.

@@ -18,7 +18,7 @@
  */
 import { drawToolExitLine } from "./exit-line.js";
 import { drawToolCardBadge, drawToolCardHead } from "./tool-head.js";
-import { armButtonRole } from "../../control.js";
+import { armButtonRole, onOwnClick } from "../../control.js";
 import type {
   FeedHook,
   FeedId,
@@ -147,9 +147,7 @@ export function drawFeedHookGatedCall(
   caret.textContent = "▸";
   link.appendChild(caret);
   link.appendChild(document.createTextNode(" gated:"));
-  link.addEventListener("click", (event: MouseEvent) => {
-    event.preventDefault();
-    event.stopPropagation();
+  onOwnClick(link, () => {
     void reveal(rc, row, link);
   });
   return link;

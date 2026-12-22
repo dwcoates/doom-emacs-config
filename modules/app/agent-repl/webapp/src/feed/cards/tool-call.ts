@@ -27,7 +27,7 @@
  */
 import { drawToolExitLine } from "./exit-line.js";
 import { drawToolCardBadge, drawToolCardHead } from "./tool-head.js";
-import { createControl } from "../../control.js";
+import { createControl, onOwnClick } from "../../control.js";
 import {
   type FeedCodeSpan,
   type FeedDiffLine,
@@ -850,9 +850,7 @@ export function drawFeedToolCallDiagnostics(
     more.textContent = open ? "− fewer" : `+${hidden} more`;
   };
   label();
-  more.addEventListener("click", (event: MouseEvent) => {
-    event.preventDefault();
-    event.stopPropagation();
+  onOwnClick(more, () => {
     open = !open;
     const rows = [...queryAll<HTMLElement>(list, ".tool-diagnostic")];
     rows.forEach((row, index) => {

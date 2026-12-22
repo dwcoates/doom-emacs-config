@@ -14,20 +14,22 @@
  *     paused look, and the head's word while the space is folded;
  *   - a drag of a waiting member, which reorders the real queue (A10).
  */
+import { create } from "@bufbuild/protobuf";
 import type { RepositoryRef, WorkspaceRef } from "../../../proto/gen/ts/workspace/v1/workspace_pb";
 import {
   UpdateMergeQueueResponseSchema,
   type UpdateMergeQueueMoveTo,
 } from "../../../proto/gen/ts/agentrepl/v1/endpoint_update_merge_queue_pb";
 import { RequeueMergeResponseSchema } from "../../../proto/gen/ts/agentrepl/v1/endpoint_requeue_merge_pb";
-import type {
-  RosterMergeQueuePauser,
-  RosterRowDetailMergeStage,
-  RosterOpenRowSpaceMergeQueue,
-  RosterOpenRowSpaceMergeQueuePaused,
-  RosterRowQueue,
+import {
+  RosterShownSectionSchema,
+  type RosterMergeQueuePauser,
+  type RosterRowDetailMergeStage,
+  type RosterOpenRowSpaceMergeQueue,
+  type RosterOpenRowSpaceMergeQueuePaused,
+  type RosterRowQueue,
 } from "../../../proto/gen/ts/frontend/v1/sidebar_pb";
-import { createControl, labelledControl } from "../control.js";
+import { createControl, labelledControl, onOwnClick } from "../control.js";
 import { formatAge, formatElapsed } from "../duration.js";
 import { decorativeElement } from "../dom.js";
 import { roundSuffix, STATE_GLYPHS } from "../feed/merge/tab-strip.js";
@@ -40,6 +42,7 @@ import { MalformedView } from "../rpc/malformed.js";
 import { requeueMergeRefusal, updateMergeQueueRefusal } from "../rpc/merge-queue-refusal.js";
 import { userRequester } from "../rpc/requester.js";
 import { msOf, requireCase, requireMessage, unreachableArm } from "../rpc/strict.js";
+import { showSection } from "./section-heading.js";
 import { sendHeld } from "./arrange.js";
 import { selectWorkspace } from "./select-workspace.js";
 import type { SidebarContext } from "./context.js";
@@ -283,7 +286,8 @@ export function queuePausedValue(u: RosterOpenRowSpaceMergeQueue, path: string):
  * Decorate the merge queue space's header, its label LABEL, in its box BOX,
  * with what the queue U (at PATH) carries: the glyph before the label,
  * whose click pauses or resumes the queue and never reaches the header's own
- * click; the paused look on the box; and when the last merge landed after the label.
+ * click; the paused look on the box; and when the last merge landed after the
+ * label, with today's count of merges, whose click shows Recently Merged.
  */
 export function decorateQueueHeader(box: HTMLElement, label: HTMLElement, u: RosterOpenRowSpaceMergeQueue, sc: SidebarContext, path: string): void {
   const repository = requireMessage(requireMessage(u.key, `${path}.key`).repository, `${path}.key.repository`);
@@ -298,9 +302,7 @@ export function decorateQueueHeader(box: HTMLElement, label: HTMLElement, u: Ros
     glyph.title = title;
     glyph.setAttribute("aria-label", title);
   });
-  glyph.addEventListener("click", (event) => {
-    event.preventDefault();
-    event.stopPropagation();
+  onOwnClick(glyph, () => {
     void switchQueue(glyph, sc, repository, queueSwitchOf(u, path));
   });
   label.before(glyph);
@@ -321,15 +323,13 @@ export function decorateQueueHeader(box: HTMLElement, label: HTMLElement, u: Ros
     // LANDED (owner request, 2026-12-22), and never reaches the header's own
     // click (which folds the space). The words around it are the header's.
     const workspace = requireMessage(u.lastMerge.workspace, `${path}.last_merge.workspace`);
-    age.addEventListener("click", (event) => {
-      event.preventDefault();
-      event.stopPropagation();
+    onOwnClick(age, () => {
       void selectWorkspace(age, sc, workspace);
     });
     tickPaint(sc, (nowMs) => {
       age.textContent = formatAge(nowMs - landedMs);
     });
-    words.append("last merge ", age, ` ago - ${mergesToday} today`);
+    words.append("last merge ", age, " ago - ", drawMergesToday(mergesToday, sc));
     last.after(words);
     last = words;
   }
@@ -339,6 +339,24 @@ export function decorateQueueHeader(box: HTMLElement, label: HTMLElement, u: Ros
     requireMessage(u.escalation.release, `${path}.escalation.release`);
     last.after(drawEscalationRelease(repository, sc));
   }
+}
+
+/** The class of the header's "N today", whose click shows Recently Merged. */
+export const QUEUE_MERGES_TODAY_CLASS = "sb-mq-merges-today";
+
+/**
+ * The header's "N today" for COUNT merges landed today: a click on it shows the
+ * Recently Merged section in place of the one shown (owner request,
+ * 2026-12-22), and never reaches the header's own click.
+ */
+function drawMergesToday(count: number, sc: SidebarContext): HTMLElement {
+  const today = document.createElement("span");
+  today.className = QUEUE_MERGES_TODAY_CLASS;
+  today.textContent = `${count} today`;
+  onOwnClick(today, () => {
+    showSection(sc.ctx, create(RosterShownSectionSchema, { section: { case: "recentlyMerged", value: {} } }), "Recently Merged");
+  });
+  return today;
 }
 
 /** The class of an escalated deploy check's release control on the queue's header. */
