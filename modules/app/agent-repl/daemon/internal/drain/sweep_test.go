@@ -1764,14 +1764,17 @@ func TestEveryTriggerLeavesTheOnePark(t *testing.T) {
 
 // remoteControlFailingDB fails every remote-control read, and the standing the
 // lifecycle registry derives from it.
-type remoteControlFailingDB struct{ wsm.DB }
+type remoteControlFailingDB struct {
+	wsm.DB
+	err error
+}
 
 func (d remoteControlFailingDB) Standing(context.Context, ids.WorkspaceID) (wsm.Standing, error) {
-	return nil, errFake
+	return nil, d.err
 }
 
 func (d remoteControlFailingDB) RemoteControl(context.Context, ids.WorkspaceID) (wsm.RemoteControl, error) {
-	return wsm.RemoteControl{}, errFake
+	return wsm.RemoteControl{}, d.err
 }
 
 // standDownPath is one trigger of the one park, asked for WS.
@@ -1993,7 +1996,7 @@ func TestAnUnreadableRemoteControlModeStandsNothingDown(t *testing.T) {
 		t.Run(path.name, func(t *testing.T) {
 			// Arrange
 			h := newHarness(t, func(d *Deps) {
-				d.DB = remoteControlFailingDB{DB: d.DB}
+				d.DB = remoteControlFailingDB{DB: d.DB, err: errFake}
 				d.Lifecycles = testLifecycles(d.DB, d.Log.Global())
 			})
 			ws := h.sectionable(t, instant)
@@ -2012,6 +2015,40 @@ func TestAnUnreadableRemoteControlModeStandsNothingDown(t *testing.T) {
 			record := recordWith(t, h, path.op, "could not decide the workspace's lifecycle; its stand-down is dropped")
 			if record.Level != "error" || record.Context["trigger"] != path.trigger || !strings.Contains(fmt.Sprint(record.Context["cause"]), errFake.Error()) {
 				t.Fatalf("record = %+v, want the failure at error naming its trigger and cause", record)
+			}
+		})
+	}
+}
+
+// A MODE READ THE DAEMON'S EXIT CANCELLED STANDS NOTHING DOWN and is no
+// failure: it is recorded at DEBUG with its trigger, and nothing at ERROR.
+func TestARemoteControlModeReadCutByTheExitStandsNothingDownAndRecordsNoError(t *testing.T) {
+	for _, path := range sparingPaths {
+		t.Run(path.name, func(t *testing.T) {
+			// Arrange
+			h := newHarness(t, func(d *Deps) {
+				d.DB = remoteControlFailingDB{DB: d.DB, err: context.Canceled}
+				d.Lifecycles = testLifecycles(d.DB, d.Log.Global())
+			})
+			ws := h.sectionable(t, instant)
+			path.withhold(t, h, ws)
+
+			// Act
+			path.ask(t, h, ws)
+
+			// Assert
+			if killed := h.stand.Killed(); len(killed) != 0 {
+				t.Fatalf("kills = %+v, want none on a cancelled mode read", killed)
+			}
+			if term := h.terminal(t, ws); term != nil {
+				t.Fatalf("terminal = %+v, want no park recorded", term)
+			}
+			record := recordWith(t, h, path.op, "the lifecycle read ended when the stand-down's context was cancelled; the stand-down is dropped")
+			if record.Level != "debug" || record.Context["trigger"] != path.trigger || !strings.Contains(fmt.Sprint(record.Context["cause"]), context.Canceled.Error()) {
+				t.Fatalf("record = %+v, want the cut at debug naming its trigger and cause", record)
+			}
+			if errs := dlog.FilterRecords(h.log.Records(), dlog.RecordQuery{Level: "error"}); len(errs) != 0 {
+				t.Fatalf("error records = %+v, want none for a cancelled read", errs)
 			}
 		})
 	}

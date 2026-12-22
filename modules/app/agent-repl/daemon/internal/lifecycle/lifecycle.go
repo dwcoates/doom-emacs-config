@@ -19,11 +19,13 @@ import (
 	"fmt"
 	"sync"
 
+	"agent-repld/internal/ctxend"
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/ids"
 	"agent-repld/internal/lifecycle/ordinary"
 	"agent-repld/internal/lifecycle/remote"
 	"agent-repld/internal/wsm"
+	"agentrepl/logging/logsite"
 )
 
 // OpRegistry is the operation every record of the registry names.
@@ -64,11 +66,15 @@ func NewRegistry(standings Standings, newOrdinary func(ids.WorkspaceID) *ordinar
 // Of answers workspace WS's lifecycle, read from its standing in the store
 // afresh. A standing that moved to the other kind swaps the lifecycle, and the
 // swap is recorded. A standing that cannot be read is an error, recorded here,
-// the one ownership point.
+// the one ownership point: at INFO when the caller's context ended (the
+// daemon's own orderly exit cancels a read under way), and at ERROR otherwise.
 func (r *Registry) Of(ctx context.Context, ws ids.WorkspaceID) (Lifecycle, error) {
 	standing, err := r.standings.Standing(ctx, ws)
 	if err != nil {
-		r.log.Error(OpRegistry, "could not read the workspace's standing, so its lifecycle is not decided", dlog.Context{"workspace": string(ws), "cause": err.Error()})
+		ctxend.Log(err, r.log, dlog.LevelInfo, OpRegistry,
+			logsite.Msg("the standing read ended with its caller's context, so the workspace's lifecycle is not decided"),
+			logsite.Msg("could not read the workspace's standing, so its lifecycle is not decided"),
+			dlog.Context{"workspace": string(ws), "cause": err.Error()})
 		return nil, fmt.Errorf("decide the lifecycle of %q: %w", ws, err)
 	}
 	_, remoteOn := standing.(wsm.StandingLiveRemote)

@@ -400,7 +400,18 @@ message UpdateMergeQueueResponse {
   }
 }
 // Done; the bubbles and roster reflect it.
-message UpdateMergeQueueSuccess {}
+message UpdateMergeQueueSuccess {
+  // THE REVISION OF A ROSTER THAT CARRIES THE ACTION
+  // (frontend.v1.RosterPush.revision), as
+  // ArrangeSidebarSuccess.roster_revision: every roster at or above it shows
+  // the queue as the action left it. The answer and the push travel on
+  // separate streams, so a page that drew a moved merge in its new place at
+  // once holds its own drawing until a push at or above this revision
+  // arrives, rather than drawing the old order again for an instant. An
+  // action that changed nothing answers the revision the roster stands at. 0
+  // when the daemon has resolved no roster yet.
+  uint64 roster_revision = 1;
+}
 // Arms derived from the daemon's refusal sites (landing 4, 2026-08-29).
 // Validation failures (unset field, UNSPECIFIED enum, blank string) are Connect InvalidArgument, never an arm.
 message UpdateMergeQueueError {

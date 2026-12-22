@@ -116,7 +116,7 @@ func (k *Keeper) own(ctx context.Context, log dlog.Logger, record wsm.Workspace,
 	}
 	life, err := k.deps.Lifecycles.Of(ctx, ws)
 	if err != nil {
-		// The registry recorded the failure at ERROR as its owner.
+		// The registry recorded the failure as its owner.
 		return
 	}
 	// A SESSION OF THE REMOTE LIFECYCLE HAS NO STAND-DOWN OWNER AT ALL: it is

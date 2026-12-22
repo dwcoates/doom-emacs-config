@@ -3,6 +3,7 @@ package lifecycle
 import (
 	"context"
 	"errors"
+	"fmt"
 	"testing"
 
 	conversationv1 "agentrepl/proto/conversation/v1"
@@ -135,6 +136,29 @@ func TestAStandingThatCannotBeReadDecidesNoLifecycleAndIsRecordedAtError(t *test
 	record, ok := dlog.FindRecord(log.Records(), dlog.RecordQuery{Level: "error", Operation: OpRegistry, Message: "could not read the workspace's standing, so its lifecycle is not decided"})
 	if !ok || record.Context["workspace"] != "ws-1" || record.Context["cause"] != boom.Error() {
 		t.Fatalf("records = %+v, want the failure at error with the workspace and cause", log.Records())
+	}
+}
+
+// A READ ITS CALLER'S CONTEXT ENDED IS NO FAILURE: the daemon's orderly exit
+// cancels a standing read under way, and records no error for it.
+func TestAStandingReadItsContextEndedDecidesNoLifecycleAndIsRecordedAtInfo(t *testing.T) {
+	// Arrange
+	ended := fmt.Errorf("wsm: standing: %w", context.Canceled)
+	registry, log := newTestRegistry(&fakeStandings{err: ended})
+
+	// Act
+	life, err := registry.Of(context.Background(), "ws-1")
+
+	// Assert
+	if life != nil || !errors.Is(err, context.Canceled) {
+		t.Fatalf("Of = %v, %v; want the cancellation and no lifecycle", life, err)
+	}
+	record, ok := dlog.FindRecord(log.Records(), dlog.RecordQuery{Level: "info", Operation: OpRegistry, Message: "the standing read ended with its caller's context, so the workspace's lifecycle is not decided"})
+	if !ok || record.Context["workspace"] != "ws-1" || record.Context["cause"] != ended.Error() {
+		t.Fatalf("records = %+v, want the ended read at info with the workspace and cause", log.Records())
+	}
+	if errs := dlog.FilterRecords(log.Records(), dlog.RecordQuery{Level: "error"}); len(errs) != 0 {
+		t.Fatalf("error records = %+v, want none for a cancelled read", errs)
 	}
 }
 

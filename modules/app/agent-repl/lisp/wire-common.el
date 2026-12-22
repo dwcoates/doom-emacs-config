@@ -279,6 +279,15 @@ field."
           (agent-repl-wire--fail message-name field "expected a non-negative integer"))
         n))))
 
+(defun agent-repl-wire--decode-roster-revision-success (message-name value)
+  "Decode VALUE as MESSAGE-NAME, a success holding a roster revision alone.
+Answers `(:roster-revision N)', N the revision of a roster that carries
+what was asked; a revision the wire omits is zero, as proto3 writes it."
+  (let ((object (agent-repl-wire--object message-name value)))
+    (agent-repl-wire--check-keys message-name object '(rosterRevision))
+    (list :roster-revision
+          (agent-repl-wire--decode-uint64 message-name 'rosterRevision object))))
+
 (defun agent-repl-wire--decode-optional-unsigned (message-name field object)
   "Decode OBJECT's optional unsigned FIELD of MESSAGE-NAME, nil when absent.
 The one body every optional unsigned width shares: protojson spells a

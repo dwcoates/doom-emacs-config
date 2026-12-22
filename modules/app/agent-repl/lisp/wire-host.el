@@ -35,6 +35,7 @@
 (declare-function agent-repl-wire--decode-optional-message "wire-common")
 (declare-function agent-repl-wire--decode-optional-string "wire-common")
 (declare-function agent-repl-wire--decode-uint64 "wire-common")
+(declare-function agent-repl-wire--decode-roster-revision-success "wire-common")
 (declare-function agent-repl-wire-decode-turn-id "wire-common")
 (declare-function agent-repl-wire-decode-user-said "wire-common")
 (declare-function agent-repl-wire--decode-optional-uint32 "wire-common")
@@ -1400,11 +1401,7 @@ TEXT))', the editor's reason it could not show the workspace REF names."
   "Decode VALUE as `SelectWorkspaceSuccess', `(:roster-revision N)'.
 N is the roster revision the selection is in; a revision the wire omits is
 zero, as proto3 writes it."
-  (let ((object (agent-repl-wire--object "SelectWorkspaceSuccess" value)))
-    (agent-repl-wire--check-keys "SelectWorkspaceSuccess" object '(rosterRevision))
-    (list :roster-revision (or (agent-repl-wire--decode-uint64
-                                "SelectWorkspaceSuccess" 'rosterRevision object)
-                               0))))
+  (agent-repl-wire--decode-roster-revision-success "SelectWorkspaceSuccess" value))
 
 (defun agent-repl-wire-decode-select-workspace-unknown-workspace (value)
   "Decode VALUE as the empty message `SelectWorkspaceUnknownWorkspace'.

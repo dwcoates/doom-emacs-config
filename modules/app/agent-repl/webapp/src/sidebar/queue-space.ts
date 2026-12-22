@@ -12,13 +12,15 @@
  *     discard in the row's menu;
  *   - on the header, the merge glyph that pauses or resumes the queue, the
  *     paused look, and the head's word while the space is folded;
- *   - a drag of a waiting member, which reorders the real queue (A10).
+ *   - a drag of a waiting member, which reorders the real queue (A10), its
+ *     places renumbered the instant it is dropped (`renumberWaiting`).
  */
 import { create } from "@bufbuild/protobuf";
 import type { RepositoryRef, WorkspaceRef } from "../../../proto/gen/ts/workspace/v1/workspace_pb";
 import {
   UpdateMergeQueueResponseSchema,
   type UpdateMergeQueueMoveTo,
+  type UpdateMergeQueueResponse,
 } from "../../../proto/gen/ts/agentrepl/v1/endpoint_update_merge_queue_pb";
 import { RequeueMergeResponseSchema } from "../../../proto/gen/ts/agentrepl/v1/endpoint_requeue_merge_pb";
 import {
@@ -43,7 +45,7 @@ import { requeueMergeRefusal, updateMergeQueueRefusal } from "../rpc/merge-queue
 import { userRequester } from "../rpc/requester.js";
 import { msOf, requireCase, requireMessage, unreachableArm } from "../rpc/strict.js";
 import { showSection } from "./section-heading.js";
-import { sendHeld } from "./arrange.js";
+import { sendHeld, successRevision } from "./arrange.js";
 import { selectWorkspace } from "./select-workspace.js";
 import type { SidebarContext } from "./context.js";
 import { drawSpaceCount } from "./space-count.js";
@@ -425,6 +427,26 @@ export function markWaitingMember(ws: HTMLElement, workspace: WorkspaceRef): voi
 }
 
 /**
+ * Number the waiting members' ROWS, in the order they stand in, with the
+ * places they already hold. A MOVE ONLY PERMUTES THE WAITING PLACES, so the
+ * drop shows the new numbers itself, never waiting for the daemon's answer
+ * (measured 2026-12-22: 893ms from a drop to the roster that carried it). The
+ * drawing is held meanwhile, and letting go redraws the space from its wire,
+ * so a refused move puts the daemon's own numbers back.
+ */
+export function renumberWaiting(rows: readonly HTMLElement[]): void {
+  const places = rows.map((row) => {
+    const place = row.querySelector<HTMLElement>(`:scope > .row .${QUEUE_PLACE_CLASS}`);
+    if (place === null) throw new Error("invariant: a waiting member's row draws its place");
+    return place;
+  });
+  const numbers = places.map((place) => Number(place.textContent)).sort((a, b) => a - b);
+  places.forEach((place, i) => {
+    place.textContent = String(numbers[i]);
+  });
+}
+
+/**
  * Let a press on a waiting member of the merge queue space BOX, whose members
  * stand in BODY, drag it among the waiting members; a drop elsewhere than
  * where it started moves its merge beside the waiting merge it now stands
@@ -444,7 +466,17 @@ export function installQueueDrag(box: HTMLElement, body: HTMLElement, sc: Sideba
     }
     press(
       sc.arrange,
-      waitingMergeDrag({ kind: "merge", item, list: body, box, refs, move: (workspace, place) => void guardMalformed(sc.ctx, "sidebar.merge-queue.move", moveInLine(sc, workspace, place)) }),
+      waitingMergeDrag({
+        kind: "merge",
+        item,
+        list: body,
+        box,
+        refs,
+        move: (workspace, place) => {
+          renumberWaiting([...body.children].filter((child): child is HTMLElement => refs.has(child as HTMLElement)));
+          void guardMalformed(sc.ctx, "sidebar.merge-queue.move", moveInLine(sc, workspace, place));
+        },
+      }),
       event,
     );
   });
@@ -452,22 +484,20 @@ export function installQueueDrag(box: HTMLElement, body: HTMLElement, sc: Sideba
 
 /**
  * Ask the daemon to move WORKSPACE's waiting merge to PLACE, the drawing held
- * until the answer (`sendHeld`), so the moved row stands where it was dropped
- * until the push draws the queue in its new order.
+ * until the roster its answer names (`sendHeld`), so the moved row stands
+ * where it was dropped until the push draws the queue in its new order.
  */
 function moveInLine(sc: SidebarContext, workspace: WorkspaceRef, place: UpdateMergeQueueMoveTo["place"]): Promise<boolean> {
   log.info("moving a merge in its queue from the sidebar", {
     operation: "sidebar.merge-queue.move",
     context: { workspace: workspace.id, side: place.case, anchor: place.value?.id },
   });
-  return sendHeld(sc, sc.arrange.status, {
+  return sendHeld<UpdateMergeQueueResponse>(sc, sc.arrange.status, {
     rpc: "UpdateMergeQueue",
     call: (client) => client.updateMergeQueue({ action: moveToAction(workspace, place), requester: userRequester() }),
     schema: UpdateMergeQueueResponseSchema,
     refusalText: updateMergeQueueRefusal,
-    // UpdateMergeQueue answers no roster revision: the hold lets go with the
-    // answer, and the push already drawn or next drawn carries the order.
-    revision: () => null,
+    revision: successRevision,
   });
 }
 

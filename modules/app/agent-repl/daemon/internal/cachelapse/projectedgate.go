@@ -130,7 +130,7 @@ func (k *Keeper) raiseGate(ctx context.Context, ws ids.WorkspaceID, now time.Tim
 	}
 	life, err := k.deps.Lifecycles.Of(ctx, ws)
 	if err != nil {
-		// The registry recorded the failure at ERROR as its owner.
+		// The registry recorded the failure as its owner.
 		k.gateDue[ws] = now.Add(BeatRetry)
 		return
 	}

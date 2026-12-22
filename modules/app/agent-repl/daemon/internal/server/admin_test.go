@@ -401,6 +401,44 @@ func TestMoveToMovesTheNamedMergeBesideItsAnchor(t *testing.T) {
 	}
 }
 
+// TestUpdateMergeQueueAnswersTheRevisionOfTheRosterThatCarriesTheAction pins
+// that a success names the roster's revision, whether the arm acts on one
+// merge or on a whole queue, so a page holds its drawing until that roster.
+func TestUpdateMergeQueueAnswersTheRevisionOfTheRosterThatCarriesTheAction(t *testing.T) {
+	moveTo := &agentreplv1.UpdateMergeQueueRequest{Requester: userRequester(), Action: &agentreplv1.UpdateMergeQueueRequest_MoveTo{
+		MoveTo: &agentreplv1.UpdateMergeQueueMoveTo{Workspace: ref(), Place: &agentreplv1.UpdateMergeQueueMoveTo_AheadOf{AheadOf: ref()}}}}
+	pause := &agentreplv1.UpdateMergeQueueRequest{Requester: userRequester(),
+		Action: &agentreplv1.UpdateMergeQueueRequest_Pause{Pause: &agentreplv1.UpdateMergeQueuePause{}}}
+	tests := []struct {
+		name     string
+		req      *agentreplv1.UpdateMergeQueueRequest
+		revision uint64
+	}{
+		{name: "a move", req: moveTo, revision: 7},
+		{name: "a pause", req: pause, revision: 9},
+		{name: "zero before any roster", req: moveTo, revision: 0},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange.
+			h := newHarness(t)
+			h.Sidebar.revision = tt.revision
+
+			// Act.
+			resp, err := h.Client.UpdateMergeQueue(context.Background(), connect.NewRequest(tt.req))
+
+			// Assert.
+			if err != nil {
+				t.Fatalf("UpdateMergeQueue: %v", err)
+			}
+			success := resp.Msg.GetSuccess()
+			if success == nil || success.GetRosterRevision() != tt.revision {
+				t.Fatalf("result = %v, want a success at roster revision %d", resp.Msg.GetResult(), tt.revision)
+			}
+		})
+	}
+}
+
 // TestMoveToAnUnknownAnchorIsAnAnswer pins that an anchor the registry does
 // not hold answers unknown_workspace and moves nothing.
 func TestMoveToAnUnknownAnchorIsAnAnswer(t *testing.T) {
