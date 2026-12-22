@@ -15,7 +15,7 @@ const (
 	StandingClosed     = "closed"
 )
 
-// WorkspaceCount is how many of the listed workspaces (listWorkspaces) one
+// WorkspaceCount is how many of the roster's members (listRosterMembers) one
 // repository holds in one standing.
 type WorkspaceCount struct {
 	// Repository is the repository's name, the zettel home's included.
@@ -25,7 +25,7 @@ type WorkspaceCount struct {
 	Count    int
 }
 
-// workspaceCountsQuery counts, in the database, the rows listWorkspaces
+// workspaceCountsQuery counts, in the database, the rows listRosterMembers
 // loads, so a reader that needs only the counts never decodes a row or runs a
 // row's derived columns.
 //
@@ -43,9 +43,10 @@ const workspaceCountsQuery = `SELECT repositories.name,
 	GROUP BY repositories.name, standing
 	ORDER BY repositories.name, standing`
 
-// CountWorkspaces counts the workspaces ListWorkspaces would load, per
-// repository and standing, all-or-nothing. A repository and standing with no
-// workspace has no count.
+// CountWorkspaces counts the roster's members (listRosterMembers), per
+// repository and standing, all-or-nothing: the leads of the subsections and
+// the one-shots spaces, which ListWorkspaces loads too, are not counted. A
+// repository and standing with no workspace has no count.
 func (s *store) CountWorkspaces(ctx context.Context) ([]WorkspaceCount, error) {
 	var out []WorkspaceCount
 	err := s.read(ctx, "daemon.wsm.count_workspaces", dlog.Context{}, func(ctx context.Context) error {

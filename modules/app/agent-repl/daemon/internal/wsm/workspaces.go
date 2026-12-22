@@ -719,8 +719,8 @@ func listRosterMembers(ctx context.Context, q sqlrows.Querier) ([]Workspace, err
 }
 
 // listSpaceLeads loads the open leads of the subsections and the one-shots
-// spaces through Q, which listWorkspaces leaves out, in the order it lists
-// workspaces, all-or-nothing.
+// spaces through Q, which listRosterMembers leaves out, in listWorkspaces's
+// order, all-or-nothing.
 func listSpaceLeads(ctx context.Context, q sqlrows.Querier) ([]Workspace, error) {
 	return listWorkspacesWhere(ctx, q, `leads IN ('subsection', 'one_shots') AND NOT closed`)
 }

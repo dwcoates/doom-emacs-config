@@ -1889,7 +1889,7 @@ func TestReadArrangementReadsTheOpenSubsectionsLeadsApart(t *testing.T) {
 			}
 			for _, listed := range got.Workspaces {
 				if listed.ID == WorkspaceID(later.ID) {
-					t.Fatalf("the listing carries the subsection's lead %q, want it read apart", later.ID)
+					t.Fatalf("the arrangement's members carry the subsection's lead %q, want it read apart", later.ID)
 				}
 			}
 		})
