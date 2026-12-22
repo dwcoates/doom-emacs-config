@@ -1600,8 +1600,8 @@ export type RosterOpenRow = Message<"frontend.v1.RosterOpenRow"> & {
    * workspace of its family, at any depth, is hidden by a fold, the row's own
    * (`children_fold`) or a descendant's (an expanded parent whose child is
    * cold-gated, hence collapsed, still counts what that child hides); UNSET
-   * otherwise. On a space's header
-   * it is the space's fold indicator.
+   * otherwise. A space's header carries it too, and draws nothing from it
+   * (RosterFoldHides).
    *
    * @generated from field: optional frontend.v1.RosterFoldHides fold_hides = 10;
    */
@@ -1782,8 +1782,8 @@ export type RosterOpenRowSpaceSubsection = Message<"frontend.v1.RosterOpenRowSpa
    * sidebar does not draw (RosterOpenRowSpaceSubsectionCount.hidden). Always
    * set by this build; UNSET from a daemon of the previous build, whose
    * header the page draws with no count through a handover. It is no fold
-   * indicator (RosterOpenRow.fold_hides), which only a folded box carries and
-   * which strikes its name.
+   * indicator (RosterOpenRow.fold_hides), and a header draws nothing from
+   * that one.
    *
    * @generated from field: frontend.v1.RosterOpenRowSpaceSubsectionCount count = 2;
    */
@@ -3963,8 +3963,7 @@ export const RosterOpenSectionCollapsedSchema: GenMessage<RosterOpenSectionColla
  * AN OPEN-SECTION COUNT: how many rows a part of the Open section lists, and
  * how many of them are not folded. It is the count of the Open section's
  * heading (RosterRepositoryView.open_count), drawn "(unfolded/workspaces)"
- * (owner request, 2026-11-19). A space's header draws its fold indicator
- * (RosterFoldHides), never a count.
+ * (owner request, 2026-11-19). No space's header draws it.
  *
  * It counts every row of every repository's space but the headers whose lead
  * takes no tab (RosterOpenRowTabUntabbed), so it is the number a person
@@ -4002,13 +4001,16 @@ export const RosterOpenCountSchema: GenMessage<RosterOpenCount> = /*@__PURE__*/
   messageDesc(file_frontend_v1_sidebar, 121);
 
 /**
- * THE FOLD INDICATOR (owner ruling, 2026-12-01): a collapsed space (a
- * repository, a subsection, or an open row's children) strikes its
- * name and draws "(N)" beside it ONLY while its fold actually hides a
- * workspace. N counts the workspaces under the box, at every depth, whose tab
- * is folded (RosterOpenRowTabFolded): a workspace a covering fold still draws
- * (RosterOpenRowFoldCoverSurfaced: working, unread, selected, or above one of
- * those) is not hidden and is not counted. A collapsed box that hides nothing,
+ * THE FOLD INDICATOR (owner ruling, 2026-12-01): a workspace row whose box is
+ * collapsed strikes its name and draws "(N)" beside it ONLY while the fold
+ * actually hides a workspace. A SPACE'S HEADER (RosterOpenRow.space: a
+ * repository, a subsection, the one-shots or the merge queue) draws NEITHER
+ * from this indicator: its name is struck whenever its box is folded, hiding a
+ * workspace or not (owner request, 2026-12-19). N counts the workspaces under
+ * the box, at every depth, whose tab is folded (RosterOpenRowTabFolded): a
+ * workspace a covering fold still draws (RosterOpenRowFoldCoverSurfaced:
+ * working, unread, selected, or above one of those) is not hidden and is not
+ * counted. A collapsed box that hides nothing,
  * empty or with every workspace surfaced, carries none and draws neither. THE
  * DAEMON ALONE COUNTS, so every client draws the one number.
  *
