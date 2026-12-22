@@ -1897,6 +1897,7 @@ type harness struct {
 	sidebar    *fakeSidebar
 	edges      *fakeEdges
 	leases     *fakeLeases
+	finishes   *fakeFinishes
 	holds      *fakeHolds
 	judge      *scriptedJudge
 	network    *fakeNetwork
@@ -1977,6 +1978,7 @@ func newHarness(t *testing.T) *harness {
 		sidebar:     &fakeSidebar{},
 		edges:       &fakeEdges{},
 		leases:      &fakeLeases{},
+		finishes:    &fakeFinishes{},
 		holds:       &fakeHolds{},
 		judge:       &scriptedJudge{},
 		network:     &fakeNetwork{},
@@ -2004,6 +2006,7 @@ func newHarness(t *testing.T) *harness {
 		Feed:        h.feed,
 		Footer:      h.footer,
 		Sidebar:     h.sidebar,
+		Finishes:    h.finishes,
 		Edges:       h.edges,
 		Leases:      h.leases,
 		Merges:      h.leases,
@@ -2373,4 +2376,14 @@ func (f *fakeGatePass) toldFailed() []toldPassFailed {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return append([]toldPassFailed(nil), f.told...)
+}
+
+// fakeFinishes answers whether a standing finish is due.
+type fakeFinishes struct {
+	due bool
+	err error
+}
+
+func (f *fakeFinishes) FinishDue(context.Context, ids.WorkspaceID) (bool, error) {
+	return f.due, f.err
 }

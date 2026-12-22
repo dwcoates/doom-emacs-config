@@ -508,7 +508,7 @@ type Verbs interface {
 	// Finish ends a workspace whose work was delivered or abandoned
 	// (finish.go): its session ends, its worktree is removed, and the finish
 	// is recorded with BY and OUTCOME. It REQUIRES QUIET: no turn in flight,
-	// no live work, no held prompts, no queued merge. The refusal manifests in
+	// no live work, no queued merge. The refusal manifests in
 	// the footer, not only in the answer. CHILDREN is the family rule it
 	// applies: wsm.ChildrenHold refuses it over open children, and
 	// wsm.ChildrenDeparent de-parents them in the finish's own write.
@@ -555,6 +555,9 @@ type Verbs interface {
 	RefreshDeployCheck(ctx context.Context, ws ids.WorkspaceID) error
 	// ResumeDeployCheck shows a backlogged deploy check workspace again.
 	ResumeDeployCheck(ctx context.Context, ws ids.WorkspaceID) error
+	// FinishDue reports whether WS has a standing finish request nothing
+	// blocks (standingfinish.go).
+	FinishDue(ctx context.Context, ws ids.WorkspaceID) (bool, error)
 	// FinishSelf is the workspace's own agent finishing it as OUTCOME, which
 	// always stands (finish.go): it finishes now when nothing blocks it and no
 	// turn runs, and otherwise registers the standing finish request,

@@ -19,8 +19,6 @@ import (
 //   - a turn of the workspace ending, observed or unobserved (wsedges);
 //   - the workspace falling free, its last turn or detached item ended
 //     (FellFree, from the session watcher's freeness edge);
-//   - its held prompts changing, one sent or dropped (HoldsChanged, from the
-//     prompt queue's holds sink);
 //   - its occupancy lease changing (LeaseChanged, from the prompt queue's
 //     lease sink): a shim relaunch, a stand-down or a merge that held the
 //     workspace let go, and a finish never acts beside one;
@@ -63,10 +61,6 @@ func (s *StandingFinishes) ReconsiderAll() { s.loop.Report(finishTarget{}) }
 // FellFree is the session watcher's freeness edge: WS's last turn or detached
 // item ended.
 func (s *StandingFinishes) FellFree(ws ids.WorkspaceID) { s.Reconsider(ws) }
-
-// HoldsChanged is the prompt queue stating WS's held prompts anew: one may
-// have been sent or dropped.
-func (s *StandingFinishes) HoldsChanged(ws ids.WorkspaceID) { s.Reconsider(ws) }
 
 // LeaseChanged is the prompt queue's lease edge (promptqueue.LeaseWatcher):
 // WS's occupancy lease was taken or released. A release clears the finish's

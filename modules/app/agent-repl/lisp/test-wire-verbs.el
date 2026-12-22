@@ -3009,15 +3009,15 @@ the frozen schema declares."
   (agent-repl-test-wire-verbs--with-common
     (should (equal (agent-repl-wire-decode-finish-workspace-error
                     (agent-repl-test-wire-verbs--parse "{\"blocked\":{}}"))
-                   '(:cause (:arm :blocked :value (:turn-in-flight nil :live-work 0 :held-prompts 0 :merge-queued nil :summary "")))))))
+                   '(:cause (:arm :blocked :value (:turn-in-flight nil :live-work 0 :merge-queued nil :summary "")))))))
 
 (ert-deftest agent-repl-test-wire-verbs-finish-blocked-evidence ()
   "WorkspaceFinishBlocked decodes every evidence field it carries."
   (agent-repl-test-wire-verbs--with-common
     (should (equal (agent-repl-wire-decode-workspace-finish-blocked
                     (agent-repl-test-wire-verbs--parse
-                     "{\"turnInFlight\":true,\"liveWork\":2,\"heldPrompts\":1,\"mergeQueued\":true,\"summary\":\"a turn is running\"}"))
-                   '(:turn-in-flight t :live-work 2 :held-prompts 1
+                     "{\"turnInFlight\":true,\"liveWork\":2,\"mergeQueued\":true,\"summary\":\"a turn is running\"}"))
+                   '(:turn-in-flight t :live-work 2
                      :merge-queued t :summary "a turn is running")))))
 
 (ert-deftest agent-repl-test-wire-verbs-finish-blocked-negative-live-work ()

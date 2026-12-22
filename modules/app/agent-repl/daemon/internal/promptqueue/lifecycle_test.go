@@ -80,6 +80,34 @@ func TestOnTurnEndedDeliversTheNextHeldPrompt(t *testing.T) {
 	}
 }
 
+// TestOnTurnEndedDeliversNothingAheadOfAStandingFinish: a finish that is due,
+// or that cannot be judged, keeps the held prompt held.
+func TestOnTurnEndedDeliversNothingAheadOfAStandingFinish(t *testing.T) {
+	tests := []struct {
+		name     string
+		finishes fakeFinishes
+	}{
+		{name: "a due finish", finishes: fakeFinishes{due: true}},
+		{name: "a finish that cannot be judged", finishes: fakeFinishes{err: errors.New("store down")}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			h := newHarness(t)
+			running(t, h, "running-turn", "the running work")
+			heldPrompt(t, h, "t1", classifier.Verdict{Route: classifier.RouteQueue, Reason: "independent"})
+			*h.finishes = tt.finishes
+			// Act
+			h.watcher.idle()
+			h.q.OnTurnEnded(theWorkspace, "running-turn", wsm.CloseCompleted)
+			// Assert
+			if started := h.sender.started(); len(started) != 0 {
+				t.Fatalf("started = %v, want the held prompt kept", started)
+			}
+		})
+	}
+}
+
 func TestOnTurnEndedDeliversTheOldestHoldFirst(t *testing.T) {
 	// Arrange
 	h := newHarness(t)

@@ -21,8 +21,9 @@ message WorkspaceFinishBlocked {
   bool turn_in_flight = 1;
   // Detached items live now (subagents, runs, tasks).
   uint32 live_work = 2;
-  // Held prompts in the held section — undelivered user intent.
-  uint32 held_prompts = 3;
+  // Retired: held prompts no longer block a finish (owner ruling, 2026-12-21).
+  reserved 3;
+  reserved "held_prompts";
   // The workspace is queued for, or inside, a merge.
   bool merge_queued = 4;
   // The daemon's composed sentence over the fields above — the footer's
@@ -31,7 +32,7 @@ message WorkspaceFinishBlocked {
 }
 
 // Everything a standing finish request waits on. Each blocker clears on its
-// own (a turn or detached work ends, a held prompt is sent or dropped, a merge
+// own (a turn or detached work ends, a merge
 // leaves the queue, a child finishes or is retargeted away), and the daemon
 // judges the request again on each such edge. Both fields UNSET means nothing
 // blocks the finish any more: it is being carried out.

@@ -38,8 +38,6 @@ type WorkspaceFinishBlocked struct {
 	TurnInFlight bool `protobuf:"varint,1,opt,name=turn_in_flight,json=turnInFlight,proto3" json:"turn_in_flight,omitempty"`
 	// Detached items live now (subagents, runs, tasks).
 	LiveWork uint32 `protobuf:"varint,2,opt,name=live_work,json=liveWork,proto3" json:"live_work,omitempty"`
-	// Held prompts in the held section — undelivered user intent.
-	HeldPrompts uint32 `protobuf:"varint,3,opt,name=held_prompts,json=heldPrompts,proto3" json:"held_prompts,omitempty"`
 	// The workspace is queued for, or inside, a merge.
 	MergeQueued bool `protobuf:"varint,4,opt,name=merge_queued,json=mergeQueued,proto3" json:"merge_queued,omitempty"`
 	// The daemon's composed sentence over the fields above — the footer's
@@ -93,13 +91,6 @@ func (x *WorkspaceFinishBlocked) GetLiveWork() uint32 {
 	return 0
 }
 
-func (x *WorkspaceFinishBlocked) GetHeldPrompts() uint32 {
-	if x != nil {
-		return x.HeldPrompts
-	}
-	return 0
-}
-
 func (x *WorkspaceFinishBlocked) GetMergeQueued() bool {
 	if x != nil {
 		return x.MergeQueued
@@ -115,7 +106,7 @@ func (x *WorkspaceFinishBlocked) GetSummary() string {
 }
 
 // Everything a standing finish request waits on. Each blocker clears on its
-// own (a turn or detached work ends, a held prompt is sent or dropped, a merge
+// own (a turn or detached work ends, a merge
 // leaves the queue, a child finishes or is retargeted away), and the daemon
 // judges the request again on each such edge. Both fields UNSET means nothing
 // blocks the finish any more: it is being carried out.
@@ -178,13 +169,12 @@ var File_agentrepl_v1_workspace_finish_proto protoreflect.FileDescriptor
 
 const file_agentrepl_v1_workspace_finish_proto_rawDesc = "" +
 	"\n" +
-	"#agentrepl/v1/workspace_finish.proto\x12\fagentrepl.v1\x1a\x19agentrepl/v1/family.proto\"\xbb\x01\n" +
+	"#agentrepl/v1/workspace_finish.proto\x12\fagentrepl.v1\x1a\x19agentrepl/v1/family.proto\"\xac\x01\n" +
 	"\x16WorkspaceFinishBlocked\x12$\n" +
 	"\x0eturn_in_flight\x18\x01 \x01(\bR\fturnInFlight\x12\x1b\n" +
 	"\tlive_work\x18\x02 \x01(\rR\bliveWork\x12!\n" +
-	"\fheld_prompts\x18\x03 \x01(\rR\vheldPrompts\x12!\n" +
 	"\fmerge_queued\x18\x04 \x01(\bR\vmergeQueued\x12\x18\n" +
-	"\asummary\x18\x05 \x01(\tR\asummary\"\xcb\x01\n" +
+	"\asummary\x18\x05 \x01(\tR\asummaryJ\x04\b\x03\x10\x04R\fheld_prompts\"\xcb\x01\n" +
 	"\x14WorkspaceFinishWaits\x12C\n" +
 	"\ablocked\x18\x01 \x01(\v2$.agentrepl.v1.WorkspaceFinishBlockedH\x00R\ablocked\x88\x01\x01\x12P\n" +
 	"\ropen_children\x18\x02 \x01(\v2&.agentrepl.v1.WorkspaceHasOpenChildrenH\x01R\fopenChildren\x88\x01\x01B\n" +

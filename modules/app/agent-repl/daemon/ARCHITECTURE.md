@@ -641,8 +641,8 @@ inherited past from the parent's book; a create that FAILS, by any caller,
 opens its repository's main-worktree workspace and queues the
 `workspace-create-failed` brief there, deferred, under
 `PROMPT_ORIGIN_WORKSPACE_CREATE_FAILED`, unless it was a handover), `Open` (spawn on mount
-semantics), `Close` (requires quiet: no turn, no live work, no held prompts,
-no queued merge; refusal manifests in the footer), `Kill`, `Nuke`, `Forget`
+semantics), `Close` (requires quiet: no turn, no live work,
+no queued merge; an undelivered held prompt never blocks it; refusal manifests in the footer), `Kill`, `Nuke`, `Forget`
 (registration's undo: the record goes, and its repository's record with it when
 nothing else references that repository; NO files are touched. Refuses an open
 workspace, a workspace that is not quiet, and one others were spawned from.

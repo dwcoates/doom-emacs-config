@@ -26,8 +26,8 @@
 // repository's main worktree.
 //
 // A DELIVERED OR ABANDONED FINISH REQUIRES QUIET: no turn in flight, no live
-// detached work, NO HELD PROMPTS (undelivered user intent is never silently
-// discarded), and no queued merge. A busy workspace refuses (`blocked`), and the
+// detached work, and no queued merge. An undelivered held prompt does NOT
+// block it: it stays held on the finished workspace. A busy workspace refuses (`blocked`), and the
 // refusal MANIFESTS IN THE FOOTER as well, so the user sees why where they look.
 // A finish whose arm asks to STAND is never refused for a blocker that clears on
 // its own (a blocker above, or open children): it is recorded as the

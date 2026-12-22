@@ -1777,9 +1777,9 @@ asks to stand, so either answering the editor is a breach."
 
 (defun agent-repl-wire-decode-workspace-finish-blocked (json)
   "Decode WorkspaceFinishBlocked from JSON into a plist.
-The plist is (`:turn-in-flight' `:live-work' `:held-prompts'
+The plist is (`:turn-in-flight' `:live-work'
 `:merge-queued' `:summary') -- the daemon's own finish-blocked evidence,
-with `summary' its composed sentence over the other four.  A caller with
+with `summary' its composed sentence over the other three.  A caller with
 no footer in front of it can say WHY the finish was refused; the footer
 itself stays the place the reasons are read."
   (let ((message "WorkspaceFinishBlocked"))
@@ -1787,7 +1787,6 @@ itself stays the place the reasons are read."
      message json '(turnInFlight liveWork heldPrompts mergeQueued summary))
     (list :turn-in-flight (agent-repl-wire--decode-bool message 'turnInFlight json)
           :live-work (agent-repl-wire--decode-uint32 message 'liveWork json)
-          :held-prompts (agent-repl-wire--decode-uint32 message 'heldPrompts json)
           :merge-queued (agent-repl-wire--decode-bool message 'mergeQueued json)
           :summary (agent-repl-wire-verbs--decode-string message 'summary json))))
 

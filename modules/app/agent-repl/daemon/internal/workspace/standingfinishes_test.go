@@ -35,7 +35,6 @@ func TestStandingFinishesJudgeOnEveryEdgeThatCanClearABlocker(t *testing.T) {
 		{name: "a turn ending", edge: func(s *StandingFinishes) { s.TurnEnded("w1") }, want: []string{"w1"}},
 		{name: "a turn ending unobserved", edge: func(s *StandingFinishes) { s.TurnEndedUnobserved("w1") }, want: []string{"w1"}},
 		{name: "the workspace falling free", edge: func(s *StandingFinishes) { s.FellFree("w1") }, want: []string{"w1"}},
-		{name: "its held prompts changing", edge: func(s *StandingFinishes) { s.HoldsChanged("w1") }, want: []string{"w1"}},
 		{name: "its occupancy lease changing", edge: func(s *StandingFinishes) { s.LeaseChanged("w1") }, want: []string{"w1"}},
 		{name: "its merge landing", edge: func(s *StandingFinishes) { s.Landed("w1") }, want: []string{"w1"}},
 		{name: "its merge leaving the queue unlanded", edge: func(s *StandingFinishes) { s.Evicted("w1", "dequeued") }, want: []string{"w1"}},
