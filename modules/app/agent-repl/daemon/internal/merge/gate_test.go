@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"google.golang.org/protobuf/proto"
 
@@ -42,9 +43,8 @@ func TestTheTestsTabFollowsEachSuiteFromWaitingThroughRunningToPassed(t *testing
 
 	// Assert.
 	var states []string
-	h.feed.mu.Lock()
-	for _, row := range h.feed.rows {
-		for _, suite := range row.Row.GetMergeTab().GetTestsRun().GetOutput().GetSuites() {
+	for _, run := range runPushes(h) {
+		for _, suite := range run.GetOutput().GetSuites() {
 			if suite.GetName() != "daemon" {
 				continue
 			}
@@ -54,7 +54,6 @@ func TestTheTestsTabFollowsEachSuiteFromWaitingThroughRunningToPassed(t *testing
 			}
 		}
 	}
-	h.feed.mu.Unlock()
 	if want := []string{"daemon=waiting", "daemon=running", "daemon=passed"}; !equal(states, want) {
 		t.Fatalf("tab suite states = %v, want %v", states, want)
 	}
@@ -99,15 +98,13 @@ func TestAReusedSuiteSettlesItsRowAndDrawsNoFooterEdge(t *testing.T) {
 
 	// Assert.
 	var reused bool
-	h.feed.mu.Lock()
-	for _, row := range h.feed.rows {
-		for _, suite := range row.Row.GetMergeTab().GetTestsRun().GetOutput().GetSuites() {
+	for _, run := range runPushes(h) {
+		for _, suite := range run.GetOutput().GetSuites() {
 			if suite.GetName() == "daemon" && suite.GetReused() != nil {
 				reused = true
 			}
 		}
 	}
-	h.feed.mu.Unlock()
 	if !reused {
 		t.Fatal("the daemon suite's row never read reused")
 	}
@@ -622,10 +619,8 @@ func TestTheTestsTabDrawsTheRunnersSeatWaitUntilItTakesASeat(t *testing.T) {
 	}
 	var waits []drawn
 	clearedAfterWait := false
-	h.feed.mu.Lock()
-	for _, row := range h.feed.rows {
-		run := row.Row.GetMergeTab().GetTestsRun()
-		if run == nil || run.GetLive() == nil {
+	for _, run := range runPushes(h) {
+		if run.GetLive() == nil {
 			continue
 		}
 		w := run.GetOutput().GetSeatWait()
@@ -642,7 +637,6 @@ func TestTheTestsTabDrawsTheRunnersSeatWaitUntilItTakesASeat(t *testing.T) {
 			waits = append(waits, d)
 		}
 	}
-	h.feed.mu.Unlock()
 	if len(waits) != 2 || waits[0].reason != "ceiling" || waits[0].holders != 1 || waits[1].reason != "memory" || waits[1].holders != 2 {
 		t.Fatalf("drawn waits = %+v, want the ceiling wait behind one holder, then the memory wait behind two", waits)
 	}
@@ -1095,13 +1089,58 @@ func TestRulesFirstNamesTheSuitesOfAFullSelectionInEachPhase(t *testing.T) {
 	}
 }
 
-func TestAGateRunsItsRuleSuitesFirstThenTheRestInANewRound(t *testing.T) {
+// runPushes answers every push of a run's subtab, in order.
+func runPushes(h *harness) []*frontendv1.FeedMergeTabTestsRun {
+	h.feed.mu.Lock()
+	defer h.feed.mu.Unlock()
+	var out []*frontendv1.FeedMergeTabTestsRun
+	for _, row := range h.feed.rows {
+		if run := row.Row.GetMergeTab().GetTestsRun(); run != nil {
+			out = append(out, run)
+		}
+	}
+	return out
+}
+
+// standings answers RUN's suites as "name=standing", by name.
+func standings(run *frontendv1.FeedMergeTabTestsRun) map[string]string {
+	out := map[string]string{}
+	for _, suite := range run.GetOutput().GetSuites() {
+		out[suite.GetName()] = strings.TrimPrefix(suiteStanding(suite), suite.GetName()+"=")
+		if suite.GetNotRun() != nil {
+			out[suite.GetName()] = "not_run"
+		}
+	}
+	return out
+}
+
+// gatedOnce runs one gate of shimChange in a new tests round, scripted by
+// SCRIPT, and answers the run and its verdict.
+func gatedOnce(t *testing.T, h *harness, script func()) (*run, tabRound, gateVerdict) {
+	t.Helper()
+	r := phasedGateRun(t, h, shimChange)
+	script()
+	round := r.openTestsRound(context.Background())
+	verdict, err := r.gatePhases(context.Background(), round, "tip", "head", noCheckpoint)
+	if err != nil {
+		t.Fatalf("gate: %v", err)
+	}
+	return r, round, verdict
+}
+
+func passingPhases(h *harness) func() {
+	return func() {
+		h.gatePasses("repo-scans", "shellcheck")
+		h.gatePasses("shim")
+	}
+}
+
+func TestAGateRunsItsRuleSuitesFirstThenTheRestInTheSameRound(t *testing.T) {
 	// Arrange
 	h := newHarness(t)
 	r := phasedGateRun(t, h, shimChange)
-	h.gatePasses("repo-scans", "shellcheck")
-	h.gatePasses("shim")
-	first := r.openTab(context.Background(), TabTests)
+	passingPhases(h)()
+	first := r.openTestsRound(context.Background())
 	var checkpoints []int
 
 	// Act
@@ -1111,37 +1150,321 @@ func TestAGateRunsItsRuleSuitesFirstThenTheRestInANewRound(t *testing.T) {
 	if err != nil || !verdict.result.Passed {
 		t.Fatalf("gate = %+v, %v; want a pass", verdict, err)
 	}
-	if got := h.suitesOf(); len(got) != 2 || got[0] != "repo-scans,shellcheck" || strings.Contains(got[1], "repo-scans") || strings.Contains(got[1], "shellcheck") || !strings.Contains(got[1], "shim") {
+	if got := h.suitesOf(); len(got) != 2 || got[0] != "repo-scans,shellcheck" || strings.Contains(got[1], "repo-scans") || !strings.Contains(got[1], "shim") {
 		t.Fatalf("runs = %v, want the rule suites alone, then the rest", got)
 	}
-	if !slices.Equal(checkpoints, []int{1}) || verdict.round == first.n {
-		t.Fatalf("checkpoints = %v, verdict round = %d (first %d); want the rest, phase 1, recorded in a round of its own", checkpoints, verdict.round, first.n)
+	if !slices.Equal(checkpoints, []int{1}) || verdict.round != first.n || r.testsRound() != 1 {
+		t.Fatalf("checkpoints = %v, verdict round = %d, rounds = %d; want phase 1 recorded in the one round", checkpoints, verdict.round, r.testsRound())
 	}
 }
 
-func TestAGateResumedInItsSecondPhaseRunsOnlyTheRestInTheLiveRound(t *testing.T) {
-	// Arrange: the restart left the rest's round live, its record naming phase 1.
+func TestAGatesOneRunListsEverySuiteOfBothPhasesFromItsStart(t *testing.T) {
+	// Arrange
 	h := newHarness(t)
+
+	// Act
+	gatedOnce(t, h, passingPhases(h))
+
+	// Assert
+	first := standings(runPushes(h)[0])
+	if first["repo-scans"] != "waiting" || first["shellcheck"] != "waiting" || first["shim"] != "waiting" {
+		t.Fatalf("first push = %v, want both phases' suites waiting", first)
+	}
+}
+
+func TestAGatesOneRunSettlesOnceWithBothPhasesSuites(t *testing.T) {
+	// Arrange
+	h := newHarness(t)
+
+	// Act
+	gatedOnce(t, h, passingPhases(h))
+
+	// Assert: one settled push, the last, holding every phase's verdict.
+	var settled []*frontendv1.FeedMergeTabTestsRun
+	for _, run := range runPushes(h) {
+		if run.GetSettled() != nil {
+			settled = append(settled, run)
+		}
+	}
+	if len(settled) != 1 || settled[0].GetSettled().GetSucceeded() == nil {
+		t.Fatalf("settled pushes = %v, want one pass, never one between the phases", settled)
+	}
+	got := standings(settled[0])
+	if got["repo-scans"] != "passed" || got["shellcheck"] != "passed" || got["shim"] != "passed" {
+		t.Fatalf("suites = %v, want both phases' suites passed", got)
+	}
+}
+
+func TestAGatesOneLogHoldsBothPhases(t *testing.T) {
+	// Arrange
+	h := newHarness(t)
+
+	// Act
+	_, _, verdict := gatedOnce(t, h, passingPhases(h))
+
+	// Assert
+	body, err := os.ReadFile(verdict.result.ArchivePath)
+	if err != nil || !strings.Contains(string(body), "repo-scans: passed") || !strings.Contains(string(body), "shim: passed") {
+		t.Fatalf("log = %q, %v; want both phases' output", body, err)
+	}
+}
+
+func TestAGateWhoseRuleSuitesFailDrawsTheRestAsNotRun(t *testing.T) {
+	// Arrange
+	h := newHarness(t)
+
+	// Act
+	gatedOnce(t, h, func() { h.gateFails("repo-scans") })
+
+	// Assert
+	runs := runPushes(h)
+	last := runs[len(runs)-1]
+	if got := standings(last); last.GetSettled().GetFailed() == nil || got["repo-scans"] != "failed" || got["shim"] != "not_run" {
+		t.Fatalf("run = %v %v, want it failed with the rest not run", last.GetSettled(), got)
+	}
+}
+
+func TestAGateWhoseSecondPhaseFailsFailsTheOneRun(t *testing.T) {
+	// Arrange
+	h := newHarness(t)
+
+	// Act
+	r, round, verdict := gatedOnce(t, h, func() {
+		h.gatePasses("repo-scans", "shellcheck")
+		h.gateFails("shim")
+	})
+
+	// Assert
+	runs := runPushes(h)
+	got := standings(runs[len(runs)-1])
+	if verdict.result.Passed || verdict.round != round.n || !r.testsFailed || got["repo-scans"] != "passed" || got["shim"] != "failed" {
+		t.Fatalf("verdict = %+v, failed = %v, suites = %v; want the one run failed on shim", verdict, r.testsFailed, got)
+	}
+	if failed := failedSuites(verdict.result.Suites); !slices.Equal(failed, []string{"shim"}) {
+		t.Fatalf("failed suites = %v, want shim alone", failed)
+	}
+}
+
+func TestARerunAfterAFailedGateOpensTheNextRun(t *testing.T) {
+	// Arrange
+	h := newHarness(t)
+	r, _, _ := gatedOnce(t, h, func() { h.gateFails("repo-scans") })
+
+	// Act
+	next := r.openTestsRound(context.Background())
+
+	// Assert
+	if next.n != 2 || r.testsFailed || !next.since.IsZero() {
+		t.Fatalf("round = %+v, failed = %v; want a new second run", next, r.testsFailed)
+	}
+}
+
+func TestAGateThatStartsOverWithoutAFailureKeepsItsRun(t *testing.T) {
+	// Arrange
+	h := newHarness(t)
+	r, first, _ := gatedOnce(t, h, passingPhases(h))
+
+	// Act
+	again := r.openTestsRound(context.Background())
+
+	// Assert: the same round, its start kept, live again in the ledger.
+	if again.n != first.n || !again.started.Equal(first.started) || again.since.IsZero() {
+		t.Fatalf("round = %+v, want %+v reopened", again, first)
+	}
+	intervals := ledgerIntervals(h)
+	if len(intervals) != 1 || intervals[0].EndedAt != nil {
+		t.Fatalf("intervals = %+v, want the one tests interval live", intervals)
+	}
+}
+
+func TestAGateThatStartsOverAddsToItsRunsLog(t *testing.T) {
+	// Arrange
+	h := newHarness(t)
+	r, _, _ := gatedOnce(t, h, passingPhases(h))
+	h.gatePasses("repo-scans", "shellcheck")
+	h.gatePasses("shim")
+	round := r.openTestsRound(context.Background())
+	if err := r.beginGateLog(round); err != nil {
+		t.Fatalf("begin log: %v", err)
+	}
+	r.prog.GatePhase = 0
+
+	// Act
+	verdict, err := r.gatePhases(context.Background(), round, "tip", "head", noCheckpoint)
+
+	// Assert
+	body, readErr := os.ReadFile(verdict.result.ArchivePath)
+	if err != nil || readErr != nil || strings.Count(string(body), "shim: passed") != 2 {
+		t.Fatalf("log = %q, %v, %v; want both gates' output", body, err, readErr)
+	}
+}
+
+// resumedAtPhaseOne answers a run resumed in its gate's second phase, whose
+// log holds BEFORE as the first phase's output.
+func resumedAtPhaseOne(t *testing.T, h *harness, before string) (*run, tabRound) {
+	t.Helper()
 	r := phasedGateRun(t, h, shimChange)
 	h.gatePasses("shim")
-	round := r.openTab(context.Background(), TabTests)
+	round := r.openTestsRound(context.Background())
+	if err := writeLog(h.o.testLog(r.lease.ID, round.n).path, before); err != nil {
+		t.Fatalf("seed log: %v", err)
+	}
 	r.mu.Lock()
 	r.prog.GatePhase = 1
+	r.prog.GateLog = &gateLogDoc{Phase: int64(len(before))}
 	r.mu.Unlock()
+	return r, round
+}
+
+func TestAGateResumedInItsSecondPhaseRunsOnlyTheRestInTheLiveRound(t *testing.T) {
+	// Arrange
+	h := newHarness(t)
+	r, round := resumedAtPhaseOne(t, h, "[agent-repl-tests] repo-scans: passed in 3s\n[agent-repl-tests] shellcheck: passed in 3s\n")
 	checkpoints := 0
 
 	// Act
 	verdict, err := r.gatePhases(context.Background(), round, "tip", "head", func(int) error { checkpoints++; return nil })
 
+	// Assert: the earlier phase's suites are read back from the log.
+	if err != nil || !verdict.result.Passed || verdict.round != round.n || checkpoints != 0 {
+		t.Fatalf("gate = %+v, %v, checkpoints %d; want a pass in the live round", verdict, err, checkpoints)
+	}
+	if got := h.suitesOf(); len(got) != 1 || strings.Contains(got[0], "repo-scans") {
+		t.Fatalf("runs = %v, want one run of the rest", got)
+	}
+	runs := runPushes(h)
+	if first, last := standings(runs[0]), standings(runs[len(runs)-1]); first["repo-scans"] != "passed" || last["shellcheck"] != "passed" || last["shim"] != "passed" {
+		t.Fatalf("suites = %v then %v, want the rule suites passed throughout", first, last)
+	}
+}
+
+func TestAGateResumedInItsFirstPhaseRunsBothInTheLiveRound(t *testing.T) {
+	// Arrange
+	h := newHarness(t)
+	r := phasedGateRun(t, h, shimChange)
+	passingPhases(h)()
+	round := r.openTestsRound(context.Background())
+	r.prog.GateLog = &gateLogDoc{}
+	if err := writeLog(h.o.testLog(r.lease.ID, round.n).path, "cut output\n"); err != nil {
+		t.Fatalf("seed log: %v", err)
+	}
+
+	// Act
+	verdict, err := r.gatePhases(context.Background(), round, "tip", "head", noCheckpoint)
+
+	// Assert: the cut attempt's output is replaced.
+	body, readErr := os.ReadFile(verdict.result.ArchivePath)
+	if err != nil || readErr != nil || verdict.round != round.n || len(h.suitesOf()) != 2 || strings.Contains(string(body), "cut output") {
+		t.Fatalf("gate = %+v, %v, log = %q; want both phases run afresh", verdict, err, body)
+	}
+}
+
+func TestAGateResumedWithoutItsEarlierPhasesLogRunsFromItsStart(t *testing.T) {
+	// Arrange: the record names phase 1, and the log is gone.
+	h := newHarness(t)
+	r := phasedGateRun(t, h, shimChange)
+	passingPhases(h)()
+	round := r.openTestsRound(context.Background())
+	r.prog.GatePhase = 1
+	r.prog.GateLog = &gateLogDoc{Phase: 40}
+	var checkpoints []int
+
+	// Act
+	verdict, err := r.gatePhases(context.Background(), round, "tip", "head", func(phase int) error { checkpoints = append(checkpoints, phase); return nil })
+
 	// Assert
-	if err != nil || !verdict.result.Passed || verdict.round != round.n {
-		t.Fatalf("gate = %+v, %v; want a pass in the live round", verdict, err)
+	if err != nil || !verdict.result.Passed || verdict.round != round.n || !slices.Equal(checkpoints, []int{0, 1}) {
+		t.Fatalf("gate = %+v, %v, checkpoints %v; want both phases in the live round", verdict, err, checkpoints)
 	}
-	if got := h.suitesOf(); len(got) != 1 || strings.Contains(got[0], "repo-scans") || !strings.Contains(got[0], "shim") {
-		t.Fatalf("runs = %v, want one run of the rest, the rule suites not run again", got)
+	gateRecord(t, h, "no longer holds the gate's earlier phase")
+}
+
+func TestAnEmptySelectionInAContinuedRunAddsToItsLog(t *testing.T) {
+	// Arrange
+	h := newHarness(t)
+	r, _, _ := gatedOnce(t, h, passingPhases(h))
+	h.git.changed = nil
+	round := r.openTestsRound(context.Background())
+	if err := r.beginGateLog(round); err != nil {
+		t.Fatalf("begin log: %v", err)
 	}
-	if checkpoints != 0 {
-		t.Fatalf("checkpoints = %d, want none: the live round is already recorded", checkpoints)
+
+	// Act
+	verdict, err := r.gatePhases(context.Background(), round, "tip", "head", noCheckpoint)
+
+	// Assert
+	body, readErr := os.ReadFile(verdict.result.ArchivePath)
+	if err != nil || readErr != nil || !strings.Contains(string(body), "shim: passed") || !strings.Contains(string(body), "no suite selected") {
+		t.Fatalf("log = %q, %v, %v; want the earlier gate and this one", body, err, readErr)
+	}
+}
+
+func TestAReopenedRunIsTimedForItsOwnStretch(t *testing.T) {
+	// Arrange: the run's first stretch closed an hour ago.
+	h := newHarness(t)
+	meter := &fakeMeter{}
+	h.o.deps.Meter = meter
+	r := phasedGateRun(t, h, shimChange)
+	r.closeTab(context.Background(), r.openTestsRound(context.Background()), "succeeded")
+	h.mu.Lock()
+	h.now = h.now.Add(time.Hour)
+	h.mu.Unlock()
+
+	// Act
+	r.closeTab(context.Background(), r.openTestsRound(context.Background()), "succeeded")
+
+	// Assert
+	if got := meter.roundTook; len(got) != 2 || got[1] >= time.Hour {
+		t.Fatalf("round times = %v, want the second stretch alone", got)
+	}
+}
+
+func TestACutGateListsItsUnstartedSuitesAsNotRun(t *testing.T) {
+	// Arrange
+	h := newHarness(t)
+	r := phasedGateRun(t, h, shimChange)
+	g := r.newGateRun(r.openTestsRound(context.Background()), h.clock(), []string{"shim"})
+
+	// Act
+	err := g.unrun(context.Background(), errors.New("boom"))
+
+	// Assert
+	runs := runPushes(h)
+	if got := standings(runs[len(runs)-1]); err == nil || got["shim"] != "not_run" {
+		t.Fatalf("suites = %v, %v; want shim not run", got, err)
+	}
+}
+
+func TestTheRecordKeepsTheRunAGateGoesOnIn(t *testing.T) {
+	tests := []struct {
+		name   string
+		failed bool
+		want   int
+	}{
+		{name: "after a pass the run goes on", want: 1},
+		{name: "after a failure a new run opens", failed: true, want: 2},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			h := newHarness(t)
+			r := phasedGateRun(t, h, shimChange)
+			r.openTestsRound(context.Background())
+			r.testsFailed = tt.failed
+			if err := r.checkpoint(context.Background(), TabTests, nil); err != nil {
+				t.Fatalf("checkpoint: %v", err)
+			}
+			resumed := ledgeredRun(t, h)
+			resumed.restoreFrom(r.prog)
+
+			// Act
+			next := resumed.openTestsRound(context.Background())
+
+			// Assert
+			if next.n != tt.want {
+				t.Fatalf("round = %+v, want run %d", next, tt.want)
+			}
+		})
 	}
 }
 

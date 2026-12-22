@@ -41,7 +41,7 @@ const REUSED_SOURCE = "passed 2026-10-14 23:37 on master 0123456789";
  */
 function suite(
   name: string,
-  state: "running" | "waiting" | "passed" | "failed" | "reused",
+  state: "running" | "waiting" | "notRun" | "passed" | "failed" | "reused",
   output: readonly { text: string; paintClass: string }[] = [],
 ): FeedMergeTestSuite {
   return create(FeedMergeTestSuiteSchema, {
@@ -116,6 +116,28 @@ describe("drawFeedMergeTestSuite: a waiting suite is grey and still", () => {
   });
 });
 
+describe("drawFeedMergeTestSuite: a suite an ended run never started", () => {
+  it("says it was not run", () => {
+    expect(drawFeedMergeTestSuite(suite("unit", "notRun")).querySelector(".merge-suite-not-run")?.textContent).toBe("not run");
+  });
+
+  it("draws its dot grey and still", () => {
+    const glyph = drawFeedMergeTestSuite(suite("unit", "notRun")).querySelector(".merge-suite-glyph");
+    expect(glyph?.classList.contains("is-waiting")).toBe(true);
+    expect(glyph?.classList.contains("is-live")).toBe(false);
+  });
+
+  it("drops the note once a later push starts the suite", () => {
+    const el = drawTestSuites([suite("unit", "notRun")]);
+    updateTestSuites(el, [suite("unit", "running")]);
+    expect(el.querySelector(".merge-suite-not-run")).toBeNull();
+  });
+
+  it("is listed before the passed", () => {
+    expect(namesOf(suitesInListOrder([suite("p", "passed"), suite("n", "notRun")]))).toEqual(["n", "p"]);
+  });
+});
+
 describe("drawFeedMergeTestSuite: the counts column", () => {
   /** A passed suite carrying COUNTS. */
   function counted(counts?: { passed: number; failed: number; total: number }): HTMLElement {
@@ -179,6 +201,7 @@ describe("drawFeedMergeTestSuite: every state arm", () => {
     ["passed", "✓"],
     ["failed", "✗"],
     ["reused", "✓"],
+    ["notRun", "–"],
   ] as const)("draws %s with its own glyph", (state, glyph) => {
     const el = drawFeedMergeTestSuite(suite("unit", state));
     expect(el.getAttribute("data-suite-state")).toBe(state);
@@ -188,6 +211,7 @@ describe("drawFeedMergeTestSuite: every state arm", () => {
   it("holds to the schema: every state arm of FeedMergeTestSuite is drawn", () => {
     expect([...oneofArms(FeedMergeTestSuiteSchema, "state")].sort()).toEqual([
       "failed",
+      "notRun",
       "passed",
       "reused",
       "running",

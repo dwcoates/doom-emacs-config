@@ -473,6 +473,23 @@ func failingTestsRun(t *testing.T, h *harness) *run {
 	return r
 }
 
+func TestWriteFailingTestsReadsOnlyTheFailingGatesOutput(t *testing.T) {
+	// Arrange: the run's log holds a cut gate's failure before this gate's.
+	h := newHarness(t)
+	r := failingTestsRun(t, h)
+	earlier := failedUnit("daemon:internal/merge#00", "daemon", "--- FAIL: TestStale (0.01s)")
+	archive := writeArchive(t, earlier+failedUnit("daemon:internal/merge#00", "daemon", "--- FAIL: TestA (0.01s)"))
+	r.setGateLog(int64(len(earlier)), int64(len(earlier)))
+
+	// Act.
+	body, err := r.writeFailingTests(context.Background(), archive)
+
+	// Assert.
+	if err != nil || !strings.Contains(body, "- TestA") || strings.Contains(body, "TestStale") {
+		t.Fatalf("err %v, body %q: want this gate's failure alone", err, body)
+	}
+}
+
 // writeArchive writes a failing run's archive and answers its path.
 func writeArchive(t *testing.T, body string) string {
 	t.Helper()

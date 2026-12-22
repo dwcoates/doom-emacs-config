@@ -1005,20 +1005,32 @@ func TestTheRosterIsRepublishedOnlyThroughRepublishRoster(t *testing.T) {
 	}
 }
 
+// EVERY LOG IS OPENED THROUGH ONE OF TWO HELPERS, both under the shared lock
+// the log retention pass honors: createLog, which starts a log over, and
+// openLogAt, which adds to a run's one log. A log opened by hand could be
+// pruned mid-run.
 func TestEveryLogIsCreatedThroughCreateLog(t *testing.T) {
 	sourcescan.InPackage(t, internalMergeDir)
-	// Act: the production sites that open one of the queue's logs.
-	viaHelper := sourcescan.Count(t, internalMergeDir, "createLog(")
-	byHand := sourcescan.Count(t, internalMergeDir, "os.Create(")
-	written := sourcescan.Count(t, internalMergeDir, "os.WriteFile(")
+	tests := []struct {
+		needle string
+		want   int
+		sites  string
+	}{
+		{needle: "createLog(", want: 3, sites: "the script hook, the handover check's log and the helper's own definition"},
+		{needle: "openLogAt(", want: 3, sites: "the gate run, writeLogAt and the helper's own definition"},
+		{needle: "logging.CreateLocked(", want: 1, sites: "createLog"},
+		{needle: "logging.AppendLocked(", want: 1, sites: "openLogAt"},
+		{needle: "os.Create(", want: 0, sites: "none"},
+		{needle: "os.WriteFile(", want: 1, sites: "the failing tests file in the worktree (writeFailingTests), which is no log"},
+	}
+	for _, tt := range tests {
+		// Act
+		got := sourcescan.Count(t, internalMergeDir, tt.needle)
 
-	// Assert: the gate run, writeLog, the script hook, the handover check's
-	// log and the helper's own definition, and no hand-rolled create, which
-	// would write a log the retention pass could prune mid-run. The one
-	// os.WriteFile is the failing tests file in the worktree
-	// (writeFailingTests), which is no log.
-	if viaHelper != 5 || byHand != 0 || written != 1 {
-		t.Fatalf("createLog( appears %d times, os.Create( %d and os.WriteFile( %d; want 5, 0 and 1", viaHelper, byHand, written)
+		// Assert
+		if got != tt.want {
+			t.Errorf("%s appears %d times, want %d: %s", tt.needle, got, tt.want, tt.sites)
+		}
 	}
 }
 

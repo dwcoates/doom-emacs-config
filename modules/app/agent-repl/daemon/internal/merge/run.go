@@ -221,6 +221,10 @@ type run struct {
 	// active is the round opened last: the tab currently live, and when it
 	// began. Zero until the queue round opens at admission.
 	active tabRound
+	// testsRun is the latest tests round, and testsFailed says its gate
+	// failed (openTestsRound). Guarded by mu.
+	testsRun    tabRound
+	testsFailed bool
 	// openRounds are the tab rounds whose ledger interval is still open, keyed
 	// by roundKey, so an abandon closes exactly those and nothing twice.
 	openRounds map[string]tabRound
@@ -308,6 +312,9 @@ type tabRound struct {
 	kind    string
 	n       int
 	started time.Time
+	// since is when a reopened round went on (openTestsRound), zero for one
+	// never reopened.
+	since time.Time
 }
 
 // key is the round's roundKey.
@@ -348,23 +355,52 @@ func (r *run) openTab(ctx context.Context, kind string) tabRound {
 	round := tabRound{kind: kind, n: r.rounds[kind], started: started}
 	r.active = round
 	r.openRounds[round.key()] = round
+	if kind == TabTests {
+		r.testsRun, r.testsFailed = round, false
+	}
 	r.mu.Unlock()
+	r.recordOpened(ctx, round)
+	return round
+}
+
+// openTestsRound opens the tests round a gate runs in. ONE RUN IS ALL THE
+// TESTING OF ONE STAY IN THE TESTING STATE (owner ruling, 2026-12-22): a gate
+// that starts over without a failure -- the target moved, a restart, the
+// gate's admission taken back -- goes on in the latest tests round, reopened
+// with the start it had, and only the first gate and a rerun after a failed
+// one open a new round.
+func (r *run) openTestsRound(ctx context.Context) tabRound {
+	r.mu.Lock()
+	round, failed := r.testsRun, r.testsFailed
+	if round.n == 0 || failed {
+		r.mu.Unlock()
+		return r.openTab(ctx, TabTests)
+	}
+	round.since = r.o.deps.Now()
+	r.testsRun, r.active = round, round
+	r.openRounds[round.key()] = round
+	r.mu.Unlock()
+	r.recordOpened(ctx, round)
+	return round
+}
+
+// recordOpened records a round just opened, or reopened, in the ledger.
+func (r *run) recordOpened(ctx context.Context, round tabRound) {
 	if r.exiting() {
-		return round
+		return
 	}
 	// THE WRITE RECORDS WHAT THE CHECK ABOVE DECIDED, so the run's own
 	// cancellation cannot cut it: a cancel arriving between the check and the
 	// write (the daemon's drain, an abandon) stops the run's work, and an
 	// interval already begun is no work left to stop.
 	if err := r.recordInterval(context.WithoutCancel(ctx), wsm.TabInterval{
-		Round: round.n, Kind: kind, StartedAt: started,
+		Round: round.n, Kind: round.kind, StartedAt: round.started,
 	}); err != nil {
 		r.tabRecordFailed(ctx, "daemon.merge.tab_open", logsite.Msg("could not record a tab interval"),
 			logsite.Msg("could not record a tab interval: the run's context ended under the write"), round, err)
 	}
 	r.o.log(ctx, r.ws).Debug("daemon.merge.tab_open", "opened a merge tab",
-		dlog.Context{"workspace": string(r.ws), "tab": kind, "round": round.n})
-	return round
+		dlog.Context{"workspace": string(r.ws), "tab": round.kind, "round": round.n, "reopened": !round.since.IsZero()})
 }
 
 // openMergeLedger opens LEDGER, WS's merge ledger: the ONE door to
@@ -432,7 +468,13 @@ func (r *run) closeTab(ctx context.Context, round tabRound, outcome string) {
 			logsite.Msg("could not record a tab interval's end; the round stays open: the run's context ended under the write"), round, err)
 		return
 	}
-	r.o.deps.Meter.ObserveMergeRound(r.repoName, round.kind, outcome, ended.Sub(round.started))
+	// A REOPENED ROUND IS TIMED FOR THIS STRETCH ALONE: its earlier one was
+	// observed when it closed.
+	from := round.started
+	if !round.since.IsZero() {
+		from = round.since
+	}
+	r.o.deps.Meter.ObserveMergeRound(r.repoName, round.kind, outcome, ended.Sub(from))
 	// A ROUND LEAVES openRounds ONLY ONCE ITS END IS RECORDED. It used to
 	// leave before the write, so an abandon that cancelled the write left its
 	// interval open in the ledger for good, since the abandon's own close

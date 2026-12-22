@@ -476,14 +476,16 @@ func (f failingTests) render(intro, archive string) string {
 // through the turn.
 func (r *run) writeFailingTests(ctx context.Context, archive string) (string, error) {
 	const op = "daemon.merge.fixes"
-	output, err := os.ReadFile(archive)
+	// THE FAILING GATE'S OWN OUTPUT: the run's log may hold an earlier gate of
+	// the same run before it, one cut before its verdict.
+	output, err := readLogFrom(archive, r.gateLog().Start, -1)
 	if err != nil {
 		return "", fmt.Errorf("merge: reading the failing run's archive %s: %w", archive, err)
 	}
 	if err := r.excludeFromCommits(ctx, FailingTestsFile); err != nil {
 		return "", err
 	}
-	found := readFailingTests(string(output), r.subject.dir)
+	found := readFailingTests(output, r.subject.dir)
 	// THE CASES ARE RECORDED FIRST, so an attempt that cannot record them
 	// fails before it hands the agent anything.
 	if err := r.o.recordFailingCases(ctx, r.ws, found, dlog.Context{"archive": archive}); err != nil {

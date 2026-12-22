@@ -36,7 +36,7 @@ import (
 // resumes on the next daemon and watches it again.
 func (g *gateRun) runOnService(ctx context.Context, dir string, argv []string) (scriptrunner.Run, string, error) {
 	r := g.r
-	file, err := createLog(g.log.path)
+	file, err := openLogAt(g.log.path, r.gateLog().Phase)
 	if err != nil {
 		return scriptrunner.Run{}, "", err
 	}

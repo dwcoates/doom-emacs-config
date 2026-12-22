@@ -675,8 +675,8 @@ func TestAMergeThatStartsOverReplaysUnderTheSameRebasingTab(t *testing.T) {
 	if rounds := h.feed.roundsOfKind(TabTests); !slices.Equal(rounds, []int{1}) {
 		t.Fatalf("tests rounds = %v, want the one tests tab", rounds)
 	}
-	if runs := h.feed.labelsOfKind(rowTestsRun); !slices.Equal(runs, []string{"run 1", "run 2"}) {
-		t.Fatalf("runs = %v, want both attempts' runs", runs)
+	if runs := h.feed.labelsOfKind(rowTestsRun); !slices.Equal(runs, []string{"run 1"}) {
+		t.Fatalf("runs = %v, want the one run both gates share, for neither failed", runs)
 	}
 }
 

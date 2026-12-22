@@ -286,3 +286,81 @@ func TestATestLogLabelIsTheOneHomeSpelling(t *testing.T) {
 		t.Fatalf("label = %q, want %q", got, want)
 	}
 }
+
+func TestOpenLogAtKeepsOnlyWhatComesBeforeTheOffset(t *testing.T) {
+	tests := []struct {
+		name string
+		at   int64
+		want string
+	}{
+		{name: "cuts what follows", at: 4, want: "one\nnew\n"},
+		{name: "keeps a whole shorter log", at: 100, want: "one\ntwo\nnew\n"},
+		{name: "starts afresh at zero", at: 0, want: "new\n"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			path := filepath.Join(t.TempDir(), "logs", "run.log")
+			if err := writeLog(path, "one\ntwo\n"); err != nil {
+				t.Fatalf("seed: %v", err)
+			}
+
+			// Act
+			file, err := openLogAt(path, tt.at)
+			if err != nil {
+				t.Fatalf("open: %v", err)
+			}
+			_, writeErr := file.WriteString("new\n")
+			closeErr := file.Close()
+
+			// Assert
+			body, err := os.ReadFile(path)
+			if err != nil || writeErr != nil || closeErr != nil || string(body) != tt.want {
+				t.Fatalf("log = %q (%v %v %v), want %q", body, err, writeErr, closeErr, tt.want)
+			}
+		})
+	}
+}
+
+func TestLogSizeOfAMissingLogIsZero(t *testing.T) {
+	// Act
+	size, err := logSize(filepath.Join(t.TempDir(), "gone.log"))
+
+	// Assert
+	if err != nil || size != 0 {
+		t.Fatalf("size = %d, %v; want 0", size, err)
+	}
+}
+
+func TestReadLogFromRefusesARangeTheLogDoesNotHold(t *testing.T) {
+	// Arrange
+	path := filepath.Join(t.TempDir(), "run.log")
+	if err := os.WriteFile(path, []byte("abc"), 0o644); err != nil {
+		t.Fatalf("seed: %v", err)
+	}
+
+	// Act
+	_, err := readLogFrom(path, 0, 9)
+
+	// Assert
+	if err == nil {
+		t.Fatal("read past the log's end, want an error")
+	}
+}
+
+func TestWriteLogAtReplacesWhatFollowsTheOffset(t *testing.T) {
+	// Arrange
+	path := filepath.Join(t.TempDir(), "run.log")
+	if err := writeLog(path, "one\ncut\n"); err != nil {
+		t.Fatalf("seed: %v", err)
+	}
+
+	// Act
+	err := writeLogAt(path, 4, "two\n")
+
+	// Assert
+	body, readErr := os.ReadFile(path)
+	if err != nil || readErr != nil || string(body) != "one\ntwo\n" {
+		t.Fatalf("log = %q, %v, %v", body, err, readErr)
+	}
+}

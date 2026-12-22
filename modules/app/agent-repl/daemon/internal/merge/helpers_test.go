@@ -5577,6 +5577,8 @@ type fakeMeter struct {
 	// byRepository is every entry of got that names a repository, as
 	// "<repository>/<entry>", in order.
 	byRepository []string
+	// roundTook is each recorded round's duration, in order.
+	roundTook []time.Duration
 	// chainTook is each recorded deploy check chain's duration, in order.
 	chainTook []time.Duration
 	// heads is each recorded stay at a queue's head, "<exit>", in order;
@@ -5713,6 +5715,7 @@ func (f *fakeMeter) ObserveMergeRound(repository, kind, outcome string, took tim
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.note(repository, "round:"+kind+":"+outcome)
+	f.roundTook = append(f.roundTook, took)
 }
 
 func (f *fakeMeter) ObserveMergeRounds(repository, kind, outcome string, n int) {

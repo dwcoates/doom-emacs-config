@@ -134,6 +134,20 @@ func (t *suiteTracker) take(line string) (trackedLine, error) {
 	return trackedLine{moved: true, suite: name, state: state}, countErr
 }
 
+// endedSuites answers SUITES as an ended run lists them: one still waiting
+// never started and never will, so it stands as not run.
+func endedSuites(suites []*frontendv1.FeedMergeTestSuite) []*frontendv1.FeedMergeTestSuite {
+	out := make([]*frontendv1.FeedMergeTestSuite, len(suites))
+	for i, suite := range suites {
+		if suite.GetWaiting() != nil {
+			suite = &frontendv1.FeedMergeTestSuite{Name: suite.GetName(),
+				State: &frontendv1.FeedMergeTestSuite_NotRun{NotRun: &frontendv1.FeedMergeTestSuiteNotRun{}}}
+		}
+		out[i] = suite
+	}
+	return out
+}
+
 // seatLine follows the runner's RAM disk seat lines (seatwait), answering
 // whether LINE was one and whether the view moved: a wait stands the seat
 // wait, keeping the start of a wait already drawn, and the seat taken (or

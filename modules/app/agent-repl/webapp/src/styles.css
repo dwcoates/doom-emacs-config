@@ -9660,7 +9660,8 @@ bubble-body.bubble-body { display: block; }
 .merge-suite-glyph.is-failed { color: var(--err); }
 /* A REUSED SUITE names the earlier run that passed its exact inputs, after
    its name, quieter than the name: it did not run in this gate. */
-.merge-suite-reused { color: var(--muted); font-size: 0.85em; }
+.merge-suite-reused,
+.merge-suite-not-run { color: var(--muted); font-size: 0.85em; }
 /* The suite's counts, passed/failed/total, on the right of its head line. */
 .merge-suite-counts {
   margin-left: auto;

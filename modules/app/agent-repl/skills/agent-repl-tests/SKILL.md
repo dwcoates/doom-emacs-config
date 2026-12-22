@@ -43,8 +43,8 @@ language's rule suite (roster `Rules: true`): the daemon's in
 `reposcans/internal/sourcescan`), the elisp's in `lisp/test-rules-*.el`
 (`ert-rules`), the webapp's in `webapp/rules/` (`webapp-rules`); a scan in
 each fails a source-reading test anywhere else. The merge queue's gate runs
-every rule suite it selects in a tests round of its own, before the rest of
-its suites (AGENTS.md, "The merge queue's test gate and remediation
+every rule suite it selects before the rest of its suites, in the same tests
+run (AGENTS.md, "The merge queue's test gate and remediation
 contract"). Measured 2026-11-25 with nothing reused: 86 CPU-seconds of units,
 6m48s of wall under a loaded host; keep the rule suites that cheap.
 

@@ -93,9 +93,63 @@ func createLog(path string) (*os.File, error) {
 	return file, nil
 }
 
+// openLogAt opens the log at PATH to write from offset AT: what it holds past
+// AT is dropped and what comes before is kept, so a gate's later phase, or a
+// later gate of the same run, adds to the run's one log, and a run of a phase
+// that starts again replaces only that phase's own output.
+func openLogAt(path string, at int64) (*os.File, error) {
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return nil, fmt.Errorf("merge: creating the log directory %s: %w", filepath.Dir(path), err)
+	}
+	file, err := logging.AppendLocked(path)
+	if err != nil {
+		return nil, fmt.Errorf("merge: opening the log %s: %w", path, err)
+	}
+	info, err := file.Stat()
+	if err == nil && info.Size() > at {
+		err = file.Truncate(at)
+	}
+	if err != nil {
+		return nil, errors.Join(fmt.Errorf("merge: cutting the log %s back to %d bytes: %w", path, at, err), file.Close())
+	}
+	return file, nil
+}
+
+// logSize is how many bytes the log at PATH holds, zero when there is none.
+func logSize(path string) (int64, error) {
+	info, err := os.Stat(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return 0, nil
+	}
+	if err != nil {
+		return 0, fmt.Errorf("merge: reading the size of the log %s: %w", path, err)
+	}
+	return info.Size(), nil
+}
+
+// readLogFrom is what the log at PATH holds from offset FROM up to TO; a TO
+// below zero reads to its end.
+func readLogFrom(path string, from, to int64) (string, error) {
+	body, err := os.ReadFile(path)
+	if err != nil {
+		return "", fmt.Errorf("merge: reading the log %s: %w", path, err)
+	}
+	if to < 0 {
+		to = int64(len(body))
+	}
+	if from > to || to > int64(len(body)) {
+		return "", fmt.Errorf("merge: the log %s holds %d bytes, not the %d to %d asked for", path, len(body), from, to)
+	}
+	return string(body[from:to]), nil
+}
+
 // writeLog writes one of the queue's logs whole, at once.
-func writeLog(path, body string) error {
-	file, err := createLog(path)
+func writeLog(path, body string) error { return writeLogAt(path, 0, body) }
+
+// writeLogAt writes BODY as what one of the queue's logs holds from offset AT
+// on (openLogAt), at once.
+func writeLogAt(path string, at int64, body string) error {
+	file, err := openLogAt(path, at)
 	if err != nil {
 		return err
 	}
