@@ -959,8 +959,9 @@ changes it."
 Each is a plist `(:name NAME :ref REF :row ROW)'.  ROSTER defaults to
 `agent-repl-roster-view'.  WITH-FOLDED non-nil keeps the rows a collapsed
 space folds away: not drawn, but the places a walk standing on one steps
-from.  A space's lead that takes no tab is drawn, so it is a stop of the
-walk (M-{ and M-} select a repository's or section's header like any row).  THE ONE LIST the cycle chords walk
+from.  A space\='s lead that takes no tab is drawn, so it is a stop of the
+walk (M-{ and M-} select a repository\='s or section\='s header like any
+row).  THE ONE LIST the cycle chords walk
 \(`agent-repl--workspace-cycle'), derived from the roster the daemon pushes
 and never from the tabs this editor holds: a row the editor holds no tab for
 is drawn, and so is here.
