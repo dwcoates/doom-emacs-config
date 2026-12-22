@@ -1288,15 +1288,16 @@ func TestFinishThatCannotBeRecordedKeepsItsWorktree(t *testing.T) {
 // waits for the first's.
 func TestFinishRemovesOneWorktreeOfARepositoryAtATime(t *testing.T) {
 	// Arrange: two worktrees side by side, so they share a repository, with
-	// the test holding the repository's removals.
+	// the test holding the repository's removals. The turn is taken under the
+	// registered directory, whose symlinks are resolved, as production's is.
 	f := newFixture(t)
-	parent := t.TempDir()
+	parent, repo := t.TempDir(), ""
 	for _, id := range []ids.WorkspaceID{"w1", "w2"} {
 		dir := filepath.Join(parent, string(id))
 		if err := os.Mkdir(dir, 0o755); err != nil {
 			t.Fatal(err)
 		}
-		f.workspace(id, dir)
+		repo = filepath.Dir(f.workspace(id, dir).Dir)
 	}
 	var running atomic.Int32
 	var overlapped atomic.Bool
@@ -1306,7 +1307,7 @@ func TestFinishRemovesOneWorktreeOfARepositoryAtATime(t *testing.T) {
 		}
 	}
 	f.git.afterRemove = func() { running.Add(-1) }
-	release := f.verbs.(*verbs).repoTreeRemovals.Lock(parent)
+	release := f.verbs.(*verbs).repoTreeRemovals.Lock(repo)
 
 	// Act: both finishes are answered while no removal may run.
 	first := f.verbs.Finish(context.Background(), "w1", wsm.FinishByUser, wsm.OutcomeAbandoned, wsm.ChildrenHold)
