@@ -1,0 +1,275 @@
+#!/usr/bin/env bash
+# zettel-runtime — the ONE front door for building, bouncing, checking and
+# talking to the Zettel runtime.
+#
+# Usage:
+#   bin/zettel-runtime <verb> [args...]
+#
+# Verbs (each a thin layer over the implementation named beside it):
+#   build [--force] [component...]  build what is stale (bin/build-frontend.sh)
+#   byte-compile                    byte-compile the elisp as a warning gate
+#                                   (bin/byte-compile.sh)
+#   bounce                          rebuild everything and stand the daemon
+#                                   down, with every other daemon serving the
+#                                   state root and every shim; Emacs starts the fresh
+#                                   daemon on its next link, and its boot
+#                                   restarts the store and sidecar onto the
+#                                   fresh build before any shim starts
+#                                   (scripts/bounce-zettel-forcefully.sh)
+#   bounce --hard                   byte-compile gate, hot-load the fresh
+#                                   elisp into the running Emacs, then
+#                                   `bounce`, then restart Emacs.app itself,
+#                                   so the editor, the daemon and every shim
+#                                   run the fresh build ("hard bounce
+#                                   zettel")
+#   doctor [args...]                read-only runtime health sweep
+#                                   (scripts/agent-shim-doctor.sh)
+#   readiness [args...]             source vs deployed vs running report
+#                                   (bin/readiness-report.sh)
+#   logs [args...]                  the canonical log reader (bin/logs.sh)
+#   call [args...]                  one unary rpc to the serving daemon
+#                                   (daemon/bin/zettel call)
+#   deploy [-force]                 rolling deploy: the serving daemon rebuilds
+#                                   what is stale and moves every workspace
+#                                   onto it without killing turns (-force ends
+#                                   them) (daemon/bin/zettel deploy)
+#   hot-reload FILE.el...           load changed elisp into the running Emacs,
+#                                   applying every default it changed;
+#                                   refuses every test-*.el, which is a
+#                                   batch-only harness
+#   help                            this text
+#
+# The implementations stay where their other callers reach them (Emacs's cold
+# start and the daemon's deploy run build-frontend.sh directly); a person or an
+# agent reaches them through this door. The /zettel-runtime skill
+# documents every verb; a new verb, or a change to what one does, updates that
+# skill and Zettel AGENTS.md in the same commit.
+#
+# THE HARD BOUNCE REFUSES to quit an Emacs holding unsaved file buffers: it
+# lists them and stops before anything is built or stopped.
+#
+# Honored environment (the test harness's isolation; defaults are the host):
+#   ZETTEL_RUNTIME_BUILD, _BYTE_COMPILE, _BOUNCE, _DOCTOR, _READINESS,
+#   _LOGS, _ZETTELD   the implementation each verb runs
+#   ZETTEL_RUNTIME_CONTRACT_CHECK  answers whether the running daemon speaks
+#                                      the checkout's wire contract
+#   ZETTEL_RUNTIME_EMACSCLIENT  emacsclient reaching the running Emacs
+#   ZETTEL_RUNTIME_OPEN         the command that launches an app
+#   ZETTEL_RUNTIME_EMACS_APP    the Emacs.app bundle to launch
+#   ZETTEL_RUNTIME_QUIT_WAIT    seconds to wait for Emacs to exit (30)
+#   ZETTEL_RUNTIME_LAUNCH_ATTEMPTS  launches tried before giving up (3)
+#   ZETTEL_RUNTIME_PGREP        pgrep, to see whether Emacs's process is up
+
+set -euo pipefail
+
+MODULE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
+
+BUILD="${ZETTEL_RUNTIME_BUILD:-$MODULE_DIR/bin/build-frontend.sh}"
+BYTE_COMPILE="${ZETTEL_RUNTIME_BYTE_COMPILE:-$MODULE_DIR/bin/byte-compile.sh}"
+BOUNCE="${ZETTEL_RUNTIME_BOUNCE:-$MODULE_DIR/scripts/bounce-zettel-forcefully.sh}"
+DOCTOR="${ZETTEL_RUNTIME_DOCTOR:-$MODULE_DIR/scripts/agent-shim-doctor.sh}"
+READINESS="${ZETTEL_RUNTIME_READINESS:-$MODULE_DIR/bin/readiness-report.sh}"
+CONTRACT_CHECK="${ZETTEL_RUNTIME_CONTRACT_CHECK:-$MODULE_DIR/bin/daemon-contract-current.sh}"
+LOGS="${ZETTEL_RUNTIME_LOGS:-$MODULE_DIR/bin/logs.sh}"
+ZETTELD="${ZETTEL_RUNTIME_ZETTELD:-$MODULE_DIR/daemon/bin/zettel}"
+EMACSCLIENT="${ZETTEL_RUNTIME_EMACSCLIENT:-/Applications/Zettel Emacs.app/Contents/MacOS/bin/emacsclient}"
+OPEN="${ZETTEL_RUNTIME_OPEN:-open}"
+EMACS_APP="${ZETTEL_RUNTIME_EMACS_APP:-/Applications/Zettel Emacs.app}"
+QUIT_WAIT="${ZETTEL_RUNTIME_QUIT_WAIT:-30}"
+LAUNCH_ATTEMPTS="${ZETTEL_RUNTIME_LAUNCH_ATTEMPTS:-3}"
+PGREP="${ZETTEL_RUNTIME_PGREP:-pgrep}"
+
+say() { printf '[zettel-runtime] %s\n' "$*"; }
+die() { printf '[zettel-runtime] ERROR: %s\n' "$*" >&2; exit 1; }
+
+usage() { sed -n '2,/^$/p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
+
+# emacs_running answers whether the running Emacs answers its server.
+emacs_running() {
+    "$EMACSCLIENT" --eval 't' >/dev/null 2>&1
+}
+
+# unsaved_buffers prints the running Emacs's modified file buffers, one per
+# line; nothing when there are none.
+unsaved_buffers() {
+    "$EMACSCLIENT" --eval \
+        '(mapconcat (lambda (b) (buffer-name b)) (seq-filter (lambda (b) (and (buffer-file-name b) (buffer-modified-p b))) (buffer-list)) "\n")' \
+        | sed -e 's/^"//' -e 's/"$//' -e 's/\\n/\n/g' | sed '/^$/d'
+}
+
+# restart_emacs quits the running Emacs (when one answers) and launches the
+# app again.
+restart_emacs() {
+    if emacs_running; then
+        say "emacs: quitting"
+        "$EMACSCLIENT" --eval '(kill-emacs)' >/dev/null 2>&1 || true
+        local waited=0
+        while emacs_running; do
+            if [ "$waited" -ge "$QUIT_WAIT" ]; then
+                die "emacs did not exit within ${QUIT_WAIT}s; it was not relaunched"
+            fi
+            sleep 1
+            waited=$((waited + 1))
+        done
+        # THE SERVER GOES QUIET BEFORE THE PROCESS IS GONE. A launch in that
+        # gap reaches Launch Services while the old instance is still
+        # terminating, and it answers -600: the 2026-10-12 hard bounce's first
+        # `open` failed exactly so. The launch waits for the process itself,
+        # on the same budget.
+        while emacs_process_up; do
+            if [ "$waited" -ge "$QUIT_WAIT" ]; then
+                die "emacs's process did not leave within ${QUIT_WAIT}s of its server going quiet; it was not relaunched"
+            fi
+            sleep 1
+            waited=$((waited + 1))
+        done
+        say "emacs: exited"
+    else
+        say "emacs: not running"
+    fi
+    say "emacs: launching $EMACS_APP"
+    # LAUNCH SERVICES CAN ANSWER A LAUNCH WITH -600 just after the previous
+    # instance quit, while the launch itself goes through. A failed `open` is
+    # therefore judged by whether Emacs's process came up, and retried a
+    # bounded number of times when it did not.
+    local attempt=1
+    until "$OPEN" -a "$EMACS_APP"; do
+        if emacs_process_up; then
+            say "emacs: the launcher reported a failure, but Emacs is running"
+            return 0
+        fi
+        if [ "$attempt" -ge "$LAUNCH_ATTEMPTS" ]; then
+            die "emacs could not be launched after $attempt attempts"
+        fi
+        attempt=$((attempt + 1))
+        sleep 1
+        say "emacs: launching again (attempt $attempt)"
+    done
+}
+
+# emacs_process_up answers whether an Emacs.app process is running, whether
+# or not its server answers yet.
+emacs_process_up() {
+    "$PGREP" -f "$EMACS_APP/Contents/MacOS/Emacs" >/dev/null 2>&1
+}
+
+# reload_stale_elisp hot-loads the checkout's elisp into the running Emacs
+# when it runs older elisp, BEFORE anything is stopped: the outgoing Emacs
+# witnesses the stand-down with whatever elisp it had loaded, so an elisp fix
+# merged since its last load would not be in force for the very stand-down it
+# fixes. A failed load stops the hard bounce with nothing stopped: the
+# restarted Emacs would load the same broken elisp.
+reload_form() {
+    elisp_build_form zettel-workspace-elisp-reload-if-stale "\"$MODULE_DIR\""
+}
+
+# elisp_build_form FUNCTION ARGS prints the form that calls elisp-build.el's
+# FUNCTION with ARGS (elisp text) in the running Emacs. AN EMACS OLDER THAN
+# THE FUNCTION is exactly the one that most needs it, so the form loads its
+# defining file first when it is missing.
+elisp_build_form() {
+    printf '(progn (unless (fboundp (quote %s)) (load "%s/lisp/elisp-build.el" nil t)) (%s %s))' \
+        "$1" "$MODULE_DIR" "$1" "$2"
+}
+
+# hot_load_form loads FILES (a string of quoted paths) through the reload's
+# own changed-defaults path.
+hot_load_form() {
+    elisp_build_form zettel-workspace-elisp-hot-load "(list$1)"
+}
+
+reload_stale_elisp() {
+    local outcome
+    outcome="$("$EMACSCLIENT" --eval "$(reload_form)")" ||
+        die "the running Emacs could not be asked to reload its elisp; nothing was stopped"
+    outcome="${outcome//\"/}"
+    case "$outcome" in
+        current)    say "emacs: its elisp is the checkout's already" ;;
+        reloaded)   say "emacs: hot-loaded the checkout's elisp before the stand-down" ;;
+        other-root) say "emacs: runs another checkout's elisp; it is left as it is" ;;
+        *)          die "emacs: the elisp hot load answered '$outcome' (see its log); nothing was stopped" ;;
+    esac
+}
+
+hard_bounce() {
+    if emacs_running; then
+        local unsaved
+        unsaved="$(unsaved_buffers)"
+        if [ -n "$unsaved" ]; then
+            printf '%s\n' "$unsaved" >&2
+            die "emacs holds unsaved file buffers (above); save or revert them, then bounce again"
+        fi
+    fi
+    say "byte-compile: checking"
+    "$BYTE_COMPILE" || die "byte-compile reported warnings or errors; nothing was stopped"
+    # THE EARLY HOT LOAD NEEDS ONE CONTRACT ON BOTH ENDS. The outgoing Emacs
+    # still decodes the outgoing daemon's last pushes; a decoder newer than that
+    # daemon refuses them as contract breaches (2026-10-06). So when the wire
+    # contract moved -- or nothing can say it did not -- the outgoing Emacs keeps
+    # its elisp, and the restarted Emacs loads the checkout's.
+    if emacs_running; then
+        local contract
+        if contract="$("$CONTRACT_CHECK")"; then
+            reload_stale_elisp
+        else
+            say "emacs: keeps its elisp through the stand-down; ${contract:-the contract check failed}"
+        fi
+    fi
+    say "bounce: rebuilding and restarting every backend"
+    "$BOUNCE" || die "the bounce failed; see its output above"
+    restart_emacs
+    say "hard bounce done: Emacs, the daemon and every shim come up on the fresh build"
+}
+
+verb="${1:-help}"
+[ $# -gt 0 ] && shift
+
+case "$verb" in
+    build)        exec "$BUILD" "$@" ;;
+    byte-compile) exec "$BYTE_COMPILE" "$@" ;;
+    bounce)
+        if [ "${1:-}" = "--hard" ]; then
+            shift
+            [ $# -eq 0 ] || die "bounce --hard takes no further arguments: $*"
+            hard_bounce
+        else
+            [ $# -eq 0 ] || die "bounce takes no arguments (did you mean --hard?): $*"
+            exec "$BOUNCE"
+        fi
+        ;;
+    doctor)       exec "$DOCTOR" "$@" ;;
+    readiness)    exec "$READINESS" "$@" ;;
+    logs)         exec "$LOGS" "$@" ;;
+    call)
+        [ -x "$ZETTELD" ] || die "no daemon binary at $ZETTELD; run: $0 build"
+        exec "$ZETTELD" call "$@"
+        ;;
+    deploy)
+        [ -x "$ZETTELD" ] || die "no daemon binary at $ZETTELD; run: $0 build"
+        exec "$ZETTELD" deploy "$@"
+        ;;
+    hot-reload)
+        [ $# -gt 0 ] || die "hot-reload needs at least one .el file"
+        for file in "$@"; do
+            case "$(basename "$file")" in
+                test-*.el) die "refusing $file: test files are batch-only and are never loaded into a running Emacs" ;;
+                *.el) ;;
+                *) die "refusing $file: hot-reload loads only .el files" ;;
+            esac
+            [ -f "$file" ] || die "no such file: $file"
+        done
+        emacs_running || die "no running Emacs answers its server"
+        # ONE FORM LOADS EVERY FILE, so a default one of them changed reaches
+        # the running editor (`zettel-workspace-elisp-hot-load').
+        files=""
+        for file in "$@"; do
+            abs="$(cd "$(dirname "$file")" && pwd -P)/$(basename "$file")"
+            case "$abs" in *[\"\\]*) die "refusing $abs: its path holds a quote or a backslash" ;; esac
+            files="$files \"$abs\""
+        done
+        "$EMACSCLIENT" --eval "$(hot_load_form "$files")" >/dev/null || die "loading$files failed in the running Emacs"
+        for file in "$@"; do say "hot-reload: loaded $file"; done
+        ;;
+    help|-h|--help) usage ;;
+    *)            usage >&2; die "unknown verb: $verb" ;;
+esac

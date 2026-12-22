@@ -1,0 +1,29 @@
+package main
+
+import (
+	"fmt"
+
+	"zettel/internal/dlog"
+	"zettel/logging/profiling"
+)
+
+// startRuntimeProfiling arms the daemon's RUNTIME profiling: bin/profile-zettel.sh
+// opens a session and signals SIGWINCH, and the daemon starts (or stops) a CPU
+// profile into it and writes its heap profile beside it on the stop
+// (zettel/logging/profiling, Arm). The returned stop ends any running
+// profile and waits for the watcher to leave.
+func startRuntimeProfiling(log dlog.Logger, level profiling.LevelWindow, getenv func(string) string, home func() (string, error)) (func(), error) {
+	stop, err := profiling.Arm("daemon", level, func(e profiling.Event) { recordProfilingEvent(log, e) }, getenv, home)
+	if err != nil {
+		return nil, fmt.Errorf("zettel: %w", err)
+	}
+	return stop, nil
+}
+
+// recordProfilingEvent records one profiling event as profiling.Describe
+// words it (its operation, level, message and fields), under the daemon's
+// namespace.
+func recordProfilingEvent(log dlog.Logger, e profiling.Event) {
+	d := profiling.Describe("daemon", e)
+	log.Log(d.Level, "daemon."+d.Operation, d.Message, dlog.Context(d.Context()))
+}

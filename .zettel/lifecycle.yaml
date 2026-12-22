@@ -1,0 +1,68 @@
+# Zettel's own lifecycle (repoconfig.v1.LifecycleConfig, documented in the
+# /zettel-workspaces skill). A finished workspace's branch is rebased onto
+# master, tested by Zettel's suites, landed as a merge commit and tagged;
+# then the running runtime is redeployed by the deploy hook. Both kinds of
+# workspace deploy the same way.
+pre_deploy:
+  local_merge:
+    tests:
+      zettel_suites:
+        script_path: modules/app/zettel/bin/test-all.sh
+    version_tag: {}
+deploy:
+  emoji_ack: &redeploy
+    hook:
+      script:
+        path: modules/app/zettel/bin/deploy-landing.sh
+        timeout_seconds: 60
+    runs_for:
+      main: {}
+  user_or_workspace: *redeploy
+# Zettel lands locally and opens no pull request, so an emoji-ack
+# workspace's finish has nothing to announce, and its thread is told the work
+# landed once it has, in place of the default `:merged:` reaction (which
+# reacts on announced pull requests only).
+finish:
+  emoji_ack:
+    hooks: []
+post_deploy:
+  emoji_ack:
+    hooks:
+      - hook:
+          prompt:
+            text: "Your work has landed on master. Post one brief reply in the thread of the Slack message this workspace was created for ({{slack_thread}}), in your own words, saying the work is done and what it changed. Post it with the send-to-slack skill."
+        runs_for:
+          main: {}
+# Once the queue fully depletes, master is pushed to origin as a release.
+queue_drained:
+  - path: modules/app/zettel/bin/push-release.sh
+    timeout_seconds: 120
+# Every deploy holds the merge queue's head until it is checked
+# (repoconfig.v1.LifecycleConfig.deploy_checks;
+# docs/investigations/2026-11-14-deploy-intake-plan.md). The repository's
+# standing deploy mediator approves the deploy, escalates it, or dispatches
+# what the deploy broke to itself, and its finish gates, lands directly and
+# deploys. The section's presence turns the checks on.
+#
+# remediations_before_escalation is deprecated and never read (2026-11-20):
+# no dispatch is refused for how many remediations deployed in a row. It
+# stays set because a daemon built before that change requires it.
+deploy_checks:
+  remediations_before_escalation: 4
+  # How the deploy mediator's session runs (repoconfig.v1.MediatorAgent):
+  # read at each brief, so an edit takes effect at the mediator's next one.
+  agent:
+    model: fable
+
+# The repository's PRODUCTION CHECKS
+# (repoconfig.v1.LifecycleConfig.production_checks;
+# docs/investigations/2026-11-23-production-mediator-plan.md). After each
+# deploy, the standing production mediator reviews what production logged
+# between the two landings before it, and hands each problem to a one-shot
+# child that lands at the front of the merge queue. It holds nothing. The
+# section's presence turns the checks on.
+production_checks:
+  # How the production mediator's session runs: read at each brief. Its
+  # children run on opus whatever it runs on.
+  agent:
+    model: fable

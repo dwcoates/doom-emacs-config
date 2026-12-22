@@ -1,0 +1,128 @@
+// endpoint_client_log.proto — ClientLog: a console-less client hands the
+// daemon one diagnostic record for the durable log. DAEMON ADMIN section.
+// Today's caller is the webapp (an xwidget's JS console is invisible and
+// nothing persists it, so a webapp malfunction would otherwise leave no
+// evidence anywhere); any console-less client uses it identically. Emacs
+// never calls it — it has durable logs of its own.
+
+syntax = "proto3";
+
+package zettel.v1;
+
+import "workspace/v1/workspace.proto";
+import "google/protobuf/struct.proto";
+import "zettel/v1/log_level.proto";
+
+option go_package = "zettel/proto/zettel/v1;zettelv1";
+
+// One forwarded record and the sink it is filed in.
+message ClientLogRequest {
+  // WHOSE RECORD THIS IS, which decides the sink the daemon files it in. A
+  // workspace page's records belong to its workspace and land in that
+  // workspace's own log beside the rest of its telemetry. The webhost owns no
+  // workspace (it draws the sidebar, which shows every workspace), so its
+  // records land in the daemon's central log. Exactly one is set; a request
+  // with neither is refused as malformed.
+  oneof source {
+    // The workspace whose page wrote the record.
+    workspace.v1.WorkspaceRef workspace = 1;
+    // The webhost wrote the record.
+    ClientLogWebhost webhost = 3;
+  }
+  // The record itself.
+  ClientLogRecord record = 2;
+}
+
+// The webhost as a log source: the one web view Emacs shows, which holds every
+// workspace page as an iframe and draws the sidebar once for all of them. It
+// carries nothing, because there is one webhost per Emacs and its records need
+// no identity beyond the client's own connection id, which every record
+// already carries in its context.
+message ClientLogWebhost {}
+
+// One diagnostic record, written to the daemon's on-disk structured log
+// beside the workspace's other telemetry.
+message ClientLogRecord {
+  // THE ARM IS THE LEVEL.
+  oneof level {
+    ClientLogLevelDebug debug = 1;
+    ClientLogLevelInfo info = 2;
+    ClientLogLevelWarn warn = 3;
+    ClientLogLevelError error = 4;
+  }
+  // Stable machine-readable operation name ("command-dispatch.deferred").
+  string operation = 5;
+  // The human sentence.
+  string message = 6;
+  // Free-shape diagnostic context, as the call site composed it.
+  //
+  // UNTYPED BY EXCEPTION (accepted cost, see the design record): the
+  // producer is FUNDAMENTALLY UNABLE to declare this shape — arbitrary
+  // per-call-site diagnostic key/values whose whole purpose is to carry
+  // whatever that call site had in hand; no schema can exist ahead of the
+  // sites. Nothing routes on it, nothing renders it; it is written to the
+  // log verbatim for a human debugger.
+  google.protobuf.Struct context = 7;
+  // The instant the CLIENT wrote the record, RFC 3339 with offset. UNSET =
+  // the daemon stamps its own arrival clock and says so
+  // (`timestamp_source: daemon_arrival`); SET = the daemon persists this
+  // instant, so a record is ordered by when it happened, not by when the
+  // rpc landed (measured 2026-09-10: every webapp record persisted with the
+  // arrival clock because nothing carried the client's).
+  string timestamp = 8;
+  // The record's own verbosity class: false = normal (the run's story);
+  // true = verbose (wanted only when tracing). The daemon persists it as
+  // stated rather than recomputing it from the level, so a client's verbose
+  // info record stays verbose on disk.
+  bool verbose = 9;
+  // WHICH CLIENT RUNTIME wrote the record, so the daemon files it in that
+  // runtime's per-workspace sink (`webapp.log` or `sidecar.log`, per the
+  // logging contract). UNSET = the webapp, the only forwarder before the
+  // sidecar's diagnostics were routed (measured 2026-09-10: the daemon
+  // hardcoded the webapp and `sidecar.log` was never written).
+  oneof runtime {
+    ClientLogRuntimeWebapp webapp = 10;
+    ClientLogRuntimeSidecar sidecar = 11;
+  }
+  // The key of the log call that wrote the record: 12 lowercase hex, which
+  // the client derives from its runtime, the call's scope and its template
+  // (logging-contract.md "Log sites"). Required: a record with no site, or
+  // one not 12 lowercase hex, is malformed (Connect InvalidArgument), since a
+  // record the production checks cannot count is a record they miss.
+  //
+  // A BARE STRING, NOT zettel.v1.LogSiteKey: a deploy restarts the sidecar
+  // before the daemon hands over and reloads the webapp beside it, so a
+  // changed wire type here would have the old daemon refuse the new
+  // clients' records for the length of every handover.
+  string site = 12;
+  // The call's unrendered message, its placeholders ({name}) unfilled: the
+  // site's summary. Required (a blank one is malformed). `message` is this
+  // template rendered from the record's context.
+  string template = 13;
+}
+message ClientLogRuntimeWebapp {}
+message ClientLogRuntimeSidecar {}
+
+// THE ARM IS THE OUTCOME.
+message ClientLogResponse {
+  oneof result {
+    ClientLogSuccess success = 1;
+    ClientLogError error = 2;
+  }
+}
+// Written.
+message ClientLogSuccess {}
+// Arms derived from the daemon's refusal sites.
+// Validation failures (unset field, UNSPECIFIED enum, blank string) are Connect InvalidArgument, never an arm.
+message ClientLogError {
+  oneof cause {
+    // The workspace id is not in the daemon's registry. ORDINARY TRAFFIC, not
+    // a fault: a client that has just been told its workspace closed can still
+    // have records in flight for it, and the record names the workspace it was
+    // written about, so the daemon has nowhere to file it. The daemon records
+    // the refusal at INFO; a forwarder that receives this arm STOPS sending for
+    // that workspace id and keeps the rest of its records locally.
+    ClientLogUnknownWorkspace unknown_workspace = 1;
+  }
+}
+message ClientLogUnknownWorkspace {}

@@ -1,0 +1,142 @@
+// endpoint_open_feed.proto — OpenFeed: opens ONE feed — the workspace's root
+// feed, or a bubble's sub-feed (a subagent's, a merge's, a shell's, or a
+// child's, which is the child workspace's own root feed). FEED section. Answers with the
+// feed's newest page and mints the watch token WatchFeed echoes; the client
+// paints the page, then tails. Called when a workspace view opens (root) and
+// when a bubble is expanded (sub-feed); a collapsed bubble's token is simply
+// abandoned.
+
+syntax = "proto3";
+
+package zettel.v1;
+
+import "workspace/v1/workspace.proto";
+import "frontend/v1/feed.proto";
+import "frontend/v1/feed_held.proto";
+import "zettel/v1/feed_token.proto";
+
+option go_package = "zettel/proto/zettel/v1;zettelv1";
+
+message OpenFeedRequest {
+  // The workspace whose feed universe this is.
+  workspace.v1.WorkspaceRef workspace = 1;
+  // WHICH feed. UNSET = the workspace's root feed. SET = a sub-feed the
+  // client was shown — a bubble row's own FeedId, which addresses the feed
+  // within it. A child bubble's (frontend.v1.FeedChild) addresses the CHILD
+  // workspace's own root feed, and any row of that feed addresses its own
+  // sub-feed in the child: a feed of this workspace OR OF ANY WORKSPACE
+  // BENEATH IT opens on this workspace's page. Only served ids open; a client
+  // never constructs one.
+  optional frontend.v1.FeedId feed = 2;
+  // WHAT THE READER ALREADY HOLDS of this feed, when it opens it again (a
+  // page reattaching after a handover, a tail that ended and reopens). SET:
+  // the answer carries only what is newer than what is held
+  // (OpenFeedSuccess.resumed), so a reader holding the feed as it stands is
+  // sent no row and draws nothing. UNSET: a first open, answered with the
+  // whole newest page.
+  optional FeedResume resume = 3;
+}
+
+// The rows a reader holds of one feed, each at the revision it holds it, so
+// the open answers only the rows that changed or are new since.
+message FeedResume {
+  // Every row the reader holds and drew, in any order. A row the reader
+  // holds that is absent here is sent as though it were new.
+  repeated FeedResumeHeldRow held = 1;
+}
+
+// One row a reader holds, and the publication of it the reader drew.
+message FeedResumeHeldRow {
+  // The row, as the daemon served it.
+  frontend.v1.FeedId id = 1;
+  // The revision the reader drew, echoed exactly as the row carried it
+  // (frontend.v1.FeedRow.revision).
+  frontend.v1.FeedRowRevision revision = 2;
+}
+
+// THE ARM IS THE OUTCOME.
+message OpenFeedResponse {
+  oneof result {
+    OpenFeedSuccess success = 1;
+    OpenFeedError error = 2;
+  }
+}
+
+// The open's answer: paint, then tail.
+message OpenFeedSuccess {
+  // The feed's newest page, ready to draw before the tail begins.
+  frontend.v1.FeedPage page = 1;
+  // The tail's address, pinned to begin exactly after this page's newest
+  // row and this held section. Echoed verbatim to WatchFeed.
+  //
+  // NO GAP, NO OVERLAP: every change published after the pin reaches the
+  // tail, and nothing the page already holds is delivered again AS IT IS. A
+  // row on the page arrives on the tail again only when it CHANGED after the
+  // pin (a response restated as interim, a reveal pace stamped after the
+  // open), as the whole replacement WatchFeedResponse.row carries.
+  FeedWatchToken watch = 2;
+  // The root feed's held section as it stands at the pin, drawn after the
+  // page's rows. SET for the workspace's own root feed and UNSET for every
+  // sub-feed, a child's root feed drawn in its bubble included, which has no
+  // held section. Every later change of it arrives as a WatchFeed
+  // held-section frame.
+  optional frontend.v1.FeedHeld held = 3;
+  // SET exactly when the request carried `resume`: `page` then carries only
+  // the rows of the feed's newest page the reader does not hold at their
+  // revision (new rows, and rows that changed since), not the whole page, and
+  // the reader places them among the rows it holds rather than replacing
+  // them. An empty `page.rows` means nothing is newer. UNSET on a first open,
+  // whose `page` is the whole newest page.
+  optional OpenFeedResumed resumed = 4;
+}
+
+// How a resumed open's answer stands against what the reader holds.
+message OpenFeedResumed {
+  // Every row of the feed's newest page as the daemon serves it now, oldest
+  // to newest, the ones `page` leaves out included. A row the reader holds
+  // that sorts at or after the oldest of these and is not named here has left
+  // the feed, and the reader drops it. Rows older than the oldest named stand
+  // as the reader holds them.
+  repeated frontend.v1.FeedId standing = 1;
+}
+
+// Arms derived from the daemon's refusal sites (landing 4, 2026-08-29).
+// Validation failures (unset field, UNSPECIFIED enum, blank string) are Connect InvalidArgument, never an arm.
+message OpenFeedError {
+  oneof cause {
+    // The workspace id, or the workspace whose feed `feed` addresses, is not
+    // in the daemon's registry.
+    OpenFeedUnknownWorkspace unknown_workspace = 1;
+    // The echoed dir disagrees with the registry's dir for this id.
+    OpenFeedWorkspaceRefMismatch workspace_ref_mismatch = 2;
+    // This daemon released the workspace to a successor; dial `address`.
+    OpenFeedTransferringAway transferring_away = 3;
+    // A joining daemon has not finished adopting this workspace yet.
+    OpenFeedNotYetAdopted not_yet_adopted = 4;
+    // The FeedId does not decode.
+    OpenFeedFeedUndecodable feed_undecodable = 5;
+    // The FeedId decodes to a workspace that is neither this one nor beneath
+    // it.
+    OpenFeedFeedNotInWorkspace feed_not_in_workspace = 6;
+  }
+}
+message OpenFeedUnknownWorkspace {}
+message OpenFeedWorkspaceRefMismatch {
+  // The dir the registry holds for this id.
+  string registry_dir = 1;
+}
+message OpenFeedTransferringAway {
+  // The successor's `127.0.0.1:<port>`, so a lagging client dials it.
+  string address = 1;
+}
+message OpenFeedNotYetAdopted {
+  // The `127.0.0.1:<port>` of the daemon that serves this workspace until the
+  // joining daemon adopts it: the handover's incumbent. A client views and
+  // acts on the workspace there in the meantime, and the incumbent's later
+  // `transferred` push re-homes it. UNSET when no live daemon serves the
+  // workspace (a takeover after the incumbent died), in which case the client
+  // waits for the adoption.
+  optional string address = 1;
+}
+message OpenFeedFeedUndecodable {}
+message OpenFeedFeedNotInWorkspace {}

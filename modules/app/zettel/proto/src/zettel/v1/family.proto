@@ -1,0 +1,81 @@
+// family.proto — the refusals that keep a workspace family in one list of the
+// roster (frontend.v1.WorkspaceRoster). A child workspace is coordinated by its
+// parent and is drawn and tabbed right after it, and a workspace landing into
+// another's branch needs that branch to stay, so a parent, or a workspace
+// another lands into, may not leave the Open section while such a workspace is
+// still open: a workspace with open children
+// cannot be backlogged, finished, or merged by a merge that finishes it, and a
+// workspace cannot be made, moved or brought back as the open child of a
+// parent that is backlogged, finished, or finishing (a merge waiting in its
+// repository's queue finishes it once it lands). A BACKLOGGED CHILD COUNTS AS OPEN:
+// hiding keeps its session, so a family is backlogged child first.
+
+syntax = "proto3";
+
+package zettel.v1;
+
+import "workspace/v1/workspace.proto";
+
+option go_package = "zettel/proto/zettel/v1;zettelv1";
+
+// The workspace is its repository's lead (its main workspace), which never
+// leaves the Open section: it is never backlogged or finished (owner ruling,
+// 2026-12-05). Nothing was changed. A repository is put away by
+// folding its section, which keeps its lead open. DELIBERATELY EMPTY: the
+// request named the workspace, and the arm is the fact.
+message WorkspaceLeadsRepository {}
+
+// The workspace still has open children, so the request would leave them
+// without their parent in the Open section. Nothing was changed. The user
+// finishes (or lands) every child first, then asks again.
+message WorkspaceHasOpenChildren {
+  // The workspace the request would have taken out of the Open section, as
+  // the registry holds it. For a merge it is the workspace the merge would
+  // finish: the requester of a one-shot merge, or the workspace an async
+  // merge's one-shot names.
+  workspace.v1.WorkspaceRef parent = 1;
+  // Every open child of `parent`, backlogged ones included, in the roster's order.
+  // Empty only when `landing_into` is not.
+  repeated workspace.v1.WorkspaceRef children = 2;
+  // Every open workspace that is NOT a child of `parent` but whose branch
+  // lands into `parent`'s branch (WorkspaceLandingTarget.workspace), backlogged
+  // ones included, in the roster's order. Empty only when `children` is not.
+  // For a finish that de-parents its children
+  // (FinishWorkspaceDelivered.deparent_children), `children` is empty and this
+  // names every open workspace landing into `parent` whose merge stands in its
+  // queue, its children among them.
+  repeated workspace.v1.WorkspaceRef landing_into = 3;
+}
+
+// The workspace's parent is not open, so the request would make an open child
+// of a parent outside the Open section. Nothing was changed. The user shows or
+// reopens the parent first, then asks again. The same refusal names a LANDING
+// TARGET that is not open (WorkspaceLandingTarget.workspace): a retarget into
+// it, or a landing into a finished one, which is retargeted first.
+message WorkspaceParentNotOpen {
+  // The parent that blocks the request, as the registry holds it.
+  workspace.v1.WorkspaceRef parent = 1;
+  // Why the parent is not open. Exactly one arm is set; unset is malformed.
+  oneof state {
+    // The parent is backlogged.
+    WorkspaceParentNotOpenBacklogged backlogged = 2;
+    // The parent is finished.
+    WorkspaceParentNotOpenFinished finished = 3;
+    // The parent is open, but a merge waiting in its repository's queue
+    // finishes it once it lands: its own one-shot merge, or a one-shot child
+    // whose `close_after` names it (zettel.v1.CreateWorkspaceOneShot). A
+    // child made now would be left open under a finished parent the moment
+    // that merge lands.
+    WorkspaceParentNotOpenFinishing finishing = 4;
+  }
+}
+
+// The parent is backlogged. DELIBERATELY EMPTY: the arm is the fact.
+message WorkspaceParentNotOpenBacklogged {}
+
+// The parent is finished. DELIBERATELY EMPTY: the arm is the fact.
+message WorkspaceParentNotOpenFinished {}
+
+// A queued merge finishes the parent once it lands. DELIBERATELY EMPTY: the arm
+// is the fact, and the merge queue shows the merge.
+message WorkspaceParentNotOpenFinishing {}

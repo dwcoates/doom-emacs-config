@@ -13,7 +13,7 @@ Settled 2026-10-30, implemented in the `ramdisk-investigation-dedup-fix` workspa
 
 ## Decisions
 
-- `agentrepl.v1.CreateWorkspaceError.name_held` (tag 47) carries `agentrepl.v1.CreateWorkspaceNameHeld`.
+- `zettel.v1.CreateWorkspaceError.name_held` (tag 47) carries `zettel.v1.CreateWorkspaceNameHeld`.
   - `branch` is the branch the supplied name resolves to.
   - `workspace` is the workspace holding the name.
   - `open` says whether that workspace is open.

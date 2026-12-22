@@ -6,11 +6,11 @@
 ;;   emacs -batch -Q -L <straight-build>/goto-chg -L <straight-build>/evil \
 ;;     -l ert -l test-evil-search-config.el -f ert-run-tests-batch-and-exit
 ;;
-;; The current-match face reads agent-repl's purple from its status module.
-;; That module needs the rest of agent-repl to load, so its color lookup is
-;; stubbed here to record the color asked for, and `agent-repl-status' is
+;; The current-match face reads Zettel's purple from its status module.
+;; That module needs the rest of Zettel to load, so its color lookup is
+;; stubbed here to record the color asked for, and `zettel-workspace-status' is
 ;; provided to fire the config's `with-eval-after-load'.  The lookup's own
-;; value is covered by agent-repl's status tests.
+;; value is covered by Zettel's status tests.
 
 (require 'ert)
 (require 'cl-lib)
@@ -19,19 +19,19 @@
   (file-name-directory (or load-file-name buffer-file-name)))
 
 (defvar test-evil-search--colors-asked nil
-  "Each color `agent-repl-status--color-value' was asked for, newest first.")
+  "Each color `zettel-workspace-status--color-value' was asked for, newest first.")
 
 (defconst test-evil-search--purple "#123456"
   "The value the stubbed status module gives every color.")
 
-(defun agent-repl-status--color-value (color)
+(defun zettel-workspace-status--color-value (color)
   "Record COLOR and return `test-evil-search--purple'."
   (push color test-evil-search--colors-asked)
   test-evil-search--purple)
 
 (load (expand-file-name "config.el" test-evil-search--dir) nil t)
 (require 'evil)
-(provide 'agent-repl-status)
+(provide 'zettel-workspace-status)
 
 (defmacro test-evil-search--with-buffer (text &rest body)
   "Run BODY in a normal-state buffer holding TEXT, point at its start."
@@ -192,7 +192,7 @@ real `/' prompt's `evil-ex-search-start-session' does."
     (should-error (+dwc/evil-search-mark-current) :type 'error)
     (should (null +dwc/evil-search-current-overlay))))
 
-(ert-deftest test-evil-search-current-face-is-agent-repl-purple ()
+(ert-deftest test-evil-search-current-face-is-zettel-purple ()
   "The current match's background is the status module's purple."
   ;; Act / Assert
   (should (equal (list (face-attribute 'evil-ex-search :background)

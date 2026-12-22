@@ -8,28 +8,28 @@
 # A pre-commit or pre-merge-commit hook would miss the fast-forward, which runs
 # no other hook at all. It does two jobs, one per phase.
 #
-# 1. PREPARED: master moves only through the agent-repl merge queue. In this
+# 1. PREPARED: master moves only through the Zettel merge queue. In this
 #    phase a nonzero exit aborts the whole transaction.
 #    THE RULE, when the repository enforces it:
 #      - A transaction that moves refs/heads/master is refused unless the merge
 #        queue made it. The queue's fast-forward (daemon/internal/gitclient
-#        FastForward) runs git with AGENT_REPL_MERGE_QUEUE=1; nothing else sets it.
-#      - AGENT_REPL_OWNER_OVERRIDE=1 is the owner's escape hatch: the move goes
+#        FastForward) runs git with ZETTEL_MERGE_QUEUE=1; nothing else sets it.
+#      - ZETTEL_OWNER_OVERRIDE=1 is the owner's escape hatch: the move goes
 #        through, and the hook says it bypassed the queue.
 #      - Every other ref (another branch, HEAD itself, ORIG_HEAD, AUTO_MERGE) is
 #        never refused.
 #    ENFORCEMENT IS OFF BY DEFAULT. The guard does nothing, silently, unless the
 #    repository opts in:
-#      git config agentrepl.mergeQueueEnforce true
+#      git config zettel.mergeQueueEnforce true
 #    The key is read from the repository the hook runs in, so a repository that
 #    inherits this hooks directory without setting the key is untouched too.
 #
 # 2. COMMITTED: the journal .claude/safe-test-run.sh judges a test run by. A
-#    run registers itself as <git-common-dir>/agent-repl-safe-test-runs/<id>/,
+#    run registers itself as <git-common-dir>/zettel-safe-test-runs/<id>/,
 #    one mkdir, where <id> ends in "-<pid>": the pid of the safe-test-run.sh
 #    that registered it, its root. Every ref this transaction moved is appended
 #    to that run's `journal` when the git moving it belongs to the run: its
-#    environment carries AGENT_REPL_SAFE_TEST_RUN=<id> (the run exports it to
+#    environment carries ZETTEL_SAFE_TEST_RUN=<id> (the run exports it to
 #    the command it wraps), or the run's root is one of its ancestors (which no
 #    environment scrubbing removes). A git no run owns, another session's, is never
 #    journaled, so a concurrent session's commits, rebases and new branches can
@@ -47,16 +47,16 @@
 # Installed through `git config core.hooksPath .githooks`, like pre-commit, or
 # as a copy in the repository's hooks directory (requirements.json
 # reference-transaction-hook).
-# AGENT_REPL_MANAGED_HOOK: agent-repl-merge-queue-guard
+# ZETTEL_MANAGED_HOOK: zettel-merge-queue-guard
 set -euo pipefail
 
 readonly PROTECTED_REF="refs/heads/master"
-readonly ENFORCE_KEY="agentrepl.mergeQueueEnforce"
-readonly QUEUE_MARKER="AGENT_REPL_MERGE_QUEUE"
-readonly OWNER_OVERRIDE="AGENT_REPL_OWNER_OVERRIDE"
-readonly SKILL="modules/app/agent-repl/skills/agent-repl-merge-queue/SKILL.md"
-readonly RUN_REGISTRY="agent-repl-safe-test-runs"
-readonly RUN_MARKER="AGENT_REPL_SAFE_TEST_RUN"
+readonly ENFORCE_KEY="zettel.mergeQueueEnforce"
+readonly QUEUE_MARKER="ZETTEL_MERGE_QUEUE"
+readonly OWNER_OVERRIDE="ZETTEL_OWNER_OVERRIDE"
+readonly SKILL="modules/app/zettel/skills/zettel-merge-queue/SKILL.md"
+readonly RUN_REGISTRY="zettel-safe-test-runs"
+readonly RUN_MARKER="ZETTEL_SAFE_TEST_RUN"
 
 # descends_from ROOT succeeds when this hook descends from process ROOT. It
 # walks ROOT's descendants one generation per `pgrep -P`, never `ps`: `ps`
@@ -164,11 +164,11 @@ if [ "${!OWNER_OVERRIDE:-}" = "1" ]; then
 fi
 
 cat >&2 <<EOF
-[merge-queue] REFUSED: master moves only through the agent-repl merge queue.
-[merge-queue] master did not move. Land the work with /agent-repl-merge-queue
+[merge-queue] REFUSED: master moves only through the zettel merge queue.
+[merge-queue] master did not move. Land the work with /zettel-merge-queue
 [merge-queue] ($SKILL), which merges, runs the test gate and fast-forwards master:
-[merge-queue]   - conclude this workspace:      agent-repld workspace merge here -placement back   (it closes once it lands)
-[merge-queue]   - land a branch, keep working:  agent-repld workspace async-merge -name <name> -branch <branch> ...
+[merge-queue]   - conclude this workspace:      zettel workspace merge here -placement back   (it closes once it lands)
+[merge-queue]   - land a branch, keep working:  zettel workspace async-merge -name <name> -branch <branch> ...
 [merge-queue] Committed on master by mistake? Put a branch at the commit
 [merge-queue] (\`git branch <name>\`) and land that branch through the skill.
 [merge-queue] A refused fast-forward leaves its tree checked out; \`git reset --merge\` puts the checkout back.

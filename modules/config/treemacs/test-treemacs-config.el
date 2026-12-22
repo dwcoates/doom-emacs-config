@@ -35,19 +35,19 @@
 
 ;; Captured at load time: `load-file-name'/`buffer-file-name' are both nil once
 ;; ERT is actually running the tests, so the directory must be resolved now.
-(defconst agent-repl-test-treemacs--dir
+(defconst zettel-workspace-test-treemacs--dir
   (file-name-directory (or load-file-name buffer-file-name))
   "Directory holding this test file and the `config.el' under test.")
 
-(defun agent-repl-test-treemacs--config-file ()
+(defun zettel-workspace-test-treemacs--config-file ()
   "Absolute path to the treemacs `config.el' under test."
-  (expand-file-name "config.el" agent-repl-test-treemacs--dir))
+  (expand-file-name "config.el" zettel-workspace-test-treemacs--dir))
 
-(defun agent-repl-test-treemacs--load-config ()
+(defun zettel-workspace-test-treemacs--load-config ()
   "Load the treemacs `config.el' under the top-level Doom stubs."
-  (load (agent-repl-test-treemacs--config-file) nil t t))
+  (load (zettel-workspace-test-treemacs--config-file) nil t t))
 
-(ert-deftest agent-repl-test-treemacs-missing-project-action-is-remove ()
+(ert-deftest zettel-workspace-test-treemacs-missing-project-action-is-remove ()
   "config.el sets `treemacs-missing-project-action' to `remove'.
 
 This is the setting that suppresses the blocking \"Project <name> at
@@ -56,17 +56,17 @@ pruning the dead ephemeral-worktree project instead of asking."
   ;; Arrange: start from the upstream default so a no-op load fails the assert.
   (let ((treemacs-missing-project-action 'ask))
     ;; Act.
-    (agent-repl-test-treemacs--load-config)
+    (zettel-workspace-test-treemacs--load-config)
     ;; Assert.
     (should (eq treemacs-missing-project-action 'remove))))
 
-(ert-deftest agent-repl-test-treemacs-missing-project-action-not-ask ()
+(ert-deftest zettel-workspace-test-treemacs-missing-project-action-not-ask ()
   "config.el never leaves `treemacs-missing-project-action' at `ask'.
 
 `ask' is the upstream default and the one value that produces the
 blocking prompt, so the fix is meaningless if the load leaves it there."
   (let ((treemacs-missing-project-action 'ask))
-    (agent-repl-test-treemacs--load-config)
+    (zettel-workspace-test-treemacs--load-config)
     (should-not (eq treemacs-missing-project-action 'ask))))
 
 (provide 'test-treemacs-config)

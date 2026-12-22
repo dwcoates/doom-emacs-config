@@ -15,26 +15,26 @@
 # own behavior, so each transaction below is the one git sends for that act.
 
 # Tests run only at background priority: re-exec once through bin/background.sh.
-[[ -n ${AGENT_REPL_BACKGROUND_PRIORITY:-} ]] || exec "$(dirname "${BASH_SOURCE[0]}")/../modules/app/agent-repl/bin/background.sh" bash "${BASH_SOURCE[0]}" "$@"
+[[ -n ${ZETTEL_BACKGROUND_PRIORITY:-} ]] || exec "$(dirname "${BASH_SOURCE[0]}")/../modules/app/zettel/bin/background.sh" bash "${BASH_SOURCE[0]}" "$@"
 
 set -euo pipefail
 # shellcheck source=/dev/null
-. "$(dirname "${BASH_SOURCE[0]}")/../modules/app/agent-repl/bin/lib-grep-in.sh"
+. "$(dirname "${BASH_SOURCE[0]}")/../modules/app/zettel/bin/lib-grep-in.sh"
 
 # This harness is itself run from inside git hooks and agent sessions. Clear
 # the caller's live Git bindings, and the hook's own markers, before any
 # fixture command runs.
 # shellcheck source=/dev/null
-. "$(dirname "${BASH_SOURCE[0]}")/../modules/app/agent-repl/bin/lib-fake-git-fixture.sh"
+. "$(dirname "${BASH_SOURCE[0]}")/../modules/app/zettel/bin/lib-fake-git-fixture.sh"
 clear_live_git_bindings
-unset AGENT_REPL_MERGE_QUEUE AGENT_REPL_OWNER_OVERRIDE AGENT_REPL_SAFE_TEST_RUN
+unset ZETTEL_MERGE_QUEUE ZETTEL_OWNER_OVERRIDE ZETTEL_SAFE_TEST_RUN
 
 THIS_DIR="$(cd "$(dirname "$0")" && pwd)"
-FAKE_GIT="$THIS_DIR/../modules/app/agent-repl/bin/fake-git.sh"
+FAKE_GIT="$THIS_DIR/../modules/app/zettel/bin/fake-git.sh"
 PASS=0
 FAIL=0
 
-TMP="$(mktemp -d "${TMPDIR:-/tmp}/agent-repl-reftx-test.XXXXXX")"
+TMP="$(mktemp -d "${TMPDIR:-/tmp}/zettel-reftx-test.XXXXXX")"
 trap 'rm -rf "$TMP"' EXIT
 
 # The only `git` any fixture or the hook can reach.
@@ -83,7 +83,7 @@ mkrepo() {
 }
 
 enforce() {
-  git -C "$1" config agentrepl.mergeQueueEnforce "$2"
+  git -C "$1" config zettel.mergeQueueEnforce "$2"
 }
 
 # The transactions git sends, in the `prepared` phase, for each act.
@@ -115,7 +115,7 @@ attempt() {
 }
 
 # The one git call a hook that reached its switch makes.
-readonly SWITCH_CALL="git config --type=bool --get agentrepl.mergeQueueEnforce"
+readonly SWITCH_CALL="git config --type=bool --get zettel.mergeQueueEnforce"
 
 commit_on_master() {
   local repo="$1"
@@ -169,9 +169,9 @@ test_enforced_refusal_names_each_skill_form() {
   commit_on_master "$repo"
 
   if [ "$RUN_RC" -ne 0 ] &&
-    grep_in "$RUN_OUT" -q "agent-repld workspace merge here" &&
-    grep_in "$RUN_OUT" -q "agent-repld workspace async-merge" &&
-    grep_in "$RUN_OUT" -q "never set AGENT_REPL_OWNER_OVERRIDE"; then
+    grep_in "$RUN_OUT" -q "zettel workspace merge here" &&
+    grep_in "$RUN_OUT" -q "zettel workspace async-merge" &&
+    grep_in "$RUN_OUT" -q "never set ZETTEL_OWNER_OVERRIDE"; then
     pass "enforcement on: the refusal names every skill form and forbids the override to agents"
   else
     fail "enforcement on: the refusal names every skill form and forbids the override to agents" "exit=$RUN_RC" "$RUN_OUT"
@@ -209,7 +209,7 @@ test_enforced_queue_fast_forward_lands() {
   local repo
   repo="$(mkrepo)"
   enforce "$repo" true
-  attempt "$repo" fast_forward_tx prepared AGENT_REPL_MERGE_QUEUE=1
+  attempt "$repo" fast_forward_tx prepared ZETTEL_MERGE_QUEUE=1
 
   if [ "$RUN_RC" -eq 0 ] && [ -z "$RUN_OUT" ]; then
     pass "enforcement on: the queue's marked fast-forward lands silently"
@@ -222,7 +222,7 @@ test_enforced_marker_other_than_one_is_refused() {
   local repo
   repo="$(mkrepo)"
   enforce "$repo" true
-  attempt "$repo" fast_forward_tx prepared AGENT_REPL_MERGE_QUEUE=yes
+  attempt "$repo" fast_forward_tx prepared ZETTEL_MERGE_QUEUE=yes
 
   if [ "$RUN_RC" -ne 0 ]; then
     pass "enforcement on: a marker that is not exactly 1 vouches for nothing"
@@ -235,7 +235,7 @@ test_enforced_owner_override_lands_and_says_so() {
   local repo
   repo="$(mkrepo)"
   enforce "$repo" true
-  commit_on_master "$repo" AGENT_REPL_OWNER_OVERRIDE=1
+  commit_on_master "$repo" ZETTEL_OWNER_OVERRIDE=1
 
   if [ "$RUN_RC" -eq 0 ] &&
     grep_in "$RUN_OUT" -q "BYPASSING the merge queue"; then
@@ -265,7 +265,7 @@ test_unreadable_switch_is_refused() {
   commit_on_master "$repo"
 
   if [ "$RUN_RC" -ne 0 ] &&
-    grep_in "$RUN_OUT" -q "agentrepl.mergeQueueEnforce is set but unreadable"; then
+    grep_in "$RUN_OUT" -q "zettel.mergeQueueEnforce is set but unreadable"; then
     pass "an unreadable enforcement switch refuses to move master"
   else
     fail "an unreadable enforcement switch refuses to move master" "exit=$RUN_RC" "$RUN_OUT"
@@ -309,11 +309,11 @@ readonly COMMON_DIR_CALL="git rev-parse --path-format=absolute --git-common-dir"
 # one: a directory named NAME-ROOT_PID. REGISTERED is set to its id.
 register() {
   REGISTERED="$2-$3"
-  mkdir -p "$1/.fakegit/agent-repl-safe-test-runs/$REGISTERED"
+  mkdir -p "$1/.fakegit/zettel-safe-test-runs/$REGISTERED"
 }
 
-journal_of() { cat "$1/.fakegit/agent-repl-safe-test-runs/$2/journal" 2>/dev/null || true; }
-aborted_of() { cat "$1/.fakegit/agent-repl-safe-test-runs/$2/aborted" 2>/dev/null || true; }
+journal_of() { cat "$1/.fakegit/zettel-safe-test-runs/$2/journal" 2>/dev/null || true; }
+aborted_of() { cat "$1/.fakegit/zettel-safe-test-runs/$2/aborted" 2>/dev/null || true; }
 
 # A live process that is never an ancestor of the hook: a childless sleep
 # this harness started, so nothing descends from it.
@@ -332,7 +332,7 @@ test_committed_with_no_run_registered_journals_nothing() {
   repo="$(mkrepo)"
   attempt "$repo" commit_on_feature_tx committed
 
-  if [ "$RUN_RC" -eq 0 ] && [ -z "$RUN_OUT" ] && [ ! -e "$repo/.fakegit/agent-repl-safe-test-runs" ]; then
+  if [ "$RUN_RC" -eq 0 ] && [ -z "$RUN_OUT" ] && [ ! -e "$repo/.fakegit/zettel-safe-test-runs" ]; then
     pass "committed with no run registered writes nothing"
   else
     fail "committed with no run registered writes nothing" "exit=$RUN_RC" "$RUN_OUT"
@@ -343,7 +343,7 @@ test_committed_by_a_marked_git_is_journaled() {
   local repo want
   repo="$(mkrepo)"
   register "$repo" run-a "$NOT_AN_ANCESTOR"
-  attempt "$repo" commit_on_feature_tx committed AGENT_REPL_SAFE_TEST_RUN="$REGISTERED"
+  attempt "$repo" commit_on_feature_tx committed ZETTEL_SAFE_TEST_RUN="$REGISTERED"
   want="$BASE $NEXT HEAD pid=$$ by=marker cwd=$repo
 $BASE $NEXT refs/heads/feature pid=$$ by=marker cwd=$repo"
 
@@ -387,7 +387,7 @@ test_another_runs_marker_journals_only_that_run() {
   repo="$(mkrepo)"
   register "$repo" run-a "$NOT_AN_ANCESTOR"
   register "$repo" run-b "$NOT_AN_ANCESTOR"
-  attempt "$repo" commit_on_feature_tx committed AGENT_REPL_SAFE_TEST_RUN="$REGISTERED"
+  attempt "$repo" commit_on_feature_tx committed ZETTEL_SAFE_TEST_RUN="$REGISTERED"
 
   local run_a="run-a-$NOT_AN_ANCESTOR" run_b="run-b-$NOT_AN_ANCESTOR"
   if [ -z "$(journal_of "$repo" "$run_a")" ] && [ -n "$(journal_of "$repo" "$run_b")" ]; then
@@ -401,7 +401,7 @@ test_prepared_never_journals() {
   local repo
   repo="$(mkrepo)"
   register "$repo" run-a "$$"
-  attempt "$repo" commit_on_feature_tx prepared AGENT_REPL_SAFE_TEST_RUN="$REGISTERED"
+  attempt "$repo" commit_on_feature_tx prepared ZETTEL_SAFE_TEST_RUN="$REGISTERED"
 
   if [ "$RUN_RC" -eq 0 ] && [ -z "$(journal_of "$repo" "$REGISTERED")" ]; then
     pass "the prepared phase journals nothing: only a committed move happened"
@@ -414,7 +414,7 @@ test_aborted_by_a_marked_git_is_journaled_as_aborted_only() {
   local repo
   repo="$(mkrepo)"
   register "$repo" run-a "$NOT_AN_ANCESTOR"
-  attempt "$repo" commit_on_feature_tx aborted AGENT_REPL_SAFE_TEST_RUN="$REGISTERED"
+  attempt "$repo" commit_on_feature_tx aborted ZETTEL_SAFE_TEST_RUN="$REGISTERED"
 
   if [ "$RUN_RC" -eq 0 ] && grep_in "$(aborted_of "$repo" "$REGISTERED")" -q "^$BASE $NEXT refs/heads/feature pid=[0-9]* by=marker cwd=$repo\$" &&
     [ -z "$(journal_of "$repo" "$REGISTERED")" ]; then
@@ -440,10 +440,10 @@ test_aborted_by_a_foreign_git_is_not_journaled() {
 test_a_run_not_ending_in_a_pid_fails_loudly() {
   local repo
   repo="$(mkrepo)"
-  mkdir -p "$repo/.fakegit/agent-repl-safe-test-runs/broken"
+  mkdir -p "$repo/.fakegit/zettel-safe-test-runs/broken"
   attempt "$repo" commit_on_feature_tx committed
 
-  if [ "$RUN_RC" -ne 0 ] && grep_in "$RUN_OUT" -qF "the registered run $repo/.fakegit/agent-repl-safe-test-runs/broken does not end in -<pid>" &&
+  if [ "$RUN_RC" -ne 0 ] && grep_in "$RUN_OUT" -qF "the registered run $repo/.fakegit/zettel-safe-test-runs/broken does not end in -<pid>" &&
     grep_in "$RUN_OUT" -q "refs/heads/feature"; then
     pass "a registered run whose name carries no root pid fails the hook loudly, naming the run and the unjudged refs"
   else
@@ -497,7 +497,7 @@ test_a_tag_through_git_lands_in_the_journal() {
   repo="$(committed_repo)"
   head="$(git -C "$repo" rev-parse HEAD)"
   register "$repo" run-a "$NOT_AN_ANCESTOR"
-  AGENT_REPL_SAFE_TEST_RUN="$REGISTERED" git -C "$repo" tag v1 "$head"
+  ZETTEL_SAFE_TEST_RUN="$REGISTERED" git -C "$repo" tag v1 "$head"
 
   if grep_in "$(journal_of "$repo" "$REGISTERED")" -q "^0000000000000000000000000000000000000000 $head refs/tags/v1 pid=[0-9]* by=marker " &&
     grep -q "^refs/tags/v1 $head\$" "$repo/.fakegit/refs"; then
@@ -513,7 +513,7 @@ test_a_refused_transaction_through_git_moves_nothing_and_journals_nothing() {
   head="$(git -C "$repo" rev-parse HEAD)"
   enforce "$repo" true
   register "$repo" run-a "$NOT_AN_ANCESTOR"
-  out="$(AGENT_REPL_SAFE_TEST_RUN="$REGISTERED" git -C "$repo" update-ref refs/heads/master "$head" 2>&1)" || rc=$?
+  out="$(ZETTEL_SAFE_TEST_RUN="$REGISTERED" git -C "$repo" update-ref refs/heads/master "$head" 2>&1)" || rc=$?
 
   if [ "$rc" -ne 0 ] && grep_in "$out" -q "REFUSED" && ! grep -q "refs/heads/master" "$repo/.fakegit/refs" 2>/dev/null &&
     [ -z "$(journal_of "$repo" "$REGISTERED")" ]; then
@@ -529,7 +529,7 @@ test_a_prepared_and_aborted_transaction_through_git_writes_no_ref() {
   head="$(git -C "$repo" rev-parse HEAD)"
   register "$repo" run-a "$NOT_AN_ANCESTOR"
   out="$(printf 'start\ncreate refs/canary/x %s\nprepare\nabort\n' "$head" |
-    AGENT_REPL_SAFE_TEST_RUN="$REGISTERED" git -C "$repo" update-ref --stdin 2>&1)" || rc=$?
+    ZETTEL_SAFE_TEST_RUN="$REGISTERED" git -C "$repo" update-ref --stdin 2>&1)" || rc=$?
 
   if [ "$rc" -eq 0 ] && grep_in "$(aborted_of "$repo" "$REGISTERED")" -q "^0000000000000000000000000000000000000000 $head refs/canary/x pid=[0-9]* by=marker " &&
     [ -z "$(journal_of "$repo" "$REGISTERED")" ] && ! grep -q "refs/canary/x" "$repo/.fakegit/refs" 2>/dev/null; then
@@ -550,10 +550,10 @@ test_a_refused_transaction_through_either_form_is_heard_as_aborted() {
     register "$repo" run-a "$NOT_AN_ANCESTOR"
     rc=0
     if [ "$form" = update-ref ]; then
-      out="$(AGENT_REPL_SAFE_TEST_RUN="$REGISTERED" git -C "$repo" update-ref refs/heads/master "$head" 2>&1)" || rc=$?
+      out="$(ZETTEL_SAFE_TEST_RUN="$REGISTERED" git -C "$repo" update-ref refs/heads/master "$head" 2>&1)" || rc=$?
     else
       out="$(printf 'start\ncreate refs/heads/master %s\nprepare\nabort\n' "$head" |
-        AGENT_REPL_SAFE_TEST_RUN="$REGISTERED" git -C "$repo" update-ref --stdin 2>&1)" || rc=$?
+        ZETTEL_SAFE_TEST_RUN="$REGISTERED" git -C "$repo" update-ref --stdin 2>&1)" || rc=$?
     fi
     if [ "$rc" -eq 0 ] || ! grep_in "$out" -q "REFUSED" ||
       ! grep_in "$(aborted_of "$repo" "$REGISTERED")" -q "^0000000000000000000000000000000000000000 $head refs/heads/master pid=[0-9]* by=marker " ||

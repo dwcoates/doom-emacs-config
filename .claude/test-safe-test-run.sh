@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 
 # Tests run only at background priority: re-exec once through bin/background.sh.
-[[ -n ${AGENT_REPL_BACKGROUND_PRIORITY:-} ]] || exec "$(dirname "${BASH_SOURCE[0]}")/../modules/app/agent-repl/bin/background.sh" bash "${BASH_SOURCE[0]}" "$@"
+[[ -n ${ZETTEL_BACKGROUND_PRIORITY:-} ]] || exec "$(dirname "${BASH_SOURCE[0]}")/../modules/app/zettel/bin/background.sh" bash "${BASH_SOURCE[0]}" "$@"
 
 # test-safe-test-run.sh — hermetic tests for safe-test-run.sh's `--` mode, the
 # git-state net bin/test-all.sh runs its whole parallel run inside.
@@ -18,17 +18,17 @@ set -euo pipefail
 
 THIS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SCRIPT_UNDER_TEST="$THIS_DIR/safe-test-run.sh"
-FAKE_GIT="$THIS_DIR/../modules/app/agent-repl/bin/fake-git.sh"
+FAKE_GIT="$THIS_DIR/../modules/app/zettel/bin/fake-git.sh"
 
 # This harness runs inside git hooks, agent sessions and other nets: no
 # caller binding may reach a fixture.
 # shellcheck source=/dev/null
-. "$THIS_DIR/../modules/app/agent-repl/bin/lib-fake-git-fixture.sh"
+. "$THIS_DIR/../modules/app/zettel/bin/lib-fake-git-fixture.sh"
 clear_live_git_bindings
-unset AGENT_REPL_SAFE_TEST_RUN
+unset ZETTEL_SAFE_TEST_RUN
 
-# shellcheck source=../modules/app/agent-repl/bin/lib-harness-report.sh
-. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)/../modules/app/agent-repl/bin/lib-harness-report.sh"
+# shellcheck source=../modules/app/zettel/bin/lib-harness-report.sh
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)/../modules/app/zettel/bin/lib-harness-report.sh"
 TMP="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXXXXXX")"
 trap 'rm -rf "$TMP"' EXIT
 
@@ -44,8 +44,8 @@ new_case() {
     REPO="$(cd "$(mktemp -d "$TMP/case.XXXXXX")" && pwd)"
     G="$REPO/.fakegit"
     git -C "$REPO" init
-    mkdir -p "$REPO/modules/app/agent-repl/lisp"
-    : >"$REPO/modules/app/agent-repl/lisp/test-agent-repl.el"
+    mkdir -p "$REPO/modules/app/zettel/lisp"
+    : >"$REPO/modules/app/zettel/lisp/test-zettel.el"
     git -C "$REPO" add -A
     git -C "$REPO" commit -m base
     install_checked_in_hook "$REPO" reference-transaction
@@ -59,8 +59,8 @@ run_net() {
 }
 
 refs() { cat "$G/refs" 2>/dev/null || true; }
-checkpoints() { refs | grep '^refs/tags/agent-repl-test-checkpoint-' || true; }
-registrations() { ls -A "$G/agent-repl-safe-test-runs" 2>/dev/null || true; }
+checkpoints() { refs | grep '^refs/tags/zettel-test-checkpoint-' || true; }
+registrations() { ls -A "$G/zettel-safe-test-runs" 2>/dev/null || true; }
 
 # foreign_session CMD... — another session's git, waiting for its turn: the
 # wrapped command FOREIGN_TURN writes $TMP/go, and blocks until CMD has run.
@@ -111,8 +111,8 @@ t_a_clean_run_writes_and_deletes_no_ref() {
 
 t_the_canary_is_journaled_as_aborted_and_never_as_a_move() {
     new_case
-    run_net -- sh -c 'cat "$0"/*/aborted >"$1"; cat "$0"/*/journal >"$2"' "$G/agent-repl-safe-test-runs" "$TMP/aborted" "$TMP/journal"
-    if [ "$RC" -eq 0 ] && grep -q "^0000000000000000000000000000000000000000 $HEAD0 refs/agent-repl-safe-test-run-canary/[0-9-]* pid=[0-9]* by=marker " "$TMP/aborted" \
+    run_net -- sh -c 'cat "$0"/*/aborted >"$1"; cat "$0"/*/journal >"$2"' "$G/zettel-safe-test-runs" "$TMP/aborted" "$TMP/journal"
+    if [ "$RC" -eq 0 ] && grep -q "^0000000000000000000000000000000000000000 $HEAD0 refs/zettel-safe-test-run-canary/[0-9-]* pid=[0-9]* by=marker " "$TMP/aborted" \
         && [ ! -s "$TMP/journal" ]; then
         pass "the net's canary is prepared and aborted: in the run's aborted file, never its journal"
     else
@@ -124,7 +124,7 @@ t_a_drifted_runs_checkpoint_names_the_head_before_the_run() {
     new_case
     run_net -- sh -c 'echo y >moved && git add -A && git commit -m moved'
     if [ "$RC" -eq 2 ] && [ "$(checkpoints | cut -d' ' -f2)" = "$HEAD0" ] \
-        && [[ "$OUT" == *"git reset --hard agent-repl-test-checkpoint-"* ]]; then
+        && [[ "$OUT" == *"git reset --hard zettel-test-checkpoint-"* ]]; then
         pass "a drifted run's checkpoint tag is put at the HEAD before the run, and named in the rollback"
     else
         fail "a drifted run's checkpoint tag is put at the HEAD before the run, and named in the rollback" "rc=$RC refs=$(refs) out=$OUT"
@@ -139,7 +139,7 @@ t_a_checkpoint_that_cannot_be_made_is_an_environment_error() {
     RC=0
     OUT="$(cd "$REPO" && PATH="$TMP/tagless:$PATH" bash "$SCRIPT_UNDER_TEST" -- git update-ref refs/heads/leaked "$HEAD0" 2>&1)" || RC=$?
     if [ "$RC" -eq 3 ] && [[ "$OUT" == *"DRIFT DETECTED"* ]] \
-        && [[ "$OUT" == *"its checkpoint tag agent-repl-test-checkpoint-"*" could not be put at $HEAD0; roll back with: git reset --hard $HEAD0"* ]] \
+        && [[ "$OUT" == *"its checkpoint tag zettel-test-checkpoint-"*" could not be put at $HEAD0; roll back with: git reset --hard $HEAD0"* ]] \
         && [ -z "$(checkpoints)" ] && [ -z "$(registrations)" ]; then
         pass "a drifted run whose checkpoint tag cannot be made exits 3, naming the HEAD to roll back to"
     else
@@ -150,7 +150,7 @@ t_a_checkpoint_that_cannot_be_made_is_an_environment_error() {
 t_a_run_unregisters_itself() {
     new_case
     run_net -- sh -c 'git update-ref refs/heads/x HEAD'
-    if [ "$RC" -eq 2 ] && [ -d "$G/agent-repl-safe-test-runs" ] && [ -z "$(registrations)" ]; then
+    if [ "$RC" -eq 2 ] && [ -d "$G/zettel-safe-test-runs" ] && [ -z "$(registrations)" ]; then
         pass "a run's registration is gone once it ends, drift or not"
     else
         fail "a run's registration is gone once it ends, drift or not" "rc=$RC left=$(registrations)"
@@ -159,7 +159,7 @@ t_a_run_unregisters_itself() {
 
 t_the_wrapped_command_carries_the_run_marker() {
     new_case
-    run_net -- sh -c 'printf "%s" "$AGENT_REPL_SAFE_TEST_RUN" >"$0"; ls "$1" >"$2"' "$TMP/marker" "$G/agent-repl-safe-test-runs" "$TMP/registered"
+    run_net -- sh -c 'printf "%s" "$ZETTEL_SAFE_TEST_RUN" >"$0"; ls "$1" >"$2"' "$TMP/marker" "$G/zettel-safe-test-runs" "$TMP/registered"
     if [ "$RC" -eq 0 ] && [ -n "$(cat "$TMP/marker")" ] && [ "$(cat "$TMP/marker")" = "$(cat "$TMP/registered")" ] \
         && [[ "$(cat "$TMP/marker")" == *-[0-9]* ]]; then
         pass "the wrapped command carries the marker naming its run's registration, which ends in a pid"
@@ -205,7 +205,7 @@ t_head_moved_by_the_command_is_drift() {
 # tests run.
 t_a_dirtied_working_tree_is_not_drift() {
     new_case
-    run_net -- sh -c 'echo dirty >"$0"' "$REPO/modules/app/agent-repl/lisp/test-agent-repl.el"
+    run_net -- sh -c 'echo dirty >"$0"' "$REPO/modules/app/zettel/lisp/test-zettel.el"
     if [ "$RC" -eq 0 ] && [[ "$OUT" != *"DRIFT DETECTED"* ]] && [ -z "$(checkpoints)" ]; then
         pass "a working tree changed during the run is not drift"
     else
@@ -250,7 +250,7 @@ t_a_ref_moved_by_a_scrubbed_environment_is_drift() {
     # A unit that builds its git's environment from scratch drops the marker,
     # but its git still descends from the net.
     new_case
-    run_net -- env -u AGENT_REPL_SAFE_TEST_RUN git tag leaked "$HEAD0"
+    run_net -- env -u ZETTEL_SAFE_TEST_RUN git tag leaked "$HEAD0"
     if [ "$RC" -eq 2 ] && [[ "$OUT" == *"refs/tags/leaked pid="*" by=ancestry "* ]]; then
         pass "a ref moved by the run's git without the marker is still drift, by ancestry"
     else
@@ -333,7 +333,7 @@ t_a_gone_runs_registration_is_pruned() {
     sh -c 'exit 0' &
     gone=$!
     wait "$gone"
-    mkdir -p "$G/agent-repl-safe-test-runs/20261013-000000-$gone"
+    mkdir -p "$G/zettel-safe-test-runs/20261013-000000-$gone"
     run_net -- true
     if [ "$RC" -eq 0 ] && [[ "$OUT" == *"Removed the registration of a run that is gone: "*"20261013-000000-$gone (root pid $gone)"* ]] \
         && [ -z "$(registrations)" ]; then
@@ -345,7 +345,7 @@ t_a_gone_runs_registration_is_pruned() {
 
 t_a_live_runs_registration_is_kept() {
     new_case
-    mkdir -p "$G/agent-repl-safe-test-runs/20261013-000000-$$"
+    mkdir -p "$G/zettel-safe-test-runs/20261013-000000-$$"
     run_net -- true
     if [ "$RC" -eq 0 ] && [ "$(registrations)" = "20261013-000000-$$" ]; then
         pass "a concurrent live run's registration is never pruned"

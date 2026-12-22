@@ -1,0 +1,378 @@
+package merge
+
+import (
+	"context"
+	"reflect"
+	"strings"
+	"sync"
+	"testing"
+
+	"zettel/internal/desktopnotify"
+	"zettel/internal/dlog"
+	"zettel/internal/ids"
+	"zettel/internal/wsm"
+)
+
+// raisedBanner is one desktop banner a merge reported: its resolution's end
+// with its summary.
+type raisedBanner struct {
+	ws   ids.WorkspaceID
+	kind string
+	text string
+}
+
+// fakeBanners records every banner the merge queue raised, in order.
+type fakeBanners struct {
+	// told answers how many handbacks were sent so far; each resolved banner
+	// records it as it is raised (toldAt), so a test asserts the handback
+	// came first on the real order.
+	told func() int
+
+	mu     sync.Mutex
+	raised []raisedBanner
+	toldAt []int
+}
+
+func (b *fakeBanners) Checked(ws ids.WorkspaceID, summary string) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.raised = append(b.raised, raisedBanner{ws: ws, kind: desktopnotify.KindDeployChecked, text: summary})
+}
+
+func (b *fakeBanners) Resolved(ws ids.WorkspaceID, end desktopnotify.MergeEnd, summary string) {
+	told := b.told()
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.raised = append(b.raised, raisedBanner{ws: ws, kind: end.String(), text: summary})
+	b.toldAt = append(b.toldAt, told)
+}
+
+// handbacksBeforeResolved answers, for each resolved banner in order, how
+// many handbacks had been sent when it was raised.
+func (b *fakeBanners) handbacksBeforeResolved() []int {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return append([]int(nil), b.toldAt...)
+}
+
+// seen answers every banner raised so far.
+func (b *fakeBanners) seen() []raisedBanner {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return append([]raisedBanner(nil), b.raised...)
+}
+
+// kinds answers each raised banner's workspace and kind, without its text.
+func (b *fakeBanners) kinds() []raisedBanner {
+	var out []raisedBanner
+	for _, r := range b.seen() {
+		out = append(out, raisedBanner{ws: r.ws, kind: r.kind})
+	}
+	return out
+}
+
+// TestEveryEndOfARunningMergeReportsOnlyItsResolution pins that a merge
+// reports at most one banner, whichever way it ends: as it leaves the queue
+// for good, which a merge the user or the operator released does not report.
+func TestEveryEndOfARunningMergeReportsOnlyItsResolution(t *testing.T) {
+	for _, tc := range releaseCases() {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange and Act.
+			h := ended(t, tc.phase, tc.res)
+
+			// Assert.
+			var want []raisedBanner
+			switch {
+			case tc.phase == phaseLanded:
+				want = append(want, raisedBanner{ws: theWorkspace, kind: "landed"})
+			case tc.res.name != "evicted" && tc.res.name != "dequeued":
+				want = append(want, raisedBanner{ws: theWorkspace, kind: "abandoned"})
+			}
+			if got := h.banners.kinds(); !reflect.DeepEqual(got, want) {
+				t.Fatalf("banners = %+v, want %+v", got, want)
+			}
+		})
+	}
+}
+
+func TestAFailedMergeRaisesTheFailedBannerWithItsSummary(t *testing.T) {
+	// Arrange: a merge whose before-action fails.
+	h := newHarness(t)
+	h.emacsRepo()
+	h.configurePromptHooks([]string{"before"}, nil)
+	h.briefs["before"] = nil
+	h.turnCloses = []wsm.TurnClose{wsm.CloseFailed}
+	enqueue(t, h)
+
+	// Act
+	_ = h.admit(context.Background())
+
+	// Assert
+	got := h.banners.seen()
+	if len(got) != 1 || got[0].kind != "failed" || got[0].ws != theWorkspace || got[0].text == "" {
+		t.Fatalf("banners = %+v, want only the failed one with its summary", got)
+	}
+}
+
+// TestALandedMergeRaisesTheLandedBannerNamingItsTarget pins the landed
+// banner's line: the branch the source was merged into, read from the target
+// checkout, not the commit it landed as.
+func TestALandedMergeRaisesTheLandedBannerNamingItsTarget(t *testing.T) {
+	tests := []struct {
+		name   string
+		target string
+		want   string
+	}{
+		{name: "the default branch", target: "", want: "Merged into master"},
+		{name: "another branch", target: "develop", want: "Merged into develop"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange and Act
+			h := endedObserved(t, phaseLanded, resolution{}, func(h *harness) {
+				if tt.target != "" {
+					h.git.branches[h.targetD] = tt.target
+				}
+			})
+
+			// Assert
+			got := h.banners.seen()
+			if len(got) != 1 || got[0].kind != "landed" || got[0].ws != theWorkspace || got[0].text != tt.want {
+				t.Fatalf("banners = %+v, want only the landed one reading %q", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestDetachedOutcomeBannerLine(t *testing.T) {
+	tests := []struct {
+		name string
+		out  Ending
+		want string
+	}{
+		{name: "a landing names its target", out: Ending{Kind: EndingLanded, Summary: "it landed as commit abc", MergedInto: "master"}, want: "Merged into master"},
+		{name: "a branch already on its target keeps its summary", out: Ending{Kind: EndingLanded, Summary: "the branch was already on master; nothing needed merging"}, want: "the branch was already on master; nothing needed merging"},
+		{name: "a failure keeps its summary", out: Ending{Kind: EndingFailed, Summary: "the tests failed"}, want: "the tests failed"},
+		{name: "an abandonment keeps its summary", out: Ending{Kind: EndingAbandoned, Summary: "taken off the queue"}, want: "taken off the queue"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Act
+			got := tt.out.bannerLine()
+
+			// Assert
+			if got != tt.want {
+				t.Fatalf("bannerLine() = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestAMergePutInLineRaisesNoBanner(t *testing.T) {
+	// Arrange
+	h := newHarness(t)
+
+	// Act
+	enqueue(t, h)
+
+	// Assert
+	if got := h.banners.seen(); len(got) != 0 {
+		t.Fatalf("banners = %+v, want none: a merge put in line raises no banner", got)
+	}
+}
+
+func TestARequestDroppedBeforeItWasInLineRaisesNoBanner(t *testing.T) {
+	// Arrange: the requesting turn is still running.
+	h := newHarness(t)
+	h.inFlight = "turn-asking"
+	h.awaitGate = make(chan struct{})
+	if err := h.request(t, ownBranch, RequestedByAgent); err != nil {
+		t.Fatalf("Enqueue: %v", err)
+	}
+
+	// Act
+	if err := h.o.Evict(context.Background(), theWorkspace); err != nil {
+		t.Fatalf("Evict: %v", err)
+	}
+
+	// Assert
+	if got := h.banners.seen(); len(got) != 0 {
+		t.Fatalf("banners = %+v, want none for a merge never put in line", got)
+	}
+}
+
+func TestAMergeTheRestartCouldNotResumeRaisesTheFailedBanner(t *testing.T) {
+	// Arrange: an interrupted merge whose geometry was forgotten.
+	h := newHarness(t)
+	enqueue(t, h)
+	interruptMerge(t, h)
+	h.db.mu.Lock()
+	delete(h.db.jobs, theWorkspace)
+	h.db.mu.Unlock()
+
+	// Act
+	if err := h.o.Recover(context.Background()); err != nil {
+		t.Fatalf("Recover failed: %v", err)
+	}
+
+	// Assert
+	want := []raisedBanner{{ws: theWorkspace, kind: "failed"}}
+	if got := h.banners.kinds(); !reflect.DeepEqual(got, want) {
+		t.Fatalf("banners = %+v, want %+v", got, want)
+	}
+}
+
+func TestAWaitingMergeTheRestartCouldNotRequeueRaisesTheAbandonedBanner(t *testing.T) {
+	// Arrange: a merge queued before the shutdown, whose geometry is gone.
+	h := newHarness(t)
+	enqueue(t, h)
+	forgetJob(h, theWorkspace)
+	fresh, err := newOrchestrator(h.deps())
+	if err != nil {
+		t.Fatalf("building the successor: %v", err)
+	}
+
+	// Act
+	if err := fresh.Recover(context.Background()); err != nil {
+		t.Fatalf("Recover failed: %v", err)
+	}
+
+	// Assert
+	want := []raisedBanner{{ws: theWorkspace, kind: "abandoned"}}
+	if got := h.banners.kinds(); !reflect.DeepEqual(got, want) {
+		t.Fatalf("banners = %+v, want %+v", got, want)
+	}
+}
+
+func TestQueueRequestWithNoRecordedRequestIsAnError(t *testing.T) {
+	// Arrange: nothing was requested.
+	h := newHarness(t)
+
+	// Act
+	err := h.o.queueRequest(context.Background(), theWorkspace, h.repoKey())
+
+	// Assert
+	if err == nil || !strings.Contains(err.Error(), "no recorded request") {
+		t.Fatalf("queueRequest = %v, want the missing request named", err)
+	}
+	if _, ok := h.recordFor(dlog.LevelError, "daemon.merge.request"); !ok {
+		t.Fatal("the missing request was not recorded at ERROR")
+	}
+	if got := h.banners.seen(); len(got) != 0 {
+		t.Fatalf("banners = %+v, want none", got)
+	}
+}
+
+func TestDetachedOutcomeKindMergeEnd(t *testing.T) {
+	cases := []struct {
+		kind EndingKind
+		want desktopnotify.MergeEnd
+	}{
+		{kind: EndingLanded, want: desktopnotify.MergeLanded},
+		{kind: EndingFailed, want: desktopnotify.MergeFailed},
+		{kind: EndingAbandoned, want: desktopnotify.MergeAbandoned},
+	}
+	for _, tc := range cases {
+		t.Run(tc.kind.String(), func(t *testing.T) {
+			// Act
+			got := tc.kind.mergeEnd()
+
+			// Assert
+			if got != tc.want {
+				t.Fatalf("mergeEnd() = %s, want %s", got, tc.want)
+			}
+		})
+	}
+}
+
+// TestAMergesEndIsHandedBackBeforeItsResolvedBanner pins the order of every
+// resolution that hands its end back: the workspace is told first, and the
+// resolved banner and its chime come just after.
+func TestAMergesEndIsHandedBackBeforeItsResolvedBanner(t *testing.T) {
+	tests := []struct {
+		name    string
+		arrange func(t *testing.T, h *harness)
+		act     func(t *testing.T, h *harness)
+		end     string
+	}{
+		{
+			name: "a sync merge that failed",
+			arrange: func(t *testing.T, h *harness) {
+				h.emacsRepo()
+				h.configurePromptHooks([]string{"before"}, nil)
+				h.briefs["before"] = nil
+				h.turnCloses = []wsm.TurnClose{wsm.CloseFailed}
+				enqueue(t, h)
+			},
+			act: func(t *testing.T, h *harness) {
+				_ = h.admit(context.Background())
+			},
+			end: "failed",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			h := newHarness(t)
+			tt.arrange(t, h)
+
+			// Act
+			tt.act(t, h)
+
+			// Assert
+			raised := h.banners.seen()
+			if len(raised) == 0 || raised[len(raised)-1].kind != tt.end {
+				t.Fatalf("banners = %+v, want the last one %s", raised, tt.end)
+			}
+			if got := h.banners.handbacksBeforeResolved(); !reflect.DeepEqual(got, []int{1}) {
+				t.Fatalf("handbacks sent before each resolved banner = %v, want [1]: the end handed back first", got)
+			}
+		})
+	}
+}
+
+func TestTellThenRaiseTellsBeforeItRaisesTheResolvedBanner(t *testing.T) {
+	// Arrange
+	h := newHarness(t)
+	var order []string
+	tell := func() {
+		if len(h.banners.seen()) != 0 {
+			order = append(order, "raised before tell")
+		}
+		order = append(order, "told")
+	}
+
+	// Act
+	h.o.tellThenRaise(theWorkspace, Ending{Kind: EndingFailed, Summary: "the tests failed"}, tell)
+
+	// Assert
+	if !reflect.DeepEqual(order, []string{"told"}) {
+		t.Fatalf("order = %v, want the tell alone, before any banner", order)
+	}
+	want := []raisedBanner{{ws: theWorkspace, kind: "failed", text: "the tests failed"}}
+	if got := h.banners.seen(); !reflect.DeepEqual(got, want) {
+		t.Fatalf("banners = %+v, want %+v", got, want)
+	}
+}
+
+func TestDetachedOutcomeKindMergeEndPanicsOnAnUnknownKind(t *testing.T) {
+	// Assert
+	defer func() {
+		if recover() == nil {
+			t.Fatal("an unknown outcome kind was given a banner end")
+		}
+	}()
+
+	// Act
+	EndingKind(9).mergeEnd()
+}
+
+// bannerRaised reports whether the harness raised a banner of KIND.
+func (h *harness) bannerRaised(kind string) bool {
+	for _, b := range h.banners.seen() {
+		if b.kind == kind {
+			return true
+		}
+	}
+	return false
+}

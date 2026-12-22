@@ -1,4 +1,4 @@
-# Chess board in the agent-repl feed — vetting register
+# Chess board in the Zettel feed — vetting register
 
 Investigations owed by decisions in `chess-board-feed.md` that rest on
 unverified assumptions about the CEE CLI (explanation-engine `sdks/cli`).

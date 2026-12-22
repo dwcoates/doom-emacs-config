@@ -1,0 +1,1031 @@
+// endpoint_create_workspace.proto — CreateWorkspace: a new workspace in a
+// repository. SIDEBAR section. THE DAEMON DOES THE CREATING — it derives or
+// adopts the name (slug → branch → worktree dir), creates the branch and
+// worktree, records the merge layout facts and every creation fact below in
+// WSM, and registers the workspace; no host materialization round-trip
+// exists. Callers learn the identity from the response; everything else
+// (roster row, status) arrives on the roster stream.
+//
+// TWO CREATION FORMS, one request: the form arm IS the kind of create.
+//   - A STANDARD create is the ordinary workspace; it lands when it, its
+//     owner or the user asks (MergeWorkspace).
+//   - A ONE-SHOT is a fire-and-forget workspace that lands itself when its
+//     work is done: the daemon appends the repository's own completion
+//     directive to the commission, and the agent carries it out. A one-shot
+//     cut from an existing branch (WorkspaceSourceBranch) is how a workspace
+//     lands work it already has, such as a subagent's branch, as a child.
+//
+// NOTHING IS IMPLIED BUT THE RELATIONSHIP'S LANDING DEFAULT. Every standard and
+// one-shot form names its relationship to its creator's work (child or peer,
+// WorkspaceRelationship); every request names its context origin and its
+// requester. Where a workspace lands defaults by its relationship (a child into
+// its parent, a peer on the primary branch) and is otherwise named
+// (WorkspaceLandingTarget), and where it is cut from is its landing target's
+// tip unless a source branch is named (WorkspaceSourceBranch).
+//
+// THE WORKSPACES A CREATE DERIVES FROM ARE TOLD. When a workspace is created
+// from another's branch, or with another's conversation forked, each such
+// workspace gets a brief notice (conversation.v1.PromptOrigin
+// .PROMPT_ORIGIN_DERIVED_WORKSPACE_NOTICE) when the new workspace is created,
+// when it lands, and when it closes without landing -- one combined notice
+// when a workspace is both. The requester is never told about its own act.
+// Each notice is delivered on arrival, never held: it joins a source's
+// running turn after its current tool call, or starts a turn on an idle one.
+
+syntax = "proto3";
+
+package zettel.v1;
+
+import "zettel/v1/slack_thread.proto";
+import "zettel/v1/lifecycle_config_refusal.proto";
+import "zettel/v1/family.proto";
+import "zettel/v1/workspace_priority.proto";
+import "zettel/v1/workspace_topology.proto";
+import "conversation/v1/api.proto";
+import "conversation/v1/user.proto";
+import "repoconfig/v1/lifecycle_config.proto";
+import "workspace/v1/workspace.proto";
+
+option go_package = "zettel/proto/zettel/v1;zettelv1";
+
+message CreateWorkspaceRequest {
+  // The repository to create in.
+  workspace.v1.RepositoryRef repository = 1;
+
+  // THE ARM IS THE CREATION FORM. REQUIRED.
+  oneof form {
+    CreateWorkspaceStandard standard = 2;
+    CreateWorkspaceOneShot one_shot = 3;
+  }
+  // Tag 10 (`async_merge`) is RETIRED: a workspace lands work it already has
+  // as a one-shot cut from that work's branch (CreateWorkspaceOneShot
+  // .source_branch), never through a hidden merge workspace.
+  reserved 10;
+  reserved "async_merge";
+
+  // Who asked. Notices about the new workspace go to a requesting workspace,
+  // never to the user, and a requesting workspace is the new workspace's
+  // ORIGINATOR: its feed draws the new child's bubble (frontend.v1.FeedChild).
+  // REQUIRED.
+  WorkspaceRequester requester = 11;
+
+  // The conversation the new workspace starts with. REQUIRED: a fresh one, or
+  // a fork of a workspace of this repository, or a fork of a subagent's own
+  // conversation (WorkspaceContextOriginSubagent).
+  WorkspaceContextOrigin context_origin = 12;
+
+  // Tag 4 (`parent`) and tag 9 (`fork_source`) are RETIRED: the branch a
+  // workspace is cut from and lands in is its form's topology, and its
+  // conversation is `context_origin`, chosen independently.
+  reserved 4, 9;
+  reserved "parent", "fork_source";
+
+  // The session model at creation. UNSET = the daemon's default; presence,
+  // never an empty-string sentinel.
+  //
+  // ONLY A MODEL THE CREATING LOGIN KNOWS IS ACCEPTED: the name must be one of
+  // the options' `model.name` in the catalog ListCreationModels serves for
+  // this repository, verbatim. Any other name is refused before anything is
+  // named or built (`model_not_in_catalog`), and so is any name at all on a
+  // login that has served no catalog yet (`model_catalog_unknown`).
+  optional string model = 5;
+
+  // The workspace's priority. UNSET = unprioritized, and a child
+  // does not inherit its owner's priority. A new workspace lands second-to-last among
+  // the open workspaces of its priority, or second-to-last among all open
+  // workspaces when it has none or none share it; changeable later via
+  // SetWorkspacePriority.
+  optional WorkspacePriority priority = 6;
+
+  // Explicit consent to a session whose permission mode disables the
+  // permission gate. A creation that would produce an ungated session is
+  // REFUSED unless this is present — presence IS the consent.
+  optional CreateWorkspaceUngatedConsent allow_ungated = 7;
+
+  // A CLIENT-MINTED OPERATION ID that correlates this create to the staged
+  // progress the daemon pushes for it. PRESENCE IS OPT-IN TO OPTION B: a
+  // create that carries one is ACKED IMMEDIATELY (CreateWorkspaceAccepted)
+  // and its slow work — naming, worktree, bring-up — runs in the background,
+  // DETACHED FROM THIS REQUEST'S CONTEXT so a client deadline or cancellation
+  // can never kill git mid-`worktree add`; every stage and the terminal
+  // outcome then ride WatchDaemon's `mutation_progress` push, keyed on this
+  // id (workspace_mutation_progress.proto). UNSET = the synchronous form: the
+  // rpc blocks until the work finishes and answers success/error itself, with
+  // no progress pushed. The pre-detach refusals (validation, an unknown
+  // repository) are answered synchronously on `error` in BOTH forms; only the
+  // outcomes that can arrive after the ack — naming, worktree, spawn, and
+  // success — ride progress.
+  optional string op_id = 8;
+
+  // The Slack message the workspace was created to act on, when a Slack
+  // message started it (a bound emoji the user typed or reacted with). UNSET
+  // for every other create.
+  optional CreateWorkspaceSlackOrigin slack_origin = 13;
+
+  // WHO CREATED THE WORKSPACE, stated by the creator and recorded on the
+  // workspace for its life: it decides which kind's hooks every stage of the
+  // repository's lifecycle config runs for it (repoconfig.v1.LifecycleConfig).
+  // REQUIRED: an unset originator, or one with no arm, is a malformed request
+  // (Connect InvalidArgument). The daemon never infers it, from `slack_origin`
+  // or anything else: a creator that passes a Slack thread still says who it
+  // is.
+  WorkspaceOriginator originator = 14;
+
+  // BORN BACKLOGGED. Present and true = the workspace's row is inserted backlogged, in
+  // the insert's own transaction, so no roster the daemon publishes ever
+  // draws it visible (a backlogged workspace is the user's to reveal). UNSET =
+  // born visible. An intake workspace (a card's `?` question, a Slack emoji
+  // ack) is made this way: hiding it after it exists flashes it in the
+  // sidebar for as long as the second write takes.
+  optional bool backlogged = 15;
+
+  // WHERE THE WORKSPACE IS FILED, decided by the creator and written in the
+  // insert's own transaction, so the workspace is born in its subsection and
+  // never files itself as a first task. UNSET = born unsectioned, and a
+  // repository that has subsections asks the new workspace to file itself.
+  // PRESENT = the creator did the filing, so the daemon adds no filing note
+  // to the workspace's first message. Placing is an agent's act: the
+  // requester must be a workspace (`placement_requires_workspace`), and a
+  // placement on a child (`placement_on_child`) is refused, because a child
+  // sits wherever its owner does.
+  optional CreateWorkspacePlacement placement = 16;
+}
+
+// Where a created workspace is filed (CreateWorkspaceRequest.placement).
+message CreateWorkspacePlacement {
+  // REQUIRED.
+  oneof target {
+    // An EXISTING subsection of the workspace's repository, by name. A name
+    // no subsection of the repository carries is `unknown_placement_subsection`.
+    string subsection = 1;
+    // A NEW subsection created with the workspace in it.
+    CreateWorkspaceNewSubsection new_subsection = 2;
+  }
+}
+
+// A subsection made by the create that files the workspace into it.
+message CreateWorkspaceNewSubsection {
+  // The subsection's name. Blank is `blank_placement_subsection_name`.
+  string name = 1;
+  // Workspaces gathered into the new subsection beside the created one, by
+  // name. Each must be an OPEN, UNSECTIONED, TOP-LEVEL workspace of the
+  // create's repository and never a main workspace, else the create is
+  // refused with `gather_unknown_workspace` or `gather_not_gatherable` and
+  // nothing is created. Empty = the subsection holds only the new workspace.
+  repeated string gather = 2;
+}
+
+// Who created a workspace. THE ARM IS THE ORIGINATOR.
+message WorkspaceOriginator {
+  // The two kinds of workspace a repository's hooks tell apart.
+  oneof originator {
+    // The Slack emoji-ack reaction system (gns-sockets' dispatch of a bound
+    // emoji). REQUIRES `slack_origin`, the message it was dispatched for, and
+    // a create without it is refused (Connect InvalidArgument).
+    WorkspaceOriginatorEmojiAck emoji_ack = 1;
+    // The user, or another workspace's agent: every create that is not the
+    // emoji-ack system's.
+    WorkspaceOriginatorUserOrWorkspace user_or_workspace = 2;
+  }
+}
+
+// Created by the Slack emoji-ack reaction system. DELIBERATELY EMPTY: the
+// message it acts on is `CreateWorkspaceRequest.slack_origin`.
+message WorkspaceOriginatorEmojiAck {}
+
+// Created by the user or by another workspace. DELIBERATELY EMPTY: who asked is
+// `CreateWorkspaceRequest.requester`.
+message WorkspaceOriginatorUserOrWorkspace {}
+
+// THE ORIGINATING THREAD. A workspace created for a Slack message records the
+// message's link and stores it among its links as a reference
+// (WorkspaceLinkReference), labelled "Originating Slack thread". What the
+// thread is told of the workspace's lifecycle is the repository's hooks' to
+// say (repoconfig.v1.LifecycleConfig), and every script hook of the workspace
+// sees the link as ZETTEL_SLACK_THREAD and every prompt hook as
+// `{{slack_thread}}`. A create that asks for a subscription is also
+// subscribed to the thread (SubscribeSlackThread), in the same create: a
+// subscription Slack refuses fails the create, which is undone.
+message CreateWorkspaceSlackOrigin {
+  // The message's Slack link, as Slack's "Copy link" gives it: an https
+  // `<workspace>.slack.com/archives/<channel>/p<timestamp>` link, with
+  // `thread_ts` when the message is a reply. A link that is not one is a
+  // malformed request (Connect InvalidArgument).
+  string thread_url = 1;
+  // Subscribe the new workspace to the thread in this mode, as a
+  // SlackThreadSubscriptionOriginCreation subscription. UNSET = no
+  // subscription. Set with its mode unset is a malformed request.
+  optional SlackThreadMode subscribe = 2;
+}
+
+// The ordinary workspace create.
+message CreateWorkspaceStandard {
+  // The initial prompt the new workspace's session starts with. UNSET = an
+  // empty workspace; presence, never an empty UserSaid. Also the naming
+  // input: the daemon derives the slug from it when no name is supplied.
+  optional conversation.v1.UserSaid initial_prompt = 1;
+  // How the workspace stands to its creator's work. REQUIRED.
+  WorkspaceRelationship relationship = 7;
+  // Where the workspace is cut from and where it lands. UNSET = the
+  // relationship's default (WorkspaceLandingTarget). It is cut from the TIP of
+  // its source branch, read when the create runs.
+  optional WorkspaceLandingTarget landing_target = 8;
+  // Tag 9 (`owner_notice`) is RETIRED with WorkspaceOwnerNotice: every
+  // workspace lands itself, so no owner is owed a notice that landing a child
+  // is its responsibility.
+  reserved 9;
+  reserved "owner_notice";
+  // Tag 5 (`topology`) is RETIRED: the one choice it made is now two, the
+  // relationship and the landing target.
+  reserved 5;
+  reserved "topology";
+  // Tag 2 (`base_ref`) is RETIRED: a workspace is always cut from its source
+  // branch's tip, which the topology names.
+  reserved 2;
+  reserved "base_ref";
+  // A user-supplied workspace name. UNSET = the daemon mints the name
+  // (slug from the initial prompt when present).
+  optional string name = 3;
+  // Deploy hooks recorded at creation and run by EVERY deploy of this
+  // workspace, in place of its repository's hooks for the same stage.
+  optional CreateWorkspaceDeployHooks deploy_hooks = 6;
+  // Tag 4 (`merge_actions`) is RETIRED: a creation's hooks are deploy hooks,
+  // scripts or prompts.
+  reserved 4;
+  reserved "merge_actions";
+  // The existing branch the workspace is cut from, in place of its landing
+  // target's tip (WorkspaceSourceBranch). UNSET: cut from the landing
+  // target's tip.
+  optional WorkspaceSourceBranch source_branch = 10;
+}
+
+// A one-shot: repo-pinned, off the repo's default branch, named by the caller or the daemon —
+// the caller supplies the prompt and optionally a name (and the shared facts outside the
+// form arm); the daemon owns decoration.
+//
+// THE CALLER CHOOSES NOTHING ABOUT COMPLETION (owner ruling, 2026-09-12). A
+// repository states, in ONE plain-English file of its own policy directory,
+// what is to be done when the work is done; the daemon concatenates that
+// file to the commission and the AGENT carries it out. The daemon performs
+// no finish action programmatically, so there is nothing here to select.
+message CreateWorkspaceOneShot {
+  // Tags 2-3 / `self_merge` / `open_pr` are RETIRED (owner ruling,
+  // 2026-09-12): the finish oneof named a daemon-performed finish action —
+  // a self-merge or a pull request — and there is no finish choice at all
+  // any more. Completion is the repository's own directive, appended to the
+  // commission and carried out by the agent.
+  reserved 2, 3;
+  reserved "self_merge", "open_pr";
+
+  // The one-shot's commission. A one-shot IS its prompt — always set.
+  conversation.v1.UserSaid prompt = 1;
+
+  // How the one-shot stands to its creator's work. REQUIRED. A one-shot
+  // always lands itself, whatever its context: a child one-shot, fresh or
+  // forked, still nests under its parent and is followed by it, and lands its
+  // own work into its landing target.
+  WorkspaceRelationship relationship = 6;
+  // Where the one-shot is cut from and where it lands. UNSET = the
+  // relationship's default (WorkspaceLandingTarget).
+  optional WorkspaceLandingTarget landing_target = 7;
+  // Tag 5 (`topology`) is RETIRED: the one choice it made is now two, the
+  // relationship and the landing target.
+  reserved 5;
+  reserved "topology";
+
+  // The workspace the commission is ABOUT, when the one-shot was asked for
+  // from inside another workspace to fix something wrong with it (a defect in
+  // its feed, its state, its behavior). UNSET = the commission stands on its
+  // own words. PRESENT = the daemon opens the commission with a note naming
+  // this workspace — its name, worktree and branch — as the one the cited
+  // issue corresponds to, so the agent investigates that workspace's logs and
+  // records rather than its own. When this workspace's feed has a bubble
+  // selected as the request arrives, the daemon also quotes that bubble —
+  // its kind, feed row id and text — after the note, as the part of the
+  // workspace's view the commission most likely cites; the daemon holds the
+  // selection, so the request carries nothing more. The context workspace is neither the
+  // one-shot's owner nor its context origin: nothing of its conversation or
+  // worktree is carried over by naming it here.
+  optional CreateWorkspaceOneShotContext context = 4;
+
+  // A caller-supplied workspace name, under the same rule as
+  // CreateWorkspaceStandard.name. UNSET = the daemon mints the name from the
+  // prompt. Carried here because a one-shot's caller names the subject as
+  // often as a standard create's does, and a name the CLI took but the form
+  // could not carry was dropped silently (2026-11-03).
+  optional string name = 8;
+
+  // Where the one-shot's finish joins the merge queue, fixed now and stored
+  // with the workspace. SET: its finish (zettel.v1.FinishWorkspace) may
+  // name no placement and joins the queue here; a finish naming a different
+  // one is refused (`placement_conflicts_with_stored`), so whoever created
+  // the one-shot decides where its work lands in line, not the one-shot.
+  // UNSET: every finish names its own placement, as before. A production
+  // lead's children are always created with `front`.
+  optional MergeQueuePlacement finish_placement = 9;
+
+  // The existing branch the one-shot is cut from, in place of its landing
+  // target's tip (WorkspaceSourceBranch): how a workspace lands work it
+  // already has, such as its own branch while it keeps working, or a
+  // subagent's branch, as a one-shot child whose commission says what to do
+  // with it. UNSET: cut from the landing target's tip.
+  optional WorkspaceSourceBranch source_branch = 10;
+  // Another workspace to CLOSE once this one-shot lands, such as the
+  // workspace whose branch it was cut from when that workspace is done once
+  // its work lands. It must be open, in the create's repository, and neither
+  // the requester nor the one-shot; otherwise refused
+  // (`unknown_close_after`). A one-shot that closes without landing closes
+  // nothing. UNSET: no other workspace is closed.
+  optional CreateWorkspaceCloseAfter close_after = 11;
+  // TRUE removes, once the one-shot lands, the worktree that had
+  // `source_branch` checked out when the create ran, to keep disk use
+  // bounded. Never removed: the requester's worktree, the repository's main
+  // worktree, any registered workspace's worktree, or a worktree with
+  // uncommitted changes (git's own refusal stands and is logged). No branch
+  // is ever deleted. Refused as invalid without `source_branch`. A one-shot
+  // that closes without landing removes nothing.
+  bool cleanup_source_worktree = 12;
+  // TRUE compacts the REQUESTER's conversation once the one-shot lands, right
+  // after the requester is told of the landing, through the prompt queue
+  // (conversation.v1.PromptOrigin.PROMPT_ORIGIN_MERGE_COMPACT_AFTER). Refused
+  // as invalid when the requester is the user. A one-shot that closes without
+  // landing compacts nothing.
+  bool compact_requester_after = 13;
+  // Deploy hooks recorded at creation and run by the one-shot's deploy, in
+  // place of its repository's hooks for the same stage. UNSET, or a stage
+  // left empty: that stage runs the repository's own hooks.
+  optional CreateWorkspaceDeployHooks deploy_hooks = 14;
+  // Profile the one-shot's merge test gate (testrun.v1.TestRunRequest
+  // .profile): every unit the gate runs, and the production processes its
+  // tests start, write CPU profiles beside the gate's run log. Off by
+  // default; a gate profiles only when its workspace's creator asks.
+  bool profile_gate = 15;
+}
+
+// The workspace a one-shot closes once it lands.
+message CreateWorkspaceCloseAfter {
+  // The workspace to close, as the roster served it.
+  workspace.v1.WorkspaceRef workspace = 1;
+}
+
+// The workspace a one-shot's commission concerns.
+message CreateWorkspaceOneShotContext {
+  // The workspace the cited issue corresponds to, as the roster served it.
+  // Must be a workspace the daemon's registry holds; a ref it does not hold
+  // is refused with `CreateWorkspaceError.unknown_context_workspace` before
+  // anything is minted.
+  workspace.v1.WorkspaceRef workspace = 1;
+}
+
+// Presence is the fact: the caller consents to an ungated session.
+message CreateWorkspaceUngatedConsent {
+}
+
+
+
+// Deploy hooks a request supplies. A stage given here REPLACES the
+// repository's own hooks for that stage (repoconfig.v1.LifecycleConfig), of
+// whichever kind of workspace, for the deploys the request covers; a stage
+// left empty runs the repository's. Each hook is a script or a prompt, exactly
+// as in the repository's config, and a failed one fails the deploy; a
+// `builtin` hook is refused (Connect InvalidArgument), since a request names
+// no stage default. The `deploy` stage is the repository's alone.
+message CreateWorkspaceDeployHooks {
+  // Run in place of the repository's `pre_deploy` hooks, before the local
+  // merge.
+  repeated repoconfig.v1.Hook pre_deploy = 1;
+  // Run in place of the repository's `post_deploy` hooks, after the deploy
+  // stage.
+  repeated repoconfig.v1.Hook post_deploy = 2;
+}
+
+// THE ARM IS THE OUTCOME.
+message CreateWorkspaceResponse {
+  oneof result {
+    CreateWorkspaceSuccess success = 1;
+    CreateWorkspaceError error = 2;
+    // THE OPTION-B ACK. Answered — instead of `success`/`error` — precisely
+    // when the request carried an `op_id`: the create was accepted and its
+    // work is now running in the background, so this rpc returns at once and
+    // the real outcome rides WatchDaemon's `mutation_progress`, keyed on the
+    // same id. It carries nothing but the echoed id: the workspace has no
+    // identity yet (naming has not run), so there is nothing else to hand back.
+    CreateWorkspaceAccepted accepted = 3;
+    // THE CREATE WAITS FOR THE NETWORK. Answered -- instead of `success` or
+    // `error` -- by the synchronous form when the create's naming call could
+    // not run because this machine cannot reach the network. Nothing was
+    // refused and nothing failed: the daemon holds the create durably and
+    // completes it, from the naming call, once the network is restored. The
+    // requesting workspace, if one asked, is told when it was created.
+    CreateWorkspaceWaitingForNetwork waiting_for_network = 5;
+    // THE CREATE WAITS FOR THE REQUESTER'S TURN. Answered -- instead of
+    // `success` or `error` -- by the synchronous form when a WORKSPACE forks
+    // ITS OWN conversation from inside its conversation's first turn, which
+    // has nothing finished to carry yet. Nothing was refused and nothing
+    // failed: the daemon holds the create durably and makes it once that turn
+    // ends, so the fork carries the requesting turn. The requester is told
+    // when it was created. Only ever answered to a workspace requester (a
+    // user's create never forks itself).
+    CreateWorkspaceWaitingForRequesterTurn waiting_for_requester_turn = 6;
+  }
+}
+
+// A create held until its requesting workspace's turn ends. Like
+// CreateWorkspaceWaitingForNetwork it is an ANSWER, not a failure: the create
+// completes exactly as it would have once the turn has ended.
+message CreateWorkspaceWaitingForRequesterTurn {
+  // The pending create that waits. An identical request asked while it waits
+  // is answered with this same ref.
+  PendingCreateRef create = 1;
+}
+
+// The typed identity of one pending create: a create the daemon is running or
+// holding for the network. Minted by the daemon when the create is first
+// asked for and handed back unchanged; a request identical to a pending create
+// is answered with that create's ref rather than starting a second one.
+message PendingCreateRef {
+  // Opaque to the client: minted by the daemon, stable for the create's whole
+  // life, across daemon restarts and handovers.
+  string id = 1;
+}
+
+// A create held until the network is restored. It is an ANSWER, not a
+// failure: the create will complete exactly as it would have, and a client
+// draws it as waiting, never as failed.
+message CreateWorkspaceWaitingForNetwork {
+  // The pending create that waits. An identical request asked while it waits
+  // is answered with this same ref.
+  PendingCreateRef create = 1;
+}
+
+// The request was identical to a create already pending (the same
+// repository, topology, owner, context or fork source, one-shot, name, model,
+// priority and initial prompt after whitespace trimming), so no second create
+// was started: this request joined that one.
+message CreateWorkspaceJoined {
+  // The pending create this request joined.
+  PendingCreateRef create = 1;
+}
+
+
+// The option-B acknowledgement: the create was accepted and detached to the
+// background. The minted workspace identity arrives later on the progress
+// channel's terminal `succeeded` event, never here.
+message CreateWorkspaceAccepted {
+  // The op_id the request supplied, echoed back so the client can assert the
+  // ack correlates to the create it issued.
+  string op_id = 1;
+  // UNSET = this request started a create of its own. SET = the request was
+  // identical to a create already pending, which it joined: no second create
+  // runs, and this op_id receives that create's progress and its terminal
+  // outcome from here on, exactly as the first requester's op does.
+  optional CreateWorkspaceJoined joined = 2;
+}
+
+// The created workspace's identity — the dir the daemon minted. Everything
+// else arrives on the roster stream.
+message CreateWorkspaceSuccess {
+  workspace.v1.WorkspaceRef workspace = 1;
+  // Set when the new workspace's session came up parked at its cold gate (a
+  // fork of a conversation whose prompt cache is cold): the workspace is
+  // created and its initial prompt is HELD at the gate, sent once the user
+  // answers it in the workspace (owner ruling, 2026-11-18). Unset when the
+  // initial prompt was delivered or held for any other reason.
+  CreateWorkspaceHeldAtColdGate held_at_cold_gate = 2;
+}
+
+// CreateWorkspaceHeldAtColdGate says the initial prompt waits at the new
+// workspace's cold gate.
+message CreateWorkspaceHeldAtColdGate {
+  // The new conversation's context size, in tokens, as the gate states it.
+  uint64 context_tokens = 1;
+}
+
+// Arms derived from the daemon's refusal sites (landing 4, 2026-08-29).
+// Validation failures (unset field, UNSPECIFIED enum, blank string) are Connect InvalidArgument, never an arm.
+message CreateWorkspaceError {
+  // Tags 3-4 retired with the finish oneof (see the oneof comment). Tags 5,
+  // 8, 9 and 15 are RETIRED with `parent` and `base_ref`: a child's owner is
+  // `unknown_owner`, a forked workspace without a conversation is
+  // `fork_source_has_no_conversation`, and a workspace is always cut from its
+  // source branch's tip.
+  // Tag 24 (`one_shot_owner_lands`) is RETIRED: a one-shot always lands
+  // itself, so a child one-shot whose context is fresh is created like any
+  // other. Tags 22 and 23 (`owner_notice_required`, `owner_notice_unexpected`)
+  // are RETIRED with the owner notice: every workspace lands itself, so no
+  // create owes its owner a notice.
+  // Tag 27 (`async_merge_branch_owned`) is RETIRED (owner ruling,
+  // 2026-11-10): who owns an async merge's branch is never a ground for
+  // refusing it.
+  // Tag 36 (`async_merge_requester_queued`) is RETIRED (owner ruling,
+  // 2026-11-12): each async request is recorded on its own, so a requester
+  // asks for any number in one turn, beside a merge of its own branch.
+  // Tags 4, 26, 28-35, 37, 38, 40, 41, 45, 56, 62 and 65 are RETIRED
+  // with the async merge form (CreateWorkspaceRequest.async_merge): the
+  // refusals only it raised. A one-shot cut from a source branch is refused
+  // `unknown_source_branch`, `unknown_subagent` and `unknown_close_after`
+  // instead.
+  // Tag 54 (`requester_bypassing_queue`) is RETIRED (owner ruling,
+  // 2026-11-14): the merge queue keeps running while a workspace holds the
+  // queue bypass mode, so what it creates lands through the queue as usual.
+  // That ruling is itself reversed (2026-12-21): a holder creates nothing,
+  // refused as `requested_while_bypassing_queue` (tag 74).
+  // Tag 64 (`requested_by_production_mediator`) is RETIRED (2026-12-05): the
+  // repository's lead, which replaced the production mediator, creates its
+  // children like any other workspace.
+  reserved 3, 4, 5, 8, 9, 15, 22, 23, 24, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 40, 41, 45, 54, 56, 62, 64, 65;
+  reserved "finish_required", "finish_not_one_shot", "fork_parent_has_no_conversation", "unknown_parent", "base_ref_unresolved", "base_ref_off_primary_branch", "one_shot_owner_lands", "owner_notice_required", "owner_notice_unexpected", "async_merge_branch_owned", "async_merge_requester_queued", "requester_bypassing_queue", "async_merge_unknown_branch", "async_merge_unknown_subagent", "async_merge_unknown_maker", "async_merge_context_not_maker", "async_merge_name_taken", "async_merge_unknown_close_after", "op_id_with_async_merge", "version_increment_required", "version_increment_unexpected", "async_merge_requester_merging", "async_merge_requester_session_deleted", "async_merge_no_deploy_config", "async_merge_deploy_config_invalid", "placement_behind_not_in_line", "placement_on_merge_workspace", "async_merge_name_off_queue", "async_merge_rule_checks_failed", "requested_by_production_mediator";
+  oneof cause {
+    // An ungated permission mode was asked for without the explicit consent.
+    CreateWorkspaceUngatedWithoutConsent ungated_without_consent = 1;
+    // No slug could be derived for the workspace's branch and dir.
+    CreateWorkspaceNoSlug no_slug = 2;
+    // Tags 3-4 / `finish_required` / `finish_not_one_shot` are RETIRED
+    // (owner ruling, 2026-09-12): both refused a badly-placed finish
+    // action, and a one-shot no longer carries one — completion is the
+    // repository's own directive, so neither fault is representable.
+    // The named brief file is absent.
+    CreateWorkspaceBriefMissing brief_missing = 6;
+    // The repository the form names is not one the daemon knows.
+    CreateWorkspaceUnknownRepository unknown_repository = 7;
+    // Creating the worktree failed.
+    CreateWorkspaceWorktreeCreationFailed worktree_creation_failed = 10;
+    // Spawning the created workspace's shim failed.
+    CreateWorkspaceSpawnFailed spawn_failed = 11;
+    // A one-shot was asked for in a repository that states no one-shot
+    // policy of its own.
+    CreateWorkspaceOneShotPolicyMissing one_shot_policy_missing = 12;
+    // The daemon could not mint a name for a create that supplied none.
+    CreateWorkspaceNamingFailed naming_failed = 13;
+    // The repository, or the worktree the create would register, lies inside
+    // a temporary directory.
+    CreateWorkspaceInsideTemporaryDirectory inside_temporary_directory = 14;
+    // The forked workspace (context_origin.fork) is not in the daemon's
+    // registry, in any repository.
+    CreateWorkspaceUnknownForkSource unknown_fork_source = 16;
+    // The forked workspace has no conversation to fork.
+    CreateWorkspaceForkSourceHasNoConversation fork_source_has_no_conversation = 17;
+    // The forked workspace is in the first turn of its conversation, so it
+    // has no finished turn: a fork carries only a source's finished turns,
+    // never the one in flight, and this fork would carry nothing. Decided
+    // before anything is named, recorded or materialized. The caller creates
+    // the workspace with a fresh context, carrying what it meant to hand over
+    // in the initial prompt, or forks once that first turn has ended. A
+    // requesting workspace forking ITSELF is never refused on this arm: its
+    // create waits for its turn (`waiting_for_requester_turn`).
+    CreateWorkspaceForkSourceHasNoFinishedTurn fork_source_has_no_finished_turn = 48;
+    // The supplied name is being claimed by another create in flight, which
+    // registers under it. Nothing was named or built; the caller asks again
+    // with another name, or once that create has ended.
+    CreateWorkspaceNameReserved name_reserved = 18;
+    // The supplied name is already the name or branch of a registered
+    // workspace that has not landed, open or closed. Checked under the same
+    // lock that claims a name, so two creates of one name can never both pass
+    // it: the second is answered with the first's workspace.
+    CreateWorkspaceNameHeld name_held = 47;
+    // The supplied name's branch already exists in the repository, and no
+    // registered workspace that has not landed holds it: a branch nothing the
+    // daemon serves owns, such as one a landed workspace left behind or one
+    // cut by hand. Checked under the same lock that claims a name, before any
+    // git runs, so the create is refused here rather than by `git worktree
+    // add`. Nothing was claimed, built or created.
+    CreateWorkspaceNameBranchExists name_branch_exists = 51;
+    // The supplied name breaks the naming rule, so it cannot be the
+    // workspace's branch, worktree directory and tab label. Nothing was
+    // claimed, built or created.
+    CreateWorkspaceInvalidName invalid_name = 42;
+    // The one-shot's context workspace is not in the daemon's registry.
+    CreateWorkspaceUnknownContextWorkspace unknown_context_workspace = 19;
+    // The named parent, or the workspace landed into, is backlogged or closed,
+    // and creating the workspace would make an open child of, or an open
+    // branch landing into, a workspace outside the Open section.
+    WorkspaceParentNotOpen parent_not_open = 20;
+    // The child's parent is not in the daemon's registry, in any repository.
+    CreateWorkspaceUnknownOwner unknown_owner = 21;
+    // The workspace to land into (WorkspaceLandingTarget.workspace) is not in
+    // the daemon's registry, or is of another repository than the create's:
+    // no branch crosses repositories. Nothing was created.
+    CreateWorkspaceUnknownLandingTarget unknown_landing_target = 46;
+    // The requesting workspace is not in the daemon's registry.
+    CreateWorkspaceUnknownRequester unknown_requester = 25;
+    // The source branch (WorkspaceSourceBranch) does not exist in the
+    // repository. Nothing was named or built.
+    CreateWorkspaceUnknownSourceBranch unknown_source_branch = 66;
+    // No workspace's session of the repository holds the subagent the
+    // context origin forks (WorkspaceContextOriginSubagent). Nothing was
+    // named or built.
+    CreateWorkspaceUnknownSubagent unknown_subagent = 67;
+    // The one-shot's close-after workspace is not open, is in another
+    // repository, or is the requester itself. Nothing was named or built.
+    CreateWorkspaceUnknownCloseAfter unknown_close_after = 68;
+    // The transcript the context origin forks
+    // (WorkspaceContextOriginTranscript) is not on disk. Nothing was named
+    // or built.
+    CreateWorkspaceTranscriptMissing transcript_missing = 69;
+    // The transcript the context origin forks is on disk but could not be
+    // read. Nothing was named or built.
+    CreateWorkspaceTranscriptUnreadable transcript_unreadable = 70;
+    // The file the context origin forks is no vendor transcript: its path is
+    // not filed as one, or its records name no session and working
+    // directory that agree with that path. Nothing was named or built.
+    CreateWorkspaceNotATranscript not_a_transcript = 71;
+    // A primary create cut from origin (WorkspaceLandingTargetPrimary.from_origin)
+    // could not fetch origin's primary branch. Nothing was created.
+    CreateWorkspaceOriginFetchFailed origin_fetch_failed = 39;
+    // A primary create cut from origin names a remote the repository does not
+    // have, so there was nothing to fetch. Nothing was created.
+    CreateWorkspaceOriginRemoteMissing origin_remote_missing = 73;
+    // This daemon is handing its workspaces to a successor and admits no new
+    // create: a create admitted now could still be materializing when the
+    // handover snapshots what it serves. Nothing was created; the same
+    // request sent to `address` is created there.
+    CreateWorkspaceTransferringAway transferring_away = 43;
+    // This daemon is standing down with no successor listening yet (a drain,
+    // a restart across a state layout change, a signal) and admits no new
+    // create. Nothing was created; the daemon that serves next creates it.
+    CreateWorkspaceStandingDown standing_down = 44;
+    // The requested model is not in the catalog of the login the workspace
+    // would spend as. Nothing was named or built.
+    CreateWorkspaceModelNotInCatalog model_not_in_catalog = 49;
+    // A model was requested, but no session on the login the workspace would
+    // spend as has served a catalog yet, so no model is known to it. Nothing
+    // was named or built; the same create without a model runs under the
+    // daemon's default.
+    CreateWorkspaceModelCatalogUnknown model_catalog_unknown = 50;
+    // The repository's `.zettel/lifecycle.yaml` is unusable, so the
+    // create's creation stage cannot be read. Nothing was named or built. A
+    // repository with NO config is no refusal: its creates run only the
+    // built-in creation defaults.
+    LifecycleConfigInvalid lifecycle_config_invalid = 52;
+    // A creation-stage script hook failed. The create was UNDONE (its
+    // worktree, branch and registration removed), as every failed create is,
+    // and the repository's main workspace was asked to find out why.
+    CreateWorkspaceCreationHookFailed creation_hook_failed = 53;
+    // The placement names a workspace with a parent: a child sits wherever
+    // its owner does. Nothing was created.
+    CreateWorkspacePlacementOnChild placement_on_child = 55;
+    // The placement's requester is the user, not a workspace. Nothing was
+    // created.
+    CreateWorkspacePlacementRequiresWorkspace placement_requires_workspace = 57;
+    // The placement names a subsection the repository does not have.
+    CreateWorkspaceUnknownPlacementSubsection unknown_placement_subsection = 58;
+    // The placement's new subsection has a blank name.
+    CreateWorkspaceBlankPlacementSubsectionName blank_placement_subsection_name = 59;
+    // A workspace the placement gathers is not one the repository holds.
+    CreateWorkspaceGatherUnknownWorkspace gather_unknown_workspace = 60;
+    // A workspace the placement gathers is known but cannot be gathered: it
+    // is closed, a child, a main workspace, already in a
+    // subsection, of another repository, or named twice.
+    CreateWorkspaceGatherNotGatherable gather_not_gatherable = 61;
+    // The requester is its repository's merge queue lead, which never
+    // creates a workspace of any kind: it does all of its work in its own
+    // session (owner ruling, 2026-11-18).
+    CreateWorkspaceRequestedByMergeQueueLead requested_by_merge_queue_lead = 63 [json_name = "requestedByDeployMediator"];
+    // The create's parent is its repository's merge queue lead: a workspace
+    // joins the merge queue's space only by joining the queue, through a
+    // merge, never by a create. Nothing was created.
+    CreateWorkspaceMergeQueueSpace merge_queue_space = 72;
+    // The requester holds its repository's queue bypass mode, which never
+    // uses the merge queue and does its own work, creating no workspace
+    // (owner ruling, 2026-12-21, reversing 2026-11-14's). Only a create the
+    // user asks for explicitly, sent as the user's own, is let through.
+    // Nothing was created.
+    CreateWorkspaceRequestedWhileBypassingQueue requested_while_bypassing_queue = 74;
+  }
+}
+// A create into the merge queue's space. DELIBERATELY EMPTY: the request
+// named the merge queue's lead as the parent.
+message CreateWorkspaceMergeQueueSpace {}
+// A placement on a child workspace.
+message CreateWorkspacePlacementOnChild {
+  // The sentence naming the child's owner as the one whose place it takes.
+  string detail = 1;
+}
+// A placement asked by the user, who has no agent to file for.
+message CreateWorkspacePlacementRequiresWorkspace {
+  string detail = 1;
+}
+// A subsection name the repository does not carry.
+message CreateWorkspaceUnknownPlacementSubsection {
+  // The name as requested.
+  string name = 1;
+}
+// A new subsection's blank name.
+message CreateWorkspaceBlankPlacementSubsectionName {
+  string detail = 1;
+}
+// A gathered workspace name the repository does not hold.
+message CreateWorkspaceGatherUnknownWorkspace {
+  // The name as requested.
+  string name = 1;
+}
+// A gathered workspace that cannot be gathered.
+message CreateWorkspaceGatherNotGatherable {
+  // The gathered workspace.
+  workspace.v1.WorkspaceRef workspace = 1;
+  // Why it cannot be gathered, as a sentence.
+  string detail = 2;
+}
+// A create the repository's merge queue lead asked for. The merge queue lead
+// checks every deploy and fixes what it dispatches on its own branch, so a
+// workspace it made would carry work the lead owns out of its session and
+// out of the deploy check that follows its fix. Refused before anything is
+// named or built.
+// A create a workspace holding its repository's queue bypass mode asked for.
+message CreateWorkspaceRequestedWhileBypassingQueue {
+  // The workspace that holds the mode and asked.
+  workspace.v1.WorkspaceRef workspace = 1;
+  // Why the create is refused and what the requester does instead, as a
+  // sentence its agent reads: the work is done in its own session and lands
+  // directly with land-direct.sh.
+  string detail = 2;
+}
+message CreateWorkspaceRequestedByMergeQueueLead {
+  // The merge queue lead that asked.
+  workspace.v1.WorkspaceRef workspace = 1;
+  // Why the create is refused and where the work belongs, as a sentence the
+  // lead's agent reads: it does the work in its own session.
+  string detail = 2;
+}
+// A requested model the creating login does not offer.
+message CreateWorkspaceModelNotInCatalog {
+  // The model as requested.
+  string model = 1;
+  // The account root (login) the workspace would spend as.
+  string config_dir = 2;
+  // The login's catalog, in the vendor's order: the models a create may name.
+  repeated conversation.v1.ModelOption options = 3;
+}
+// A requested model on a login with no recorded catalog.
+message CreateWorkspaceModelCatalogUnknown {
+  // The model as requested.
+  string model = 1;
+  // The account root (login) the workspace would spend as.
+  string config_dir = 2;
+}
+// A create this daemon did not admit because it is handing over. Every create
+// it admitted before closing finishes before the handover lists what it
+// serves, so none is ever cut off by it.
+message CreateWorkspaceTransferringAway {
+  // The successor's `127.0.0.1:<port>`, so the client sends the create there.
+  string address = 1;
+}
+// A create this daemon did not admit because it is standing down with no
+// successor. Every create it admitted before closing finishes before it exits.
+message CreateWorkspaceStandingDown {}
+message CreateWorkspaceUngatedWithoutConsent {}
+message CreateWorkspaceNoSlug {}
+message CreateWorkspaceBriefMissing {
+  // The brief's name, as asked for.
+  string name = 1;
+}
+message CreateWorkspaceUnknownRepository {}
+// The directory lies inside a temporary directory (owner ruling,
+// 2026-10-06): Zettel does not register temporary folders. A temporary
+// folder is scratch space the OS or a test run purges, so a roster row for
+// it names a directory about to vanish.
+message CreateWorkspaceInsideTemporaryDirectory {
+  // The refused directory, canonical (symlinks resolved, on-disk case).
+  string dir = 1;
+  // The canonical temporary root `dir` lies inside: the process's own
+  // temporary directory, `/tmp`, `/var/tmp` or `/var/folders`.
+  string temporary_root = 2;
+}
+// Names the forked workspace the registry does not hold.
+message CreateWorkspaceUnknownForkSource {
+  workspace.v1.WorkspaceRef workspace = 1;
+}
+// Names the forked workspace that has no conversation.
+message CreateWorkspaceForkSourceHasNoConversation {
+  workspace.v1.WorkspaceRef workspace = 1;
+}
+// Names the forked workspace that is still in its conversation's first turn.
+message CreateWorkspaceForkSourceHasNoFinishedTurn {
+  workspace.v1.WorkspaceRef workspace = 1;
+}
+// Names the one-shot context workspace the registry does not hold
+// (CreateWorkspaceOneShot.context).
+message CreateWorkspaceUnknownContextWorkspace {
+  // The context workspace as the request named it.
+  workspace.v1.WorkspaceRef workspace = 1;
+}
+// A supplied name a registered workspace that has NOT LANDED already holds,
+// as its name or its branch. A landed workspace's name is free to use again:
+// its branch is deleted at its landing. A caller that creates a workspace of
+// a stable name to keep exactly one of it (the RAM disk investigation) reads
+// this arm as "it is already there", naming it by `workspace`.
+message CreateWorkspaceNameHeld {
+  // The branch the supplied name resolves to.
+  string branch = 1;
+  // The workspace holding the name.
+  workspace.v1.WorkspaceRef workspace = 2;
+  // Whether that workspace is open; false for a closed one that never
+  // landed, which is reopened rather than created again.
+  bool open = 3;
+}
+// A supplied name whose branch already exists in the repository while no
+// registered workspace that has not landed holds it
+// (CreateWorkspaceError.name_branch_exists). The create would otherwise reach
+// `git worktree add -b`, which refuses an existing branch. A branch a landed
+// workspace left behind is deleted by the daemon's landed-branch sweep once
+// its tip is verified landed, after which the same name is free again; a
+// branch the sweep keeps names, in the daemon's log, why it was kept.
+//
+// WHOSE BRANCH IT IS decides whether the refusal is a fault: a branch a landed
+// workspace left behind (`landed_workspace` set) is one the sweep kept, which
+// the repository's main worktree is asked to investigate; a branch no
+// registered workspace ever held (`landed_workspace` unset) was cut by hand,
+// and naming it is the caller's own input to correct, reported to no one.
+message CreateWorkspaceNameBranchExists {
+  // The branch the supplied name resolves to.
+  string branch = 1;
+  // The commit the existing branch points at, so the caller can tell which
+  // work it holds before deleting or reusing it.
+  string head = 2;
+  // The landed workspace whose name or branch the existing branch is, which
+  // the landed-branch sweep kept; unset when no registered workspace holds
+  // it, a branch cut by hand.
+  workspace.v1.WorkspaceRef landed_workspace = 3;
+}
+// A supplied name (CreateWorkspaceStandard.name) that breaks the naming rule.
+// The name is the workspace's branch, its worktree directory and its tab
+// label, so it is checked before anything is claimed or built: a name `git`
+// or the filesystem would refuse, or one a person would not type as a label
+// (spaces, punctuation, a pasted prompt), is refused here with the part that
+// broke the rule, never handed to `git` to fail on.
+//
+// The rule reads the name as `/`-separated components. The LAST component is
+// the slug: lowercase ASCII letters and digits in hyphen-separated words, with
+// no leading, trailing or doubled hyphen. Every EARLIER component is a prefix
+// (a person's initials, a team): ASCII letters and digits, optionally joined
+// by single `.`, `_` or `-`. A name the daemon mints is held to the same
+// slug shape plus word and length limits; a supplied name has no such limits.
+message CreateWorkspaceInvalidName {
+  // The name as supplied, with surrounding whitespace trimmed.
+  string name = 1;
+  // The `/`-separated component of `name` that broke its rule, exactly as it
+  // appears in `name`. Empty when that component is empty (a leading,
+  // trailing or doubled `/`), which is itself the breach.
+  string component = 2;
+  // Which rule `component` broke. The arm is set from where the component
+  // sits in the name, so a client words the refusal from the arm alone.
+  oneof rule {
+    // The last component is not a slug.
+    CreateWorkspaceInvalidNameSlug slug = 3;
+    // A component before the last is not a prefix.
+    CreateWorkspaceInvalidNamePrefix prefix = 4;
+    // The name lies in the daemon's own branch namespace, whose first
+    // component is `zettel`; `component` is that first component.
+    CreateWorkspaceInvalidNameReserved reserved = 5;
+  }
+}
+// The name's last component, its slug, is not lowercase hyphen-separated
+// ASCII alphanumeric words.
+message CreateWorkspaceInvalidNameSlug {}
+// A prefix component of the name is empty, or is not ASCII letters and digits
+// joined by single `.`, `_` or `-`.
+message CreateWorkspaceInvalidNamePrefix {}
+// The name's last component is a standing workspace's name, one the daemon
+// keeps for a workspace it makes and owns itself (the merge queue's lead,
+// `deploy-mediator`). No create or rename name outside
+// the daemon may end in one, so the branch and the
+// worktree directory the daemon makes for itself can never collide with one
+// a person or an agent made.
+message CreateWorkspaceInvalidNameReserved {}
+// Names the parent the registry does not hold.
+message CreateWorkspaceUnknownOwner {
+  // The parent as the request named it.
+  workspace.v1.WorkspaceRef owner = 1;
+}
+// Names the workspace to land into that the registry does not hold in the
+// create's repository.
+message CreateWorkspaceUnknownLandingTarget {
+  // The workspace as the request named it.
+  workspace.v1.WorkspaceRef workspace = 1;
+}
+// The name another create in flight claims.
+message CreateWorkspaceNameReserved {
+  // The branch the supplied name resolves to.
+  string branch = 1;
+}
+// Names the source branch that does not exist.
+message CreateWorkspaceUnknownSourceBranch {
+  // The branch as the request named it.
+  string branch = 1;
+}
+// Names the subagent no workspace's session holds.
+message CreateWorkspaceUnknownSubagent {
+  // The subagent id as the request named it.
+  string agent_id = 1;
+}
+// Names the transcript that is not on disk.
+message CreateWorkspaceTranscriptMissing {
+  // The path as the request named it.
+  string path = 1;
+}
+// Names the transcript that could not be read, and why.
+message CreateWorkspaceTranscriptUnreadable {
+  // The path as the request named it.
+  string path = 1;
+  // What the read answered, for a human and for logs.
+  string detail = 2;
+}
+// Names the file that is no vendor transcript, and why.
+message CreateWorkspaceNotATranscript {
+  // The path as the request named it.
+  string path = 1;
+  // Which part of the transcript's shape it breaks, for a human and for
+  // logs.
+  string detail = 2;
+}
+// Names the close-after workspace the one-shot cannot close.
+message CreateWorkspaceUnknownCloseAfter {
+  // The workspace as the request named it.
+  workspace.v1.WorkspaceRef workspace = 1;
+}
+// Names the requester the registry does not hold.
+message CreateWorkspaceUnknownRequester {
+  // The requester as the request named it.
+  workspace.v1.WorkspaceRef workspace = 1;
+}
+message CreateWorkspaceWorktreeCreationFailed {
+  // Git's own account of the failure.
+  string detail = 1;
+}
+
+// The created workspace's bring-up could not start a shim. The SAME daemon
+// refusal OpenWorkspaceError.spawn_failed carries, and deliberately the same
+// shape: a create and an open raise it from one site, so the two rpcs may not
+// spell it differently.
+message CreateWorkspaceSpawnFailed {
+  // The spawn's own account of the failure.
+  string detail = 1;
+}
+
+// A ONE-SHOT RUNS THE REPOSITORY'S OWN POLICY, and this repository states
+// none. A repository declares its one-shot and merge policy in
+// `.zettel/prompts/` at its main checkout root; the daemon's own prompt
+// corpus is the policy of exactly one repository — the one the daemon's
+// checkout lives in — and is NEVER a fallback for any other. So a one-shot
+// asked for in a repository missing any required policy brief is refused
+// before anything is minted, rather than run under a policy its author
+// never wrote.
+message CreateWorkspaceOneShotPolicyMissing {
+  // The repository's main checkout root, as the daemon resolved it.
+  string repository_root = 1;
+  // The policy directory that was read, i.e.
+  // `<repository_root>/.zettel/prompts`.
+  string policy_dir = 2;
+  // The required policy files that directory does not hold, by file name.
+  // Every one-shot requires the same set: the autonomous preamble and the
+  // completion directive.
+  repeated string missing_files = 3;
+}
+
+// EVERY DYNAMICALLY CREATED WORKSPACE IS NAMED BY THE MODEL. A create that
+// supplies no name gets one from a headless call the daemon makes inside
+// Create, constrained to at most four lowercase hyphenated words. There is
+// no word-truncation fallback — a name nobody chose is not a name — so a
+// naming call that cannot answer REFUSES the create, and the user retries or
+// supplies a name.
+message CreateWorkspaceNamingFailed {
+  // The model the naming call asked.
+  string model = 1;
+  // What went wrong, read off the failure: `guard_refused`, `no_binary`,
+  // `timeout`, `exit_status`, `unreadable_envelope` or `invalid_answer`.
+  string cause = 2;
+  // How many calls were made before giving up.
+  uint32 attempts = 3;
+  // The last answer the model gave, when there was one. Empty when the call
+  // never answered.
+  string answer = 4;
+}
+
+// The repository has no remote of the name the create is cut from.
+message CreateWorkspaceOriginRemoteMissing {
+  // The repository's directory, as the daemon resolved it.
+  string repo_dir = 1;
+  // The remote the create is cut from, which the repository does not have.
+  string remote = 2;
+}
+
+// Origin's primary branch could not be fetched although the remote exists.
+message CreateWorkspaceOriginFetchFailed {
+  // The fetch's own failure, as git stated it.
+  string detail = 1;
+}
+
+// A creation-stage hook failed, which fails the create: a script that did
+// not exit 0, or a prompt naming the originating Slack thread of a workspace
+// created for none.
+message CreateWorkspaceCreationHookFailed {
+  // The script, relative to the repository's main checkout root, as the
+  // config names it. Empty for a prompt hook, which has no path.
+  string path = 1;
+  // How it failed, in one line: its exit status, its timeout, why it could
+  // not be run, or the placeholder it could not resolve.
+  string detail = 2;
+  // The file a script's whole output was kept in. Empty for a prompt hook,
+  // which ran nothing.
+  string log_path = 3;
+}

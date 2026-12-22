@@ -1,8 +1,8 @@
-# Chess board in the agent-repl feed
+# Chess board in the Zettel feed
 
 An agent response must be able to show a chess game, a single position, or a
 live engine session as an interactive board inside the webapp's response
-bubble. The rebuilt agent-repl stack has no chess support at all: the daemon
+bubble. The rebuilt Zettel stack has no chess support at all: the daemon
 serves no widget assets and reports no capability, the webapp draws no board,
 and the `show-chess-game` skill probes an endpoint that no longer exists. The
 feature is designed from scratch here; the pre-rebuild implementation is not a
@@ -12,7 +12,7 @@ reference.
 
 Scoping closed on 2026-10-07. The owner then delegated every remaining design
 decision ("just take it home, i dont want anymore input"), so the decisions
-below from "The agent asks through an agent-repl MCP tool" onward were made by
+below from "The agent asks through an Zettel MCP tool" onward were made by
 the orchestrator without further review, and the iteration sequence was walked
 without per-increment agreement: the agent's request, then `conversation.v1`,
 then `frontend.v1`, then the square-click endpoint, then the skill text.
@@ -37,7 +37,7 @@ then `frontend.v1`, then the square-click endpoint, then the skill text.
 - **Evidence (code tier):** `sdks/cli/web/packages/analyze-position-app/src/components/WidgetHost.vue`
   is the CEE webapp's only widget host; `sdks/cli/web/packages/cee-web-widget/src/types.ts`
   is the host contract; `sdks/cli/internal/webapp/services/ceewebwidget/ceewebwidget.go`
-  resolves the widget shape and lives under `internal/`, so agent-repl cannot
+  resolves the widget shape and lives under `internal/`, so Zettel cannot
   import it. The widget's `dist/` is not built in the checkout inspected on
   2026-10-07.
 
@@ -53,29 +53,29 @@ then `frontend.v1`, then the square-click endpoint, then the skill text.
   `cee-cli-daemon`.
 - **Consequence:** the widget itself knows no backend: it renders the bytes
   and reports clicks, and its host does all calling.
-- **Retracted:** this entry first concluded that agent-repl neither builds nor
+- **Retracted:** this entry first concluded that Zettel neither builds nor
   serves widget assets. Both turned out wrong: cee-webapp serves the bundle
   from the checkout's unbuilt `dist/` (so the daemon builds it, below), and
   its route is cross-origin to the webview (so the daemon serves the bundle
   itself, below). Root cause: the conclusion was drawn from the route's
   existence before reading where the route reads its files from.
 
-### The agent-repl daemon is the widget's host-side caller
+### The Zettel daemon is the widget's host-side caller
 
-- **Decision:** the agent-repl daemon calls `GetCeeWebWidget` and
+- **Decision:** the Zettel daemon calls `GetCeeWebWidget` and
   `GetSquareEvents`. The webapp mounts the widget from what the daemon serves
   and relays square clicks; it never calls cee-webapp itself.
 - **Why:** the server resolves and the client renders verbatim, the same rule
   every other feed component follows.
 
-### agent-repl starts cee-webapp when a board needs it
+### Zettel starts cee-webapp when a board needs it
 
 - **Decision:** when a board must be resolved and no cee-webapp is running,
-  agent-repl starts it, rather than requiring the user to have started it.
+  Zettel starts it, rather than requiring the user to have started it.
 
 ### The daemon builds the widget backend itself; the skill builds nothing
 
-- **Decision:** the agent-repl daemon builds the `cee-webapp` binary and the
+- **Decision:** the Zettel daemon builds the `cee-webapp` binary and the
   widget's `dist/` from the explanation-engine checkout when they are missing
   or older than their sources, then starts cee-webapp. Building, starting and
   calling cee-webapp have one owner.
@@ -108,23 +108,23 @@ then `frontend.v1`, then the square-click endpoint, then the skill text.
   browsable, but square clicks would still fail against a missing session, so
   the board would work only partly.
 
-### The agent asks through an agent-repl MCP tool, so a board is a conversation entry
+### The agent asks through an Zettel MCP tool, so a board is a conversation entry
 
-- **Decision:** the shim hosts an in-process MCP server named `agent-repl`
+- **Decision:** the shim hosts an in-process MCP server named `zettel`
   with one tool, `show_chess_board`, taking a CEE session id and game id. The
   call is converted like every modelled tool, into its own `AgentActivity`
   arm, so the board is part of the conversation record: it is durable, ordered
   where the agent asked for it, replayed on every page, and survives a daemon
   restart with no daemon-side storage.
 - **Why the alternatives lost:** a daemon rpc the skill calls through
-  `agent-repld call` would have needed a synthesized feed row (non-durable,
+  `zettel call` would have needed a synthesized feed row (non-durable,
   like `FeedCommandPanel`) or a new durable-row store and an ordering rule for
   rows nobody's conversation contains. A marker line in the response text
   would carry an untyped payload inside prose.
 - **Consequences:** the shim gains an SDK MCP server (`createSdkMcpServer`) and
   pre-allows its tool so the call never raises a permission prompt; the shim
   and the sidecar each gain a converter for the tool name
-  `mcp__agent-repl__show_chess_board`; the mocked SDK must offer the tool.
+  `mcp__zettel__show_chess_board`; the mocked SDK must offer the tool.
 
 ### The board's widget data is carried as bytes
 
@@ -133,12 +133,12 @@ then `frontend.v1`, then the square-click endpoint, then the skill text.
   square-click answer carries a `chesscom.cee_webapp.v1.GetSquareEventsResponse`
   the same way.
 - **Why (the untyped-field exception):** the schema belongs to the CEE CLI in
-  another repository, agent-repl relays the message without reading it (the
+  another repository, Zettel relays the message without reading it (the
   only-renders principle), and the widget's own host contract takes exactly
-  these bytes. Importing CEE's protos would make agent-repl's build depend on
+  these bytes. Importing CEE's protos would make Zettel's build depend on
   that repository's checkout and its `chesscom.*` dependency tree.
 - **Accepted cost:** no compiler checks the relayed bytes; a CEE schema change
-  reaches agent-repl only as whatever the widget does with them.
+  reaches Zettel only as whatever the widget does with them.
 
 ### The daemon speaks to cee-webapp over Connect's binary codec, by hand
 
@@ -159,7 +159,7 @@ then `frontend.v1`, then the square-click endpoint, then the skill text.
   from the widget's `onPositionChange`; that is the widget host contract's own
   requirement, not a derivation.
 
-### The widget bundle is served by the agent-repl daemon from the built dist
+### The widget bundle is served by the Zettel daemon from the built dist
 
 - **Decision:** the daemon serves `cee-web-widget.js` and
   `cee-web-widget.css` from the checkout's widget `dist/` under its own HTTP
@@ -181,11 +181,11 @@ then `frontend.v1`, then the square-click endpoint, then the skill text.
 
 ## Core design principles
 
-### agent-repl only renders the widget
+### Zettel only renders the widget
 
 - **Principle (user's terms):** the goal is to render the widget in the feed;
-  agent-repl does nothing special beyond rendering it.
-- **Consequences:** agent-repl parses, validates and analyzes no chess data.
+  Zettel does nothing special beyond rendering it.
+- **Consequences:** Zettel parses, validates and analyzes no chess data.
   The feed row carries what the widget needs to mount and nothing derived from
   it; failures inside the game data are the widget's to show.
 - **Reopens:** nothing landed yet.
@@ -213,12 +213,12 @@ then `frontend.v1`, then the square-click endpoint, then the skill text.
   `AgentChessBoard` (start / success / failure) and `AgentChessBoardSession`;
   `frontend.v1.FeedTurnActivity.chess_board` (12) with the new
   `frontend/v1/chess_board.proto` component (`FeedChessBoard`: heading, then
-  preparing / unavailable / ready); and `agentrepl.v1.InspectChessBoardSquare`
+  preparing / unavailable / ready); and `zettel.v1.InspectChessBoardSquare`
   with its endpoint file.
 - **Why:** the decisions under Context, made on the owner's behalf.
 - **Consequences:**
   - The shim and the sidecar each need a converter for
-    `mcp__agent-repl__show_chess_board`, and the shim needs the MCP server
+    `mcp__zettel__show_chess_board`, and the shim needs the MCP server
     that offers the tool.
   - The daemon's feed resolver draws the new arm and re-publishes the row as
     the board's backend state changes; the daemon gains the CEE backend
@@ -240,7 +240,7 @@ then `frontend.v1`, then the square-click endpoint, then the skill text.
 
 ### 3. A square click on a gone session is its own error arm
 
-- **What landed:** `agentrepl.v1.InspectChessBoardSquareError.session_gone`
+- **What landed:** `zettel.v1.InspectChessBoardSquareError.session_gone`
   (`InspectChessBoardSquareSessionGone`, carrying CEE's account).
 - **Why:** cee-webapp refuses a request against a swept session, or a session
   whose game was replaced, with Connect `failed_precondition`; reporting that

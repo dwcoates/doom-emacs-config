@@ -1,0 +1,7 @@
+{
+  "name": "zettel-proto-tooling",
+  "private": true,
+  "devDependencies": {
+    "@bufbuild/protoc-gen-es": "2.14.1"
+  }
+}

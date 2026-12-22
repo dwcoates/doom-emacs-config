@@ -1,0 +1,930 @@
+{
+  "system": "zettel",
+  "about": "What zettel needs on a machine to run (profile run) and to be built and tested (profile dev). bin/requirements.sh reads this file and every file it includes; see the Requirements section of AGENTS.md.",
+  "includes": [
+    "proto/requirements.json",
+    "daemon/requirements.json",
+    "agent-shim/claude/shim/requirements.json",
+    "agent-shim/shim-lock/requirements.json",
+    "agent-shim/vendor-holder/requirements.json",
+    "agent-shim/shim-store/requirements.json",
+    "agent-shim/claude/shim-sidecar/requirements.json",
+    "learn/requirements.json",
+    "testservice/requirements.json",
+    "webapp/requirements.json",
+    "e2e/requirements.json",
+    "lisp/requirements.json",
+    "metrics/requirements.json",
+    "launcher/requirements.json"
+  ],
+  "requirements": [
+    {
+      "id": "homebrew",
+      "kind": "program",
+      "why": "installs every other macOS requirement below",
+      "profile": "run",
+      "platforms": [
+        "darwin"
+      ],
+      "command": "brew",
+      "install": {
+        "manual": "Install Homebrew from https://brew.sh, then re-run bin/requirements.sh install."
+      }
+    },
+    {
+      "id": "jq",
+      "kind": "program",
+      "why": "bin/requirements.sh reads these manifests with it; macOS 15 and later ship it at /usr/bin/jq",
+      "profile": "run",
+      "platforms": [
+        "darwin",
+        "linux"
+      ],
+      "command": "jq",
+      "install": {
+        "brew": "jq",
+        "apt": "jq",
+        "dnf": "jq",
+        "pacman": "jq",
+        "zypper": "jq"
+      }
+    },
+    {
+      "id": "git",
+      "kind": "program",
+      "why": "every workspace is a git worktree",
+      "profile": "run",
+      "platforms": [
+        "darwin",
+        "linux"
+      ],
+      "command": "git",
+      "install": {
+        "manual": "Install the Xcode Command Line Tools with `xcode-select --install`.",
+        "apt": "git",
+        "dnf": "git",
+        "pacman": "git",
+        "zypper": "git"
+      }
+    },
+    {
+      "id": "emacs",
+      "kind": "emacs",
+      "why": "zettel is a Doom Emacs module, and its panel is an xwidget-webkit webview; it runs on zettel-emacs, Emacs 30.2 with the patches its webviews need: on macOS each web view's own mouse cursor and the keyboard handed back to Emacs when its window is left or a web view leaves its window, and every web view inspectable in Safari's Web Inspector, and the primitives that give every workspace page a web view and web content process of its own (a page view attached hidden to its window so WebKit keeps it live, a page's script messages delivered as xwidget events, and each view's process id; the feature `xwidget-zettel-pages`), a killed xwidget never drawn, so a display spec naming one cannot crash redisplay, and on Linux the WebKitGTK and tree-sitter of current distributions, a web view's first page load kept, and GTK's own GLX errors left to GTK, backported from Emacs 31.1 where upstream has them (4e855f90, d587ce8c, 6df1d33b)",
+      "profile": "run",
+      "platforms": [
+        "darwin",
+        "linux"
+      ],
+      "command": "emacs",
+      "min": "30.2",
+      "features": [
+        "xwidget-internal",
+        "xwidget-zettel-pages"
+      ],
+      "revision": "35b1d787e572db4c23c0b869791b0d0335317bef",
+      "configuration_features": [
+        "XWIDGETS",
+        "NATIVE_COMP",
+        "TREE_SITTER",
+        "MODULES",
+        "THREADS",
+        "GNUTLS",
+        "LIBXML2",
+        "SQLITE3",
+        "ZLIB",
+        "GMP",
+        "LCMS2",
+        "RSVG",
+        "WEBP",
+        "PDUMPER"
+      ],
+      "install": {
+        "source": {
+          "repo": "https://github.com/dwcoates/zettel-emacs.git",
+          "darwin": {
+            "configuration_features": [
+              "NS"
+            ],
+            "deps": {
+              "brew": [
+                "autoconf",
+                "texinfo",
+                "pkgconf",
+                "libgccjit",
+                "tree-sitter",
+                "gnutls",
+                "librsvg",
+                "webp",
+                "little-cms2",
+                "gmp"
+              ]
+            },
+            "configure": [
+              "--with-ns",
+              "--with-xwidgets",
+              "--with-native-compilation=aot",
+              "--with-tree-sitter",
+              "--with-modules",
+              "--with-threads",
+              "--with-gnutls",
+              "--with-xml2",
+              "--with-sqlite3",
+              "--with-zlib",
+              "--with-libgmp",
+              "--with-lcms2",
+              "--with-rsvg",
+              "--with-webp",
+              "--without-dbus",
+              "--disable-gc-mark-trace",
+              "CFLAGS=-O3 -march=native -DFD_SETSIZE=10000 -DDARWIN_UNLIMITED_SELECT",
+              "CPPFLAGS=-I{brew}/include",
+              "LDFLAGS=-L{brew}/lib",
+              "TREE_SITTER_CFLAGS=-I{brew:tree-sitter}/include",
+              "TREE_SITTER_LIBS={brew:tree-sitter}/lib/libtree-sitter.a"
+            ],
+            "app": "/Applications/Zettel Emacs.app"
+          },
+          "linux": {
+            "configuration_features": [
+              "X11",
+              "GTK3",
+              "CAIRO"
+            ],
+            "deps": {
+              "apt": [
+                "build-essential",
+                "autoconf",
+                "automake",
+                "texinfo",
+                "pkg-config",
+                "libgtk-3-dev",
+                "libwebkit2gtk-4.1-dev",
+                "libgccjit-{gcc-major}-dev",
+                "libtree-sitter-dev",
+                "libgnutls28-dev",
+                "librsvg2-dev",
+                "libwebp-dev",
+                "liblcms2-dev",
+                "libgmp-dev",
+                "libxml2-dev",
+                "libsqlite3-dev",
+                "zlib1g-dev",
+                "libxpm-dev",
+                "libgif-dev",
+                "libjpeg-dev",
+                "libtiff-dev",
+                "libncurses-dev",
+                "libharfbuzz-dev",
+                "libcairo2-dev"
+              ],
+              "dnf": [
+                "gcc",
+                "make",
+                "autoconf",
+                "automake",
+                "texinfo",
+                "pkgconf-pkg-config",
+                "gtk3-devel",
+                "webkit2gtk4.1-devel",
+                "libgccjit-devel",
+                "libtree-sitter-devel",
+                "gnutls-devel",
+                "librsvg2-devel",
+                "libwebp-devel",
+                "lcms2-devel",
+                "gmp-devel",
+                "libxml2-devel",
+                "sqlite-devel",
+                "zlib-devel",
+                "libXpm-devel",
+                "giflib-devel",
+                "libjpeg-turbo-devel",
+                "libtiff-devel",
+                "ncurses-devel",
+                "harfbuzz-devel",
+                "cairo-devel"
+              ],
+              "pacman": [
+                "base-devel",
+                "autoconf",
+                "automake",
+                "texinfo",
+                "pkgconf",
+                "gtk3",
+                "webkit2gtk-4.1",
+                "libgccjit",
+                "tree-sitter",
+                "gnutls",
+                "librsvg",
+                "libwebp",
+                "lcms2",
+                "gmp",
+                "libxml2",
+                "sqlite",
+                "zlib",
+                "libxpm",
+                "giflib",
+                "libjpeg-turbo",
+                "libtiff",
+                "ncurses",
+                "harfbuzz",
+                "cairo"
+              ]
+            },
+            "configure": [
+              "--with-x-toolkit=gtk3",
+              "--with-cairo",
+              "--with-xwidgets",
+              "--with-native-compilation=aot",
+              "--with-tree-sitter",
+              "--with-modules",
+              "--with-threads",
+              "--with-gnutls",
+              "--with-xml2",
+              "--with-sqlite3",
+              "--with-zlib",
+              "--with-libgmp",
+              "--with-lcms2",
+              "--with-rsvg",
+              "--with-webp",
+              "--without-dbus",
+              "--disable-gc-mark-trace",
+              "--prefix={home}/.local",
+              "CFLAGS=-O3"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "doom",
+      "kind": "program",
+      "why": "zettel loads as a module of this Doom configuration (`doom sync`, `doom env`)",
+      "profile": "run",
+      "platforms": [
+        "darwin",
+        "linux"
+      ],
+      "command": "doom",
+      "install": {
+        "manual": "Install Doom Emacs (https://github.com/doomemacs/doomemacs#install) with this repository as ~/.config/doom, and put ~/.config/emacs/bin on PATH."
+      }
+    },
+    {
+      "id": "curl",
+      "kind": "program",
+      "why": "bin/requirements.sh downloads the download-kind entries (spell-dictionary) with it; macOS ships it",
+      "profile": "run",
+      "platforms": [
+        "darwin",
+        "linux"
+      ],
+      "command": "curl",
+      "install": {
+        "manual": "Install curl with your distribution's package manager.",
+        "apt": "curl",
+        "dnf": "curl",
+        "pacman": "curl",
+        "zypper": "curl"
+      }
+    },
+    {
+      "id": "unzip",
+      "kind": "program",
+      "why": "bin/requirements.sh unpacks the download-kind entries (spell-dictionary) with it; macOS ships it",
+      "profile": "run",
+      "platforms": [
+        "darwin",
+        "linux"
+      ],
+      "command": "unzip",
+      "install": {
+        "manual": "Install unzip with your distribution's package manager.",
+        "apt": "unzip",
+        "dnf": "unzip",
+        "pacman": "unzip",
+        "zypper": "unzip"
+      }
+    },
+    {
+      "id": "shasum",
+      "kind": "program",
+      "why": "bin/requirements.sh checks every download-kind file against its pinned sha256 with it; macOS ships it",
+      "profile": "run",
+      "platforms": [
+        "darwin",
+        "linux"
+      ],
+      "command": "shasum",
+      "install": {
+        "manual": "Install perl's shasum with your distribution's package manager.",
+        "apt": "perl",
+        "dnf": "perl-Digest-SHA",
+        "pacman": "perl",
+        "zypper": "perl"
+      }
+    },
+    {
+      "id": "claude",
+      "kind": "program",
+      "why": "every workspace session runs the Claude Code CLI, and the daemon's headless calls run it too",
+      "profile": "run",
+      "platforms": [
+        "darwin",
+        "linux"
+      ],
+      "command": "claude",
+      "install": {
+        "manual": "Install Claude Code (https://docs.claude.com/en/docs/claude-code) and sign in once with `claude`."
+      }
+    },
+    {
+      "id": "local-signing",
+      "kind": "signing_identity",
+      "why": "macOS keys an ad hoc signed app's permissions to its code's hash, so every rebuild of the Wi-Fi helper lost its Location Services permission; signed with one certificate, a permission names the certificate and survives rebuilds (bin/lib-signing.sh)",
+      "profile": "run",
+      "platforms": [
+        "darwin"
+      ],
+      "name": "zettel local signing"
+    },
+    {
+      "id": "wifi-helper",
+      "kind": "app_build",
+      "why": "persistent wifi's failover reads the joined and visible Wi-Fi networks' names, which macOS gives only to an app allowed Location Services (wifi-helper/, daemon/internal/persistentwifi/scan.go)",
+      "profile": "run",
+      "platforms": [
+        "darwin"
+      ],
+      "app": "ZettelWifi.app",
+      "build": {
+        "module": "wifi-helper/build.sh"
+      }
+    },
+    {
+      "id": "wifi-helper-location",
+      "kind": "location_permission",
+      "why": "without Location Services the Wi-Fi helper names no network, and persistent wifi's failover can join only the hotspot",
+      "profile": "run",
+      "platforms": [
+        "darwin"
+      ],
+      "app": "ZettelWifi.app"
+    },
+    {
+      "id": "nmcli",
+      "kind": "program",
+      "why": "persistent wifi on Linux reads, joins, leaves and scans Wi-Fi through NetworkManager (daemon/internal/persistentwifi/linuxhost.go)",
+      "profile": "run",
+      "platforms": [
+        "linux"
+      ],
+      "command": "nmcli",
+      "install": {
+        "manual": "Install NetworkManager's nmcli with your distribution's package manager.",
+        "apt": "network-manager",
+        "dnf": "NetworkManager",
+        "pacman": "networkmanager",
+        "zypper": "NetworkManager"
+      }
+    },
+    {
+      "id": "powerprofilesctl",
+      "kind": "program",
+      "why": "persistent wifi's lid-closed quiet state on Linux sets the power-saver profile and restores the one in use (daemon/internal/persistentwifi/linuxhost.go)",
+      "profile": "run",
+      "platforms": [
+        "linux"
+      ],
+      "command": "powerprofilesctl",
+      "install": {
+        "manual": "Install power-profiles-daemon's powerprofilesctl with your distribution's package manager.",
+        "apt": "power-profiles-daemon",
+        "dnf": "power-profiles-daemon",
+        "pacman": "power-profiles-daemon",
+        "zypper": "power-profiles-daemon"
+      }
+    },
+    {
+      "id": "xset",
+      "kind": "program",
+      "why": "persistent wifi's lid-closed quiet state on Linux sleeps and wakes the display through X11's DPMS (daemon/internal/persistentwifi/linuxhost.go)",
+      "profile": "run",
+      "platforms": [
+        "linux"
+      ],
+      "command": "xset",
+      "install": {
+        "manual": "Install X11's xset with your distribution's package manager.",
+        "apt": "x11-xserver-utils",
+        "dnf": "xset",
+        "pacman": "xorg-xset",
+        "zypper": "xset"
+      }
+    },
+    {
+      "id": "systemd-inhibit",
+      "kind": "program",
+      "why": "persistent wifi on Linux keeps the machine awake with its lid closed through a logind inhibitor (daemon/internal/persistentwifi/linuxhost.go)",
+      "profile": "run",
+      "platforms": [
+        "linux"
+      ],
+      "command": "systemd-inhibit",
+      "install": {
+        "manual": "systemd-inhibit ships with systemd; zettel runs only on a systemd host."
+      }
+    },
+    {
+      "id": "input-group",
+      "kind": "group",
+      "why": "persistent wifi on Linux hears the lid from the kernel's lid switch device, which only the input group may read (daemon/internal/persistentwifi/lid_linux.go)",
+      "profile": "run",
+      "platforms": [
+        "linux"
+      ],
+      "name": "input"
+    },
+    {
+      "id": "notify-send",
+      "kind": "program",
+      "why": "the daemon's desktop banners on Linux (daemon/internal/desktopnotify)",
+      "profile": "run",
+      "platforms": [
+        "linux"
+      ],
+      "command": "notify-send",
+      "install": {
+        "manual": "Install libnotify's notify-send with your distribution's package manager.",
+        "apt": "libnotify-bin",
+        "dnf": "libnotify",
+        "pacman": "libnotify",
+        "zypper": "libnotify-tools"
+      }
+    },
+    {
+      "id": "sqlite3",
+      "kind": "program",
+      "why": "bin/logs.sh and the shim doctor read the store and the logs with it",
+      "profile": "run",
+      "platforms": [
+        "darwin",
+        "linux"
+      ],
+      "command": "sqlite3",
+      "install": {
+        "brew": "sqlite",
+        "apt": "sqlite3",
+        "dnf": "sqlite",
+        "pacman": "sqlite",
+        "zypper": "sqlite3"
+      }
+    },
+    {
+      "id": "multi-repo-root",
+      "kind": "env",
+      "why": "names the directory holding the explanation-engine checkout the workspace skills link into, and the repositories worked under the work account",
+      "profile": "run",
+      "optional": true,
+      "name": "MULTI_REPO_ROOT",
+      "doc": "docs/USER-GUIDE.md#setup"
+    },
+    {
+      "id": "multi-repo-config-dir",
+      "kind": "env",
+      "why": "names the work account's Claude config root, which sessions under MULTI_REPO_ROOT run under, so every global skill is linked into its skills directory too",
+      "profile": "run",
+      "optional": true,
+      "name": "MULTI_REPO_CONFIG_DIR",
+      "doc": "docs/USER-GUIDE.md#setup"
+    },
+    {
+      "id": "chesscom",
+      "kind": "env",
+      "why": "turns on the Chess.com features (on), which only Chess.com's own services and repositories serve: the chess board service, GNS page links, the work account's ChessCom GitHub owner, and the explanation-engine skills and keys; unset or off leaves every one of them unbuilt, with none of their requirements checked",
+      "profile": "run",
+      "optional": true,
+      "name": "ZETTEL_CHESSCOM",
+      "doc": "docs/USER-GUIDE.md#setup"
+    },
+    {
+      "id": "slack",
+      "kind": "env",
+      "why": "turns on the Slack features (on): the composer's channel list, channel links, following Slack threads, the reaction initiator and Slack-created workspaces, all read through the user's own gns command line; unset or off leaves every one of them unbuilt, with none of their requirements checked",
+      "profile": "run",
+      "optional": true,
+      "name": "ZETTEL_SLACK",
+      "doc": "docs/USER-GUIDE.md#setup"
+    },
+    {
+      "id": "workspace-prefix",
+      "kind": "env",
+      "why": "prefixes new workspace branches, such as with your initials",
+      "profile": "run",
+      "optional": true,
+      "name": "AGENT_WORKSPACE_PREFIX",
+      "doc": "docs/USER-GUIDE.md#setup"
+    },
+    {
+      "id": "github-owners",
+      "kind": "env",
+      "why": "names the GitHub owner of each account besides the work account, whose workspaces' #<number> references then link to that owner's pull requests",
+      "profile": "run",
+      "optional": true,
+      "name": "ZETTEL_GITHUB_OWNERS",
+      "doc": "docs/USER-GUIDE.md#setup"
+    },
+    {
+      "id": "slack-teams",
+      "kind": "env",
+      "why": "names the team ID of each Slack workspace whose links open straight in the Slack app instead of leaving a browser tab behind",
+      "profile": "run",
+      "optional": true,
+      "name": "ZETTEL_SLACK_TEAMS",
+      "doc": "docs/USER-GUIDE.md#setup"
+    },
+    {
+      "id": "persistent-wifi-hotspot",
+      "kind": "env",
+      "why": "names the phone hotspot persistent-wifi mode joins when Wi-Fi is lost with the lid closed and macOS has rejoined no saved network; without it nothing is joined, and every agent stops until the lid opens or a saved network returns",
+      "profile": "run",
+      "optional": false,
+      "name": "ZETTEL_PERSISTENT_WIFI_HOTSPOT",
+      "doc": "docs/USER-GUIDE.md#setup"
+    },
+    {
+      "id": "persistent-wifi-pause-warp",
+      "kind": "env",
+      "why": "says whether persistent wifi pauses Cloudflare WARP while the Mac is on the phone hotspot (on) or never touches it (off); unset never touches it, and the install asks, since an employer can require the VPN",
+      "profile": "run",
+      "optional": true,
+      "name": "ZETTEL_PERSISTENT_WIFI_PAUSE_WARP",
+      "doc": "docs/USER-GUIDE.md#setup"
+    },
+    {
+      "id": "skill-zettel-profile",
+      "kind": "skill_link",
+      "why": "the /zettel-profile skill",
+      "profile": "run",
+      "name": "zettel-profile",
+      "source": {
+        "repo": "modules/app/zettel/skills/zettel-profile"
+      }
+    },
+    {
+      "id": "skill-zettel-metrics",
+      "kind": "skill_link",
+      "why": "the /zettel-metrics skill",
+      "profile": "run",
+      "name": "zettel-metrics",
+      "source": {
+        "repo": "modules/app/zettel/skills/zettel-metrics"
+      }
+    },
+    {
+      "id": "skill-zettel-tests",
+      "kind": "skill_link",
+      "why": "retired from the global skills: /zettel-tests is needed only for zettel's own tests, so it is linked in the repository alone and every machine's global link comes out",
+      "profile": "run",
+      "name": "zettel-tests",
+      "source": {
+        "repo": "modules/app/zettel/skills/zettel-tests"
+      },
+      "retired": true
+    },
+    {
+      "id": "skill-zettel-runtime",
+      "kind": "skill_link",
+      "why": "the /zettel-runtime skill",
+      "profile": "run",
+      "name": "zettel-runtime",
+      "source": {
+        "repo": "modules/app/zettel/skills/zettel-runtime"
+      }
+    },
+    {
+      "id": "skill-workspace-close",
+      "kind": "skill_link",
+      "why": "retired: /create-or-update-workspace close replaces it, so every machine's old link comes out",
+      "retired": true,
+      "profile": "run",
+      "name": "workspace-close",
+      "source": {
+        "repo": "modules/app/zettel/skills/workspace-close"
+      }
+    },
+    {
+      "id": "skill-zettel-merge-queue",
+      "kind": "skill_link",
+      "why": "the /zettel-merge-queue skill, the only path into master",
+      "profile": "run",
+      "name": "zettel-merge-queue",
+      "source": {
+        "repo": "modules/app/zettel/skills/zettel-merge-queue"
+      }
+    },
+    {
+      "id": "skill-zettel-workspaces",
+      "kind": "skill_link",
+      "why": "the /zettel-workspaces skill, which creates, prompts, marks, lands and follows workspaces through the agent API",
+      "profile": "run",
+      "name": "zettel-workspaces",
+      "source": {
+        "repo": "modules/app/zettel/skills/zettel-workspaces"
+      }
+    },
+    {
+      "id": "zettel-on-path",
+      "kind": "command_link",
+      "why": "agents, skills and the daemon's briefs call the agent API by its bare name, zettel; the link runs the main checkout's build in every shell",
+      "profile": "run",
+      "name": "zettel",
+      "source": {
+        "repo": "modules/app/zettel/bin/zettel"
+      }
+    },
+    {
+      "id": "skill-zettel-debug",
+      "kind": "skill_link",
+      "why": "the /zettel-debug skill, which investigates the running zettel from any repository",
+      "profile": "run",
+      "name": "zettel-debug",
+      "source": {
+        "repo": "modules/app/zettel/skills/zettel-debug"
+      }
+    },
+    {
+      "id": "skill-zettel-help",
+      "kind": "skill_link",
+      "why": "the /zettel-help skill, which answers questions about zettel from any repository",
+      "profile": "run",
+      "name": "zettel-help",
+      "source": {
+        "repo": "modules/app/zettel/skills/zettel-help"
+      }
+    },
+    {
+      "id": "skill-zettel-install",
+      "kind": "skill_link",
+      "why": "the /zettel-install skill, which sets a machine up for zettel from any repository",
+      "profile": "run",
+      "name": "zettel-install",
+      "source": {
+        "repo": "modules/app/zettel/skills/zettel-install"
+      }
+    },
+    {
+      "id": "skill-zettel-update-harness",
+      "kind": "skill_link",
+      "why": "the /zettel-update-harness skill, which places every change to the agent harness in its one home",
+      "profile": "run",
+      "name": "zettel-update-harness",
+      "source": {
+        "repo": "modules/app/zettel/skills/zettel-update-harness"
+      }
+    },
+    {
+      "id": "skill-show-chess-game",
+      "enabled_by": ["chesscom"],
+      "kind": "skill_link",
+      "why": "the /show-chess-game skill, which CEE sessions use to draw a game in the feed",
+      "profile": "run",
+      "name": "show-chess-game",
+      "source": {
+        "repo": "modules/app/zettel/skills/show-chess-game"
+      }
+    },
+    {
+      "id": "skill-gns-auth-renew",
+      "enabled_by": ["chesscom", "slack"],
+      "kind": "skill_link",
+      "why": "the /gns-auth-renew skill, which renews an expired GNS token through the work account's Chrome profile from any repository",
+      "profile": "run",
+      "name": "gns-auth-renew",
+      "source": {
+        "repo": "modules/app/zettel/skills/gns-auth-renew"
+      }
+    },
+    {
+      "id": "skill-merge-queue",
+      "kind": "skill_link",
+      "why": "retired: /zettel-merge-queue replaces it, so every machine's old link comes out",
+      "retired": true,
+      "profile": "run",
+      "name": "merge-queue",
+      "source": {
+        "repo": ".claude/skills/merge-queue"
+      }
+    },
+    {
+      "id": "skill-manage-zettel-runtime",
+      "kind": "skill_link",
+      "why": "retired: /zettel-runtime replaces it, so every machine's old link comes out",
+      "retired": true,
+      "profile": "run",
+      "name": "manage-zettel-runtime",
+      "source": {
+        "repo": "modules/app/zettel/skills/manage-zettel-runtime"
+      }
+    },
+    {
+      "id": "skill-metrics-zettel",
+      "kind": "skill_link",
+      "why": "retired: /zettel-metrics replaces it, so every machine's old link comes out",
+      "retired": true,
+      "profile": "run",
+      "name": "metrics-zettel",
+      "source": {
+        "repo": "modules/app/zettel/skills/metrics-zettel"
+      }
+    },
+    {
+      "id": "skill-profile-zettel",
+      "kind": "skill_link",
+      "why": "retired: /zettel-profile replaces it, so every machine's old link comes out",
+      "retired": true,
+      "profile": "run",
+      "name": "profile-zettel",
+      "source": {
+        "repo": "modules/app/zettel/skills/profile-zettel"
+      }
+    },
+    {
+      "id": "skill-write-tests",
+      "kind": "skill_link",
+      "why": "retired: /zettel-tests replaces it, so every machine's old link comes out",
+      "retired": true,
+      "profile": "run",
+      "name": "write-tests",
+      "source": {
+        "repo": "modules/app/zettel/skills/write-tests"
+      }
+    },
+    {
+      "id": "skill-runtime-eval-code",
+      "kind": "skill_link",
+      "why": "retired: /zettel-runtime's editor eval replaces it, so every machine's old link comes out",
+      "retired": true,
+      "profile": "run",
+      "name": "runtime-eval-code",
+      "source": {
+        "repo": "modules/app/zettel/skills/runtime-eval-code"
+      }
+    },
+    {
+      "id": "skill-debug-emacs-zettel",
+      "kind": "skill_link",
+      "why": "retired: /zettel-debug replaces it, so every machine's old link comes out",
+      "retired": true,
+      "profile": "run",
+      "name": "debug-emacs-zettel",
+      "source": {
+        "repo": "modules/app/zettel/skills/debug-emacs-zettel"
+      }
+    },
+    {
+      "id": "skill-emit-workspace-commands",
+      "kind": "skill_link",
+      "why": "retired: the command-file ingress is gone, so every machine's old link comes out",
+      "retired": true,
+      "profile": "run",
+      "name": "emit-workspace-commands.sh",
+      "source": {
+        "repo": "modules/app/zettel/skills/emit-workspace-commands.sh"
+      }
+    },
+    {
+      "id": "skill-create-or-update-workspace",
+      "kind": "skill_link",
+      "why": "retired: /zettel-workspaces replaces it, so every machine's old link comes out",
+      "retired": true,
+      "profile": "run",
+      "optional": true,
+      "name": "create-or-update-workspace",
+      "source": {
+        "env": "MULTI_REPO_ROOT",
+        "path": "explanation-engine/.claude/skills/create-or-update-workspace"
+      }
+    },
+    {
+      "id": "skill-create-or-update-skill",
+      "enabled_by": ["chesscom"],
+      "kind": "skill_link",
+      "why": "the /create-or-update-skill skill, which lives in the explanation-engine repository",
+      "profile": "run",
+      "optional": true,
+      "name": "create-or-update-skill",
+      "source": {
+        "env": "MULTI_REPO_ROOT",
+        "path": "explanation-engine/.claude/skills/create-or-update-skill"
+      }
+    },
+    {
+      "id": "pre-commit-hook",
+      "kind": "git_hook",
+      "why": "the external-boundary lint gate every commit passes",
+      "profile": "dev",
+      "hook": "pre-commit",
+      "source": ".githooks/pre-commit",
+      "markers": [
+        "ZETTEL_MANAGED_HOOK: zettel-precommit",
+        "CLAUDE_REPL_MANAGED_HOOK: claude-repl-precommit"
+      ]
+    },
+    {
+      "id": "reference-transaction-hook",
+      "kind": "git_hook",
+      "why": "keeps master to the merge queue, and journals the refs a test run's own git moves for safe-test-run.sh's drift check",
+      "profile": "dev",
+      "hook": "reference-transaction",
+      "source": ".githooks/reference-transaction",
+      "markers": [
+        "ZETTEL_MANAGED_HOOK: zettel-merge-queue-guard"
+      ]
+    },
+    {
+      "id": "pre-push-hook",
+      "kind": "git_hook",
+      "why": "refuses a master push without its version label's release-<version> tag (bin/push-release.sh makes one)",
+      "profile": "dev",
+      "hook": "pre-push",
+      "source": ".githooks/pre-push",
+      "markers": [
+        "ZETTEL_MANAGED_HOOK: zettel-release-tag"
+      ]
+    },
+    {
+      "id": "shellcheck",
+      "kind": "program",
+      "why": "the shellcheck suite's gate (bin/shellcheck.sh), which lints every shell script of the module and the repository's hooks, .claude scripts and bin/",
+      "profile": "dev",
+      "platforms": [
+        "darwin",
+        "linux"
+      ],
+      "command": "shellcheck",
+      "install": {
+        "brew": "shellcheck",
+        "apt": "shellcheck",
+        "dnf": "ShellCheck",
+        "pacman": "shellcheck",
+        "zypper": "ShellCheck"
+      }
+    },
+    {
+      "id": "ripgrep",
+      "kind": "program",
+      "why": "bin/report-logging-density.sh searches the sources with it",
+      "profile": "dev",
+      "platforms": [
+        "darwin",
+        "linux"
+      ],
+      "command": "rg",
+      "install": {
+        "brew": "ripgrep",
+        "apt": "ripgrep",
+        "dnf": "ripgrep",
+        "pacman": "ripgrep",
+        "zypper": "ripgrep"
+      }
+    },
+    {
+      "id": "python3",
+      "kind": "program",
+      "why": "bin/daemon-contract-current.sh and the log-discovery and shim-doctor scripts run on it",
+      "profile": "dev",
+      "platforms": [
+        "darwin",
+        "linux"
+      ],
+      "command": "python3",
+      "install": {
+        "manual": "Install the Xcode Command Line Tools with `xcode-select --install`.",
+        "apt": "python3",
+        "dnf": "python3",
+        "pacman": "python",
+        "zypper": "python3"
+      }
+    },
+    {
+      "id": "perl",
+      "kind": "program",
+      "why": "bin/lib-node-store.sh bounds every npm install of a package with it, and bin/background.sh reads every test run's niceness with it on macOS; macOS ships it at /usr/bin/perl",
+      "profile": "run",
+      "platforms": [
+        "darwin",
+        "linux"
+      ],
+      "command": "perl",
+      "install": {
+        "brew": "perl",
+        "apt": "perl",
+        "dnf": "perl",
+        "pacman": "perl",
+        "zypper": "perl"
+      }
+    }
+  ]
+}

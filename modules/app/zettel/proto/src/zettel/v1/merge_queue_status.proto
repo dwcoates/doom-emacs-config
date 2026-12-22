@@ -1,0 +1,301 @@
+// merge_queue_status.proto — A MERGE QUEUE'S STATUS AS AN AGENT READS IT:
+// whether it advances, and every merge in line, front first. Shared by the
+// one-time read (GetMergeQueueStatus), a subscription's opening answer
+// (SubscribeMergeQueue), and every merge-queue notice, so a notice can never
+// describe a queue differently from a read.
+//
+// A merge only REQUESTED -- its asking turn still running, so not yet put in
+// line -- is not in any queue and never appears here. A merge that LEFT its
+// queue without landing is listed apart from the queue's entries, off the
+// queue (MergeQueueStatus.off_queue), until it is put back in line
+// (RequeueMerge) or discarded (DiscardMerge).
+
+syntax = "proto3";
+
+package zettel.v1;
+
+import "workspace/v1/workspace.proto";
+
+option go_package = "zettel/proto/zettel/v1;zettelv1";
+
+// One repository's merge queue. A queue has THREE ACTIVE SLOTS, each held by
+// at most one merge: the head (the one merge running its test gate and
+// landing), fixing tests, and resolving conflicts (both out of line). So at
+// most one entry is running, at most one is fixing_tests and at most one is
+// resolving_conflicts; every other merge out of line awaits its repair's slot.
+// A LANDED MERGE WHOSE DEPLOY A DEPLOY CHECK IS OWED OF
+// (repoconfig.v1.LifecycleConfig.deploy_checks) stays listed as running its
+// deploying step until the check ends: the merge queue lead approves,
+// escalates or dispatches, or the check is released without its word. It
+// stands at the front, ahead of the line, and holds the queue's head from its
+// landing until then, so no merge of the line runs beside it.
+message MergeQueueStatus {
+  // The repository whose queue this is.
+  workspace.v1.RepositoryRef repository = 1;
+  // Whether the queue advances.
+  MergeQueueStatusAdvance advance = 2;
+  // Every merge of the queue: the landed merge still deploying (when one
+  // stands), then those in line, front first -- the running merge (when one
+  // runs), then every waiting merge in the order it will run -- then every
+  // merge out of line: the holder of each repair slot, then the
+  // merges awaiting each slot, in the order each will be granted it.
+  repeated MergeQueueStatusEntry entries = 3;
+  // Every merge that left this queue without landing and whose request still
+  // stands, oldest departure first. None of them is in line, so none runs:
+  // each waits for `merge-queue requeue` to put it back in line as itself, or
+  // `merge-queue discard` to end it.
+  repeated MergeQueueStatusOffQueue off_queue = 4;
+  // How many merges the queue holds now, counted from `entries` and
+  // `off_queue` above, so an agent asked how big the queue is reads numbers
+  // rather than counting lists.
+  MergeQueueStatusSize size = 5;
+}
+
+// THE QUEUE'S SIZE NOW. `running`, `waiting` and `out_of_line` partition
+// `entries` by stage, and `in_queue` is their sum; `off_queue` counts the
+// merges that left without landing and are in no line, so it is never part
+// of `in_queue`. What landed is not a size: that is ListMergeLandings.
+message MergeQueueStatusSize {
+  // Every merge in the queue: running, waiting and out of line together.
+  uint32 in_queue = 1;
+  // The merge at the head, running its gate and landing: 0 or 1.
+  uint32 running = 2;
+  // The merges waiting their turn in line.
+  uint32 waiting = 3;
+  // The merges out of line repairing: fixing tests, resolving conflicts, or
+  // awaiting a repair slot.
+  uint32 out_of_line = 4;
+  // The merges off the queue (evicted, dequeued, failed, ...), each waiting
+  // for a requeue or a discard: the length of `off_queue`.
+  uint32 off_queue = 5;
+}
+
+// ONE MERGE OFF ITS QUEUE: it left without landing, and its request -- its
+// branch, its version increment and changelog line, its deploy hooks and its
+// cleanup flags -- stands until it is requeued or discarded.
+message MergeQueueStatusOffQueue {
+  // The workspace whose merge this is, landing its own branch. RequeueMerge
+  // and DiscardMerge take this ref.
+  workspace.v1.WorkspaceRef workspace = 1;
+  // The merge's name, as the queue listed it while it stood in line: the
+  // landing workspace's name. `merge-queue requeue` and `merge-queue
+  // discard` take it.
+  string name = 2;
+  // The branch the request lands.
+  string branch = 3;
+  // Tag 4 (`kind`) is RETIRED with the async merge: every merge is a
+  // workspace landing its own branch, so there is no kind to tell.
+  reserved 4;
+  reserved "kind";
+  // Why it left the queue.
+  MergeQueueStatusOffQueueCause cause = 5;
+  // When it left the queue, epoch ms. Never zero.
+  int64 left_at_ms = 6;
+}
+
+// WHY A MERGE LEFT ITS QUEUE WITHOUT LANDING. THE ARM IS THE CAUSE. A set
+// message with no arm assigned is a cause this schema revision does not name.
+message MergeQueueStatusOffQueueCause {
+  oneof cause {
+    // Taken off the queue by the user or an agent (`merge-queue dequeue`,
+    // the sidebar's evict).
+    MergeQueueStatusOffQueueCauseEvicted evicted = 1;
+    // The user released its slot in answer to an interrupt's dequeue offer.
+    MergeQueueStatusOffQueueCauseDequeued dequeued = 2;
+    // It ran and gave up: a failing suite past its last fixing attempt, a
+    // conflict resolution that gave up, a landing step that failed.
+    MergeQueueStatusOffQueueCauseFailed failed = 3;
+    // A restart left it unfinished and it could not run again.
+    MergeQueueStatusOffQueueCauseRestartFailed restart_failed = 4;
+    // The daemon went away under it and the restart could not put it back.
+    MergeQueueStatusOffQueueCauseDaemonShutdown daemon_shutdown = 5;
+    // A deploy whose finish stage failed before it was put in line.
+    MergeQueueStatusOffQueueCauseFinishFailed finish_failed = 7;
+    // The merge it was placed behind left the queue without landing.
+    MergeQueueStatusOffQueueCauseAheadDidNotLand ahead_did_not_land = 8;
+    // Its workspace was backlogged while it stood at its cold gate.
+    MergeQueueStatusOffQueueCauseBackloggedAtColdGate backlogged_at_cold_gate = 9;
+    // ITS OWN AGENT GAVE IT UP from a repair turn the queue gave it
+    // (zettel.v1.UpdateMergeQueueRequest.give_up). (Added 2026-11-17.)
+    MergeQueueStatusOffQueueCauseGaveUp gave_up = 11;
+  }
+  // Tags 6 (`pick_failed`, an async merge whose preparing instruction failed)
+  // and 10 (`adopted`, an async merge's merge workspace found open with no
+  // request) are RETIRED with the async merge.
+  reserved 6, 10;
+  reserved "pick_failed", "adopted";
+}
+// Evicted. No fields: the arm is the fact.
+message MergeQueueStatusOffQueueCauseEvicted {}
+// Dequeued. No fields: the arm is the fact.
+message MergeQueueStatusOffQueueCauseDequeued {}
+// Failed. No fields: the merge's bubble carries the failure's account.
+message MergeQueueStatusOffQueueCauseFailed {}
+// Restart failed. No fields: the arm is the fact.
+message MergeQueueStatusOffQueueCauseRestartFailed {}
+// Daemon shutdown. No fields: the arm is the fact.
+message MergeQueueStatusOffQueueCauseDaemonShutdown {}
+// Finish failed. No fields: the merge's bubble carries the failure's account.
+message MergeQueueStatusOffQueueCauseFinishFailed {}
+// The merge ahead did not land. No fields: the arm is the fact.
+message MergeQueueStatusOffQueueCauseAheadDidNotLand {}
+// Backlogged at its cold gate. No fields: the arm is the fact.
+message MergeQueueStatusOffQueueCauseBackloggedAtColdGate {}
+// Given up by its own agent. No fields: the arm is the fact, and the agent's
+// reason is in its own reply and the daemon's record.
+message MergeQueueStatusOffQueueCauseGaveUp {}
+
+// Whether a queue advances.
+message MergeQueueStatusAdvance {
+  // THE ARM IS THE STATE.
+  oneof state {
+    // The queue admits, promotes and runs merges.
+    MergeQueueStatusAdvanceRunning running = 1;
+    // The queue is paused: merges still join it, but nothing runs until it
+    // is resumed.
+    MergeQueueStatusAdvancePaused paused = 2;
+    // The queue's head waits on the check of the last deploy
+    // (repoconfig.v1.LifecycleConfig.deploy_checks): merges still join it
+    // and keep their work in flight, but none lands until the chain's intake
+    // approves or escalates. A paused queue answers `paused` even while a
+    // check is owed.
+    MergeQueueStatusAdvanceChecking checking = 3 [json_name = "mediating"];
+  }
+}
+// Advancing. No fields.
+message MergeQueueStatusAdvanceRunning {}
+// Paused. No fields.
+message MergeQueueStatusAdvancePaused {}
+// Held for a deploy check. Tags 1 (`mediator`) and 2 (`name`) named the
+// standing mediator workspace, which per-chain workspaces replace.
+message MergeQueueStatusAdvanceChecking {
+  reserved 1, 2;
+  reserved "mediator", "name";
+  // REQUIRED. Where the check stands; the arm IS the stage.
+  oneof stage {
+    // The deploy is still rolling out, so nobody is checking it yet.
+    MergeQueueStatusAdvanceCheckingRollingOut rolling_out = 3;
+    // The merge queue lead is checking the deploy.
+    MergeQueueStatusAdvanceCheckingAssessing assessing = 4;
+    // The merge queue lead is fixing what it dispatched to itself; no new
+    // speculative work starts in the queue until its fix lands.
+    MergeQueueStatusAdvanceCheckingFixing fixing = 5;
+    // The check was escalated, and the queue waits on the user until the
+    // lead's fix deploys and is approved or the user releases the hold;
+    // no check of a later deploy decides it.
+    MergeQueueStatusAdvanceCheckingEscalated escalated = 7;
+  }
+  // How many remediations the chain has deployed in a row so far, 0 for a
+  // chain's first deploy.
+  uint32 remediations_in_a_row = 6;
+  // The repository's merge queue lead: the one workspace that checks every
+  // deploy, fixes what it dispatches and settles an escalation with the
+  // user, whatever the stage. UNSET only while the repository's first check
+  // rolls out, before the lead is made for it.
+  optional workspace.v1.WorkspaceRef merge_queue_lead = 8 [json_name = "deployMediator"];
+}
+// Rolling out: the deploy has not finished, so the lead is not told yet.
+message MergeQueueStatusAdvanceCheckingRollingOut {
+  reserved 1;
+  reserved "intake";
+}
+// Assessing: the lead was told of the deploy and has not decided it.
+message MergeQueueStatusAdvanceCheckingAssessing {
+  reserved 1;
+  reserved "intake";
+}
+// Escalated: the lead put the deploy before the user, in sight and in
+// remote control.
+message MergeQueueStatusAdvanceCheckingEscalated {
+  reserved 1;
+  reserved "escalation";
+}
+// Fixing: the lead dispatched the deploy's problems to itself and is
+// fixing them, in sight in its repository's section.
+message MergeQueueStatusAdvanceCheckingFixing {
+  reserved 1, 2;
+  reserved "remediation", "intake";
+}
+
+// One merge in line.
+message MergeQueueStatusEntry {
+  // The workspace whose merge this is, landing its own branch.
+  workspace.v1.WorkspaceRef workspace = 1;
+  // That workspace's name.
+  string name = 2;
+  // The branch that lands.
+  string branch = 3;
+  // Tag 4 (`kind`) is RETIRED with the async merge: every merge is a
+  // workspace landing its own branch.
+  reserved 4;
+  reserved "kind";
+  // Whether it runs or waits.
+  MergeQueueStatusEntryStage stage = 5;
+  // TRUE when it was put in line at the front (zettel.v1
+  // .MergeQueuePlacementFront).
+  bool placed_at_front = 6;
+}
+
+
+// Whether an entry runs or waits.
+message MergeQueueStatusEntryStage {
+  // THE ARM IS THE STAGE.
+  oneof stage {
+    // Waiting its turn.
+    MergeQueueStatusEntryStageWaiting waiting = 1;
+    // Running.
+    MergeQueueStatusEntryStageRunning running = 2;
+    // Out of line, holding the queue's FIXING-TESTS slot: its whole test
+    // suite finished with failures at the head, its session fixes them, and
+    // it returns to the line at the first waiting place once that turn ends,
+    // running its suite again (one of its fixing attempts).
+    MergeQueueStatusEntryStageFixingTests fixing_tests = 4;
+    // Out of line, holding the queue's RESOLVING-CONFLICTS slot: its rebase
+    // met conflicts -- at the head, or in the background while it waited --
+    // and its session resolves them; it returns to the line at the first
+    // waiting place once the resolution ends. Spends no fixing attempt.
+    MergeQueueStatusEntryStageResolvingConflicts resolving_conflicts = 5;
+    // Out of line, waiting for a repair slot another merge holds. Nothing is
+    // handed its session until it is granted the slot, which the holder's
+    // return to the line grants to the first merge awaiting it.
+    MergeQueueStatusEntryStageAwaitingRepair awaiting_repair = 6;
+  }
+  // Tag 3 (`remediating`, every merge out of line with no slot) is RETIRED
+  // (2026-11-11): a merge out of line holds a repair slot or awaits one.
+  reserved 3;
+  reserved "remediating";
+}
+// Holding the fixing-tests slot. No fields: the arm is the fact.
+message MergeQueueStatusEntryStageFixingTests {}
+// Holding the resolving-conflicts slot. No fields: the arm is the fact.
+message MergeQueueStatusEntryStageResolvingConflicts {}
+// Awaiting a repair slot, and where in its line for it.
+message MergeQueueStatusEntryStageAwaitingRepair {
+  // The slot it waits for.
+  MergeQueueStatusEntryStageAwaitingRepairSlot slot = 1;
+  // Its 1-based place among the merges awaiting that slot: 1 is granted the
+  // slot next.
+  uint32 place = 2;
+}
+// WHICH REPAIR SLOT A MERGE AWAITS. THE ARM IS THE SLOT.
+message MergeQueueStatusEntryStageAwaitingRepairSlot {
+  // The fixing-tests slot, the one repair slot a merge waits for. Tag 2
+  // (`resolving_conflicts`) is RETIRED (owner ruling, 2026-11-14):
+  // resolving conflicts takes no slot, so no merge waits for it.
+  oneof slot {
+    // Its whole suite failed at the head; it fixes its tests once granted.
+    MergeQueueStatusEntryStageFixingTests fixing_tests = 1;
+  }
+  reserved 2;
+  reserved "resolving_conflicts";
+}
+// Waiting. No fields.
+message MergeQueueStatusEntryStageWaiting {}
+// Running, at a step.
+message MergeQueueStatusEntryStageRunning {
+  // The step the merge stands on, in the queue's own words ("rebasing onto
+  // master", "running the integration suite"), for an agent to report. Prose
+  // to be read, not a vocabulary to switch on: the queue's steps change with
+  // its gates, and no consumer acts on which one runs.
+  string step_description = 1;
+}

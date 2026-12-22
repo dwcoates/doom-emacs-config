@@ -1,0 +1,284 @@
+// workspace_topology.proto — HOW A NEW WORKSPACE STANDS TO OTHER WORK: its
+// relationship to its creator's work, the branch it is cut from and lands in,
+// and the conversation it starts with. Shared by every rpc that makes a
+// workspace (CreateWorkspace, in each of its forms) or moves one
+// (SetWorkspaceParent).
+//
+// THREE INDEPENDENT CHOICES. A create names its relationship (child or peer),
+// its context origin, and, where the relationship's default is not wanted, its
+// landing target. They answer different questions: whom the workspace
+// coordinates with, where its work goes, and what it already knows.
+//
+// THE OWNERSHIP RULE, which the landing-target arms make structural: a branch
+// cut from the primary branch lands only on the primary branch, and a branch
+// cut from a workspace's branch lands only into that workspace. The one way
+// other work reaches a target is a create cut from a SOURCE BRANCH
+// (WorkspaceSourceBranch): the new workspace's own branch is cut from that
+// branch's tip, and the new workspace lands it into its landing target like
+// any of its own work. Any existing branch may be a source, whichever
+// workspace owns it.
+
+syntax = "proto3";
+
+package zettel.v1;
+
+import "workspace/v1/workspace.proto";
+
+option go_package = "zettel/proto/zettel/v1;zettelv1";
+
+// ---- Requester: on whose behalf a workspace rpc is asked ----
+
+// Who asked. Workspace rpcs act differently for an agent asking from inside a
+// workspace than for the user: notices and reports go back to the requesting
+// workspace, and some acts are reserved to a branch's owner. REQUIRED: a
+// request that sets no arm is refused as invalid.
+message WorkspaceRequester {
+  // THE ARM IS THE ASKER.
+  oneof asker {
+    // The user, through the editor or the webapp. No workspace is told the
+    // outcome and no ownership rule binds the request to one.
+    WorkspaceRequesterUser user = 1;
+    // A workspace's agent, through `zettel`'s command line, which fills
+    // this from the workspace whose worktree holds its working directory. A
+    // working directory inside no registered workspace has no requester, and
+    // the command line refuses before any rpc is sent.
+    WorkspaceRequesterWorkspace workspace = 2;
+  }
+}
+// The user asked. No fields: the user is not addressed by any identity.
+message WorkspaceRequesterUser {}
+// A workspace's agent asked.
+message WorkspaceRequesterWorkspace {
+  // The requesting workspace, as the roster served it.
+  workspace.v1.WorkspaceRef workspace = 1;
+}
+
+// ---- Context origin: the conversation a new workspace starts with ----
+
+// The conversation a new workspace's session starts with. REQUIRED: there is
+// no default context; a request that sets no arm is refused as invalid.
+message WorkspaceContextOrigin {
+  // THE ARM IS THE ORIGIN.
+  oneof origin {
+    // A new, empty conversation: chosen when the existing context would not
+    // help (a truly tangential problem) or must not bias the work (a review).
+    WorkspaceContextOriginFresh fresh = 1;
+    // A fork of a workspace's conversation, cut at that workspace's last
+    // concluded turn: a turn still running when the fork is made is left out.
+    // The forked workspace may be the requester itself or any other open or
+    // closed workspace of the same repository that holds a conversation; one
+    // that holds none is refused (`fork_source_has_no_conversation`).
+    //
+    // A REQUESTER FORKING ITSELF IN ITS FIRST TURN WAITS FOR THAT TURN. Its
+    // conversation has nothing finished to carry yet, so instead of being
+    // refused (`fork_source_has_no_finished_turn`, which stays the answer for
+    // a fork of ANOTHER workspace in its first turn) the create is held until
+    // the requesting turn ends, and the fork then carries that turn
+    // (CreateWorkspaceResponse.waiting_for_requester_turn).
+    WorkspaceContextOriginFork fork = 2;
+    // A fork of a SUBAGENT's own conversation: the transcript the subagent
+    // wrote under its spawning workspace's session, as it stood when the
+    // subagent last finished. Chosen when the new workspace takes over a
+    // subagent's work, such as landing the branch it made, because that
+    // subagent holds the context the work was done in and its spawning
+    // workspace holds only the subagent's report. A subagent the daemon finds
+    // under no workspace's session of the create's repository is refused
+    // (`unknown_subagent`).
+    WorkspaceContextOriginSubagent subagent = 3;
+    // A fork of a vendor transcript FILE, named by its path, whose
+    // conversation no workspace holds any more (its workspace's repository
+    // was forgotten, say). The file is forked exactly as a workspace's
+    // conversation is, through the same vendor fork: whole, its working
+    // directory and project remapped to the new workspace's, its compaction
+    // boundaries repaired, and imported from the account root it is filed
+    // under when the new workspace spends from another. THE FILE IS NEVER
+    // MODIFIED OR MOVED: the vendor reads it and writes the fork beside it,
+    // and the fork is what moves. The fork's inherited past is read from the
+    // book the transcript's working directory persisted, so a transcript
+    // Zettel never ran shows no inherited past. A path that names no
+    // file is refused (`transcript_missing`), one that cannot be read
+    // (`transcript_unreadable`), and one that is no vendor transcript
+    // (`not_a_transcript`), each before anything is named or built.
+    WorkspaceContextOriginTranscript transcript = 4;
+  }
+}
+// A fresh conversation. No fields.
+message WorkspaceContextOriginFresh {}
+// The workspace whose conversation is forked.
+message WorkspaceContextOriginFork {
+  // The workspace to fork, as the roster served it.
+  workspace.v1.WorkspaceRef workspace = 1;
+}
+// The subagent whose conversation is forked.
+message WorkspaceContextOriginSubagent {
+  // The vendor's id for the subagent, as its spawning session reported it
+  // ("a6e95de73147f1ce5"). Opaque. The daemon finds the spawning workspace
+  // by locating the subagent's transcript under that workspace's session, so
+  // the spawning workspace is a fact read from disk, never stated a second
+  // time. REQUIRED: blank is refused as invalid.
+  string agent_id = 1;
+}
+// The transcript file whose conversation is forked.
+message WorkspaceContextOriginTranscript {
+  // The transcript's absolute path, as the vendor files it:
+  // `<account root>/projects/<project>/<vendor session id>.jsonl`. The
+  // account root, the vendor session id and the project are read from the
+  // path, and the working directory from the records, whose encoding must be
+  // the project's name. REQUIRED: blank or relative is refused as invalid.
+  string path = 1;
+}
+
+// ---- Source branch: other work a new workspace starts from ----
+
+// An existing branch a new workspace is cut from, in place of its landing
+// target's tip. THE NEW WORKSPACE'S OWN BRANCH IS A SNAPSHOT: it is cut at
+// the source branch's tip as the create runs, so what the workspace starts
+// from, and lands, is fixed then. Commits the source branch gains afterwards
+// are not the new workspace's, and the source branch is never moved, renamed
+// or deleted by the create. The new workspace lands into its landing target
+// (WorkspaceLandingTarget) as any workspace does.
+message WorkspaceSourceBranch {
+  // The branch, as git spells it in the create's repository: a workspace's
+  // branch, a subagent's, or one an agent cut by hand. Any existing branch is
+  // admitted, whichever workspace has it checked out. REQUIRED: blank is
+  // refused as invalid, and a branch that does not exist is refused
+  // (`unknown_source_branch`).
+  string branch = 1;
+}
+
+// ---- Relationship: how a new workspace stands to the work it was made for ----
+
+// How a new workspace stands to its creator's work. REQUIRED: a request that
+// sets no arm is refused as invalid. INDEPENDENT of where the workspace lands
+// (WorkspaceLandingTarget) and of the conversation it starts with
+// (WorkspaceContextOrigin): the three are chosen separately.
+message WorkspaceRelationship {
+  // THE ARM IS THE RELATIONSHIP. A child and a peer are mutually exclusive:
+  // a workspace either works on part of a parent's work, coordinated by that
+  // parent, or stands on its own.
+  oneof kind {
+    // A CHILD works on part of its parent's work. The roster nests it under
+    // its parent (under a repository divider when the parent is of another
+    // repository); the parent is given ONE update without subscribing, the
+    // child's conclusion: a one-shot child's landing, any other child's first
+    // turn end (owner request, 2026-11-10). Its later turns, questions and
+    // answers are not followed: a parent that drives the child's work turn by
+    // turn subscribes to them itself (SubscribeWorkspace), which replaces the
+    // one update; the parent reviews it and closes it; and the parent cannot be
+    // closed, backlogged, finished or merged away while the child is open
+    // (WorkspaceHasOpenChildren). Its landing target defaults to its parent's
+    // branch.
+    WorkspaceRelationshipChild child = 1;
+    // A PEER is tangential to its creator's work and self-sufficient: made,
+    // then left to finish on its own. It sits at the top level of its
+    // repository's section, nobody follows it unless someone subscribes, and
+    // it is the natural one-shot. It has no owner and lands itself. Who asked
+    // for it is still recorded (WorkspaceStatus.created_by), for diagnosis. Its
+    // landing target defaults to its repository's primary branch.
+    WorkspaceRelationshipPeer peer = 2;
+  }
+}
+// A child of a parent workspace.
+message WorkspaceRelationshipChild {
+  // The parent, as the roster served it. A registered workspace of ANY
+  // repository; a CLOSED parent is reopened before anything else is done, so
+  // the child has a session to coordinate with, and a backlogged or closing one
+  // refuses the create (WorkspaceParentNotOpen).
+  workspace.v1.WorkspaceRef parent = 1;
+}
+// A peer: no parent. DELIBERATELY EMPTY: the arm is the relationship.
+message WorkspaceRelationshipPeer {}
+
+// ---- Landing target: the branch a workspace is cut from and lands in ----
+
+// Where a workspace's work is cut from and where it lands. ONE arm names both,
+// because the ownership rule ties each source to exactly one target: a branch
+// cut from the primary branch lands only on the primary branch, and a branch
+// cut from a workspace's branch lands only into that workspace. A workspace is
+// therefore never cut from one branch and landed in another; no arm can
+// express it.
+//
+// WHERE IT IS OPTIONAL, UNSET IS THE RELATIONSHIP'S DEFAULT: a child lands into
+// its parent when the parent is of the same repository, and on its own
+// repository's primary branch when the parent is of another (no branch
+// crosses repositories); a peer lands on the primary branch.
+message WorkspaceLandingTarget {
+  // THE ARM IS THE TARGET.
+  oneof target {
+    // The repository's primary branch, in its main worktree. A child chooses
+    // it explicitly for a piece of work its parent waits on rather than
+    // absorbs; the parent then picks the work up from the primary branch.
+    WorkspaceLandingTargetPrimary primary = 1;
+    // A workspace's unlanded branch, in that workspace's worktree. Usually the
+    // parent; it may be any OTHER open workspace of the same repository (a fix
+    // sent into another workspace's branch), and a workspace of another
+    // repository is refused (`landing_target_other_repository`).
+    WorkspaceLandingTargetWorkspace workspace = 2;
+  }
+}
+// From the primary branch, onto the primary branch. The repository names its
+// primary branch.
+message WorkspaceLandingTargetPrimary {
+  // SET: cut from the primary branch's tip on the remote `origin`, fetched as
+  // the create runs, rather than from the local primary branch's tip. The
+  // workspace still lands onto the local primary branch. A repository with no
+  // `origin` refuses the create (CreateWorkspaceError.origin_remote_missing),
+  // and a fetch that fails refuses it (CreateWorkspaceError.origin_fetch_failed). UNSET: the
+  // local primary branch's tip.
+  optional WorkspaceLandingTargetPrimaryFromOrigin from_origin = 1;
+}
+// The create is cut from origin's primary branch. DELIBERATELY EMPTY: presence
+// is the fact.
+message WorkspaceLandingTargetPrimaryFromOrigin {}
+// From a workspace's branch, into that workspace's branch.
+message WorkspaceLandingTargetWorkspace {
+  // The workspace landed into, as the roster served it. Must be registered in
+  // the create's repository and open.
+  workspace.v1.WorkspaceRef workspace = 1;
+}
+
+// ---- Queue placement: where a merge joins its queue ----
+
+// Where a merge joins its repository's queue once it is put in line.
+// REQUIRED wherever a merge is asked for: no placement is implied.
+message MergeQueuePlacement {
+  // THE ARM IS THE PLACE.
+  oneof place {
+    // Behind every merge already waiting.
+    MergeQueuePlacementBack back = 1;
+    // Ahead of every ordinary merge waiting and behind any earlier front
+    // merge, never ahead of the merge already running: for a fix that must
+    // land before the work already waiting.
+    MergeQueuePlacementFront front = 2;
+    // Directly behind a named merge in the queue, waiting or running: the
+    // merge takes that neighbor's front mark, so front merges stay ahead of
+    // ordinary ones. The named merge must stand in the queue when this one
+    // is asked for (placement_behind_not_in_line otherwise), and this one is
+    // put directly behind it. One that has left by the time this one is put
+    // in line left its place at the head of the waiting line, which is where
+    // this one goes.
+    //
+    // THE MERGE WAITS ON THE NAMED MERGE: it is not admitted while the named
+    // merge still stands in the queue, out of line or not; merges behind it
+    // are admitted past it meanwhile. Once the named merge lands this one
+    // runs as usual; if it leaves
+    // without landing (it fails, or is evicted or dequeued), this one fails
+    // too, naming it. The wait is durable across a daemon restart.
+    MergeQueuePlacementBehind behind = 3;
+  }
+}
+// The back of the queue. No fields.
+message MergeQueuePlacementBack {}
+// The front of the queue. No fields.
+message MergeQueuePlacementFront {}
+// Directly behind a named merge.
+message MergeQueuePlacementBehind {
+  // REQUIRED. The merge's name as the queue lists it (merge-queue status).
+  string merge = 1;
+}
+// A merge asked to go behind a merge that does not stand in its queue.
+// Nothing was recorded.
+message MergeQueuePlacementBehindNotInLine {
+  // The name asked for.
+  string behind = 1;
+}

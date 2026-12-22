@@ -17,7 +17,7 @@
 #     commit, and only when that commit's version label is <version>.
 #   Deleting a remote ref is never refused.
 #
-# modules/app/agent-repl/bin/push-release.sh makes such a push: it tags master's
+# modules/app/zettel/bin/push-release.sh makes such a push: it tags master's
 # tip and pushes master and the tag in ONE atomic push, so the remote takes both
 # or neither. A hook cannot tell an atomic push from another one, so a hand push
 # that carries both refs passes it too.
@@ -27,13 +27,13 @@
 #
 # Installed through `git config core.hooksPath .githooks`, or as a copy in the
 # repository's hooks directory (requirements.json pre-push-hook).
-# AGENT_REPL_MANAGED_HOOK: agent-repl-release-tag
+# ZETTEL_MANAGED_HOOK: zettel-release-tag
 set -euo pipefail
 
 readonly MASTER_REF="refs/heads/master"
 readonly RELEASE_PREFIX="refs/tags/release-"
 readonly ZERO_OID="0000000000000000000000000000000000000000"
-readonly WRAPPER="modules/app/agent-repl/bin/push-release.sh"
+readonly WRAPPER="modules/app/zettel/bin/push-release.sh"
 
 # version_label SHA prints the one version label on SHA. It fails, naming why,
 # when SHA carries none or more than one.

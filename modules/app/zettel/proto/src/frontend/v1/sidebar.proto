@@ -1,0 +1,3362 @@
+// sidebar.proto — THE WORKSPACES RAIL: the sidebar's entire model, RESOLVED
+// BY THE DAEMON and rendered verbatim by every webview.
+//
+// The daemon owns this view. It joins its own registry (which workspaces are
+// registered, their dir and lineage), its own per-session lifecycle
+// (RenderState, coarsened onto the dot vocabulary below), merge state and git
+// facts, and the two things only Emacs can tell it — that a workspace exists
+// (RegisterWorkspace) and which one is selected (SelectWorkspace), both
+// zettel.v1 verbs. Emacs never builds, sends, or reads this message.
+//
+// GLOBAL, NOT PER-WORKSPACE. This is the one component whose stream carries
+// no workspace: every webview (one per workspace) watches the same roster,
+// split into three streams that ride one push (RosterPush), and the
+// daemon's stream order is the only order — there is no publisher
+// epoch to reconcile, because there is no outside publisher.
+//
+// VIEW ONLY. The sidebar's clicks (open, finish, create, merge,
+// navigate) are zettel.v1 requests with plain fields — a request type is
+// zettel, never frontend (the drawn/called test, which stands).
+//
+// THE MESSAGE TREE IS THE UI TREE. Every drawn box is one message and every
+// message is one drawn box, nesting equal, and no value rides bare:
+//
+//   ┌─ WORKSPACES ──────────────────────────┐  WorkspaceRoster
+//   │ ▾ OPEN (4)                            │  RosterOpenSection + the view's open_count
+//   │ ▾ repo-name                           │  RosterOpenRow → space (its lead, drawn as its header)
+//   │   ● row-name                    3m    │  RosterRow: status · name · when
+//   │ ▌ ● current-row                 now   │  RosterRowCurrent highlight
+//   │   ┌ branch  …  ┐                      │  RosterRowDetail (expanded)
+//   │   │ from    …  │                      │    three independently-omitted lines
+//   │   │ summary …  │                      │
+//   │   └────────────┘                      │
+//   │   ● finished-row  (grey dot)      5d    │  inactive arm · RosterRowFinished
+//   │ ╭ ⇅ Merge queue ──────────────────╮   │  RosterOpenRow → space.merge_queue
+//   │ │ ● head-row  testing       4m    │   │    RosterRow.queue.active
+//   │ │ ● 1 waiting-row           9m    │   │    RosterRow.queue.waiting
+//   │ ╰─────────────────────────────────╯   │
+//   │ ▾ Recently Merged                     │  RosterMergedSection (its stream)
+//   │     repo-name (3 today, last 4m ago)  │    RosterMergedRepoGroup → header + summary
+//   │       merged-row                4m    │      a page of RosterMergedRows, fetched
+//   └───────────────────────────────────────┘        (zettel.v1.ListMergedWorkspaces)
+//
+// The Backlog, Merge Queue and Recently Merged sections share one header shape
+// (label + fold); a space's header is its lead's row (RosterOpenRowSpace).
+
+
+
+syntax = "proto3";
+
+package frontend.v1;
+
+import "frontend/v1/feed.proto";
+import "frontend/v1/workspace_name_prefix.proto";
+import "google/protobuf/timestamp.proto";
+import "workspace/v1/workspace.proto";
+import "learn/v1/learn.proto";
+
+option go_package = "zettel/proto/frontend/v1;frontendv1";
+
+// THE SIDEBAR'S STREAMS. The roster is pushed as three independent streams,
+// each the daemon's resolved state of its own facts:
+//
+//   workspaces       WorkspaceRoster          open (each merge queue a space), backlog, threads, selection
+//   recently_merged  RosterMergedSection      the merged band's summary only
+//   finished           RosterFinishedRows         the finished, never-merged rows
+//
+// A change to one stream's facts resends that stream alone, so a new merge
+// redraws the merged band and a row's status redraws the workspaces, and
+// neither resends the other. The workspaces stream splits once more: its TREE (the
+// spaces, order, tabs, folds and counts) and its ROWS (each
+// workspace's content, keyed by workspace) travel apart, so a change to one
+// row's content sends that row alone (RosterPush.rows), never the tree and
+// never another row. MERGED WORKSPACES ARE IN NO STREAM: the roster carries
+// only their summary, and their rows are paged on demand
+// (zettel.v1.ListMergedWorkspaces).
+
+// ONE PUSH OF THE SIDEBAR's streams: what changed in one resolve, under the
+// one revision that resolve took, in one of two forms (`basis`).
+//
+// THE CROSS-STREAM INVARIANT IS STRUCTURAL. Every stream is resolved by one
+// render under one lock, so a fact that moves a workspace between streams
+// (a workspace that merges leaves `workspaces` and raises
+// `recently_merged`'s counts) changes every stream it touches in the
+// SAME push. A client applies everything a push carries before it draws
+// anything, so it never draws one stream's side of a transition without
+// the other's.
+//
+// THE FIRST PUSH OF EVERY SUBSCRIPTION IS WHOLE (`basis.whole`): it carries
+// every stream and every row, so a client that connects, or reconnects,
+// holds the whole roster before it draws. Every later push is a CHANGE
+// (`basis.change`) to exactly the push the subscription was sent before it:
+// the daemon sends each subscription the difference from what it last sent
+// THAT subscription, never from what it last resolved, so a subscription
+// that missed resolves (the stream coalesces) is still sent a change that
+// applies to what it holds. An absent stream is UNCHANGED, never empty; an
+// absent row is UNCHANGED, never removed.
+//
+// A CLIENT THAT CANNOT APPLY A CHANGE REOPENS THE STREAM. A change states the
+// revision it applies to (`basis.change.base_revision`); a client whose held
+// revision is any other holds a roster the change was not cut against, so it
+// applies nothing and opens the stream again, whose first push is whole. Over
+// one ordered stream the revisions chain by construction, so this is the
+// breach check and never a recovery a healthy stream takes.
+//
+// THE TREE AND THE ROWS TRAVEL APART. In `workspaces`, every open and
+// backlogged row of the tree carries its identity alone (RosterRow.workspace):
+// the tree states the structure, and each row's content rides in `rows`,
+// keyed by that identity. A reader JOINS them: a node's row is the content
+// the push carries for its identity, or the content the reader holds when the
+// push carries none. A reader that holds the joined roster (the daemon's own
+// topic value, and every client after it applied a push) sees every row whole
+// and carries neither `basis` nor `rows`.
+message RosterPush {
+  // THE ROSTER'S REVISION: the daemon raises it for every push whose
+  // streams differ from the last, so of two pushes (or a push and a verb's
+  // answer that names a revision, OpenTabsOpenedReady.roster_revision) the
+  // higher revision is the newer state. A client holding the roster of the
+  // push at revision R holds the daemon's whole roster as of R: every stream
+  // and row a push leaves out was unchanged since the last one sent. It
+  // orders what arrives over separate streams, and is the revision a change
+  // names as its base.
+  uint64 revision = 1;
+  // The WORKSPACES stream's TREE: the open and backlogged workspaces as
+  // structure, the chat threads, the selection and the rail's chrome. Every
+  // open and backlogged row in it carries its identity alone; its content is
+  // in `rows`. UNSET when the tree is unchanged since the last push this
+  // subscription was sent, so a row-only change leaves it out.
+  optional WorkspaceRoster workspaces = 2;
+  // `merge_queue` (3), the Merge Queue section's stream, is RETIRED and
+  // reserved: a repository's merge queue is a space of the workspaces stream
+  // (RosterOpenRowSpaceMergeQueue), and each merge's standing rides its row
+  // (RosterRow.queue).
+  reserved 3;
+  reserved "merge_queue";
+  // The RECENTLY MERGED stream's whole snapshot: the band's header, fold and
+  // per-repository summary, never a merged row. UNSET when unchanged.
+  optional RosterMergedSection recently_merged = 4;
+  // The FINISHED stream's whole snapshot: every workspace that is finished and
+  // never merged. No sidebar section draws them; the editor offers them
+  // again and routes their records. UNSET when unchanged.
+  optional RosterFinishedRows finished = 5;
+  // WHETHER THIS PUSH IS THE SUBSCRIPTION'S WHOLE ROSTER OR A CHANGE TO WHAT
+  // IT WAS LAST SENT. The set arm is the form; unset is malformed on a wire
+  // push. A reader's joined roster carries neither arm.
+  oneof basis {
+    // The subscription's first push: every stream is set and `rows` holds
+    // every open and backlogged row of the tree.
+    RosterPushWhole whole = 6;
+    // Every later push of the subscription.
+    RosterPushChange change = 7;
+  }
+  // THE ROWS WHOSE CONTENT THIS PUSH CARRIES, each keyed by its identity
+  // (RosterRow.workspace). On a whole push: every open and backlogged row of
+  // `workspaces`, in the tree's order. On a change: only the rows added to
+  // the tree or whose content differs from what this subscription was last
+  // sent, in the tree's order, and none when only structure changed. A row
+  // named here is in the tree the reader holds once this push is applied
+  // (`workspaces` here, or the tree held), and a row the tree no longer lists
+  // is dropped with its node, never named. The closed stream's rows are not
+  // here: that stream is carried whole.
+  repeated RosterRow rows = 8;
+}
+
+// The push is the subscription's whole roster. DELIBERATELY EMPTY: the arm is
+// the fact.
+message RosterPushWhole {}
+
+// The push is a change to the push this subscription was sent last.
+message RosterPushChange {
+  // THE REVISION THE CHANGE APPLIES TO: the revision of the push this
+  // subscription was sent immediately before this one. A reader whose held
+  // revision differs cannot apply the change and reopens the stream.
+  uint64 base_revision = 1;
+}
+
+// The WORKSPACES STREAM: the open and backlogged workspaces, the chat
+// threads, the selection and the rail's chrome, complete and self-contained
+// once joined with its rows.
+//
+// It is one of the roster's three streams (RosterPush): the recently merged
+// summary and the closed rows are streams of their own, and a
+// merged workspace is in none. On the wire its rows carry their identity alone
+// and their content rides beside it (RosterPush.rows); a reader's joined copy
+// has every row whole.
+//
+// `viewed` (field 12) is RETIRED and reserved: a band that hoisted every
+// workspace whose result was read out of the groupings. It split the
+// workspaces the editor steps through left and right into two runs, so a
+// viewed workspace stays in its grouping and only its row's dot is drawn
+// grey (RosterRowViewed) (2026-10-12).
+message WorkspaceRoster {
+  reserved 12;
+  reserved "viewed";
+  // `task` (2), `maturity` (7) and the `shown` choice between groupings (5,
+  // 6, 8) are RETIRED and reserved: the rail draws ONE grouping, by
+  // repository, and nothing else (owner ruling, 2026-10-15).
+  reserved 2, 5, 6, 7, 8;
+  reserved "task", "maturity", "shown_repository", "shown_task", "shown_maturity";
+  // `recently_merged` (3), `merge_queue` (19) and `closed` (14) are RETIRED
+  // from this message (owner ruling, 2026-11-16): each is its own stream
+  // (RosterPush), so a change to one never resends the others, and a merged
+  // workspace's row is in no stream at all. `revision` (11) is RETIRED with
+  // them: the revision orders the PUSH, every stream together
+  // (RosterPush.revision).
+  reserved 3, 11, 14, 19;
+  reserved "recently_merged", "merge_queue", "closed", "revision";
+  // THE LISTS ARE THE STATES. Every OPEN workspace is in exactly one of
+  // `repository` (OPEN) and `backlog` (BACKLOGGED), and each list's row type
+  // (RosterOpenRow, RosterBacklogRow) is that state, so no row also carries a
+  // state that could disagree with its list. A CLOSED workspace is in the
+  // closed stream (RosterPush.closed) and a MERGED one in no stream. OPEN
+  // BEATS MERGED: a merged workspace that was reopened is open, and listed
+  // with the open ones.
+  //
+  // The OPEN workspaces, one space per repository: the rail's one grouping
+  // AND THE EMACS TAB BAR. The tab bar is this tree's depth-first walk --
+  // repository by repository, every row before its children -- and each open
+  // row states its own tab (RosterOpenRow.tab), so tab N is always the row
+  // drawn immediately before tab N+1.
+  RosterRepositoryView repository = 1;
+  // Workspaces the user has backlogged (zettel.v1.SetWorkspaceBacklogged). A
+  // backlogged workspace may keep its session until it is gated, but it has NO
+  // TAB: the Emacs tab bar never draws, numbers or steps to it. Always set.
+  RosterBacklogSection backlog = 9;
+  // THE OPEN-WORKSPACES SECTION's heading and fold: the box the repository
+  // sections are drawn in, under one "Open" header, above the backlog
+  // section. Its count is RosterRepositoryView.open_count. Always set.
+  RosterOpenSection open = 13;
+  // `tab_bar` (field 10) is RETIRED and reserved: a second list of the open
+  // workspaces in tab order, joined to the rows by id, could disagree with
+  // them. Each open row states its own tab (RosterOpenRow.tab), and the tab
+  // bar is the Open section's walk.
+  reserved 10;
+  reserved "tab_bar";
+  // The selected workspace — the last SelectWorkspace the daemon received.
+  // UNSET when there is none.
+  optional RosterCurrentWorkspace current = 4;
+  // THE ZETTEL VERSION the daemon deploys from, drawn small and receded
+  // at the right of the rail's header. UNSET until the daemon has resolved
+  // it, and while it cannot (the failure is the daemon's to log).
+  optional RosterVersion version = 15;
+  // THE RAIL'S TITLE, which is also its app switcher: the name of the app
+  // shown, and the dropdown of apps it opens. Which app is shown FOLLOWS
+  // WHAT IS ON SCREEN: a selected chat thread shows Chat, any other
+  // selection shows Workspaces. Always set.
+  RosterAppSwitcher app_switcher = 16;
+  // The section heading's menu and the section it shows (A6). Always set.
+  RosterSectionMenu section_menu = 20;
+  // THE CHAT APP'S BODY: every chat thread, every open one first and then
+  // every archived one, each the one last asked a question first, and the
+  // new-thread button. Drawn in place of the open,
+  // backlog and recently-merged sections while Chat is shown. Threads appear
+  // nowhere else in the roster: no repository section, band or tab holds
+  // one. Always set, whichever app is shown, because Emacs reads it to pick
+  // threads by name.
+  RosterThreadSection threads = 17;
+  // THE STANDING COLD GATES, one per workspace whose session stands at its
+  // gate (owner request, 2026-10-29). The webhost draws the SHOWN workspace's
+  // gate in the composer's slot itself, so the gate is on screen the instant
+  // the workspace is, whether or not its page is loaded; the page reserves the
+  // slot and draws no gate of its own. Empty while no gate stands anywhere.
+  repeated RosterColdGate cold_gates = 18;
+}
+
+// ---- The app switcher ----
+
+// The apps the sidebar can show. Used as an echo token: the switcher serves
+// one per option, and zettel.v1.ShowSidebarApp hands it back.
+message SidebarApp {
+  // Which app. The set arm IS the app.
+  oneof app {
+    SidebarAppWorkspaces workspaces = 1;
+    SidebarAppChat chat = 2;
+  }
+}
+
+// Zettel's workspaces: the repository sections and their bands.
+message SidebarAppWorkspaces {}
+
+// learn's chat threads.
+message SidebarAppChat {}
+
+// The rail's title and the dropdown it opens.
+message RosterAppSwitcher {
+  // The title: the shown app's name, drawn as the clickable rail title.
+  RosterAppSwitcherTitle title = 1;
+  // Which app is shown, deciding which body the rail draws below its head.
+  SidebarApp shown = 2;
+  // The dropdown's options, in drawn order.
+  repeated RosterAppSwitcherOption options = 3;
+}
+
+// The rail title's text.
+message RosterAppSwitcherTitle {
+  // The text, verbatim ("Workspaces", "Chats").
+  string text = 1;
+}
+
+// One app in the switcher's dropdown.
+//
+// `hint` (field 2) is RETIRED and reserved: the dim line naming the app's
+// system beside its name was dropped (owner request, 2026-10-25), so an
+// option draws its name alone.
+message RosterAppSwitcherOption {
+  reserved 2;
+  reserved "hint";
+  // The app's name, drawn as the option.
+  RosterAppSwitcherOptionLabel label = 1;
+  // The app, handed back by zettel.v1.ShowSidebarApp when picked.
+  SidebarApp app = 3;
+  // Drawn with a check mark: this is the app shown.
+  optional RosterAppSwitcherOptionShown shown = 4;
+}
+
+// An option's name.
+message RosterAppSwitcherOptionLabel {
+  // The name, verbatim.
+  string text = 1;
+}
+
+// The option is the app shown. Empty: presence is the fact.
+message RosterAppSwitcherOptionShown {}
+
+// ---- The sidebar's text zoom ----
+
+// THE SIDEBAR TEXT SCALE (zoom). A SINGLE daemon-global multiplier applied to
+// the sidebar's text and nothing else, apart from the feed's own
+// (frontend.v1.FeedTextScale). A trackpad pinch over the sidebar sets it
+// (zettel.v1.SetSidebarTextScale) once the fingers lift; while they move,
+// the webapp draws the pinch on its own page, clamped to `min_scale` and
+// `max_scale`, the very range the daemon clamps to. The daemon persists it
+// across restarts and pushes it on every sidebar's `sidebar_text_scale` page
+// subscription (zettel.v1.WatchSidebarTextScaleResponse). The webapp maps
+// `scale` onto the `--sidebar-text-scale` CSS custom property, which every
+// sidebar font size multiplies into.
+message SidebarTextScale {
+  // The scale multiplier in force (e.g. 1.0 = 100%). Clamped by the daemon.
+  double scale = 1;
+  // The smallest scale the daemon allows.
+  double min_scale = 2;
+  // The largest scale the daemon allows.
+  double max_scale = 3;
+}
+
+// ---- The section heading's menu ----
+
+// THE ONE SECTION HEADING'S MENU (A6, A14, B25 of
+// docs/PLAN-sidebar-spaces-and-leads.md): Open, Recently Merged and Backlog
+// are mutually exclusive, so one heading names the section shown and a click
+// on it drops this menu, drawn as the app switcher's is (RosterAppSwitcher):
+// a caret beside the heading, the three options, a check mark on the one
+// shown. The heading's own text is the shown section's header as it draws
+// today ("Open (14/20)", "Recently Merged (2 today, last 2h ago)", "Backlog
+// (3)"), so the menu carries no title. The heading never folds. DAEMON-HELD
+// (zettel.v1.UpdateSidebarView's show_section), so every page draws the
+// same section and Emacs's number keys select its rows; nothing returns the
+// rail to Open on its own (A14).
+message RosterSectionMenu {
+  // The section shown.
+  RosterShownSection shown = 1;
+  // The menu's options, in drawn order: Open, Recently Merged, Backlog.
+  repeated RosterSectionMenuOption options = 2;
+}
+
+// Which of the three sections is shown, and the token a pick hands back
+// (zettel.v1.SidebarViewShowSection.section). THE ARM IS THE SECTION;
+// unset is malformed.
+message RosterShownSection {
+  oneof section {
+    // The Open section: the space tree (RosterRepositoryView).
+    RosterShownSectionOpen open = 1;
+    // The Recently Merged section (RosterMergedSection).
+    RosterShownSectionRecentlyMerged recently_merged = 2;
+    // The Backlog (RosterBacklogSection).
+    RosterShownSectionBacklog backlog = 3;
+  }
+}
+
+// The Open section is shown. DELIBERATELY EMPTY: the arm is the fact.
+message RosterShownSectionOpen {}
+
+// The Recently Merged section is shown. DELIBERATELY EMPTY: the arm is the
+// fact.
+message RosterShownSectionRecentlyMerged {}
+
+// The Backlog is shown. DELIBERATELY EMPTY: the arm is the fact.
+message RosterShownSectionBacklog {}
+
+// One section in the heading's menu.
+message RosterSectionMenuOption {
+  // The section's name, drawn as the option.
+  RosterSectionMenuOptionLabel label = 1;
+  // The section, handed back by zettel.v1.UpdateSidebarView's
+  // show_section when picked.
+  RosterShownSection section = 2;
+  // Drawn with a check mark: this is the section shown. UNSET for the other
+  // two.
+  optional RosterSectionMenuOptionShown shown = 3;
+}
+
+// An option's name, verbatim ("Open", "Recently Merged", "Backlog").
+message RosterSectionMenuOptionLabel {
+  // The name, verbatim.
+  string text = 1;
+}
+
+// The option is the section shown. DELIBERATELY EMPTY: presence is the fact.
+message RosterSectionMenuOptionShown {}
+
+// ---- The chat app's body ----
+
+// Every chat thread, and the button that starts one.
+message RosterThreadSection {
+  // The new-thread button, drawn above the list.
+  RosterThreadNewButton new_thread = 1;
+  // The threads, the one last asked a question first (or created, until
+  // asked one): viewing a thread never moves it. Empty when there are none.
+  repeated RosterThreadRow rows = 2;
+}
+
+// The new-thread button. A click is zettel.v1.RequestNewThread.
+message RosterThreadNewButton {
+  // The button's label, verbatim.
+  string label = 1;
+}
+
+// One thread in the list. A click is zettel.v1.SelectWorkspace with the
+// row's thread.
+message RosterThreadRow {
+  // The thread's workspace, handed back on a click.
+  workspace.v1.WorkspaceRef thread = 1;
+  // The thread's name, generated once when it was created.
+  RosterThreadName name = 2;
+  // The thread's summary, drawn under its name. UNSET until one has been
+  // generated.
+  optional RosterThreadSummary summary = 3;
+  // Drawn highlighted: this thread is the one selected.
+  optional RosterThreadCurrent current = 4;
+  // Whether the thread is open or archived. Always set: the set arm decides
+  // where the row is drawn and which verbs its menu offers.
+  RosterThreadStanding standing = 5;
+  // The thread's branches, drawn under its row. Set on the CURRENT thread's
+  // row once the daemon holds its graph; UNSET on every other row.
+  optional RosterThreadOutline outline = 6;
+  // Field 7 (`held`) is RETIRED: `visibility` states what the editor holds.
+  reserved 7;
+  reserved "held";
+  // The thread's visibility, as frontend.v1.RosterRowVisibility states it for
+  // a workspace's row. A thread is never visible but as the selection, so it
+  // is `selected` while the Chat app shows it and `not_visible` otherwise.
+  // Always set. The rail draws nothing for it.
+  RosterRowVisibility visibility = 8;
+  // When the user last interacted with the thread, as
+  // RosterRowLastInteracted states it for a workspace's row. UNSET = the user
+  // never interacted with it. The rail draws nothing for it: the editor
+  // orders its recency walk by it.
+  optional RosterThreadLastInteracted last_interacted = 9;
+}
+
+// When the user last interacted with a thread, in epoch MILLISECONDS: the
+// thread row's own copy of the interaction recency RosterRowLastInteracted
+// carries for a workspace, durable, which a selection does not move.
+message RosterThreadLastInteracted {
+  // The interaction instant, epoch milliseconds.
+  int64 at_ms = 1;
+}
+
+// A THREAD'S BRANCHES AROUND ITS SHOWN PATH (owner ruling, 2026-10-25:
+// chain collapsing with re-rooting). A run of questions each followed by
+// exactly one more is ONE row; the rows start a few levels above the run
+// holding the shown question, every level above them folds into the
+// breadcrumb, and no row is deeper than RosterThreadOutlineRow.depth's
+// ceiling, so a thread of any depth fits the rail.
+message RosterThreadOutline {
+  // The levels above the rows, oldest first. UNSET when the rows start at
+  // the thread's first question.
+  optional RosterThreadOutlineBreadcrumb breadcrumb = 1;
+  // The rows in reading order: depth first, each branch's children oldest
+  // first. Never empty.
+  repeated RosterThreadOutlineRow rows = 2;
+}
+
+// The folded levels above the rows. The set arm is whether all are named.
+message RosterThreadOutlineBreadcrumb {
+  oneof extent {
+    // Few enough to name them all.
+    RosterThreadOutlineBreadcrumbWhole whole = 1;
+    // Too many: the oldest and the newest are named, the rest counted.
+    RosterThreadOutlineBreadcrumbElided elided = 2;
+  }
+}
+
+// Every folded level, oldest first. Never empty.
+message RosterThreadOutlineBreadcrumbWhole {
+  repeated RosterThreadOutlineCrumb crumbs = 1;
+}
+
+// The oldest and newest folded levels, and how many lie between.
+message RosterThreadOutlineBreadcrumbElided {
+  // The thread's first run.
+  RosterThreadOutlineCrumb first = 1;
+  // How many runs lie between `first` and `last`. Never zero.
+  uint32 omitted = 2;
+  // The run just above the rows.
+  RosterThreadOutlineCrumb last = 3;
+}
+
+// One folded level: a run above the rows. A click shows its first question.
+message RosterThreadOutlineCrumb {
+  // The run's first question, handed back to zettel.v1.ShowChatNode.
+  learn.v1.NodeId node = 1;
+  // The run's first question's text.
+  RosterThreadOutlineLabel label = 2;
+}
+
+// A run's label: its first question, abbreviated where the daemon has
+// minted an abbreviation (learn.v1.NodeQuestion.abbreviation).
+message RosterThreadOutlineLabel {
+  // What the row draws: the question's abbreviation, or the question
+  // verbatim while it has none.
+  string text = 1;
+  // The question verbatim, for the row's tooltip.
+  string question = 2;
+}
+
+// One run of the outline. A click shows its first question.
+message RosterThreadOutlineRow {
+  // The run's first question, handed back to zettel.v1.ShowChatNode.
+  learn.v1.NodeId node = 1;
+  // The run's first question's text.
+  RosterThreadOutlineLabel label = 2;
+  // How many levels below the first row's this run sits: 0 to 3.
+  uint32 depth = 3;
+  // How many questions the run holds. Never zero.
+  uint32 turns = 4;
+  // The runs below this one that are folded away, set on a row at the
+  // deepest level whose run has branches below it.
+  optional RosterThreadOutlineFolded folded = 5;
+  // Where the run stands against the shown path. Always set.
+  RosterThreadOutlinePlace place = 6;
+}
+
+// The runs folded below a row.
+message RosterThreadOutlineFolded {
+  // How many. Never zero.
+  uint32 runs = 1;
+}
+
+// Where a run stands against the shown path. The set arm IS the place.
+message RosterThreadOutlinePlace {
+  oneof place {
+    // Off the shown path.
+    RosterThreadOutlineOff off = 1;
+    // On the shown path, above the shown question.
+    RosterThreadOutlineOnPath on_path = 2;
+    // Holds the shown path's last question: the one on screen at its end.
+    RosterThreadOutlineShown shown = 3;
+  }
+}
+
+// Off the shown path. Empty: the arm is the fact.
+message RosterThreadOutlineOff {}
+
+// On the shown path. Empty: the arm is the fact.
+message RosterThreadOutlineOnPath {}
+
+// Holds the shown path's end. Empty: the arm is the fact.
+message RosterThreadOutlineShown {}
+
+// Where a thread stands. The set arm IS the standing.
+message RosterThreadStanding {
+  oneof standing {
+    // Open: listed with the threads, its session kept.
+    RosterThreadOpen open = 1;
+    // Archived (the thread's workspace is closed): listed after every open
+    // thread, under "Archived". Restoring it opens the workspace again.
+    RosterThreadArchived archived = 2;
+  }
+}
+
+// The thread is open. Empty: the arm is the fact.
+message RosterThreadOpen {}
+
+// The thread is archived. Empty: the arm is the fact.
+message RosterThreadArchived {}
+
+// A thread's name.
+message RosterThreadName {
+  // The name, verbatim.
+  string text = 1;
+}
+
+// A thread's summary.
+message RosterThreadSummary {
+  // The summary, verbatim.
+  string text = 1;
+}
+
+// The thread is the selected one. Empty: presence is the fact.
+message RosterThreadCurrent {}
+
+
+// One workspace's standing cold gate, as the webhost's gate dock draws it.
+message RosterColdGate {
+  // The gated workspace: the join key the dock is chosen by (the shown
+  // workspace's) and the answer is sent for.
+  workspace.v1.WorkspaceRef workspace = 1;
+  // The gate's row identity, exactly as the workspace's feed serves it: the
+  // gate an AnswerColdGate names (AnswerColdGateRequest.gate).
+  FeedId row = 2;
+  // The gate's card, exactly as the feed's row carries it: its context size,
+  // last request, model and the answers it offers. Always the standing arm;
+  // a gate answered or retracted leaves the roster.
+  FeedColdGate gate = 3;
+}
+
+// The Zettel release the daemon's checkout is at: the highest version tag
+// reachable from its HEAD, so a commit between landings states the last
+// landing's version. A bare semver (`0.129.0`), never carrying build metadata.
+message RosterVersion {
+  string text = 1;
+  // When that release's tag was made: the instant the version popup states,
+  // in the viewer's own time zone, as the release's date.
+  google.protobuf.Timestamp released_at = 2;
+}
+
+// ---- The three lists' rows -------------------------------------------------
+
+// ONE OPEN WORKSPACE, AND THE SPACE IT LEADS: drawn in the Open section and,
+// unless a fold covers it, on the Emacs tab bar with the same number.
+//
+// EVERY SPACE IS ITS LEAD'S ROW. A repository, a subsection, the one-shots
+// space and the merge queue's space are each a workspace that leads it, and
+// its members are that workspace's children; a parent workspace is the space
+// of its own children. So the Open section is one recursive tree of this
+// message, a space's header is its lead's row (`space`), and one fold, the
+// lead's children fold (`children_fold`), folds every kind of space.
+//
+// A SPACE'S MEMBERS ARE ORDERED BY THE DAEMON: the workspaces the lead
+// created (its followed children) first, then the others, each run in the
+// arrangement's order (zettel.v1.ArrangeSidebar). Clients do not re-sort.
+//
+// Its children are open rows too, so a family is one run of rows and tabs: a child sits right after
+// its parent, its siblings in their order, and no child can leave its
+// parent's run. A workspace whose parent is not open (a closed or backlogged
+// parent of a family that predates the rule against one) takes its parent's
+// place instead.
+//
+// A FAMILY'S CHILDREN ARE GROUPED BY REPOSITORY (owner ruling, 2026-11-09):
+// first the children of the row's own repository (`children`), then ONE
+// BLOCK per other repository (`repository_blocks`), each headed by one
+// divider naming its repository. Every row of a block is indented exactly
+// as the row's own-repository children are. A child drawn in a block never
+// leaves it: it moves only among that block's rows, and a block moves only
+// among the row's blocks, always after the own-repository children.
+message RosterOpenRow {
+  // Everything every list draws the same way: identity, name, status,
+  // markers, the when-column and the detail panel.
+  RosterRow row = 1;
+  // The row's tab, as the daemon numbers it. Always set.
+  RosterOpenRowTab tab = 2;
+  // The workspace's open children OF ITS OWN REPOSITORY, in drawn order,
+  // each followed by its own family. Their tabs precede every tab of
+  // `repository_blocks`.
+  repeated RosterOpenRow children = 3;
+  // `repository_divider` (field 4) is RETIRED and reserved: a child of
+  // another repository is drawn inside its repository's block
+  // (`repository_blocks`), whose one divider heads every row of it.
+  reserved 4;
+  reserved "repository_divider";
+  // WHETHER THE ROW'S CHILDREN ARE FOLDED: the fold of the space the row's
+  // workspace is the lead of. DAEMON-HELD (UpdateSidebarView): the sidebar
+  // hides the children's rows, and each child's tab is folded
+  // (RosterOpenRowTabFolded), save the rows RosterOpenRowFoldCover exempts. The
+  // children are ALL of them, the own-repository ones (`children`) and every
+  // repository block's rows (`repository_blocks`) alike. SET exactly when the
+  // row has a child of either kind, collapsed or not; UNSET on a row with none.
+  optional RosterOpenRowChildrenFold children_fold = 5;
+  // The workspace's open children of OTHER repositories, one block per
+  // repository, in the order the user arranged the blocks
+  // (zettel.v1.ArrangeMoveRepositoryBlock; a block never arranged comes
+  // after the arranged ones, in the repositories' stored order). Every
+  // block holds at least one row. Their tabs follow `children`'s, block by
+  // block. Empty when every child is of the row's own repository.
+  repeated RosterOpenRowRepositoryBlock repository_blocks = 6;
+  // `surfaced` (field 7, a bool) is RETIRED and reserved: the row's standing
+  // under the folds is `fold_cover`.
+  reserved 7;
+  reserved "surfaced";
+  // The row's RECENCY GUTTER: the bar drawn left of its tab number when
+  // Emacs's recency walk reaches the tab in few presses. SET exactly when
+  // the connected Emacs reported a reach for the workspace
+  // (zettel.v1.ReportRecencyReach); UNSET otherwise. At most six rows
+  // carry each direction.
+  optional RosterOpenRowRecencyGutter recency_gutter = 8;
+  // THE ROW'S STANDING UNDER THE FOLDS. DAEMON-HELD, always set: the daemon
+  // alone decides which fold covers a row, so the sidebar draws or hides the
+  // row by this arm and never re-derives coverage from the folds it draws.
+  RosterOpenRowFoldCover fold_cover = 9;
+  // THE ROW'S FOLD INDICATOR (RosterFoldHides). SET exactly when at least one
+  // workspace of its family, at any depth, is hidden by a fold, the row's own
+  // (`children_fold`) or a descendant's (an expanded parent whose child is
+  // cold-gated, hence collapsed, still counts what that child hides); UNSET
+  // otherwise. A space's header carries it too, and draws nothing from it
+  // (RosterFoldHides).
+  optional RosterFoldHides fold_hides = 10;
+  // THE SPACE THE ROW'S WORKSPACE LEADS, drawn as that space's HEADER in place
+  // of the standard row: the space's name and its decoration, never the lead's
+  // own name, status mark or when-column (owner rulings B3 and B14: a lead has
+  // no user-facing name of its own; to the user it is its space). SET exactly
+  // when the workspace leads a repository, a subsection, the one-shots space
+  // or the merge queue; UNSET on an ordinary workspace, which is drawn as the
+  // standard row whether or not it has children.
+  //
+  // A header's gestures are a row's: a click on it while its lead is not the
+  // selection selects the lead (its feed is the space's view), and a click on
+  // it while its lead is the selection (RosterRow.current) folds or unfolds
+  // the space (`children_fold`) through zettel.v1.UpdateSidebarView's
+  // fold_section.space arm. A parent workspace's row folds the same way.
+  optional RosterOpenRowSpace space = 11;
+}
+
+// THE HEADER OF A SPACE, drawn in place of its lead's standard row
+// (RosterOpenRow.space).
+message RosterOpenRowSpace {
+  // The space's name, drawn as the header's label. Never empty.
+  RosterOpenRowSpaceName name = 1;
+  // WHAT KIND OF SPACE THE LEAD LEADS, which chooses the header's look and
+  // where the space's members stand. Exactly one arm is set; unset is
+  // malformed.
+  oneof kind {
+    // A repository's own space: its lead is the workspace on its main
+    // checkout. Drawn as a repository header, and its members stand at the
+    // rail's left edge, level with its subsections' headers, rather than one
+    // step in: the one exception to the indentation rule that a child stands
+    // one step in from its parent along a guide.
+    RosterOpenRowSpaceRepository repository = 2;
+    // A subsection of a repository: its members stand one step in under its
+    // header, along a guide.
+    RosterOpenRowSpaceSubsection subsection = 3;
+    // The repository's built-in one-shots space, drawn as a subsection ringed
+    // in grey with the one-shot mark before its name, at the bottom of its
+    // repository just above the merge queue's space. Drawn only while it
+    // holds a member.
+    RosterOpenRowSpaceOneShots one_shots = 4;
+    // The repository's merge queue space, its lead the merge queue lead,
+    // drawn as a ringed subsection at the bottom of its repository. Drawn only
+    // while it holds a member: every merge standing on the queue, in line or
+    // off it, is its lead's child, and is drawn here and nowhere else.
+    RosterOpenRowSpaceMergeQueue merge_queue = 5;
+  }
+}
+
+// A space's drawn name.
+message RosterOpenRowSpaceName {
+  // The name: the repository's name, or the subsection's as the user or an
+  // agent named it.
+  string text = 1;
+}
+
+// A repository's own space.
+message RosterOpenRowSpaceRepository {
+  // The repository's stable identity: the join key the rail's drags, its
+  // new-workspace control and its merge queue group hand back.
+  RosterRepoKey key = 1;
+  // How far the repository's primary branch stands from its upstream, drawn
+  // as the hover text over the header's label. Always set: a repository not
+  // yet measured carries the pending arm.
+  RosterRepoDivergence divergence = 2;
+}
+
+// A subsection's space.
+message RosterOpenRowSpaceSubsection {
+  // The subsection's stable identity, echoed back as zettel.v1.SubsectionRef
+  // by zettel.v1.ArrangeSidebar (a rename, a move, a delete, a drop into
+  // it). It is the lead workspace's id.
+  RosterSubsectionKey key = 1;
+  // THE SPACE'S COUNT, drawn as "(N)" after the header's name ("Release
+  // notes (2)"), folded or not: how many workspaces under the space the
+  // sidebar does not draw (RosterOpenRowSpaceSubsectionCount.hidden). Always
+  // set by this build; UNSET from a daemon of the previous build, whose
+  // header the page draws with no count through a handover. It is no fold
+  // indicator (RosterOpenRow.fold_hides), and a header draws nothing from
+  // that one.
+  RosterOpenRowSpaceSubsectionCount count = 2;
+}
+
+// How many workspaces under a subsection's space are hidden.
+message RosterOpenRowSpaceSubsectionCount {
+  // The workspaces under the space, at every depth (its members and every
+  // descendant of theirs), whose tab is folded (RosterOpenRowTabFolded): the
+  // ones no row of the sidebar draws, whether the space's own fold or a
+  // folded member's fold hides them. A workspace a covering fold still draws
+  // (RosterOpenRowFoldCoverSurfaced) is not counted. 0 while every workspace
+  // under the space is drawn, and the header then draws no "(N)".
+  uint32 hidden = 1;
+}
+
+// The one-shots space.
+message RosterOpenRowSpaceOneShots {
+  // The space's stable identity, echoed back as zettel.v1.SubsectionRef as a
+  // subsection's is. It is the lead workspace's id.
+  RosterSubsectionKey key = 1;
+  // THE SPACE'S COUNT, drawn as "(N)" after the header's name ("One-shots
+  // (2)"), folded or not: how many workspaces under the space the sidebar
+  // does not draw (RosterOpenRowSpaceOneShotsCount.hidden). Always set by
+  // this build; UNSET from a daemon of the previous build, whose header the
+  // page draws with no count through a handover.
+  RosterOpenRowSpaceOneShotsCount count = 2;
+}
+
+// How many workspaces under the one-shots space are hidden.
+message RosterOpenRowSpaceOneShotsCount {
+  // The workspaces under the space, at every depth (its members and every
+  // descendant of theirs), whose tab is folded (RosterOpenRowTabFolded): the
+  // ones no row of the sidebar draws. A workspace a covering fold still draws
+  // (RosterOpenRowFoldCoverSurfaced) is not counted. 0 while every workspace
+  // under the space is drawn, and the header then draws no "(N)".
+  uint32 hidden = 1;
+}
+
+// THE MERGE QUEUE'S SPACE: a subsection at the bottom of its repository,
+// drawn whether or not it has a member (an empty queue draws its header
+// alone), inside a ring (purple while the queue runs, orange while it is
+// paused). Its members are its lead's children, drawn
+// as standard rows (RosterRow.queue carries each merge's standing); its
+// header carries what is the queue's own:
+//
+//   ╭─ ⇅ Merge queue (4)  last merge 3m ago ───────────╮  header: glyph · name · last merge
+//   │   ● deploy-check-flake                    1m 40s │  the lead's own workspace
+//   │   ● ledger-sync-retry  testing            4m 12s │  members, standard rows
+//   ╰──────────────────────────────────────────────────╯
+message RosterOpenRowSpaceMergeQueue {
+  // The queue's repository: what the header's pause glyph names in
+  // zettel.v1.UpdateMergeQueueRequest's pause and resume arms.
+  RosterRepoKey key = 1;
+  // WHETHER THE QUEUE RUNS. The set arm chooses the ring's and the label's ink
+  // and what a click on the glyph asks. Exactly one arm is set; unset is
+  // malformed.
+  oneof run {
+    // The queue runs: a click on the glyph pauses it.
+    RosterOpenRowSpaceMergeQueueRunning running = 2;
+    // The queue is paused: the ring, the label and its members' words are
+    // drawn in the paused ink, and a click on the glyph resumes it.
+    RosterOpenRowSpaceMergeQueuePaused paused = 3;
+  }
+  // `head_word` (4) is RETIRED and reserved: a folded queue drew the word of
+  // the member at work, in the purple of a status, after its name. The header
+  // now draws when the repository's last merge landed (`last_merge`).
+  reserved 4;
+  reserved "head_word";
+  // THE ESCALATED DEPLOY CHECK, drawn on the header while the queue's lead
+  // escalated the check of a deploy and the queue waits on the user: its
+  // release control, as an evicted member's row carries its re-enqueue
+  // control. UNSET while no escalation holds the queue.
+  optional RosterOpenRowSpaceMergeQueueEscalation escalation = 5;
+  // THE SPACE'S COUNT, drawn as "(N)" after the header's name ("Merge queue
+  // (6)"), folded or not: how many workspaces under the space the sidebar
+  // does not draw (RosterOpenRowSpaceMergeQueueCount.hidden). Always set.
+  RosterOpenRowSpaceMergeQueueCount count = 6;
+  // WHEN THE REPOSITORY'S LAST MERGE LANDED, drawn after the header's name as
+  // "last merge D ago - N today", folded or not, in the name's own ink in a
+  // smaller, regular weight. UNSET while no merge of the repository ever landed.
+  optional RosterOpenRowSpaceMergeQueueLastMerge last_merge = 7;
+}
+
+// The instant a repository's last merge landed.
+message RosterOpenRowSpaceMergeQueueLastMerge {
+  // When it landed, epoch MILLISECONDS on the daemon's clock. Never zero.
+  int64 merged_at_ms = 1;
+  // THE WORKSPACE WHOSE MERGE LANDED, the one the header's "last merge D ago"
+  // names: a click on its duration D alone switches to this workspace. Always
+  // set.
+  workspace.v1.WorkspaceRef workspace = 2;
+  // How many of the repository's merges landed today, on the daemon's local
+  // calendar day, counting the last one: drawn as "N today". 0 when the last merge landed before today.
+  uint32 merges_today = 3;
+}
+
+// How many workspaces under a merge queue's space are hidden.
+message RosterOpenRowSpaceMergeQueueCount {
+  // The workspaces under the space, at every depth (the lead's own
+  // workspaces, every merge standing on the queue, and every descendant of
+  // theirs), whose tab is folded (RosterOpenRowTabFolded): the ones no row of
+  // the sidebar draws. A workspace a covering fold still draws
+  // (RosterOpenRowFoldCoverSurfaced) is not counted. 0 while every workspace
+  // under the space is drawn, an empty queue's included, and the header then
+  // draws no "(N)".
+  uint32 hidden = 1;
+}
+
+// An escalated deploy check holding the queue.
+message RosterOpenRowSpaceMergeQueueEscalation {
+  // The control that releases the escalation: a click sends
+  // zettel.v1.UpdateMergeQueueRequest's release_escalation arm naming the
+  // queue's repository (`RosterOpenRowSpaceMergeQueue.key`).
+  RosterOpenRowSpaceMergeQueueRelease release = 1;
+}
+
+// The release control of an escalated deploy check. DELIBERATELY EMPTY: the
+// repository it releases is its header's key.
+message RosterOpenRowSpaceMergeQueueRelease {}
+
+// WHO PAUSED A QUEUE. THE ARM IS THE ASKER. Never unset.
+message RosterMergeQueuePauser {
+  oneof asker {
+    // The user, from the editor or the webapp.
+    RosterMergeQueuePauserUser user = 1;
+    // A workspace's agent, from `zettel`'s command line.
+    RosterMergeQueuePauserWorkspace workspace = 2;
+    // The daemon itself, holding the queue on a fault of the HOST: a merge's
+    // test gate whose runner could not be built or started (2026-11-14:
+    // "too many open files in system"). Nothing of the branch is judged; the
+    // merge's gate runs again from its start once the queue is resumed.
+    // (Added 2026-11-15.)
+    RosterMergeQueuePauserHost host = 3;
+    // The queue's deploy check holds it (owner ruling, 2026-11-22).
+    // (Added 2026-11-22.)
+    RosterMergeQueuePauserDeployCheck deploy_check = 4;
+  }
+}
+// The user paused the queue. DELIBERATELY EMPTY: the arm is the fact.
+message RosterMergeQueuePauserUser {}
+// The host's fault paused the queue.
+message RosterMergeQueuePauserHost {
+  // What the host could not do, drawn verbatim: the runner's own words.
+  string cause = 1;
+}
+// The queue's deploy check holds it: PRESENT from a deploy's start until the
+// merge queue lead approves a deploy, the whole of a remediation's gate,
+// landing and deploy included, since a remediation never releases the queue;
+// its own deploy owes the next check, which only the lead's approval
+// releases. The lead's own status says why the queue is held. Zettel's
+// own release of a check whose window holds no warning and no error, a
+// deploy that changed nothing, and the user's release of an escalation end it
+// too, unless a remediation finish stands. DELIBERATELY EMPTY: the arm is the
+// fact.
+message RosterMergeQueuePauserDeployCheck {}
+// A workspace's agent paused the queue.
+message RosterMergeQueuePauserWorkspace {
+  // The workspace's name as it stood when it paused the queue, drawn
+  // verbatim.
+  string name = 1;
+}
+
+// A running queue. DELIBERATELY EMPTY: the arm is the fact.
+message RosterOpenRowSpaceMergeQueueRunning {}
+
+// A paused queue: who paused it and when, drawn as the glyph's hover.
+message RosterOpenRowSpaceMergeQueuePaused {
+  // When the queue was paused, epoch ms. UNSET for a pause recorded before
+  // the daemon kept its instant.
+  optional int64 paused_at_ms = 1;
+  // Who paused the queue. UNSET for a pause recorded before the daemon kept
+  // who asked. A queue held only for its deploy check names that check, and a
+  // click on its glyph asks for a real pause, since a resume cannot release a
+  // check's hold.
+  optional RosterMergeQueuePauser by = 2;
+  // TRUE for a hard stop: the work the queue's merges were doing was stopped
+  // too.
+  bool hard = 3;
+}
+
+// WHETHER A FOLD COVERS AN OPEN ROW, and if it does, whether the row is drawn
+// anyway. A fold means "what is under this is not pertinent now": a row's
+// children fold covers every row beneath it, at every depth, EXCEPT A
+// SUBSECTION'S HEADER (a row whose `space` is a subsection, the one-shots or
+// the merge queue): the header is always drawn, since it is how its rows are
+// unfolded again, and its own rows answer to its own fold and the folds
+// beneath it, never to the folds above it. So an unfolded subsection in a
+// collapsed repository shows every one of its rows. Each child of a covered
+// row is covered too.
+message RosterOpenRowFoldCover {
+  // The row's standing; exactly one arm is set, and an unset oneof is
+  // malformed.
+  oneof cover {
+    // No fold covers the row: it is drawn as an open row is.
+    RosterOpenRowFoldCoverUncovered uncovered = 1;
+    // A fold covers the row and the sidebar does not draw it. Its tab is
+    // folded off the tab bar (RosterOpenRowTab).
+    RosterOpenRowFoldCoverHidden hidden = 2;
+    // A fold covers the row and it is drawn anyway: the workspace works,
+    // holds a result the user has not read, is starting, has priority P0.5 or
+    // P1, is the selection, or stands above a row drawn for one of those
+    // reasons. Its tab is numbered. The fold stays collapsed and hides every
+    // other row under it.
+    RosterOpenRowFoldCoverSurfaced surfaced = 3;
+  }
+  // WHETHER A FOLD THAT COVERED THIS ROW WOULD DRAW IT ANYWAY, whichever arm
+  // the row stands in now: the same rule that decides the `surfaced` arm
+  // (works, unread result, starting, priority P0.5 or P1, selection, standing
+  // lead or queue bypass holder, or the chain above one of those), asked as if
+  // a fold covered the row. THE DAEMON DECIDES IT, so the sidebar paints a
+  // fold gesture's rows at once, before the push that carries the fold,
+  // without deriving the rule itself. A row with no fold cover carries none.
+  bool drawn_if_covered = 4;
+}
+
+// No fold covers the row. Empty: the arm is the state.
+message RosterOpenRowFoldCoverUncovered {}
+
+// A fold covers the row and hides it. Empty: the arm is the state.
+message RosterOpenRowFoldCoverHidden {}
+
+// A fold covers the row and it is drawn anyway. Empty: the arm is the state.
+message RosterOpenRowFoldCoverSurfaced {}
+
+// THE RECENCY GUTTER: which chord of the recency walk reaches the row's tab
+// in fewer presses, and how many. Emacs resolves it with the walk's own
+// stepping (zettel.v1.RecencyReach), so the bar always tells the truth
+// about where the presses land. The webapp paints `older` the canonical
+// orange and `newer` the canonical purple, full at one press and more muted
+// with every press after it.
+message RosterOpenRowRecencyGutter {
+  // THE ARM IS THE DIRECTION; exactly one is set, unset is malformed.
+  oneof reach {
+    // `s-[` reaches the tab, toward workspaces viewed longer ago.
+    RosterOpenRowRecencyGutterOlder older = 1;
+    // `s-]` reaches the tab, toward workspaces viewed more recently.
+    RosterOpenRowRecencyGutterNewer newer = 2;
+  }
+}
+
+// Reached by `s-[`.
+message RosterOpenRowRecencyGutterOlder {
+  // How many presses land on the tab, from 1.
+  uint32 presses = 1;
+}
+
+// Reached by `s-]`.
+message RosterOpenRowRecencyGutterNewer {
+  // How many presses land on the tab, from 1.
+  uint32 presses = 1;
+}
+
+// A row's children's fold: THE SPACE'S FOLD, for every kind of space (a
+// repository, a subsection, the one-shots, the merge queue, a parent
+// workspace). A click on the row, or its header, while its workspace is the
+// selection asks for the other arm.
+message RosterOpenRowChildrenFold {
+  // Exactly one arm is set; unset is malformed.
+  oneof fold {
+    // The children are listed and drawn.
+    RosterOpenRowChildrenExpanded expanded = 1;
+    // The children are listed but not drawn: their rows are hidden and their
+    // tabs are folded, save the rows a fold surfaces
+    // (RosterOpenRowFoldCoverSurfaced) and a subsection's header.
+    RosterOpenRowChildrenCollapsed collapsed = 2;
+  }
+}
+
+// Expanded children. A collapse may always be asked: one over the selection
+// selects the space's lead as it folds. DELIBERATELY EMPTY: the arm is the
+// fact.
+message RosterOpenRowChildrenExpanded {
+  // `collapsible` (1) and `holds_current` (2), the `collapse` oneof, are
+  // RETIRED and reserved: no collapse is refused.
+  reserved 1, 2;
+  reserved "collapsible", "holds_current";
+}
+
+// DELIBERATELY EMPTY: the arm is the fact.
+message RosterOpenRowChildrenCollapsed {}
+
+// ONE OTHER REPOSITORY'S CHILDREN of an open row: a divider (a rule, the
+// repository's name, a rule) drawn above the block's rows, the rows indented
+// as the parent's own-repository children are. The block is the unit a drag
+// of its divider moves among the parent's blocks
+// (zettel.v1.ArrangeMoveRepositoryBlock).
+message RosterOpenRowRepositoryBlock {
+  // The block's repository: the key a block move names
+  // (zettel.v1.ArrangeMoveRepositoryBlock.repository) and the block's
+  // stable identity across pushes.
+  workspace.v1.RepositoryRef repository = 1;
+  // The divider heading the block.
+  RosterOpenRowRepositoryDivider divider = 2;
+  // The parent's open children of this repository, in drawn order, each
+  // followed by its own family. Never empty: a repository with no child
+  // under the parent has no block.
+  repeated RosterOpenRow rows = 3;
+}
+
+// The divider heading a repository block (RosterOpenRowRepositoryBlock).
+message RosterOpenRowRepositoryDivider {
+  // The repository's name, as its space's header names it. Never empty.
+  string name = 1;
+  // The repository's LEAD (the workspace on its main worktree), which a click
+  // on the name selects, exactly as a click on its space's header does. SET when the repository's main workspace is registered and not
+  // closed; UNSET otherwise, and the name is then plain text that selects
+  // nothing.
+  optional workspace.v1.WorkspaceRef main_workspace = 2;
+}
+
+// An open row's tab. THE DAEMON NUMBERS EVERY TAB, so the number the sidebar
+// paints beside a row and the number on the Emacs tab bar are one fact.
+//
+// WHILE ANOTHER SECTION THAN OPEN IS SHOWN (RosterSectionMenu, B25), every
+// drawn open row is `unnumbered`: the keys number that section's rows.
+//
+// WHILE THE NUMBER KEYS ARE NARROWED TO A SPACE (B12, B31 of
+// docs/PLAN-sidebar-spaces-and-leads.md), only that space's members are
+// numbered, from 1 at its first member in drawn order, at every depth, and
+// every other drawn row is `unnumbered`: the tab bar still draws it (B24), and
+// no `M-<number>` reaches it. The keys are narrowed while the selection sits
+// in an unfolded space with members that the selection last entered, or that
+// a shift-click narrowed to (zettel.v1.NarrowKeysToSelection).
+message RosterOpenRowTab {
+  // Whether the tab is drawn now. Exactly one arm is set; unset is malformed.
+  oneof tab {
+    // Drawn on the tab bar and numbered in the sidebar.
+    RosterOpenRowTabNumbered numbered = 1;
+    // A fold covers the workspace: it stays open, but neither the sidebar nor
+    // the tab bar draws it, and it takes no number. It returns when the fold
+    // opens.
+    RosterOpenRowTabFolded folded = 2;
+    // The row is a space's header (RosterOpenRow.space) and its lead takes no
+    // tab: the tab bar never draws it and the header draws no number. It is
+    // reached by a click on its header. A header whose lead takes a tab
+    // carries `numbered` or `folded` as any row does, and draws its number.
+    RosterOpenRowTabUntabbed untabbed = 3;
+    // The number keys are narrowed to a space this row is outside of: the
+    // tab bar draws its tab, and neither the tab nor the row carries a
+    // number, so no `M-<number>` reaches it until the narrowing lifts.
+    RosterOpenRowTabUnnumbered unnumbered = 4;
+  }
+}
+
+// A drawn tab's number: its position among numbered tabs, counting from 1 in
+// the Open section's walk, or at the narrowed space's first member while the
+// keys are narrowed. Numbers run 1 to N with no gap, so `M-1`... reach
+// exactly these and the sidebar's numbers read top to bottom in order.
+message RosterOpenRowTabNumbered {
+  // The tab's number, from 1.
+  uint32 number = 1;
+}
+
+// The tab is folded away. DELIBERATELY EMPTY: the arm is the fact.
+message RosterOpenRowTabFolded {}
+
+// The row is a header whose lead takes no tab. DELIBERATELY EMPTY: the arm is
+// the fact.
+message RosterOpenRowTabUntabbed {}
+
+// The row's tab is drawn but numbered nothing, the keys being narrowed to a
+// space it is outside of. DELIBERATELY EMPTY: the arm is the fact.
+message RosterOpenRowTabUnnumbered {}
+
+// The backlogged rows, in the backlog's order.
+message RosterBacklogRows {
+  // Each backlogged row. FLAT: a move into the backlog clears the
+  // workspace's parent, so a backlogged workspace is drawn in no family.
+  repeated RosterBacklogRow rows = 1;
+}
+
+// ONE BACKLOGGED WORKSPACE: listed only in the backlog, with NO TAB. It may
+// keep its session until it is gated.
+message RosterBacklogRow {
+  // The row as every list draws it.
+  RosterRow row = 1;
+  // THE ROW'S NUMBER while the Backlog is the section shown
+  // (RosterSectionMenu, B25): from 1 in the backlog's order, painted where an
+  // open row paints its tab number, and the `M-<number>` that selects it as a
+  // click does. UNSET while another section is shown.
+  optional RosterBacklogRowKeyNumber key_number = 3;
+  // Tag 2 (`children`) is RETIRED: a move into the backlog clears the
+  // workspace's parent, so a backlogged row has no family to nest.
+  reserved 2;
+  reserved "children";
+}
+
+// ONE PAGE of merged rows, as zettel.v1.ListMergedWorkspaces answers it:
+// at most ten, in the order the request asked for. It rides on no stream.
+message RosterMergedRows {
+  // Each merged row. FLAT: a settled merge has no family left to draw.
+  repeated RosterMergedRow rows = 1;
+}
+
+// THE FINISHED STREAM's snapshot (RosterPush.finished): every workspace that is
+// finished and has never merged, in the registry's order. A merged workspace
+// is never here: it is in no stream.
+message RosterFinishedRows {
+  // Each finished row. FLAT: a finished workspace is drawn in no family.
+  repeated RosterFinishedRow rows = 1;
+}
+
+// ONE FINISHED WORKSPACE that is not listed as merged. No tab; drawn by no
+// sidebar section. Reopening it moves it back to the Open section.
+message RosterFinishedRow {
+  // The row as every list draws it.
+  RosterRow row = 1;
+}
+
+// ONE MERGED WORKSPACE: its merge landed and it is closed. Never open: a
+// merged workspace that is reopened leaves this list for the Open section.
+message RosterMergedRow {
+  // The row as every list draws it.
+  RosterRow row = 1;
+  // THE ROW'S NUMBER while Recently Merged is the section shown
+  // (RosterSectionMenu, B25): from 1 in the section's canonical order
+  // (RosterMergedRowKeyNumber), painted where an
+  // open row paints its tab number, and the `M-<number>` that selects it as a
+  // click does. UNSET while another section is shown.
+  optional RosterMergedRowKeyNumber key_number = 2;
+}
+
+
+// The attention marker. Empty: presence is the fact.
+//
+// THE CANONICAL BLINK CADENCE lives HERE, ONCE: TWO blinks — 500 ms on,
+// 500 ms off, twice — then a steady marker until cleared. The webapp
+// sidebar AND the Emacs tab-bar both implement exactly this spec and cite
+// this message in their implementations; consistency is CODE-LEVEL, not
+// coincidental, and a divergent cadence is a defect.
+message RosterRowAttention {}
+
+// The VIEWED marker: the row's display mode. Empty: presence is the fact.
+//
+// ABSENT is FULL and PRESENT is PARTIAL — the two words the Emacs tab-bar
+// already uses for the same distinction, and deliberately the same words here,
+// because the tab-bar entry and this row are two drawings of ONE mode and may
+// never disagree.
+//
+// PARTIAL means "you have interacted with this workspace since its last turn
+// started". The marker changes nothing about the lifecycle: the status dot
+// keeps its colour in either mode, and only the row's NAME text recedes to
+// the muted colour while the marker stands. FULL draws the name in the status
+// colour.
+//
+// ONLY THE USER'S INTERACTION RAISES IT (zettel.v1.ReportUserInteraction):
+// scrolling the workspace's feed, typing in its composer, moving through its
+// feed with the editor's keys, or following a link in its page. Selecting the
+// workspace, or looking at it for any length of time, raises nothing.
+//
+// ONLY A TURN'S START LOWERS IT. Nothing else does: not a turn's end, a
+// deploy, a daemon restart, a park, a revival, a lost and regained link, or a
+// fold. A running turn the user scrolls stays PARTIAL through its end, and a
+// turn the user has not interacted with since it started is FULL.
+// A workspace that is working stays VISIBLE whatever this marker says
+// (RosterRowVisibility), so being PARTIAL never unloads a running workspace.
+//
+// THE DAEMON DERIVES IT, in the same render as the row's `status`: the marker
+// stands exactly while the user has interacted since the last turn started.
+// It is durable, so a restart
+// of the daemon draws the row as it stood. A client draws it as it arrives,
+// with no rule of its own.
+message RosterRowViewed {}
+
+// The UNREAD-TURN-END marker of an `idle_async` row: the background outranks a
+// turn end whose result the user has NOT read yet. PRESENT exactly while the
+// row's `status` is `idle_async` and the last turn's result is unread; absent
+// on every other arm, and on an `idle_async` row whose result is read or which
+// has no turn end beneath it at all.
+//
+// WHY A MARKER AND NOT A STATUS ARM: the workspace IS in the background, so
+// its arm stays `idle_async` (yellow) and every rule keyed on the arm holds.
+// The marker is the one extra fact a surface draws beside it, the unread
+// result standing under the background:
+//
+//   - the sidebar keeps the row's status dot on the `idle_async` yellow, and
+//     inks the row's NAME in the color of the turn end beneath (green for
+//     `done` and `interrupted`, turquoise for `turn_failed`);
+//   - the Emacs tab bar keeps the tab's `[N]` bracket on the `idle_async`
+//     yellow, and paints the space after it and the workspace name in that
+//     turn end's color.
+//
+// AN INTERACTION READS IT. The user's interaction with the `idle_async` row
+// (zettel.v1.ReportUserInteraction) draws the row PARTIAL, as
+// RosterRowViewed states, and the next push omits this marker, so the whole
+// row draws the background's yellow. Like every viewed marker it is lowered
+// by the next turn's start, which resets the result and this marker with it. The daemon resolves the marker in the
+// same render as `status`, so a client draws it as it arrives, with no rule
+// of its own; a row carrying it on any arm but `idle_async` is a contract
+// breach.
+message RosterRowIdleAsyncUnread {
+  // Which TURN END the unread result is, named by the status arm that turn
+  // end draws once the background ends. The producer always sets an arm: a
+  // turn end this schema revision does not name is never sent, so a client
+  // refuses an unset oneof as malformed rather than guessing a color.
+  oneof turn_end {
+    // The turn completed (or stopped as expected): green.
+    RosterRowStatusDone done = 1;
+    // The turn was interrupted by the user: green.
+    RosterRowStatusInterrupted interrupted = 2;
+    // The turn failed: turquoise.
+    RosterRowStatusTurnFailed turn_failed = 3;
+  }
+}
+
+// The REVIVING marker: this workspace's shim is LOADING right now (owner
+// ruling, 2026-10-28): a prompt, a keep-alive, a cold gate's answer, a boot,
+// a restart or a relaunch is bringing it up. Empty: presence is the fact.
+//
+// PRESENT from the bring-up's first step until its last (the fleet's steps,
+// opentabs.Step Begins and Ends), whether it succeeded or failed; it says
+// "underway", never how it went. One bring-up runs per workspace at a time,
+// so the marker has exactly one start and one end per bring-up.
+//
+// It is NOT a status arm and says nothing the `status` oneof says: the dot
+// keeps whatever the lifecycle resolves to, the viewed marker is not cleared
+// by it, and the webapp draws it as a subtle shimmer across the row's NAME
+// text while it stands.
+message RosterRowReviving {}
+
+// WHETHER THE EDITOR HOLDS THE WORKSPACE'S PAGE: the page half of workspace
+// resource allocation (owner rulings, 2026-11-24). THE DAEMON DECIDES IT, on
+// every render, and the editor loads or unloads the page to match, deciding
+// nothing itself: a workspace standing at its cold gate is `unloaded` too, so
+// the gate is part of this one fact and no status is read beside it (owner
+// report, 2026-12-15). A workspace that is not
+// visible (RosterRowVisibility) is ALWAYS `unloaded`: the rule cannot be
+// broken by a clock or a status, because visibility is read first.
+//
+// The rule, for a visible workspace, first that holds:
+//   - a workspace standing at its cold gate is `unloaded`, until the user asks
+//     for its page (the load button, or the answered gate);
+//   - the selection is `loaded`;
+//   - a one-shot, or a workspace in its own (synchronous) merge, is
+//     `unloaded`: its page is loaded only while the user looks at it;
+//   - a working workspace (a turn or detached work runs, it asks something, it
+//     is starting, or it has priority P0.5 or P1) is `loaded`;
+//   - a workspace whose last result is unread is `loaded` for one hour after
+//     its turn ended;
+//   - any other is `loaded` for sixty seconds after the user switched away
+//     from it, or for fifteen minutes when the visit being left is the one
+//     that first marked it viewed, and `unloaded` after.
+// The daemon re-renders when a clock above runs out, so the arm flips on time.
+// THE RECENT FLOOR then keeps the ten most recently loaded pages (owner
+// request, 2026-12-19): while fewer than ten pages are `loaded` by the rules,
+// the pages they made `unloaded` stay `loaded`, most recently loaded first,
+// until ten are. It never holds a page for a workspace that is not visible or
+// stands at its cold gate.
+message RosterRowPage {
+  // The verdict; exactly one arm is set, and an unset oneof is malformed.
+  oneof page {
+    // The editor holds the page, loading it if it holds none.
+    RosterRowPageLoaded loaded = 1;
+    // The editor holds no page for it, unloading one it holds unless the user
+    // is looking at it.
+    RosterRowPageUnloaded unloaded = 2;
+  }
+}
+
+// The editor holds the workspace's page. Empty: the arm is the verdict.
+message RosterRowPageLoaded {}
+
+// The editor holds no page for the workspace. Empty: the arm is the verdict.
+message RosterRowPageUnloaded {}
+
+// DETACHED WORK RUNS in this workspace: a subagent, a background shell, or
+// any other work that outlives the main thread's turn. PRESENT exactly while
+// the daemon counts such work as live, on ANY status arm, and absent
+// otherwise; presence is the whole fact.
+//
+// WHY THE ROW STATES IT SEPARATELY: `idle_async` is only the idle rung's arm,
+// so a row on any arm above it (thinking, a permission ask) cannot say
+// through its status that background work runs beside it.
+message RosterRowDetachedLive {}
+
+// The ONE-SHOT mark: the workspace was created as a one-shot, given one
+// prompt and expected to finish by asking for its own merge. Empty: presence
+// is the fact.
+//
+// THE DAEMON DECIDES IT. The workspace is a one-shot when its creation asked
+// for the one-shot form; that never changes, so the mark stands for the
+// workspace's whole life.
+//
+// DRAWN ONLY WHILE THE ONE-SHOT WORKS (owner ruling, 2026-10-13): both
+// surfaces draw the one-shot glyph in place of the status mark exactly while
+// the row's status is `submitting`, `thinking` or `clearing`, and draw the
+// row's own status mark on every other arm, `compacting` included. The glyph
+// is static. Tags 1 (`armed`) and 2 (`failed`) are RETIRED with the outcome
+// they carried: nothing draws a one-shot's outcome any more.
+// The ONE-SHOTS MEMBER marker: the row is drawn inside its repository's
+// one-shots space, as one of its members or nested under one. Empty: presence
+// is the fact.
+//
+// THE SPACE'S HEADER SAYS ONE-SHOT FOR ITS ROWS (owner ruling B22): the
+// one-shots space's header draws the one-shot glyph before its name, so a row
+// drawn inside it draws its ordinary status mark, never the one-shot glyph,
+// whatever RosterRow.one_shot says. A one-shot placed anywhere else carries
+// no marker and draws the glyph while it works, as RosterRowOneShot states.
+// The marker changes the sidebar's row alone: the feed and the footer read
+// RosterRow.one_shot as before.
+//
+// A row from a daemon that sends no marker is drawn as a one-shot outside the
+// space, so a member keeps the glyph until the daemon sends it.
+message RosterRowOneShotsMember {}
+
+message RosterRowOneShot {
+  reserved 1, 2;
+  reserved "armed", "failed";
+}
+
+// The OPEN-OWNED-PULL-REQUEST marker: the workspace owns a GitHub pull
+// request that is still open. Empty: presence is the fact.
+//
+// THE DAEMON DECIDES IT from the workspace's stored links: an OWNED link that
+// names a pull request the workspace follows, whose subscription has recorded
+// no end. A pull request that merged or closed, a reference link, and an owned
+// pull request the workspace no longer follows (whose state cannot be known)
+// raise nothing. The daemon recomputes it on every change of the links and on
+// every end of a followed pull request.
+//
+// DRAWN ON THE DURATION (owner request, 2026-11-19): the row's when-column
+// is inked the green the `ready` arm paints the rest of the row
+// (render-colors.json's `roster_status`), at full strength, so a workspace
+// with a pull request awaiting review stands apart. Every list draws it on a
+// row that carries it.
+message RosterRowOpenOwnedPullRequest {}
+
+// A WORKSPACE'S VISIBILITY: whether the user can see it, which decides every
+// per-workspace allocation. THE ARM IS THE VISIBILITY; exactly one is set.
+//
+// THE DAEMON DECIDES IT (wsm.Workspace.Visibility), keeps it in its store,
+// and states it on every row; no other layer works it out. A workspace is
+// visible when it is OPEN (the Open section's rows: never a backlogged or closed
+// workspace, nor a thread) and either no fold covers it (a
+// space's children fold above it, RosterOpenRowFoldCover), or
+// it is WORKING (a turn or detached work runs, or it asks the user something),
+// or UNVIEWED (a turn-end row the user has not interacted with since its
+// status last changed: RosterRowViewed absent, its name drawn full). The parent of a visible workspace is visible too, at
+// every level, so a visible workspace always has an unbroken chain of rows
+// above it. The workspace the user has selected is `selected`, whatever the
+// rules above say of it.
+//
+// WHAT IT GATES: the editor holds a perspective, a composer and a host stream
+// (WatchHostWorkspace) for exactly the workspaces that are not `not_visible`,
+// and loads no page of any other (RosterRowDormant says which of theirs it
+// holds); the daemon serves a web stream
+// (WatchWebWorkspace) for them alone, reloads only their pages in a deploy,
+// and starts their sessions at boot (beside the ones a merge queue, a deploy
+// check or a fold-spared one-shot runs). The sidebar draws nothing for it.
+message RosterRowVisibility {
+  // The visibility; exactly one arm is set.
+  oneof visibility {
+    // The user cannot see the workspace: nothing is allocated for it.
+    RosterVisibilityNotVisible not_visible = 1;
+    // The user can see the workspace and is not looking at it.
+    RosterVisibilityUnselectedVisible unselected_visible = 2;
+    // The user is looking at the workspace: the selection.
+    RosterVisibilitySelected selected = 3;
+  }
+}
+
+// The user cannot see the workspace. Empty: the arm is the state.
+message RosterVisibilityNotVisible {}
+
+// The user can see the workspace and is not looking at it. Empty: the arm is
+// the state.
+message RosterVisibilityUnselectedVisible {}
+
+// The user is looking at the workspace. Empty: the arm is the state.
+message RosterVisibilitySelected {}
+
+// The CONTEXT-HEAT marker: the workspace's context has reached 400,000 tokens
+// (owner request, 2026-11-21). The row's duration is inked by `window_fill`
+// through the same gradient the topbar's context figure uses, so a long
+// context stands out; below 400,000 tokens the marker is absent and the
+// duration keeps its ordinary ink. Every list draws it on a row that carries
+// it.
+message RosterRowContextHeat {
+  // How full the model's context window is, 0..1: exactly
+  // frontend.v1.TopbarContextChip.window_fill, the figure the topbar colors.
+  // Never outside [0, 1].
+  double window_fill = 1;
+}
+
+
+// The MERGE-TURN marker: the workspace's OWN MERGE is in flight (queued or
+// running a step) and its session runs a turn, so the row's status arm is the
+// turn's rather than a merge arm. Empty: presence is the fact.
+//
+// PRESENT exactly while BOTH hold, and absent otherwise:
+//
+//   - the merge orchestrator holds a merge in flight (queued or merging) for
+//     this workspace, running in it;
+//   - the row's status arm stands on the ladder's THINKING rung
+//     (`submitting`, `thinking`, `vendor_silent`, `clearing`,
+//     `compacting`): the session runs a turn.
+//
+// WHY A MARKER AND NOT A STATUS ARM: a merge that hands its session a turn
+// (its configured prompts, conflict resolution, fixing) is doing that turn's
+// work, so every surface draws the turn (owner request, 2026-11-15): the
+// footer draws `working` with its live step, and the row's arm, its name's
+// color and the Emacs tab's color are the turn's. The merging rung yields to
+// the turn on resolve/ladder, and it comes back the moment the turn ends. The
+// marker is the one merge fact the sidebar keeps drawing meanwhile:
+//
+//   - the sidebar draws the MERGE GLYPH the `merging` arm draws, in the
+//     `merging` arm's ink, in place of the arm's own mark, whatever that mark
+//     is (the one-shot glyph included), with the ARM's own motion, which is
+//     the turn's breath;
+//   - the Emacs tab bar draws nothing for it: the tab wears the turn's color.
+message RosterRowMergeTurn {}
+
+// The MERGE-PAUSED marker: the merge queue holding this row's merge is
+// PAUSED, so the merge the row draws is not progressing. Empty: presence is
+// the fact.
+//
+// PRESENT exactly while BOTH hold, and absent otherwise:
+//
+//   - the row draws a MERGE INDICATOR: its status is `merging` or
+//     `merge_queued`, or it carries the `merge_turn` marker;
+//   - the merge queue of the repository THAT merge is on is paused, its
+//     deploy check's hold included (RosterMergeQueuePauserDeployCheck).
+//
+// A paused repository's rows with no merge on its queue never carry it, and a
+// row whose merge is on another repository's queue never carries it for this
+// one. The daemon resolves that join, because only it knows which queue each
+// row's merge is on. The marker drops on the roster push that follows the
+// queue's resume, so the normal indicators return with no reload.
+//
+// WHY A MARKER AND NOT A STATUS ARM: a paused queue changes nothing about the
+// workspace's own state, so its status arm and its name's color stand as they
+// are. A paused queue admits nothing, and it keeps a merge it suspended
+// suspended, so a purple, breathing merge indicator would claim progress that
+// is not happening. The marker changes only how the merge indicator is drawn.
+// The sidebar draws it per `render-colors.json#paused_merge_mark` (owner
+// ruling, 2026-10-14):
+//
+//   - every merge indicator's INK is that section's ink: the merge glyph of
+//     a `merging` or `merge_queued` row, and the merge-turn mark;
+//   - the breath the merge gave the row's NAME stops, and the name keeps its
+//     color. A `merging` row's name holds still. A row whose own status arm
+//     breathes (the merge's own turn under the merge-turn mark) keeps that
+//     breath, which is the turn's, not the merge's.
+//
+// The Emacs tab bar draws nothing for it.
+message RosterRowMergePaused {}
+
+// The OPENING marker: the editor is opening this workspace right now. Empty:
+// presence is the fact.
+//
+// PRESENT exactly while an OpenTabs names the workspace and has not answered
+// it `opened` yet, and only then; the row's status is `inactive` for as long
+// as it stands. SELECTABLE (owner request, 2026-12-14, superseding the ruling
+// of 2026-10-12 that it took no click): a click on a row carrying the marker
+// selects the workspace as any row's does, and the editor lands on it once
+// it is open, when the marker drops and the row draws its real status. A
+// daemon that restarted under open tabs never draws it for them.
+message RosterRowOpening {}
+
+// WHAT A CLICK ON THE ROW DOES to bring its workspace in front of the user.
+// THE ARM IS THE GESTURE; exactly one is set.
+//
+// THE DAEMON DECIDES IT, from the same reading of the workspace that sorts it
+// into its list, so a row's click never disagrees with the list it is drawn
+// in. It is a gesture, not the workspace's state: a client runs the arm and
+// works nothing else out from it. Every gesture ends by selecting the
+// workspace, so the user lands on what they clicked.
+//
+// A DOUBLE CLICK RENAMES THE WORKSPACE ONLY UNDER `select`. The two clicks of
+// a double click each run the row's click, and under any other arm the click
+// moves the row to another list, which would take it away under the rename.
+message RosterRowClick {
+  // The gesture; exactly one arm is set.
+  oneof click {
+    // The workspace is open: the click selects it.
+    RosterRowClickSelect select = 1;
+    // The workspace is backlogged: the click shows it again
+    // (zettel.v1.SetWorkspaceBacklogged), then selects it.
+    RosterRowClickShow show = 2;
+    // The workspace is closed: the click reopens it
+    // (zettel.v1.OpenWorkspace), then selects it.
+    RosterRowClickReopen reopen = 3;
+  }
+}
+
+// The click selects the workspace. DELIBERATELY EMPTY: the arm is the
+// gesture.
+message RosterRowClickSelect {}
+
+// The click shows a backlogged workspace again, then selects it. The push
+// that follows moves its row out of the backlog. DELIBERATELY EMPTY: the arm
+// is the gesture.
+message RosterRowClickShow {}
+
+// The click reopens a closed workspace, then selects it: the daemon restores
+// its worktree and brings its session back, and the push that follows moves
+// its row to the open rows.
+message RosterRowClickReopen {
+  // PRESENT for a workspace whose merge landed, which may be reopened to
+  // revert that merge. The click then offers both reopenings as a choice
+  // list under the row, and the user's pick runs. ABSENT for a workspace that
+  // closed without merging: the click reopens it at once.
+  optional RosterRowClickReopenRevert revert = 1;
+}
+
+// A merged workspace may be reopened to REVERT ITS MERGE
+// (zettel.v1.OpenWorkspace with its revert): beside the plain reopening,
+// the daemon queues the brief that has the workspace's agent revert the
+// merge, which the user then follows from the workspace. DELIBERATELY EMPTY:
+// presence is the fact.
+message RosterRowClickReopenRevert {}
+
+// The workspace's AVAILABILITY: whether the daemon has this workspace's
+// session to offer an editor. An editor OPENS a workspace — its tab, its
+// panels, its webapp — only once the row says the daemon has finished
+// bringing it up, either way; before that there is nothing behind the
+// workspace to draw. At startup an editor opens the registry's rows strictly
+// IN ROSTER ORDER, each one waiting until its row leaves `pending`, so a row
+// that is `available` before an earlier one stays unopened until that earlier
+// one resolves.
+//
+// THE DAEMON DECIDES IT FROM ITS BRING-UPS AND THE SHIM LINK. `pending` is a
+// bring-up of the workspace's session being under way: the boot's bring-up of
+// the workspaces it reconciled (named before the daemon serves, so no editor
+// sees such a row any other way first), or any start in flight. `available`
+// is the shim link having CONNECTED at least once under this daemon — STICKY
+// for the daemon's lifetime: a session parked by the idle sweep, severed or
+// killed later is still a workspace the editor has opened, and its status arm
+// reports what became of it — and it is equally a workspace with no bring-up
+// under way and no failed one, such as a freshly registered workspace whose
+// session starts only when it is first used: there is nothing to wait for.
+// `unavailable` is the link going dead before it ever connected, with no
+// bring-up under way: the start failed, or the boot could not tell whether a
+// surviving shim owns the workspace and so served none.
+//
+// A parked workspace is `available` without a shim: a session stood down
+// while idle is drawn as the idle session it stands in for, and its next
+// prompt, settings pick or keep-alive restore brings the shim back.
+message RosterRowAvailability {
+  // The availability. The set arm IS the availability; an unset oneof is
+  // invalid.
+  oneof availability {
+    // A bring-up of the session is under way and no shim link has connected
+    // yet. The editor does not open the workspace yet.
+    RosterRowAvailabilityPending pending = 1;
+    // A shim link to this workspace's session has connected under this
+    // daemon, or no bring-up is under way and none failed. The editor opens
+    // the workspace.
+    RosterRowAvailabilityAvailable available = 2;
+    // The bring-up ended without a session: the link went dead before it
+    // ever connected, and no bring-up is under way. The editor still opens the workspace, and the row's
+    // status arm (`start_failed`) is what it draws.
+    RosterRowAvailabilityUnavailable unavailable = 3;
+  }
+}
+
+// The session is still being brought up; the workspace is not opened yet.
+message RosterRowAvailabilityPending {}
+
+// The workspace has nothing more to wait for; the workspace is opened.
+message RosterRowAvailabilityAvailable {}
+
+// The bring-up ended without a session; the workspace is opened and draws
+// its start failure.
+message RosterRowAvailabilityUnavailable {}
+
+// The selected workspace, by identity. Compared against RosterRowWorkspace,
+// never against a display name, which is not unique.
+message RosterCurrentWorkspace {
+  // The selected workspace's identity, imported — the join key, never a
+  // display path (the row's own elements carry what is drawn).
+  workspace.v1.WorkspaceRef workspace = 1;
+  // THE SELECT THAT MADE IT CURRENT, by an id the daemon mints per select
+  // (zettel.v1.SelectWorkspace), so a client keys what it does about a
+  // selection to that select: the sidebar records the first frame it paints
+  // a selection in (`sidebar.selection-painted`) under it, beside the
+  // daemon's own `selected the workspace` record. EMPTY when no select of
+  // this daemon's stated the current workspace: a registry read at boot, or
+  // a selection another daemon stored.
+  string selection_id = 2;
+  // WHEN THE USER'S SWITCH BEGAN, in Unix milliseconds on the host's wall
+  // clock: the keystroke instant the select carried
+  // (zettel.v1.SelectWorkspaceRequest.switch_started_at_ms). The sidebar
+  // measures the switch to its paint of the selection from it
+  // (zettel.v1.ReportedLatencyKind.REPORTED_LATENCY_KIND_SWITCH_SIDEBAR).
+  // Unset when the select carried none.
+  optional int64 switch_started_at_ms = 3;
+  // WHERE THE USER LANDS WHEN THE SELECTED WORKSPACE LEAVES THE TAB BAR by a
+  // close: the drawn tab nearest it the user selected most recently — its
+  // ancestors, then its subsection, then its repository, then its
+  // repository's main workspace, then any repository (owner request,
+  // 2026-11-24). The daemon's hide and fold landings take the same rule, so
+  // the editor's close lands where they would. Unset when no other tab is
+  // drawn.
+  optional workspace.v1.WorkspaceRef departure_landing = 4;
+}
+
+
+// The rail's one grouping: the open workspaces, one SPACE per repository, in
+// the order they render.
+message RosterRepositoryView {
+  // `sections` (1) is RETIRED and reserved: the repository sections the
+  // build before spaces read. A space is its lead's row (`spaces`).
+  reserved 1;
+  reserved "sections";
+  // ONE ROW PER REPOSITORY: the repository's LEAD, the workspace on its main
+  // checkout, drawn as its repository's header (RosterOpenRow.space, the
+  // repository arm), its members its children. In the repositories' stored
+  // order (zettel.v1.ArrangeSidebar); clients do not re-sort. THE WHOLE
+  // OPEN SECTION IS THIS ONE TREE: every subsection, the one-shots space and
+  // the merge queue's lead are rows beneath a repository's lead, and the Emacs
+  // tab bar is its depth-first walk.
+  repeated RosterOpenRow spaces = 3;
+  // How many rows the open-workspaces section lists, and how many of them no
+  // fold hides (RosterOpenCount). Always set.
+  RosterOpenCount open_count = 2;
+}
+
+// The open-workspaces section: the heading over the repository sections,
+// drawn like the backlog and recently-merged sections' (fold toggle and label),
+// with RosterRepositoryView.open_count beside the label whether the section
+// is folded or not (owner request, 2026-10-13), drawn
+// "(unfolded/workspaces)" (owner request, 2026-11-19).
+message RosterOpenSection {
+  RosterLabel label = 1;
+  // WHETHER THE SECTION IS FOLDED. DAEMON-HELD (UpdateSidebarView), so every
+  // page draws the same fold. It folds the SIDEBAR's rows only: the Emacs
+  // tab bar draws an open workspace whichever arm is set. Never folded or
+  // unfolded by anyone, it is EXPANDED. Never unset on the wire.
+  oneof fold {
+    // The repository sections are shown.
+    RosterOpenSectionExpanded expanded = 2;
+    // The repository sections are folded away; the header and its count stay.
+    RosterOpenSectionCollapsed collapsed = 3;
+  }
+  // `workspaces` (4) and `merge_queues` (5), the `shows` oneof, and
+  // `merge_queue_paused` (6) are RETIRED and reserved: they drew a toggle on
+  // the section's header line between the repository sections' workspaces
+  // and their merge queues, and colored it while a queue was paused. The
+  // merge queues are each drawn as their repository's merge queue space,
+  // which carries its own pause (RosterOpenRowSpaceMergeQueue.run).
+  reserved 4, 5, 6;
+  reserved "workspaces", "merge_queues", "merge_queue_paused";
+}
+
+// An expanded open-workspaces section. DELIBERATELY EMPTY: the arm is the fact.
+message RosterOpenSectionExpanded {}
+
+// A collapsed open-workspaces section. DELIBERATELY EMPTY: the arm is the fact.
+message RosterOpenSectionCollapsed {}
+
+// AN OPEN-SECTION COUNT: how many rows a part of the Open section lists, and
+// how many of them are not folded. It is the count of the Open section's
+// heading (RosterRepositoryView.open_count), drawn "(unfolded/workspaces)"
+// (owner request, 2026-11-19). No space's header draws it.
+//
+// It counts every row of every repository's space but the headers whose lead
+// takes no tab (RosterOpenRowTabUntabbed), so it is the number a person
+// arrives at by counting every workspace row, a folded space's included.
+message RosterOpenCount {
+  // Every open row the part lists, nested family rows included, folded or
+  // not.
+  uint32 workspaces = 1;
+  // The rows among `workspaces` whose tab is numbered
+  // (RosterOpenRowTabNumbered): no fold hides them (an ancestor's
+  // `children_fold`), or one does and they are surfaced
+  // (RosterOpenRowFoldCoverSurfaced). The Open section's own fold
+  // folds sidebar rows only, never a tab, so it moves no count. Never more
+  // than `workspaces`.
+  uint32 unfolded = 2;
+}
+
+// THE FOLD INDICATOR (owner ruling, 2026-12-01): a workspace row whose box is
+// collapsed strikes its name and draws "(N)" beside it ONLY while the fold
+// actually hides a workspace. A SPACE'S HEADER (RosterOpenRow.space: a
+// repository, a subsection, the one-shots or the merge queue) draws NEITHER
+// from this indicator: its name is struck whenever its box is folded, hiding a
+// workspace or not (owner request, 2026-12-19). N counts the workspaces under
+// the box, at every depth, whose tab is folded (RosterOpenRowTabFolded): a
+// workspace a covering fold still draws (RosterOpenRowFoldCoverSurfaced:
+// working, unread, selected, or above one of those) is not hidden and is not
+// counted. A collapsed box that hides nothing,
+// empty or with every workspace surfaced, carries none and draws neither. THE
+// DAEMON ALONE COUNTS, so every client draws the one number.
+message RosterFoldHides {
+  // How many workspaces the fold hides. Never 0: a fold that hides none
+  // carries no indicator.
+  uint32 workspaces = 1;
+}
+
+
+// ---- Shared keys ----
+
+// A subsection's stable identity, echoed back as zettel.v1.SubsectionRef.
+message RosterSubsectionKey {
+  string subsection_id = 1;
+}
+
+// ---- Repository divergence: the label hover's ahead/behind count ----
+
+// Where the repository's primary branch (workspace.v1.RepositoryRef's
+// repository's default branch, the one top-level merges land on) stands
+// against the remote branch it tracks. The client draws the set arm as the
+// label's hover text and derives nothing from it.
+message RosterRepoDivergence {
+  // THE ARM IS THE MEASUREMENT'S OUTCOME. Unset is malformed.
+  oneof state {
+    // No measurement has finished since this daemon started.
+    RosterRepoDivergencePending pending = 1;
+    // The branch and its upstream were counted against each other.
+    RosterRepoDivergenceCounted counted = 2;
+    // The primary branch tracks no remote branch, so there is nothing to
+    // count against. An ordinary answer, not a failure.
+    RosterRepoDivergenceNoUpstream no_upstream = 3;
+    // The last measurement could not be made; the counts it would have
+    // replaced are not shown, because they could be arbitrarily stale.
+    RosterRepoDivergenceFailed failed = 4;
+  }
+}
+
+// No measurement has finished yet. DELIBERATELY EMPTY: the arm is the fact.
+message RosterRepoDivergencePending {}
+
+// The primary branch counted against its upstream after a fresh fetch.
+message RosterRepoDivergenceCounted {
+  // The primary branch's short name, e.g. "master".
+  string branch = 1;
+  // The upstream's short name, e.g. "origin/master".
+  string upstream = 2;
+  // Commits on the primary branch that its upstream does not have.
+  uint32 ahead = 3;
+  // Commits on the upstream that the primary branch does not have.
+  uint32 behind = 4;
+}
+
+// The primary branch tracks no upstream.
+message RosterRepoDivergenceNoUpstream {
+  // The primary branch's short name, e.g. "master".
+  string branch = 1;
+}
+
+// The last measurement failed.
+message RosterRepoDivergenceFailed {
+  // What failed, in words fit for the hover (the daemon's log carries the
+  // full evidence under daemon.repodivergence.*).
+  string reason = 1;
+}
+
+// A repository's stable identity — the imported join key (and the echo
+// token CreateWorkspace takes back).
+message RosterRepoKey {
+  workspace.v1.RepositoryRef repository = 1;
+}
+
+// The Recently Merged section: header and one group per repository. It has
+// no key of its own -- the roster carries exactly one, so its fold identity
+// is fixed. It holds EVERY MERGE OF THE LAST 24 HOURS (owner request,
+// 2026-10-31; it was the 100 most recent merges): an older merge is drawn in
+// no section, and leaves the band in the push the daemon makes the instant it
+// ages out.
+//
+//   ▾ Recently Merged                        RosterMergedSection
+//     repo-a (2 today, last 3m ago)            RosterMergedRepoGroup → header
+//       merged-row                 3m            merged_rows → RosterRow
+//     repo-b (1 today, last 1h ago)            RosterMergedRepoGroup
+//
+// SPLIT FROM THE MERGE QUEUE (owner request, 2026-11-01): a repository's
+// queue is drawn as its merge queue space (RosterOpenRowSpaceMergeQueue), and
+// its settled merges in its group here.
+//
+// A SECTION WITH NO GROUPS IS NOT DRAWN: the wire always carries it, and the
+// client leaves it out of the rail until a workspace has merged.
+message RosterMergedSection {
+  // The section's label, "Recently Merged" (owner request, 2026-11-01; it
+  // was "Deploys", which drew the queues too), drawn in the purple of a
+  // merge in progress, and its COUNT: every merged workspace of every group,
+  // drawn beside the label while the section is folded or holds a group
+  // whose merges are not all loaded, since its rows are paged on demand
+  // (zettel.v1.ListMergedWorkspaces) and the count is then the only
+  // account of the merges not drawn. The section is drawn directly under the
+  // Open section, above the Backlog section.
+  RosterSectionHeader header = 1;
+  reserved 2;
+  reserved "rows";
+  // One group per repository that has at least one merged workspace, in the
+  // repository sections' order (by repository name, then id). A repository
+  // with none has no group. A group is drawn whichever way its repository
+  // section is folded. A group carries its SUMMARY, never its rows.
+  repeated RosterMergedRepoGroup groups = 5;
+  // WHICH SET OF MERGED WORKSPACES this summary was resolved from. Every
+  // page of merged rows (zettel.v1.ListMergedWorkspacesSuccess.revision)
+  // states the same token, and a client draws a loaded page beside this
+  // summary ONLY when the two are equal: a merge landing, or a merged
+  // workspace reopened, changes the set and this token in the same push that
+  // takes the workspace out of (or into) the workspaces stream, so a client
+  // that draws only agreeing pages can never draw a workspace both open and
+  // merged, nor in neither. A change of it is also how an open page learns
+  // to fetch its loaded pages again. Always set.
+  RosterMergedRevision merged_revision = 12;
+  // THE NUMBER KEYS' TARGETS while Recently Merged is the section shown
+  // (RosterSectionMenu, B25): the merged workspaces numbered 1 to 9, at most
+  // nine, in the section's canonical order (newest merge first, every
+  // repository), the numbers each page's rows carry
+  // (RosterMergedRow.key_number). The rows themselves are paged
+  // (zettel.v1.ListMergedWorkspaces), so the editor, which pages none,
+  // reads its `M-<number>` targets here. Empty while another section is
+  // shown.
+  repeated RosterMergedKeyTarget key_targets = 13;
+  // Tags 6 (`queues`, every queue listed above the merged groups) and 7
+  // (`merged_label`, the "Recently Deployed" heading over the merged groups)
+  // are RETIRED (owner request, 2026-10-31); each queue is its repository's
+  // merge queue space (RosterOpenRowSpaceMergeQueue), and each group's
+  // header names its repository.
+  reserved 6, 7;
+  reserved "queues", "merged_label";
+  // Tag 9 (`queue_label`, the "Deploy Queue" heading over the queues) is
+  // RETIRED (owner request, 2026-10-31).
+  reserved 9;
+  reserved "queue_label";
+  // Tag 8 (`merge_queue_paused`, the section-wide pause marker) is RETIRED
+  // (2026-10-27): each queue carries its own pause
+  // (RosterOpenRowSpaceMergeQueue.run), drawn on its own space.
+  reserved 8;
+  reserved "merge_queue_paused";
+  // WHETHER THE BAND IS FOLDED. DAEMON-HELD (UpdateSidebarView), because a
+  // fold is no page's own: opening it in one workspace's page opens it in
+  // every page (owner ruling, 2026-10-06). Never folded or unfolded by
+  // anyone, it is EXPANDED, so a just-merged workspace is in sight until the
+  // user folds the band away. A FOLDED BAND LOADS NOTHING: a client fetches
+  // no page of merged rows while it is folded, and lets go of every page it
+  // held the moment it folds. Never unset on the wire.
+  oneof fold {
+    // The merged rows are shown.
+    RosterMergedSectionExpanded expanded = 3;
+    // The merged rows are hidden; the header stays.
+    RosterMergedSectionCollapsed collapsed = 4;
+  }
+  // THE SECTION'S HEIGHT. DAEMON-HELD (zettel.v1.UpdateSidebarView's
+  // size_sections), so every page draws the same sections, set by dragging
+  // the rule above or below the section. Never sized by anyone, it is
+  // FITTED. Never unset on the wire.
+  oneof height {
+    // The page fits the Recently Merged section by its share of the rail (band-fit.ts).
+    RosterMergedSectionFitted fitted = 10;
+    // The Recently Merged section shows the number of lines the user dragged it to.
+    RosterMergedSectionSized sized = 11;
+  }
+}
+
+// An expanded Recently Merged band. DELIBERATELY EMPTY: the arm is the fact.
+message RosterMergedSectionExpanded {}
+
+// THE IDENTITY OF ONE SET OF MERGED WORKSPACES: the roster revision
+// (RosterPush.revision) of the push in which the set of merged workspaces
+// last changed. It names a set, never an instant: two summaries, or a
+// summary and a page, resolved from the same set carry the same token, and a
+// merge landing or a merged workspace reopened raises it. Only equality is
+// read off it.
+message RosterMergedRevision {
+  uint64 revision = 1;
+}
+
+// A collapsed Recently Merged band. DELIBERATELY EMPTY: the arm is the fact.
+message RosterMergedSectionCollapsed {}
+
+// A Recently Merged section the page fits by its share of the rail. DELIBERATELY EMPTY: the
+// arm is the fact.
+message RosterMergedSectionFitted {}
+
+// A Recently Merged section sized by hand: its viewport shows this many of its first lines
+// (a row, a folded header, a queue's card), or every line it holds when it
+// holds fewer. A rail too short for every sized section shrinks them, the
+// lowest first, before the Open section shows a line fewer than none.
+message RosterMergedSectionSized {
+  // How many lines the viewport shows; 0 shows the header alone.
+  uint32 lines = 1;
+}
+
+// ONE REPOSITORY inside the Recently Merged band: its header and its merged
+// workspaces.
+//
+// THE GROUP IS OPEN UNTIL ITS HEADER IS CLICKED: a click folds or opens it
+// on that page alone, until the user leaves the rail. The fold is the page's
+// own, never the daemon's: it is a glance at the rail, shared with no other
+// page and kept across no restart.
+message RosterMergedRepoGroup {
+  // The repository's stable identity, the same key its repository's space
+  // carries (RosterOpenRowSpaceRepository.key).
+  RosterRepoKey key = 1;
+  // The group's header box: the repository's label. The page draws the
+  // group's "(K today, last D ago)" beside it from the group's summary
+  // (`summary`), because the summary ticks with the clock.
+  RosterMergedRepoGroupHeader header = 2;
+  // `rows` (field 3) is RETIRED and reserved: the group draws a summary, never rows.
+  reserved 3;
+  reserved "rows";
+  // Tags 4 and 5 (the `drawn` oneof: `shown`, `repository_collapsed`) are
+  // RETIRED: a group no longer follows its repository section's fold.
+  reserved 4, 5;
+  reserved "shown", "repository_collapsed";
+  // `merged_rows` (field 6) is RETIRED (owner ruling, 2026-11-16): a merged
+  // workspace is finished and is in no stream. The group's rows are paged on
+  // demand, ten at a time (zettel.v1.ListMergedWorkspaces), and the group
+  // carries only their summary.
+  reserved 6;
+  reserved "merged_rows";
+  // What the group's header says about ALL its merges, loaded or not: how
+  // many there are, the latest's instant, and the last day's merges. Always
+  // set.
+  RosterMergedRepoGroupSummary summary = 9;
+  // Tags 7 and 8 (the `activity` oneof: `queued`, `idle`) are RETIRED (owner
+  // request, 2026-11-01): a repository's queue is drawn as its merge queue
+  // space (RosterOpenRowSpaceMergeQueue).
+  reserved 7, 8;
+  reserved "queued", "idle";
+}
+
+// WHAT A RECENTLY MERGED GROUP'S HEADER AND THE SECTION'S HEADER SAY ABOUT
+// THE GROUP'S MERGES, every one of them, whichever pages of its rows a
+// client has loaded: "(K today, last D ago)" beside the label, its hover's
+// commits merged today, and whether the group has merges beyond those drawn.
+message RosterMergedRepoGroupSummary {
+  // How many merged workspaces the group holds. Never zero: a repository
+  // with no merge has no group.
+  RosterMergedRepoGroupCount count = 1;
+  // The group's most recent merge: the "last D ago". Always set.
+  RosterMergedRepoGroupLatest latest = 2;
+  // Every merge of the group that landed within the 24 hours before this
+  // summary was resolved, most recent first. A client counts the ones of
+  // its own LOCAL DATE as "today" and recounts on every tick, so the count
+  // drops at midnight with no push: today's merges are always within the
+  // last 24 hours of any later instant. Empty when none landed in that day.
+  repeated RosterMergedRepoGroupRecentMerge recent = 3;
+}
+// How many merged workspaces a group holds.
+message RosterMergedRepoGroupCount {
+  uint32 merges = 1;
+}
+// A group's most recent merge.
+message RosterMergedRepoGroupLatest {
+  // When it landed, epoch MILLISECONDS on the daemon's clock. Never zero.
+  int64 merged_at_ms = 1;
+}
+// One merge of the last day, as the group's header counts and its hover sums
+// it.
+message RosterMergedRepoGroupRecentMerge {
+  // When it landed, epoch MILLISECONDS on the daemon's clock. Never zero.
+  int64 merged_at_ms = 1;
+  // How many commits it brought into its target, as its row's detail states
+  // it (RosterRowDetailCommits). UNSET when the daemon has no count for it;
+  // the hover then names it uncounted rather than summing it as zero.
+  optional uint32 commits = 2;
+}
+
+// A group's header: the repository's label, which a click folds or opens.
+message RosterMergedRepoGroupHeader {
+  // The repository's display name, as its repository's space header draws it.
+  RosterLabel label = 1;
+}
+
+// The backlog: header and rows. It has no key of its own --
+// the roster carries exactly one, so its fold identity is fixed.
+//
+// A SECTION WITH NO ROWS IS NOT DRAWN: the wire always carries it, and the
+// client leaves it out of the rail until a workspace is backlogged.
+//
+// Its rows are grouped as the Open section's are, by repository and by space
+// (`spaces`), and no row nests: a move into the backlog clears the workspace's
+// parent. Clicking a row here asks SetWorkspaceBacklogged to show it again.
+message RosterBacklogSection {
+  // The label and the count a folded section draws beside it.
+  RosterSectionHeader header = 1;
+  // `rows` (field 2) is RETIRED and reserved: the group draws a summary, never rows.
+  reserved 2;
+  reserved "rows";
+  // The backlogged workspaces in the order `spaces` draws them, flat: each
+  // repository's in turn, its loose rows before its subsections', and the
+  // latest hide first within each. Read by a page of the previous build and
+  // by Emacs, which draw no grouping. The rows are the very rows `spaces`
+  // carries, key numbers included.
+  RosterBacklogRows backlog_rows = 5;
+  // THE BACKLOG GROUPED AS THE OPEN SECTION IS (A1, A2, A17): the same rows
+  // as `backlog_rows`, under their repository's header and their space's.
+  // Always set by this build; UNSET from a daemon of the previous build,
+  // whose Backlog the page draws flat from `backlog_rows` through a handover.
+  optional RosterBacklogSpaces spaces = 8;
+  // WHETHER THE SECTION IS FOLDED. DAEMON-HELD (UpdateSidebarView), so every
+  // page draws the same fold. It folds the SIDEBAR's rows only: a backlogged
+  // workspace is off the Emacs tab bar whichever arm is set. Never folded or
+  // unfolded by anyone, it is EXPANDED, so a backlogged workspace stays in reach
+  // of the click that shows it again. Never unset on the wire.
+  oneof fold {
+    // The backlogged rows are shown in the sidebar.
+    RosterBacklogSectionExpanded expanded = 3;
+    // The backlogged rows are folded away; the header and its count stay.
+    RosterBacklogSectionCollapsed collapsed = 4;
+  }
+  // THE SECTION'S HEIGHT. DAEMON-HELD (zettel.v1.UpdateSidebarView's
+  // size_sections), so every page draws the same sections, set by dragging
+  // the rule above or below the section. Never sized by anyone, it is
+  // FITTED. Never unset on the wire.
+  oneof height {
+    // The page fits the Backlog section by its share of the rail (band-fit.ts).
+    RosterBacklogSectionFitted fitted = 6;
+    // The Backlog section shows the number of lines the user dragged it to.
+    RosterBacklogSectionSized sized = 7;
+  }
+}
+
+// ---- The Backlog's grouping: repositories and their spaces ----
+
+// THE BACKLOG'S ROWS UNDER THEIR REPOSITORIES AND SPACES, drawn as the Open
+// section draws its own: a repository's header over its loose rows, then each
+// of its subsections' headers over theirs. No header here is a lead's row: a
+// space's lead is open, and drawn in the Open section. The headers select
+// nothing and fold nothing.
+message RosterBacklogSpaces {
+  // One group per repository holding a backlogged workspace, in the
+  // repositories' stored order (zettel.v1.ArrangeSidebar). A repository
+  // with no backlogged workspace has no group.
+  repeated RosterBacklogRepository repositories = 1;
+}
+
+// One repository's backlogged workspaces: its header, its loose rows, then its
+// subsections. A REPOSITORY ALWAYS DRAWS ITS LOOSE ROWS BEFORE ITS
+// SUBSECTIONS, here as in the Open section.
+message RosterBacklogRepository {
+  // The repository's header, drawn as the Open section's repository header.
+  RosterBacklogRepositoryHeader header = 1;
+  // The backlogged workspaces in no subsection, the latest hide first. A
+  // workspace whose subsection no longer exists, or that never had one, is
+  // a loose row of its repository.
+  repeated RosterBacklogRow rows = 2;
+  // Each subsection holding a backlogged workspace, in the repository's
+  // subsection order, the one-shots space last. A subsection with no
+  // backlogged workspace is not listed.
+  repeated RosterBacklogSubsection subsections = 3;
+}
+
+// The header of a repository's group in the Backlog.
+message RosterBacklogRepositoryHeader {
+  // The repository the group is of.
+  RosterRepoKey key = 1;
+  // The repository's name, drawn as the header's label.
+  RosterBacklogRepositoryName name = 2;
+}
+
+// A repository's name, as a Backlog repository header draws it.
+message RosterBacklogRepositoryName {
+  // The repository's name. Never empty.
+  string text = 1;
+}
+
+// One subsection's backlogged workspaces, under its header.
+message RosterBacklogSubsection {
+  // The subsection's header, drawn as the Open section's subsection header.
+  RosterBacklogSubsectionHeader header = 1;
+  // Its backlogged workspaces, the latest hide first. Never empty.
+  repeated RosterBacklogRow rows = 2;
+}
+
+// The header of a subsection's group in the Backlog: its name, its kind's
+// look, and its count.
+message RosterBacklogSubsectionHeader {
+  // The subsection's name, drawn as the header's label.
+  RosterBacklogSubsectionName name = 1;
+  // WHICH KIND OF SUBSECTION IT IS, which chooses the header's look as the
+  // Open section's does. Exactly one arm is set; unset is malformed.
+  oneof kind {
+    // A subsection the user or an agent made: drawn plain.
+    RosterBacklogSubsectionKindSubsection subsection = 2;
+    // The repository's built-in one-shots space: ringed in grey, the
+    // one-shot mark before its name.
+    RosterBacklogSubsectionKindOneShots one_shots = 3;
+  }
+  // The group's count, drawn bare after the header's name.
+  RosterBacklogSubsectionCount count = 4;
+}
+
+// A subsection's name, as a Backlog subsection header draws it.
+message RosterBacklogSubsectionName {
+  // The subsection's name. Never empty.
+  string text = 1;
+}
+
+// A subsection the user or an agent made. DELIBERATELY EMPTY: the arm is the
+// fact.
+message RosterBacklogSubsectionKindSubsection {}
+
+// The repository's built-in one-shots space. DELIBERATELY EMPTY: the arm is
+// the fact.
+message RosterBacklogSubsectionKindOneShots {}
+
+// How many backlogged workspaces a subsection's group holds.
+message RosterBacklogSubsectionCount {
+  // Its rows. Never 0: a subsection with no backlogged workspace is not
+  // listed.
+  uint32 members = 1;
+}
+
+// An expanded backlog. DELIBERATELY EMPTY: the arm is the fact.
+message RosterBacklogSectionExpanded {}
+
+// A collapsed backlog. DELIBERATELY EMPTY: the arm is the fact.
+message RosterBacklogSectionCollapsed {}
+
+// A Backlog section the page fits by its share of the rail. DELIBERATELY EMPTY: the
+// arm is the fact.
+message RosterBacklogSectionFitted {}
+
+// A Backlog section sized by hand: its viewport shows this many of its first lines
+// (a row, a folded header, a queue's card), or every line it holds when it
+// holds fewer. A rail too short for every sized section shrinks them, the
+// lowest first, before the Open section shows a line fewer than none.
+message RosterBacklogSectionSized {
+  // How many lines the viewport shows; 0 shows the header alone.
+  uint32 lines = 1;
+}
+
+// A section header as the sections outside the Open section draw it (the
+// Backlog, Merge Queue and Recently Merged sections). The fold it toggles is
+// the SECTION's (RosterBacklogSection.fold, RosterMergedSection.fold), never an
+// element of the header. A header inside the Open section is a space's
+// (RosterOpenRowSpace).
+message RosterSectionHeader {
+  RosterLabel label = 1;
+  // How many workspaces the section SHOWS UNFOLDED, drawn as "(N)" beside the
+  // label while the section is FOLDED (owner request, 2026-10-08: the folded
+  // count equals the rows the unfolded section shows). The client shows or
+  // hides this resolved value by the section's fold; it never counts the
+  // section's rows itself. Set on every header but the Merge Queue
+  // section's, which carries none (RosterMergedSection.header).
+  RosterSectionCount count = 2;
+}
+
+// A section's workspace count outside the Open section: the Backlog's is
+// every backlogged row. Drawn smaller than the
+// label, in the label's own color.
+message RosterSectionCount {
+  uint32 workspaces = 1;
+}
+
+// A section's display label. DISPLAY ONLY, never the identity: the repo key
+// beside the header is. Carried so the heading has one author.
+message RosterLabel {
+  string text = 1;
+}
+
+
+// One workspace as every list draws it: a row line (tab number, status mark,
+// name, when-column, current highlight, receded styling) and its detail
+// panel. Its family and its state are its list's own row type's
+// (RosterOpenRow, RosterBacklogRow, RosterMergedRow).
+//
+// EVERY LIST DRAWS A ROW THE SAME WAY, FROM WHAT THE ROW CARRIES (owner
+// rulings, 2026-12-04). A client never asks which list a row is in to decide
+// how it looks or what a click on it does: a marker the row carries is drawn,
+// one it does not carry is not, and `click` says what a click does. So two
+// rows that look different differ in this message.
+//
+// ON THE WIRE a row inside the workspaces tree (RosterOpenRow.row,
+// RosterBacklogRow.row) carries `workspace` alone, and its content is the row
+// RosterPush.rows carries for the same identity. Every other field is absent
+// in that form, which is the one place a row is not whole.
+message RosterRow {
+  // The workspace this row IS — its identity, and the join key every gesture
+  // on the row travels back with. Names collide across repos; dirs do not.
+  RosterRowWorkspace workspace = 1;
+
+  // The ATTENTION marker: present iff the workspace has an unseen
+  // notification. The daemon sets it when an agent notification fires, and
+  // clears it on EITHER of the two ways that notification becomes seen,
+  // re-pushing the roster each time:
+  //
+  //   - SelectWorkspace names this workspace — the user looked at it;
+  //   - the LAST open ask settles — a permission or a question answered by the
+  //     user, or decided without them. Answering a card IS looking at the
+  //     workspace, and a workspace the user never selects would otherwise wear
+  //     the marker forever. While any ask is still open the marker STANDS:
+  //     unseen is unseen.
+  //
+  // UNSEEN IS THE WHOLE MEANING. A settled ask is not an unseen notification,
+  // so a row that still carries the marker after every ask has resolved is a
+  // defect rather than a stale view.
+  optional RosterRowAttention attention = 32;
+
+  // Field 33 was the PRIORITY BADGE (RosterRowPriorityBadge, a text label
+  // drawn after the name). The priority is now an icon drawn BEFORE the name,
+  // in the name's own prefix (RosterRowName.prefix,
+  // frontend.v1.WorkspaceNamePrefix.priority).
+  reserved 33;
+  reserved "priority";
+
+  // The row's DISPLAY MODE: present = PARTIAL (the name recedes), absent =
+  // FULL. See RosterRowViewed, which carries the mode's whole contract.
+  optional RosterRowViewed viewed = 34;
+
+  // Field 75 was the VIEW DWELL, the fade of a name over the editor's dwell
+  // timer. No dwell decides viewed: the user's interaction does, at once.
+  reserved 75;
+  reserved "view_dwell";
+
+  // The row's UNREAD-TURN-END marker: present while the row is `idle_async`
+  // over a turn end whose result is unread, naming that turn end, and absent
+  // otherwise. See RosterRowIdleAsyncUnread, which carries the marker's whole
+  // contract.
+  optional RosterRowIdleAsyncUnread idle_async_unread = 69;
+
+  // The row's REVIVING marker: present while the daemon brings this parked
+  // workspace's session back up, absent otherwise. See RosterRowReviving,
+  // which carries the marker's whole contract.
+  optional RosterRowReviving reviving = 35;
+
+  // When the user LAST SELECTED this workspace: the durable selection history
+  // the daemon keeps across restarts of every client. UNSET = never selected.
+  // See RosterRowLastSelected, which carries the field's whole contract.
+  optional RosterRowLastSelected last_selected = 37;
+
+  // When the user LAST INTERACTED with this workspace: the durable recency
+  // the recency walk orders by. UNSET = the user never interacted with it.
+  // See RosterRowLastInteracted, which carries the field's whole contract.
+  optional RosterRowLastInteracted last_interacted = 81;
+
+  // When this workspace's most recent turn ENDED: the durable turn record the
+  // daemon keeps across restarts of every client. UNSET = no turn of the
+  // workspace has ended yet. See RosterRowLastTurnEnded, which carries the
+  // field's whole contract.
+  optional RosterRowLastTurnEnded last_turn_ended = 65;
+
+  // When one of this workspace's turns most recently STARTED or ENDED,
+  // whichever is newer. UNSET = no turn of the workspace has started yet. See
+  // RosterRowLastTurnBoundary, which carries the field's whole contract.
+  optional RosterRowLastTurnBoundary last_turn_boundary = 70;
+
+  // When one of this workspace's turns most recently STARTED, running or not.
+  // UNSET = no turn of the workspace has started yet. See
+  // RosterRowLastTurnStarted, which carries the field's whole contract.
+  optional RosterRowLastTurnStarted last_turn_started = 71;
+
+  // When this workspace was FINISHED, and by whom: the durable finish record the
+  // daemon keeps across restarts of every client. UNSET while the workspace
+  // is open. See RosterRowFinish, which carries the field's whole contract.
+  optional RosterRowFinish finish = 66;
+
+  // When this workspace was LAST UPDATED: the latest of its durable lifecycle
+  // instants and of its last status change, resolved by the daemon. ALWAYS
+  // SET, because every workspace has at least its creation instant. See
+  // RosterRowLastUpdated, which carries the field's whole contract.
+  RosterRowLastUpdated last_updated = 67;
+
+  // Whether this workspace may be OPENED by an editor yet: its session is
+  // being brought up, is up, or could not be brought up. See
+  // RosterRowAvailability, which carries the field's whole contract. ALWAYS
+  // SET; a row without it is a contract breach and is rejected loudly.
+  RosterRowAvailability availability = 38;
+
+  // The row's DETACHED-WORK marker: present while detached (background) work
+  // runs in this workspace, absent otherwise. See RosterRowDetachedLive,
+  // which carries the marker's whole contract.
+  optional RosterRowDetachedLive detached_live = 40;
+
+  // The row's ONE-SHOT mark: present exactly when the workspace was created
+  // as a one-shot, for the workspace's whole life, absent for every other
+  // workspace. See RosterRowOneShot, which carries the mark's whole contract.
+  optional RosterRowOneShot one_shot = 59;
+
+  // The row's ONE-SHOTS MEMBER marker: present exactly while the row is drawn
+  // inside its repository's one-shots space, absent for every other row. See
+  // RosterRowOneShotsMember, which carries the marker's whole contract.
+  optional RosterRowOneShotsMember one_shots_member = 86;
+
+  // The row's OPENING marker: present while the editor is opening this
+  // workspace. See RosterRowOpening, which carries the marker's whole
+  // contract.
+  optional RosterRowOpening opening = 62;
+
+  // What a click on the row does to bring its workspace in front of the
+  // user. Always set. See RosterRowClick, which carries the gesture's whole
+  // contract.
+  RosterRowClick click = 84;
+
+  // THE ROW'S STANDING IN ITS REPOSITORY'S MERGE QUEUE, drawn on the row line
+  // and nowhere else: the one purple word, the place, the re-enqueue
+  // control. SET exactly on a row whose merge stands on its queue, in line or
+  // off it (such a row is drawn only in the merge queue's space, its lead's
+  // child), and on a row whose owned pull request stands in a GitHub merge
+  // queue. UNSET on every other row, the merge queue lead's own workspaces
+  // included: they are not merges, and their status mark says what they do.
+  optional RosterRowQueue queue = 85;
+
+  // Tag 64 (`async_merging`, the marker of a branch merging in a hidden merge
+  // workspace) is RETIRED with the async merge: a workspace's work lands
+  // through its children, each drawn as a row of its own.
+  reserved 64;
+  reserved "async_merging";
+
+  // The row's MERGE-PAUSED marker: present while the row draws a merge
+  // indicator and the merge queue that merge is on is paused. See
+  // RosterRowMergePaused, which carries the marker's whole contract.
+  optional RosterRowMergePaused merge_paused = 68;
+
+  // The row's MERGE-TURN marker: present while the workspace's own merge is
+  // in flight and its session runs a turn, so the arm is the turn's. See
+  // RosterRowMergeTurn, which carries the marker's whole contract.
+  optional RosterRowMergeTurn merge_turn = 74;
+
+  // The row's OPEN-OWNED-PULL-REQUEST marker: present while the workspace
+  // owns a pull request that is still open, absent otherwise. See
+  // RosterRowOpenOwnedPullRequest, which carries the marker's whole contract.
+  optional RosterRowOpenOwnedPullRequest open_owned_pull_request = 76;
+
+  // Field 77 (`held`) is RETIRED: the editor holds exactly the visible
+  // workspaces, which `visibility` states.
+  reserved 77;
+  reserved "held";
+
+  // The row's VISIBILITY, which gates every per-workspace allocation. Always
+  // set. See RosterRowVisibility, which carries its whole contract.
+  RosterRowVisibility visibility = 78;
+  // The row's CONTEXT HEAT: present while the workspace's context holds at
+  // least 400,000 tokens. See RosterRowContextHeat.
+  optional RosterRowContextHeat context_heat = 79;
+  // Field 80 (`dormant`) is RETIRED: whether the editor holds the page is
+  // the daemon's `page` verdict, not a rule the editor weighs.
+  reserved 80;
+  reserved "dormant";
+  // The row's PAGE verdict, which the editor follows. Always set. See
+  // RosterRowPage, which carries its whole contract.
+  RosterRowPage page = 82;
+
+  // The row's display name.
+  RosterRowName name = 2;
+
+  // The repository the workspace belongs to, on every list's rows: a backlogged,
+  // merged or closed row sits in no repository section, and an open child may
+  // be of another repository than the section it is drawn in, so no section
+  // can say it. The composer's workspace-name completion draws it beside each
+  // name. UNSET only for a workspace whose repository the registry does not
+  // carry: an invariant violation the daemon logs
+  // (daemon.sidebar.row_repository), as it logs leaving such a workspace out
+  // of its repository section.
+  RosterRowRepository repository = 73;
+
+  // The workspace's lifecycle AS THE DAEMON RESOLVES IT: its own RenderState
+  // coarsened onto the dot vocabulary (idle and ready draw as one dot), plus
+  // the two states no session drives (`none`, `inactive`). ONE RESOLVER — this
+  // is no longer a second spelling kept aligned by hand with an editor-side
+  // table.
+  //
+  // THE SET ARM IS THE STATUS. Every arm is a dedicated EMPTY message: being
+  // set is the whole assertion, and a payload would be a second place for it
+  // to disagree. AN UNSET ONEOF IS INVALID and is rejected LOUDLY: a row with
+  // no lifecycle is a contract breach, not a default dot, and consumers throw
+  // rather than draw one. Setting more than one arm is the same breach from
+  // the other side.
+  oneof status {
+    // A prompt is committed and not yet acked by the shim, and the wait has
+    // outlived the daemon's vendor-wait hold
+    // (render-colors.json#vendor_wait_grace). Inside the hold the daemon
+    // sets `thinking` instead, so the arm the row carries is the arm every
+    // surface draws and no client maps one onto the other.
+    RosterRowStatusSubmitting submitting = 3;
+    // A turn is in flight. Also the arm of a `submitting` or
+    // `awaiting_response` wait still inside the vendor-wait hold.
+    RosterRowStatusThinking thinking = 4;
+    // A turn is in flight and its current request to the vendor API has not
+    // been answered yet: the footer's `working · waiting` step with the
+    // `awaiting_response` reason (FooterSubStatusWorkingWaiting), and only
+    // that step, once that wait has outlived the vendor-wait hold. It
+    // stands where `thinking` would, after the prompt is acked and again
+    // after each round of tool calls, and gives way to `thinking` the moment
+    // the vendor's response starts. Inside the hold the daemon sets
+    // `thinking` instead, and republishes the row with this arm the moment
+    // the hold ends.
+    RosterRowStatusAwaitingResponse awaiting_response = 83;
+    // A turn is in flight but the VENDOR HAS GONE SILENT: nothing has come
+    // back for the daemon's vendor-silence threshold — the footer's `working ·
+    // waiting` step with the `silent` reason, and only that step. It stands
+    // where `thinking` would and clears with the vendor's next update. The
+    // WORKSPACE is GREY, as every wait on the vendor is (owner ruling,
+    // 2026-11-30), and its status DOT is inked BLUE, because the session may
+    // be about to detach for good (owner ruling, 2026-11-08). The colors are
+    // render-colors.json's `roster_status` and `glyph_inks` rows for this arm.
+    RosterRowStatusVendorSilent vendor_silent = 72;
+    // The conversation is being cleared.
+    RosterRowStatusClearing clearing = 5;
+    // The context is being compacted.
+    RosterRowStatusCompacting compacting = 6;
+    // A PERMISSION GATE: a tool call waits on the user's consent. GREEN, the
+    // workspace is ready for the user: the same coarse claim as the footer's
+    // `permission` status.
+    RosterRowStatusPermission permission = 7;
+    // A QUESTION GATE: a question batch waits on the user's answers. GREEN,
+    // as `permission` is: the same coarse claim as the footer's `question`
+    // status.
+    RosterRowStatusQuestion question = 56;
+    // The turn finished. Live detached work draws `idle_async` in its place;
+    // once read it is drawn with `viewed` (see RosterRowViewed).
+    RosterRowStatusDone done = 8;
+    // The turn was interrupted by the user. The same read rule as `done`.
+    RosterRowStatusInterrupted interrupted = 9;
+    // The last turn ended by FAILING. It is a TURN END like `done` and
+    // `interrupted`, with the same read rule: live detached work draws
+    // `idle_async` in its place; once read it is drawn with `viewed` (see
+    // RosterRowViewed). TURQUOISE (owner ruling, 2026-09-28), where the
+    // other two turn ends are green. While the failed turn's FAULT stands
+    // (until the next turn starts, owner ruling 2026-10-06) the row draws the
+    // fault's arm instead — `vendor_blocked` or `turn_died` — so this arm is
+    // drawn only for a failed turn whose fault this daemon did not see (a
+    // result restored from the durable record).
+    RosterRowStatusTurnFailed turn_failed = 36;
+    // Live, proven usable, and idle. BOTH the idle and ready render states
+    // resolve here — the sidebar draws them identically.
+    RosterRowStatusReady ready = 10;
+    // No foreground turn, but detached work is still running. It outranks the
+    // last turn's end, read or not: a turn that ends with detached work live
+    // draws this arm at once, and the turn end returns when the work ends.
+    RosterRowStatusIdleAsync idle_async = 11;
+    // Blocked on the vendor or the account, not on Zettel — and ONLY
+    // that (owner ruling, 2026-09-28): an api request the vendor refused or
+    // failed, an account blocking limit, a rapid-refill breaker, a model
+    // error, or a rejected rate limit. It is ALSO the row while a TURN the
+    // vendor ended or refused stands as a fault, until the next turn starts
+    // (owner ruling, 2026-10-06; the footer's `vendor_fault · vendor_error`).
+    // A VENDOR FAULT: TURQUOISE, the workspace stays usable.
+    RosterRowStatusVendorBlocked vendor_blocked = 12;
+    // The vendor will not START: its start is being retried, was rejected,
+    // or kept failing for the whole retry window, while Zettel's own
+    // services are up. A VENDOR FAULT: TURQUOISE, the workspace is usable and
+    // prompts are held until the vendor starts. The footer's `vendor_fault`
+    // substatus says which of the three.
+    RosterRowStatusVendorFault vendor_fault = 50;
+    // This machine cannot reach the network, though Zettel's own services
+    // are up. A NETWORK FAULT: BLUE, the workspace is unusable until the
+    // network returns. The same coarse claim as the footer's `network_fault`.
+    RosterRowStatusNetworkFault network_fault = 51;
+    // The session is booting; the route is not yet proven. An EXPECTED
+    // step, never a fault (owner ruling, 2026-10-13): GREY, the same mark as
+    // `inactive`, and the same coarse claim as the footer's `starting`.
+    RosterRowStatusInit init = 13;
+    // The session's backing process is gone but the workspace is recoverable.
+    RosterRowStatusSevered severed = 14;
+    // Startup failed outright.
+    RosterRowStatusStartFailed start_failed = 16;
+    // Running and USABLE, but the daemon's view of it is compromised: a shim
+    // component dropping or delaying what it observes, or a shim taken back
+    // after a failed handover that never re-reported its session state.
+    // TURQUOISE (owner ruling, 2026-09-28). The same coarse claim as the
+    // footer's `degraded` arm.
+    RosterRowStatusDegraded degraded = 17;
+    // Terminal: no live session backs the workspace.
+    RosterRowStatusDead dead = 18;
+    // THE LAST TURN DIED WITH ZETTEL'S OWN MACHINERY: its vendor query
+    // died, or the agent process died under it (owner ruling, 2026-10-06). An
+    // ZETTEL FAULT: BLUE, the same coarse claim as the footer's
+    // `zettel_fault · turn_died`. It stands until the next turn starts,
+    // and like that substatus it leaves the composer open: the next prompt is
+    // what ends it.
+    RosterRowStatusTurnDied turn_died = 52;
+
+    // The merge pipeline. Every merge arm draws ONE merge glyph in place of
+    // the lifecycle dot (owner ruling, 2026-10-13); its ink and its motion
+    // say which arm it is. No merge fact reaches the roster before the turn
+    // that asked for the merge has ended, so a row goes straight to
+    // merge_queued or merging. While a merge in flight runs a turn in its
+    // session, the row stands on the turn's arm instead and carries the
+    // `merge_turn` marker (owner request, 2026-11-15).
+    // A merge is actively running in this workspace. PURPLE, the glyph
+    // breathes.
+    RosterRowStatusMerging merging = 20;
+    // The merge was asked for and holds the workspace (prompts are held), but
+    // has NOT STARTED: it is enqueued behind another workspace's merge, or
+    // waits for this workspace (or the one whose worktree it rebases in) to
+    // fall free of its turn in flight and its detached work. PURPLE, still.
+    // The footer's `merging` substatus says which.
+    RosterRowStatusMergeQueued merge_queued = 21;
+    // The merge failed and the workspace is back with the user. GREEN, the
+    // workspace is ready to be looked at; the glyph's ink is RED, because
+    // what there is to look at is a failed merge (owner ruling, 2026-10-13).
+    RosterRowStatusMergeFailed merge_failed = 23;
+    // The merge settled successfully. GREEN, glyph and workspace alike.
+    RosterRowStatusMerged merged = 24;
+
+    // Registered, but no session was ever created for it: there is no
+    // lifecycle to report. Distinct from an unset oneof: "the resolver looked
+    // and there is none" is an assertion, where an unset oneof is the absence
+    // of one.
+    RosterRowStatusNone none = 25;
+    // INCIDENTALLY INACTIVE, never by a fault (owner ruling, 2026-10-13):
+    // registered with no open perspective in Emacs and nothing live behind
+    // it, or being opened by the editor right now (the row's `opening`
+    // marker). GREY. Dominates every session state: a perspective-less or
+    // opening workspace is inactive whatever its session is doing.
+    RosterRowStatusInactive inactive = 26;
+    // The vendor is retrying a call that failed mid-turn, so the session
+    // cannot advance. It is a VENDOR fault, the same rung as the footer's
+    // `vendor_fault.api_retrying` substatus, and draws the same turquoise
+    // (usable but wrong; owner, 2026-10-02). It stands from the
+    // reported failure until the retried agent's first successful response,
+    // the turn's end, or a new turn opening.
+    RosterRowStatusApiRetrying api_retrying = 39;
+
+    // A delivered or abandoned finish of this workspace was refused, or
+    // stands, because the workspace is not quiet: a turn in flight, live
+    // detached work, held prompts or a queued merge. BLUE, the same coarse
+    // claim as the footer's `finishing` status; the footer's activity line
+    // names what blocks the finish. It stands until the refusal is cleared.
+    RosterRowStatusFinishing finishing = 53;
+    // The DAEMON is impaired: a fault in Zettel's own process (its
+    // state store read-only, its log sink poisoned, its state unreadable, a
+    // successor that would not start) leaves it unable to serve this
+    // workspace however healthy the session is. BLUE, an Zettel fault:
+    // the same coarse claim as the footer's
+    // `zettel_fault · daemon_impaired`.
+    RosterRowStatusDaemonImpaired daemon_impaired = 54;
+    // The session waits on an interrupt the user sent that has not yet
+    // landed. GREEN, the same coarse claim as the footer's `waiting ·
+    // interrupting`; a permission, a question or a cold gate has its own arm.
+    RosterRowStatusWaiting waiting = 55;
+    // A COLD GATE stands between the session and its next turn: the session
+    // is parked on the user's remediation choice (pay / clear / compact).
+    // GREEN, the same coarse claim as the footer's `waiting · cold_gate`. The
+    // row's NAME is struck through while it stands, in every sidebar section.
+    //
+    // A BACKLOGGED workspace wears it too once its cache has LAPSED with a gated
+    // verdict (conversation.v1.SessionCacheLapse): its session was stood down
+    // at the lapse, and showing it again will raise this gate (2026-10-13).
+    RosterRowStatusColdGate cold_gate = 61;
+  }
+  // Tags 19 (`merge_enqueuing`) and 22 (`merge_conflict`) are RETIRED: no
+  // merge fact is shown before the requesting turn ends, and nothing parks.
+  // Tags 57 (`merge_waiting`) and 60 (`opening`) are RETIRED (owner ruling,
+  // 2026-10-13): a merge that waits to start is `merge_queued`, and a
+  // workspace being opened is `inactive` with the row's `opening` marker.
+  // Tag 63 is RETIRED: it named an async merge of the workspace's own branch,
+  // which no longer exists.
+  reserved 19, 22, 57, 60, 63;
+  reserved "merge_enqueuing", "merge_conflict", "merge_waiting";
+
+  // Whether this row is the selected workspace — the row's highlight bar.
+  // Redundant with a comparison against WorkspaceRoster.current and
+  // deliberately so: the resolver states it once, so no client can compute
+  // it differently.
+  RosterRowCurrent current = 27;
+
+  // `children` (field 28) is RETIRED and reserved: a family nests in its
+  // list's own row type (RosterOpenRow.children), so every member of a
+  // family is in the same list.
+  reserved 28;
+  reserved "children";
+
+  // The when-column at the row's right edge.
+  RosterRowWhen when = 29;
+
+  // The expanded detail panel under the row.
+  RosterRowDetail detail = 30;
+
+  // Whether the row renders RECEDED (greyed): the workspace exists and is
+  // switchable, but its Zettel panes are dismissed. Deliberately NOT a
+  // status arm: finished is orthogonal to the lifecycle — a finished workspace
+  // still has one.
+  RosterRowFinished finished = 31;
+
+  // Tag 58 (`merge_workspace`) is RETIRED: a merge workspace's row no longer
+  // wears a "merge → <target>" marker between its name and its when-column
+  // (owner request, 2026-10-11).
+  reserved 58;
+  reserved "merge_workspace";
+}
+
+// The workspace a row is — the imported join key every workspace-addressed
+// call echoes back.
+//
+// `repository` (field 2) is RETIRED and reserved: it existed for the retired
+// viewed band (WorkspaceRoster), whose rows sat in no repository section
+// (2026-10-12).
+message RosterRowWorkspace {
+  reserved 2;
+  reserved "repository";
+  workspace.v1.WorkspaceRef workspace = 1;
+}
+
+// The repository a row's workspace belongs to (RosterRow.repository).
+message RosterRowRepository {
+  // The repository's name, as its section is headed.
+  string name = 1;
+}
+
+// A row's display name. Never an identity or a join key.
+message RosterRowName {
+  // The workspace's registry name, verbatim: always a slug, never carrying a
+  // mark drawn before it.
+  string text = 1;
+  // The marks drawn immediately before the name (the priority icon, then the
+  // emoji-ack glyph), resolved by the daemon and drawn through each client's
+  // one prefix helper (frontend.v1.WorkspaceNamePrefix carries the order and
+  // the contract). UNSET for a name that wears no mark.
+  optional WorkspaceNamePrefix prefix = 2;
+}
+
+// When the user last selected the workspace, in epoch MILLISECONDS: the
+// instant the daemon stamped on the most recent SelectWorkspace naming it,
+// read from the durable workspace record, so it survives a restart of the
+// daemon and of every client.
+//
+// It is SELECTION RECENCY, and it exists so a client can order workspaces
+// most-recently-selected first -- which workspace to select when the selected
+// one finishes, and the editor's jump to the most recent workspace. Clients
+// order by it and never derive it, and never draw it: the when-column is
+// RosterRowWhen, which deliberately shows activity, not viewing.
+//
+// A selection moves it (SelectWorkspace re-pushes the roster); re-selecting
+// the current workspace does not. It is set on finished rows too, so a client
+// that must skip finished workspaces does so by RosterRowFinished, not by absence.
+message RosterRowLastSelected {
+  // The selection instant, epoch milliseconds.
+  int64 at_ms = 1;
+}
+
+// When the user last INTERACTED with the workspace, in epoch MILLISECONDS: the
+// instant the daemon stamped on the most recent interaction it recorded
+// (zettel.v1.ReportUserInteraction, or a link followed in the workspace's
+// page), read from the durable workspace record, so it survives a restart of
+// the daemon and of every client.
+//
+// It is INTERACTION RECENCY, and it exists so a client can order workspaces by
+// the one the user last worked with: the recency walk (`s-[`, `s-]`), the
+// jump to the previous workspace, and which workspace to land on when the
+// selected one finishes. Clients order by it and never derive it, and never
+// draw it. A selection does not move it, so passing through a workspace on
+// the way to another leaves the order as it was: that is the difference from
+// RosterRowLastSelected, which every selection moves.
+//
+// It is set on finished rows too, so a client that must skip finished workspaces
+// does so by RosterRowFinished, not by absence.
+message RosterRowLastInteracted {
+  // The interaction instant, epoch milliseconds.
+  int64 at_ms = 1;
+}
+
+// When the workspace's most recent turn ended, in epoch MILLISECONDS: the
+// close instant of its latest turn, of any close kind (finished, interrupted
+// or failed), read from the durable turn record, so it survives a restart of
+// the daemon and of every client.
+//
+// It is FINISH RECENCY, and it exists so a client can find the workspace that
+// most recently finished work -- the editor's jump to the workspace that most
+// recently went from working to done. A client pairs it with the row's
+// status arm: the instant says WHEN the last turn ended, the arm says how the
+// workspace stands NOW, so a workspace whose next turn is already running is
+// excluded by its arm, not by this field. Clients order by it and never
+// derive it, and never draw it: the when-column is RosterRowWhen.
+//
+// A turn START does not move it, and selecting the workspace does not move
+// it; only a turn closing does. The status arm is resolved from the daemon's
+// live view of the close while this instant is read from the durable turn
+// record, so a client must not treat a turn-end arm as proof the field is
+// set: a row without it has no recorded close to rank by. It is set on
+// finished rows too, so a client that must skip finished workspaces does so by
+// RosterRowFinished, not by absence.
+message RosterRowLastTurnEnded {
+  // The instant the workspace's most recent turn closed, epoch milliseconds.
+  int64 at_ms = 1;
+}
+
+// The newest TURN BOUNDARY of the workspace: the instant its most recent turn
+// STARTED while that turn is running, else the instant its most recent turn
+// ENDED. A turn starts after the previous one ended and ends after it started,
+// so that one instant IS the newer of the last start and the last end; the
+// daemon states it so no client re-derives it from the when-column, whose
+// sync-merging and backlogged arms mask the running turn.
+//
+// It is TURN-ACTIVITY RECENCY, and it exists so a client short of room can
+// keep the workspaces whose work most recently moved: the editor's one-line
+// tab bar draws only the tabs that fit, choosing them newest boundary first
+// while drawing them in the sidebar's order. Clients order by it and never
+// draw it.
+//
+// Selecting the workspace does not move it. A running turn's start is the
+// daemon's live turn clock (frontend.v1.FooterClock.turn_started_at_ms), and
+// an end is the durable turn record (RosterRowLastTurnEnded), so after a
+// daemon restart an idle workspace still carries its last end.
+message RosterRowLastTurnBoundary {
+  // The boundary instant, epoch milliseconds on the daemon's clock.
+  int64 at_ms = 1;
+}
+
+// When the workspace's most recent turn STARTED, in epoch MILLISECONDS: the
+// start instant of its latest turn, running or closed, read from the durable
+// turn record, so it survives a restart of the daemon and of every client.
+//
+// It is START RECENCY, and it exists so a client can find the workspace that
+// most recently began work -- the editor's jump to the workspace that most
+// recently started a turn. Unlike RosterRowLastTurnBoundary it never reads as
+// an end once the turn closes, so a workspace that started later but ended
+// earlier still ranks by its start. Clients order by it and never draw it.
+// Selecting the workspace does not move it.
+message RosterRowLastTurnStarted {
+  // The instant the workspace's most recent turn started, epoch milliseconds.
+  int64 at_ms = 1;
+}
+
+// When the workspace FINISHED, in epoch MILLISECONDS, WHO finished it, and HOW
+// its work ended: read from the durable workspace record, so it survives a
+// restart of the daemon and of every client.
+//
+// It exists so a client can tell the workspaces the USER put away from the
+// ones the daemon or an agent finished on its own -- the editor's workspace
+// switcher offers the most recently user-finished ones beside the open ones.
+// Clients order and filter by it and never draw it.
+//
+// THE FIRST FINISH IS THE ONE RECORDED: finishing a workspace that is already
+// finished moves nothing. A re-open clears it. UNSET on an open workspace, and
+// on a finished one whose finish predates the record (the daemon cannot vouch
+// for when, or by whom).
+message RosterRowFinish {
+  // The finish instant, epoch milliseconds.
+  int64 at_ms = 1;
+  // Who finished it. THE SET ARM IS THE CAUSE; an unset oneof is a contract
+  // breach and is rejected loudly.
+  oneof by {
+    // The user's own gesture (FinishWorkspace from the editor).
+    RosterRowFinishByUser user = 2;
+    // An agent's request (FinishWorkspace through the agent API).
+    RosterRowFinishByAgent agent = 3;
+    // The merge that landed the workspace finished it.
+    RosterRowFinishByMerge merge = 4;
+    // The daemon itself, unasked: the workspace's directory was gone, or
+    // every pull request it owned merged.
+    RosterRowFinishByDaemon daemon = 5;
+  }
+  // HOW ITS WORK ENDED (zettel.v1.FinishWorkspaceRequest.outcome). THE SET
+  // ARM IS THE OUTCOME. Unassigned for a finish recorded before outcomes were:
+  // nothing says how that work ended.
+  oneof outcome {
+    // The work landed.
+    RosterRowFinishLanded landed = 6;
+    // The work was delivered with nothing to land.
+    RosterRowFinishDelivered delivered = 7;
+    // The work was given up.
+    RosterRowFinishAbandoned abandoned = 8;
+  }
+}
+
+// When the workspace was LAST UPDATED, in epoch MILLISECONDS: the LATEST of
+// every instant at which something happened to it, resolved by the daemon so
+// every client ranks by the same value. The instants it covers:
+//
+//   - its creation;
+//   - its latest turn start or turn close (any close kind: a turn resolving);
+//   - its finish, hide and merge landing (the durable finish record, the
+//     backlogged instant, the merge's landing);
+//   - its latest STATUS CHANGE: the instant the row's status arm last moved
+//     (an open, a re-open, a permission ask, a fault), kept durable by the
+//     daemon so it survives a restart of the daemon and of every client.
+//
+// It is UPDATE RECENCY, and it exists so a client can order workspaces
+// most-recently-updated first -- the editor's workspace switcher (owner
+// request, 2026-10-14). Clients order by it and never derive it, and never
+// draw it: the when-column is RosterRowWhen.
+//
+// SELECTING the workspace does not move it: viewing is not an update, and
+// selection recency is RosterRow.last_selected. It only ever moves forward.
+message RosterRowLastUpdated {
+  // The instant of the workspace's latest update, epoch milliseconds.
+  int64 at_ms = 1;
+}
+
+// The user finished the workspace. DELIBERATELY EMPTY: the arm is the fact.
+message RosterRowFinishByUser {}
+
+// An agent finished the workspace. DELIBERATELY EMPTY: the arm is the fact.
+message RosterRowFinishByAgent {}
+
+// The workspace's merge finished it. DELIBERATELY EMPTY: the arm is the fact.
+message RosterRowFinishByMerge {}
+
+// The daemon finished the workspace unasked. DELIBERATELY EMPTY: the arm is the
+// fact.
+message RosterRowFinishByDaemon {}
+
+// The finished workspace's work landed. DELIBERATELY EMPTY: the arm is the
+// fact.
+message RosterRowFinishLanded {}
+
+// The finished workspace's work was delivered with nothing to land.
+// DELIBERATELY EMPTY: the arm is the fact.
+message RosterRowFinishDelivered {}
+
+// The finished workspace's work was given up. DELIBERATELY EMPTY: the arm is
+// the fact.
+message RosterRowFinishAbandoned {}
+
+// The row's selected-workspace highlight.
+message RosterRowCurrent {
+  bool current = 1;
+}
+
+// The when-column: ONE value, chosen by the daemon. The daemon's precedence
+// is: MERGED wins ("the workspace is done" is the more interesting fact);
+// else BACKLOGGED (a workspace in the backlog counts from when it was
+// backlogged, owner request 2026-10-13); else, for every row of the open
+// workspaces section, the WORK CLOCK: SYNC_MERGING while a sync merge stands
+// in the workspace (owner request, 2026-10-14), counting from when the merge
+// joined its repository's queue, and covering the turns the merge itself runs
+// (its configured prompts, conflict resolution, fixing); else TURN_RUNNING
+// while a turn runs (owner request, 2026-10-13), counting from the very
+// instant the footer's turn clock counts from
+// (frontend.v1.FooterClock.turn_started_at_ms), so the two read the same
+// number; NO_TURN_RUNNING otherwise, drawn "0s". The client renders whichever
+// arm arrives and applies no precedence of its own. Never unset.
+//
+// `turn_ended` (field 5) and `created` (field 4) are RETIRED and reserved:
+// the open workspaces section counted the time since the last turn ended, or
+// since the workspace was created before its first turn ended; it now shows
+// the running turn's duration (2026-10-13).
+//
+// `active` (field 3) is RETIRED and reserved: it carried the most recent turn
+// START or close, so the age reset to zero the moment a turn began and read
+// as time-since-work-began rather than time-since-work-ended (2026-10-11).
+//
+// `last_selected` (field 1) is RETIRED and reserved: the column showed
+// viewing-recency, which reset on every SelectWorkspace and read as a broken
+// clock (2026-09-14). The selection instant the roster orders by is
+// RosterRow.last_selected.
+//
+// `viewed` (field 6) is RETIRED and reserved: the retired viewed band's
+// time-since-last-viewed arm (2026-10-12).
+message RosterRowWhen {
+  reserved 1, 3, 4, 5, 6;
+  reserved "last_selected", "active", "created", "turn_ended", "viewed";
+  oneof shown {
+    RosterRowWhenMerged merged = 2;
+    RosterRowWhenBacklogged backlogged = 7;
+    RosterRowWhenTurnRunning turn_running = 8;
+    RosterRowWhenNoTurnRunning no_turn_running = 9;
+    RosterRowWhenSyncMerging sync_merging = 10;
+  }
+}
+
+// When the workspace was moved into the backlog, in epoch MILLISECONDS, and
+// when its prompt cache lapses, while the daemon knows it.
+//
+// THIS BUILD SENDS NO ROW THIS ARM: a backlogged row is the standard row
+// (A17), whose column is the turn clock (`turn_running`, `no_turn_running`).
+// Only a daemon of the previous build sends it, through a handover, and the
+// page then draws the hide's age as a bare duration, the lapse nowhere. The
+// arm is retired once no deployed daemon sends it.
+message RosterRowWhenBacklogged {
+  int64 at_ms = 1;
+  optional RosterRowWhenBackloggedCache cache = 2;
+}
+
+// The backlogged workspace's prompt cache lapse.
+message RosterRowWhenBackloggedCache {
+  // When the cache lapses, in epoch MILLISECONDS. At or before now, the cache
+  // is cold.
+  int64 lapses_at_ms = 1;
+}
+
+// When the workspace's merge settled, in epoch MILLISECONDS.
+message RosterRowWhenMerged {
+  int64 at_ms = 1;
+}
+
+// A turn is running: when it started, in epoch MILLISECONDS on the daemon's
+// clock, exactly the workspace's frontend.v1.FooterClock.turn_started_at_ms.
+// The client ticks the elapsed time from it with the footer clock's own
+// formatter, so the row and the strip read the same duration.
+message RosterRowWhenTurnRunning {
+  int64 started_at_ms = 1;
+}
+
+// No turn is running: the open workspaces section counts the time since the
+// workspace's last turn ENDED, from the daemon's durable turn record
+// (RosterRow.last_turn_ended, the workspace record's LastTurnEndedAt), so the
+// count is right after a daemon restart and after a long shutdown: the
+// client ticks from the instant and never from when it started.
+message RosterRowWhenNoTurnRunning {
+  // When the workspace's most recent turn ended, epoch ms on the daemon's
+  // clock. UNSET = no turn of the workspace has ended yet, drawn "0s".
+  optional int64 last_turn_ended_at_ms = 1;
+}
+
+// A SYNC merge stands in the workspace -- waiting in its repository's queue or
+// being worked on -- and the row counts how long: from when the merge joined
+// the queue, in epoch MILLISECONDS on the daemon's clock. The instant is the
+// queue's durable record, so a daemon restart does not reset the count. The
+// client ticks the elapsed time from it with the footer clock's own
+// formatter, exactly as for TURN_RUNNING.
+message RosterRowWhenSyncMerging {
+  int64 started_at_ms = 1;
+}
+
+// ---- A row's standing in a merge queue ----
+//
+//   ┌─ RosterRow, in the merge queue's space ─────────────────────┐
+//   │ 4  ● ledger-sync-retry  deploying              4m 12s       │  active: its word
+//   │ 5  ● 1 retry-jitter                            14m          │  waiting: its place
+//   │ 6  ● billing-export-csv  evicted  [↻]          9m           │  evicted: word + control
+//   └─────────────────────────────────────────────────────────────┘
+//
+// The tab number is the row's tab, as on every row; the queue draws no number
+// column of its own. The daemon orders the members of the merge queue's space
+// (the lead's own workspaces first, then the active members, the one furthest
+// along its steps highest, then the waiting ones by place, then the evicted
+// ones), so the client draws them in the order it is sent.
+
+// A row's standing in a merge queue. Exactly one arm is set; unset is
+// malformed wherever the field is set.
+message RosterRowQueue {
+  oneof standing {
+    // The merge waits in line. Its row is drawn grey, with its place in line
+    // beside its name, and a drag of it reorders the real queue
+    // (zettel.v1.UpdateMergeQueueRequest.move_to, naming the row's
+    // workspace and the waiting member it is dropped beside).
+    RosterRowQueueWaiting waiting = 1;
+    // The merge is being worked on, or holds the queue's head: its status mark
+    // is its own and its step is the one purple word. It draws no place.
+    RosterRowQueueActive active = 2;
+    // The merge left its queue without landing and its request still stands
+    // (zettel.v1.MergeQueueStatus.off_queue): drawn at the bottom of the
+    // space with its word and the control that puts it back in line.
+    RosterRowQueueEvicted evicted = 3;
+    // The workspace's owned pull request stands in a GitHub merge queue. Such
+    // a workspace never joins Zettel's queue, so it stays drawn where it
+    // is filed, with its GitHub place beside its name.
+    RosterRowQueueGithub github = 4;
+  }
+}
+
+// A merge waiting in line.
+message RosterRowQueueWaiting {
+  // Its place in line, drawn beside the name at the name's indentation.
+  RosterRowQueuePlace place = 1;
+}
+
+// A waiting merge's place in its queue's line: 1 is the merge that runs
+// next after every merge being worked on. Drawn as a bare muted number before
+// the name.
+message RosterRowQueuePlace {
+  // The 1-based place among the waiting merges.
+  uint32 number = 1;
+}
+
+// A merge at active work.
+message RosterRowQueueActive {
+  // The step the merge stands on, as one word.
+  RosterRowQueueWord word = 1;
+  // The status the member's own session stands on beneath its merge. See
+  // RosterRowQueueSessionStatus, which carries the field's whole contract.
+  // UNSET from a daemon that resolves none.
+  optional RosterRowQueueSessionStatus session = 2;
+}
+
+// THE STATUS AN ACTIVE MEMBER'S SESSION STANDS ON beneath its merge: the arm
+// the row would carry if the workspace had no merge in flight, with the
+// vendor-wait hold applied exactly as to RosterRow.status. A merge that runs a
+// turn in the session ("fixing") stands on that turn's arm, the same arm its
+// RosterRow.status carries.
+//
+// WHICH ARM WINS: on the member's row in its merge queue's space, this arm
+// draws the status mark and decides the name's ink, and RosterRow.status
+// (`merging`, or the turn's arm) decides everything else the row draws. The
+// space's ring and the member's word already say its merge is running, so a
+// merging purple dot on every member says nothing a reader lacks, while the
+// session's own state (ready, still working, failed) is what the reader needs
+// to know about the workspace. Every other surface (the feed, the footer, the
+// editor) draws RosterRow.status alone.
+//
+// UNSET (a daemon that resolves none) leaves the row drawn from
+// RosterRow.status alone: the merging purple dot. A waiting member carries no
+// such status: it draws grey, dot and name, whatever its session does.
+message RosterRowQueueSessionStatus {
+  // The arm's name: a `roster_status` key of proto/vocab/render-colors.json,
+  // snake_case as the file spells it, as frontend.v1.FeedChildMarkArm names
+  // its arm. Never `merging` or `merge_queued`, since it is resolved with no
+  // merge. The client refuses and reports a name the file does not hold.
+  string arm = 1;
+}
+
+// THE ONE PURPLE WORD a queue member draws after its name, always one word
+// from the daemon's closed list: finishing, rebasing, building, testing,
+// fixing, committing, deploying, checking, paused, evicted. Drawn verbatim in the
+// queue's label style. Only "paused", the head's word while its queue is
+// paused, draws in the paused ink, as its space's ring and header do; every
+// other word keeps the queue's purple in a paused queue too.
+message RosterRowQueueWord {
+  // The word, lower case, never empty and never more than one word.
+  string text = 1;
+}
+
+// A merge off its queue, its request standing.
+message RosterRowQueueEvicted {
+  // The word, always "evicted", whatever made the merge leave its line.
+  RosterRowQueueWord word = 1;
+  // The control drawn after the word: a click sends zettel.v1.RequeueMerge
+  // for its merge, placed at the back.
+  RosterRowQueueRequeue requeue = 2;
+  // The row menu's discard item: a click sends zettel.v1.DiscardMerge for
+  // its merge, which ends the request and returns the workspace to the
+  // parent it had before it joined the queue.
+  RosterRowQueueDiscard discard = 3;
+}
+
+// The re-enqueue control of an evicted member.
+message RosterRowQueueRequeue {
+  // The merge's own workspace, echoed verbatim in the request.
+  workspace.v1.WorkspaceRef merge = 1;
+}
+
+// The discard item of an evicted member's row menu.
+message RosterRowQueueDiscard {
+  // The merge's own workspace, echoed verbatim in the request.
+  workspace.v1.WorkspaceRef merge = 1;
+}
+
+// A workspace whose owned pull request stands in a GitHub merge queue.
+message RosterRowQueueGithub {
+  // Its place in that queue, drawn "#3 of 5" beside its name.
+  RosterRowQueueGithubPlace place = 1;
+}
+
+// A pull request's place in its GitHub merge queue.
+message RosterRowQueueGithubPlace {
+  // 1-based: 1 is the entry GitHub merges next.
+  uint32 place = 1;
+  // How many entries the GitHub queue holds, every pull request included.
+  // At least `place`.
+  uint32 total = 2;
+}
+
+// The expanded detail panel: three lines, each its own sub-element, each
+// PRESENT or ABSENT by message presence rather than by an empty string. An
+// absent line is omitted, not rendered blank.
+message RosterRowDetail {
+  RosterRowDetailBranch branch = 1;
+  RosterRowDetailParentBranch parent_branch = 2;
+  RosterRowDetailSummary summary = 3;
+
+  // How many commits the workspace's branch holds beyond its merge-base with
+  // the branch it was cut from. For a merged workspace, the commits its merge
+  // brought into that branch, fixed when the merge landed. UNSET when the
+  // daemon has no count to state.
+  optional RosterRowDetailCommits commits = 4;
+
+  // Every workspace whose recorded parent is this one, in roster order,
+  // whichever section draws it (or none, for a merge past the band). EMPTY when
+  // the workspace has no children: the panel then draws no children block at
+  // all.
+  repeated RosterRowDetailChild children = 5;
+
+  // THE MERGE'S STAGES, for a row whose merge is being worked on at its
+  // queue's head: one per top-level tab of its merge bubble, in the order
+  // each began, the rebasing and the tests stage each drawn once over all
+  // their rounds. EMPTY on every other row, and the panel then draws no
+  // stage strip.
+  repeated RosterRowDetailMergeStage merge_stages = 6;
+}
+
+// ONE STAGE of a merge at its queue's head, drawn in the detail panel's
+// stage strip.
+message RosterRowDetailMergeStage {
+  // The stage's words ("queue", "rebasing", "tests", "committing"), drawn
+  // verbatim.
+  RosterRowDetailMergeStageLabel label = 1;
+  // THE ARM IS THE STAGE'S STATE. Exactly one is set; unset is malformed.
+  oneof state {
+    // The stage is running: the strip ticks its elapsed time.
+    RosterRowDetailMergeStageLive live = 2;
+    // The stage ended and succeeded.
+    RosterRowDetailMergeStageSucceeded succeeded = 3;
+    // The stage ended without succeeding: it failed, the merge started over
+    // from it because its target moved, or the merge was abandoned during it.
+    RosterRowDetailMergeStageFailed failed = 4;
+    // The stage would run but stands still: its merge is suspended at it, or
+    // its queue holds every merge (a pause, a handover, a deploy check). Drawn
+    // grey, never ticking.
+    RosterRowDetailMergeStageHeld held = 5;
+  }
+}
+
+// A stage's label.
+message RosterRowDetailMergeStageLabel {
+  // The stage's words, drawn verbatim.
+  string text = 1;
+  // The 1-based round of a stage drawn once per round (a second committing
+  // is "committing (2)"); the client draws nothing for round 1. Always 1 for
+  // the rebasing and the tests stage.
+  uint32 round = 2;
+}
+
+// A running stage.
+message RosterRowDetailMergeStageLive {
+  // When it began, epoch ms.
+  int64 started_at_ms = 1;
+}
+
+// A stage that succeeded.
+message RosterRowDetailMergeStageSucceeded {
+  // When it began, epoch ms.
+  int64 started_at_ms = 1;
+  // When it ended, epoch ms.
+  int64 ended_at_ms = 2;
+}
+
+// A stage that did not succeed.
+message RosterRowDetailMergeStageFailed {
+  // When it began, epoch ms.
+  int64 started_at_ms = 1;
+  // When it ended, epoch ms.
+  int64 ended_at_ms = 2;
+}
+
+// A held stage.
+message RosterRowDetailMergeStageHeld {
+  // When it began, epoch ms.
+  int64 started_at_ms = 1;
+  // When its merge was suspended at it, epoch ms. UNSET when its queue's hold
+  // holds it, which names no instant of its own.
+  optional int64 held_since_ms = 2;
+}
+
+// One child workspace in the detail panel's children block.
+message RosterRowDetailChild {
+  workspace.v1.WorkspaceRef workspace = 1;
+  string name = 2;
+
+  // PRESENCE IS THE FACT: set exactly when the child is finished (a merged
+  // child is finished too) or its session was killed; the panel recedes the
+  // child's name.
+  RosterRowDetailChildReceded receded = 3;
+}
+
+// The receded marker of a detail panel child. DELIBERATELY EMPTY: presence is
+// the fact.
+message RosterRowDetailChildReceded {}
+
+// The workspace's own git branch. Display only — the join key is the dir.
+message RosterRowDetailBranch {
+  string name = 1;
+}
+
+// The branch this workspace was cut from and merges back into. Display only.
+message RosterRowDetailParentBranch {
+  string name = 1;
+}
+
+// The workspace's short summary: the very text its topbar draws as its title
+// (frontend.v1.TopbarTitle.text), verbatim, drawn in that title's purple.
+message RosterRowDetailSummary {
+  string text = 1;
+}
+
+// The detail panel's commit-count line.
+message RosterRowDetailCommits {
+  // The number of commits. Zero is a real count: the branch has nothing
+  // of its own yet.
+  uint32 count = 1;
+}
+
+// The row's receded styling.
+message RosterRowFinished {
+  // TRUE when the workspace is finished: its row recedes.
+  bool finished = 1;
+}
+
+// The roster row statuses. Each is EMPTY BY DESIGN — being set is the entire
+// assertion. See RosterRow.status for what each means.
+
+message RosterRowStatusSubmitting {
+  // Tag 1 (`within_grace`) is RETIRED: the daemon applies the vendor-wait
+  // hold itself, setting `thinking` while the hold stands.
+  reserved 1;
+  reserved "within_grace";
+}
+
+message RosterRowStatusThinking {}
+
+// The row's status while a turn runs and its current request to the vendor
+// API has not been answered yet.
+message RosterRowStatusAwaitingResponse {
+  // Tag 1 (`within_grace`) is RETIRED: the daemon applies the vendor-wait
+  // hold itself, setting `thinking` while the hold stands.
+  reserved 1;
+  reserved "within_grace";
+}
+
+// The row's status while a turn runs and the vendor has been silent past the
+// daemon's vendor-silence threshold.
+message RosterRowStatusVendorSilent {}
+
+message RosterRowStatusClearing {}
+
+message RosterRowStatusCompacting {}
+
+// The row's status while a tool call waits on the user's consent.
+message RosterRowStatusPermission {}
+
+// The row's status while a question batch waits on the user's answers.
+message RosterRowStatusQuestion {}
+
+message RosterRowStatusDone {}
+
+message RosterRowStatusInterrupted {}
+
+message RosterRowStatusTurnFailed {}
+
+message RosterRowStatusReady {}
+
+message RosterRowStatusIdleAsync {}
+
+message RosterRowStatusVendorBlocked {}
+
+// The last turn died with Zettel's own machinery.
+message RosterRowStatusTurnDied {}
+
+// The vendor is retrying a failed mid-turn call.
+message RosterRowStatusApiRetrying {}
+
+// The row's status while a finish of the workspace stands refused or waits.
+message RosterRowStatusFinishing {}
+// The row's status while the daemon itself cannot serve the workspace.
+message RosterRowStatusDaemonImpaired {}
+// The row's status while the session waits on an interrupt landing.
+message RosterRowStatusWaiting {}
+// The row's status while the session is parked on its cold gate's answer.
+message RosterRowStatusColdGate {}
+
+message RosterRowStatusInit {}
+
+message RosterRowStatusSevered {}
+
+
+message RosterRowStatusStartFailed {}
+
+message RosterRowStatusDegraded {}
+
+// The vendor will not start; Zettel is up.
+message RosterRowStatusVendorFault {}
+
+// The machine is offline; Zettel is up.
+message RosterRowStatusNetworkFault {}
+
+message RosterRowStatusDead {}
+
+message RosterRowStatusMerging {}
+
+message RosterRowStatusMergeQueued {}
+
+message RosterRowStatusMergeFailed {}
+
+message RosterRowStatusMerged {}
+
+message RosterRowStatusNone {}
+
+message RosterRowStatusInactive {}
+
+// A backlogged row's number while the Backlog is shown.
+message RosterBacklogRowKeyNumber {
+  // The number, from 1.
+  uint32 number = 1;
+}
+
+// One number key's merged workspace (RosterMergedSection.key_targets).
+message RosterMergedKeyTarget {
+  // The number, from 1.
+  uint32 number = 1;
+  // The merged workspace `M-<number>` selects, as a click on its row does.
+  workspace.v1.WorkspaceRef workspace = 2;
+}
+
+// A merged row's number while Recently Merged is shown: its place in the
+// section's canonical order (newest merge first, every repository), whatever
+// order or repository filter the page draws it under.
+message RosterMergedRowKeyNumber {
+  // The number, from 1.
+  uint32 number = 1;
+}

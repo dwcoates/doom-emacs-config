@@ -79,7 +79,7 @@ and the daemon to hold and pull only the pages a webapp asked for.
   entry received both on the tail and in a later page read is absorbed by
   identity.
 
-### 3. LoadFeedThrough (agentrepl.v1, endpoint_load_feed_through.proto)
+### 3. LoadFeedThrough (zettel.v1, endpoint_load_feed_through.proto)
 
 - WHAT: new server-streaming rpc `LoadFeedThrough(workspace, target FeedId)`
   → zero or more `page` frames (older root-feed pages, prepended like a

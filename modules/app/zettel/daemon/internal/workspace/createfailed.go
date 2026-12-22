@@ -1,0 +1,256 @@
+package workspace
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"strings"
+
+	conversationv1 "zettel/proto/conversation/v1"
+
+	"zettel/internal/dlog"
+	"zettel/internal/inflight"
+	"zettel/internal/replyquote"
+	"zettel/internal/wsm"
+)
+
+// opCreateFailedReport is the operation a failed create's report to its
+// repository's main-worktree workspace is recorded under.
+const opCreateFailedReport = "daemon.workspace.create_failed_report"
+
+// BriefCreateFailed is the request a failed create sends its repository's
+// main-worktree workspace (prompts/workspace-create-failed.md).
+const BriefCreateFailed = "workspace-create-failed"
+
+// Create is the creation verb every way of making a workspace reaches: the
+// CreateWorkspace rpc (synchronous and option-B), the command-file ingress, the
+// support workspace and the merge queue's own workspace.
+//
+// A CREATE THAT FAILS IS ANALYZED, NOT ONLY ANSWERED. The caller still gets the
+// failure exactly as before (Emacs draws it in the minibuffer); beside that,
+// the repository's MAIN-WORKTREE workspace is opened when it is closed and
+// asked to find out why (reportCreateFailure). The report hangs off the verb
+// rather than any one caller, so no way of creating a workspace can fail
+// without it. The report is made per ATTEMPT (attemptCreate): a create held
+// for the network has not failed and is not reported, and a held create that
+// later fails for any other cause is.
+//
+// A CREATE HOLDS A TICKET FOR ITS WHOLE RUN (creategate), so a stand-down
+// waits for it rather than cutting it off part-built. A create the CreateWorkspace
+// rpc admitted already holds one; one the daemon starts itself (a merge
+// workspace, a support workspace) waits here while a stand-down has the gate
+// closed, and ends with the daemon, before anything was named or built, if the
+// stand-down goes ahead.
+func (v *verbs) Create(ctx context.Context, spec CreateSpec) (wsm.Workspace, error) {
+	return v.RunCreate(ctx, v.EnterCreate(spec))
+}
+
+// reportCreateFailure hands a failed create to its repository's main-worktree
+// workspace, on its own goroutine: opening that workspace may start a session,
+// and neither the create's caller (a synchronous rpc, the command-file
+// ingress) nor a client's deadline may wait on or cancel it.
+//
+// Three failures are not reported. A MERGE WORKSPACE's failure is the merge
+// queue's, which hands it back to the requester itself. A HANDOVER is not a
+// failure at all (HandedOver): the create is the successor daemon's to
+// make. A refusal of the CALLER'S OWN INPUT (callerInputRefusal) is the
+// caller's to correct, and the caller is answered with it: there is nothing
+// for the main worktree to investigate.
+func (v *verbs) reportCreateFailure(ctx context.Context, spec CreateSpec, cause error) {
+	log := v.deps.Log.Global().With(dlog.Context{"repo_dir": spec.RepoDir, "create_failure": cause.Error()})
+	if HandedOver(cause) {
+		log.Debug(opCreateFailedReport, "the create was handed over or this daemon is exiting; it is not reported as a failure", nil)
+		return
+	}
+	if arm, ok := callerInputRefusal(cause); ok {
+		log.Debug(opCreateFailedReport, "the create was refused for the caller's own input; it is not reported to the main worktree", dlog.Context{"arm": arm})
+		return
+	}
+	detached := context.WithoutCancel(ctx)
+	v.createFailureReports.Add(1)
+	inflight.Go(func() {
+		defer v.createFailureReports.Done()
+		v.deliverCreateFailure(detached, log, spec, cause)
+	})
+}
+
+// createRefusalArms classifies EVERY arm of zettel.v1.CreateWorkspaceError
+// by whether the CALLER'S OWN INPUT causes it (true): a name, a workspace, a
+// repository, a mode or a merge request the caller supplied and is answered
+// about, to correct and ask again. Nothing there is a fault of the daemon or
+// the repository, so none is reported to the main worktree. An arm marked
+// false is a fault of the daemon, the repository or the machine, which the
+// main worktree investigates, or a handover (HandedOver), which is no
+// failure at all.
+//
+// An arm whose cause the refusal ITSELF says is classified by reading it
+// (createRefusalReaders) and is absent here.
+//
+// THE TWO MAPS ARE EXHAUSTIVE TOGETHER (TestCreateRefusalArmsClassifyEveryArm
+// checks them against the contract), so a new arm cannot reach the main
+// worktree as a failed create merely because nobody remembered to exclude it.
+// Arms only the transport raises are classified too; they are named by their
+// contract spelling where this package declares no constant.
+var createRefusalArms = map[string]bool{
+	// The caller's input.
+	ArmUngatedWithoutConsent:        true,
+	ArmNoSlug:                       true,
+	ArmInsideTemporaryDirectory:     true,
+	ArmUnknownForkSource:            true,
+	ArmForkSourceHasNoConversation:  true,
+	ArmForkSourceHasNoFinishedTurn:  true,
+	ArmNameReserved:                 true,
+	ArmNameHeld:                     true,
+	ArmInvalidName:                  true,
+	ArmModelNotInCatalog:            true,
+	ArmModelCatalogUnknown:          true,
+	"unknown_context_workspace":     true,
+	"parent_not_open":               true,
+	ArmUnknownOwner:                 true,
+	ArmMergeQueueSpace:              true,
+	ArmUnknownLandingTarget:         true,
+	ArmUnknownRequester:             true,
+	ArmOriginRemoteMissing:          true,
+	ArmUnknownSourceBranch:          true,
+	ArmUnknownSubagent:              true,
+	ArmTranscriptMissing:            true,
+	ArmTranscriptUnreadable:         true,
+	ArmNotATranscript:               true,
+	ArmUnknownCloseAfter:            true,
+	ArmPlacementOnChild:             true,
+	ArmPlacementRequiresWorkspace:   true,
+	ArmUnknownPlacementSubsection:   true,
+	ArmBlankPlacementSubsectionName: true,
+	ArmGatherUnknownWorkspace:       true,
+	ArmGatherNotGatherable:          true,
+	// The merge queue lead asked: it does its work in its own session.
+	ArmRequestedByMergeQueueLead: true,
+	// A workspace holding the queue bypass mode asked: it does its own work.
+	ArmRequestedWhileBypassingQueue: true,
+	// A fault of the daemon, the repository or the machine.
+	ArmBriefMissing:            false,
+	ArmUnknownRepository:       false,
+	"worktree_creation_failed": false,
+	ArmSpawnFailed:             false,
+	ArmOneShotPolicyMissing:    false,
+	ArmNamingFailed:            false,
+	ArmOriginFetchFailed:       false,
+	ArmLifecycleConfigInvalid:  false,
+	ArmCreationHookFailed:      false,
+	// A handover.
+	ArmTransferringAway: false,
+	ArmStandingDown:     false,
+}
+
+// createRefusalReaders classifies the arms of zettel.v1.CreateWorkspaceError
+// whose cause the refusal itself carries, answering true when the refusal is
+// of the caller's own input. No arm is in both maps.
+var createRefusalReaders = map[string]func(*Refusal) bool{
+	// A branch a landed workspace left is one the landed-branch sweep kept,
+	// whose record says why: a fault the main worktree investigates. A branch
+	// no registered workspace ever held was cut by hand under the name the
+	// caller then supplied: the caller's own input.
+	ArmNameBranchExists: nameBranchCutByHand,
+}
+
+// callerInputRefusal answers the arm of a create's error when it is a refusal
+// of the caller's own input (createRefusalArms, createRefusalReaders). A
+// family rule's refusal (wsm.ParentNotOpenError) is the create's
+// `parent_not_open` arm.
+func callerInputRefusal(err error) (string, bool) {
+	var refusal *Refusal
+	if errors.As(err, &refusal) {
+		read, byRefusal := createRefusalReaders[refusal.Arm]
+		if (byRefusal && read(refusal)) || (!byRefusal && createRefusalArms[refusal.Arm]) {
+			return refusal.Arm, true
+		}
+	}
+	var parent *wsm.ParentNotOpenError
+	if errors.As(err, &parent) && createRefusalArms["parent_not_open"] {
+		return "parent_not_open", true
+	}
+	return "", false
+}
+
+// deliverCreateFailure opens the main-worktree workspace of the repository the
+// failed create named and submits the analysis request to it. Every way it can
+// fall short is recorded here, the report's one ownership point; the create's
+// own failure was already recorded by the verb.
+//
+// A create whose directory is no repository, or whose repository registers no
+// main-worktree workspace, has nowhere to be reported: that is recorded at
+// INFO, because the create's own refusal already says what was wrong with the
+// directory.
+func (v *verbs) deliverCreateFailure(ctx context.Context, log dlog.Logger, spec CreateSpec, cause error) {
+	main, err := v.deps.Git.MainWorktree(ctx, spec.RepoDir)
+	if err != nil {
+		log.Info(opCreateFailedReport, "the failed create names no git repository; it is reported nowhere but this log", dlog.Context{"lookup": err.Error()})
+		return
+	}
+	target, err := v.deps.DB.WorkspaceByDir(ctx, main)
+	if errors.Is(err, wsm.ErrNotFound) {
+		log.Info(opCreateFailedReport, "the failed create's repository has no registered main-worktree workspace; it is reported nowhere but this log", dlog.Context{"main_worktree": main})
+		return
+	}
+	if err != nil {
+		log.Error(opCreateFailedReport, "could not read the main-worktree workspace to report a failed create to", dlog.Context{"main_worktree": main, "lookup": err.Error()})
+		return
+	}
+	log = log.With(dlog.Context{"report_workspace": string(target.ID), "main_worktree": main})
+
+	request, err := v.composeBrief(ctx, log, opCreateFailedReport, BriefCreateFailed, map[string]string{
+		"repository": main,
+		"request":    describeCreateRequest(spec),
+		"cause":      replyquote.Fenced(cause.Error()),
+		"zettel_dir": v.deps.CheckoutRoot,
+	})
+	if err != nil {
+		return
+	}
+	// OPEN IS IDEMPOTENT: a live main worktree is reconciled and left as it
+	// is; a closed one is reopened, which is what draws its tab.
+	if err := v.Open(ctx, target.ID, nil); err != nil {
+		log.Error(opCreateFailedReport, "could not open the main-worktree workspace to report a failed create to", dlog.Context{"open": err.Error()})
+		return
+	}
+	// DEFERRED: the report waits behind a turn the main worktree is running
+	// and wakes it when idle; it never interrupts work.
+	turn, _, err := v.queueDeferredBrief(ctx, log, opCreateFailedReport, target.ID, request, conversationv1.PromptOrigin_PROMPT_ORIGIN_WORKSPACE_CREATE_FAILED,
+		"the main-worktree workspace's", "the failed create's report")
+	if err != nil {
+		return
+	}
+	log.Info(opCreateFailedReport, "asked the repository's main-worktree workspace why a create failed", dlog.Context{"turn": string(turn)})
+}
+
+// describeCreateRequest words what a failed create asked for, one fact per
+// line, so the agent analyzing it can tell the request apart from its cause.
+// A fact the create did not state is left out rather than drawn empty.
+func describeCreateRequest(spec CreateSpec) string {
+	var lines []string
+	add := func(label, value string) {
+		if value != "" {
+			lines = append(lines, fmt.Sprintf("- %s: `%s`", label, value))
+		}
+	}
+	add("name", spec.Name)
+	if spec.OneShot {
+		lines = append(lines, "- one-shot: yes")
+	}
+	add("source branch", spec.SourceBranch)
+	if spec.Parent != nil {
+		add("parent workspace id", string(*spec.Parent))
+	}
+	if spec.ForkFrom != nil {
+		add("forked from workspace id", string(*spec.ForkFrom))
+	}
+	add("forked from transcript", spec.ForkTranscript)
+	add("model", spec.Model)
+	add("permission mode", spec.PermissionMode)
+	if prompt := strings.TrimSpace(spec.InitialPrompt); prompt != "" {
+		lines = append(lines, "- initial prompt:", "", replyquote.Fenced(prompt))
+	} else {
+		lines = append(lines, "- initial prompt: none")
+	}
+	return strings.Join(lines, "\n")
+}

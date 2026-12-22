@@ -1,0 +1,700 @@
+// endpoint_watch_host_workspace.proto — WatchHostWorkspace: the host-facing
+// view of ONE workspace. HOST section. Emacs opens one subscription per
+// workspace it has open; the daemon streams that workspace's host state,
+// whole-replaced per push. NOT DRAWN (the exempt non-GUI residue): Emacs
+// uses it to correlate processes, gate its composer, and manage buffers —
+// rendering fixed treatments per arm, never mapping values.
+
+syntax = "proto3";
+
+package zettel.v1;
+
+import "workspace/v1/workspace.proto";
+import "zettel/v1/editor_instance.proto";
+import "zettel/v1/daemon_stream_ending.proto";
+import "zettel/v1/endpoint_open_in_editor.proto";
+import "zettel/v1/endpoint_session_health.proto";
+import "conversation/v1/turn.proto";
+import "conversation/v1/user.proto";
+import "frontend/v1/feed.proto";
+import "frontend/v1/workspace_mention.proto";
+
+option go_package = "zettel/proto/zettel/v1;zettelv1";
+
+message WatchHostWorkspaceRequest {
+  // The workspace whose host state to watch — the daemon-minted identity,
+  // echoed from registration or the roster.
+  workspace.v1.WorkspaceRef workspace = 1;
+  // The editor that holds this stream. The daemon keeps what this editor
+  // reports of the workspace's page (ReportPageStateRequest.editor) only while
+  // one of the editor's own host streams of the workspace stands, and forgets
+  // it when the last one ends, so an editor that exits leaves no page counted
+  // while another editor stays linked. UNSET is an editor of a build before
+  // the field, which the daemon keys as the unnamed editor.
+  optional EditorInstance editor = 2;
+}
+
+message WatchHostWorkspaceResponse {
+  oneof push {
+    // The workspace's host state, whole-replaced per push.
+    HostWorkspace host = 1;
+    // DAEMON HANDOVER: this workspace has been released by this (old)
+    // daemon at freeness — from this push on, this daemon does NO work for
+    // the workspace. Emacs's obligation: call AdoptHostWorkspace on the NEW
+    // daemon's connection (address from WatchDaemon's shutdown
+    // announcement), then CANCEL this stream and re-subscribe there. The
+    // stream stays standing until the client cancels — this arm is a push,
+    // never a terminal frame. Emacs never reloads, loads or drops the page
+    // for it: the page moves itself (WebWorkspaceTransferred).
+    HostWorkspaceTransferred transferred = 3;
+    // RELOAD AGAINST THE SAME DAEMON: Emacs reloads this workspace's page.
+    // No address rides it (the daemon is not changing). A handover reloads
+    // no page, so a deploy that brings another webapp sends it from the
+    // successor. The reloaded page's default first-page load is the whole of
+    // the recovery. A webapp deploy names
+    // the build it brings (`webapp_build`); a restart reloads one page.
+    HostWorkspaceReloadWebapp reload_webapp = 4;
+    // A HOST-RAISED CLICK relayed from the webview (OpenInEditor): open the
+    // path — at the line when given, dired for a directory — through the ONE
+    // shared editor-popup subroutine (right side, half width). A fact, not a
+    // command: nothing acks it.
+    HostOpenInEditor open_in_editor = 5;
+    // The daemon is standing down in a planned exit and this is the stream's
+    // last frame; the client reattaches to the live daemon without treating
+    // the end as a fault. See the message.
+    DaemonStreamEnding ending = 6;
+    // THE FEED'S SELECTION, whole-replaced on every change: Emacs's copy of
+    // what the webapp draws as selected, for the composer's escape handling.
+    // State, not an event: a late subscriber is sent the selection in force
+    // first. Emacs never acts on its copy beyond that; a sent prompt and a
+    // rollback read the daemon's own selection.
+    HostWorkspaceSelection selection = 8;
+    // A HOST-RAISED CLICK on a landed merge's commit, relayed verbatim from
+    // OpenInEditor's `commit_log` target: open the branch's log with point on
+    // the commit. A fact, not a command, exactly as `open_in_editor` is.
+    OpenInEditorCommitLog open_commit_log = 9;
+    // THE READER CLICKED A FINAL RESPONSE IN THE WEBVIEW, selecting it: the
+    // next prompt replies to it, so Emacs puts the keyboard in this
+    // workspace's composer, in insert state, ready to type that reply. Sent
+    // only for a click (SelectFeedRow's `bubble` move) that selects a final
+    // response — never for a step, which the composer already holds the
+    // keyboard for, nor for a click that deselects. An event, not state:
+    // never replayed to a late subscriber, because a click belongs to the
+    // moment it was made; the selection itself rides `selection`.
+    HostWorkspaceFinalResponseClicked final_response_clicked = 11;
+    // THE READER CLICKED A NODE OF A RESPONSE'S TREE IN THE WEBVIEW
+    // (SelectFeedRow's `branch` move), selecting the response: Emacs opens a
+    // blank entry answering the node at the end of the composer (`LABEL - `),
+    // and puts the keyboard right after it, in insert state. An event, not
+    // state: never replayed to a late subscriber; the selection itself rides
+    // `selection`.
+    HostWorkspaceComposeEntry compose_entry = 14;
+    // THE READER SELECTED WORDS IN A CHAT THREAD'S ANSWER (SelectChatText's
+    // `highlighted`): the next question is asked of them, so Emacs puts the
+    // keyboard in this thread's composer, in insert state, ready to type it,
+    // exactly as for `final_response_clicked`. Never sent for a cleared
+    // selection. An event, not state: never replayed to a late subscriber,
+    // because a selection belongs to the moment it was made.
+    HostWorkspaceChatTextHighlighted chat_text_highlighted = 15;
+    // DAEMON HANDOVER WITHDRAWN: this daemon took back the workspace whose
+    // `transferred` it pushed, because the successor never adopted it within
+    // the adoption window, and it serves the workspace again. The workspace
+    // is offered again later with a fresh `transferred`. Emacs's obligation:
+    // abandon the adopt that notice began and keep the workspace, its stream
+    // and its page on this daemon. An event, not state: never replayed to a
+    // late subscriber (2026-10-26: an Emacs never told kept re-adopting on a
+    // successor that could not adopt it, reloading the page every 10s).
+    HostWorkspaceTransferWithdrawn transfer_withdrawn = 16;
+    // THE USER ASKED FOR THIS WORKSPACE'S HELD-BACK PAGE (LoadPageInEditor):
+    // the webhost drew a load button where a cold-gated workspace's page would
+    // be, and the user clicked it. Emacs loads the page, which the host then
+    // shows in the button's place. An event, not state: never replayed to a
+    // late subscriber, because a click belongs to the moment it was made.
+    HostWorkspaceLoadPageRequested load_page_requested = 17;
+    // THE READER HIGHLIGHTED WORDS OF A FINAL RESPONSE IN THE WEBVIEW
+    // (SelectResponseText's `highlighted`): the next prompt revises that
+    // response, so Emacs puts the keyboard in this workspace's composer, in
+    // insert state, ready to type the revision, exactly as for
+    // `chat_text_highlighted`. Sent for every highlight the daemon takes,
+    // never for a cleared one. An event, not state: never replayed to a late
+    // subscriber, because a highlight belongs to the moment it was made.
+    HostWorkspaceResponseTextHighlighted response_text_highlighted = 18;
+    // A HOST-RAISED CLICK on a shell code block's run control, relayed
+    // verbatim from OpenInEditor's `terminal_command` target: open the
+    // terminal popup, run the command in it, and close the popup once the
+    // command exits. A fact, not a command, exactly as `open_in_editor` is.
+    // An event, never replayed to a late subscriber: a click belongs to the
+    // moment it was made.
+    OpenInEditorTerminalCommand run_in_terminal = 19;
+    // THE WORKSPACE'S QUESTION ABOUT A FINAL RESPONSE CHANGED
+    // (AskAboutResponse, or a prompt that took the question): Emacs sets the
+    // composer's draft aside when a question begins, puts it back when the
+    // question is withdrawn, and lets it go when a sent prompt took the
+    // question. An event, not state: never replayed to a late subscriber,
+    // because each arm asks for an edit of the composer made at that moment,
+    // and replaying one would repeat the edit; the daemon's own question is
+    // what a sent prompt reads.
+    HostWorkspaceResponseQuestion response_question = 20;
+    // THE NAMES THIS WORKSPACE'S FINAL RESPONSES MENTIONED, whole-replaced on
+    // every change: Emacs's standing record of them, which orders the
+    // composer's completions so a command or workspace the workspace itself
+    // talked about is offered before one it never did. State, not an event: a
+    // late subscriber is sent the record in force first, which is how Emacs is
+    // hydrated after either side restarts. The daemon keeps the record durably,
+    // so it outlives the newest page a boot replays.
+    HostWorkspaceMentions mentions = 21;
+    // THE NAMES THIS WORKSPACE'S COMPOSER COMPLETES: the same mention targets
+    // this workspace's page links (frontend.v1.WorkspaceMentionTargets, the
+    // daemon's one resolve for this viewer), whole-replaced whenever the set
+    // changes. Emacs completes and marks exactly these names, so a name the
+    // composer offers is always a link in the feed. State, not an event: a
+    // late subscriber is sent the set in force first.
+    frontend.v1.WorkspaceMentionTargets mention_targets = 22;
+    // THE COMPOSER COMPLETIONS THE READER TOOK, whole-replaced on every
+    // change: Emacs's standing record of them, which orders the composer's
+    // completions so the candidate taken most recently is offered first. The
+    // record is the user's, one for the whole daemon, so every workspace's
+    // host watch carries the same record (ReportComposerSelection). State, not
+    // an event: a late subscriber is sent the record in force first, which is
+    // how Emacs is hydrated after either side restarts. The daemon keeps the
+    // record durably.
+    HostComposerSelections composer_selections = 24;
+  }
+  // Retired: desktop notifications are posted by the daemon and never cross
+  // this stream, and the tab blink is drawn from the roster's attention
+  // marker (frontend.v1.RosterRowAttention).
+  reserved 2;
+  reserved "notification";
+  // Retired (owner ruling, 2026-10-24): a click on a prompt's entry no longer
+  // fills the composer. It reveals the response node the entry answers
+  // (SelectFeedRow's `entry` move), which is the webview's alone.
+  reserved 13;
+  reserved "prompt_entry_clicked";
+  // Retired (owner ruling, 2026-11-21): a banner click (7), an agent's
+  // evaluation (10) and a rail click (12) ride the editor's daemon stream
+  // (zettel.v1.WatchDaemonResponse), because each can name a workspace the
+  // editor holds no host stream for (frontend.v1.RosterRowVisibility).
+  reserved 7, 10, 12;
+  reserved "notification_clicked", "evaluate", "select_requested";
+  // Retired: a link the reader follows in the page is recorded by the daemon
+  // as the user's interaction with the workspace where the click arrives
+  // (zettel.v1.ReportUserInteraction), so Emacs is told nothing.
+  reserved 23;
+  reserved "link_followed";
+}
+
+// The relayed click's target, verbatim from the request.
+message HostOpenInEditor {
+  // The path on this host.
+  string path = 1;
+  // The 1-indexed line. UNSET = the file's top (or a directory).
+  optional uint32 line = 2;
+}
+
+// The stream it rides names the workspace. A handover touches no page (owner
+// ruling, 2026-11-22): the page moves itself (WebWorkspaceTransferred).
+message HostWorkspaceTransferred {
+  // RETIRED 2026-11-22, NEVER SET by this daemon and IGNORED by every reader:
+  // it was the outgoing daemon's decision whether the handover loaded the
+  // workspace's page, and no handover loads, reloads or drops one now. Still
+  // declared because the first deploy after its retirement hands over from a
+  // daemon that sends it; it is reserved once no such daemon can run.
+  optional bool reload_page = 1 [deprecated = true];
+}
+message HostWorkspaceTransferWithdrawn {}
+message HostWorkspaceReloadWebapp {
+  // THE WEBAPP BUILD A DEPLOY BRINGS, which every page and the host page
+  // itself must come onto. A deploy pushes it to every workspace with a
+  // stale page in one burst, and every page lives in Emacs's one host web
+  // view, so the host reloads ONCE per build: a push naming the build the
+  // host was last reloaded onto is already met. UNSET = a reload of this
+  // workspace's page alone, on the build it runs (a restart's, after its
+  // shim was replaced).
+  optional string webapp_build = 1;
+}
+
+// The reader clicked a final response in this workspace's webview, which
+// selected it. Empty: the stream it rides names the workspace, and the
+// selection push carries what was selected, so focusing the composer in
+// insert state is the whole of Emacs's obligation.
+message HostWorkspaceFinalResponseClicked {}
+
+// The reader selected words in this chat thread's answer. Empty: the stream
+// it rides names the thread, and the daemon holds the highlight, so focusing
+// the composer in insert state is the whole of Emacs's obligation.
+message HostWorkspaceChatTextHighlighted {}
+
+// The reader highlighted words of a final response in this workspace's
+// webview. Empty: the stream it rides names the workspace, and the daemon
+// holds the highlight, so focusing the composer in insert state is the whole
+// of Emacs's obligation.
+message HostWorkspaceResponseTextHighlighted {}
+
+// One change of the workspace's question about a card of the feed, the set arm
+// naming which. The arms are the four transitions a question makes, so Emacs
+// never compares a before and an after to learn which edit of the composer is
+// owed.
+message HostWorkspaceResponseQuestion {
+  // Which transition the question made.
+  oneof change {
+    // A question began where none stood: the composer's contents are saved to
+    // its history, cleared, and remembered as the draft the question set
+    // aside, and the keyboard goes to the composer in insert state.
+    HostWorkspaceResponseQuestionAsked asked = 1;
+    // A standing question moved to another card: the draft set aside
+    // stays set aside and whatever the composer holds stays, and the keyboard
+    // goes to the composer in insert state.
+    HostWorkspaceResponseQuestionMoved moved = 2;
+    // The reader withdrew the question: what the composer holds is saved to
+    // its history, and the draft the question set aside, if any, is put back.
+    HostWorkspaceResponseQuestionWithdrawn withdrawn = 3;
+    // A sent prompt took the question (forked into its child workspace, or
+    // refused because the card could no longer be quoted): the draft the
+    // question set aside is let go, left in the composer's history where the
+    // question put it, and the composer is not touched.
+    HostWorkspaceResponseQuestionTaken taken = 4;
+  }
+}
+
+// A question began where none stood. Empty: the stream names the workspace,
+// and setting the draft aside is the whole of Emacs's obligation.
+message HostWorkspaceResponseQuestionAsked {}
+
+// A standing question moved to another response. Empty: nothing about the
+// composer changes beyond taking the keyboard.
+message HostWorkspaceResponseQuestionMoved {}
+
+// The reader withdrew the question. Empty: putting the set-aside draft back
+// is the whole of Emacs's obligation.
+message HostWorkspaceResponseQuestionWithdrawn {}
+
+// A sent prompt took the question. Empty: letting the set-aside draft go is
+// the whole of Emacs's obligation.
+message HostWorkspaceResponseQuestionTaken {}
+
+// The user clicked the load button the webhost draws for this workspace's
+// held-back page. Empty: the stream it rides names the workspace, and loading
+// its page is the whole of Emacs's obligation.
+message HostWorkspaceLoadPageRequested {}
+// The node of a response's tree the reader clicked, which the composer opens
+// an entry answering.
+message HostWorkspaceComposeEntry {
+  // The node's label. Never empty.
+  string label = 1;
+}
+
+// The host-facing state of one workspace: what Emacs needs to correlate
+// processes, gate its composer, and manage buffers — nothing a webview draws.
+message HostWorkspace {
+  // The session axis. THE ARM IS WHETHER A SESSION EXISTS; the existing
+  // arm's own oneof is its standing. Everything that only means anything in
+  // one standing lives INSIDE that standing's arm.
+  oneof session {
+    // Registered, but no session was ever created for it.
+    HostSessionNone none = 1;
+    // A session exists (current: live or ended).
+    HostSessionExisting existing = 2;
+  }
+  // What Emacs names the workspace's buffers from — a sibling of the
+  // lifecycle because a buffer needs a name in every standing.
+  HostWorkspaceNaming naming = 3;
+  // The held prompt this workspace's editor is EDITING (EditHeldPrompt),
+  // absent when no edit stands. It is STATE, not an event, so a subscriber
+  // always reads the edit that stands now: the editor puts `said` into its
+  // input when an edit it has not yet taken appears, and leaves its edit mode
+  // when the field goes absent (a commit, a cancel, the prompt dropped).
+  HostHeldPromptEdit held_prompt_edit = 4;
+  // THE GATE STANDING ON THIS WORKSPACE, absent when none stands. A gate is
+  // a choice the user must answer before the conversation can go on, and
+  // whose answer REPLACES the composer (owner, 2026-10-02). While one
+  // stands, Emacs HIDES the workspace's input window and the webview, grown
+  // into that space, docks the gate's banner at the bottom at the input's
+  // height; the moment it is answered or retracted the field goes absent and
+  // both return. STATE, not an event: a subscriber always reads the gate that
+  // stands now. It is workspace-level, a sibling of the session lifecycle,
+  // because a gate can stand with no session started (a cold gate parks the
+  // bring-up before StartSession). The webapp reads the same daemon state
+  // through its feed (FeedColdGate.standing) and footer.
+  optional HostGate gate = 5;
+  // THE ASK A TYPED NUMBER ANSWERS, absent when none stands. It is the OLDEST
+  // question or permission ask standing open on the workspace's ROOT feed —
+  // the same ask a plain typed send answers (SubmitPromptAskAnswered) — and
+  // it names every numbered choice that ask offers, so Emacs can take a lone
+  // number typed into an empty composer as a click on that choice instead of
+  // as text. STATE, not an event: a subscriber always reads the ask that
+  // stands now, and the field goes absent the moment the card settles. The
+  // answer is sent on the ask's own verbs (UpdateQuestionDraft,
+  // AnswerPermission), naming `row`; an ask that settled before the answer
+  // arrived is refused there as not standing, so a stale view can never
+  // answer a different card than the one it named.
+  optional HostAsk ask = 6;
+  // THE COMPOSER'S ENTRIES THAT ANSWER NOTHING, as the daemon reads the
+  // entries the composer last reported (ReportComposerEntries): Emacs marks
+  // each such label in the composer as answering nothing. STATE, not an
+  // event: restated whenever what it follows from changes (a report, the
+  // selection, a response's tree). Always set; empty while every reported
+  // label targets a response.
+  HostComposerEntries composer_entries = 7;
+  // THE PROMPT THE WORKSPACE WAS CREATED WITH, as its creator wrote it, absent
+  // when it was created without one. It is the creator's own words, never the
+  // decorated message the session was sent (the one-shot preamble, the
+  // placement note and the like stay the daemon's). Whoever created it -- the
+  // editor's own create, another workspace through the agent API, a Slack
+  // message -- the editor records it in the workspace's prompt history, so
+  // the composer's history recall reaches it as it reaches every prompt sent
+  // from the composer. STATE, not an event: it never changes once the
+  // workspace exists, and the editor records it once however often it is
+  // restated.
+  optional conversation.v1.UserSaid initial_prompt = 8;
+}
+
+// What the daemon reads of the composer's reported entries.
+message HostComposerEntries {
+  // Every reported label that targets no response: neither the selected
+  // response bubble's tree nor, with none selected, any response's on the
+  // root feed holds it. In the composer's order; a label written twice is
+  // listed once.
+  repeated string unanswered = 1;
+}
+
+// The standing ask Emacs answers by number. The card it names is drawn by the
+// webapp from the feed; this is the host's projection of the same daemon
+// state, carrying only what an answer echoes back.
+message HostAsk {
+  // The card's feed row, exactly as the feed served it: the identity the
+  // answer verbs (UpdateQuestionDraftRequest.question,
+  // AnswerPermissionRequest.permission) take, echoed unchanged.
+  frontend.v1.FeedId row = 1;
+  // WHICH CARD the ask is, and so what its numbers mean. The arms exclude
+  // each other because a row is exactly one card.
+  oneof kind {
+    // A question batch: the numbers are the SHOWN question's options.
+    HostAskQuestion question = 2;
+    // A consent card: the numbers are its buttons.
+    HostAskPermission permission = 3;
+  }
+}
+
+// A standing question batch, as its SHOWN question (the draft's active one,
+// frontend.v1.FeedQuestionOpen.active) offers it. The batch's other
+// questions are reached by answering this one or by a tab click on the card;
+// the view follows the shown question as it moves.
+message HostAskQuestion {
+  // The shown question's text, verbatim: what UpdateQuestionDraft echoes to
+  // name the question.
+  string question_text = 1;
+  // HOW A NUMBER ACTS on the shown question. The arms exclude each other
+  // because a question is either single- or multi-select.
+  oneof selection {
+    // A number answers the question with that option.
+    HostAskQuestionSingleSelect single_select = 2;
+    // A number toggles that option's tick; a confirm answers the question
+    // with the ticks.
+    HostAskQuestionMultiSelect multi_select = 3;
+  }
+}
+
+// A single-select question: option N is `options[N-1]`, numbered from 1 in
+// the served order, exactly as the card numbers it.
+message HostAskQuestionSingleSelect {
+  // The options in the served order.
+  repeated HostAskQuestionOption options = 1;
+}
+
+// A multi-select question: option N is `options[N-1]`, numbered from 1 in
+// the served order, exactly as the card numbers it.
+message HostAskQuestionMultiSelect {
+  // The options in the served order.
+  repeated HostAskQuestionOption options = 1;
+}
+
+// One numbered option of the shown question.
+message HostAskQuestionOption {
+  // The option's label, verbatim: what UpdateQuestionDraftPick.label echoes.
+  string label = 1;
+}
+
+// A standing consent card. ITS NUMBERS ARE ITS BUTTONS IN DRAWN ORDER, and
+// the order is fixed: 1 is "allow once"; when `standing_offered` is present
+// 2 is "always allow" and 3 is "deny"; when it is absent 2 is "deny". The
+// webapp numbers the buttons the same way.
+message HostAskPermission {
+  // PRESENT iff the vendor offered a standing form, so "always allow" is a
+  // choice (frontend.v1.FeedPermission.standing_offered).
+  optional HostAskPermissionStandingOffered standing_offered = 1;
+}
+
+// The standing offer's presence. Empty: presence is the whole fact.
+message HostAskPermissionStandingOffered {}
+
+// One standing gate. THE ARM IS THE KIND; set-but-unassigned is a gate this
+// schema revision does not name, which Emacs treats as a gate (it hides the
+// input) and records.
+message HostGate {
+  oneof kind {
+    // The cold gate: resuming would re-read a large context; the user picks
+    // pay / compact / clear.
+    HostGateColdGate cold_gate = 1;
+  }
+}
+message HostGateColdGate {}
+
+// One standing held-prompt edit.
+message HostHeldPromptEdit {
+  // The held prompt being edited — the turn a commit or cancel names.
+  conversation.v1.TurnId turn = 1;
+  // The person's words as the edit began: every block they composed, WHOLE.
+  // A quote the prompt replies with (conversation.v1.UserQuoteBlock) is left
+  // out: the daemon keeps it through the edit and puts it back ahead of the
+  // committed words, so an editor never holds one.
+  conversation.v1.UserSaid said = 2;
+  // Which edit this is: daemon-minted, distinct for every begin, so a second
+  // edit of the same prompt with the same content is still a new edit.
+  uint64 edit = 3;
+}
+
+message HostSessionNone {}
+
+// A session that exists: its identity, and its standing.
+message HostSessionExisting {
+  // The session's identity — common to every standing, which is why it
+  // lives here rather than repeated per arm. Sessions rotate under one
+  // workspace; this is what distinguishes them, and what Emacs correlates
+  // transcripts, health probes and fault windows against.
+  HostSessionId id = 1;
+  // THE ARM IS THE STANDING.
+  oneof standing {
+    HostSessionLive live = 2;
+    HostSessionTerminal terminal = 3;
+  }
+}
+
+message HostSessionLive {
+  // The controller generation operating the session. Rotates on restart
+  // without the session id changing; fault windows are scoped to it.
+  HostGenerationId generation = 1;
+  // Whether the session's shim process is attached right now. False while
+  // the daemon is between shim starts (crash, restart under way) — what
+  // distinguishes "live but momentarily unwired" from "up".
+  bool shim_attached = 2;
+  // The vendor's own identifiers for the session's conversation. THE ARM IS
+  // THE VENDOR. Unset while no vendor conversation exists yet.
+  oneof vendor_info {
+    HostVendorClaude claude = 3;
+  }
+  // Whether the on-disk transcript has reached the store — the never-blue
+  // signal: a live session whose history never arrived is not ready to show.
+  HostBackfill backfill = 4;
+  // Whether prompting is allowed right now. THE ARM IS THE GATE — only a
+  // LIVE session has an open question here; the other lifecycle arms are
+  // blocked by their own nature, which the arm itself states. Emacs renders
+  // the arm verbatim.
+  oneof composer {
+    HostComposerOpen open = 5;
+    // A merge owns the session under a lease that REFUSES prompts, which
+    // only an older build writes. A merge lease that HOLDS (every merge
+    // since 2026-10-01) answers `open`: what is submitted is held until the
+    // merge ends.
+    HostComposerMerging merging = 6;
+    // The daemon is draining toward a scheduled shutdown.
+    HostComposerDraining draining = 7;
+    // The workspace's shim is being restarted (graceful RestartWorkspace).
+    HostComposerRestarting restarting = 8;
+  }
+  // Tag 10 (`merge_parked`) is RETIRED: a merge never parks. A merge that
+  // gives up fails and hands the workspace back, and the composer is then
+  // simply open.
+  reserved 10;
+  reserved "merge_parked";
+  // Standing faults scoped to `generation`, for doctor output; a fault
+  // window dies with its generation, which is why these live on the LIVE
+  // arm and nowhere else.
+  repeated HostFault faults = 9;
+}
+
+message HostSessionTerminal {
+  // Whether a new session can resume this one's vendor conversation. False
+  // means reopening starts a fresh conversation.
+  bool rehydratable = 1;
+}
+
+
+// A daemon-minted session identity — the echo token Emacs correlates by.
+message HostSessionId {
+  string value = 1;
+}
+
+// A daemon-minted controller-generation identity; rotates on restart within
+// one session. Scopes fault windows and health probes.
+message HostGenerationId {
+  string value = 1;
+}
+
+// The vendor conversation's identifiers, for transcripts and support reports.
+message HostVendorClaude {
+  // The vendor conversation id.
+  string session_id = 1;
+  // The account the session runs against (its CLAUDE_CONFIG_DIR) — which
+  // login this conversation belongs to.
+  string config_dir = 2;
+}
+
+// What Emacs names buffers from. Facts only — their DRAWN home is the
+// topbar's title elements.
+message HostWorkspaceNaming {
+  // The short machine-friendly name ("fix-flaky-reconnect"). UNSET until the
+  // daemon has derived one.
+  optional string slug = 1;
+  // The human title. UNSET until the vendor supplies one.
+  optional string title = 2;
+}
+
+// Whether the on-disk transcript has been backfilled into the store. THE ARM
+// IS THE STATE.
+message HostBackfill {
+  oneof state {
+    // No transcript exists on disk: a genuinely fresh workspace.
+    HostBackfillNone none = 1;
+    // A transcript exists, but no file-plane event has arrived yet.
+    HostBackfillPending pending = 2;
+    // The file plane delivered into the store.
+    HostBackfillDone done = 3;
+    // Part of the transcript could not be read.
+    HostBackfillFailed failed = 4;
+  }
+}
+message HostBackfillNone {}
+message HostBackfillPending {}
+message HostBackfillDone {}
+message HostBackfillFailed {
+  // The sidecar's account, verbatim. (Known evidence gap: a non-parse read
+  // error today manifests as pending-forever, not failed — carried from the
+  // old BackfillState comment, owed to the wave.)
+  string detail = 1;
+}
+
+message HostComposerOpen {}
+message HostComposerMerging {}
+message HostComposerDraining {}
+message HostComposerRestarting {}
+// One standing fault — the same kinds SessionHealth's SessionFault carries,
+// the same messages: a session's fault classes do not change because the
+// host stream is what reports them. Kinds derived from the controller's real
+// fault sites (landing 4, 2026-08-29).
+message HostFault {
+  // The dynamic account, verbatim — supplements the kind, never replaces it.
+  string detail = 1;
+  // When the fault window opened, epoch ms.
+  int64 opened_at_ms = 2;
+  oneof kind {
+    // Starting the session's shim failed.
+    SessionFaultShimStartFailed shim_start_failed = 3;
+    // The shim exited while the session was live.
+    SessionFaultShimDied shim_died = 4;
+    // The daemon-shim link was severed.
+    SessionFaultLinkSevered link_severed = 5;
+    // Resuming the vendor session failed.
+    SessionFaultResumeFailed resume_failed = 6;
+    // A bounce's replacement shim died before it came up.
+    SessionFaultBounceDied bounce_died = 7;
+    // A bounce ended in a state the controller cannot name.
+    SessionFaultBounceUnknown bounce_unknown = 8;
+    // The turn classifier failed.
+    SessionFaultClassifierFailed classifier_failed = 9;
+    // A shim-side SessionFault, relayed.
+    SessionFaultShimReported shim_reported = 10;
+    // A recorded conversation whose transcript was gone at bring-up.
+    SessionFaultConversationAbandoned conversation_abandoned = 11;
+    // The liveness probe's own answer: there is no session here at all.
+    SessionFaultSessionAbsent session_absent = 12;
+    // The shim refused a watch open for a handle nothing announced.
+    SessionFaultWatchOpenRefused watch_open_refused = 13;
+    // The daemon's own state client would not answer the fault read.
+    SessionFaultDaemonStateUnreadable daemon_state_unreadable = 14;
+    // A handover whose adoption window ran out with this workspace unclaimed.
+    SessionFaultAdoptionWindowExpired adoption_window_expired = 15;
+    // A concluded turn whose answering response the feed could not stand
+    // behind, or an open response that went silent.
+    SessionFaultFinalAnswerUnresolved final_answer_unresolved = 16;
+    // The vendor did not start and the daemon is retrying it on its backoff.
+    SessionFaultVendorStartRetrying vendor_start_retrying = 17;
+    // The vendor refused the start for a reason retrying cannot fix.
+    SessionFaultVendorStartRejected vendor_start_rejected = 18;
+    // The vendor kept failing to start for the whole retry window.
+    SessionFaultVendorStartFailed vendor_start_failed = 19;
+    // A keep-alive that was due could not be armed or sent, or was not sent
+    // before the cache lapsed.
+    SessionFaultKeepaliveUndelivered keepalive_undelivered = 20;
+  }
+}
+
+
+// What the workspace's feed has selected, as Emacs needs it: which kind of
+// row, never the row, because Emacs never names it back. The kind is what the
+// composer's escape-twice clear and its `RET` on a selection act on.
+message HostWorkspaceSelection {
+  // Exactly one is set on every push.
+  oneof selection {
+    // Nothing is selected.
+    HostWorkspaceSelectionNone none = 1;
+    // A final response is selected; the next prompt replies to it.
+    HostWorkspaceSelectionResponse response = 2;
+    // A prompt a rollback can reach is selected; the rollback keys roll back
+    // to just before it, and the next prompt replies to it.
+    HostWorkspaceSelectionPrompt prompt = 3;
+    // Any other bubble is selected; the next prompt replies to it.
+    HostWorkspaceSelectionBubble bubble = 4;
+  }
+}
+// Nothing is selected.
+message HostWorkspaceSelectionNone {}
+// A final response is selected.
+message HostWorkspaceSelectionResponse {
+  // The response's text, retired with the composer's search of a selected
+  // bubble.
+  reserved 1;
+  reserved "markdown";
+}
+// A prompt a rollback can reach is selected.
+message HostWorkspaceSelectionPrompt {
+  // The prompt's text, retired with the composer's search of a selected
+  // bubble.
+  reserved 1;
+  reserved "markdown";
+}
+// Any other bubble is selected: an interim or thinking response, an agent
+// prompt, or a user prompt a rollback cannot reach.
+message HostWorkspaceSelectionBubble {
+  // The bubble's text, retired with the composer's search of a selected
+  // bubble.
+  reserved 1;
+  reserved "markdown";
+}
+// The commands and workspaces a workspace's own final responses mentioned,
+// each the most recently mentioned first. A mention's instant is the instant
+// the response that made it settled, so a replay of an older response never
+// makes its names newer. Every name is listed once.
+message HostWorkspaceMentions {
+  // The slash commands, by name WITHOUT the leading slash: every slash word a
+  // final response wrote whose name could name a command, by the rule
+  // proto/vocab/slash-word.json pins. Not narrowed to the session's catalog,
+  // since a boot replays responses before any session has stated one; the
+  // composer orders only the names its own catalog holds.
+  repeated string commands = 1;
+  // The workspaces, by name: every name word of a final response that named a
+  // workspace open when the response was read.
+  repeated string workspaces = 2;
+}
+
+// Every candidate the reader took from a composer's completion, by kind, each
+// list the most recently taken first. A selection's instant is stamped by the
+// daemon as it records it, strictly later than every earlier one, so no two
+// selections tie. Every name is listed once per kind.
+message HostComposerSelections {
+  // The slash commands, by name WITHOUT the leading slash.
+  repeated string commands = 1;
+  // The workspaces, by name.
+  repeated string workspaces = 2;
+  // The Slack channels, by name WITHOUT the leading hash.
+  repeated string channels = 3;
+}

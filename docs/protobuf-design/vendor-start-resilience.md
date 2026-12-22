@@ -137,7 +137,7 @@ be reopened, which reopens every decision downstream of it.
   branches on the label; the shim's `failures.ts` StartSessionCause gains the
   label; every fake shim that answers `vendor_start_failed` must set it.
 
-### 2. Vendor-start footer states (frontend.v1 footer.proto; agentrepl.v1 endpoint_session_health.proto)
+### 2. Vendor-start footer states (frontend.v1 footer.proto; zettel.v1 endpoint_session_health.proto)
 
 - WHAT: `FooterStatusDisconnected.substatus` gains `vendor_retry` (7),
   `vendor_rejection` (8), `vendor_failed` (9). `start_failed` now means the
@@ -199,7 +199,7 @@ be reopened, which reopens every decision downstream of it.
 - The name was changed because "session starting" stops being true once a
   start has failed and the prompt waits on a restart.
 
-### 4. RestartWorkspace has one mode (agentrepl.v1 endpoint_restart_workspace.proto)
+### 4. RestartWorkspace has one mode (zettel.v1 endpoint_restart_workspace.proto)
 
 - WHAT: `RestartWorkspaceRequest.force` (tag 2) and
   `RestartWorkspaceError.no_session` (tag 5) are RETIRED. A restart is

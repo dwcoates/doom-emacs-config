@@ -53,10 +53,10 @@ Only the `evil-ex-search' highlight owns the overlay."
     (setq +dwc/evil-search-current-overlay nil)))
 
 (defun +dwc/evil-search-current-face-background ()
-  "Return the current match's background: agent-repl's one purple.
+  "Return the current match's background: zettel's one purple.
 The purple status color the webapp paints its purple in, read from
-render-colors.json by `agent-repl-status--color-value'."
-  (agent-repl-status--color-value "purple"))
+render-colors.json by `zettel-workspace-status--color-value'."
+  (zettel-workspace-status--color-value "purple"))
 
 (with-eval-after-load 'evil
   (setq evil-ex-search-persistent-highlight nil)
@@ -68,7 +68,7 @@ render-colors.json by `agent-repl-status--color-value'."
   (advice-add 'evil-ex-start-search :after #'+dwc/evil-search-mark-current)
   (advice-add 'evil-ex-search :after #'+dwc/evil-search-mark-current)
   (advice-add 'evil-ex-delete-hl :after #'+dwc/evil-search-unmark-current)
-  (with-eval-after-load 'agent-repl-status
+  (with-eval-after-load 'zettel-workspace-status
     (set-face-attribute 'evil-ex-search nil
                         :foreground "black"
                         :background (+dwc/evil-search-current-face-background)

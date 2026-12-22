@@ -34,7 +34,7 @@ Fixes land on branch `test-speed`.
 | commit | change | measured |
 |---|---|---|
 | dd7e74fe0 | sidecar mock scenario table in 8 top-level shards | 131s serial -> 18.5s overlapped |
-| 8f8427d7f | testrun honors `AGENT_REPL_TEST_CPU_BUDGET` | interface for the host-wide budget |
+| 8f8427d7f | testrun honors `ZETTEL_TEST_CPU_BUDGET` | interface for the host-wide budget |
 | 7cd377a9a | webapp integration un-isolated + per-file hygiene | 231s -> 72-102s, green under shuffle seeds 1-3 |
 | 1a49fad74 | PRODUCTION: shim redial after 10ms, not 100ms | removes ~90ms from every shim spawn (103ms of a 205ms fixture boot) |
 | 9f3e0f4c4 | stray sweep reads the process table in-process | 131ms -> ~20ms per teardown (`ps` 29ms vs 3.7ms per listing) |

@@ -56,10 +56,10 @@ copy of the list, and mode hooks copy the default into new buffers."
 
 (defconst +dwc/vterm-popup-rule
   '("\\.*doom:vterm\\.*"
-    :actions (agent-repl-sibling-popup-display-fn)
+    :actions (zettel-workspace-sibling-popup-display-fn)
     :size 0.2 :side bottom :select t :quit nil :ttl nil)
   "Arguments for `set-popup-rule!' placing the vterm popup at the bottom.
-`:actions' is the agent-repl sibling-popup display function, which opens
+`:actions' is the zettel sibling-popup display function, which opens
 the popup under the composer, never under the sidebar, when the agent
 panels are open.")
 
