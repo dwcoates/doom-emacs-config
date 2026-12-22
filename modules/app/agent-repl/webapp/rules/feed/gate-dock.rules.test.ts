@@ -62,14 +62,14 @@ describe("installGateDock", () => {
     expect([rail.includes("grid-row: 1"), main.includes("grid-row: 1")]).toEqual([true, true]);
   });
 
-  it("takes at least the composer's slot Emacs told, and its card's own height with none told", () => {
+  it("holds a card of the composer's told height over its pixel of lift", () => {
     // Arrange
 
     // Act
     const rule = /#gate-dock\s*\{[^}]*\}/.exec(css)?.[0] ?? "";
 
     // Assert
-    expect(rule.includes("min-height: var(--gate-dock-height, auto);")).toBe(true);
+    expect(rule.includes("min-height: calc(var(--gate-dock-height) + 1px);")).toBe(true);
   });
 
   it("sets no fixed or maximum height, so a taller gate grows the dock (owner request, 2026-10-29)", () => {

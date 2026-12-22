@@ -19,12 +19,12 @@ html.agent-repl-host body {
 }
 
 /* THE COLD GATE OF A WORKSPACE WITH NO PAGE LOADED (host/gate.ts), a
-   full-width band at the window's bottom, in the slot the hidden input window gave up: at least the
-   composer's height Emacs told (--gate-dock-height; the band is drawn only
-   once a slot is told, since Emacs tells it as it hides the input), growing
+   full-width band at the window's bottom, in the slot the hidden input window gave up: its card is
+   the bordered composer's height Emacs told (--gate-dock-height; the band is
+   drawn only once Emacs hides that workspace's input), growing
    to fit a selection such as the compact submenu and shrinking back, never
    scrolling (owner, 2026-10-29). The load button ends above it, so it
-   covers nothing. One pixel of lift keeps the card's bottom border on
+   covers nothing. One pixel of lift, outside the card's height, keeps the card's bottom border on
    screen (owner, 2026-10-06). */
 html.agent-repl-host #webhost-gate {
   position: fixed;
@@ -32,7 +32,7 @@ html.agent-repl-host #webhost-gate {
   right: 0;
   bottom: 0;
   z-index: 1;
-  min-height: var(--gate-dock-height);
+  min-height: calc(var(--gate-dock-height) + 1px);
   display: flex;
   flex-direction: column;
   box-sizing: border-box;

@@ -165,9 +165,9 @@ interface EditorNoticeMessage {
 }
 
 /**
- * host -> page: the slot the workspace's cold gate band takes at the page's
- * bottom, in pixels: the input window's height, which Emacs hides while the
- * gate stands (lisp/window.el). The page draws its own workspace's gate in
+ * host -> page: the height every workspace's cold gate takes at the page's
+ * bottom, in pixels, border included: the composer's, whose window Emacs hides
+ * while a gate stands (lisp/window.el). Told whenever the composer's changes. The page draws its own workspace's gate in
  * that band (host/gate.ts) and lays its feed out above it, so a gate that
  * grows (its compact submenu) shrinks the feed rather than covering it (owner
  * ruling, 2026-12-14). Replayed on hello.

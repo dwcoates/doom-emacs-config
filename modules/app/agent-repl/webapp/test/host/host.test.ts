@@ -152,25 +152,52 @@ describe("held-back pages", () => {
   });
 });
 
-describe("gate slots", () => {
-  it("keeps a slot and answers kept", () => {
-    expect(parsed(host.setGateDock("a", 120))).toMatchObject({ op: "setGateDock", id: "a", outcome: "kept" });
+describe("the gates' height", () => {
+  it("is kept, for no one workspace", () => {
+    expect(parsed(host.setGateHeight(120))).toMatchObject({ op: "setGateHeight", id: null, outcome: "kept" });
   });
 
-  it("hands a new listener every slot kept, then every slot told", () => {
+  it("is handed to a new listener when kept, then at every change", () => {
     // Arrange
-    host.setGateDock("a", 120);
-    const slots: Array<[string, number]> = [];
+    host.setGateHeight(120);
+    const heights: number[] = [];
 
     // Act
-    host.onGateSlot((id, pixels) => slots.push([id, pixels]));
-    host.setGateDock("b", 96);
+    host.onGateHeight((pixels) => heights.push(pixels));
+    host.setGateHeight(96);
 
     // Assert
-    expect(slots).toEqual([
-      ["a", 120],
-      ["b", 96],
-    ]);
+    expect(heights).toEqual([120, 96]);
+  });
+
+  it("hands a new listener nothing before Emacs told one", () => {
+    // Arrange
+    const heights: number[] = [];
+
+    // Act
+    host.onGateHeight((pixels) => heights.push(pixels));
+
+    // Assert
+    expect(heights).toEqual([]);
+  });
+});
+
+describe("gate admissions", () => {
+  it("answers admitted", () => {
+    expect(parsed(host.admitGate("a"))).toMatchObject({ op: "admitGate", id: "a", outcome: "admitted" });
+  });
+
+  it("hands a new listener every workspace admitted, then each as it is", () => {
+    // Arrange
+    host.admitGate("a");
+    const admitted: string[] = [];
+
+    // Act
+    host.onGateAdmitted((id) => admitted.push(id));
+    host.admitGate("b");
+
+    // Assert
+    expect(admitted).toEqual(["a", "b"]);
   });
 });
 

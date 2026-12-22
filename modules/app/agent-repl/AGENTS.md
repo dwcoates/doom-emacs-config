@@ -3158,10 +3158,13 @@ the root feed's standing `FeedColdGate` row. Emacs reads the first
 with no input window; the webapp reads the second (`src/feed/gate-dock.ts`)
 and moves the banner into `#gate-dock`, a full-width row at the page's very
 bottom spanning the sidebar's column too (the sidebar keeps its height),
-fit to its content and at most the input window's height, drawing no inline
-gate. Emacs tells the page that height and the input window's background
-(`--gate-dock-height`, `--gate-dock-bg`, one script from `lisp/window.el`
-before the input hides), and the docked card wears that background. The
+drawing no inline gate. The card, border included, is exactly the bordered
+composer's height, and that height is one for every workspace (owner,
+2026-12-21): both come from `agent-repl-window--input-box-pixels`
+(`lisp/window.el`), Emacs tells every page and the chrome view whenever it
+changes (`--gate-dock-height`), and never measures it off a window. Only an
+open submenu or an error line grows the card; a short composer takes its
+spacing instead (`src/feed/gate-dock.ts` `setDockHeight`). The
 gate's token figure, docked and on the footer's cold-gate line, is colored by
 its window fill on the cold-gate gradient (`coldGateFigureColor`,
 `src/pressure-color.ts`: green under 20%, yellow 35, orange 50, red 70+),

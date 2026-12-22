@@ -147,21 +147,65 @@ Binds `records' to every emitted record, as (LEVEL . TEXT), newest first."
       (agent-repl-window-sizes--observe-window 'sidebar win)
       (should-not (agent-repl-window-sizes-get 'sidebar)))))
 
-(ert-deftest agent-repl-window-sizes-test-input-resize-is-a-fraction-of-the-root-height ()
+(defmacro agent-repl-test-ws--with-composer (win lines &rest body)
+  "Run BODY with WIN a composer window of LINES whole text lines below the view."
+  (declare (indent 2))
+  `(let ((wconf (current-window-configuration)))
+     (unwind-protect
+         (progn (delete-other-windows)
+                (let ((,win (split-window nil -8 'below)))
+                  (agent-repl-window--apply-height ,win ,lines)
+                  ,@body))
+       (set-frame-parameter nil agent-repl-window--input-height-parameter nil)
+       (set-window-configuration wconf))))
+
+(ert-deftest agent-repl-window-sizes-test-input-resize-is-its-text-lines-over-the-root-height ()
   (agent-repl-test-ws--with-fresh-record
-    (let ((wconf (current-window-configuration)))
-      (unwind-protect
-          (progn
-            (delete-other-windows)
-            (let ((win (split-window nil -6 'below)))
-              (agent-repl-window-sizes--observe-window 'input win)
-              (window-resize win 2 nil)
-              (agent-repl-window-sizes--observe-window 'input win)
-              (should (< (abs (- (/ (float (window-total-height win))
-                                    (window-total-height (frame-root-window)))
-                                 (agent-repl-window-sizes-get 'input)))
-                         1e-6))))
-        (set-window-configuration wconf)))))
+    (agent-repl-test-ws--with-composer win 5
+      (agent-repl-window-sizes--observe-window 'input win)
+      (window-resize win 2 nil)
+      (agent-repl-window-sizes--observe-window 'input win)
+      (should (< (abs (- (/ 7.0 (window-total-height (frame-root-window)))
+                         (agent-repl-window-sizes-get 'input)))
+                 1e-6)))))
+
+(ert-deftest agent-repl-window-sizes-test-a-stored-composer-resize-reads-back-as-its-lines ()
+  "What the user sized is what every composer then derives: no border's worth of drift."
+  (agent-repl-test-ws--with-fresh-record
+    (agent-repl-test-ws--with-composer win 5
+      (agent-repl-window-sizes--observe-window 'input win)
+      (window-resize win 2 nil)
+      (agent-repl-window-sizes--observe-window 'input win)
+      (should (= 7 (agent-repl-window--input-height))))))
+
+(ert-deftest agent-repl-window-sizes-test-a-composer-resize-within-one-line-count-is-seen ()
+  "A drag that leaves the window's line count alone is still the user's."
+  (agent-repl-test-ws--with-fresh-record
+    (agent-repl-test-ws--with-composer win 5
+      (agent-repl-window-sizes--observe-window 'input win)
+      (let ((lines (window-total-height win)))
+        (window-resize win 1 nil)
+        (cl-letf* ((total (symbol-function 'window-total-height))
+                   ((symbol-function 'window-total-height)
+                    (lambda (&optional w r) (if (eq w win) lines (funcall total w r)))))
+          (agent-repl-window-sizes--observe-window 'input win))
+        (should (agent-repl-window-sizes-get 'input))))))
+
+(ert-deftest agent-repl-window-sizes-test-observing-a-resize-settles-the-frame-after-storing-it ()
+  "The composer and the gates are put on the height the same resize just stored."
+  (agent-repl-test-ws--with-fresh-record
+    (agent-repl-test-ws--with-composer win 5
+      (agent-repl-window-sizes--observe-window 'input win)
+      (window-resize win 2 nil)
+      (let ((settled nil))
+        (cl-letf (((symbol-function 'agent-repl-sidebar-view-window) #'ignore)
+                  ((symbol-function 'agent-repl--ws-current-name) (lambda () "ws"))
+                  ((symbol-function 'agent-repl-window--panel-window) (lambda (&rest _) win))
+                  ((symbol-function 'agent-repl-window-settle-input-height)
+                   (lambda (frame) (push (cons frame (agent-repl-window-sizes-get 'input)) settled))))
+          (agent-repl-window-sizes-observe (selected-frame)))
+        (should (equal (mapcar #'car settled) (list (selected-frame))))
+        (should (cdar settled))))))
 
 (ert-deftest agent-repl-window-sizes-test-observer-is-on-the-size-change-hook ()
   (should (memq #'agent-repl-window-sizes-observe window-size-change-functions)))

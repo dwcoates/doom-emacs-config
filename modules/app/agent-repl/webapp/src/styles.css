@@ -8436,8 +8436,9 @@ bubble-body.bubble-body { display: block; }
    Emacs hides the input window while it stands and this webview grows into
    that space, so the banner takes the input's slot: #gate-dock, the body
    grid's full-width second row under the rail AND the main column (the rail
-   keeps its height). In Emacs the dock is at least the composer's height
-   Emacs told (--gate-dock-height), and a gate that grows takes its room from
+   keeps its height). In Emacs the docked card is the bordered
+   composer's height Emacs told (--gate-dock-height, one for every workspace;
+   owner, 2026-12-21), and a gate that grows takes its room from
    the feed above it (owner ruling, 2026-12-14); a page on its own, in a
    browser, has no composer whose slot it could take, so its dock is its
    card's own height. The banner's row stays in the feed, hidden, so the feed
@@ -8445,7 +8446,9 @@ bubble-body.bubble-body { display: block; }
 #gate-dock {
   grid-column: 1 / -1;
   grid-row: 2;
-  min-height: var(--gate-dock-height, auto);
+  /* The card's height and the pixel of lift below it. With no height told the
+     calc is invalid, which leaves the initial `auto`. */
+  min-height: calc(var(--gate-dock-height) + 1px);
   /* A gate that needs more room (the open compact submenu, or any
      selection mode) grows the dock to fit its content, never scrolling
      (owner request, 2026-10-29). A column, so the docked card fills it. */
@@ -8482,6 +8485,50 @@ bubble-body.bubble-body { display: block; }
   justify-content: center;
   align-items: center;
   text-align: center;
+  /* A SHORT COMPOSER TAKES THE SPACING, NEVER THE HEIGHT (owner, 2026-12-21:
+     the gate is always the composer's size). --gate-stack-h is what the three
+     lines and the border need with no spacing; --gate-space is what the told
+     height leaves for spacing, up to the 2.55rem the card has undocked, and
+     each gap below takes its own share of it. */
+  --gate-stack-h: calc(3.625rem + 2px);
+  --gate-space: clamp(0px, var(--gate-dock-height, 100vh) - var(--gate-stack-h), 2.55rem);
+  padding-block: calc(var(--gate-space) * 0.6 / 2.55);
+}
+#gate-dock > .cold-gate-docked .cold-gate-context,
+#webhost-gate > .cold-gate-docked .cold-gate-context { margin-top: calc(var(--gate-space) * 0.35 / 2.55); }
+#gate-dock > .cold-gate-docked .cold-gate-actions,
+#webhost-gate > .cold-gate-docked .cold-gate-actions {
+  margin-top: calc(var(--gate-space) * 0.55 / 2.55);
+  margin-bottom: calc(var(--gate-space) * 0.45 / 2.55);
+}
+/* AN ANSWER IN FLIGHT ADDS A LINE under the buttons, which takes its height
+   from the spacing too. Where even that cannot hold it (the "tight" fit,
+   feed/gate-dock.ts), it takes the token line's place, whose price has been
+   answered by then. */
+:is(#gate-dock, #webhost-gate) > .cold-gate.cold-gate-docked:has(.cold-gate-pending:not([hidden])) { --gate-stack-h: calc(5.025rem + 2px); }
+:is(#gate-dock, #webhost-gate) > .cold-gate-docked .cold-gate-pending { margin-top: 0; }
+:is(#gate-dock, #webhost-gate)[data-gate-fit] > .cold-gate-docked:has(.cold-gate-pending:not([hidden])) .cold-gate-context { display: none; }
+:is(#gate-dock, #webhost-gate)[data-gate-fit="tight"] > .cold-gate-docked:has(.cold-gate-pending:not([hidden])) .cold-gate-actions { gap: 0; }
+/* TOO SHORT FOR THREE LINES (the "row" fit): the title, the token line and the
+   buttons share one row, the words cut before the buttons. An open submenu
+   needs the stack, and grows the dock as ever. */
+:is(#gate-dock, #webhost-gate)[data-gate-fit="row"] > .cold-gate.cold-gate-docked:not(:has(.cold-gate-submenu:not([hidden]))) {
+  flex-direction: row;
+  gap: 0.75rem;
+}
+:is(#gate-dock, #webhost-gate)[data-gate-fit="row"] > .cold-gate-docked:not(:has(.cold-gate-submenu:not([hidden]))) :is(.cold-gate-head, .cold-gate-context) {
+  display: block;
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+:is(#gate-dock, #webhost-gate)[data-gate-fit="row"] > .cold-gate-docked:has(.cold-gate-pending:not([hidden])):not(:has(.cold-gate-submenu:not([hidden]))) .cold-gate-context { display: none; }
+:is(#gate-dock, #webhost-gate)[data-gate-fit="row"] > .cold-gate-docked:not(:has(.cold-gate-submenu:not([hidden]))) .cold-gate-actions {
+  flex: 0 0 auto;
+  flex-direction: row;
+  align-items: center;
 }
 /* The button row centers within the actions too, so opening the wider
    compact submenu below it does not shift it off the card's middle. */

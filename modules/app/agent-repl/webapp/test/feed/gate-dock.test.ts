@@ -5,7 +5,10 @@ import {
   DOCKED_ROW_CLASS,
   installGateDock,
   setGateDockSlot,
+  DOCK_FIT_ATTRIBUTE,
   DOCK_HEIGHT_PROPERTY,
+  clearDockHeight,
+  setDockHeight,
   type GateDock,
 } from "../../src/feed/gate-dock.js";
 import { bodiedFeed, gateRow, page, settle } from "./gate-dock-page.js";
@@ -195,8 +198,50 @@ describe("installGateDock", () => {
 
 });
 
+describe("setDockHeight", () => {
+  it.each([
+    [59, "row"],
+    [60, "tight"],
+    [82, "tight"],
+    [83, null],
+  ])("fits a card %d pixels tall as %s", (pixels, fit) => {
+    // Arrange
+    const { dock } = page();
+
+    // Act
+    setDockHeight(dock, pixels);
+
+    // Assert
+    expect(dock.getAttribute(DOCK_FIT_ATTRIBUTE)).toBe(fit);
+  });
+
+  it("goes back to the plain layout once the composer grows", () => {
+    // Arrange
+    const { dock } = page();
+    setDockHeight(dock, 47);
+
+    // Act
+    setDockHeight(dock, 107);
+
+    // Assert
+    expect(dock.hasAttribute(DOCK_FIT_ATTRIBUTE)).toBe(false);
+  });
+
+  it("is undone whole by clearDockHeight", () => {
+    // Arrange
+    const { dock } = page();
+    setDockHeight(dock, 47);
+
+    // Act
+    clearDockHeight(dock);
+
+    // Assert
+    expect([dock.style.getPropertyValue(DOCK_HEIGHT_PROPERTY), dock.hasAttribute(DOCK_FIT_ATTRIBUTE)]).toEqual(["", false]);
+  });
+});
+
 describe("setGateDockSlot", () => {
-  it("gives the dock the slot Emacs told as its least height", () => {
+  it("gives the dock the height Emacs told", () => {
     // Arrange
     const { dock } = page();
 

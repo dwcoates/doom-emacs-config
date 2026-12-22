@@ -833,6 +833,7 @@ re-routes their frontend resolution instead."
          (agent-repl--webhost-views (make-hash-table :test 'equal))
          (agent-repl--webhost-incoming (make-hash-table :test 'equal))
          (agent-repl--webhost-chrome-selection nil)
+         (agent-repl--webhost-gate-height nil)
          (agent-repl--webhost-gate-docks (make-hash-table :test 'equal))
          (agent-repl--webhost-held-ingress (make-hash-table :test 'equal))
          (agent-repl--webhost-held-back (make-hash-table :test 'equal))
