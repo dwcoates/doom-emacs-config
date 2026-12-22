@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 
 	conversationv1 "agentrepl/proto/conversation/v1"
 
@@ -104,11 +105,13 @@ func (v *verbs) editQuestionDraft(ctx context.Context, rpc string, ws ids.Worksp
 	return nil
 }
 
-// DeniedByUser is a permission decision's deny arm carrying the user's reason
-// (empty for none): the one builder of the shape, for the card's deny button
-// and a typed deny alike.
-func DeniedByUser(message string) *conversationv1.AgentPermissionDecision_Denied {
-	return &conversationv1.AgentPermissionDecision_Denied{
-		Denied: &conversationv1.AgentPermissionDeniedByUser{Message: message},
+// DeniedByUser is a permission decision's deny arm carrying the user's reason:
+// the one builder of the shape, for the card's deny button and a typed deny
+// alike. A blank reason is no reason, and leaves the message UNSET.
+func DeniedByUser(reason string) *conversationv1.AgentPermissionDecision_Denied {
+	denied := &conversationv1.AgentPermissionDeniedByUser{}
+	if strings.TrimSpace(reason) != "" {
+		denied.Message = &reason
 	}
+	return &conversationv1.AgentPermissionDecision_Denied{Denied: denied}
 }

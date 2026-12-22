@@ -3,6 +3,7 @@
  * as the allow's `updatedInput`, so each test supplies a gate that answers.
  */
 import { describe, expect, it } from "vitest";
+import { denyResult } from "../../../src/engine/deny-result.js";
 
 import type { CanUseToolLike } from "../../../src/sdk/types.js";
 import { driveScenario, theResult, toolUseResults, toolUses } from "../harness.js";
@@ -17,7 +18,7 @@ const answerFirst: CanUseToolLike = async (name, input) => {
 };
 
 const declineToAnswer: CanUseToolLike = async () =>
-  ({ behavior: "deny", message: "the question was never answered" });
+  denyResult("the question was never answered");
 
 const questionInput = (driven: Awaited<ReturnType<typeof driveScenario>>): {
   questions: { question: string; multiSelect: boolean; options: unknown[] }[];

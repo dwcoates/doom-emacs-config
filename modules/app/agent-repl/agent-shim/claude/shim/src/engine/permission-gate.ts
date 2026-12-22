@@ -66,6 +66,7 @@ import { permissionUpsertKey, questionUpsertKey } from "../store/keys.js";
 import { isUserStop } from "../convert/terminals.js";
 import type { PersistEntry } from "../store/persistence.js";
 import { updateEntry } from "../store/update-entry.js";
+import { denyResult, givenReason } from "./deny-result.js";
 import type { PermissionModeLike, PermissionResultLike, PermissionUpdateLike, SdkMessage } from "../sdk/types.js";
 import { spawningCallOfMessage } from "../convert/fold-context.js";
 
@@ -694,7 +695,7 @@ export class PermissionGate {
         { tool: toolName, tool_use_id: options.toolUseID },
         "an ask in an unattended merge remediation turn was denied without opening it",
       );
-      return { behavior: "deny", message: UNATTENDED_DENIAL };
+      return denyResult(UNATTENDED_DENIAL);
     }
     return toolName === ASK_USER_QUESTION_TOOL
       ? this.openQuestion(input, options)
@@ -1103,16 +1104,19 @@ export class PermissionGate {
         return "delivered";
       }
       case "denied": {
-        const message = decision.decision.value.message;
+        const reason = givenReason(decision.decision.value.message);
         this.release(askId);
         this.settlePermission(pending, {
           case: "denied",
           value: create(conversationv1.AgentPermissionDeniedSchema, {
-            by: { case: "user", value: create(conversationv1.AgentPermissionDeniedByUserSchema, { message }) },
+            by: {
+              case: "user",
+              value: create(conversationv1.AgentPermissionDeniedByUserSchema, reason === undefined ? {} : { message: reason }),
+            },
           }),
         });
-        pending.resolve({ behavior: "deny", message });
-        LOGGER.debug({ permission_id: askId }, "denied a tool call by the user");
+        pending.resolve(denyResult(reason));
+        LOGGER.debug({ permission_id: askId, reason_given: reason !== undefined }, "denied a tool call by the user");
         return "delivered";
       }
       default:
@@ -1185,7 +1189,7 @@ export class PermissionGate {
   /** Settle one ask as the stand-down's `how`, and release the vendor. */
   private standDownOne(ask: Pending, reason: string, how: StandDownHow): void {
     this.settleStoodDown(ask, reason, how);
-    ask.resolve({ behavior: "deny", message: reason });
+    ask.resolve(denyResult(reason));
   }
 
   /** Record one stood-down ask as `how` says it ended. */
@@ -1282,7 +1286,7 @@ export class PermissionGate {
     }
     this.release(pending.toolUseId);
     this.withdrawnAsks.set(pending.toolUseId, pending);
-    pending.resolve({ behavior: "deny", message: WITHDRAWN_ANSWER });
+    pending.resolve(denyResult(WITHDRAWN_ANSWER));
     LOGGER.info(
       context,
       "the vendor withdrew an ask while Remote Control is on; it was answered on claude.ai or cut by an interrupt, and the vendor's next word about it says which",

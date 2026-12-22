@@ -3,7 +3,10 @@ package workspace
 import (
 	"context"
 	"errors"
+	"reflect"
 	"testing"
+
+	"google.golang.org/protobuf/proto"
 
 	conversationv1 "agentrepl/proto/conversation/v1"
 
@@ -258,22 +261,24 @@ func TestAnswerStandingAskSurfacesTheQuestionsRefusal(t *testing.T) {
 	asRefusal(t, err, ArmAskNotStanding)
 }
 
-func TestDeniedByUserCarriesTheReasonVerbatim(t *testing.T) {
+func TestDeniedByUserCarriesOnlyAReasonThatSaysSomething(t *testing.T) {
 	tests := []struct {
-		name    string
-		message string
+		name   string
+		reason string
+		want   *string
 	}{
-		{"a typed reason", "use the read-only path"},
-		{"no reason", ""},
+		{"a typed reason verbatim", " use the read-only path ", proto.String(" use the read-only path ")},
+		{"no reason is unset", "", nil},
+		{"a blank reason is unset", " \n\t", nil},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			// Act.
-			got := DeniedByUser(tc.message)
+			got := DeniedByUser(tc.reason)
 
 			// Assert.
-			if got.Denied.GetMessage() != tc.message {
-				t.Fatalf("message = %q, want %q", got.Denied.GetMessage(), tc.message)
+			if !reflect.DeepEqual(got.Denied.Message, tc.want) {
+				t.Fatalf("message = %v, want %v", got.Denied.Message, tc.want)
 			}
 		})
 	}

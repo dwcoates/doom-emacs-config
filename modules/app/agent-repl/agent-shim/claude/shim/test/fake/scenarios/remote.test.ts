@@ -4,6 +4,7 @@
  * `enableRemoteControl`, as the shim does, before the scenario runs.
  */
 import { describe, expect, it } from "vitest";
+import { denyResult } from "../../../src/engine/deny-result.js";
 
 import type { FakeQuery } from "../../../src/fake/index.js";
 import type { CanUseToolLike, QueryLike } from "../../../src/sdk/types.js";
@@ -102,7 +103,7 @@ describe("!perm-answered-remotely", () => {
       new Promise((resolve) => {
         options.signal.addEventListener("abort", () => {
           withdrawn.push(true);
-          resolve({ behavior: "deny", message: "withdrawn" });
+          resolve(denyResult("withdrawn"));
         });
       });
     return { canUseTool, withdrawn };
@@ -142,7 +143,7 @@ describe("!perm-remote-interrupt", () => {
       new Promise((resolve) => {
         options.signal.addEventListener("abort", () => {
           withdrawn.push(true);
-          resolve({ behavior: "deny", message: "withdrawn" });
+          resolve(denyResult("withdrawn"));
         });
       });
 

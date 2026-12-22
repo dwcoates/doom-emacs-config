@@ -3,6 +3,8 @@ package feed
 import (
 	"testing"
 
+	"google.golang.org/protobuf/proto"
+
 	conversationv1 "agentrepl/proto/conversation/v1"
 	frontendv1 "agentrepl/proto/frontend/v1"
 )
@@ -238,7 +240,7 @@ func TestEveryVerdictHasItsOwnTreatment(t *testing.T) {
 			name: "the user said no",
 			decision: &conversationv1.AgentPermissionDenied{
 				By: &conversationv1.AgentPermissionDenied_User{
-					User: &conversationv1.AgentPermissionDeniedByUser{Message: "not that one"},
+					User: &conversationv1.AgentPermissionDeniedByUser{Message: proto.String("not that one")},
 				},
 			},
 			want: "denied_by_user",

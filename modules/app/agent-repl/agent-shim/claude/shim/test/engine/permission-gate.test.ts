@@ -10,6 +10,8 @@
 import { create } from "@bufbuild/protobuf";
 import { describe, expect, it } from "vitest";
 import { conversationv1 } from "../../src/proto.js";
+import { DENIED_WITHOUT_REASON } from "../../src/engine/deny-result.js";
+import { logRecordsSince, logSinkMark } from "../log-records.js";
 import type { PersistEntry } from "../../src/store/persistence.js";
 import type { PermissionResultLike, PermissionUpdateLike, SdkMessage } from "../../src/sdk/types.js";
 import {
@@ -412,6 +414,22 @@ describe("the settled ask keeps the picks as a list", () => {
   });
 });
 
+/** The user denial the last written frame records, or absence. */
+function deniedByUser(written: PersistEntry[]): conversationv1.AgentPermissionDeniedByUser | undefined {
+  const item = written.at(-1)?.item;
+  const update = item?.kind === "frame" && item.frame.result.case === "update" ? item.frame.result.value.update : undefined;
+  const success = update?.case === "permission" && update.value.result.case === "success" ? update.value.result.value : undefined;
+  const by = success?.decision.case === "denied" ? success.decision.value.by : undefined;
+  return by?.case === "user" ? by.value : undefined;
+}
+
+/** `reason_given` of each user-denial record since `mark`. */
+function deniedRecords(mark: number): unknown[] {
+  return logRecordsSince(mark)
+    .filter((record) => record.message === "denied a tool call by the user")
+    .map((record) => record.context["reason_given"]);
+}
+
 describe("a permission through the gate", () => {
   it("keys the ask by the GATED call, so consent joins the work it gates", async () => {
     const { gate, written } = gateWith();
@@ -615,6 +633,57 @@ describe("a permission through the gate", () => {
     );
 
     expect(await pending).toEqual({ behavior: "deny", message: "not that one" });
+  });
+
+  it.each([
+    ["no reason", {}],
+    ["a blank reason", { message: "  " }],
+    ["an empty reason", { message: "" }],
+  ])("denies with %s by telling the model none was given, and records none", async (_name, fields) => {
+    // Arrange.
+    const { gate, written } = gateWith();
+    const pending = gate.canUseTool("Bash", {}, callOptions());
+    await Promise.resolve();
+    const mark = logSinkMark();
+
+    // Act.
+    gate.decidePermission(
+      create(conversationv1.AgentPermissionDecisionSchema, {
+        ask: create(conversationv1.AgentPermissionIdSchema, { value: "toolu_1" }),
+        decision: { case: "denied", value: create(conversationv1.AgentPermissionDeniedByUserSchema, fields) },
+      }),
+    );
+
+    // Assert.
+    expect(await pending).toEqual({ behavior: "deny", message: DENIED_WITHOUT_REASON });
+    expect(deniedByUser(written)?.message).toBeUndefined();
+    expect(deniedRecords(mark)).toEqual([false]);
+  });
+
+  it("records that a denial's reason was given", async () => {
+    const { gate, written } = gateWith();
+    void gate.canUseTool("Bash", {}, callOptions());
+    await Promise.resolve();
+    const mark = logSinkMark();
+
+    gate.decidePermission(
+      create(conversationv1.AgentPermissionDecisionSchema, {
+        ask: create(conversationv1.AgentPermissionIdSchema, { value: "toolu_1" }),
+        decision: { case: "denied", value: create(conversationv1.AgentPermissionDeniedByUserSchema, { message: "no" }) },
+      }),
+    );
+
+    expect([deniedByUser(written)?.message, deniedRecords(mark)]).toEqual(["no", [true]]);
+  });
+
+  it("never stands an ask down with an empty message", async () => {
+    const { gate } = gateWith();
+    const pending = gate.canUseTool("Bash", {}, callOptions());
+    await Promise.resolve();
+
+    gate.standDown("", "denied");
+
+    expect(await pending).toEqual({ behavior: "deny", message: DENIED_WITHOUT_REASON });
   });
 
   it("refuses a decision for a permission that is not open", () => {

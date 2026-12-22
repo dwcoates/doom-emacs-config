@@ -399,7 +399,7 @@ func TestAnswerPermissionHandsTheVerbTheDecisionAsked(t *testing.T) {
 				Answer: &agentreplv1.AnswerPermissionRequest_Deny{Deny: &agentreplv1.AnswerPermissionDeny{}},
 			},
 			assert: func(t *testing.T, decision *conversationv1.AgentPermissionDecision) {
-				if decision.GetDenied() == nil || decision.GetDenied().GetMessage() != "" {
+				if decision.GetDenied() == nil || decision.GetDenied().Message != nil {
 					t.Fatalf("decision = %v, want denied with no message", decision)
 				}
 			},

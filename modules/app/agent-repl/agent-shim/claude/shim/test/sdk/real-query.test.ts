@@ -8,6 +8,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, writeSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { denyResult } from "../../src/engine/deny-result.js";
 import { logRecordsSince } from "../log-records.js";
 import {
   asQueryLike,
@@ -48,7 +49,7 @@ function spec(overrides: Partial<RealQuerySpec> = {}): RealQuerySpec {
     claudeConfigDir: "/accounts/primary",
     binding: { kind: "fresh", sessionId: "vendor-1" },
     permissionMode: "default",
-    canUseTool: async () => ({ behavior: "deny", message: "unused" }),
+    canUseTool: async () => denyResult("unused"),
     abortController: new AbortController(),
     autoCompaction: "on",
     home: mkdtempSync(path.join(os.tmpdir(), "shim-real-query-empty-")),
@@ -279,10 +280,7 @@ describe("realQueryOptions", () => {
   it("hands the query its cwd, permission mode, gate and abort controller", () => {
     // Arrange.
     const abortController = new AbortController();
-    const canUseTool: RealQuerySpec["canUseTool"] = async () => ({
-      behavior: "deny",
-      message: "no",
-    });
+    const canUseTool: RealQuerySpec["canUseTool"] = async () => denyResult("no");
 
     // Act.
     const options = realQueryOptions(
