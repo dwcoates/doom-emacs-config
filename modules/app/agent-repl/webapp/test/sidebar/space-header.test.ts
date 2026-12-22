@@ -217,10 +217,10 @@ describe("drawRepositorySpace", () => {
     expect([empty.hasAttribute("data-section-fold"), full.getAttribute("data-folded")]).toEqual([false, "false"]);
   });
 
-  it("marks a fold hiding a workspace, and draws no count after the label", () => {
+  it("draws nothing for a fold hiding a workspace", () => {
     const { lead, space } = repository({ id: "repo-1", collapsed: true, foldHides: 3, rows: [row({ id: "ws-1" })] });
     const drawn = drawRepositorySpace(lead, space, sidebarContext(), "R");
-    expect([parts(drawn.head), drawn.element.hasAttribute("data-fold-hides")]).toEqual([["sb-label", "sb-add"], true]);
+    expect([parts(drawn.head), drawn.element.hasAttribute("data-fold-hides")]).toEqual([["sb-label", "sb-add"], false]);
   });
 });
 
@@ -273,10 +273,10 @@ describe("drawSubsectionSpace", () => {
     expect(parts(drawSubsectionSpace(lead, space, sidebarContext(), "S").head)).toEqual(["sb-num", "sb-mq-glyph", "sb-subsection-label", SPACE_COUNT_CLASS]);
   });
 
-  it("marks a fold hiding a workspace, and draws no fold count after the name", () => {
+  it("draws neither a mark nor a fold count for a fold hiding a workspace", () => {
     const { lead, space } = subsection("subsection", { collapsed: true, foldHides: 2, rows: [row({ id: "ws-1" })] });
     const drawn = drawSubsectionSpace(lead, space, sidebarContext(), "S");
-    expect([drawn.element.hasAttribute("data-fold-hides"), drawn.head.querySelector(`.${FOLD_HIDES_CLASS}`)]).toEqual([true, null]);
+    expect([drawn.element.hasAttribute("data-fold-hides"), drawn.head.querySelector(`.${FOLD_HIDES_CLASS}`)]).toEqual([false, null]);
   });
 
   it.each([
@@ -437,7 +437,7 @@ describe("repaintSpaceHeader", () => {
     expect(drawn.head.classList.contains("selection-number-rise")).toBe(true);
   });
 
-  it("repaints the fold indicator, in place", () => {
+  it("repaints nothing for a changed fold indicator", () => {
     // Arrange
     const { lead: before, space } = repository({ id: "repo-1", collapsed: true, rows: [row({ id: "ws-1" })] });
     const drawn = drawRepositorySpace(before, space, sidebarContext(), "R");
@@ -446,7 +446,24 @@ describe("repaintSpaceHeader", () => {
     // Act
     const repainted = repaintSpaceHeader(drawn.element, lead, space, sidebarContext(), "R");
     // Assert
-    expect([repainted, drawn.element.hasAttribute("data-fold-hides"), drawn.head.querySelector(`.${FOLD_HIDES_CLASS}`)]).toEqual([1, true, null]);
+    expect([repainted, drawn.element.hasAttribute("data-fold-hides"), drawn.head.querySelector(`.${FOLD_HIDES_CLASS}`)]).toEqual([0, false, null]);
+  });
+
+  it.each([
+    ["drawing", (lead: RosterOpenRow, space: RepositorySpace): void => void drawRepositorySpace(lead, space, sidebarContext(), "R")],
+    [
+      "repainting",
+      (lead: RosterOpenRow, space: RepositorySpace): void => {
+        const { lead: sound } = repository({ id: "repo-1", collapsed: true, rows: [row({ id: "ws-1" })] });
+        repaintSpaceHeader(drawRepositorySpace(sound, space, sidebarContext(), "R").element, lead, space, sidebarContext(), "R");
+      },
+    ],
+  ] as const)("refuses a fold indicator hiding no workspace when %s a header", (_when, act) => {
+    // Arrange
+    const { lead, space } = repository({ id: "repo-1", collapsed: true, rows: [row({ id: "ws-1" })] });
+    lead.foldHides = create(RosterFoldHidesSchema, { workspaces: 0 });
+    // Act / Assert
+    expect(() => act(lead, space)).toThrow(MalformedView);
   });
 
   it("makes the header a fold control once its space gains its first member", async () => {

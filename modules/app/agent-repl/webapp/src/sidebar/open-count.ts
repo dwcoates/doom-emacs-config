@@ -3,9 +3,9 @@
  * "(unfolded/total)", where the total is every workspace the Open section
  * lists, folded or not, and unfolded is how many of them no fold hides.
  *
- * A space's header and a row draw no count of their own:
- * each draws its fold indicator instead (`fold-hides.ts`, owner ruling
- * 2026-12-01).
+ * A space's header and a row draw no count of this kind: a row draws its fold
+ * indicator instead (`fold-hides.ts`, owner ruling 2026-12-01), and a space
+ * its own count of hidden workspaces (`space-count.ts`).
  */
 import type { RosterOpenCount, RosterOpenRowTab } from "../../../proto/gen/ts/frontend/v1/sidebar_pb";
 import { MalformedView } from "../rpc/malformed.js";
