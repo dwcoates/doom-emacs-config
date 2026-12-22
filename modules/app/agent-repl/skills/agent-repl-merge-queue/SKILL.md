@@ -300,6 +300,8 @@ Either kind (a landing child's placement and version go on its own
   test gate whose runner could not be built or started: nothing of the branch
   was judged and no fixing attempt was spent. Resume it once the cause named
   is fixed; the merge's gate then runs again from its start.
+  - A runner the compiler rejected at the branch's own source is not such a
+    fault: it is the branch's failed gate, and goes to a fixing attempt.
 - Each queue has two exclusive slots, each held by at most one merge: the
   HEAD (the one merge running the test gate and landing) and FIXING TESTS (one
   merge fixing its failing tests out of line).

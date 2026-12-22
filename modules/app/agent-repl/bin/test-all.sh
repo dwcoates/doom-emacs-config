@@ -122,24 +122,69 @@ err() {
 }
 
 # RUNNER_UNAVAILABLE is the exit status of a run whose runner could not be
-# built or started: no suite ran, so nothing of the tree was judged. The merge
-# gate reads it as a fault of the HOST, never as a test failure
-# (daemon/internal/merge/gate.go gateRunnerUnavailable): it holds the queue
-# naming the cause, and spends no fixing attempt (2026-11-14 20:47:31: the
-# build hit "too many open files in system", and the queue sent the merge to
-# fix tests that never ran). 75 is sysexits' EX_TEMPFAIL.
+# built or started for a reason that is not the tree's own: no suite ran, so
+# nothing of the tree was judged. The merge gate reads it as a fault of the
+# HOST, never as a test failure (daemon/internal/merge/gate.go
+# gateRunnerUnavailable): it holds the queue naming the cause, and spends no
+# fixing attempt (2026-11-14 20:47:31: the build hit "too many open files in
+# system", and the queue sent the merge to fix tests that never ran). 75 is
+# sysexits' EX_TEMPFAIL.
 RUNNER_UNAVAILABLE=75
+
+# RUNNER_DOES_NOT_COMPILE is the exit status of a run whose runner the
+# compiler rejected at the tree's own source: the tree's failure, which the
+# merge gate reads as any failed run and sends to a fixing attempt
+# (2026-12-22 22:09:11: reusable-e2e-and-scans, rebased onto a master whose
+# addProgramGraphs had gained an argument, no longer compiled; the run exited
+# RUNNER_UNAVAILABLE and the whole queue was held for a branch's own error).
+RUNNER_DOES_NOT_COMPILE=1
 
 command -v go >/dev/null 2>&1 || {
     err "go is not on PATH; the test runner (testrun) is a Go program"
     exit "$RUNNER_UNAVAILABLE"
 }
 
+# build_rejected_the_source answers whether the failed build whose standard
+# error is the file $1 failed ONLY because the compiler rejected the tree's
+# own source. That is so when the output is nothing but the compiler's own
+# report: package headers ("# <package>"), diagnostics positioned in a file
+# that exists in this tree, read relative to the runner's directory $2, their
+# indented continuation lines, and the "too many errors" cap. Any other line
+# (a package that could not be loaded, a tool that could not start), a
+# position outside the tree, or an import the compiler could not read is not
+# the source's doing, and neither is a report with no diagnostic at all.
+build_rejected_the_source() {
+    local log=$1 dir=$2 line path diagnostics=0 headed=0
+    while IFS= read -r line || [ -n "$line" ]; do
+        case "$line" in
+            '') continue ;;
+            '# '*) headed=1; continue ;;
+            'too many errors') continue ;;
+            [[:space:]]*) [ "$diagnostics" -gt 0 ] || return 1; continue ;;
+        esac
+        [ "$headed" -eq 1 ] || return 1
+        [[ "$line" =~ ^([^[:space:]:]+\.go):[0-9]+(:[0-9]+)?:\ (.*)$ ]] || return 1
+        path=${BASH_REMATCH[1]}
+        case "$path" in /*) return 1 ;; esac
+        [ -f "$dir/$path" ] || return 1
+        case "${BASH_REMATCH[3]}" in 'could not import '*) return 1 ;; esac
+        diagnostics=$((diagnostics + 1))
+    done <"$log"
+    [ "$diagnostics" -gt 0 ]
+}
+
 TESTRUN="$RUN_TMP/testrun"
-if ! (cd "$MODULE_ROOT/testrun" && go build -o "$TESTRUN" .); then
+BUILD_ERRORS="$RUN_TMP/testrun-build.stderr"
+if ! (cd "$MODULE_ROOT/testrun" && go build -o "$TESTRUN" .) 2>"$BUILD_ERRORS"; then
+    cat "$BUILD_ERRORS" >&2
+    if build_rejected_the_source "$BUILD_ERRORS" "$MODULE_ROOT/testrun"; then
+        err "the test runner in $MODULE_ROOT/testrun does not compile: the tree's own failure, to fix in its source"
+        exit "$RUNNER_DOES_NOT_COMPILE"
+    fi
     err "building the test runner in $MODULE_ROOT/testrun failed"
     exit "$RUNNER_UNAVAILABLE"
 fi
+cat "$BUILD_ERRORS" >&2
 
 if [ "${1:-}" = "--redundancy" ]; then
     if [ "$#" -ne 2 ]; then
