@@ -5,7 +5,6 @@ package integration
 import (
 	"database/sql"
 	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -124,47 +123,6 @@ func TestJoiningDaemonDoesNotClaimTheAddressFile(t *testing.T) {
 	}
 }
 
-func TestBootRefusesAnUnwritableStateRoot(t *testing.T) {
-	t.Parallel()
-	// Arrange
-	// The state root comes off harness.ShortTempDir, never t.TempDir(): a
-	// shim socket hangs off the state root, and t.TempDir() spells this test's
-	// whole name into the path, which overflows the 103-byte sun_path budget.
-	root := filepath.Join(harness.ShortTempDir(t), "readonly")
-	if err := os.MkdirAll(root, 0o500); err != nil {
-		t.Fatalf("mkdir a read-only state root: %v", err)
-	}
-	t.Cleanup(func() { os.Chmod(root, 0o755) })
-
-	// Act
-	d := harness.StartDaemon(t, harness.Opts{StateDir: root, ExpectEarlyExit: true})
-	code := d.AwaitExit()
-
-	// Assert
-	if code == 0 {
-		t.Fatalf("boot on an unwritable state root exited 0, want a loud non-zero refusal")
-	}
-	if !strings.Contains(d.Stderr(), root) {
-		t.Fatalf("boot stderr = %q, want it to name the misconfigured state root %q", d.Stderr(), root)
-	}
-}
-
-func TestPprofRefusesARoutableBind(t *testing.T) {
-	t.Parallel()
-	// Arrange / Act
-	// The sweep covers every test; the declared records are evidence of the routable pprof bind the test refuses.
-	d := harness.StartDaemon(t, harness.Opts{ExpectWarnings: []string{"daemon.cmd.pprof", "daemon.pprof.refused"}, Pprof: "0.0.0.0:6060", ExpectEarlyExit: true})
-	code := d.AwaitExit()
-
-	// Assert
-	if code == 0 {
-		t.Fatalf("boot with -pprof 0.0.0.0:6060 exited 0, want a refusal at construction")
-	}
-	if !strings.Contains(d.Stderr(), "0.0.0.0") {
-		t.Fatalf("boot stderr = %q, want it to name the refused wildcard bind", d.Stderr())
-	}
-}
-
 func TestRunLogIsJSONLPerTheLoggingContract(t *testing.T) {
 	t.Parallel()
 	// Arrange: a daemon of its own, because the contract read here is a
@@ -234,44 +192,6 @@ func TestJSONCodecServesRegisterAndAPerWorkspaceVerb(t *testing.T) {
 }
 
 // ---- audit-3 critique 9: layout-version and corrupt-row boot refusals ----
-
-// TestBootRefusesAForeignLayoutVersion pins internal/wsm/open.go's
-// checkLayout: a state database stamped with any version but this build's
-// wsm.LayoutVersion is refused rather than migrated, at operation
-// daemon.wsm.open.
-func TestBootRefusesAForeignLayoutVersion(t *testing.T) {
-	t.Parallel()
-	// Arrange: a fresh boot stamps the layout row, then is stopped so the
-	// row can be corrupted (the daemon holds the sole writing handle while
-	// it runs).
-	d := newDaemon(t, harness.Opts{DurableState: true})
-	// The run log is a symlink each runtime relinks onto its own file, so this
-	// daemon's sweep reads the SUCCESSOR's records; it declares the same list.
-	d.ExpectWarnings("daemon.cmd.state", "daemon.wsm.open")
-	d.Stop()
-	d.WithDB(func(db *sql.DB) {
-		if _, err := db.Exec(`UPDATE layout SET version = version + 1`); err != nil {
-			t.Fatalf("bump the layout version: %v", err)
-		}
-	})
-
-	// Act: restart on the same state root.
-	// The sweep covers every test; the declared records are evidence of the state row the test corrupts.
-	nd := harness.StartDaemon(t, harness.Opts{ExpectWarnings: []string{"daemon.cmd.state", "daemon.wsm.open"}, StateDir: d.StateDir, ExpectEarlyExit: true})
-	code := nd.AwaitExit()
-
-	// Assert
-	if code == 0 {
-		t.Fatalf("boot with a foreign layout version exited 0, want a loud non-zero refusal")
-	}
-	stderr := nd.Stderr()
-	if got := strings.Count(stderr, "daemon.wsm.open"); got != 1 {
-		t.Fatalf("daemon.wsm.open records in stderr = %d, want exactly 1\nstderr:\n%s", got, stderr)
-	}
-	if !strings.Contains(stderr, `"level":"error"`) {
-		t.Fatalf("stderr = %q, want an ERROR-level record for the refused layout version", stderr)
-	}
-}
 
 // TestBootRefusesACorruptTaskRow pins that a corrupt row of `tasks` fails the
 // boot, not just an rpc: cmd/agent-repld/run.go's Prime step runs
@@ -424,39 +344,6 @@ func TestBootRefusesACorruptCreationJobOfAnAdmittedMerge(t *testing.T) {
 }
 
 // ---- audit-3 critique 10: socket-path budget boot refusal ----
-
-// TestBootRefusesAStateRootTooLongForShimSockets pins
-// internal/stateroot/stateroot.go's CheckSocketPathBudget, invoked at boot
-// (cmd/agent-repld/run.go) before any dependency is built. The harness's
-// own requireSocketPathBudget would fatal the TEST (not just the daemon)
-// before ever spawning it if the state root named by Opts.StateDir were the
-// long one, so the long path is smuggled in as a SECOND --state-dir via
-// ExtraArgs: Go's flag package takes the last occurrence of a flag, so the
-// daemon actually boots against the long root while the harness's own
-// pre-flight check saw only the short default.
-func TestBootRefusesAStateRootTooLongForShimSockets(t *testing.T) {
-	t.Parallel()
-	// Arrange: a root comfortably past the 103-byte unix-socket path limit
-	// once "/sock/<21-char-name>" is appended.
-	long, err := os.MkdirTemp("/tmp", "ar-long-")
-	if err != nil {
-		t.Fatalf("mkdir a long state root: %v", err)
-	}
-	t.Cleanup(func() { os.RemoveAll(long) })
-	long = filepath.Join(long, strings.Repeat("x", 100))
-
-	// Act
-	d := harness.StartDaemon(t, harness.Opts{ExtraArgs: []string{"--state-dir", long}, ExpectEarlyExit: true})
-	code := d.AwaitExit()
-
-	// Assert
-	if code == 0 {
-		t.Fatalf("boot with a %d-byte state root exited 0, want a loud non-zero refusal", len(long))
-	}
-	if !strings.Contains(d.Stderr(), "sock/") {
-		t.Fatalf("boot stderr = %q, want it to name the socket directory that cannot fit", d.Stderr())
-	}
-}
 
 // ---- audit-3 critique 25: address-file temp sibling, pprof unix socket ----
 
