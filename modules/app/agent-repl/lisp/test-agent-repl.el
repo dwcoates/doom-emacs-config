@@ -107,6 +107,7 @@
   (load (expand-file-name "test-frame-border.el" dir) nil t)
   (load (expand-file-name "test-dividers.el" dir) nil t)
   (load (expand-file-name "test-minibuffer-ground.el" dir) nil t)
+  (load (expand-file-name "test-vterm-ground.el" dir) nil t)
   (load (expand-file-name "test-webhost.el" dir) nil t)
   (load (expand-file-name "test-webview-recovery.el" dir) nil t)
   (load (expand-file-name "test-verbs.el" dir) nil t)

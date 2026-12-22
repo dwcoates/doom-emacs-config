@@ -4842,6 +4842,19 @@ describe("the tool card's command grey", () => {
     expect(got).toEqual([0x1a, 0x17, 0x13]);
   });
 
+  // Every vterm wears the feed's ground (lisp/vterm-ground.el). Neither suite
+  // may read the other's file, so lisp/test-vterm-ground.el pins #14110e too.
+  it("defines the dark theme's feed ground as Emacs's vterm background, #14110e", () => {
+    // Arrange
+    const block = darkThemeBlock();
+
+    // Act
+    const got = rgbOf(block, "--bg");
+
+    // Assert
+    expect(got).toEqual([0x14, 0x11, 0x0e]);
+  });
+
   // THE ONE SHARED GROUND (owner request, 2026-11-02): every visible surface of
   // the sidebar, the footer, both composers and the cold gate's card paint
   // --sidebar-ground, so none of them can differ from the composer.
