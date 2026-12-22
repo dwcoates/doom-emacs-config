@@ -397,11 +397,7 @@ func TestDeadlineFailsWhenTheRecordCannotBeRetired(t *testing.T) {
 func TestAHangingGoEnvFailsAtItsBound(t *testing.T) {
 	// Arrange
 	commandtest.Expire(t, &dirLimit)
-	bin := t.TempDir()
-	if err := os.WriteFile(filepath.Join(bin, "go"), []byte(commandtest.Hang), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv("PATH", bin)
+	commandtest.OnPath(t, "go", commandtest.Hang)
 
 	// Act
 	dir, err := Dir(os.Environ())

@@ -1,8 +1,6 @@
 package cover
 
 import (
-	"os"
-	"path/filepath"
 	"testing"
 
 	"agentrepl/testrun/internal/command"
@@ -27,12 +25,7 @@ func TestEveryHangingReportCommandFailsAtItsBound(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			// Arrange: a program that never answers, as go on PATH.
 			commandtest.Expire(t, tt.limit)
-			bin := t.TempDir()
-			hanging := filepath.Join(bin, "go")
-			if err := os.WriteFile(hanging, []byte(commandtest.Hang), 0o755); err != nil {
-				t.Fatal(err)
-			}
-			t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+			hanging := commandtest.OnPath(t, "go", commandtest.Hang)
 
 			// Act
 			out, err := tt.run(t.TempDir(), hanging)

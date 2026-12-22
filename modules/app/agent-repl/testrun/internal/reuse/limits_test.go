@@ -9,16 +9,6 @@ import (
 	"agentrepl/testrun/internal/command/commandtest"
 )
 
-// hanging is a directory holding a program NAME that never answers.
-func hanging(t *testing.T, name string) string {
-	t.Helper()
-	dir := t.TempDir()
-	if err := os.WriteFile(filepath.Join(dir, name), []byte(commandtest.Hang), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	return dir
-}
-
 func TestEveryHangingPlanningCommandFailsAtItsBound(t *testing.T) {
 	tests := []struct {
 		name  string
@@ -27,12 +17,12 @@ func TestEveryHangingPlanningCommandFailsAtItsBound(t *testing.T) {
 		want  string
 	}{
 		{name: "go list", limit: &goListLimit, want: "list the dependencies of ./...", run: func(t *testing.T) (bool, error) {
-			t.Setenv("PATH", hanging(t, "go"))
+			commandtest.OnPath(t, "go", commandtest.Hang)
 			pkgs, err := ExecGoList(t.TempDir(), "", true, "./...")
 			return pkgs != nil, err
 		}},
 		{name: "protoc", limit: &protocLimit, want: "compile the descriptor set of", run: func(t *testing.T) (bool, error) {
-			t.Setenv("PATH", hanging(t, "protoc"))
+			commandtest.OnPath(t, "protoc", commandtest.Hang)
 			module := t.TempDir()
 			src := filepath.Join(module, "proto", "src")
 			if err := os.MkdirAll(src, 0o755); err != nil {
@@ -45,7 +35,7 @@ func TestEveryHangingPlanningCommandFailsAtItsBound(t *testing.T) {
 			return bindings != nil, err
 		}},
 		{name: "the sandbox probe", limit: &sandboxProbeLimit, want: "probe the sandbox", run: func(t *testing.T) (bool, error) {
-			return false, execProbe(filepath.Join(hanging(t, "sandbox-exec"), "sandbox-exec"))
+			return false, execProbe(commandtest.OnPath(t, "sandbox-exec", commandtest.Hang))
 		}},
 	}
 	for _, tt := range tests {
