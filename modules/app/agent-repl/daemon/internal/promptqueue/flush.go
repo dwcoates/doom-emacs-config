@@ -126,6 +126,13 @@ func (q *queue) flushKept(ctx context.Context, ws ids.WorkspaceID, log dlog.Logg
 		log.Error(opFlush, "could not read the occupancy lease; nothing is flushed", dlog.Context{"cause": err.Error()})
 		return "", false, fmt.Errorf("flush the held prompts of %q: read the lease: %w", ws, err)
 	}
+	due, err := q.finishDue(ctx, ws, opFlush, log)
+	if err != nil {
+		return "", false, err
+	}
+	if due {
+		return "a standing finish is due, so they stay held for the finished workspace", true, nil
+	}
 	if held && lease.Policy == wsm.PolicyHold {
 		return "a " + lease.Holder.String() + " lease holds the workspace's prompts", true, nil
 	}

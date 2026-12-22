@@ -18,7 +18,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file agentrepl/v1/workspace_finish.proto.
  */
 export const file_agentrepl_v1_workspace_finish: GenFile = /*@__PURE__*/
-  fileDesc("CiNhZ2VudHJlcGwvdjEvd29ya3NwYWNlX2ZpbmlzaC5wcm90bxIMYWdlbnRyZXBsLnYxIoABChZXb3Jrc3BhY2VGaW5pc2hCbG9ja2VkEhYKDnR1cm5faW5fZmxpZ2h0GAEgASgIEhEKCWxpdmVfd29yaxgCIAEoDRIUCgxoZWxkX3Byb21wdHMYAyABKA0SFAoMbWVyZ2VfcXVldWVkGAQgASgIEg8KB3N1bW1hcnkYBSABKAkitAEKFFdvcmtzcGFjZUZpbmlzaFdhaXRzEjoKB2Jsb2NrZWQYASABKAsyJC5hZ2VudHJlcGwudjEuV29ya3NwYWNlRmluaXNoQmxvY2tlZEgAiAEBEkIKDW9wZW5fY2hpbGRyZW4YAiABKAsyJi5hZ2VudHJlcGwudjEuV29ya3NwYWNlSGFzT3BlbkNoaWxkcmVuSAGIAQFCCgoIX2Jsb2NrZWRCEAoOX29wZW5fY2hpbGRyZW5CKlooYWdlbnRyZXBsL3Byb3RvL2FnZW50cmVwbC92MTthZ2VudHJlcGx2MWIGcHJvdG8z", [file_agentrepl_v1_family]);
+  fileDesc("CiNhZ2VudHJlcGwvdjEvd29ya3NwYWNlX2ZpbmlzaC5wcm90bxIMYWdlbnRyZXBsLnYxIn4KFldvcmtzcGFjZUZpbmlzaEJsb2NrZWQSFgoOdHVybl9pbl9mbGlnaHQYASABKAgSEQoJbGl2ZV93b3JrGAIgASgNEhQKDG1lcmdlX3F1ZXVlZBgEIAEoCBIPCgdzdW1tYXJ5GAUgASgJSgQIAxAEUgxoZWxkX3Byb21wdHMitAEKFFdvcmtzcGFjZUZpbmlzaFdhaXRzEjoKB2Jsb2NrZWQYASABKAsyJC5hZ2VudHJlcGwudjEuV29ya3NwYWNlRmluaXNoQmxvY2tlZEgAiAEBEkIKDW9wZW5fY2hpbGRyZW4YAiABKAsyJi5hZ2VudHJlcGwudjEuV29ya3NwYWNlSGFzT3BlbkNoaWxkcmVuSAGIAQFCCgoIX2Jsb2NrZWRCEAoOX29wZW5fY2hpbGRyZW5CKlooYWdlbnRyZXBsL3Byb3RvL2FnZW50cmVwbC92MTthZ2VudHJlcGx2MWIGcHJvdG8z", [file_agentrepl_v1_family]);
 
 /**
  * WHY the finish is blocked — the same evidence the footer's finish-blocked
@@ -45,13 +45,6 @@ export type WorkspaceFinishBlocked = Message<"agentrepl.v1.WorkspaceFinishBlocke
   liveWork: number;
 
   /**
-   * Held prompts in the held section — undelivered user intent.
-   *
-   * @generated from field: uint32 held_prompts = 3;
-   */
-  heldPrompts: number;
-
-  /**
    * The workspace is queued for, or inside, a merge.
    *
    * @generated from field: bool merge_queued = 4;
@@ -76,7 +69,7 @@ export const WorkspaceFinishBlockedSchema: GenMessage<WorkspaceFinishBlocked> = 
 
 /**
  * Everything a standing finish request waits on. Each blocker clears on its
- * own (a turn or detached work ends, a held prompt is sent or dropped, a merge
+ * own (a turn or detached work ends, a merge
  * leaves the queue, a child finishes or is retargeted away), and the daemon
  * judges the request again on each such edge. Both fields UNSET means nothing
  * blocks the finish any more: it is being carried out.

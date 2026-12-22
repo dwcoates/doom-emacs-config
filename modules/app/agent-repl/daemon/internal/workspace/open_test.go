@@ -802,26 +802,20 @@ func TestCloseBlockerCountsTheLiveWorkItems(t *testing.T) {
 	}
 }
 
-// TestCloseBlockerCountsTheHeldPromptsBehindALeadingBlocker is the whole-picture
-// half: every blocker is computed, so evidence for one that is NOT the leading
-// reason still rides the refusal.
-func TestCloseBlockerCountsTheHeldPromptsBehindALeadingBlocker(t *testing.T) {
-	// Arrange: a turn in flight leads, with a held prompt behind it.
+// TestCloseBlockerIgnoresAHeldPrompt: an undelivered prompt never holds a
+// close back (owner ruling, 2026-12-21).
+func TestCloseBlockerIgnoresAHeldPrompt(t *testing.T) {
+	// Arrange.
 	f := newFixture(t)
 	f.workspace("w1", t.TempDir())
-	turn := wsm.TurnID("t1")
-	f.running.Turn = &turn
 	f.db.held["w1"] = []wsm.HeldPrompt{{Workspace: "w1", Turn: "t2"}}
 
 	// Act.
 	blocked, err := f.verbs.(*verbs).closeBlocker(context.Background(), "w1")
 
 	// Assert.
-	if err != nil {
-		t.Fatalf("closeBlocker: %v", err)
-	}
-	if blocked == nil || blocked.Reason != "turn_in_flight" || blocked.HeldPrompts != 1 {
-		t.Fatalf("blocker = %+v, want turn_in_flight leading with held_prompts 1", blocked)
+	if err != nil || blocked != nil {
+		t.Fatalf("closeBlocker() = (%+v, %v), want quiet", blocked, err)
 	}
 }
 

@@ -1379,6 +1379,7 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 	// (cachelapse/standdown.go).
 	queue, err = promptqueue.New(promptqueue.Deps{
 		SettingsStarted: cacheKeeper.SettingsVisitStarted,
+		Finishes:        verbsRef,
 		Leases:          leasesTellingStandingFinishes{LeaseWatcher: mergeMover, changed: standingFinishes.LeaseChanged},
 		Merges:          mergeMover,
 		// Every submission the queue takes lands in the metrics surface.
@@ -1396,7 +1397,7 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 		Footer:         footerResolver,
 		Sidebar:        sidebarResolver,
 		Edges:          edges,
-		Holds:          holdsTellingStandingFinishes{Sink: feedResolver, changed: standingFinishes.HoldsChanged},
+		Holds:          feedResolver,
 		Client:         fleet.Sender,
 		Revive:         fleet.Start,
 		Watcher:        fleet.Watcher,

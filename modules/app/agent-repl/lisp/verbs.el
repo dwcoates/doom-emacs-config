@@ -792,9 +792,9 @@ front of it can still say why."
             (let* ((blocked (plist-get refusal :value))
                    (summary (plist-get blocked :summary)))
               (agent-repl--info
-               ws "elisp.verbs.finish-blocked ws={ws} turn={turn} live={live} held={held} merge={merge}"
+               ws "elisp.verbs.finish-blocked ws={ws} turn={turn} live={live} merge={merge}"
                :ws ws :turn (prin1-to-string (plist-get blocked :turn-in-flight)) :live (prin1-to-string (plist-get blocked :live-work))
-               :held (prin1-to-string (plist-get blocked :held-prompts)) :merge (prin1-to-string (plist-get blocked :merge-queued)))
+               :merge (prin1-to-string (plist-get blocked :merge-queued)))
               ;; The daemon composes the sentence; when it sent one it is
               ;; echoed verbatim, so a user with no footer in front of them
               ;; still reads WHY.  Without one the footer stays the answer.

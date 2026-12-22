@@ -111,10 +111,10 @@ func TestFinishIsBlockedByAnOccupantsLease(t *testing.T) {
 }
 
 func TestAFinishRefusedAfterItsLeaseReleasesTheLeaseAndTellsTheQueue(t *testing.T) {
-	// Arrange: a finish that nothing else occupies, blocked by a held prompt.
+	// Arrange: a finish that nothing else occupies, blocked by a queued merge.
 	f := newFixture(t)
 	f.workspace("w1", t.TempDir())
-	f.db.held["w1"] = []wsm.HeldPrompt{{Turn: "held-1"}}
+	f.merge.facts["w1"] = footer.MergeFacts{State: "queued"}
 
 	// Act.
 	err := f.verbs.Finish(context.Background(), "w1", wsm.FinishByUser, wsm.OutcomeDelivered, wsm.ChildrenHold)
@@ -352,8 +352,8 @@ func TestFinishRefusesLiveDetachedWork(t *testing.T) {
 	}
 }
 
-func TestFinishRefusesHeldPrompts(t *testing.T) {
-	// Arrange: undelivered user intent is never silently discarded.
+func TestFinishGoesAheadOverAHeldPrompt(t *testing.T) {
+	// Arrange
 	f := newFixture(t)
 	f.workspace("w1", t.TempDir())
 	f.db.held["w1"] = []wsm.HeldPrompt{{Workspace: "w1", Turn: "t1"}}
@@ -362,12 +362,11 @@ func TestFinishRefusesHeldPrompts(t *testing.T) {
 	err := f.verbs.Finish(context.Background(), "w1", wsm.FinishByUser, wsm.OutcomeDelivered, wsm.ChildrenHold)
 
 	// Assert.
-	asRefusal(t, err, "blocked")
-	if f.footer.closing["w1"].Reason != "held_prompts" {
-		t.Fatalf("footer reason = %q, want held_prompts", f.footer.closing["w1"].Reason)
+	if err != nil {
+		t.Fatalf("Finish() = %v, want the workspace finished over its held prompt", err)
 	}
-	if got, want := f.footer.closing["w1"].Detail, "1 held prompts have not been delivered; release or drop them first"; got != want {
-		t.Fatalf("footer detail = %q, want %q", got, want)
+	if len(f.db.closures["w1"]) != 1 {
+		t.Fatalf("closures = %+v, want one", f.db.closures["w1"])
 	}
 }
 
@@ -392,32 +391,6 @@ func TestFinishRefusesALiveDetachedShellWithNoTurnOpen(t *testing.T) {
 	}
 	if f.db.closedFlags["w1"] {
 		t.Fatal("the workspace was closed although detached work was live")
-	}
-}
-
-func TestFinishIsNotBlockedByHoldsTheHeldSectionDoesNotDraw(t *testing.T) {
-	tests := []struct {
-		name string
-		hold wsm.HeldPrompt
-	}{
-		{name: "a workspace notice to the agent", hold: wsm.HeldPrompt{Workspace: "w1", Turn: "t1", Origin: "PROMPT_ORIGIN_DERIVED_WORKSPACE_NOTICE"}},
-		{name: "a retired prompt", hold: wsm.HeldPrompt{Workspace: "w1", Turn: "t1", Tombstone: &wsm.Tombstone{Kind: "dropped"}}},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			// Arrange: the only hold is one the user can neither see nor drop.
-			f := newFixture(t)
-			f.workspace("w1", t.TempDir())
-			f.db.held["w1"] = []wsm.HeldPrompt{tt.hold}
-
-			// Act.
-			err := f.verbs.Finish(context.Background(), "w1", wsm.FinishByUser, wsm.OutcomeDelivered, wsm.ChildrenHold)
-
-			// Assert.
-			if err != nil {
-				t.Fatalf("Close = %v, want the close allowed", err)
-			}
-		})
 	}
 }
 
@@ -887,12 +860,6 @@ func TestFinishSelfStandsOnEverythingButItsOwnTurn(t *testing.T) {
 		arrange func(f *fixture)
 		check   func(t *testing.T, waits *FinishWaits)
 	}{
-		{name: "a held prompt", arrange: func(f *fixture) { f.db.held["w1"] = []wsm.HeldPrompt{{Turn: "held-1"}} },
-			check: func(t *testing.T, waits *FinishWaits) {
-				if waits.Blocked == nil || waits.Blocked.TurnInFlight || waits.Blocked.HeldPrompts != 1 || waits.Family != nil {
-					t.Fatalf("waits = %+v, want the held prompt alone", waits)
-				}
-			}},
 		{name: "an open child", arrange: func(f *fixture) { f.db.noOpenChildrenErr = errOpenChildren },
 			check: func(t *testing.T, waits *FinishWaits) {
 				if waits.Blocked != nil || waits.Family != errOpenChildren {
@@ -1026,7 +993,7 @@ func TestFinishLeavesTheTreeAsItsOutcomeSays(t *testing.T) {
 			f := newFixture(t)
 			ws := f.workspace("w1", t.TempDir())
 			f.git.dirty = tt.dirty
-			f.footer.closing["w1"] = &footer.FinishBlocked{Reason: "held_prompts", Detail: "earlier refusal"}
+			f.footer.closing["w1"] = &footer.FinishBlocked{Reason: "merge_queued", Detail: "earlier refusal"}
 
 			// Act.
 			err := f.verbs.Finish(context.Background(), "w1", wsm.FinishByUser, tt.outcome, wsm.ChildrenHold)
@@ -1124,7 +1091,9 @@ func TestFinishRefusesBeforeAnythingEnds(t *testing.T) {
 		footer  string
 	}{
 		{name: "a delivered finish of a dirty tree", arrange: func(f *fixture) { f.git.dirty = true }, arm: ArmUncommittedChanges},
-		{name: "a blocked finish", arrange: func(f *fixture) { f.db.held["w1"] = []wsm.HeldPrompt{{Workspace: "w1", Turn: "t1"}} }, arm: "blocked", footer: "held_prompts"},
+		{name: "a blocked finish", arrange: func(f *fixture) {
+			f.running.LiveWork = sessionwatcher.LiveWorkSet{Agents: []*conversationv1.AgentId{{Value: "agent-1"}}}
+		}, arm: "blocked", footer: "live_work"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -1349,7 +1318,7 @@ func TestFinishSelfAndFinishStandingRefuseADeliveredFinishOfADirtyTree(t *testin
 			// changes never clear on their own, so they never stand.
 			f := selfFinishing(t)
 			f.git.dirty = true
-			f.db.held["w1"] = []wsm.HeldPrompt{{Turn: "held-1"}}
+			f.merge.facts["w1"] = footer.MergeFacts{State: "queued"}
 
 			// Act.
 			err := tt.finish(f)

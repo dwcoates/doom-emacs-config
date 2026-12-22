@@ -250,6 +250,19 @@ func (v *verbs) closeQuietIntake(ctx context.Context, log dlog.Logger, ws ids.Wo
 		log.Error(opIntakeRetire, "could not judge whether the intake workspace is quiet; it is kept", dlog.WithCause(fields, err))
 		return false, fmt.Errorf("retire the intake workspace %q: %w", ws, err)
 	}
+	// A HELD CARD QUESTION IS THE INTAKE'S OWN WORK still to run: retirement is
+	// the daemon's housekeeping, not anybody closing the workspace, and it
+	// destroys the storage, so it waits for the question.
+	held, err := v.deps.DB.HeldPrompts(ctx, ws)
+	if err != nil {
+		log.Error(opIntakeRetire, "could not read the intake workspace's held prompts; it is kept", dlog.WithCause(fields, err))
+		return false, fmt.Errorf("retire the intake workspace %q: %w", ws, err)
+	}
+	if len(held) > 0 {
+		fields["held_prompts"] = len(held)
+		log.Info(opIntakeRetire, "the intake workspace still holds a question to run; it is retired at a later turn's end", fields)
+		return false, nil
+	}
 	if blocked != nil {
 		fields["blocked"] = blocked.Reason
 		log.Info(opIntakeRetire, "the intake workspace's turn ended with something still standing; it is retired at a later turn's end", fields)

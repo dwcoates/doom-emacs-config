@@ -1,6 +1,7 @@
 package workspace
 
 import (
+	conversationv1 "agentrepl/proto/conversation/v1"
 	"context"
 	"errors"
 	"reflect"
@@ -43,7 +44,6 @@ var blockers = []struct {
 		runningTurn(f, 1)
 		f.running.Turn = nil
 	}},
-	{name: "a held prompt", arrange: func(f *fixture) { f.db.held["w1"] = []wsm.HeldPrompt{{Turn: "held-1"}} }},
 	{name: "a merge in the queue", arrange: func(f *fixture) { f.merge.facts["w1"] = footer.MergeFacts{State: "queued"} }},
 	{name: "a shim relaunch's lease", arrange: func(f *fixture) {
 		f.db.lease = &wsm.Lease{ID: "restart-1", Holder: wsm.HolderRestart, Policy: wsm.PolicyHold}
@@ -166,8 +166,7 @@ func TestFinishStandingRecordsTheSparedTurn(t *testing.T) {
 	// Arrange
 	f := newFixture(t)
 	f.workspace("w1", t.TempDir())
-	runningTurn(f, 0)
-	f.db.held["w1"] = []wsm.HeldPrompt{{Turn: "held-1"}}
+	runningTurn(f, 1)
 
 	// Act
 	waits, err := f.verbs.FinishStanding(context.Background(), "w1", wsm.FinishByAgent, wsm.OutcomeDelivered, wsm.ChildrenHold)
@@ -192,7 +191,7 @@ func TestSpareTurnRecordsNothingWithNoTurnRunning(t *testing.T) {
 	f.workspace("w1", t.TempDir())
 
 	// Act
-	f.verbs.(*verbs).spareTurn(f.log.logger, "w1", FinishWaits{Blocked: &footer.FinishBlocked{Detail: "a held prompt"}})
+	f.verbs.(*verbs).spareTurn(f.log.logger, "w1", FinishWaits{Blocked: &footer.FinishBlocked{Detail: "live detached work"}})
 
 	// Assert
 	if _, ok := dlog.FindRecord(f.log.logger.Records(), dlog.RecordQuery{Operation: opFinish}); ok {
@@ -289,7 +288,6 @@ func TestEachBlockerClearingFinishesTheStandingRequest(t *testing.T) {
 func clearBlockers(f *fixture) {
 	f.running.Turn = nil
 	f.running.LiveWork = sessionwatcher.LiveWorkSet{}
-	delete(f.db.held, "w1")
 	delete(f.merge.facts, "w1")
 	f.db.lease = nil
 	f.db.noOpenChildrenErr = nil
@@ -358,13 +356,13 @@ func TestReconsideringFailsLoudlyOnAFailedRead(t *testing.T) {
 }
 
 func TestReconsideringEveryRequestJudgesEachOne(t *testing.T) {
-	// Arrange: w1 is quiet, w2 still has a held prompt.
+	// Arrange: w1 is quiet, w2 still has a merge queued.
 	f := standingRequest(t, wsm.FinishByAgent)
 	f.workspace("w2", t.TempDir())
 	if err := f.db.RequestFinish(context.Background(), "w2", wsm.FinishRequest{By: wsm.FinishByUser, Outcome: wsm.OutcomeAbandoned}); err != nil {
 		t.Fatalf("RequestFinish: %v", err)
 	}
-	f.db.held["w2"] = []wsm.HeldPrompt{{Turn: "held-1"}}
+	f.merge.facts["w2"] = footer.MergeFacts{State: "queued"}
 
 	// Act
 	err := f.verbs.ReconsiderFinishRequests(context.Background())
@@ -407,7 +405,7 @@ func TestWithdrawingTheFinishRequest(t *testing.T) {
 			f := newFixture(t)
 			f.workspace("w1", t.TempDir())
 			if tt.standing {
-				f.db.held["w1"] = []wsm.HeldPrompt{{Turn: "held-1"}}
+				f.merge.facts["w1"] = footer.MergeFacts{State: "queued"}
 				if _, err := f.verbs.FinishStanding(context.Background(), "w1", wsm.FinishByAgent, wsm.OutcomeDelivered, wsm.ChildrenHold); err != nil {
 					t.Fatalf("CloseStanding: %v", err)
 				}
@@ -470,8 +468,8 @@ func TestTheStandingFinishComposesEveryBlocker(t *testing.T) {
 		wantDetail string
 	}{
 		{name: "nothing blocks", waits: FinishWaits{}},
-		{name: "a quietness blocker", waits: FinishWaits{Blocked: &footer.FinishBlocked{Reason: "held_prompts", Detail: "1 held prompts have not been delivered"}},
-			wantReason: "held_prompts", wantDetail: "waiting to finish: 1 held prompts have not been delivered"},
+		{name: "a quietness blocker", waits: FinishWaits{Blocked: &footer.FinishBlocked{Reason: "live_work", Detail: "1 detached agent is still live"}},
+			wantReason: "live_work", wantDetail: "waiting to finish: 1 detached agent is still live"},
 		{name: "open children", waits: FinishWaits{Family: &wsm.HasOpenChildrenError{Children: []wsm.FamilyRef{{Name: "a"}, {Name: "b"}}}},
 			wantReason: "open_children", wantDetail: "waiting to finish: its open children have not finished: a, b"},
 		{name: "a workspace landing into it", waits: FinishWaits{Family: landing},
@@ -501,7 +499,7 @@ func TestTheStandingFinishComposesEveryBlocker(t *testing.T) {
 func TestTheFinishWaitsOnTheWireCarryEveryBlocker(t *testing.T) {
 	// Arrange
 	waits := FinishWaits{
-		Blocked: &footer.FinishBlocked{TurnInFlight: true, LiveWork: 2, HeldPrompts: 1, MergeQueued: true, Detail: "busy"},
+		Blocked: &footer.FinishBlocked{TurnInFlight: true, LiveWork: 2, MergeQueued: true, Detail: "busy"},
 		Family:  errOpenChildren,
 	}
 
@@ -510,7 +508,7 @@ func TestTheFinishWaitsOnTheWireCarryEveryBlocker(t *testing.T) {
 
 	// Assert
 	b := got.GetBlocked()
-	if !b.GetTurnInFlight() || b.GetLiveWork() != 2 || b.GetHeldPrompts() != 1 || !b.GetMergeQueued() || b.GetSummary() != "busy" {
+	if !b.GetTurnInFlight() || b.GetLiveWork() != 2 || !b.GetMergeQueued() || b.GetSummary() != "busy" {
 		t.Fatalf("blocked = %v, want every field carried", b)
 	}
 	c := got.GetOpenChildren()
@@ -527,7 +525,7 @@ func TestMessageFieldsCarriesEveryScalarFieldWithItsDefault(t *testing.T) {
 	got := messageFields(m)
 
 	// Assert
-	want := map[string]any{"turn_in_flight": false, "live_work": uint32(2), "held_prompts": uint32(0), "merge_queued": false, "summary": "busy"}
+	want := map[string]any{"turn_in_flight": false, "live_work": uint32(2), "merge_queued": false, "summary": "busy"}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("messageFields = %v, want %v", got, want)
 	}
@@ -551,8 +549,8 @@ func TestTheBlockedRefusalAndTheStandingFinishCarryTheSameEvidence(t *testing.T)
 	// Arrange
 	f := newFixture(t)
 	f.workspace("w1", t.TempDir())
-	f.db.held["w1"] = []wsm.HeldPrompt{{Turn: "held-1"}}
-	blocked := &footer.FinishBlocked{HeldPrompts: 1, Detail: "1 held prompts have not been delivered; release or drop them first", Reason: "held_prompts"}
+	f.running.LiveWork = sessionwatcher.LiveWorkSet{Agents: []*conversationv1.AgentId{{Value: "agent-1"}}}
+	blocked := &footer.FinishBlocked{LiveWork: 1, Detail: "1 detached agents and 0 detached shells are still live", Reason: "live_work"}
 
 	// Act
 	err := f.verbs.Finish(context.Background(), "w1", wsm.FinishByUser, wsm.OutcomeDelivered, wsm.ChildrenHold)
@@ -621,7 +619,7 @@ func TestFinishStandingRegistersTheOutcomeItAsked(t *testing.T) {
 			// Arrange.
 			f := newFixture(t)
 			f.workspace("w1", t.TempDir())
-			f.db.held["w1"] = []wsm.HeldPrompt{{Turn: "held-1"}}
+			f.merge.facts["w1"] = footer.MergeFacts{State: "queued"}
 
 			// Act.
 			waits, err := f.verbs.FinishStanding(context.Background(), "w1", wsm.FinishByUser, outcome, wsm.ChildrenHold)
@@ -636,10 +634,10 @@ func TestFinishStandingRegistersTheOutcomeItAsked(t *testing.T) {
 }
 
 func TestFinishStandingRecordsTheDeparentPolicyWithTheRequest(t *testing.T) {
-	// Arrange: a held prompt makes the finish stand.
+	// Arrange: a queued merge makes the finish stand.
 	f := newFixture(t)
 	f.workspace("w1", t.TempDir())
-	f.db.held["w1"] = []wsm.HeldPrompt{{Turn: "held-1"}}
+	f.merge.facts["w1"] = footer.MergeFacts{State: "queued"}
 
 	// Act
 	_, err := f.verbs.FinishStanding(context.Background(), "w1", wsm.FinishByUser, wsm.OutcomeDelivered, wsm.ChildrenDeparent)
@@ -673,5 +671,48 @@ func TestReconsideringADeparentingRequestCarriesItOutDeparenting(t *testing.T) {
 	}
 	if slices.Contains(f.db.familyFinishPolicies, wsm.ChildrenHold) {
 		t.Fatalf("family judged under %v, want de-parent alone", f.db.familyFinishPolicies)
+	}
+}
+
+// TestFinishDue: a turn's end delivers no held prompt exactly when a standing
+// finish is about to be carried out.
+func TestFinishDue(t *testing.T) {
+	standing := func(f *fixture) {
+		record := f.db.workspaces["w1"]
+		record.FinishRequest = &wsm.FinishRequest{By: wsm.FinishByAgent, Outcome: wsm.OutcomeDelivered, Children: wsm.ChildrenHold}
+		f.db.workspaces["w1"] = record
+	}
+	turn := wsm.TurnID("t1")
+	tests := []struct {
+		name    string
+		arrange func(f *fixture)
+		want    bool
+	}{
+		{name: "no request stands", arrange: func(*fixture) {}},
+		{name: "another daemon serves it", arrange: func(f *fixture) { standing(f); f.owner.standing = StandingTransferringAway }},
+		{name: "a request nothing blocks", arrange: standing, want: true},
+		{name: "a request over a held prompt", arrange: func(f *fixture) {
+			standing(f)
+			f.db.held["w1"] = []wsm.HeldPrompt{{Workspace: "w1", Turn: "t2"}}
+		}, want: true},
+		{name: "a request a running turn blocks", arrange: func(f *fixture) { standing(f); f.running.Turn = &turn }},
+		{name: "a request an open child blocks", arrange: func(f *fixture) { standing(f); f.db.noOpenChildrenErr = errOpenChildren }},
+		{name: "a delivered request over a dirty tree", arrange: func(f *fixture) { standing(f); f.git.dirty = true }},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			f := newFixture(t)
+			f.workspace("w1", t.TempDir())
+			tt.arrange(f)
+
+			// Act
+			due, err := f.verbs.FinishDue(context.Background(), "w1")
+
+			// Assert
+			if err != nil || due != tt.want {
+				t.Fatalf("FinishDue() = (%v, %v), want %v", due, err, tt.want)
+			}
+		})
 	}
 }

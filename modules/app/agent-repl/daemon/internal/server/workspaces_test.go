@@ -180,19 +180,18 @@ func TestFinishWorkspaceMapsTheVerbsRefusalsOntoItsArms(t *testing.T) {
 		err  error
 		got  func(*agentreplv1.FinishWorkspaceError) bool
 	}{
-		{name: "blocked carries its five fields", err: &workspace.Refusal{
-			Rpc: "FinishWorkspace", Arm: "blocked", Reason: "2 held prompts are undelivered",
+		{name: "blocked carries its four fields", err: &workspace.Refusal{
+			Rpc: "FinishWorkspace", Arm: "blocked", Reason: "2 detached agents are still live",
 			Fields: map[string]any{
 				"turn_in_flight": true,
 				"live_work":      uint32(3),
-				"held_prompts":   uint32(2),
 				"merge_queued":   true,
-				"summary":        "2 held prompts are undelivered",
+				"summary":        "2 detached agents are still live",
 			},
 		}, got: func(e *agentreplv1.FinishWorkspaceError) bool {
 			b := e.GetBlocked()
-			return b.GetTurnInFlight() && b.GetLiveWork() == 3 && b.GetHeldPrompts() == 2 &&
-				b.GetMergeQueued() && b.GetSummary() == "2 held prompts are undelivered"
+			return b.GetTurnInFlight() && b.GetLiveWork() == 3 &&
+				b.GetMergeQueued() && b.GetSummary() == "2 detached agents are still live"
 		}},
 		{name: "a repository's lead", err: fmt.Errorf("finish: %w", wsm.ErrRepositoryLeadStaysOpen),
 			got: func(e *agentreplv1.FinishWorkspaceError) bool { return e.GetRepositoryLead() != nil }},

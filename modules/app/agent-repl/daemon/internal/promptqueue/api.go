@@ -526,6 +526,13 @@ type Queue interface {
 	Drain(bound time.Duration) bool
 }
 
+// StandingFinishes is the workspace verbs' view of standing finish requests.
+type StandingFinishes interface {
+	// FinishDue reports whether WS has a standing finish request that nothing
+	// blocks, which the standing finishes are about to carry out.
+	FinishDue(ctx context.Context, ws ids.WorkspaceID) (bool, error)
+}
+
 // TurnEdges is told a workspace's turn edges. Both return at once.
 type TurnEdges interface {
 	TurnStarted(ws ids.WorkspaceID)
@@ -575,6 +582,9 @@ type Deps struct {
 	// Merges says which turn asked for a merge, so that turn's end raises no
 	// banner: the merge queue's own banners announce it. REQUIRED.
 	Merges MergeRequests
+	// Finishes says whether a standing finish is about to be carried out, so a
+	// turn's end delivers no held prompt into a closing workspace. REQUIRED.
+	Finishes StandingFinishes
 	// Judge classifies interjection.
 	Judge classifier.Judge
 	// Network says whether a failed classification was the network's, so an

@@ -182,7 +182,7 @@ const (
 // refusal MANIFESTS IN THE FOOTER rather than only in the rpc's answer.
 type FinishBlocked struct {
 	// Reason names what is not quiet: "turn_in_flight", "live_work",
-	// "held_prompts", "merge_queued", "lease_held", or, for a standing close
+	// "merge_queued", "lease_held", or, for a standing close
 	// request alone, "open_children".
 	Reason string
 	// Detail is the human-readable sentence the footer draws. It is also the
@@ -196,8 +196,6 @@ type FinishBlocked struct {
 	TurnInFlight bool
 	// LiveWork counts the detached agents and shells still live.
 	LiveWork uint32
-	// HeldPrompts counts the undelivered held prompts.
-	HeldPrompts uint32
 	// MergeQueued reports a merge that still owes this workspace work.
 	MergeQueued bool
 	// LeaseHolder names the occupant whose lease holds the workspace ("" when

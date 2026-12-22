@@ -415,6 +415,16 @@ func (f *verbsForwarder) reconsiderFinishRequest(ctx context.Context, ws ids.Wor
 	return verbs.ReconsiderFinishRequest(ctx, ws)
 }
 
+// FinishDue implements promptqueue.StandingFinishes, read out of the verbs,
+// which are built after the queue.
+func (f *verbsForwarder) FinishDue(ctx context.Context, ws ids.WorkspaceID) (bool, error) {
+	verbs, err := f.bound("a standing finish was asked whether it is due")
+	if err != nil {
+		return false, err
+	}
+	return verbs.FinishDue(ctx, ws)
+}
+
 // reconsiderFinishRequests is the standing finishes' judgment of every
 // request.
 func (f *verbsForwarder) reconsiderFinishRequests(ctx context.Context) error {

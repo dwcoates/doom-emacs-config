@@ -27,6 +27,7 @@ func TestNewRefusesEachMissingCollaborator(t *testing.T) {
 		return Deps{
 			DB: h.db, Judge: h.judge, Network: &fakeNetwork{}, Feed: h.feed, Footer: h.footer, Sidebar: h.sidebar, Holds: h.holds,
 			Edges:       &fakeEdges{},
+			Finishes:    &fakeFinishes{},
 			Leases:      &fakeLeases{},
 			Merges:      &fakeLeases{},
 			Submissions: &fakeSubmissions{},

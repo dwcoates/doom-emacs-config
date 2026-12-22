@@ -392,3 +392,18 @@ func TestAJoinFoldedIntoTheOldestJoinIsResubmittedWhenThatTurnFails(t *testing.T
 		t.Fatalf("resubmitted = %v, want t2 resubmitted as its own turn", got)
 	}
 }
+
+func TestAFlushSendsNothingAheadOfAStandingFinish(t *testing.T) {
+	// Arrange
+	h := newHarness(t)
+	queuedBehind(t, h, "t1", "t2")
+	h.finishes.due = true
+
+	// Act
+	flush(t, h)
+
+	// Assert
+	if joins := h.sender.joins; len(joins) != 0 || !stillHeld(t, h, "t1") || !stillHeld(t, h, "t2") {
+		t.Fatalf("joins = %v, want both prompts kept held", joins)
+	}
+}

@@ -20,10 +20,8 @@ import (
 // Finish ends a workspace whose work was DELIVERED or ABANDONED, as BY asked:
 // the one way a workspace ends besides a landing, which finishes it once its
 // merge lands (owner ruling, 2026-12-14). It REQUIRES QUIET — no turn in
-// flight, no live work, no held prompts, no queued merge — because undelivered
-// user intent is never silently discarded. A standing cold gate or a parked
-// session does NOT block: neither holds anything the user still owes an
-// answer to.
+// flight, no live work, no queued merge. A standing cold gate, a parked
+// session and an undelivered held prompt do NOT block (blockedClose).
 //
 // A refusal MANIFESTS IN THE FOOTER as well as in the answer, so the user sees
 // why the workspace would not finish where they are looking.
@@ -385,7 +383,7 @@ func (v *verbs) refuseBlockedFinish(log dlog.Logger, ws ids.WorkspaceID, blocked
 //
 // A FINISH SOMETHING ELSE BLOCKS LEAVES THE TURN ALONE. The interrupt is there
 // so the finish can go ahead (interruptBeforeLeaving); a finish that waits on
-// a merge, live work or held prompts cannot, so the workspace stays open and
+// a merge or live work cannot, so the workspace stays open and
 // the turn is not left running unseen, and an interrupt would only cut it
 // short. The turn so spared may be the merge's own: a close asked while a
 // landing's enqueue compaction ran aborted that compaction, and the merge went

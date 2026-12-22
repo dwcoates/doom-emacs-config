@@ -1441,7 +1441,7 @@ said, the tab left in place."
       '((:finish . (:response (:arm :error
                               :value (:cause (:arm :blocked
                                               :value (:turn-in-flight t :live-work 0
-                                                      :held-prompts 0 :merge-queued nil
+                                                      :merge-queued nil
                                                       :summary "a turn is running")))))))
     (agent-repl-verb-finish "ws-one" :delivered)
     (should (agent-repl-test-verbs--messaged-p "finish blocked -- a turn is running"))))
@@ -1452,7 +1452,7 @@ said, the tab left in place."
       '((:finish . (:response (:arm :error
                               :value (:cause (:arm :blocked
                                               :value (:turn-in-flight nil :live-work 2
-                                                      :held-prompts 0 :merge-queued nil
+                                                      :merge-queued nil
                                                       :summary "")))))))
     (agent-repl-verb-finish "ws-one" :delivered)
     (should (agent-repl-test-verbs--messaged-p
@@ -1464,7 +1464,7 @@ said, the tab left in place."
       '((:finish . (:response (:arm :error
                               :value (:cause (:arm :blocked
                                               :value (:turn-in-flight t :live-work 1
-                                                      :held-prompts 3 :merge-queued t
+                                                      :merge-queued t
                                                       :summary "busy")))))))
     (agent-repl-verb-finish "ws-one" :delivered)
     (should-not agent-repl-test-verbs--torn-down)))

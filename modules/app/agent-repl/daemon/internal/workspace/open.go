@@ -9,7 +9,6 @@ import (
 	"path/filepath"
 
 	"agent-repld/internal/dlog"
-	"agent-repld/internal/holdfold"
 	"agent-repld/internal/ids"
 	"agent-repld/internal/resolve/footer"
 	"agent-repld/internal/worktreereap"
@@ -171,11 +170,13 @@ func (v *verbs) Open(ctx context.Context, ws ids.WorkspaceID, progress OpenProgr
 }
 
 // closeBlocker names why a close is refused, or nil when the workspace is
-// quiet. The four blockers are the ruled ones; a standing cold gate and a
-// parked session are deliberately NOT among them.
+// quiet. A standing cold gate and a parked session are deliberately NOT among
+// the blockers, and neither is an undelivered held prompt (owner ruling,
+// 2026-12-21): it stays held on the finished workspace, delivered if it is
+// reopened and dropped with it by the purge.
 //
 // EVERY BLOCKER IS COMPUTED, not just the first one that fires: the refusal
-// carries all four counts as evidence (WorkspaceFinishBlocked, landing 7) and
+// carries all of them as evidence (WorkspaceFinishBlocked, landing 7) and
 // the footer draws the same composed sentence, so the check answers the whole
 // picture and the ORDER below only decides which one the sentence leads with.
 func (v *verbs) closeBlocker(ctx context.Context, ws ids.WorkspaceID) (*footer.FinishBlocked, error) {
@@ -194,20 +195,6 @@ func (v *verbs) blockedClose(ctx context.Context, ws ids.WorkspaceID, ownTurn bo
 		blocked.LiveWork = uint32(agents + shells)
 		liveDetail = fmt.Sprintf("%d detached agents and %d detached shells are still live", agents, shells)
 	}
-	holds, err := v.deps.DB.HeldPrompts(ctx, ws)
-	if err != nil {
-		return nil, fmt.Errorf("read the held prompts: %w", err)
-	}
-	// ONLY WHAT THE HELD SECTION SHOWS BLOCKS (holdfold.Drawn): the refusal
-	// asks the user to release or drop them, which a notice drawn nowhere
-	// (a merge queue or workspace notice to the agent) never lets them do.
-	var held []wsm.HeldPrompt
-	for _, h := range holds {
-		if holdfold.Drawn(h) {
-			held = append(held, h)
-		}
-	}
-	blocked.HeldPrompts = uint32(len(held))
 	mergeState, merging, err := v.pendingMergeOf(ctx, ws)
 	if err != nil {
 		return nil, err
@@ -236,9 +223,6 @@ func (v *verbs) blockedClose(ctx context.Context, ws ids.WorkspaceID, ownTurn bo
 	case blocked.LiveWork > 0:
 		blocked.Reason = "live_work"
 		blocked.Detail = liveDetail
-	case blocked.HeldPrompts > 0:
-		blocked.Reason = "held_prompts"
-		blocked.Detail = fmt.Sprintf("%d held prompts have not been delivered; release or drop them first", len(held))
 	case blocked.MergeQueued:
 		blocked.Reason = "merge_queued"
 		blocked.Detail = fmt.Sprintf("a merge is %s; evict it from the queue first", mergeState)

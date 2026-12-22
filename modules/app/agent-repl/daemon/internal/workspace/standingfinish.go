@@ -82,7 +82,7 @@ func (w FinishWaits) Proto() *agentreplv1.WorkspaceFinishWaits {
 // differently.
 func finishBlockedProto(b *footer.FinishBlocked) *agentreplv1.WorkspaceFinishBlocked {
 	return &agentreplv1.WorkspaceFinishBlocked{
-		TurnInFlight: b.TurnInFlight, LiveWork: b.LiveWork, HeldPrompts: b.HeldPrompts,
+		TurnInFlight: b.TurnInFlight, LiveWork: b.LiveWork,
 		MergeQueued: b.MergeQueued, Summary: b.Detail,
 	}
 }
@@ -222,6 +222,45 @@ func waitsOn(w FinishWaits) string {
 	return "nothing"
 }
 
+// FinishDue reports whether WS has a standing finish request nothing blocks,
+// so the standing finishes are about to carry it out (promptqueue.Deps.
+// Finishes). A delivered finish of a dirty tree is never due: it is withdrawn
+// instead, and the workspace goes on being served.
+func (v *verbs) FinishDue(ctx context.Context, ws ids.WorkspaceID) (bool, error) {
+	record, log, standing, err := v.judgeableRequest(ctx, ws)
+	if err != nil || !standing {
+		return false, err
+	}
+	request := record.FinishRequest
+	waits, err := v.finishWaits(ctx, log, record, request.By, request.Children, false)
+	if err != nil || !waits.None() {
+		return false, err
+	}
+	err = v.refuseUncommitted(ctx, log, record, request.Outcome)
+	if refused, ok := AsRefusal(err); ok && refused.Arm == ArmUncommittedChanges {
+		return false, nil
+	}
+	return err == nil, err
+}
+
+// judgeableRequest answers WS's record and logger when it has a standing
+// finish request this daemon is to judge: none for a workspace another daemon
+// serves (owned), a finished one, or one with no request.
+func (v *verbs) judgeableRequest(ctx context.Context, ws ids.WorkspaceID) (wsm.Workspace, dlog.Logger, bool, error) {
+	record, log, err := v.owned(ctx, opStandingFinish, ws)
+	if err != nil {
+		if _, refused := AsRefusal(err); refused {
+			return wsm.Workspace{}, nil, false, nil
+		}
+		return wsm.Workspace{}, nil, false, err
+	}
+	if record.Finished || record.FinishRequest == nil {
+		log.Debug(opStandingFinish, "no finish request stands, so there is nothing to judge", dlog.Context{"finished": record.Finished})
+		return record, log, false, nil
+	}
+	return record, log, true, nil
+}
+
 // ReconsiderFinishRequest judges WS's standing finish request again: a
 // finished workspace or one with no request is left alone; one something still
 // blocks keeps waiting, its footer state brought up to date; a quiet one with
@@ -234,16 +273,9 @@ func waitsOn(w FinishWaits) string {
 // registered is withdrawn: they never clear on their own, and the finish would
 // only be refused on every edge.
 func (v *verbs) ReconsiderFinishRequest(ctx context.Context, ws ids.WorkspaceID) error {
-	record, log, err := v.owned(ctx, opStandingFinish, ws)
-	if err != nil {
-		if _, refused := AsRefusal(err); refused {
-			return nil
-		}
+	record, log, standing, err := v.judgeableRequest(ctx, ws)
+	if err != nil || !standing {
 		return err
-	}
-	if record.Finished || record.FinishRequest == nil {
-		log.Debug(opStandingFinish, "no finish request stands, so there is nothing to judge", dlog.Context{"finished": record.Finished})
-		return nil
 	}
 	by, outcome, children := record.FinishRequest.By, record.FinishRequest.Outcome, record.FinishRequest.Children
 	waits, err := v.finishWaits(ctx, log, record, by, children, false)

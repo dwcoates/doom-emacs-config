@@ -503,7 +503,30 @@ func (q *queue) mayPop(ctx context.Context, ws ids.WorkspaceID, log dlog.Logger)
 	if held && lease.Policy == wsm.PolicyHold {
 		return &lease, true, nil
 	}
+	due, err := q.finishDue(ctx, ws, opTurnEnded, log)
+	if err != nil {
+		return nil, false, err
+	}
+	if due {
+		q.logPopRefusal(ctx, ws, log, logsite.Msg("a standing finish is due; the held entries stay held for the finished workspace"), nil)
+		return nil, false, nil
+	}
 	return nil, true, nil
+}
+
+// finishDue reports whether a standing finish of WS is about to be carried
+// out, in which case nothing held is delivered: A STANDING FINISH OUTRANKS THE
+// HELD PROMPTS (owner ruling, 2026-12-21: undelivered prompts never hold a
+// close back). The edge that leaves nothing blocking the finish also reaches
+// the queue's deliveries, so without this the close and the delivery race. A
+// judgment that failed is recorded under OP and delivers nothing.
+func (q *queue) finishDue(ctx context.Context, ws ids.WorkspaceID, op string, log dlog.Logger) (bool, error) {
+	due, err := q.deps.Finishes.FinishDue(ctx, ws)
+	if err != nil {
+		log.Error(op, "could not judge whether a standing finish is due; nothing is delivered", dlog.Context{"cause": err.Error()})
+		return false, fmt.Errorf("judge the standing finish of %q: %w", ws, err)
+	}
+	return due, nil
 }
 
 // nextDeliverable picks the hold a turn end delivers, and counts the holds a
