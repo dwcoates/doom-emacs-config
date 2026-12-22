@@ -387,17 +387,8 @@ func (s *sequence) releaseGoneServing(ctx context.Context, log dlog.Logger, repo
 		log.Debug(op, "no serving row names a daemon that no longer runs", dlog.Context{"instance": string(s.deps.Instance)})
 		return nil
 	}
-	workspaces := make([]string, 0, len(released))
-	instances := make([]string, 0, len(released))
-	for _, r := range released {
-		workspaces = append(workspaces, string(r.Workspace))
-		if !slices.Contains(instances, string(r.Instance)) {
-			instances = append(instances, string(r.Instance))
-		}
-	}
-	log.Info(op, "released the serving rows naming daemons that no longer run; this daemon claims each workspace it brings up or registers", dlog.Context{
-		"instance": string(s.deps.Instance), "released": len(released), "workspaces": workspaces, "gone_instances": instances,
-	})
+	log.Info(op, "released the serving rows naming daemons that no longer run; this daemon claims each workspace it brings up or registers",
+		dlog.Merge(dlog.Context{"instance": string(s.deps.Instance)}, wsm.ReleasedServingContext(released)))
 	return nil
 }
 
