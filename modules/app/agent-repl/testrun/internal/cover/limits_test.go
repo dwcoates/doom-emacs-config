@@ -3,11 +3,10 @@ package cover
 import (
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
-	"time"
 
 	"agentrepl/testrun/internal/command"
+	"agentrepl/testrun/internal/command/commandtest"
 )
 
 func TestEveryHangingReportCommandFailsAtItsBound(t *testing.T) {
@@ -27,12 +26,10 @@ func TestEveryHangingReportCommandFailsAtItsBound(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			// Arrange: a program that never answers, as go on PATH.
-			old := *tt.limit
-			t.Cleanup(func() { *tt.limit = old })
-			*tt.limit = command.Limit{Expected: 40 * time.Millisecond, Bound: 100 * time.Millisecond}
+			commandtest.Expire(t, tt.limit)
 			bin := t.TempDir()
 			hanging := filepath.Join(bin, "go")
-			if err := os.WriteFile(hanging, []byte("#!/bin/sh\nexec /bin/sleep 300\n"), 0o755); err != nil {
+			if err := os.WriteFile(hanging, []byte(commandtest.Hang), 0o755); err != nil {
 				t.Fatal(err)
 			}
 			t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
@@ -41,14 +38,10 @@ func TestEveryHangingReportCommandFailsAtItsBound(t *testing.T) {
 			out, err := tt.run(t.TempDir(), hanging)
 
 			// Assert
-			if err == nil || out != nil {
-				t.Fatalf("= %q, %v; want an error and no output", out, err)
+			if out != nil {
+				t.Fatalf("output = %q, want none", out)
 			}
-			for _, w := range []string{tt.want, "did not answer within 100ms", "it is expected within 40ms"} {
-				if !strings.Contains(err.Error(), w) {
-					t.Errorf("err = %v, want it to mention %q", err, w)
-				}
-			}
+			commandtest.AssertTimedOut(t, err, tt.want)
 		})
 	}
 }
