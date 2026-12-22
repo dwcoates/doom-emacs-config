@@ -1170,8 +1170,10 @@ body {
   margin-left: 0.5em; letter-spacing: normal; font-weight: 400; text-transform: none; font-size: 0.85em; white-space: nowrap;
   color: var(--repo-head-expanded);
 }
-/* ONLY THE DURATION SWITCHES WORKSPACE, so it alone offers the pointer. */
-#ws-sidebar .sb-mq-last-merge-age { cursor: pointer; }
+/* ONLY THE DURATION SWITCHES WORKSPACE and only "N today" shows Recently
+   Merged, so those two alone offer the pointer. */
+#ws-sidebar .sb-mq-last-merge-age,
+#ws-sidebar .sb-mq-merges-today { cursor: pointer; }
 #ws-sidebar .sb-subsection.folded > .sb-subsection-head > .sb-mq-last-merge,
 #ws-sidebar .sb-subsection[data-empty] > .sb-subsection-head > .sb-mq-last-merge { color: var(--repo-head-collapsed); }
 #ws-sidebar .sb-subsection-head > .sb-mq-head-word { margin-left: 0.5em; letter-spacing: normal; font-weight: 400; text-transform: none; }

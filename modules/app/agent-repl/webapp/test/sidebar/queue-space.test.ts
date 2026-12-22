@@ -24,6 +24,7 @@ import {
   type RosterOpenRowSpaceMergeQueue,
   type RosterRowQueue,
 } from "../../../proto/gen/ts/frontend/v1/sidebar_pb";
+import { UpdateSidebarViewResponseSchema } from "../../../proto/gen/ts/agentrepl/v1/endpoint_update_sidebar_view_pb";
 import { SelectInEditorResponseSchema } from "../../../proto/gen/ts/agentrepl/v1/endpoint_select_in_editor_pb";
 import { MERGE_GLYPH } from "../../src/merge-glyph.js";
 import { MalformedView } from "../../src/rpc/malformed.js";
@@ -38,6 +39,7 @@ import {
   queueSwitchOf,
   QUEUE_LAST_MERGE_AGE_CLASS,
   QUEUE_LAST_MERGE_CLASS,
+  QUEUE_MERGES_TODAY_CLASS,
   QUEUE_PAUSED_ATTRIBUTE,
   QUEUE_WAITING_ATTRIBUTE,
   QUEUE_WORD_ATTRIBUTE,
@@ -99,6 +101,11 @@ function recording(): { calls: string[]; sc: ReturnType<typeof sidebarContext> }
       selectInEditor: (request) => {
         calls.push(`select ${request.workspace?.id ?? ""}`);
         return create(SelectInEditorResponseSchema, { result: { case: "success", value: { route: { case: "relayed", value: {} } } } });
+      },
+      updateSidebarView: (request) => {
+        const change = request.change;
+        calls.push(`view ${change.case ?? ""} ${change.case === "showSection" ? (change.value.section?.section.case ?? "") : ""}`);
+        return create(UpdateSidebarViewResponseSchema, { result: { case: "success", value: {} } });
       },
       updateMergeQueue: (request) => {
         calls.push(`queue ${request.action.case ?? ""}`);
@@ -385,6 +392,51 @@ describe("the merge queue's header", () => {
 
     // Assert
     expect([calls, headerClicks]).toEqual([["select w-merged"], 0]);
+  });
+
+  it("shows Recently Merged on a click of today's count, keeping the click from the header", async () => {
+    // Arrange
+    const { calls, sc } = recording();
+    const box = document.createElement("div");
+    const label = document.createElement("span");
+    box.appendChild(label);
+    document.body.appendChild(box);
+    let headerClicks = 0;
+    box.addEventListener("click", () => headerClicks++);
+    decorateQueueHeader(box, label, header({ case: "running", value: {} }, 0n), sc, "h");
+
+    // Act
+    box.querySelector<HTMLElement>(`.${QUEUE_MERGES_TODAY_CLASS}`)?.click();
+    await settle();
+
+    // Assert
+    expect([calls, headerClicks]).toEqual([["view showSection recentlyMerged"], 0]);
+  });
+
+  it("draws today's count alone as the clickable words", () => {
+    // Arrange
+    const sc = sidebarContext(appContext({}));
+    const box = document.createElement("div");
+    const label = document.createElement("span");
+    box.appendChild(label);
+
+    // Act
+    decorateQueueHeader(box, label, header({ case: "running", value: {} }, 0n), sc, "h");
+
+    // Assert
+    expect(box.querySelector(`.${QUEUE_MERGES_TODAY_CLASS}`)?.textContent).toBe("3 today");
+  });
+
+  it("offers the pointer over today's count", () => {
+    // Arrange
+    const today = document.createElement("span");
+    today.className = QUEUE_MERGES_TODAY_CLASS;
+
+    // Act
+    const cursor = inRail(today, () => cascadedValue(today, "cursor"));
+
+    // Assert
+    expect(cursor).toBe("pointer");
   });
 
   it("leaves a click on the last merge's other words to the header", async () => {
