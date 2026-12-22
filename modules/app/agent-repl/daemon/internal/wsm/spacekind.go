@@ -39,6 +39,19 @@ func (k SpaceKind) MadeWithItsSpace() bool {
 	return k == SpaceSubsection || k == SpaceOneShots || k == SpaceMergeQueue
 }
 
+// OwnName answers the name the workspace is addressed by as itself, false for
+// the lead of a space made with its lead: such a lead's name is its SPACE's,
+// by which it is addressed only as that space, within its repository
+// (SpaceLeadHeadsNamed, the rule WorkspaceHeadsNamed keeps). Every match of a
+// name against the listing goes through it, so two repositories' same-named
+// spaces never collide and a space never holds a workspace's name.
+func (w Workspace) OwnName() (string, bool) {
+	if w.Leads.MadeWithItsSpace() {
+		return "", false
+	}
+	return w.Name, true
+}
+
 // spaceKindsDDL is the layout-240 addition: the kind of space each workspace
 // leads, STORED (workspaces.leads), and the moment a lead's worktree began to
 // be owed (workspaces.worktree_owed_at, worktreeowed.go).

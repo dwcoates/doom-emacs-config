@@ -357,7 +357,7 @@ func resolveName(registry []wsm.Workspace, name string, caller ids.WorkspaceID) 
 	var open []wsm.Workspace
 	closed := false
 	for _, w := range registry {
-		if w.Name != name {
+		if own, named := w.OwnName(); !named || own != name {
 			continue
 		}
 		if w.Finished {

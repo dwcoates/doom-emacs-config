@@ -1306,7 +1306,10 @@ live sessions behind at a deploy (2026-12-21). Only the arrangement sets
 them apart, reading the members (`wsm.Arrangement.Workspaces`) and the leads
 (`wsm.Arrangement.SpaceLeads`) each on their own, and the roster's
 composition takes both in (`RosterWorkspaces`), drawing each lead as its
-space's header. A repository's lead never sits in a subsection.
+space's header. A match of a NAME against a listing goes through
+`wsm.Workspace.OwnName`, which answers none for a lead made with its space:
+that lead's name is its space's. A repository's lead never sits in a
+subsection.
 
 - The sidebar and the Emacs tab bar walk ONE order (`resolve/sidebar/arrangement.go`):
   repository by repository, its walk's entries in order (a subsection's

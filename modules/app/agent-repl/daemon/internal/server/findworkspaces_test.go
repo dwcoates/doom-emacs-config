@@ -811,3 +811,55 @@ func TestFindWorkspacesRefusesAMalformedLogin(t *testing.T) {
 		})
 	}
 }
+
+// TestFindWorkspacesResolvesASpaceLeadInEveryReference covers a space's lead
+// named by each of a find's workspace references.
+func TestFindWorkspacesResolvesASpaceLeadInEveryReference(t *testing.T) {
+	ref := &workspacev1.WorkspaceRef{Id: "ws-lead", Dir: "/src/lead"}
+	requests := map[string]*agentreplv1.FindWorkspacesRequest{
+		"parent":     {Parent: ref},
+		"caller":     {Caller: ref},
+		"created_by": {CreatedBy: ref},
+		"login workspace": {Login: &agentreplv1.FindWorkspacesLogin{
+			Login: &agentreplv1.FindWorkspacesLogin_OfWorkspace{OfWorkspace: ref}}},
+	}
+	for _, kind := range []wsm.SpaceKind{wsm.SpaceRepository, wsm.SpaceSubsection, wsm.SpaceOneShots, wsm.SpaceMergeQueue} {
+		for name, request := range requests {
+			t.Run(string(kind)+" lead as "+name, func(t *testing.T) {
+				// Arrange
+				h := findHarness(t)
+				h.DB.workspaces["ws-lead"] = wsm.Workspace{ID: "ws-lead", Repo: "repo-1", Dir: "/src/lead", Name: "lead", Leads: kind}
+
+				// Act
+				resp, err := h.Client.FindWorkspaces(context.Background(), connect.NewRequest(request))
+
+				// Assert
+				if err != nil || resp.Msg.GetSuccess() == nil {
+					t.Fatalf("FindWorkspaces = %v, %v; want the lead resolved", resp, err)
+				}
+			})
+		}
+	}
+}
+
+// TestFindWorkspacesNamesTheSpaceLeadAWorkspaceReferences covers a workspace
+// whose parent and creator is a space's lead.
+func TestFindWorkspacesNamesTheSpaceLeadAWorkspaceReferences(t *testing.T) {
+	// Arrange
+	h := findHarness(t)
+	h.DB.workspaces["ws-lead"] = wsm.Workspace{ID: "ws-lead", Repo: "repo-1", Dir: "/src/lead", Name: "lead", Leads: wsm.SpaceSubsection}
+	open := h.DB.workspaces["ws-open"]
+	lead := ids.WorkspaceID("ws-lead")
+	open.Parent, open.RequestedBy = &lead, &lead
+	h.DB.workspaces["ws-open"] = open
+
+	// Act
+	resp, err := h.Client.FindWorkspaces(context.Background(), connect.NewRequest(&agentreplv1.FindWorkspacesRequest{
+		Parent: &workspacev1.WorkspaceRef{Id: "ws-lead"}}))
+
+	// Assert
+	found := resp.Msg.GetSuccess().GetComplete().GetWorkspaces()
+	if err != nil || len(found) != 1 || found[0].GetParent().GetDir() != "/src/lead" || found[0].GetCreatedBy().GetDir() != "/src/lead" {
+		t.Fatalf("FindWorkspaces = %v, %v; want the child naming the lead", resp, err)
+	}
+}

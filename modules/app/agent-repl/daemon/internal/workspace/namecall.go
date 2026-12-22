@@ -349,7 +349,9 @@ func (v *verbs) registeredHolders(ctx context.Context) (map[string]ids.Workspace
 	}
 	held := make(map[string]ids.WorkspaceID, 2*len(records))
 	for _, record := range records {
-		held[record.Name] = record.ID
+		if name, named := record.OwnName(); named {
+			held[name] = record.ID
+		}
 		if record.Branch != "" {
 			held[record.Branch] = record.ID
 		}
