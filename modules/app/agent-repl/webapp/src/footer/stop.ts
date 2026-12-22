@@ -25,7 +25,7 @@
  * EVERY OUTCOME DRAWS AT THE CONTROL, per the call-site rule: the user clicked
  * here and is looking here, and no view is pushed to tell them what happened.
  */
-import { createControl } from "../control.js";
+import { createControl, onOwnClick } from "../control.js";
 import { countNoun } from "../count-noun.js";
 import { create } from "@bufbuild/protobuf";
 import {
@@ -173,9 +173,7 @@ function interruptControl(ctx: AppContext, spec: ControlSpec): HTMLElement {
   button.appendChild(document.createTextNode(` ${spec.label}`));
   wrapper.appendChild(button);
 
-  button.addEventListener("click", (event: MouseEvent) => {
-    event.preventDefault();
-    event.stopPropagation();
+  onOwnClick(button, () => {
     void guardMalformed(ctx, "footer.stop", issue(ctx, spec, wrapper, false));
   });
   return wrapper;
@@ -382,9 +380,7 @@ function drawConfirm(
     liveAgentCount === 1n
       ? "also stop 1 live agent?"
       : `also stop ${liveAgentCount} live agents?`;
-  confirm.addEventListener("click", (event: MouseEvent) => {
-    event.preventDefault();
-    event.stopPropagation();
+  onOwnClick(confirm, () => {
     void guardMalformed(ctx, "footer.stop-confirm", issue(ctx, spec, wrapper, true));
   });
   wrapper.appendChild(confirm);

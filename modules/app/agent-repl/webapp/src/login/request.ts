@@ -8,7 +8,7 @@
  * so it raises this page-level request, and `main.ts` answers it with the
  * overlay's own `open`. One overlay, one request, whichever control asked.
  */
-import { createControl } from "../control.js";
+import { createControl, onOwnClick } from "../control.js";
 import { createLogger } from "../log.js";
 
 const log = createLogger("webapp.login.request");
@@ -69,9 +69,7 @@ export function drawSignInAction(className: string, operation: string): HTMLElem
   button.className = className;
   button.setAttribute(SIGN_IN_ACTION_ATTRIBUTE, SIGN_IN_ACTION);
   button.textContent = "sign in";
-  button.addEventListener("click", (event) => {
-    event.preventDefault();
-    event.stopPropagation();
+  onOwnClick(button, () => {
     log.info("the reader asked to sign in from the feed", { operation });
     requestLogin(button);
   });

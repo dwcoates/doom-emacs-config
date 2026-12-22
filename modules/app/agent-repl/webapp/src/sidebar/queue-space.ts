@@ -29,7 +29,7 @@ import {
   type RosterOpenRowSpaceMergeQueuePaused,
   type RosterRowQueue,
 } from "../../../proto/gen/ts/frontend/v1/sidebar_pb";
-import { createControl, labelledControl } from "../control.js";
+import { createControl, labelledControl, onOwnClick } from "../control.js";
 import { formatAge, formatElapsed } from "../duration.js";
 import { decorativeElement } from "../dom.js";
 import { roundSuffix, STATE_GLYPHS } from "../feed/merge/tab-strip.js";
@@ -302,9 +302,7 @@ export function decorateQueueHeader(box: HTMLElement, label: HTMLElement, u: Ros
     glyph.title = title;
     glyph.setAttribute("aria-label", title);
   });
-  glyph.addEventListener("click", (event) => {
-    event.preventDefault();
-    event.stopPropagation();
+  onOwnClick(glyph, () => {
     void switchQueue(glyph, sc, repository, queueSwitchOf(u, path));
   });
   label.before(glyph);
@@ -325,9 +323,7 @@ export function decorateQueueHeader(box: HTMLElement, label: HTMLElement, u: Ros
     // LANDED (owner request, 2026-12-22), and never reaches the header's own
     // click (which folds the space). The words around it are the header's.
     const workspace = requireMessage(u.lastMerge.workspace, `${path}.last_merge.workspace`);
-    age.addEventListener("click", (event) => {
-      event.preventDefault();
-      event.stopPropagation();
+    onOwnClick(age, () => {
       void selectWorkspace(age, sc, workspace);
     });
     tickPaint(sc, (nowMs) => {
@@ -357,9 +353,7 @@ function drawMergesToday(count: number, sc: SidebarContext): HTMLElement {
   const today = document.createElement("span");
   today.className = QUEUE_MERGES_TODAY_CLASS;
   today.textContent = `${count} today`;
-  today.addEventListener("click", (event) => {
-    event.preventDefault();
-    event.stopPropagation();
+  onOwnClick(today, () => {
     showSection(sc.ctx, create(RosterShownSectionSchema, { section: { case: "recentlyMerged", value: {} } }), "Recently Merged");
   });
   return today;

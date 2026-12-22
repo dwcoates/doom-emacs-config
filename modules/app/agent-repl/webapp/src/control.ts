@@ -178,3 +178,16 @@ export async function whileControlsDisabled<T>(root: Element | null, call: () =>
     setControlsDisabled(root, false);
   }
 }
+
+/**
+ * Listen for EL's click and keep it EL's alone: the default action is
+ * prevented and the click never reaches a parent's listener, then ACT runs.
+ * Every control standing inside something clickable listens through this.
+ */
+export function onOwnClick(el: Element, act: (event: Event) => unknown): void {
+  el.addEventListener("click", (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    void act(event);
+  });
+}

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /** The one control; the proof nothing in src builds a `<button>` itself is rules/control.rules.test.ts. */
 import { afterEach, describe, expect, it } from "vitest";
-import { CONTROL_SELECTOR, armButtonRole, createControl, isControl, labelledControl, setControlsDisabled, whileControlsDisabled } from "../src/control.js";
+import { CONTROL_SELECTOR, armButtonRole, createControl, isControl, labelledControl, onOwnClick, setControlsDisabled, whileControlsDisabled } from "../src/control.js";
 import { captureLogRecords, forwardedRecord } from "./log-capture.js";
 
 afterEach(() => {
@@ -392,5 +392,55 @@ describe("whileControlsDisabled", () => {
     });
     // Assert
     expect(ran).toBe(true);
+  });
+});
+
+describe("onOwnClick", () => {
+  /** A child listened on through `onOwnClick`, inside a parent counting its clicks. */
+  function clicked(): { acted: Event[]; parentClicks: number; event: MouseEvent } {
+    const parent = document.createElement("div");
+    const child = document.createElement("span");
+    parent.appendChild(child);
+    const seen = { acted: [] as Event[], parentClicks: 0, event: new MouseEvent("click", { bubbles: true, cancelable: true }) };
+    parent.addEventListener("click", () => seen.parentClicks++);
+    onOwnClick(child, (event) => seen.acted.push(event));
+    child.dispatchEvent(seen.event);
+    return seen;
+  }
+
+  it("runs the act with the click", () => {
+    // Arrange / Act
+    const { acted, event } = clicked();
+
+    // Assert
+    expect(acted).toEqual([event]);
+  });
+
+  it("keeps the click from the parent", () => {
+    // Arrange / Act
+    const { parentClicks } = clicked();
+
+    // Assert
+    expect(parentClicks).toBe(0);
+  });
+
+  it("prevents the default action", () => {
+    // Arrange / Act
+    const { event } = clicked();
+
+    // Assert
+    expect(event.defaultPrevented).toBe(true);
+  });
+
+  it("is what every click listener claiming its click goes through", () => {
+    // Arrange
+    const sources = import.meta.glob<string>("../src/**/*.{ts,tsx}", { query: "?raw", import: "default", eager: true });
+    const handRolled = /addEventListener\("click",[^\n]*\{\n\s*\w+\.(?:preventDefault|stopPropagation)\(\);\n\s*\w+\.(?:preventDefault|stopPropagation)\(\);/;
+
+    // Act
+    const files = Object.keys(sources).filter((file) => file !== "../src/control.ts" && handRolled.test(sources[file]));
+
+    // Assert
+    expect(files).toEqual([]);
   });
 });

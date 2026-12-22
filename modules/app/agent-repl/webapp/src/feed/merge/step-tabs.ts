@@ -19,7 +19,7 @@
  * NO COUNTING (R5 still holds): "3/7" is the daemon's two figures side by
  * side, never a count of the narration lines under it.
  */
-import { armButtonRole } from "../../control.js";
+import { armButtonRole, onOwnClick } from "../../control.js";
 import { renderMergeCommitLink } from "../../link.js";
 import { createLogger } from "../../log.js";
 import { guardMalformed } from "../../rpc/guard.js";
@@ -188,9 +188,7 @@ function drawReplayTarget(
   el.setAttribute("data-merge-target", "");
   el.textContent = branch;
   armButtonRole(el);
-  el.addEventListener("click", (event) => {
-    event.preventDefault();
-    event.stopPropagation();
+  onOwnClick(el, () => {
     void guardMalformed(rc.ctx, "feed.merge.replay-target", openAndJumpToWorkspace(host, rc.ctx, workspace, TARGET_JUMP));
   });
   return el;
