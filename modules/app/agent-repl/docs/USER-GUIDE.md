@@ -233,7 +233,7 @@ Two marks an agent sets on its own workspace show on every surface:
   - landed: `SPC TAB M` runs the repository's deploy on the workspace's branch, and the workspace finishes once it deploys;
   - delivered: the work ended with nothing to land, such as an answered question;
   - abandoned: the work was given up.
-- `SPC j d` finishes the current workspace, asking whether its work was delivered or abandoned.
+- `SPC j d` (or `SPC TAB d`) finishes the current workspace, asking whether its work was delivered or abandoned.
   - A delivered finish is refused while the worktree holds uncommitted changes; commit them, or finish it as abandoned.
   - A workspace that is still busy (a turn running, held prompts, a merge in line) is not finished, and the footer says why.
   - A workspace with open children asks one key: `This workspace has children. Cancel (x), Close all (a), Close and de-parent children (c)`.
@@ -244,7 +244,7 @@ Two marks an agent sets on its own workspace show on every surface:
 - **A finished workspace keeps its branch and its conversation, and loses its worktree.**
   - Reopening it (`SPC TAB C-r`) checks its branch out again and resumes its conversation.
 - **Three days after it finishes, a workspace is purged**: its conversation and its record are deleted, and only its branch stays. A purged workspace cannot be reopened.
-- `SPC j x` kills a workspace's session; the workspace stays open, and your next prompt brings its session back.
+- `SPC j x` (or `SPC TAB x`) kills a workspace's session; the workspace stays open, and your next prompt brings its session back.
 
 ## The summary and the workspace's links
 
