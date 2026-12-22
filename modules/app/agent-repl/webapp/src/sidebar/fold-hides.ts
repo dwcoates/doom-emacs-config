@@ -1,21 +1,21 @@
 /**
- * fold-hides — THE FOLD INDICATOR (owner ruling, 2026-12-01): a folded
- * workspace row strikes its name ONLY while its fold actually hides a
- * workspace, and draws "(N)" beside its name then too, N being how many it
- * hides at every depth. A row whose fold hides nothing (every workspace under
- * it is drawn anyway) draws neither.
+ * fold-hides — THE FOLD INDICATOR (owner ruling, 2026-12-01): a workspace
+ * row draws "(N)" beside its name ONLY while its fold actually hides a
+ * workspace, N being how many it hides at every depth. A row whose fold hides
+ * nothing (every workspace under it is drawn anyway) draws no "(N)".
  *
- * A SPACE'S HEADER IS STRUCK WHENEVER ITS BOX IS FOLDED, hiding nothing
- * included (owner request, 2026-12-19): the stylesheet reads the folded class
- * alone there, not this indicator. A space's header draws no "(N)" of this
+ * A FOLDED NAME IS STRUCK WHENEVER ITS BOX IS FOLDED, hiding nothing
+ * included, a space's header and a workspace row alike (owner requests,
+ * 2026-12-19 and 2026-12-22): the stylesheet reads the folded class alone,
+ * not this indicator. A space's header draws no "(N)" of this
  * indicator: a subsection's, the one-shots' and the merge queue's draw their
  * own count of hidden workspaces instead (`space-count.ts`), in the same "(N)"
  * (`hidden-count.ts`), and a repository's none.
  *
  * THE DAEMON COUNTS (frontend.v1.RosterFoldHides), so this module only draws
  * its number: a workspace row paints it through `paintFoldHides` (the box
- * wears `data-fold-hides`, under which the stylesheet strikes a folded row's
- * name, and the name carries the "(N)"), a space's header through
+ * wears `data-fold-hides`, under which the stylesheet shows the "(N)" the
+ * name carries), a space's header through
  * `paintFoldHidesMark` (the attribute alone). The fold itself is still the
  * box's folded class (`folded-class.ts`).
  */
@@ -23,7 +23,7 @@ import type { RosterFoldHides } from "../../../proto/gen/ts/frontend/v1/sidebar_
 import { MalformedView } from "../rpc/malformed.js";
 import { drawHiddenCount, hiddenCountText } from "./hidden-count.js";
 
-/** The attribute a box wears while its fold hides a workspace; the stylesheet strikes a folded workspace row's name under it. */
+/** The attribute a box wears while its fold hides a workspace; the stylesheet shows a workspace row's "(N)" under it. */
 export const FOLD_HIDES_ATTRIBUTE = "data-fold-hides";
 
 /** The class of the "(N)" a box's header draws while its fold hides a workspace. */
