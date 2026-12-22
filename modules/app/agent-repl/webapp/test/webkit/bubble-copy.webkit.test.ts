@@ -81,6 +81,13 @@ const SHORT = [
   "a short final response, zoomed in",
 ];
 
+/**
+ * The short cases whose first line is their widest, so the first line and the
+ * control alone set the bubble's width. Answering entries open with their
+ * short path line, and a later, wider line sets the width there.
+ */
+const FIRST_LINE_WIDEST = SHORT.filter((name) => !name.startsWith("a prompt of answering entries"));
+
 /** The cases whose first line reaches the bubble's cap, so it wraps short of the control. */
 const AT_CAP = ["a long prompt, folded", "a long prompt, opened", "a long prompt, folded, not selected", "a long final response"];
 
@@ -159,7 +166,9 @@ describe("a bubble's copy control in WebKit", () => {
     it(`shares the first line of text, never a line of its own: ${name}`, () => {
       expect([measured[name].firstLineBeside, measured[name].besideLines]).toEqual([true, 1]);
     });
+  }
 
+  for (const name of FIRST_LINE_WIDEST) {
     it(`widens the bubble just enough for it: ${name}`, () => {
       // The text gap (0.6em) and the body's own inset are the whole slack.
       expect(measured[name].slack).toBeLessThan(24);

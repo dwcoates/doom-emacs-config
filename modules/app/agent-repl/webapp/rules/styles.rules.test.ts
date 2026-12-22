@@ -2942,7 +2942,7 @@ describe("a bubble's copy control is one line tall", () => {
   it("keeps a header strip's first line clear of the control by the same room", () => {
     // Act + Assert
     expect(
-      valueOf(allDeclarationsOf(".bubble:has(> .bubble-scroll > .bubble-copy) > .bubble-strip:first-child"), "padding-right"),
+      valueOf(allDeclarationsOf(".bubble:has(> .bubble-box > .bubble-copy) > .bubble-strip:first-child"), "padding-right"),
     ).toBe("var(--bubble-copy-room)");
   });
 });

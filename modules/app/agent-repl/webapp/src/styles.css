@@ -3534,8 +3534,10 @@ html[data-feed-text-live] :is(.mp-tree, .mp-prefix, .mp-content) {
 }
 :hover > .card-question, .card-question:focus-visible { opacity: var(--copy-control-rest, 0.7); }
 .card-question:hover, .card-question[data-asking] { opacity: 1; }
-/* A bubble with a question control reserves room for both controls. */
-.bubble:has(> .bubble-scroll > .bubble-question) {
+/* A bubble with a question control reserves room for both controls. Named by
+   the box, which every bubble has: an uncapped one (a short final response) is
+   no `.bubble-scroll`. */
+.bubble:has(> .bubble-box > .bubble-question) {
   --bubble-copy-room: calc(var(--bubble-copy-gap) + 2 * var(--bubble-copy-box) + var(--bubble-question-gap) + var(--bubble-copy-text-gap) - var(--bubble-scroll-gap));
 }
 /* The reservation is half a line tall: any height inside the first line
@@ -3555,7 +3557,7 @@ html[data-feed-text-live] :is(.mp-tree, .mp-prefix, .mp-content) {
 /* A BUBBLE WITH A HEADER STRIP (an agent prompt's address, a held prompt's
    badges) has its copy control beside the strip's first line, so that line
    keeps clear of it as the first line of text would: the same room. */
-.bubble:has(> .bubble-scroll > .bubble-copy) > .bubble-strip:first-child {
+.bubble:has(> .bubble-box > .bubble-copy) > .bubble-strip:first-child {
   padding-right: var(--bubble-copy-room);
 }
 .md a { color: var(--accent); }
