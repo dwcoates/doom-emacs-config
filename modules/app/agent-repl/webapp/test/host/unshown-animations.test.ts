@@ -16,6 +16,7 @@ import {
 } from "../../src/host/unshown-animations.js";
 import { PSEUDO_DELAY } from "../../src/animation-delays.js";
 import { createPresence, type PresenceSource } from "../../src/presence.js";
+import { frameQueue } from "../frame-queue.js";
 import { captureLogRecords, forwardedRecord } from "../log-capture.js";
 
 /** One animated element, recording each move and whether the pause stood then. */
@@ -64,14 +65,10 @@ function start(shown: boolean, count = 0): Page {
   const presence = createPresence(document, true);
   if (shown) presence.setShown(true);
   let observer: ((inserted: Iterable<Element>) => void) | null = null;
-  let frames: (() => void)[] = [];
+  const queue = frameQueue();
   const p: Page = {
     render: (times) => {
-      for (let i = 0; i < times; i++) {
-        const due = frames;
-        frames = [];
-        for (const fn of due) fn();
-      }
+      for (let i = 0; i < times; i++) queue.run();
     },
     presence,
     clock: { ms: 1000 },
@@ -94,9 +91,7 @@ function start(shown: boolean, count = 0): Page {
     flush: () => {
       p.flushes += 1;
     },
-    frame: (fn) => {
-      frames.push(fn);
-    },
+    frame: queue.frame,
     observe: (fn) => {
       observer = fn;
       return () => {
