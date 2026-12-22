@@ -1554,6 +1554,8 @@ like an improvement still needs that conversation. Code:
       matrix reads the mocked vendor's scenarios;
     - `agent-shim/shim-lock/`: `lock`, plus `shim`, whose integration tests
       spawn the real lock helper, and `e2e`;
+    - `agent-shim/vendor-holder/`: `vendor-holder`, plus `shim`, whose
+      integration tests hold a child through the real binary;
     - `webapp/`: `webapp`, `webapp-rules`, `webapp-webkit`, `build-frontend-harness`,
       `e2e-kit` (whose scenario matrix reads the webapp layer's areas) and `e2e`;
     - the module's `bin/`: every `bin/` harness;
@@ -1876,17 +1878,24 @@ How the daemon puts each component into service:
      bootstrap the sidecar;
    - a stale DAEMON is replaced by the blue-green handover, and its successor
      bounces the stale shims it adopts through its own bounce registry;
-   - each stale SHIM goes to the prompt queue's BOUNCE REGISTRY: bounced now
-     when it has no turn, no detached work and a vendor that states itself
-     idle, otherwise registered and bounced on its freeness edge (a turn or
-     the last detached item ending, or the vendor falling idle).
+   - each stale SHIM goes to the prompt queue's BOUNCE REGISTRY and is
+     replaced AT ONCE, its turn and detached work running on under the fresh
+     shim (owner ruling, 2026-12-21; `docs/developer/shim-lifecycle.md`, "A
+     stale shim is replaced under its running work").
+   - A replacement that cannot carry the work (the fresh build keeps the
+     session's state differently, a forced one, or one for any reason but a
+     stale build or a log at its ceiling) WAITS FOR FREENESS, and the rest of
+     this item is about those: bounced now when the workspace has no turn, no
+     detached work and a vendor that states itself idle, otherwise registered
+     and bounced on its freeness edge (a turn or the last detached item ending,
+     or the vendor falling idle).
      A shim that DIES under a registered bounce is itself that edge: its work
      ended with it, so the bounce relaunches it at once, or is unregistered
      when this daemon ended the session, the workspace is closed, or a newer
      shim already serves it — never waiting for a revival.
      Queued prompts never block a bounce; the workspace drains and they are
      delivered to the new shim. Monitors, background shells and background
-     subagents DO block it, because they die with the shim's vendor child.
+     subagents DO block it, because they die with the vendor child it ends.
      AN UNFORCED SHIM REPLACEMENT NEVER ENDS LIVE WORK: freeness is a reading
      the vendor can overtake (it starts a turn on its own the moment a
      subagent concludes), but the shim's `KillSession{force:false}` refusal is
@@ -2311,7 +2320,7 @@ manifest, and `bin/requirements.sh` is the one program that reads them.
   - The daemon reads the module root's `requirements.json` at boot (`paths.RequirementsManifest`): its `env` entries are the per-user settings every daemon it spawns refreshes from Emacs's env file (`internal/userenv`), so a checkout without a readable one refuses the daemon's boot rather than its first deploy.
   - The same read names the configured Emacs app (`install.source.<platform>.app` of the `emacs` entry, `internal/emacsapp`), whose executables every merge gate's PATH names first (`gateEnv`; the test runner reads the same entry through the same parse, `testrun/emacsapp`, for the `PATH` its units run with): the daemon's own PATH is the one Doom's env file held when Emacs started, and after the app's rename (2026-12-19) it named a directory that no longer existed, so every ERT gate failed on `execvp() of 'emacs'` (2026-12-21). A manifest naming no Emacs refuses the boot; a configured app with no executable is a `daemon.merge.gate_emacs` WARN.
   - Every daemon reader of a manifest reads it through `internal/reqmanifest.Read`, never its own `os.ReadFile` and `json.Unmarshal`.
-  - Each system keeps its own `requirements.json` beside its code (`lisp/`, `daemon/`, `webapp/`, `proto/`, `e2e/`, `agent-shim/claude/shim/`, `agent-shim/shim-lock/`, `agent-shim/shim-store/`, `agent-shim/claude/shim-sidecar/`, `zettel/`), and the root's `includes` names every one of them.
+  - Each system keeps its own `requirements.json` beside its code (`lisp/`, `daemon/`, `webapp/`, `proto/`, `e2e/`, `agent-shim/claude/shim/`, `agent-shim/shim-lock/`, `agent-shim/vendor-holder/`, `agent-shim/shim-store/`, `agent-shim/claude/shim-sidecar/`, `zettel/`), and the root's `includes` names every one of them.
   - An id two systems share (a toolchain like `go` or `node`) is declared identically in each, and the runner refuses any difference.
 - **Packages come from the platform's own package manager.**
   - macOS uses Homebrew (`brew`, `brew_cask`).
@@ -2715,8 +2724,8 @@ server socket under `$TMPDIR/emacs501/`:
 ```
 
 Build stamps are evidence, not logs. `~/.cache/agent-repl/bin/` contains the
-installed `shim-store`, `shim-claude-sidecar`, and `shim-lock` binaries plus
-their `.<name>.built-sha` and `.<name>.source-tree` one-line stamps, written by
+installed `shim-store`, `shim-claude-sidecar`, `shim-lock` and `vendor-holder`
+binaries plus their `.<name>.built-sha` and `.<name>.source-tree` one-line stamps, written by
 `bin/build-frontend.sh` and installed beside each artifact by the daemon's
 deploy. The store's and the sidecar's own build reports (pid plus content
 hash, under `~/.cache/agent-repl/run/`) are what a deploy judges them by. None

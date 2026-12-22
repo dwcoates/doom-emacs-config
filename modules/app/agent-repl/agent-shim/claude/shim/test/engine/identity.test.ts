@@ -7,6 +7,7 @@
  * book, and every entry written before the split becomes unreachable under the
  * name the consumer holds.
  */
+import { overTheWire } from "../over-the-wire.js";
 import { mkdtempSync, readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { containing } from "../expect-shapes.js";
 import os from "node:os";
@@ -353,5 +354,23 @@ describe("resolving a vendor id when its link cannot be read", () => {
     mkdirSync(link, { recursive: true });
 
     expect(() => resolveOriginal(state, WORKSPACE, "rotated-2")).toThrow();
+  });
+});
+
+describe("an identity carried between shims", () => {
+  it("is the last shim's, its rotation included, and writes nothing", async () => {
+    // Arrange
+    const state = scratch();
+    const store = createAgentIdentityStore(state, WORKSPACE);
+    const last = await SessionIdentity.fresh(store, () => "original");
+    await last.rotate("rotated");
+    const written = readFileSync(agentIdPath(state, WORKSPACE), "utf8");
+
+    // Act
+    const next = SessionIdentity.carried(store, overTheWire(last.carry()));
+
+    // Assert
+    expect([next.agentId.value, next.vendorSessionId]).toEqual([last.agentId.value, "rotated"]);
+    expect(readFileSync(agentIdPath(state, WORKSPACE), "utf8")).toBe(written);
   });
 });

@@ -27,7 +27,7 @@
 # One script for both means the cold start and the deploy can never build an
 # artifact two different ways.
 #
-# Eleven outputs are managed, each independently:
+# Twelve outputs are managed, each independently:
 #   1. shim    — TypeScript, built with `npm run build` ->
 #               agent-shim/claude/shim/dist/main.js
 #   2. webapp  — TypeScript + Vite, built with `npm run build` -> webapp/dist/index.html
@@ -40,6 +40,10 @@
 #               each kernel claim, because Node cannot take a flock, so a shim
 #               without it refuses every session — which is why `lock` is in
 #               the DEFAULT target set and store/sidecar are not.
+#   6b. vendor-holder — Go, built with `go build` ->
+#               ~/.cache/agent-repl/bin/vendor-holder. The shim spawns it to
+#               hold each session's vendor child, so a shim without it starts
+#               no session: in the default set for the same reason as `lock`.
 #   7. zettel  — Go, built with `go build` -> ~/.cache/agent-repl/bin/zettel,
 #               the knowledge-graph service (a launchd service like the store)
 #   8. tests   — Go, built with `go build` ->
@@ -111,6 +115,7 @@
 #   store   -> DIR/cache-bin/shim-store
 #   sidecar -> DIR/cache-bin/shim-claude-sidecar
 #   lock    -> DIR/cache-bin/shim-lock
+#   vendor-holder -> DIR/cache-bin/vendor-holder
 #   sockethold -> DIR/cache-bin/sockethold
 #   zettel  -> DIR/cache-bin/zettel
 #   tests   -> DIR/cache-bin/agent-repl-tests
@@ -195,7 +200,7 @@
 #
 # Usage:
 #   build-frontend.sh [--force] [--dry-run] [-v] [--out DIR]
-#                     [shim|webapp|daemon|store|sidecar|lock|sockethold|zettel|tests|persistent-wifi|watcher|login|chessboard|news-digest|resources|proto|deps|gc ...]
+#                     [shim|webapp|daemon|store|sidecar|lock|vendor-holder|sockethold|zettel|tests|persistent-wifi|watcher|login|chessboard|news-digest|resources|proto|deps|gc ...]
 #     --force            rebuild the selected artifacts unconditionally
 #     --out DIR          staging mode: build every selected target into the
 #                        layout above under the ABSOLUTE DIR, never in place
@@ -234,6 +239,7 @@ DAEMON_DIR="$ROOT/daemon"
 STORE_DIR="$ROOT/agent-shim/shim-store"
 SIDECAR_DIR="$ROOT/agent-shim/claude/shim-sidecar"
 LOCK_DIR="$ROOT/agent-shim/shim-lock"
+VENDOR_HOLDER_DIR="$ROOT/agent-shim/vendor-holder"
 SOCKETHOLD_DIR="$ROOT/agent-shim/sockethold"
 ZETTEL_DIR="$ROOT/zettel"
 TESTS_DIR="$ROOT/testservice"
@@ -299,7 +305,7 @@ while [ $# -gt 0 ]; do
             OUT_DIR="$2"
             shift
             ;;
-        shim|webapp|daemon|store|sidecar|lock|sockethold|zettel|tests|persistent-wifi|watcher|login|chessboard|news-digest|resources|launcher|proto|deps|gc) TARGETS+=("$1") ;;
+        shim|webapp|daemon|store|sidecar|lock|vendor-holder|sockethold|zettel|tests|persistent-wifi|watcher|login|chessboard|news-digest|resources|launcher|proto|deps|gc) TARGETS+=("$1") ;;
         -h|--help)
             # The whole header comment, however long it grows.
             sed -n '2,/^set -euo pipefail/p' "${BASH_SOURCE[0]}" | sed '$d' | sed 's/^# \{0,1\}//'
@@ -362,6 +368,7 @@ DAEMON_ARTIFACT="$DAEMON_BIN/agent-repld"
 STORE_ARTIFACT="$CACHE_BIN/shim-store"
 SIDECAR_ARTIFACT="$CACHE_BIN/shim-claude-sidecar"
 LOCK_ARTIFACT="$CACHE_BIN/shim-lock"
+VENDOR_HOLDER_ARTIFACT="$CACHE_BIN/vendor-holder"
 SOCKETHOLD_ARTIFACT="$CACHE_BIN/sockethold"
 ZETTEL_ARTIFACT="$CACHE_BIN/zettel"
 TESTS_ARTIFACT="$CACHE_BIN/agent-repl-tests"
@@ -400,6 +407,7 @@ DAEMON_SHA_STAMP="$DAEMON_BIN/.built-sha"
 STORE_SHA_STAMP="$CACHE_BIN/.shim-store.built-sha"
 SIDECAR_SHA_STAMP="$CACHE_BIN/.shim-claude-sidecar.built-sha"
 LOCK_SHA_STAMP="$CACHE_BIN/.shim-lock.built-sha"
+VENDOR_HOLDER_SHA_STAMP="$CACHE_BIN/.vendor-holder.built-sha"
 SOCKETHOLD_SHA_STAMP="$CACHE_BIN/.sockethold.built-sha"
 ZETTEL_SHA_STAMP="$CACHE_BIN/.zettel.built-sha"
 TESTS_SHA_STAMP="$CACHE_BIN/.agent-repl-tests.built-sha"
@@ -422,6 +430,7 @@ DAEMON_TREE_STAMP="$DAEMON_BIN/.source-tree"
 STORE_TREE_STAMP="$CACHE_BIN/.shim-store.source-tree"
 SIDECAR_TREE_STAMP="$CACHE_BIN/.shim-claude-sidecar.source-tree"
 LOCK_TREE_STAMP="$CACHE_BIN/.shim-lock.source-tree"
+VENDOR_HOLDER_TREE_STAMP="$CACHE_BIN/.vendor-holder.source-tree"
 SOCKETHOLD_TREE_STAMP="$CACHE_BIN/.sockethold.source-tree"
 ZETTEL_TREE_STAMP="$CACHE_BIN/.zettel.source-tree"
 TESTS_TREE_STAMP="$CACHE_BIN/.agent-repl-tests.source-tree"
@@ -485,14 +494,14 @@ go_build() {
 # Default set, in dependency-agnostic order. `gc` is never implicit: it is
 # either asked for, or triggered by a run that minted an entry.
 #
-# `lock` is in here and `store`/`sidecar` are not, because the three are not
-# alike: the store and the sidecar are launchd SERVICES, deployed and bounced
-# on their own cadence, while shim-lock is a dependency of the SHIM ITSELF —
-# the shim spawns it for every session claim and refuses to start a session
-# without it. Building the shim without it would deploy a bundle that cannot
-# take a lock.
+# `lock` and `vendor-holder` are in here and `store`/`sidecar` are not, because
+# they are not alike: the store and the sidecar are launchd SERVICES, deployed and bounced
+# on their own cadence, while shim-lock and vendor-holder are dependencies of
+# the SHIM ITSELF — it spawns the one for every session claim and the other for
+# every vendor child, and starts no session without either. Building the shim
+# without them would deploy a bundle that can start nothing.
 if [ "${#TARGETS[@]}" -eq 0 ]; then
-    TARGETS=(shim webapp daemon lock)
+    TARGETS=(shim webapp daemon lock vendor-holder)
 fi
 
 require_bin() {
@@ -1115,6 +1124,7 @@ for target in "${TARGETS[@]}"; do
         store)  build_service shim-store "$STORE_DIR" "$STORE_ARTIFACT" "$STORE_SHA_STAMP" "$STORE_TREE_STAMP" ;;
         sidecar) build_service shim-claude-sidecar "$SIDECAR_DIR" "$SIDECAR_ARTIFACT" "$SIDECAR_SHA_STAMP" "$SIDECAR_TREE_STAMP" ;;
         lock)   build_service shim-lock "$LOCK_DIR" "$LOCK_ARTIFACT" "$LOCK_SHA_STAMP" "$LOCK_TREE_STAMP" ;;
+        vendor-holder) build_service vendor-holder "$VENDOR_HOLDER_DIR" "$VENDOR_HOLDER_ARTIFACT" "$VENDOR_HOLDER_SHA_STAMP" "$VENDOR_HOLDER_TREE_STAMP" ;;
         sockethold) build_service sockethold "$SOCKETHOLD_DIR" "$SOCKETHOLD_ARTIFACT" "$SOCKETHOLD_SHA_STAMP" "$SOCKETHOLD_TREE_STAMP" ;;
         zettel) build_service zettel "$ZETTEL_DIR" "$ZETTEL_ARTIFACT" "$ZETTEL_SHA_STAMP" "$ZETTEL_TREE_STAMP" ;;
         proto)  build_proto ;;

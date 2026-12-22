@@ -88,6 +88,7 @@ make_tree() {
              "$root/agent-shim/claude/shim-sidecar" \
              "$root/agent-shim/shim-store" \
              "$root/agent-shim/shim-lock" \
+             "$root/agent-shim/vendor-holder" \
              "$root/zettel" \
              "$root/testservice" \
              "$root/testrun" \
@@ -116,6 +117,7 @@ make_tree() {
     echo "package main" > "$root/agent-shim/shim-store/main.go"
     echo "package main" > "$root/agent-shim/claude/shim-sidecar/main.go"
     echo "package main" > "$root/agent-shim/shim-lock/main.go"
+    echo "package main" > "$root/agent-shim/vendor-holder/main.go"
     echo "package main" > "$root/zettel/main.go"
     echo "package main" > "$root/testservice/main.go"
     echo "package main" > "$root/testrun/main.go"
@@ -134,6 +136,7 @@ make_tree() {
     printf 'module store\nreplace agentrepl/proto => ../../proto/gen/go\nreplace agentrepl/logging => ../logging/go\n' > "$root/agent-shim/shim-store/go.mod"
     printf 'module sidecar\nreplace agentrepl/proto => ../../../proto/gen/go\nreplace agentrepl/logging => ../../logging/go\n' > "$root/agent-shim/claude/shim-sidecar/go.mod"
     printf 'module lock\nreplace agentrepl/logging => ../logging/go\n' > "$root/agent-shim/shim-lock/go.mod"
+    printf 'module vendorholder\nreplace agentrepl/logging => ../logging/go\n' > "$root/agent-shim/vendor-holder/go.mod"
     printf 'module zettel\nreplace agentrepl/logging => ../agent-shim/logging/go\n' > "$root/zettel/go.mod"
     printf 'module testservice\nreplace agentrepl/logging => ../agent-shim/logging/go\nreplace agentrepl/proto => ../proto/gen/go\n' > "$root/testservice/go.mod"
     echo "module logging" > "$root/agent-shim/logging/go/go.mod"
@@ -205,7 +208,7 @@ tree_stamp_path() {
 # was built from exactly the revision standing in the fixture.
 stamp_fresh_source_trees() {
     local root="$1" name
-    for name in shim webapp daemon shim-store shim-claude-sidecar shim-lock; do
+    for name in shim webapp daemon shim-store shim-claude-sidecar shim-lock vendor-holder; do
         write_source_tree "$(tree_stamp_path "$root" "$name")" \
                           "$(PATH="$root/stubs:$PATH" deploy_stamp_source_id "$name" "$root" "" || true)"
     done
@@ -246,7 +249,7 @@ make_fresh_artifacts_files() {
     fake_go_binary "$root" go1.0 "-w -X agent-repld/internal/checkout.builtFrom=$root" > "$root/daemon/bin/agent-repld"
     mkdir -p "$root/home/.cache/agent-repl/bin"
     local name
-    for name in shim-store shim-claude-sidecar shim-lock; do
+    for name in shim-store shim-claude-sidecar shim-lock vendor-holder; do
         fake_go_binary "$root" go1.0 "-w" > "$root/home/.cache/agent-repl/bin/$name"
     done
 }
@@ -1111,34 +1114,35 @@ t_webapp_build_id_missing_entry_fails_loudly() {
     rm -rf "$root"
 }
 
-# --- shim-lock -------------------------------------------------------------
-# The shim spawns shim-lock for every kernel claim and refuses to start a
-# session without it, which is why `lock` is in the DEFAULT target set while the
-# two launchd services are not. Both halves are asserted: that a default run
-# builds it, and that it installs beside shim-store.
-t_lock_is_in_the_default_target_set() {
-    local root; root="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXXXXXX")"
+# --- the shim's helpers ----------------------------------------------------
+# The shim spawns shim-lock for every kernel claim and vendor-holder for every
+# vendor child, and starts no session without either, which is why both are in
+# the DEFAULT target set while the two launchd services are not. Both halves are
+# asserted for each: that a default run builds it, and that it installs beside
+# shim-store.
+t_shim_helper_is_in_the_default_target_set() {
+    local target="$1" name="$2" root; root="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXXXXXX")"
     make_tree "$root"; make_stubs "$root/stubs"; make_fresh_artifacts "$root"
     : > "$root/stub.log"
-    commit_change "$root" agent-shim/shim-lock/main.go "// lock tweak" "edit shim-lock"
+    commit_change "$root" "agent-shim/$name/main.go" "// tweak" "edit $name"
     run_script "$root" >/dev/null
-    if grep -q "shim-lock" "$root/stub.log"; then
-        pass "lock: a default run rebuilds a stale shim-lock"
+    if grep -q "$name" "$root/stub.log"; then
+        pass "$target: a default run rebuilds a stale $name"
     else
-        fail "lock: a default run rebuilds a stale shim-lock" \
+        fail "$target: a default run rebuilds a stale $name" \
              "stub.log: $(cat "$root/stub.log")"
     fi
     rm -rf "$root"
 }
 
-t_lock_installs_beside_shim_store() {
-    local root; root="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXXXXXX")"
+t_shim_helper_installs_beside_shim_store() {
+    local target="$1" name="$2" root; root="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXXXXXX")"
     make_tree "$root"; make_stubs "$root/stubs"
-    run_script "$root" lock >/dev/null
-    if [ -f "$root/home/.cache/agent-repl/bin/shim-lock" ]; then
-        pass "lock: installs into ~/.cache/agent-repl/bin, beside shim-store"
+    run_script "$root" "$target" >/dev/null
+    if [ -f "$root/home/.cache/agent-repl/bin/$name" ]; then
+        pass "$target: installs into ~/.cache/agent-repl/bin, beside shim-store"
     else
-        fail "lock: installs into ~/.cache/agent-repl/bin" \
+        fail "$target: installs into ~/.cache/agent-repl/bin" \
              "stub.log: $(cat "$root/stub.log")"
     fi
     rm -rf "$root"
@@ -2632,8 +2636,10 @@ build_group_components() {
     t_webapp_build_id_is_the_entry_hash
     t_webapp_build_id_written_by_a_skipped_build
     t_webapp_build_id_missing_entry_fails_loudly
-    t_lock_is_in_the_default_target_set
-    t_lock_installs_beside_shim_store
+    t_shim_helper_is_in_the_default_target_set lock shim-lock
+    t_shim_helper_is_in_the_default_target_set vendor-holder vendor-holder
+    t_shim_helper_installs_beside_shim_store lock shim-lock
+    t_shim_helper_installs_beside_shim_store vendor-holder vendor-holder
 }
 
 build_group_revision_staleness() {
@@ -2698,6 +2704,7 @@ build_group_staging() {
     t_out_stages_a_cache_bin_service store shim-store
     t_out_stages_a_cache_bin_service sidecar shim-claude-sidecar
     t_out_stages_a_cache_bin_service lock shim-lock
+    t_out_stages_a_cache_bin_service vendor-holder vendor-holder
     t_out_stages_a_cache_bin_service zettel zettel
     t_out_stages_a_cache_bin_service tests agent-repl-tests
     t_out_stages_a_cache_bin_service persistent-wifi agent-repl-wifi

@@ -553,15 +553,15 @@ function questionOutcome(
 export const UNATTENDED_DENIAL =
   "No one is available to answer: this turn is a merge queue remediation or deploy hook and runs unattended while the queue waits on it. Decide on your own judgement, or give up the attempt and say why.";
 
-interface PendingBase {
+export interface PendingBase {
   readonly toolUseId: string;
   readonly agentId: conversationv1.AgentId;
   /** Whether a keep-alive raised it on the main agent: such an ask is never served. */
   readonly keepalive: boolean;
-  resolve(result: PermissionResultLike): void;
+  readonly resolve: (result: PermissionResultLike) => void;
 }
 
-interface PendingQuestion extends PendingBase {
+export interface PendingQuestion extends PendingBase {
   readonly kind: "question";
   /** The ask exactly as its start frame carried it. */
   readonly ask: conversationv1.AgentQuestion;
@@ -570,7 +570,7 @@ interface PendingQuestion extends PendingBase {
   readonly startedAtMs: number;
 }
 
-interface PendingPermission extends PendingBase {
+export interface PendingPermission extends PendingBase {
   readonly kind: "permission";
   /** The ask exactly as its start frame carried it. */
   readonly ask: conversationv1.AgentPermission;
@@ -580,6 +580,13 @@ interface PendingPermission extends PendingBase {
 }
 
 type Pending = PendingQuestion | PendingPermission;
+
+/** A pending ask without its callback, which cannot leave the process that holds it. */
+export type CarriedAsk = Omit<PendingQuestion, "resolve"> | Omit<PendingPermission, "resolve">;
+
+function carriedAsk({ resolve: _process, ...ask }: Pending): CarriedAsk {
+  return ask;
+}
 
 /** Why an answer or decision could not be applied. */
 type AnswerOutcome = "delivered" | "no_open_ask" | "answer_mismatch";
@@ -593,6 +600,12 @@ type AnswerOutcome = "delivered" | "no_open_ask" | "answer_mismatch";
  */
 export class PermissionGate {
   private readonly pendingByToolUse = new Map<string, Pending>();
+  /**
+   * The answers of asks carried from the shim before this one ({@link adopt}),
+   * by tool use, until the vendor puts each ask to this shim again. An answer
+   * given before then waits here for the call it answers.
+   */
+  private readonly rejoining = new Map<string, Promise<PermissionResultLike>>();
   /** Each pending ask's release of its listener on the signal the vendor handed it. */
   private readonly unlisten = new Map<string, () => void>();
   /**
@@ -689,6 +702,8 @@ export class PermissionGate {
       matchedAskRule?: { source: string; toolName: string; ruleContent?: string };
     },
   ): Promise<PermissionResultLike> => {
+    const carried = this.rejoining.get(options.toolUseID);
+    if (carried !== undefined) return this.rejoin(options.toolUseID, carried, options.signal);
     if (this.deps.unattended()) {
       this.noteDenied(options.toolUseID);
       LOGGER.info(
@@ -709,8 +724,8 @@ export class PermissionGate {
    * arrives immediately after the denial; the store is the history of the
    * session and this must never become a second one.
    */
-  private readonly denied: string[] = [];
-  private readonly deniedSet = new Set<string>();
+  private denied: string[] = [];
+  private deniedSet = new Set<string>();
 
   /**
    * Remember a denial the gate did not make.
@@ -1247,6 +1262,75 @@ export class PermissionGate {
       );
     }
     return withdrawn.length;
+  }
+
+  // -- the carry --------------------------------------------------------------
+
+  /** The state a detaching shim hands over (engine/carry.ts). */
+  carry() {
+    return {
+      pending: [...this.pendingByToolUse.values()].map(carriedAsk),
+      withdrawn: [...this.withdrawnAsks.values()].map(carriedAsk),
+      denied: this.denied,
+      deniedSet: this.deniedSet,
+    };
+  }
+
+  /** Take over the state {@link carry} answered in the shim before this one.
+   * Each open ask stands exactly as it did and can be answered at once. Its
+   * vendor call arrives when the vendor puts the ask to this shim again.
+   */
+  adopt(carried: ReturnType<PermissionGate["carry"]>): void {
+    this.denied = carried.denied;
+    this.deniedSet = carried.deniedSet;
+    for (const ask of carried.withdrawn) {
+      // ITS CALLBACK WAS RELEASED WHEN IT WAS WITHDRAWN; only its record is owed.
+      this.withdrawnAsks.set(ask.toolUseId, { ...ask, resolve: () => undefined });
+    }
+    for (const ask of carried.pending) {
+      this.rejoining.set(
+        ask.toolUseId,
+        new Promise((resolve) => {
+          this.pendingByToolUse.set(ask.toolUseId, { ...ask, resolve });
+        }),
+      );
+    }
+  }
+
+  /** The vendor put a carried ask to this shim again: its answer is the call's, whenever it is given. */
+  private rejoin(
+    toolUseId: string,
+    answer: Promise<PermissionResultLike>,
+    signal: AbortSignal,
+  ): Promise<PermissionResultLike> {
+    this.rejoining.delete(toolUseId);
+    const pending = this.pendingByToolUse.get(toolUseId);
+    LOGGER.info(
+      { tool_use_id: toolUseId, answered: pending === undefined },
+      "the vendor put a carried ask to this shim again; the ask goes on where it stood",
+    );
+    if (pending !== undefined) this.listenForWithdrawal(pending, signal);
+    return answer;
+  }
+
+  /**
+   * The vendor has put every ask it still waits on to this shim. A carried ask
+   * it did not is one it withdrew while no shim was attached.
+   */
+  rejoined(reason: string): number {
+    const gone = [...this.rejoining.keys()];
+    this.rejoining.clear();
+    for (const toolUseId of gone) {
+      const pending = this.pendingByToolUse.get(toolUseId);
+      if (pending === undefined) continue;
+      this.release(toolUseId);
+      this.withdrawnAsks.set(toolUseId, pending);
+      LOGGER.info(
+        { tool_use_id: toolUseId, ask_kind: pending.kind, reason },
+        "the vendor no longer waits on a carried ask: it was withdrawn during the swap, and the vendor's next word about it says how it ended",
+      );
+    }
+    return gone.length;
   }
 
   // -- withdrawal (Remote Control) --------------------------------------------

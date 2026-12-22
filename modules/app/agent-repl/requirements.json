@@ -6,6 +6,7 @@
     "daemon/requirements.json",
     "agent-shim/claude/shim/requirements.json",
     "agent-shim/shim-lock/requirements.json",
+    "agent-shim/vendor-holder/requirements.json",
     "agent-shim/shim-store/requirements.json",
     "agent-shim/claude/shim-sidecar/requirements.json",
     "zettel/requirements.json",

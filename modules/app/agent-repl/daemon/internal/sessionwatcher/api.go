@@ -727,6 +727,9 @@ const (
 	// DepartureClosed is the watcher closed on a session that was ending or
 	// whose process was already reaped.
 	DepartureClosed DepartureCause = "watcher_closed"
+	// DepartureNotTakenUp is a session its shim handed on that no other shim
+	// took up (Lost).
+	DepartureNotTakenUp DepartureCause = "not_taken_up"
 )
 
 // Watcher is one live workspace's watch fleet.
@@ -886,6 +889,22 @@ type Watcher interface {
 	// watches at a shim the same call is about to stop. Only the caller knows
 	// the difference, so only the caller can say.
 	SessionEnding(reason string)
+	// LetGo records that the watched shim handed its running session on
+	// (shim.v1 DetachSession's success). Every watch on it closes and none
+	// opens; the turn in flight, the live work and every standing wait stay as
+	// they are, because the work still runs. The caller hangs up on the shim
+	// only after this returns, so its exit is never read as the session's end.
+	// Exactly one of TakeUp and Lost follows, unless the watcher closes first.
+	LetGo()
+	// TakeUp has this watcher watch client, the shim that attached to the
+	// session LetGo let go. Every watch opens on it, catching up from the
+	// newest pointer it was served, as after a broken link. A watcher closed
+	// meanwhile answers ErrWatcherClosed.
+	TakeUp(client shimclient.Client) error
+	// Lost records that the session LetGo let go could not be taken over, so
+	// its work ended with the shim: the session departs as one whose shim died
+	// on its own, and the turn in flight ends as cut.
+	Lost(reason string)
 	// Close tears down every watch this workspace owns.
 	Close() error
 }

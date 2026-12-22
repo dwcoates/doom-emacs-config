@@ -78,6 +78,14 @@ function recordingEngine(): { engine: Engine; calls: Array<{ verb: string; reque
       record("networkChanged")(request);
       return create(shimv1.NetworkChangedResponseSchema, {});
     },
+    async detachSession(request) {
+      record("detachSession")(request);
+      return create(shimv1.DetachSessionResponseSchema, {});
+    },
+    async describeCarry(request) {
+      record("describeCarry")(request);
+      return create(shimv1.DescribeCarryResponseSchema, {});
+    },
     async killSession(request) {
       record("killSession")(request);
       return create(shimv1.KillSessionResponseSchema, {});
@@ -173,6 +181,8 @@ describe("shimRoutes unary delegation", () => {
     ["sendKeepalive", requests.sendKeepaliveRequest],
     ["retryVendorErrorNow", requests.retryVendorErrorNowRequest],
     ["networkChanged", requests.networkChangedRequest],
+    ["detachSession", requests.detachSessionRequest],
+    ["describeCarry", requests.describeCarryRequest],
     ["killSession", requests.killSessionRequest],
     ["startTurn", requests.startTurnRequest],
     ["reviseResponse", requests.reviseResponseRequest],

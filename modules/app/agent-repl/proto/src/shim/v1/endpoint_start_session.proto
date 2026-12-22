@@ -19,6 +19,7 @@ import "conversation/v1/api.proto";
 import "conversation/v1/permission.proto";
 import "conversation/v1/session.proto";
 import "conversation/v1/turn.proto";
+import "shim/v1/detached_session.proto";
 
 option go_package = "agentrepl/proto/shim/v1;shimv1";
 
@@ -34,6 +35,10 @@ message StartSessionRequest {
     // An existing vendor session. Refused with `cold` when its cache has
     // lapsed and no remediation is named.
     StartSessionResume resume = 2;
+    // A session another shim let go of (DetachSession) whose vendor child is
+    // still running. Nothing is started: the shim takes the child over, turn
+    // and detached work included, and answers the session as it stands.
+    StartSessionAttach attach = 7;
   }
   // Tag 3 is RETIRED (2026-10-26): `hold_keepalive`. The daemon drives every
   // keep-alive (SendKeepalive), so a shim runs no cadence to be born held: it
@@ -342,6 +347,19 @@ message StartSessionResume {
   repeated conversation.v1.AgentId inherited_books = 7;
 }
 
+// Take over a running session. Carries no model and no mode: both are the
+// running child's, and the state it was let go with holds them. `workspace_name`
+// and `profile` beside it are still required, and serve the queries this shim
+// opens later (a rewind, a rollback): the running child keeps the system prompt
+// it was started with.
+message StartSessionAttach {
+  // What DetachSession answered, unchanged. The caller sends it only after the
+  // shim that minted it is reaped. A failed attach has spent it: the vendor
+  // child is ended with it, and the caller resumes the session instead, on
+  // another shim (`attach_failed`).
+  DetachedSession detached = 1;
+}
+
 // This resume is a rebind: the workspace's book becomes the resumed
 // conversation's own. Presence is the fact.
 message StartSessionRebind {}
@@ -413,6 +431,13 @@ message StartSessionFailure {
     // process that does not exist. RETRYABLE: a holder that failed to spawn or
     // answer may succeed on the next StartSession on the same shim.
     StartSessionLockHolderUnavailable lock_holder_unavailable = 7;
+    // An `attach` whose running session could not be taken over: its state
+    // could not be read, or its vendor child was gone or did not answer. The
+    // child is ENDED before this is answered, so no second child can write the
+    // conversation; what the child had in flight is lost. THIS SHIM EXITS once
+    // the caller has read the answer and hung up, because it may already have
+    // taken part of the state. The caller resumes the session on another shim.
+    StartSessionAttachFailed attach_failed = 8;
   }
   // The shim's account, for a human and for logs; never switched on.
   string detail = 2;
@@ -486,6 +511,8 @@ message StartSessionVendorStartRejected {
 message StartSessionUnknownSession {}
 message StartSessionAlreadyStarted {}
 message StartSessionConversationOwned {}
+// The running session could not be taken over; `detail` says why.
+message StartSessionAttachFailed {}
 message StartSessionLockHolderUnavailable {
   // Tags 1 and 2 (`binary`, `os_error`) are RETIRED: they could say only
   // that the holder would not spawn. `failure` says how it failed.

@@ -146,7 +146,7 @@ describe("planUsageUpdate's monthly spend", () => {
       expect.objectContaining({
         level: "info",
         message: "the vendor stated the account's monthly spend",
-        context: expect.objectContaining({ used_credits: "199396", monthly_limit: "1200000", currency: "USD" }),
+        context: expect.objectContaining({ used_credits: "199396", monthly_limit: "1200000", currency: "USD" }) as unknown,
       }),
     );
   });

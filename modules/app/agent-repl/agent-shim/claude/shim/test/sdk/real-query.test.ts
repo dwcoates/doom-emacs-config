@@ -10,6 +10,7 @@ import path from "node:path";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { denyResult } from "../../src/engine/deny-result.js";
 import { logRecordsSince } from "../log-records.js";
+import { testTempDir } from "../temp-dir.js";
 import {
   asQueryLike,
   boundSessionId,
@@ -886,6 +887,22 @@ describe("the options' choice between the stderr callback and the spawner", () =
 
     // Assert.
     expect(options.spawnClaudeCodeProcess).toBeUndefined();
+  });
+
+  it("hands the caller a child held outside the shim when it asks for one", () => {
+    // Arrange: a command that cannot run, so no holder is spawned.
+    const held: unknown[] = [];
+    const options = realQueryOptions(
+      spec({ onChildExit: () => undefined, heldChild: { source: { kind: "spawn", place: { dir: testTempDir("held-"), workspace: "w" }, record: () => undefined }, onHeld: (child) => held.push(child) } }),
+      NO_SERVERS,
+    );
+
+    // Act.
+    const child = options.spawnClaudeCodeProcess?.({ command: "/nowhere/claude", args: [], env: {}, signal: new AbortController().signal });
+    child?.on("error", () => undefined);
+
+    // Assert.
+    expect(held).toEqual([child]);
   });
 
   it("never sets both the stderr callback and the spawner", () => {

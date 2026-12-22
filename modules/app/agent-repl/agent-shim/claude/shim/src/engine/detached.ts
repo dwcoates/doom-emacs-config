@@ -115,7 +115,7 @@ const RETIRED_HANDLES_REMEMBERED = 64;
 const FOREGROUND_TASKS_REMEMBERED = 256;
 
 export class LiveWorkTable {
-  private readonly entries = new Map<string, LiveWorkEntry>();
+  private entries = new Map<string, LiveWorkEntry>();
 
   /**
    * @param livenessChanged told whenever the live set goes from empty to
@@ -137,7 +137,7 @@ export class LiveWorkTable {
    * Work that started in the FOREGROUND and has not moved: known, never live.
    * Insertion-ordered, so the bound forgets the oldest first.
    */
-  private readonly foreground = new Map<string, LiveWorkEntry>();
+  private foreground = new Map<string, LiveWorkEntry>();
 
   /**
    * The most recently retired WIRE handles, oldest first.
@@ -145,7 +145,7 @@ export class LiveWorkTable {
    * Keyed by `tool_use_id` because that is what a caller addresses work by;
    * an item whose start named no call has no wire handle and is not recorded.
    */
-  private readonly retiredHandles: string[] = [];
+  private retiredHandles: string[] = [];
 
   /** Remember that a handle retired, evicting the oldest beyond the bound. */
   private retire(entry: LiveWorkEntry | undefined): void {
@@ -476,6 +476,16 @@ export class LiveWorkTable {
   get empty(): boolean {
     return this.entries.size === 0;
   }
+
+  /** The state a detaching shim hands over (engine/carry.ts). */
+  carry() {
+    return { entries: this.entries, foreground: this.foreground, retiredHandles: this.retiredHandles };
+  }
+
+  /** Take over the state {@link carry} answered in the shim before this one. */
+  adopt(carried: ReturnType<LiveWorkTable["carry"]>): void {
+    ({ entries: this.entries, foreground: this.foreground, retiredHandles: this.retiredHandles } = carried);
+  }
 }
 
 /**
@@ -500,7 +510,7 @@ const SHELL_RUN_STARTS_REMEMBERED = 256;
  * so the stream is sent `start` at once rather than waiting on anything.
  */
 export class ShellRunStarts {
-  private readonly starts = new Map<string, PersistEntry>();
+  private starts = new Map<string, PersistEntry>();
 
   /** Remember every shell run START among what the fold just produced. */
   note(entries: readonly PersistEntry[]): void {
@@ -524,5 +534,15 @@ export class ShellRunStarts {
   /** The start row this process produced for a run, if it remembers one. */
   get(work: conversationv1.DetachedWorkId): PersistEntry | undefined {
     return this.starts.get(work.value);
+  }
+
+  /** The state a detaching shim hands over (engine/carry.ts). */
+  carry() {
+    return { starts: this.starts };
+  }
+
+  /** Take over the state {@link carry} answered in the shim before this one. */
+  adopt(carried: ReturnType<ShellRunStarts["carry"]>): void {
+    ({ starts: this.starts } = carried);
   }
 }

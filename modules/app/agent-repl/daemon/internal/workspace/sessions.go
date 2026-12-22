@@ -496,6 +496,12 @@ type Fleet struct {
 	// standDowns counts, per workspace, the sessions this daemon stood down
 	// out of the map (removeStoodDownLocked). Guarded by mu. See StandDowns.
 	standDowns map[ids.WorkspaceID]uint64
+	// moving holds, per workspace whose session is moving to another shim, the
+	// latch its verbs wait on (HoldVerbs).
+	moving map[ids.WorkspaceID]chan struct{}
+	// watching is, per workspace, the shim its newest watcher watches
+	// (watchedShim).
+	watching map[ids.WorkspaceID]*watchedShim
 	// watched is the LAST watcher this process started per workspace, kept
 	// after it closes: its pointers are what its successor resumes from, so a
 	// restart, a revival or a relaunch never replays history. See opening.go.
@@ -749,6 +755,8 @@ func NewFleet(deps FleetDeps) (*Fleet, error) {
 		startSlots:     startSlotsOf(deps.StartSlots),
 		startsUnderWay: map[ids.WorkspaceID]bool{},
 		standDowns:     map[ids.WorkspaceID]uint64{},
+		moving:         map[ids.WorkspaceID]chan struct{}{},
+		watching:       map[ids.WorkspaceID]*watchedShim{},
 		watched:        map[ids.WorkspaceID]sessionwatcher.Watcher{},
 		carried:        map[ids.WorkspaceID]sessionwatcher.Pointers{},
 		selected:       map[ids.WorkspaceID]bool{},
@@ -3897,7 +3905,18 @@ func (f *Fleet) teardown(ctx context.Context, ws ids.WorkspaceID, session *live,
 
 // Shim answers the narrow shim surface the verbs drive. It is the ShimFunc
 // Deps.Shim takes.
+//
+// A SESSION THAT IS MOVING TO ANOTHER SHIM IS WAITED FOR (HoldVerbs), so an
+// interrupt or an answer given meanwhile reaches the shim that takes the
+// session up.
 func (f *Fleet) Shim(ws ids.WorkspaceID) (Shim, bool) {
+	f.awaitVerbs(ws)
+	return f.shimNow(ws)
+}
+
+// shimNow is Shim without the wait: the shim serving the workspace at this
+// instant.
+func (f *Fleet) shimNow(ws ids.WorkspaceID) (Shim, bool) {
 	f.mu.RLock()
 	session, ok := f.sessions[ws]
 	f.mu.RUnlock()
@@ -3916,9 +3935,11 @@ func (f *Fleet) Shim(ws ids.WorkspaceID) (Shim, bool) {
 }
 
 // Keepalives answers the keep-alive cadence of the shim serving WS, on the
-// same terms as Shim: false for no session and for a reaped client.
+// same terms as Shim: false for no session and for a reaped client. It never
+// waits for a moving session: the keeper times every workspace under one lock,
+// and a keep-alive that finds no shim is timed again.
 func (f *Fleet) Keepalives(ws ids.WorkspaceID) (cachelapse.Keepalives, bool) {
-	shim, ok := f.Shim(ws)
+	shim, ok := f.shimNow(ws)
 	if !ok {
 		return nil, false
 	}

@@ -215,6 +215,15 @@ const (
 	ShimStandDown ShimPhase = "stand_down"
 	// ShimResume is the fresh shim installed and its session resumed.
 	ShimResume ShimPhase = "resume"
+	// ShimDetach is the old shim letting its running session go for the fresh
+	// one, until it is gone. It and the next two stand in for the stand-down
+	// and the resume when the session's work is carried.
+	ShimDetach ShimPhase = "detach"
+	// ShimAttach is the fresh shim taking that session up, until it serves it.
+	ShimAttach ShimPhase = "attach"
+	// ShimCarry is the whole move, detach and attach: the time no shim could
+	// take a verb for the session.
+	ShimCarry ShimPhase = "carry"
 	// ShimRun is the whole replacement, from running until it finished: the
 	// time the workspace is drained and takes no prompt.
 	ShimRun ShimPhase = "run"

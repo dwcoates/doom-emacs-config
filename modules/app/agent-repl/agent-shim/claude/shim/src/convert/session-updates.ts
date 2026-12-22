@@ -155,6 +155,10 @@ export function clearedCutEntry(
 export interface CompactionTracker {
   begin(statusUuid: string): string;
   take(): string | undefined;
+  /** The open compaction, left open: what a detaching shim hands over (engine/carry.ts). */
+  carry(): string | undefined;
+  /** Take over the state {@link carry} answered in the shim before this one. */
+  adopt(carried: string | undefined): void;
 }
 
 /** A tracker over one mutable slot: what the fold and the engine each hold. */
@@ -169,6 +173,10 @@ export function compactionTracker(): CompactionTracker {
       const taken = open;
       open = undefined;
       return taken;
+    },
+    carry: () => open,
+    adopt(carried) {
+      open = carried;
     },
   };
 }

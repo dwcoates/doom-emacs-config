@@ -122,6 +122,14 @@ export function networkChangedRequest(): shimv1.NetworkChangedRequest {
   return create(shimv1.NetworkChangedRequestSchema, {});
 }
 
+export function detachSessionRequest(): shimv1.DetachSessionRequest {
+  return create(shimv1.DetachSessionRequestSchema, { successor: create(shimv1.CarryShapeSchema, { value: "shape" }) });
+}
+
+export function describeCarryRequest(): shimv1.DescribeCarryRequest {
+  return create(shimv1.DescribeCarryRequestSchema, {});
+}
+
 export function killSessionRequest(): shimv1.KillSessionRequest {
   return create(shimv1.KillSessionRequestSchema, { force: false });
 }

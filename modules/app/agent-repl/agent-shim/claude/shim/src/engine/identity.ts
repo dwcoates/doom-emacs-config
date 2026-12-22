@@ -245,6 +245,12 @@ export function mintVendorSessionId(): string {
   return randomUUID();
 }
 
+/** An identity as a detaching shim hands it over. */
+export interface CarriedIdentity {
+  readonly originalVendorSessionId: string;
+  readonly vendorSessionId: string;
+}
+
 /** How a resume settles the workspace's book. */
 export interface ResumeOptions {
   /**
@@ -274,6 +280,21 @@ export class SessionIdentity {
     private readonly store: AgentIdentityStore,
   ) {
     this.current = originalVendorSessionId;
+  }
+
+  /** The state a detaching shim hands over (engine/carry.ts). */
+  carry(): CarriedIdentity {
+    return { originalVendorSessionId: this.originalVendorSessionId, vendorSessionId: this.current };
+  }
+
+  /**
+   * The identity the shim before this one held. Its record is already on disk,
+   * because every mint and rotation writes it, so nothing is persisted here.
+   */
+  static carried(store: AgentIdentityStore, carried: CarriedIdentity): SessionIdentity {
+    const identity = new SessionIdentity(carried.originalVendorSessionId, store);
+    identity.current = carried.vendorSessionId;
+    return identity;
   }
 
   /** A fresh conversation: mint, persist, adopt. */

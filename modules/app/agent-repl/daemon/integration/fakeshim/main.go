@@ -20,6 +20,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"syscall"
@@ -120,6 +121,7 @@ func run(args []string) error {
 	// handed, so the daemon reads it with no shim up, as it reads the real
 	// store's.
 	proc.srv.book.keepIn(fakestore.Dir(argv.StoreSocket), mainBookFor(workspaceID), proc.srv.historyPageSize())
+	proc.srv.carryDir = argv.StoreSocket + ".carries"
 	proc.srv.exit = proc.die
 	proc.srv.onSessionStarted = proc.takeSessionLock
 	proc.srv.claimWorkspace = proc.takeWorkspaceLock
@@ -153,9 +155,9 @@ func run(args []string) error {
 	// not answer". The daemon hangs up only after it has read the answer, so
 	// this order cannot lose it. See the daemon's internal/hangup, which
 	// carries the whole account.
-	mux.Handle(path, standDownOnHangUp(handler, proc.srv.killedSession, func() {
+	mux.Handle(path, standDownOnHangUp(handler, proc.srv.isLeaving, func() {
 		proc.log.write("kill-hung-up", map[string]any{
-			"detail": "the daemon hung up the connection its KillSession came in on; the process ends",
+			"detail": "the daemon hung up on a shim that holds no session any more; the process ends",
 		})
 		proc.die(0, "")
 	}))
@@ -185,14 +187,17 @@ func run(args []string) error {
 	return nil
 }
 
-// standDownOnHangUp serves inner, and once a KillSession the shim accepted
-// (killed) has been answered, calls end when the daemon hangs up the
-// connection that KillSession came in on, and not before.
-func standDownOnHangUp(inner http.Handler, killed func() bool, end func()) http.Handler {
+// standDownOnHangUp serves inner, and once a verb that ends this shim's hold on
+// its session (KillSession, DetachSession, a failed attach) has been answered
+// and left it leaving, calls end when the daemon hangs up the connection that
+// verb came in on, and not before.
+func standDownOnHangUp(inner http.Handler, leaving func() bool, end func()) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		standingDown := strings.HasSuffix(r.URL.Path, "/KillSession")
+		standingDown := slices.ContainsFunc([]string{"/KillSession", "/DetachSession", "/StartSession"}, func(verb string) bool {
+			return strings.HasSuffix(r.URL.Path, verb)
+		})
 		inner.ServeHTTP(w, r)
-		if standingDown && killed() {
+		if standingDown && leaving() {
 			hungUp := hangup.Of(r.Context())
 			go func() {
 				<-hungUp
@@ -586,6 +591,7 @@ func (p *process) pushSessionUpdate(payload []byte) Reply {
 	if diagnostics := u.GetDiagnostics(); diagnostics != nil && diagnostics.GetShimBuild() == "" {
 		diagnostics.ShimBuild = p.srv.buildSHA()
 	}
+	p.srv.noteQueryDeath(u)
 	p.srv.sessions.publish(u)
 	return Reply{OK: true, Count: p.srv.sessions.count()}
 }

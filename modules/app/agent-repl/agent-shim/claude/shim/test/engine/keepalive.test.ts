@@ -9,6 +9,7 @@
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { logRecordsSince, logSinkMark } from "../log-records.js";
+import { overTheWire } from "../over-the-wire.js";
 import {
   conversationRecordUuid,
   isKeepalivePrompt,
@@ -2458,7 +2459,7 @@ describe("a live request is anchored at the transcript's instant, never the rece
     // Arrange
     const timestamp = new Date(REQUEST_AT).toISOString();
     const record = { type: "assistant", timestamp, message: { usage: { input_tokens: 1, cache_read_input_tokens: 9, cache_creation_input_tokens: 0 } } };
-    const request = cacheRequestOf(record as never);
+    const request = cacheRequestOf(record);
     const { cadence, clock, anchors } = cadenceAt(TURN_AT);
     cadence.start(HOUR_CACHE, "restart");
     cadence.hold();
@@ -2474,7 +2475,7 @@ describe("a live request is anchored at the transcript's instant, never the rece
 
   it("fails hard when the answered request states no instant", () => {
     // Arrange
-    const { cadence, clock } = cadenceAt(TURN_AT);
+    const { cadence } = cadenceAt(TURN_AT);
     cadence.start(HOUR_CACHE, "restart");
 
     // Act
@@ -2482,5 +2483,64 @@ describe("a live request is anchored at the transcript's instant, never the rece
 
     // Assert
     expect(note).toThrow(/without a timestamp/);
+  });
+});
+
+describe("the cadence carried between shims", () => {
+  it("beats when the last shim's next beat was due", () => {
+    // Arrange
+    const last = cadenceAt(TURN_AT + 5 * MINUTE);
+    last.cadence.start(HOUR_CACHE, "start");
+    const next = cadenceAt(TURN_AT + 20 * MINUTE);
+
+    // Act
+    next.cadence.adopt(overTheWire(last.cadence.carry()));
+
+    // Assert
+    expect(next.scheduler.pendingTimeout()?.delayMs).toBe(32 * MINUTE);
+  });
+
+  it("states no lapse the last shim already stated", () => {
+    // Arrange
+    const last = cadenceAt(TURN_AT + 5 * MINUTE);
+    last.cadence.start(HOUR_CACHE, "start");
+    const next = cadenceAt(TURN_AT + 20 * MINUTE);
+
+    // Act
+    next.cadence.adopt(overTheWire(last.cadence.carry()));
+
+    // Assert
+    expect(next.lapses).toEqual([]);
+  });
+
+  it("schedules no beat for a session whose beats were paused", () => {
+    // Arrange
+    const last = cadenceAt(TURN_AT + 5 * MINUTE);
+    last.cadence.start(HOUR_CACHE, "start");
+    last.cadence.pause();
+    const next = cadenceAt(TURN_AT + 20 * MINUTE);
+
+    // Act
+    next.cadence.adopt(overTheWire(last.cadence.carry()));
+
+    // Assert
+    expect(next.scheduler.pendingTimeout()).toBeUndefined();
+  });
+});
+
+describe("a keep-alive under way keeps a session from being handed over", () => {
+  it("has nothing in the way with no keep-alive sent", () => {
+    expect(new KeepaliveScope().uncarried).toBeUndefined();
+  });
+
+  it("names the keep-alive once one was sent", () => {
+    // Arrange
+    const scope = new KeepaliveScope();
+
+    // Act
+    scope.begin("uuid-1", "keepalive-1");
+
+    // Assert
+    expect(scope.uncarried).toBe("a keep-alive is running");
   });
 });

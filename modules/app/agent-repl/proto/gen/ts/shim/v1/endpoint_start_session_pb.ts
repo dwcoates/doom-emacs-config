@@ -26,13 +26,15 @@ import type { LockHolderFailure, SessionCold, SessionColdRemediation, SessionSta
 import { file_conversation_v1_session } from "../../conversation/v1/session_pb";
 import type { TurnId } from "../../conversation/v1/turn_pb";
 import { file_conversation_v1_turn } from "../../conversation/v1/turn_pb";
+import type { DetachedSession } from "./detached_session_pb";
+import { file_shim_v1_detached_session } from "./detached_session_pb";
 import type { Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file shim/v1/endpoint_start_session.proto.
  */
 export const file_shim_v1_endpoint_start_session: GenFile = /*@__PURE__*/
-  fileDesc("CiRzaGltL3YxL2VuZHBvaW50X3N0YXJ0X3Nlc3Npb24ucHJvdG8SB3NoaW0udjEi0wEKE1N0YXJ0U2Vzc2lvblJlcXVlc3QSKwoFZnJlc2gYASABKAsyGi5zaGltLnYxLlN0YXJ0U2Vzc2lvbkZyZXNoSAASLQoGcmVzdW1lGAIgASgLMhsuc2hpbS52MS5TdGFydFNlc3Npb25SZXN1bWVIABIWCg53b3Jrc3BhY2VfbmFtZRgEIAEoCRIoCgdwcm9maWxlGAUgASgLMhcuc2hpbS52MS5TZXNzaW9uUHJvZmlsZUIICgZzb3VyY2VKBAgDEARSDmhvbGRfa2VlcGFsaXZlInQKDlNlc3Npb25Qcm9maWxlEi0KBWFnZW50GAEgASgLMhwuc2hpbS52MS5TZXNzaW9uUHJvZmlsZUFnZW50SAASKwoEY2hhdBgCIAEoCzIbLnNoaW0udjEuU2Vzc2lvblByb2ZpbGVDaGF0SABCBgoEa2luZCKTAgoTU2Vzc2lvblByb2ZpbGVBZ2VudBI2CghzdGFuZGluZxgBIAEoCzIkLnNoaW0udjEuU2Vzc2lvblByb2ZpbGVBZ2VudFN0YW5kaW5nEjQKB2xhbmRpbmcYAiABKAsyIy5zaGltLnYxLlNlc3Npb25Qcm9maWxlQWdlbnRMYW5kaW5nEjAKBXRvb2xzGAMgASgLMiEuc2hpbS52MS5TZXNzaW9uUHJvZmlsZUFnZW50VG9vbHMSSAoPYXV0b19jb21wYWN0aW9uGAQgASgLMiouc2hpbS52MS5TZXNzaW9uUHJvZmlsZUFnZW50QXV0b0NvbXBhY3Rpb25IAIgBAUISChBfYXV0b19jb21wYWN0aW9uIqgBCiFTZXNzaW9uUHJvZmlsZUFnZW50QXV0b0NvbXBhY3Rpb24SOgoCb24YASABKAsyLC5zaGltLnYxLlNlc3Npb25Qcm9maWxlQWdlbnRBdXRvQ29tcGFjdGlvbk9uSAASPAoDb2ZmGAIgASgLMi0uc2hpbS52MS5TZXNzaW9uUHJvZmlsZUFnZW50QXV0b0NvbXBhY3Rpb25PZmZIAEIJCgdzZXR0aW5nIiUKI1Nlc3Npb25Qcm9maWxlQWdlbnRBdXRvQ29tcGFjdGlvbk9uIiYKJFNlc3Npb25Qcm9maWxlQWdlbnRBdXRvQ29tcGFjdGlvbk9mZiJxChhTZXNzaW9uUHJvZmlsZUFnZW50VG9vbHMSRQoLY2hlc3NfYm9hcmQYASABKAsyKy5zaGltLnYxLlNlc3Npb25Qcm9maWxlQWdlbnRUb29sc0NoZXNzQm9hcmRIAIgBAUIOCgxfY2hlc3NfYm9hcmQiJAoiU2Vzc2lvblByb2ZpbGVBZ2VudFRvb2xzQ2hlc3NCb2FyZCLQAgoaU2Vzc2lvblByb2ZpbGVBZ2VudExhbmRpbmcSSAoNdGhyb3VnaF9xdWV1ZRgBIAEoCzIvLnNoaW0udjEuU2Vzc2lvblByb2ZpbGVBZ2VudExhbmRpbmdUaHJvdWdoUXVldWVIABJMCg9ieXBhc3NpbmdfcXVldWUYAiABKAsyMS5zaGltLnYxLlNlc3Npb25Qcm9maWxlQWdlbnRMYW5kaW5nQnlwYXNzaW5nUXVldWVIABI3CgRsZWFkGAcgASgLMicuc2hpbS52MS5TZXNzaW9uUHJvZmlsZUFnZW50TGFuZGluZ0xlYWRIAEIJCgdsYW5kaW5nSgQIAxAESgQIBBAFSgQIBRAGSgQIBhAHUgltZWRpYXRpbmdSDWRlcGxveV9pbnRha2VSD2RlcGxveV9tZWRpYXRvclITcHJvZHVjdGlvbl9tZWRpYXRvciIoCiZTZXNzaW9uUHJvZmlsZUFnZW50TGFuZGluZ1Rocm91Z2hRdWV1ZSIqCihTZXNzaW9uUHJvZmlsZUFnZW50TGFuZGluZ0J5cGFzc2luZ1F1ZXVlIiAKHlNlc3Npb25Qcm9maWxlQWdlbnRMYW5kaW5nTGVhZCK2AQobU2Vzc2lvblByb2ZpbGVBZ2VudFN0YW5kaW5nEkcKEGxpbmtlZF93b3Jrc3BhY2UYAiABKAsyKy5zaGltLnYxLlNlc3Npb25Qcm9maWxlQWdlbnRMaW5rZWRXb3Jrc3BhY2VIABIwCgRsZWFkGAMgASgLMiAuc2hpbS52MS5TZXNzaW9uUHJvZmlsZUFnZW50TGVhZEgAQgYKBGtpbmRKBAgBEAJSDm1haW5fd29ya3NwYWNlIqgCChdTZXNzaW9uUHJvZmlsZUFnZW50TGVhZBJACgpyZXBvc2l0b3J5GAEgASgLMiouc2hpbS52MS5TZXNzaW9uUHJvZmlsZUFnZW50TGVhZFJlcG9zaXRvcnlIABJBCgttZXJnZV9xdWV1ZRgCIAEoCzIqLnNoaW0udjEuU2Vzc2lvblByb2ZpbGVBZ2VudExlYWRNZXJnZVF1ZXVlSAASQAoKc3Vic2VjdGlvbhgDIAEoCzIqLnNoaW0udjEuU2Vzc2lvblByb2ZpbGVBZ2VudExlYWRTdWJzZWN0aW9uSAASPQoJb25lX3Nob3RzGAQgASgLMiguc2hpbS52MS5TZXNzaW9uUHJvZmlsZUFnZW50TGVhZE9uZVNob3RzSABCBwoFc3BhY2UiIwohU2Vzc2lvblByb2ZpbGVBZ2VudExlYWRSZXBvc2l0b3J5IiMKIVNlc3Npb25Qcm9maWxlQWdlbnRMZWFkTWVyZ2VRdWV1ZSIjCiFTZXNzaW9uUHJvZmlsZUFnZW50TGVhZFN1YnNlY3Rpb24iIQofU2Vzc2lvblByb2ZpbGVBZ2VudExlYWRPbmVTaG90cyIkCiJTZXNzaW9uUHJvZmlsZUFnZW50TGlua2VkV29ya3NwYWNlIlQKElNlc3Npb25Qcm9maWxlQ2hhdBI+Cg1zeXN0ZW1fcHJvbXB0GAEgASgLMicuc2hpbS52MS5TZXNzaW9uUHJvZmlsZUNoYXRTeXN0ZW1Qcm9tcHQiLgoeU2Vzc2lvblByb2ZpbGVDaGF0U3lzdGVtUHJvbXB0EgwKBHRleHQYASABKAkijQEKEVN0YXJ0U2Vzc2lvbkZyZXNoEi8KBW1vZGVsGAEgASgLMhsuY29udmVyc2F0aW9uLnYxLkFnZW50TW9kZWxIAIgBARI9Cg9wZXJtaXNzaW9uX21vZGUYAiABKAsyJC5jb252ZXJzYXRpb24udjEuQWdlbnRQZXJtaXNzaW9uTW9kZUIICgZfbW9kZWwigAMKElN0YXJ0U2Vzc2lvblJlc3VtZRIZChF2ZW5kb3Jfc2Vzc2lvbl9pZBgBIAEoCRJGChBjb2xkX3JlbWVkaWF0aW9uGAIgASgLMicuY29udmVyc2F0aW9uLnYxLlNlc3Npb25Db2xkUmVtZWRpYXRpb25IAIgBARIwCgZyZWJpbmQYAyABKAsyGy5zaGltLnYxLlN0YXJ0U2Vzc2lvblJlYmluZEgBiAEBEjIKEXJvbGxlZF9iYWNrX3R1cm5zGAQgAygLMhcuY29udmVyc2F0aW9uLnYxLlR1cm5JZBIvCgVtb2RlbBgFIAEoCzIbLmNvbnZlcnNhdGlvbi52MS5BZ2VudE1vZGVsSAKIAQESMQoPaW5oZXJpdGVkX2Jvb2tzGAcgAygLMhguY29udmVyc2F0aW9uLnYxLkFnZW50SWRCEwoRX2NvbGRfcmVtZWRpYXRpb25CCQoHX3JlYmluZEIICgZfbW9kZWxKBAgGEAdSDWNhcnJ5X3N1bW1hcnkiFAoSU3RhcnRTZXNzaW9uUmViaW5kIrgBChRTdGFydFNlc3Npb25SZXNwb25zZRIvCgdzdWNjZXNzGAEgASgLMhwuc2hpbS52MS5TdGFydFNlc3Npb25TdWNjZXNzSAASLwoHZmFpbHVyZRgCIAEoCzIcLnNoaW0udjEuU3RhcnRTZXNzaW9uRmFpbHVyZUgAEisKBGJvb2sYAyABKAsyGC5jb252ZXJzYXRpb24udjEuQWdlbnRJZEgBiAEBQggKBnJlc3VsdEIHCgVfYm9vayJeChNTdGFydFNlc3Npb25TdWNjZXNzEjAKB3Nlc3Npb24YASABKAsyHy5jb252ZXJzYXRpb24udjEuU2Vzc2lvblN0YXJ0ZWRKBAgCEANSD2NhcnJpZWRfc3VtbWFyeSK4AwoTU3RhcnRTZXNzaW9uRmFpbHVyZRIsCgRjb2xkGAEgASgLMhwuY29udmVyc2F0aW9uLnYxLlNlc3Npb25Db2xkSAASRQoTdmVuZG9yX3N0YXJ0X2ZhaWxlZBgDIAEoCzImLnNoaW0udjEuU3RhcnRTZXNzaW9uVmVuZG9yU3RhcnRGYWlsZWRIABI+Cg91bmtub3duX3Nlc3Npb24YBCABKAsyIy5zaGltLnYxLlN0YXJ0U2Vzc2lvblVua25vd25TZXNzaW9uSAASPgoPYWxyZWFkeV9zdGFydGVkGAUgASgLMiMuc2hpbS52MS5TdGFydFNlc3Npb25BbHJlYWR5U3RhcnRlZEgAEkQKEmNvbnZlcnNhdGlvbl9vd25lZBgGIAEoCzImLnNoaW0udjEuU3RhcnRTZXNzaW9uQ29udmVyc2F0aW9uT3duZWRIABJNChdsb2NrX2hvbGRlcl91bmF2YWlsYWJsZRgHIAEoCzIqLnNoaW0udjEuU3RhcnRTZXNzaW9uTG9ja0hvbGRlclVuYXZhaWxhYmxlSAASDgoGZGV0YWlsGAIgASgJQgcKBWNhdXNlIrgBCh1TdGFydFNlc3Npb25WZW5kb3JTdGFydEZhaWxlZBI+CglyZXRyeWFibGUYASABKAsyKS5zaGltLnYxLlN0YXJ0U2Vzc2lvblZlbmRvclN0YXJ0UmV0cnlhYmxlSAASPAoIcmVqZWN0ZWQYAiABKAsyKC5zaGltLnYxLlN0YXJ0U2Vzc2lvblZlbmRvclN0YXJ0UmVqZWN0ZWRIAEIHCgVyZXRyeUoECAMQBFIKY29tcGFjdGlvbiKhAQogU3RhcnRTZXNzaW9uVmVuZG9yU3RhcnRSZXRyeWFibGUSOgoHbmV0d29yaxgBIAEoCzInLnNoaW0udjEuU3RhcnRTZXNzaW9uVmVuZG9yU3RhcnROZXR3b3JrSAASOAoGdmVuZG9yGAIgASgLMiYuc2hpbS52MS5TdGFydFNlc3Npb25WZW5kb3JTdGFydFZlbmRvckgAQgcKBWNhdXNlIiAKHlN0YXJ0U2Vzc2lvblZlbmRvclN0YXJ0TmV0d29yayIfCh1TdGFydFNlc3Npb25WZW5kb3JTdGFydFZlbmRvciJuCh9TdGFydFNlc3Npb25WZW5kb3JTdGFydFJlamVjdGVkEjsKC2FwaV9mYWlsdXJlGAEgASgLMiEuY29udmVyc2F0aW9uLnYxLkFwaVJlcXVlc3RGYWlsZWRIAIgBAUIOCgxfYXBpX2ZhaWx1cmUiHAoaU3RhcnRTZXNzaW9uVW5rbm93blNlc3Npb24iHAoaU3RhcnRTZXNzaW9uQWxyZWFkeVN0YXJ0ZWQiHwodU3RhcnRTZXNzaW9uQ29udmVyc2F0aW9uT3duZWQidgohU3RhcnRTZXNzaW9uTG9ja0hvbGRlclVuYXZhaWxhYmxlEjMKB2ZhaWx1cmUYAyABKAsyIi5jb252ZXJzYXRpb24udjEuTG9ja0hvbGRlckZhaWx1cmVKBAgBEAJKBAgCEANSBmJpbmFyeVIIb3NfZXJyb3JCIFoeYWdlbnRyZXBsL3Byb3RvL3NoaW0vdjE7c2hpbXYxYgZwcm90bzM", [file_conversation_v1_agent_activity, file_conversation_v1_api, file_conversation_v1_permission, file_conversation_v1_session, file_conversation_v1_turn]);
+  fileDesc("CiRzaGltL3YxL2VuZHBvaW50X3N0YXJ0X3Nlc3Npb24ucHJvdG8SB3NoaW0udjEiggIKE1N0YXJ0U2Vzc2lvblJlcXVlc3QSKwoFZnJlc2gYASABKAsyGi5zaGltLnYxLlN0YXJ0U2Vzc2lvbkZyZXNoSAASLQoGcmVzdW1lGAIgASgLMhsuc2hpbS52MS5TdGFydFNlc3Npb25SZXN1bWVIABItCgZhdHRhY2gYByABKAsyGy5zaGltLnYxLlN0YXJ0U2Vzc2lvbkF0dGFjaEgAEhYKDndvcmtzcGFjZV9uYW1lGAQgASgJEigKB3Byb2ZpbGUYBSABKAsyFy5zaGltLnYxLlNlc3Npb25Qcm9maWxlQggKBnNvdXJjZUoECAMQBFIOaG9sZF9rZWVwYWxpdmUidAoOU2Vzc2lvblByb2ZpbGUSLQoFYWdlbnQYASABKAsyHC5zaGltLnYxLlNlc3Npb25Qcm9maWxlQWdlbnRIABIrCgRjaGF0GAIgASgLMhsuc2hpbS52MS5TZXNzaW9uUHJvZmlsZUNoYXRIAEIGCgRraW5kIpMCChNTZXNzaW9uUHJvZmlsZUFnZW50EjYKCHN0YW5kaW5nGAEgASgLMiQuc2hpbS52MS5TZXNzaW9uUHJvZmlsZUFnZW50U3RhbmRpbmcSNAoHbGFuZGluZxgCIAEoCzIjLnNoaW0udjEuU2Vzc2lvblByb2ZpbGVBZ2VudExhbmRpbmcSMAoFdG9vbHMYAyABKAsyIS5zaGltLnYxLlNlc3Npb25Qcm9maWxlQWdlbnRUb29scxJICg9hdXRvX2NvbXBhY3Rpb24YBCABKAsyKi5zaGltLnYxLlNlc3Npb25Qcm9maWxlQWdlbnRBdXRvQ29tcGFjdGlvbkgAiAEBQhIKEF9hdXRvX2NvbXBhY3Rpb24iqAEKIVNlc3Npb25Qcm9maWxlQWdlbnRBdXRvQ29tcGFjdGlvbhI6CgJvbhgBIAEoCzIsLnNoaW0udjEuU2Vzc2lvblByb2ZpbGVBZ2VudEF1dG9Db21wYWN0aW9uT25IABI8CgNvZmYYAiABKAsyLS5zaGltLnYxLlNlc3Npb25Qcm9maWxlQWdlbnRBdXRvQ29tcGFjdGlvbk9mZkgAQgkKB3NldHRpbmciJQojU2Vzc2lvblByb2ZpbGVBZ2VudEF1dG9Db21wYWN0aW9uT24iJgokU2Vzc2lvblByb2ZpbGVBZ2VudEF1dG9Db21wYWN0aW9uT2ZmInEKGFNlc3Npb25Qcm9maWxlQWdlbnRUb29scxJFCgtjaGVzc19ib2FyZBgBIAEoCzIrLnNoaW0udjEuU2Vzc2lvblByb2ZpbGVBZ2VudFRvb2xzQ2hlc3NCb2FyZEgAiAEBQg4KDF9jaGVzc19ib2FyZCIkCiJTZXNzaW9uUHJvZmlsZUFnZW50VG9vbHNDaGVzc0JvYXJkItACChpTZXNzaW9uUHJvZmlsZUFnZW50TGFuZGluZxJICg10aHJvdWdoX3F1ZXVlGAEgASgLMi8uc2hpbS52MS5TZXNzaW9uUHJvZmlsZUFnZW50TGFuZGluZ1Rocm91Z2hRdWV1ZUgAEkwKD2J5cGFzc2luZ19xdWV1ZRgCIAEoCzIxLnNoaW0udjEuU2Vzc2lvblByb2ZpbGVBZ2VudExhbmRpbmdCeXBhc3NpbmdRdWV1ZUgAEjcKBGxlYWQYByABKAsyJy5zaGltLnYxLlNlc3Npb25Qcm9maWxlQWdlbnRMYW5kaW5nTGVhZEgAQgkKB2xhbmRpbmdKBAgDEARKBAgEEAVKBAgFEAZKBAgGEAdSCW1lZGlhdGluZ1INZGVwbG95X2ludGFrZVIPZGVwbG95X21lZGlhdG9yUhNwcm9kdWN0aW9uX21lZGlhdG9yIigKJlNlc3Npb25Qcm9maWxlQWdlbnRMYW5kaW5nVGhyb3VnaFF1ZXVlIioKKFNlc3Npb25Qcm9maWxlQWdlbnRMYW5kaW5nQnlwYXNzaW5nUXVldWUiIAoeU2Vzc2lvblByb2ZpbGVBZ2VudExhbmRpbmdMZWFkIrYBChtTZXNzaW9uUHJvZmlsZUFnZW50U3RhbmRpbmcSRwoQbGlua2VkX3dvcmtzcGFjZRgCIAEoCzIrLnNoaW0udjEuU2Vzc2lvblByb2ZpbGVBZ2VudExpbmtlZFdvcmtzcGFjZUgAEjAKBGxlYWQYAyABKAsyIC5zaGltLnYxLlNlc3Npb25Qcm9maWxlQWdlbnRMZWFkSABCBgoEa2luZEoECAEQAlIObWFpbl93b3Jrc3BhY2UiqAIKF1Nlc3Npb25Qcm9maWxlQWdlbnRMZWFkEkAKCnJlcG9zaXRvcnkYASABKAsyKi5zaGltLnYxLlNlc3Npb25Qcm9maWxlQWdlbnRMZWFkUmVwb3NpdG9yeUgAEkEKC21lcmdlX3F1ZXVlGAIgASgLMiouc2hpbS52MS5TZXNzaW9uUHJvZmlsZUFnZW50TGVhZE1lcmdlUXVldWVIABJACgpzdWJzZWN0aW9uGAMgASgLMiouc2hpbS52MS5TZXNzaW9uUHJvZmlsZUFnZW50TGVhZFN1YnNlY3Rpb25IABI9CglvbmVfc2hvdHMYBCABKAsyKC5zaGltLnYxLlNlc3Npb25Qcm9maWxlQWdlbnRMZWFkT25lU2hvdHNIAEIHCgVzcGFjZSIjCiFTZXNzaW9uUHJvZmlsZUFnZW50TGVhZFJlcG9zaXRvcnkiIwohU2Vzc2lvblByb2ZpbGVBZ2VudExlYWRNZXJnZVF1ZXVlIiMKIVNlc3Npb25Qcm9maWxlQWdlbnRMZWFkU3Vic2VjdGlvbiIhCh9TZXNzaW9uUHJvZmlsZUFnZW50TGVhZE9uZVNob3RzIiQKIlNlc3Npb25Qcm9maWxlQWdlbnRMaW5rZWRXb3Jrc3BhY2UiVAoSU2Vzc2lvblByb2ZpbGVDaGF0Ej4KDXN5c3RlbV9wcm9tcHQYASABKAsyJy5zaGltLnYxLlNlc3Npb25Qcm9maWxlQ2hhdFN5c3RlbVByb21wdCIuCh5TZXNzaW9uUHJvZmlsZUNoYXRTeXN0ZW1Qcm9tcHQSDAoEdGV4dBgBIAEoCSKNAQoRU3RhcnRTZXNzaW9uRnJlc2gSLwoFbW9kZWwYASABKAsyGy5jb252ZXJzYXRpb24udjEuQWdlbnRNb2RlbEgAiAEBEj0KD3Blcm1pc3Npb25fbW9kZRgCIAEoCzIkLmNvbnZlcnNhdGlvbi52MS5BZ2VudFBlcm1pc3Npb25Nb2RlQggKBl9tb2RlbCKAAwoSU3RhcnRTZXNzaW9uUmVzdW1lEhkKEXZlbmRvcl9zZXNzaW9uX2lkGAEgASgJEkYKEGNvbGRfcmVtZWRpYXRpb24YAiABKAsyJy5jb252ZXJzYXRpb24udjEuU2Vzc2lvbkNvbGRSZW1lZGlhdGlvbkgAiAEBEjAKBnJlYmluZBgDIAEoCzIbLnNoaW0udjEuU3RhcnRTZXNzaW9uUmViaW5kSAGIAQESMgoRcm9sbGVkX2JhY2tfdHVybnMYBCADKAsyFy5jb252ZXJzYXRpb24udjEuVHVybklkEi8KBW1vZGVsGAUgASgLMhsuY29udmVyc2F0aW9uLnYxLkFnZW50TW9kZWxIAogBARIxCg9pbmhlcml0ZWRfYm9va3MYByADKAsyGC5jb252ZXJzYXRpb24udjEuQWdlbnRJZEITChFfY29sZF9yZW1lZGlhdGlvbkIJCgdfcmViaW5kQggKBl9tb2RlbEoECAYQB1INY2Fycnlfc3VtbWFyeSJAChJTdGFydFNlc3Npb25BdHRhY2gSKgoIZGV0YWNoZWQYASABKAsyGC5zaGltLnYxLkRldGFjaGVkU2Vzc2lvbiIUChJTdGFydFNlc3Npb25SZWJpbmQiuAEKFFN0YXJ0U2Vzc2lvblJlc3BvbnNlEi8KB3N1Y2Nlc3MYASABKAsyHC5zaGltLnYxLlN0YXJ0U2Vzc2lvblN1Y2Nlc3NIABIvCgdmYWlsdXJlGAIgASgLMhwuc2hpbS52MS5TdGFydFNlc3Npb25GYWlsdXJlSAASKwoEYm9vaxgDIAEoCzIYLmNvbnZlcnNhdGlvbi52MS5BZ2VudElkSAGIAQFCCAoGcmVzdWx0QgcKBV9ib29rIl4KE1N0YXJ0U2Vzc2lvblN1Y2Nlc3MSMAoHc2Vzc2lvbhgBIAEoCzIfLmNvbnZlcnNhdGlvbi52MS5TZXNzaW9uU3RhcnRlZEoECAIQA1IPY2FycmllZF9zdW1tYXJ5IvQDChNTdGFydFNlc3Npb25GYWlsdXJlEiwKBGNvbGQYASABKAsyHC5jb252ZXJzYXRpb24udjEuU2Vzc2lvbkNvbGRIABJFChN2ZW5kb3Jfc3RhcnRfZmFpbGVkGAMgASgLMiYuc2hpbS52MS5TdGFydFNlc3Npb25WZW5kb3JTdGFydEZhaWxlZEgAEj4KD3Vua25vd25fc2Vzc2lvbhgEIAEoCzIjLnNoaW0udjEuU3RhcnRTZXNzaW9uVW5rbm93blNlc3Npb25IABI+Cg9hbHJlYWR5X3N0YXJ0ZWQYBSABKAsyIy5zaGltLnYxLlN0YXJ0U2Vzc2lvbkFscmVhZHlTdGFydGVkSAASRAoSY29udmVyc2F0aW9uX293bmVkGAYgASgLMiYuc2hpbS52MS5TdGFydFNlc3Npb25Db252ZXJzYXRpb25Pd25lZEgAEk0KF2xvY2tfaG9sZGVyX3VuYXZhaWxhYmxlGAcgASgLMiouc2hpbS52MS5TdGFydFNlc3Npb25Mb2NrSG9sZGVyVW5hdmFpbGFibGVIABI6Cg1hdHRhY2hfZmFpbGVkGAggASgLMiEuc2hpbS52MS5TdGFydFNlc3Npb25BdHRhY2hGYWlsZWRIABIOCgZkZXRhaWwYAiABKAlCBwoFY2F1c2UiuAEKHVN0YXJ0U2Vzc2lvblZlbmRvclN0YXJ0RmFpbGVkEj4KCXJldHJ5YWJsZRgBIAEoCzIpLnNoaW0udjEuU3RhcnRTZXNzaW9uVmVuZG9yU3RhcnRSZXRyeWFibGVIABI8CghyZWplY3RlZBgCIAEoCzIoLnNoaW0udjEuU3RhcnRTZXNzaW9uVmVuZG9yU3RhcnRSZWplY3RlZEgAQgcKBXJldHJ5SgQIAxAEUgpjb21wYWN0aW9uIqEBCiBTdGFydFNlc3Npb25WZW5kb3JTdGFydFJldHJ5YWJsZRI6CgduZXR3b3JrGAEgASgLMicuc2hpbS52MS5TdGFydFNlc3Npb25WZW5kb3JTdGFydE5ldHdvcmtIABI4CgZ2ZW5kb3IYAiABKAsyJi5zaGltLnYxLlN0YXJ0U2Vzc2lvblZlbmRvclN0YXJ0VmVuZG9ySABCBwoFY2F1c2UiIAoeU3RhcnRTZXNzaW9uVmVuZG9yU3RhcnROZXR3b3JrIh8KHVN0YXJ0U2Vzc2lvblZlbmRvclN0YXJ0VmVuZG9yIm4KH1N0YXJ0U2Vzc2lvblZlbmRvclN0YXJ0UmVqZWN0ZWQSOwoLYXBpX2ZhaWx1cmUYASABKAsyIS5jb252ZXJzYXRpb24udjEuQXBpUmVxdWVzdEZhaWxlZEgAiAEBQg4KDF9hcGlfZmFpbHVyZSIcChpTdGFydFNlc3Npb25Vbmtub3duU2Vzc2lvbiIcChpTdGFydFNlc3Npb25BbHJlYWR5U3RhcnRlZCIfCh1TdGFydFNlc3Npb25Db252ZXJzYXRpb25Pd25lZCIaChhTdGFydFNlc3Npb25BdHRhY2hGYWlsZWQidgohU3RhcnRTZXNzaW9uTG9ja0hvbGRlclVuYXZhaWxhYmxlEjMKB2ZhaWx1cmUYAyABKAsyIi5jb252ZXJzYXRpb24udjEuTG9ja0hvbGRlckZhaWx1cmVKBAgBEAJKBAgCEANSBmJpbmFyeVIIb3NfZXJyb3JCIFoeYWdlbnRyZXBsL3Byb3RvL3NoaW0vdjE7c2hpbXYxYgZwcm90bzM", [file_conversation_v1_agent_activity, file_conversation_v1_api, file_conversation_v1_permission, file_conversation_v1_session, file_conversation_v1_turn, file_shim_v1_detached_session]);
 
 /**
  * What the daemon wants driven, and how. UNARY: the daemon persists the
@@ -65,6 +67,16 @@ export type StartSessionRequest = Message<"shim.v1.StartSessionRequest"> & {
      */
     value: StartSessionResume;
     case: "resume";
+  } | {
+    /**
+     * A session another shim let go of (DetachSession) whose vendor child is
+     * still running. Nothing is started: the shim takes the child over, turn
+     * and detached work included, and answers the session as it stands.
+     *
+     * @generated from field: shim.v1.StartSessionAttach attach = 7;
+     */
+    value: StartSessionAttach;
+    case: "attach";
   } | { case: undefined; value?: undefined };
 
   /**
@@ -774,6 +786,34 @@ export const StartSessionResumeSchema: GenMessage<StartSessionResume> = /*@__PUR
   messageDesc(file_shim_v1_endpoint_start_session, 22);
 
 /**
+ * Take over a running session. Carries no model and no mode: both are the
+ * running child's, and the state it was let go with holds them. `workspace_name`
+ * and `profile` beside it are still required, and serve the queries this shim
+ * opens later (a rewind, a rollback): the running child keeps the system prompt
+ * it was started with.
+ *
+ * @generated from message shim.v1.StartSessionAttach
+ */
+export type StartSessionAttach = Message<"shim.v1.StartSessionAttach"> & {
+  /**
+   * What DetachSession answered, unchanged. The caller sends it only after the
+   * shim that minted it is reaped. A failed attach has spent it: the vendor
+   * child is ended with it, and the caller resumes the session instead, on
+   * another shim (`attach_failed`).
+   *
+   * @generated from field: shim.v1.DetachedSession detached = 1;
+   */
+  detached?: DetachedSession | undefined;
+};
+
+/**
+ * Describes the message shim.v1.StartSessionAttach.
+ * Use `create(StartSessionAttachSchema)` to create a new message.
+ */
+export const StartSessionAttachSchema: GenMessage<StartSessionAttach> = /*@__PURE__*/
+  messageDesc(file_shim_v1_endpoint_start_session, 23);
+
+/**
  * This resume is a rebind: the workspace's book becomes the resumed
  * conversation's own. Presence is the fact.
  *
@@ -787,7 +827,7 @@ export type StartSessionRebind = Message<"shim.v1.StartSessionRebind"> & {
  * Use `create(StartSessionRebindSchema)` to create a new message.
  */
 export const StartSessionRebindSchema: GenMessage<StartSessionRebind> = /*@__PURE__*/
-  messageDesc(file_shim_v1_endpoint_start_session, 23);
+  messageDesc(file_shim_v1_endpoint_start_session, 24);
 
 /**
  * THE ARM IS THE OUTCOME.
@@ -835,7 +875,7 @@ export type StartSessionResponse = Message<"shim.v1.StartSessionResponse"> & {
  * Use `create(StartSessionResponseSchema)` to create a new message.
  */
 export const StartSessionResponseSchema: GenMessage<StartSessionResponse> = /*@__PURE__*/
-  messageDesc(file_shim_v1_endpoint_start_session, 24);
+  messageDesc(file_shim_v1_endpoint_start_session, 25);
 
 /**
  * The session can accept a prompt.
@@ -863,7 +903,7 @@ export type StartSessionSuccess = Message<"shim.v1.StartSessionSuccess"> & {
  * Use `create(StartSessionSuccessSchema)` to create a new message.
  */
 export const StartSessionSuccessSchema: GenMessage<StartSessionSuccess> = /*@__PURE__*/
-  messageDesc(file_shim_v1_endpoint_start_session, 25);
+  messageDesc(file_shim_v1_endpoint_start_session, 26);
 
 /**
  * The session could not be opened as asked. THE ARM IS WHY.
@@ -937,6 +977,19 @@ export type StartSessionFailure = Message<"shim.v1.StartSessionFailure"> & {
      */
     value: StartSessionLockHolderUnavailable;
     case: "lockHolderUnavailable";
+  } | {
+    /**
+     * An `attach` whose running session could not be taken over: its state
+     * could not be read, or its vendor child was gone or did not answer. The
+     * child is ENDED before this is answered, so no second child can write the
+     * conversation; what the child had in flight is lost. THIS SHIM EXITS once
+     * the caller has read the answer and hung up, because it may already have
+     * taken part of the state. The caller resumes the session on another shim.
+     *
+     * @generated from field: shim.v1.StartSessionAttachFailed attach_failed = 8;
+     */
+    value: StartSessionAttachFailed;
+    case: "attachFailed";
   } | { case: undefined; value?: undefined };
 
   /**
@@ -952,7 +1005,7 @@ export type StartSessionFailure = Message<"shim.v1.StartSessionFailure"> & {
  * Use `create(StartSessionFailureSchema)` to create a new message.
  */
 export const StartSessionFailureSchema: GenMessage<StartSessionFailure> = /*@__PURE__*/
-  messageDesc(file_shim_v1_endpoint_start_session, 26);
+  messageDesc(file_shim_v1_endpoint_start_session, 27);
 
 /**
  * The vendor (the agent binary or its SDK query) did not come up inside a shim
@@ -1002,7 +1055,7 @@ export type StartSessionVendorStartFailed = Message<"shim.v1.StartSessionVendorS
  * Use `create(StartSessionVendorStartFailedSchema)` to create a new message.
  */
 export const StartSessionVendorStartFailedSchema: GenMessage<StartSessionVendorStartFailed> = /*@__PURE__*/
-  messageDesc(file_shim_v1_endpoint_start_session, 27);
+  messageDesc(file_shim_v1_endpoint_start_session, 28);
 
 /**
  * The vendor start failed for a reason that can pass: it stayed silent past
@@ -1046,7 +1099,7 @@ export type StartSessionVendorStartRetryable = Message<"shim.v1.StartSessionVend
  * Use `create(StartSessionVendorStartRetryableSchema)` to create a new message.
  */
 export const StartSessionVendorStartRetryableSchema: GenMessage<StartSessionVendorStartRetryable> = /*@__PURE__*/
-  messageDesc(file_shim_v1_endpoint_start_session, 28);
+  messageDesc(file_shim_v1_endpoint_start_session, 29);
 
 /**
  * The network was unreachable.
@@ -1061,7 +1114,7 @@ export type StartSessionVendorStartNetwork = Message<"shim.v1.StartSessionVendor
  * Use `create(StartSessionVendorStartNetworkSchema)` to create a new message.
  */
 export const StartSessionVendorStartNetworkSchema: GenMessage<StartSessionVendorStartNetwork> = /*@__PURE__*/
-  messageDesc(file_shim_v1_endpoint_start_session, 29);
+  messageDesc(file_shim_v1_endpoint_start_session, 30);
 
 /**
  * The vendor failed transiently.
@@ -1076,7 +1129,7 @@ export type StartSessionVendorStartVendor = Message<"shim.v1.StartSessionVendorS
  * Use `create(StartSessionVendorStartVendorSchema)` to create a new message.
  */
 export const StartSessionVendorStartVendorSchema: GenMessage<StartSessionVendorStartVendor> = /*@__PURE__*/
-  messageDesc(file_shim_v1_endpoint_start_session, 30);
+  messageDesc(file_shim_v1_endpoint_start_session, 31);
 
 /**
  * The vendor refused the start for a reason that will not pass on its own: a
@@ -1109,7 +1162,7 @@ export type StartSessionVendorStartRejected = Message<"shim.v1.StartSessionVendo
  * Use `create(StartSessionVendorStartRejectedSchema)` to create a new message.
  */
 export const StartSessionVendorStartRejectedSchema: GenMessage<StartSessionVendorStartRejected> = /*@__PURE__*/
-  messageDesc(file_shim_v1_endpoint_start_session, 31);
+  messageDesc(file_shim_v1_endpoint_start_session, 32);
 
 /**
  * @generated from message shim.v1.StartSessionUnknownSession
@@ -1122,7 +1175,7 @@ export type StartSessionUnknownSession = Message<"shim.v1.StartSessionUnknownSes
  * Use `create(StartSessionUnknownSessionSchema)` to create a new message.
  */
 export const StartSessionUnknownSessionSchema: GenMessage<StartSessionUnknownSession> = /*@__PURE__*/
-  messageDesc(file_shim_v1_endpoint_start_session, 32);
+  messageDesc(file_shim_v1_endpoint_start_session, 33);
 
 /**
  * @generated from message shim.v1.StartSessionAlreadyStarted
@@ -1135,7 +1188,7 @@ export type StartSessionAlreadyStarted = Message<"shim.v1.StartSessionAlreadySta
  * Use `create(StartSessionAlreadyStartedSchema)` to create a new message.
  */
 export const StartSessionAlreadyStartedSchema: GenMessage<StartSessionAlreadyStarted> = /*@__PURE__*/
-  messageDesc(file_shim_v1_endpoint_start_session, 33);
+  messageDesc(file_shim_v1_endpoint_start_session, 34);
 
 /**
  * @generated from message shim.v1.StartSessionConversationOwned
@@ -1148,7 +1201,22 @@ export type StartSessionConversationOwned = Message<"shim.v1.StartSessionConvers
  * Use `create(StartSessionConversationOwnedSchema)` to create a new message.
  */
 export const StartSessionConversationOwnedSchema: GenMessage<StartSessionConversationOwned> = /*@__PURE__*/
-  messageDesc(file_shim_v1_endpoint_start_session, 34);
+  messageDesc(file_shim_v1_endpoint_start_session, 35);
+
+/**
+ * The running session could not be taken over; `detail` says why.
+ *
+ * @generated from message shim.v1.StartSessionAttachFailed
+ */
+export type StartSessionAttachFailed = Message<"shim.v1.StartSessionAttachFailed"> & {
+};
+
+/**
+ * Describes the message shim.v1.StartSessionAttachFailed.
+ * Use `create(StartSessionAttachFailedSchema)` to create a new message.
+ */
+export const StartSessionAttachFailedSchema: GenMessage<StartSessionAttachFailed> = /*@__PURE__*/
+  messageDesc(file_shim_v1_endpoint_start_session, 36);
 
 /**
  * @generated from message shim.v1.StartSessionLockHolderUnavailable
@@ -1167,5 +1235,5 @@ export type StartSessionLockHolderUnavailable = Message<"shim.v1.StartSessionLoc
  * Use `create(StartSessionLockHolderUnavailableSchema)` to create a new message.
  */
 export const StartSessionLockHolderUnavailableSchema: GenMessage<StartSessionLockHolderUnavailable> = /*@__PURE__*/
-  messageDesc(file_shim_v1_endpoint_start_session, 35);
+  messageDesc(file_shim_v1_endpoint_start_session, 37);
 

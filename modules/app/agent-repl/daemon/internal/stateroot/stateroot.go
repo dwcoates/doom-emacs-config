@@ -28,6 +28,11 @@ const maxSocketPathLen = 103
 // two constants are documented on each other and move together or not at all.
 const socketNameBudget = 16 + len(".sock")
 
+// holderNameBudget is the longest socket file name in VendorHolderDir, which
+// the shim mints: the workspace id, a dot, eight hex characters and ".sock"
+// (agent-shim/claude/shim/src/sdk/held-child.ts, HeldChild.spawn).
+const holderNameBudget = 16 + 1 + 8 + len(".sock")
+
 // Layout names every path under one state root. It is a value; construct it
 // with Root and pass it down.
 type Layout struct {
@@ -105,16 +110,25 @@ func (l Layout) IntentManifest() string { return filepath.Join(l.IntentDir(), "m
 // serves (internal/heldingress).
 func (l Layout) HeldPromptDir() string { return filepath.Join(l.dir, "held-prompts") }
 
-// CheckSocketPathBudget reports whether SockDir plus the longest per-workspace
-// socket name still fits a unix-domain socket path. The daemon calls it at
+// VendorHolderDir holds the sockets and files of the processes that hold each
+// session's vendor child (agent-shim/vendor-holder), named for the workspace.
+// The shim makes it with the first child it starts.
+func (l Layout) VendorHolderDir() string { return filepath.Join(l.dir, "vendor") }
+
+// CheckSocketPathBudget reports whether SockDir and VendorHolderDir plus the
+// longest socket name in each still fit a unix-domain socket path. The daemon calls it at
 // boot and refuses loudly rather than discovering the truncation at the first
 // spawn.
 func (l Layout) CheckSocketPathBudget() error {
-	longest := filepath.Join(l.SockDir(), strings.Repeat("w", socketNameBudget))
-	if len(longest) > maxSocketPathLen {
-		return fmt.Errorf(
-			"state root %q is too long for shim sockets: %q is %d bytes, the limit is %d",
-			l.dir, longest, len(longest), maxSocketPathLen)
+	for _, longest := range []string{
+		filepath.Join(l.SockDir(), strings.Repeat("w", socketNameBudget)),
+		filepath.Join(l.VendorHolderDir(), strings.Repeat("w", holderNameBudget)),
+	} {
+		if len(longest) > maxSocketPathLen {
+			return fmt.Errorf(
+				"state root %q is too long for shim sockets: %q is %d bytes, the limit is %d",
+				l.dir, longest, len(longest), maxSocketPathLen)
+		}
 	}
 	return nil
 }

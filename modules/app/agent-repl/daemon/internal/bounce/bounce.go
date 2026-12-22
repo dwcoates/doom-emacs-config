@@ -10,9 +10,10 @@
 // DRAINING, where nothing is dispatched until the bounce has finished.
 //
 // A workspace with nothing in flight — no turn, no detached work (background
-// subagents, background shells, monitors) — is bounced AT ONCE. One with work
-// in flight is REGISTERED, and the registry is checked on the daemon's own
-// freeness edges (a turn's end, a detached item's end), never by polling.
+// subagents, background shells, monitors) — is bounced AT ONCE, and so is one
+// whose bounce ends none of that work (Gate). Any other with work in flight is
+// REGISTERED, and the registry is checked on the daemon's own freeness edges
+// (a turn's end, a detached item's end), never by polling.
 // QUEUED PROMPTS NEVER BLOCK A BOUNCE: they stay queued and are delivered to
 // whatever serves the workspace once the bounce is done.
 //
@@ -41,7 +42,8 @@ type Request struct {
 	Reason string
 	// Force bounces at once even with work in flight: a turn, and every
 	// detached item that runs inside the shim's vendor child, end with it. A
-	// forced deploy is the only thing that sets it.
+	// forced deploy is the only thing that sets it, and a forced replacement
+	// never carries the work (CarriesWork).
 	Force bool
 	// Run performs the bounce. REQUIRED.
 	Run Func
@@ -73,6 +75,13 @@ type Request struct {
 	// merge's holding lease: the merge's own held turn was never delivered,
 	// the merge waited on it, and the bounce waited on the merge.
 	WaitsBehindMerge bool
+	// CarriesWork marks an unforced shim REPLACEMENT whose run can hand the
+	// session's running work to the fresh shim, so the registry runs it over
+	// work in flight instead of waiting for freeness (GateFreeness). A run
+	// that finds it cannot answers ErrDeferred, and the registry then waits
+	// for freeness as for any other replacement; one that found the session
+	// momentarily busy answers ErrCarryBusy.
+	CarriesWork bool
 	// WaitFor is the gate the request waits on before it runs. The zero value
 	// is GateFreeness. Only a MOVE (KeepDraining) may ask for
 	// GateDispatchQuiet.
@@ -87,13 +96,16 @@ type Request struct {
 
 // Gate is what a bounce waits on before the registry runs it.
 //
-// A HANDOVER NEVER WAITS ON WORK; A SHIM REPLACEMENT DOES (owner ruling,
-// 2026-09-27). Replacing a shim ends everything that runs inside its vendor
-// child, so it waits for the workspace to fall free. Moving a workspace to
-// another daemon ends nothing: the shim keeps running, detached, and the
-// daemon it moves to adopts it mid-turn. So a move waits only until no
-// DELIVERY is in flight, which the registry's own per-workspace delivery lock
-// already guarantees at the instant it decides.
+// WHAT ENDS NOTHING WAITS ON NOTHING (owner rulings, 2026-09-27 and
+// 2026-12-21). Moving a workspace to another daemon ends nothing: the shim
+// keeps running, detached, and the daemon it moves to adopts it mid-turn. A
+// shim replacement that CARRIES its session's work ends nothing either: the
+// vendor child is held outside the shim, and the fresh shim attaches to it
+// (Request.CarriesWork). Both wait only until no DELIVERY is in flight, which
+// the registry's own per-workspace delivery lock already guarantees at the
+// instant it decides. Every other shim replacement, and one whose work turned
+// out not to be carriable, ends what runs in the vendor child, so it waits for
+// the workspace to fall free.
 //
 // FREENESS IS A READING, AND THE SHIM'S REFUSAL OUTRANKS IT. The vendor can
 // start a turn on its own between the registry's judgement and the stand-down
@@ -105,7 +117,8 @@ type Gate int
 
 // The gates.
 const (
-	// GateFreeness waits for no turn in flight and no live detached work: the
+	// GateFreeness waits for no turn in flight and no live detached work,
+	// unless the request carries that work (Request.CarriesWork): the
 	// shim-replacement gate, and the zero value.
 	GateFreeness Gate = iota
 	// GateDispatchQuiet waits only for the delivery lock: no StartTurn is
@@ -153,6 +166,9 @@ func Exiting(ctx context.Context) bool {
 // freeness gate could not see -- a turn the vendor started on its own the
 // instant a subagent concluded -- is running in the shim it would replace.
 //
+// A replacement that could carry that work (Request.CarriesWork) answers it
+// only when the work turned out not to be carriable.
+//
 // AN UNFORCED SHIM REPLACEMENT NEVER ENDS LIVE WORK. The shim's own refusal is
 // atomic and authoritative about its liveness, where the registry's freeness
 // is a reading that can be overtaken, so the refusal wins: nothing was
@@ -174,6 +190,13 @@ var ErrDeferred = errors.New("bounce: deferred; the shim refused to stand down o
 // retook the bounce 2ms later, about five times a second for as long as the
 // work ran (2026-10-14 15:24-15:36, cpu-orphaned-test-processes).
 var ErrDeferredBehindLease = fmt.Errorf("bounce: deferred behind another holder's lease, so the replacement waits for its release: %w", ErrDeferred)
+
+// ErrCarryBusy is a deferral (it wraps ErrDeferred) whose run could have
+// carried the session's work but found something mid-exchange that no other
+// shim could take over (a call in progress inside the shim). It passes, so the
+// registry carries the work at the next edge of that work rather than waiting
+// for all of it to end.
+var ErrCarryBusy = fmt.Errorf("bounce: deferred; the session was mid-exchange, so its work is carried at its next edge: %w", ErrDeferred)
 
 // Outcome is what a bounce's Done error MEANS. Every Done that reports a shim
 // replacement's end classifies it here, so no caller reads a non-failure

@@ -167,7 +167,13 @@ lease) and at the shim client.
 - `logs/daemon.run.log` (+ rotated backups) — the restart-scoped run log.
 - `sock/<workspace-id>.sock` — per-workspace shim UDS. Keep the path short
   (macOS `sun_path` is 104 bytes): the state root may be long, so the daemon
-  refuses at boot if `sock/` plus a 16-char name would overflow, loudly.
+  refuses at boot if `sock/` plus a 16-char name, or `vendor/` plus a holder's
+  name, would overflow, loudly.
+- `vendor/<workspace-id>.<8 hex>.*` — the socket, the exit file and the stderr
+  of the `vendor-holder` process that holds a session's vendor child
+  (`agent-shim/vendor-holder/AGENTS.md`). The shim makes and removes them. The
+  state a session moves between two shims with is beside its identity instead,
+  `shim/<workspace key>/carry/*.carry`.
 - `intent/manifest.json` — the stand-down intent manifest (pid + intent per
   session), written by the outgoing daemon, reconciled by the incoming one.
 - `held-prompts/held_*.json` — the held-prompt ingress ("heldingress" below);
@@ -598,7 +604,9 @@ completes when all have called; headless = zero participants),
 `BounceShim(ws, reason, force, done)` (the one shim-bounce engine, run by the
 registry: prelaunch inert → restart-pending hold → stand down old (Hibernate
 is NOT used here; `KillSession{force}` then reap) → reap gate →
-StartSession(resume) → the queue delivers what it held), `ShimReported(ws,
+StartSession(resume) → the queue delivers what it held; a stand-down refused
+over live work moves the running session to the fresh shim instead, where it can,
+`rollout/carrywork.go`), `ShimReported(ws,
 build)` / `CheckStaleness(ws, force)` (a shim's reported content hash against
 the installed bundle's; a stale shim goes to the registry), and the
 `ReloadWebapp(ws)` push. The DEPLOY (`internal/deploy`) builds, judges and

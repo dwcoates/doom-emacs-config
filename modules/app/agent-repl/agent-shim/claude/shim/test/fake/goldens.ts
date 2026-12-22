@@ -19,10 +19,13 @@
  * alone"); goldens.test.ts keeps them fresh, and
  * `AGENT_REPL_SCENARIO_GOLDENS_WRITE=1` rewrites them.
  *
- * THE ONLY SUBSTITUTION IS THE DRIVE'S TEMP ROOT. Every id and instant is
- * already fixed at the source, so a golden is the drive's bytes with the one
- * thing a fresh directory makes different, its path, replaced by
- * {@link ROOT_TOKEN} (and its vendor slug by {@link ROOT_SLUG_TOKEN}).
+ * TWO THINGS ARE SUBSTITUTED, the two a fresh drive makes different. Every other
+ * id and instant is already fixed at the source.
+ *
+ * - The drive's temp root is replaced by {@link ROOT_TOKEN} (and its vendor slug
+ *   by {@link ROOT_SLUG_TOKEN}).
+ * - The random id a record with no vendor uuid is stored under is replaced by
+ *   its order of appearance ({@link numberStreamResidue}).
  */
 import { realpathSync, readFileSync } from "node:fs";
 import { relative, resolve } from "node:path";
@@ -129,7 +132,7 @@ export async function driveGolden(scenario: GoldenScenario): Promise<GoldenOutpu
   const root = resolve(driven.configDir, "..");
   const substitute = substitution(root);
   return {
-    frames: substitute(`${JSON.stringify(driven.entries.map(renderEntry), null, 2)}\n`),
+    frames: numberStreamResidue(substitute(`${JSON.stringify(driven.entries.map(renderEntry), null, 2)}\n`)),
     meta: { scenario: scenario.prompt, nowMs: HARNESS_NOW_MS, planes: ["stream", "file"] },
     tree: readTree(root, substitute),
   };
@@ -144,6 +147,19 @@ function substitution(root: string): (text: string) => string {
     for (const r of roots) out = out.split(cwdSlug(r)).join(ROOT_SLUG_TOKEN);
     return out;
   };
+}
+
+/**
+ * Replaces each random id in a `residue:stream:<id>` key by its order of first
+ * appearance, from 1, so one id reads the same everywhere and two never read alike.
+ */
+export function numberStreamResidue(frames: string): string {
+  const order = new Map<string, number>();
+  return frames.replace(/residue:stream:([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})/g, (_key, id: string) => {
+    const place = order.get(id) ?? order.size + 1;
+    order.set(id, place);
+    return `residue:stream:${String(place)}`;
+  });
 }
 
 /** Every file under root, keyed by its substituted relative path. */

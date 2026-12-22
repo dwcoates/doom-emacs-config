@@ -242,7 +242,7 @@ export const SPAN_UUIDS_PER_TURN = 16;
 const KEEPALIVE_MATERIAL: ReadonlySet<SpanTurnKind> = new Set(["keepalive", "keepalive_consequence"]);
 
 /** A span turn under construction. */
-interface MutableSpanTurn {
+export interface MutableSpanTurn {
   readonly turnId: string;
   readonly kind: SpanTurnKind;
   readonly uuids: string[];
@@ -335,7 +335,7 @@ export class KeepaliveRewind {
   private anchor: { readonly uuid: string; readonly turnId: string } | undefined;
   private keepaliveTurns = 0;
   /** Every turn with a record after the anchor, in first-arrival order. Empty with no anchor. */
-  private readonly spanTurns: MutableSpanTurn[] = [];
+  private spanTurns: MutableSpanTurn[] = [];
   /**
    * The keep-alive send pushed and not yet ended. A vendor turn may run AHEAD
    * of it (a task's completion queued before the send), and its anchor lies
@@ -531,6 +531,16 @@ export class KeepaliveRewind {
     this.keepaliveTurns = 0;
     this.spanTurns.length = 0;
   }
+
+  /** The state a detaching shim hands over (engine/carry.ts). */
+  carry() {
+    return { anchor: this.anchor, keepaliveTurns: this.keepaliveTurns, spanTurns: this.spanTurns, outstandingKeepalive: this.outstandingKeepalive };
+  }
+
+  /** Take over the state {@link carry} answered in the shim before this one. */
+  adopt(carried: ReturnType<KeepaliveRewind["carry"]>): void {
+    ({ anchor: this.anchor, keepaliveTurns: this.keepaliveTurns, spanTurns: this.spanTurns, outstandingKeepalive: this.outstandingKeepalive } = carried);
+  }
 }
 
 /**
@@ -644,9 +654,9 @@ export class KeepaliveScope {
    * included: the only work whose frames are the keep-alive's. Emptied when the
    * scope closes, so it is bounded by one keep-alive turn's calls.
    */
-  private readonly spawns = new Set<string>();
+  private spawns = new Set<string>();
   /** The vendor task ids a `task_started` bound to one of {@link spawns}. */
-  private readonly spawnedTasks = new Set<string>();
+  private spawnedTasks = new Set<string>();
 
   /** A keep-alive send is about to be pushed under `uuid`. */
   begin(uuid: string, turnId: string): void {
@@ -793,6 +803,21 @@ export class KeepaliveScope {
   private forgetSpawns(): void {
     this.spawns.clear();
     this.spawnedTasks.clear();
+  }
+
+  /** What keeps this from being handed over now, or absence: a keep-alive's end is awaited by this process. */
+  get uncarried(): string | undefined {
+    return this.send === undefined ? undefined : "a keep-alive is running";
+  }
+
+  /** The state a detaching shim hands over (engine/carry.ts). */
+  carry() {
+    return { running: this.running, stoppedByRewind: this.stoppedByRewind, afterRewind: this.afterRewind, spawns: this.spawns, spawnedTasks: this.spawnedTasks };
+  }
+
+  /** Take over the state {@link carry} answered in the shim before this one. */
+  adopt(carried: ReturnType<KeepaliveScope["carry"]>): void {
+    ({ running: this.running, stoppedByRewind: this.stoppedByRewind, afterRewind: this.afterRewind, spawns: this.spawns, spawnedTasks: this.spawnedTasks } = carried);
   }
 }
 
@@ -1131,6 +1156,33 @@ export class KeepaliveCadence {
     this.disarm();
     this.anchor = undefined;
     if (running) LOGGER.debug({}, "keep-alive cadence stopped");
+  }
+
+  /** The state a detaching shim hands over (engine/carry.ts). */
+  carry() {
+    return {
+      paused: this.paused,
+      held: this.held,
+      lastRoundOwed: this.lastRoundOwed,
+      lastRoundSpent: this.lastRoundSpent,
+      anchor: this.anchor,
+      stated: this.stated,
+      unansweredBeatAtMs: this.unansweredBeatAtMs,
+    };
+  }
+
+  /** Take over the state {@link carry} answered in the shim before this one, and schedule the beat it owes. */
+  adopt(carried: ReturnType<KeepaliveCadence["carry"]>): void {
+    ({
+      paused: this.paused,
+      held: this.held,
+      lastRoundOwed: this.lastRoundOwed,
+      lastRoundSpent: this.lastRoundSpent,
+      anchor: this.anchor,
+      stated: this.stated,
+      unansweredBeatAtMs: this.unansweredBeatAtMs,
+    } = carried);
+    this.arm("the session was carried into this shim");
   }
 
   private disarm(): void {

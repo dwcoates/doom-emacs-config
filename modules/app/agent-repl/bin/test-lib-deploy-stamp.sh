@@ -98,10 +98,11 @@ assert_edit_effect() {
 # --- Go targets -------------------------------------------------------------
 
 # go_fixture ROOT — the real layout, small: the generated proto module with
-# two packages, the shared logging module, and three services.
+# two packages, the shared logging module, and four services.
 #   shim-store    imports proto/a and logging, embeds data.txt
 #   zettel        imports proto/b and logging
 #   shim-lock     imports logging only
+#   vendor-holder imports logging only
 go_fixture() {
     local root="$1"
     mkdir -p "$root"
@@ -177,6 +178,18 @@ require agentrepl/logging v0.0.0
 
 replace agentrepl/logging => ../logging/go'
     write "$root" agent-shim/shim-lock/main.go 'package main
+
+import "agentrepl/logging"
+
+func main() { _ = logging.Log() }'
+    write "$root" agent-shim/vendor-holder/go.mod 'module agentrepl/vendor-holder
+
+go 1.24.0
+
+require agentrepl/logging v0.0.0
+
+replace agentrepl/logging => ../logging/go'
+    write "$root" agent-shim/vendor-holder/main.go 'package main
 
 import "agentrepl/logging"
 
@@ -598,7 +611,7 @@ test_unknown_system_has_no_source_set() {
 test_every_go_system_is_listed_by_the_one_table() {
     local root name missing=""
     root="$(new_go_fixture)"
-    for name in shim-store zettel shim-lock agent-repl-wifi agent-repl-watcher agent-repl-login agent-repl-chessboard agent-repl-newsdigest agent-repl-resources; do
+    for name in shim-store zettel shim-lock vendor-holder agent-repl-wifi agent-repl-watcher agent-repl-login agent-repl-chessboard agent-repl-newsdigest agent-repl-resources; do
         deploy_stamp_system_files "$name" "$root" "" >/dev/null 2>&1 || missing="$missing $name"
     done
     if [ -z "$missing" ]; then

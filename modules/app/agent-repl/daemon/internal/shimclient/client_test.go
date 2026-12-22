@@ -2153,7 +2153,7 @@ func TestKillSessionHangsUpAfterACallThatFailed(t *testing.T) {
 	case <-time.After(killHangUpWait):
 		t.Fatal("the shim never saw the hang-up")
 	}
-	rec, ok := dlog.FindRecord(log.Records(), dlog.RecordQuery{Level: "debug", Operation: "daemon.shimclient.kill_session", Message: "hung up on the shim after its KillSession; the shim exits on the hang-up"})
+	rec, ok := dlog.FindRecord(log.Records(), dlog.RecordQuery{Level: "debug", Operation: "daemon.shimclient.hang_up", Message: "hung up on the shim, which exits on it"})
 	if !ok || rec.Context["answered"] != false {
 		t.Fatalf("the hang-up after a failed call was not recorded as unanswered: %+v", log.Records())
 	}
@@ -2253,12 +2253,125 @@ func TestKillSessionRecordsAHangUpThatFailed(t *testing.T) {
 	if err != nil || resp.GetSuccess() == nil {
 		t.Fatalf("KillSession() = %v, %v, want the ended session's answer", resp, err)
 	}
-	rec, ok := dlog.FindRecord(log.Records(), dlog.RecordQuery{Level: "error", Operation: "daemon.shimclient.kill_session"})
+	rec, ok := dlog.FindRecord(log.Records(), dlog.RecordQuery{Level: "error", Operation: "daemon.shimclient.hang_up"})
 	if !ok {
 		t.Fatalf("no error record of the failed hang-up: %+v", log.Records())
 	}
 	if rec.Context["workspace_id"] != "ws-1" || !strings.Contains(fmt.Sprint(rec.Context["error"]), "close refused") {
 		t.Fatalf("the failed hang-up's record = %+v, want the workspace and the cause", rec.Context)
+	}
+}
+
+// validDetach is the smallest legal DetachSession.
+func validDetach() *shimv1.DetachSessionRequest {
+	return &shimv1.DetachSessionRequest{Successor: &shimv1.CarryShape{Value: "shape-1"}}
+}
+
+// TestTheStandDownLatchFollowsTheShimsAnswerToDetachSession pins the latch on
+// a detach: raised while the call is in flight, because the shim ends its
+// streams before it answers; settled by a success or by an answer never read;
+// left as it was by a refusal, and by a request that never reached the shim.
+func TestTheStandDownLatchFollowsTheShimsAnswerToDetachSession(t *testing.T) {
+	let := &shimv1.DetachSessionResponse{Result: &shimv1.DetachSessionResponse_Success{Success: &shimv1.DetachSessionSuccess{
+		Detached: &shimv1.DetachedSession{CarryPath: "/tmp/carry"}}}}
+	kept := &shimv1.DetachSessionResponse{Result: &shimv1.DetachSessionResponse_Failure{Failure: &shimv1.DetachSessionFailure{
+		Cause: &shimv1.DetachSessionFailure_Busy{Busy: &shimv1.DetachSessionBusy{}}, Detail: "a model change waits"}}}
+	tests := []struct {
+		name        string
+		req         *shimv1.DetachSessionRequest
+		resp        *shimv1.DetachSessionResponse
+		callErr     error
+		wantAsked   bool
+		wantOrdered bool
+		wantRefusal bool
+	}{
+		{name: "a session let go settles the stand-down", req: validDetach(), resp: let, wantAsked: true, wantOrdered: true},
+		{name: "an answer never read settles the stand-down", req: validDetach(), callErr: connect.NewError(connect.CodeDeadlineExceeded, errors.New("the call bound expired")), wantAsked: true, wantOrdered: true},
+		{name: "a shim whose build has no such verb serves on", req: validDetach(), callErr: connect.NewError(connect.CodeUnimplemented, errors.New("no such verb")), wantAsked: true},
+		{name: "a refusal leaves the shim serving", req: validDetach(), resp: kept, wantAsked: true, wantRefusal: true},
+		{name: "a malformed request never reaches the shim", req: &shimv1.DetachSessionRequest{}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange.
+			f, uds := startFakeShim(t, shortDir(t))
+			f.detachSessionResp, f.detachSessionErr = tt.resp, tt.callErr
+			log := dlog.NewTestLogger()
+			c := newClient(log, ids.WorkspaceID("ws-1"), uds, defaultBackoff, nil, nil)
+			var inFlight bool
+			f.duringDetachSession = func() { inFlight = c.StandingDown() && !c.StandDownOrdered() }
+
+			// Act.
+			_, _ = c.DetachSession(context.Background(), tt.req)
+
+			// Assert.
+			if inFlight != tt.wantAsked {
+				t.Fatalf("asked in flight = %v, want %v", inFlight, tt.wantAsked)
+			}
+			if c.StandingDown() != tt.wantOrdered || c.StandDownOrdered() != tt.wantOrdered {
+				t.Fatalf("answered: StandingDown %v, StandDownOrdered %v; want both %v", c.StandingDown(), c.StandDownOrdered(), tt.wantOrdered)
+			}
+			rec, refused := dlog.FindRecord(log.Records(), dlog.RecordQuery{Level: "info", Operation: "daemon.shimclient.detach_session",
+				Message: "the shim kept its session; it serves on, and its watches open again"})
+			if refused != tt.wantRefusal || (refused && rec.Context["detail"] != "a model change waits") {
+				t.Fatalf("refusal recorded = %v (%v), want %v with the shim's account", refused, rec.Context, tt.wantRefusal)
+			}
+		})
+	}
+}
+
+// TestDetachSessionNeverHangsUpItself covers the order a detach needs: the
+// caller tells the session's watcher before the shim may exit, so the
+// connection stays up until HangUp.
+func TestDetachSessionNeverHangsUpItself(t *testing.T) {
+	// Arrange.
+	f, uds := startFakeShim(t, shortDir(t))
+	f.detachSessionErr = connect.NewError(connect.CodeDeadlineExceeded, errors.New("the call bound expired"))
+	c := newClient(dlog.NewTestLogger(), ids.WorkspaceID("ws-1"), uds, defaultBackoff, nil, nil)
+
+	// Act.
+	_, _ = c.DetachSession(context.Background(), validDetach())
+
+	// Assert.
+	if n := openConns(c.conns); n != 1 {
+		t.Fatalf("%d connection(s) to the shim open after the detach, want 1", n)
+	}
+}
+
+// TestHangUp covers the caller's own hang-up on a shim that leaves on it, and
+// a detached client's, whose process is a successor's.
+func TestHangUp(t *testing.T) {
+	tests := []struct {
+		name       string
+		handedOver bool
+		wantOpen   int
+		wantOrder  bool
+	}{
+		{name: "a shim this daemon supervises", wantOpen: 0, wantOrder: true},
+		{name: "a shim handed to a successor", handedOver: true, wantOpen: 1},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange.
+			_, uds := startFakeShim(t, shortDir(t))
+			c := newClient(dlog.NewTestLogger(), ids.WorkspaceID("ws-1"), uds, defaultBackoff, nil, nil)
+			if _, err := c.DescribeCarry(context.Background(), &shimv1.DescribeCarryRequest{}); err != nil {
+				t.Fatalf("DescribeCarry() error = %v", err)
+			}
+			if tt.handedOver {
+				c.mu.Lock()
+				c.detached = true
+				c.mu.Unlock()
+			}
+
+			// Act.
+			c.HangUp()
+
+			// Assert.
+			if n := openConns(c.conns); n != tt.wantOpen || c.StandDownOrdered() != tt.wantOrder {
+				t.Fatalf("connections open = %d, ordered = %v; want %d, %v", n, c.StandDownOrdered(), tt.wantOpen, tt.wantOrder)
+			}
+		})
 	}
 }
 

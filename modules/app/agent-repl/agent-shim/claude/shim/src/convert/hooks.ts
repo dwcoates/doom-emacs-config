@@ -65,8 +65,19 @@ export interface PendingHook {
   readonly startedAtMs: number;
 }
 
+/** The hook registry's state, as a detaching shim hands it over. */
+export interface CarriedHooks {
+  readonly hooks: Map<string, PendingHook>;
+  readonly dropped: Map<DroppedHookKind, number>;
+  readonly droppedTotal: number;
+}
+
 /** The hook firings in flight, and the hook records this query dropped. */
 export interface HookRegistry {
+  /** The state a detaching shim hands over (engine/carry.ts). */
+  carry(): CarriedHooks;
+  /** Take over the state {@link carry} answered in the shim before this one. */
+  adopt(carried: CarriedHooks): void;
   remember(hook: PendingHook): void;
   take(hookId: string): PendingHook | undefined;
   /**
@@ -85,10 +96,14 @@ export interface HookRegistry {
 export type DroppedHookKind = "start" | "succeeded" | "cancelled" | "progress";
 
 export function createHookRegistry(): HookRegistry {
-  const hooks = new Map<string, PendingHook>();
+  let hooks = new Map<string, PendingHook>();
   let dropped = new Map<DroppedHookKind, number>();
   let droppedTotal = 0;
   return {
+    carry: () => ({ hooks, dropped, droppedTotal }),
+    adopt(carried) {
+      ({ hooks, dropped, droppedTotal } = carried);
+    },
     remember(hook) {
       if (hooks.size >= HOOK_REGISTRY_CAPACITY) {
         const oldest = hooks.keys().next();

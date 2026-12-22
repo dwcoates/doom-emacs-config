@@ -23,7 +23,7 @@
  * two can be built in parallel and the dependency is stated rather than
  * implied. The record plane's `Fold` satisfies this structurally.
  */
-import { create } from "@bufbuild/protobuf";
+import type { CarriedFold } from "../convert/fold.js";
 import { conversationv1 } from "../proto.js";
 import type { PersistEntry } from "../store/persistence.js";
 import type { SdkMessage } from "../sdk/types.js";
@@ -211,6 +211,10 @@ export interface EngineFold {
    * records it did not store (convert/fold.ts `reportDroppedHooks`).
    */
   reportDroppedHooks(why: string): void;
+  /** Everything the fold holds of the conversation, for the shim that takes the session over (engine/carry.ts). */
+  carry(): CarriedFold;
+  /** Take over what {@link carry} answered in the shim before this one, before the first message. */
+  adopt(carried: CarriedFold): void;
   /**
    * The vendor task whose agent the STORE must name before `message` is
    * folded — a subagent resumed by a call that is not its spawn, whose spawn
@@ -268,59 +272,4 @@ export interface EngineFold {
    * absorbed turn and `coordinate` keys its terminal; `turnEnded` is set.
    */
   concludeAbsorbedTurn(context: FoldContext, coordinate: string): EngineFoldOutput;
-}
-
-/**
- * The fold before there is a fold.
- *
- * SCAFFOLD, replaced by the record-plane agent's `convert/fold.ts`. It converts
- * NOTHING — producing frames is that agent's whole brief — but it does report
- * the turn's end, because the turn's end is a CONTROL-PLANE fact the engine
- * needs to close the turn, resolve a pending model change and push context
- * usage. Wiring an engine to a fold that never ended a turn would leave every
- * session permanently mid-turn, which is a worse lie than producing no records.
- *
- * `turnEnded.frame` carries the agent id and nothing else: the terminal's own
- * taxonomy is the record plane's to map, and stating an arm here would be this
- * file inventing a conversation fact.
- */
-export function turnBoundaryOnlyFold(): EngineFold {
-  return {
-    onSdkMessage: (message, context): EngineFoldOutput =>
-      message.type === "result"
-        ? {
-            entries: [],
-            turnEnded: {
-              frame: create(conversationv1.AgentFrameSchema, { agentId: context.mainAgentId }),
-            },
-          }
-        : { entries: [] },
-    // HOLDS NOTHING, so a query's end has nothing to let go.
-    endQuery: (): void => undefined,
-    // CONVERTS NO HOOK, so it dropped none.
-    reportDroppedHooks: (): void => undefined,
-    // CONVERTS NO TASK, so it restates none.
-    restateTaskMessage: (message) => message,
-    // NAMES NOTHING: it converts no task, so no task awaits an agent and it
-    // knows none.
-    taskAwaitingAgent: (): undefined => undefined,
-    learnTaskAgent: (): void => undefined,
-    taskAwaitingCommission: (): undefined => undefined,
-    noteCommissionAwaited: (): void => undefined,
-    taskAwaitingCall: (): undefined => undefined,
-    learnTaskCall: (): void => undefined,
-    learnTaskInherited: (): void => undefined,
-    taskAwaitingKind: (): undefined => undefined,
-    learnTaskKind: (): void => undefined,
-    // CONVERTS NO PATCH, so a request has nothing to name.
-    noteUserDetach: (): void => undefined,
-    retireUserDetach: (): void => undefined,
-    taskAgent: (): TaskAgentKnowledge => ({ kind: "unknown" }),
-    // THE BOUNDARY IS STILL A BOUNDARY: an absorbed turn ends here, and the
-    // engine needs that end exactly as it needs a result's.
-    concludeAbsorbedTurn: (context): EngineFoldOutput => ({
-      entries: [],
-      turnEnded: { frame: create(conversationv1.AgentFrameSchema, { agentId: context.mainAgentId }) },
-    }),
-  };
 }

@@ -1,0 +1,29 @@
+{
+  "system": "vendor-holder",
+  "requirements": [
+    {
+      "id": "go",
+      "kind": "program",
+      "why": "builds the Go systems (daemon, store, sidecar, shim-lock, vendor-holder); Emacs cold start and every deploy run bin/build-frontend.sh",
+      "profile": "run",
+      "platforms": [
+        "darwin",
+        "linux"
+      ],
+      "command": "go",
+      "version": {
+        "args": [
+          "version"
+        ],
+        "min": "1.24"
+      },
+      "install": {
+        "brew": "go",
+        "apt": "golang-go",
+        "dnf": "golang",
+        "pacman": "go",
+        "zypper": "go"
+      }
+    }
+  ]
+}

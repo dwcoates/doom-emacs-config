@@ -947,29 +947,42 @@ export interface TaskKindRegistry {
   retireUserDetach(toolUseId: string, why: string): void;
   /** Retire every request: the query they were made on is over. */
   clearUserDetaches(why: string): void;
+  /** The state a detaching shim hands over (engine/carry.ts). */
+  carry(): CarriedTaskKinds;
+  /** Take over the state {@link carry} answered in the shim before this one. */
+  adopt(carried: CarriedTaskKinds): void;
+}
+
+/** What this fold learned about one task, until the task settles. */
+export interface LearnedTask {
+  kind?: string;
+  cause?: DetachCause;
+  toolUseId?: string;
+  foreground?: boolean;
+  owner?: conversationv1.AgentId;
+  storeAnswer?: string;
+  inheritedBook?: string;
+  kindAnswer?: string;
+  commissionAwaited?: boolean;
+  concludedOnRecord?: boolean;
+}
+
+/** The task registry's state, as a detaching shim hands it over. */
+export interface CarriedTaskKinds {
+  readonly facts: Map<string, LearnedTask>;
+  readonly agents: Map<string, conversationv1.AgentId>;
+  readonly commissions: Map<string, conversationv1.AgentSubagentPrompt>;
+  readonly spawnCalls: Map<string, PendingCall>;
+  readonly userDetaches: Map<string, true>;
 }
 
 export function createTaskKindRegistry(): TaskKindRegistry {
-  const facts = new Map<
-    string,
-    {
-      kind?: string;
-      cause?: DetachCause;
-      toolUseId?: string;
-      foreground?: boolean;
-      owner?: conversationv1.AgentId;
-      storeAnswer?: string;
-      inheritedBook?: string;
-      kindAnswer?: string;
-      commissionAwaited?: boolean;
-      concludedOnRecord?: boolean;
-    }
-  >();
+  let facts = new Map<string, LearnedTask>();
   /** Make room for one more task, forgetting the oldest when the cap is hit. */
   /** The agents subagent tasks run, by task id; kept past each task's settle. */
-  const agents = new Map<string, conversationv1.AgentId>();
+  let agents = new Map<string, conversationv1.AgentId>();
   /** The commissions subagent tasks' agents were spawned with, by task id; kept past each task's settle. */
-  const commissions = new Map<string, conversationv1.AgentSubagentPrompt>();
+  let commissions = new Map<string, conversationv1.AgentSubagentPrompt>();
   /**
    * The spawning calls of tasks, by task id; kept past each task's settle. A
    * resumed agent runs under the SAME task id and settles the SAME spawn unit
@@ -977,7 +990,7 @@ export function createTaskKindRegistry(): TaskKindRegistry {
    * terminal must still restate the spawn's start (2026-11-16: a resumed run's
    * terminal restated no start, and the daemon drew a clock with no start).
    */
-  const spawnCalls = new Map<string, PendingCall>();
+  let spawnCalls = new Map<string, PendingCall>();
   /**
    * Make room for one more entry in either table, forgetting the oldest when
    * the cap is hit. ONE BOUND, ONE RECORD for both tables: what is lost differs
@@ -997,7 +1010,7 @@ export function createTaskKindRegistry(): TaskKindRegistry {
   };
   const FACTS_LOST = "its kind and cause, so its notification cannot be typed";
   /** The units the shim asked the vendor to move, by spawning call (a set: the value is unused). */
-  const userDetaches = new Map<string, true>();
+  let userDetaches = new Map<string, true>();
   /**
    * Keep one fact that OUTLIVES ITS TASK'S SETTLE (an agent, a commission),
    * as the newest entry of its bounded table. ONE SHAPE for every such table.
@@ -1008,6 +1021,10 @@ export function createTaskKindRegistry(): TaskKindRegistry {
     table.set(taskId, value);
   };
   return {
+    carry: () => ({ facts, agents, commissions, spawnCalls, userDetaches }),
+    adopt(carried) {
+      ({ facts, agents, commissions, spawnCalls, userDetaches } = carried);
+    },
     noteUserDetach(toolUseId) {
       if (!userDetaches.has(toolUseId)) {
         reserve(userDetaches, "a user's request to move that unit, so its move would be announced vendor_moved");

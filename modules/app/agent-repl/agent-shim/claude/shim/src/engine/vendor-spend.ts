@@ -144,7 +144,7 @@ export interface CallTags {
 }
 
 /** One kind of call's cumulative spend. */
-interface Entry {
+export interface Entry {
   readonly tags: CallTags;
   readonly outcome: conversationv1.VendorCacheOutcome;
   readonly reason: conversationv1.VendorColdReason;
@@ -154,7 +154,7 @@ interface Entry {
 }
 
 /** A counted call: the entry it was filed under and the counters counted so far. */
-interface Counted {
+export interface Counted {
   readonly entry: Entry;
   readonly counters: Counters;
 }
@@ -201,13 +201,13 @@ export const UNSTATED_SUBAGENT_TYPE = "unstated";
  * the counting run began.
  */
 export class VendorSpendLedger {
-  private readonly entries = new Map<string, Entry>();
-  private readonly counted = new Map<string, Counted>();
-  private readonly chains = new Map<string, ChainCall>();
-  private readonly compacted = new Set<string>();
-  private readonly turnCauses = new Map<string, conversationv1.VendorCallCause>();
-  private readonly retryTurns = new Set<string>();
-  private readonly spawns = new Map<string, { readonly subagentType: string; readonly cause: conversationv1.VendorCallCause }>();
+  private entries = new Map<string, Entry>();
+  private counted = new Map<string, Counted>();
+  private chains = new Map<string, ChainCall>();
+  private compacted = new Set<string>();
+  private turnCauses = new Map<string, conversationv1.VendorCallCause>();
+  private retryTurns = new Set<string>();
+  private spawns = new Map<string, { readonly subagentType: string; readonly cause: conversationv1.VendorCallCause }>();
   private coldGatePaid = false;
   private sideQueries = 0;
   private changes = 0;
@@ -459,5 +459,15 @@ export class VendorSpendLedger {
         }),
       }),
     );
+  }
+
+  /** The state a detaching shim hands over (engine/carry.ts). */
+  carry() {
+    return { entries: this.entries, counted: this.counted, chains: this.chains, compacted: this.compacted, turnCauses: this.turnCauses, retryTurns: this.retryTurns, spawns: this.spawns, coldGatePaid: this.coldGatePaid, sideQueries: this.sideQueries, changes: this.changes };
+  }
+
+  /** Take over the state {@link carry} answered in the shim before this one. */
+  adopt(carried: ReturnType<VendorSpendLedger["carry"]>): void {
+    ({ entries: this.entries, counted: this.counted, chains: this.chains, compacted: this.compacted, turnCauses: this.turnCauses, retryTurns: this.retryTurns, spawns: this.spawns, coldGatePaid: this.coldGatePaid, sideQueries: this.sideQueries, changes: this.changes } = carried);
   }
 }

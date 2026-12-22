@@ -58,6 +58,9 @@ const (
 	// (buildreport.ServiceNewsDigest names the same one).
 	newsDigestName = "agent-repl-newsdigest"
 	nodeName       = "node"
+	// holderName is the vendor holder's binary (deploy.VendorHolderBinary
+	// names the same one).
+	holderName = "vendor-holder"
 )
 
 // Group is a set of processes measured together. Workspace is set for a
@@ -81,8 +84,8 @@ type classification struct {
 // package comment for the rules). self is the Resource Manager, daemon the
 // daemon (0 while it is down), emacs the pid of the
 // Emacs whose stream stands (0 for none), sockDir the directory its shims
-// listen in, and platform the rules of the kernel the identities came from.
-func classify(platform Platform, ids map[int]Identity, self, daemon, emacs int, sockDir string, args func(int) ([]string, error)) classification {
+// listen in, holderDir the one their vendor holders listen in, and platform the rules of the kernel the identities came from.
+func classify(platform Platform, ids map[int]Identity, self, daemon, emacs int, sockDir, holderDir string, args func(int) ([]string, error)) classification {
 	out := classification{groups: map[int]Group{}}
 	// AN EMACS THAT HAS EXITED IS NOBODY: its stream's end has not been
 	// observed yet, and a pid it no longer holds names no process of ours.
@@ -96,6 +99,8 @@ func classify(platform Platform, ids map[int]Identity, self, daemon, emacs int, 
 		children[id.PPID] = append(children[id.PPID], pid)
 	}
 	sort.Ints(pids)
+	// shims are the shims and the vendor holders, whose descendants are both
+	// their workspace's tools.
 	var shims, services []int
 	// services are the auxiliary services' pids, whose descendants are
 	// their own; servicesGroup is each one's group.
@@ -135,7 +140,7 @@ func classify(platform Platform, ids map[int]Identity, self, daemon, emacs int, 
 				continue
 			}
 			out.groups[pid] = Group{Process: group}
-		case id.Name == nodeName:
+		case id.Name == nodeName || id.Name == holderName:
 			argv, err := args(pid)
 			if err != nil {
 				if !errors.Is(err, ErrGone) {
@@ -145,6 +150,9 @@ func classify(platform Platform, ids map[int]Identity, self, daemon, emacs int, 
 			}
 			if ws, ok := shimWorkspace(argv, sockDir); ok {
 				out.groups[pid] = Group{Process: ProcessShim, Workspace: ws}
+				shims = append(shims, pid)
+			} else if ws, ok := socketWorkspace(argv, "--socket", holderDir); ok {
+				out.groups[pid] = Group{Process: ProcessShimTools, Workspace: ws}
 				shims = append(shims, pid)
 			}
 		}
@@ -185,12 +193,19 @@ func claimDescendants(groups map[int]Group, children map[int][]int, root int, gr
 // shimWorkspace answers the workspace a shim's argv serves: the name of the
 // socket it listens on in sockDir, `<workspace>[.nN].sock`.
 func shimWorkspace(argv []string, sockDir string) (string, bool) {
+	return socketWorkspace(argv, "--listen", sockDir)
+}
+
+// socketWorkspace answers the workspace that the socket argv names under flag
+// belongs to, when that socket is in dir: the socket's name up to its first
+// dot.
+func socketWorkspace(argv []string, flag, dir string) (string, bool) {
 	for i := 0; i+1 < len(argv); i++ {
-		if argv[i] != "--listen" {
+		if argv[i] != flag {
 			continue
 		}
 		socket := argv[i+1]
-		if filepath.Dir(socket) != filepath.Clean(sockDir) || !strings.HasSuffix(socket, ".sock") {
+		if filepath.Dir(socket) != filepath.Clean(dir) || !strings.HasSuffix(socket, ".sock") {
 			return "", false
 		}
 		ws, _, _ := strings.Cut(filepath.Base(socket), ".")

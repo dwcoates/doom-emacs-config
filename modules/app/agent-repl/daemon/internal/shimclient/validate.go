@@ -30,6 +30,8 @@ func validateStartSessionRequest(req *shimv1.StartSessionRequest) error {
 		return validateStartSessionFresh(m+".fresh", source.Fresh)
 	case *shimv1.StartSessionRequest_Resume:
 		return validateStartSessionResume(m+".resume", source.Resume)
+	case *shimv1.StartSessionRequest_Attach:
+		return validateStartSessionAttach(m+".attach", source.Attach)
 	default:
 		return invalid(m, m+".source", "oneof is unset")
 	}
@@ -103,6 +105,39 @@ func validateStartSessionResume(field string, resume *shimv1.StartSessionResume)
 		return nil
 	}
 	return validateSessionColdRemediation(field+".cold_remediation", resume.GetColdRemediation())
+}
+
+// validateStartSessionAttach is StartSessionAttach's base function.
+func validateStartSessionAttach(field string, attach *shimv1.StartSessionAttach) error {
+	const m = "StartSessionAttach"
+	if attach == nil {
+		return invalid(m, field, "arm is nil")
+	}
+	if attach.GetDetached().GetCarryPath() == "" {
+		return invalid(m, field+".detached.carry_path", "is empty")
+	}
+	return nil
+}
+
+// validateDescribeCarryRequest is DescribeCarryRequest's base function.
+func validateDescribeCarryRequest(req *shimv1.DescribeCarryRequest) error {
+	const m = "DescribeCarryRequest"
+	if req == nil {
+		return invalid(m, m, "request is nil")
+	}
+	return nil
+}
+
+// validateDetachSessionRequest is DetachSessionRequest's base function.
+func validateDetachSessionRequest(req *shimv1.DetachSessionRequest) error {
+	const m = "DetachSessionRequest"
+	if req == nil {
+		return invalid(m, m, "request is nil")
+	}
+	if req.GetSuccessor().GetValue() == "" {
+		return invalid(m, m+".successor.value", "is empty")
+	}
+	return nil
 }
 
 // validateSessionColdRemediation is SessionColdRemediation's base function.

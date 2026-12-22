@@ -9,9 +9,10 @@
  */
 import { create } from "@bufbuild/protobuf";
 import { describe, expect, it } from "vitest";
+import { overTheWire } from "../over-the-wire.js";
+import { logRecordsSince, logSinkMark } from "../log-records.js";
 import { conversationv1 } from "../../src/proto.js";
 import { DENIED_WITHOUT_REASON } from "../../src/engine/deny-result.js";
-import { logRecordsSince, logSinkMark } from "../log-records.js";
 import type { PersistEntry } from "../../src/store/persistence.js";
 import type { PermissionResultLike, PermissionUpdateLike, SdkMessage } from "../../src/sdk/types.js";
 import {
@@ -2113,5 +2114,108 @@ describe("an ask the vendor withdraws", () => {
     expect(
       update?.case === "question" && update.value.result.case === "success" ? update.value.result.value.outcome.case : undefined,
     ).toBe("answeredRemotely");
+  });
+});
+
+describe("asks carried between shims", () => {
+  const decide = (gate: PermissionGate, ask = "toolu_1") =>
+    gate.decidePermission(
+      create(conversationv1.AgentPermissionDecisionSchema, {
+        ask: create(conversationv1.AgentPermissionIdSchema, { value: ask }),
+        decision: {
+          case: "allowed",
+          value: create(conversationv1.AgentPermissionAllowedSchema, {
+            scope: { case: "once", value: create(conversationv1.AgentPermissionAllowedOnceSchema, {}) },
+          }),
+        },
+      }),
+    );
+
+  /** A gate that took over one whose permission ask stands open; WITH states the new gate's. */
+  async function carriedAsk(remoteControl = false): Promise<ReturnType<typeof gateWith>> {
+    const last = gateWith();
+    void last.gate.canUseTool("Bash", { command: "git push" }, callOptions());
+    await Promise.resolve();
+    const next = gateWith(undefined, undefined, undefined, undefined, () => remoteControl);
+    next.gate.adopt(overTheWire(last.gate.carry()));
+    return next;
+  }
+
+  it("stand open at once, and are not written again", async () => {
+    const { gate, written } = await carriedAsk();
+    expect(gate.pendingAsk("toolu_1")).toEqual({ kind: "permission" });
+    expect(gate.askOpen).toBe(true);
+    expect(written).toEqual([]);
+  });
+
+  it("go on where they stood when the vendor puts them again", async () => {
+    const { gate, written } = await carriedAsk();
+    const answer = gate.canUseTool("Bash", { command: "git push" }, callOptions());
+    await Promise.resolve();
+    expect(written).toEqual([]);
+    decide(gate);
+    expect(await answer).toEqual({ behavior: "allow" });
+  });
+
+  it("give the vendor an answer the user gave before it asked again", async () => {
+    const { gate } = await carriedAsk();
+    decide(gate);
+    expect(await gate.canUseTool("Bash", { command: "git push" }, callOptions())).toEqual({ behavior: "allow" });
+  });
+
+  it("are none withdrawn when the vendor put every one again", async () => {
+    const { gate } = await carriedAsk();
+    void gate.canUseTool("Bash", { command: "git push" }, callOptions());
+    expect(gate.rejoined("test")).toBe(0);
+    expect(gate.pendingCount).toBe(1);
+  });
+
+  it("are withdrawn when the vendor no longer waits on them", async () => {
+    const { gate } = await carriedAsk();
+    const mark = logSinkMark();
+    expect(gate.rejoined("test")).toBe(1);
+    expect(gate.pendingCount).toBe(0);
+    expect(logRecordsSince(mark).map((record) => record.message).join()).toContain("the vendor no longer waits on a carried ask");
+  });
+
+  it("are not withdrawn when the user answered them during the swap", async () => {
+    const { gate } = await carriedAsk();
+    decide(gate);
+    const mark = logSinkMark();
+    gate.rejoined("test");
+    expect(logRecordsSince(mark)).toEqual([]);
+  });
+
+  it("are withdrawn by the signal of the call that put them again", async () => {
+    const { gate } = await carriedAsk(true);
+    const controller = new AbortController();
+    void gate.canUseTool("Bash", { command: "git push" }, callOptions({ signal: controller.signal }));
+    await Promise.resolve();
+    controller.abort();
+    expect(gate.pendingCount).toBe(0);
+  });
+
+  it("keep a question answerable with its own options", async () => {
+    const last = gateWith();
+    void last.gate.canUseTool(ASK_USER_QUESTION_TOOL, QUESTION_INPUT, callOptions());
+    await Promise.resolve();
+    const { gate } = gateWith();
+    gate.adopt(overTheWire(last.gate.carry()));
+    const question = create(conversationv1.AgentQuestionIdSchema, { value: "toolu_1" });
+    expect(gate.answerQuestion(question, answers(["Anchovy"]))).toBe("answer_mismatch");
+    expect(gate.answerQuestion(question, answers(["Pepperoni"]))).toBe("delivered");
+  });
+
+  it("carry an ask already withdrawn, still waiting to learn how it ended", async () => {
+    const last = gateWith(undefined, undefined, undefined, undefined, () => true);
+    const controller = new AbortController();
+    void last.gate.canUseTool("Bash", { command: "git push" }, callOptions({ signal: controller.signal }));
+    await Promise.resolve();
+    controller.abort();
+    const carried = overTheWire(last.gate.carry());
+    const next = gateWith();
+    next.gate.adopt(carried);
+    expect(next.gate.pendingCount).toBe(0);
+    expect(next.gate.carry()).toEqual(carried);
   });
 });

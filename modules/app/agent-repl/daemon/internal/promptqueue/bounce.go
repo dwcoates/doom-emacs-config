@@ -145,6 +145,12 @@ func (p *pendingBounce) quietMove() bool {
 	return p.move != nil && p.move.req.WaitFor == bounce.GateDispatchQuiet
 }
 
+// moveNeedsFreeness reports whether an unstarted move of this bounce waits for
+// the workspace's work to end.
+func (p *pendingBounce) moveNeedsFreeness() bool {
+	return p.move != nil && !p.move.started && p.move.req.WaitFor == bounce.GateFreeness && !p.move.req.Force
+}
+
 // overtake hands an unstarted replacement across: the dispatch-quiet move
 // runs now, without waiting for the freeness the replacement waits for, and
 // the replacement runs on the daemon the move takes the workspace to. It
@@ -168,6 +174,20 @@ type bounceStage struct {
 	// goroutine; a request of its kind then joins it rather than replacing
 	// its action.
 	started bool
+	// mustBeFree reports that this stage's run already found the session's
+	// work cannot be carried to a fresh shim, so it waits for freeness though
+	// its request carries work. A newer request asks again: its action knows
+	// another build.
+	mustBeFree bool
+}
+
+// startsOverWork reports whether the bounce may start while the workspace has
+// work in flight without ending it: its one unstarted stage is a replacement
+// that carries that work (bounce.Request.CarriesWork). A move behind it waits
+// for a freeness of its own, so the two then wait together.
+func (p *pendingBounce) startsOverWork() bool {
+	s := p.replace
+	return s != nil && !s.started && s.req.CarriesWork && !s.mustBeFree && p.move == nil
 }
 
 // isMove reports whether req moves the workspace off this daemon rather than
@@ -238,6 +258,7 @@ func (p *pendingBounce) register(req bounce.Request) bool {
 	force := existing.req.Force || req.Force
 	existing.req = req
 	existing.req.Force = force
+	existing.mustBeFree = false
 	if req.Done != nil {
 		existing.dones = append(existing.dones, req.Done)
 	}
@@ -321,9 +342,9 @@ var ErrBounceMalformed = errors.New("promptqueue: a bounce request needs a reaso
 
 // RequestBounce implements Queue.
 func (q *queue) RequestBounce(ctx context.Context, ws ids.WorkspaceID, req bounce.Request) (bounce.Decision, error) {
-	// A REPLACEMENT NEVER SKIPS FREENESS: it ends everything that runs in
-	// the shim it replaces, so only a move -- which ends nothing -- may ask
-	// for the dispatch-quiet gate.
+	// ONLY A MOVE MAY ASK FOR THE DISPATCH-QUIET GATE. A replacement that
+	// starts over work says that it carries it (bounce.Request.CarriesWork),
+	// because its run may still find that it cannot.
 	quietReplacement := req.WaitFor != bounce.GateFreeness && !isMove(req)
 	if req.Reason == "" || req.Run == nil || quietReplacement {
 		q.deps.Log.Global().Error(opBounce, "refused a malformed bounce request", dlog.Context{
@@ -420,6 +441,7 @@ func (q *queue) RequestBounce(ctx context.Context, ws ids.WorkspaceID, req bounc
 	// daemon at its freeness.
 	quiet := !free && existing.quietMove()
 	overtook := quiet && existing.overtake()
+	carries := !free && !force && existing.startsOverWork()
 	q.mu.Unlock()
 
 	if quiet {
@@ -430,7 +452,7 @@ func (q *queue) RequestBounce(ctx context.Context, ws ids.WorkspaceID, req bounc
 		decision.Now = q.startBounceLocked(d, log)
 		return decision, nil
 	}
-	if !free && !force {
+	if !free && !force && !carries {
 		log.Info(opBounce, "the workspace has work in flight; registered the bounce for when it ends", dlog.Context{
 			"turn_in_flight": turn, "detached_work": detached, "already_registered": decision.AlreadyPending,
 		})
@@ -440,14 +462,19 @@ func (q *queue) RequestBounce(ctx context.Context, ws ids.WorkspaceID, req bounc
 		return decision, nil
 	}
 	decision.Now = true
-	decision.Forced = !free
-	if decision.Forced {
+	decision.Forced = !free && force
+	switch {
+	case decision.Forced:
 		// A FORCED BOUNCE IS THE CALLER'S ORDER, not a fault: it is recorded
 		// at INFO, naming the work it ends.
 		log.Info(opBounce, "a FORCED bounce: bouncing now over the work in flight, which ends with it", dlog.Context{
 			"turn_in_flight": turn, "detached_work": detached,
 		})
-	} else {
+	case carries:
+		log.Info(opBounce, "bouncing now over the work in flight, which the fresh shim takes over", dlog.Context{
+			"turn_in_flight": turn, "detached_work": detached,
+		})
+	default:
 		log.Info(opBounce, "the workspace is free; bouncing it now", nil)
 	}
 	decision.Now = q.startBounceLocked(d, log)
@@ -703,7 +730,10 @@ func (q *queue) checkRegistryLocked(d *delivery, edge freenessEdge, log dlog.Log
 		return false
 	}
 	turn, detached, free := q.inFlight(ws)
-	if !free {
+	q.mu.Lock()
+	carries := !free && pending.startsOverWork()
+	q.mu.Unlock()
+	if !free && !carries {
 		log.Debug(opBounce, "a registered bounce is still waiting on the workspace's work", dlog.Context{
 			"reason": pending.reason(), "turn_in_flight": turn, "detached_work": detached,
 		})
@@ -712,9 +742,15 @@ func (q *queue) checkRegistryLocked(d *delivery, edge freenessEdge, log dlog.Log
 	if q.heldBehindLeaseLocked(context.Background(), d, pending, log) {
 		return false
 	}
-	log.Info(opBounce, "the workspace's work ended; taking its registered bounce now", dlog.Context{
-		"reason": pending.reason(),
-	})
+	if carries {
+		log.Info(opBounce, "some of the workspace's work ended; taking its registered bounce now, and the fresh shim takes the rest over", dlog.Context{
+			"reason": pending.reason(), "turn_in_flight": turn, "detached_work": detached,
+		})
+	} else {
+		log.Info(opBounce, "the workspace's work ended; taking its registered bounce now", dlog.Context{
+			"reason": pending.reason(),
+		})
+	}
 	return q.startBounceLocked(d, log)
 }
 
@@ -851,16 +887,21 @@ func (q *queue) decideBounceLocked(d *delivery, log dlog.Logger) bool {
 	quiet := !free && pending.quietMove()
 	overtook := quiet && pending.overtake()
 	force := pending.force()
+	carries := !free && !force && pending.startsOverWork()
 	q.mu.Unlock()
 	switch {
 	case quiet:
 		log.Info(opBounce, "a dispatch-quiet move deferred behind a shim call: moving the workspace now; the work in flight runs on through the move", dlog.Context{
 			"turn_in_flight": turn, "detached_work": detached, "overtook_replacement": overtook,
 		})
-	case free && q.heldBehindLeaseLocked(context.Background(), d, pending, log):
+	case (free || carries) && q.heldBehindLeaseLocked(context.Background(), d, pending, log):
 		return false
 	case free:
 		log.Info(opBounce, "a bounce deferred behind a shim call: the workspace is free; bouncing it now", dlog.Context{"reason": pending.reason()})
+	case carries:
+		log.Info(opBounce, "a bounce deferred behind a shim call: bouncing now over the work in flight, which the fresh shim takes over", dlog.Context{
+			"reason": pending.reason(), "turn_in_flight": turn, "detached_work": detached,
+		})
 	case force:
 		log.Info(opBounce, "a FORCED bounce deferred behind a shim call: bouncing now over the work in flight, which ends with it", dlog.Context{
 			"turn_in_flight": turn, "detached_work": detached,
@@ -1031,6 +1072,8 @@ func (q *queue) finishStage(ws ids.WorkspaceID, stage *bounceStage, runErr error
 	if pending := state.bounce; pending != nil && stage == pending.replace {
 		q.giveBackRestartSlotLocked(pending)
 	}
+	_, _, free := q.inFlight(ws)
+	serving, _ := q.deps.Watcher(ws)
 	q.mu.Lock()
 	pending := state.bounce
 	if pending != nil && stage == pending.replace && bounce.OutcomeOf(runErr) == bounce.OutcomeDeferred {
@@ -1038,6 +1081,11 @@ func (q *queue) finishStage(ws ids.WorkspaceID, stage *bounceStage, runErr error
 		// stand down over live work, and keeps serving. The stage is
 		// registered again, its requesters kept for the rerun.
 		stage.started = false
+		// WORK THAT CANNOT BE CARRIED IS WAITED OUT. A lease or a session in
+		// the middle of an exchange says nothing about whether it can be.
+		if !errors.Is(runErr, bounce.ErrCarryBusy) && !errors.Is(runErr, bounce.ErrDeferredBehindLease) {
+			stage.mustBeFree = true
+		}
 		pending.endDrainingLocked(false)
 		edge := pending.swallowed.rejudges(runErr)
 		pending.swallowed = edgeSet{}
@@ -1050,7 +1098,14 @@ func (q *queue) finishStage(ws ids.WorkspaceID, stage *bounceStage, runErr error
 	dones := stage.dones
 	stage.dones = nil
 	var next *bounceStage
-	if pending != nil {
+	// A MOVE THAT WAITS FOR FREENESS WAITS FOR IT HERE TOO, behind a
+	// replacement that may have carried work to the fresh shim: what is still
+	// running there is the move's to wait for. Any other replacement (a forced
+	// one ends the work, bounce.Request.Force) leaves nothing to wait for, so
+	// the move runs right behind it.
+	mayHaveCarried := req.CarriesWork && !req.Force
+	moveWaits := pending != nil && stage == pending.replace && mayHaveCarried && pending.moveNeedsFreeness() && !free
+	if pending != nil && !moveWaits {
 		next = pending.next()
 	}
 	keep := runErr == nil && req.KeepDraining
@@ -1070,6 +1125,9 @@ func (q *queue) finishStage(ws ids.WorkspaceID, stage *bounceStage, runErr error
 			pending.kept = true
 		} else {
 			state.bounce = nil
+			if moveWaits {
+				state.bounce = &pendingBounce{waitsOn: serving, move: pending.move}
+			}
 			if len(unsealed) > 0 {
 				again := &pendingBounce{waitsOn: pending.waitsOn}
 				for _, s := range unsealed {
@@ -1148,6 +1206,9 @@ func (q *queue) finishStage(ws ids.WorkspaceID, stage *bounceStage, runErr error
 		// workspace being free: it drains the workspace, and its own finish
 		// delivers what is held.
 	default:
+		if moveWaits {
+			log.Info(opBounce, "the replacement carried the workspace's work to the new shim; the move behind it stays registered until that work ends", nil)
+		}
 		if registeredAgain {
 			log.Info(opBounce, "the failed move left the replacements it was carrying registered here, behind the workspace's work", nil)
 		}
@@ -1171,7 +1232,8 @@ func (q *queue) finishStage(ws ids.WorkspaceID, stage *bounceStage, runErr error
 }
 
 // deferReplacementLocked re-registers a shim REPLACEMENT its run DEFERRED
-// (bounce.ErrDeferred) behind the work in flight it could not stand down over.
+// (bounce.ErrDeferred) behind the work in flight it could neither carry to the
+// fresh shim nor stand down over.
 //
 // AN UNFORCED SHIM REPLACEMENT NEVER ENDS LIVE WORK. The registry's freeness is
 // a reading the vendor can overtake -- it starts a turn on its own the moment
@@ -1224,7 +1286,10 @@ func (q *queue) deferReplacementLocked(d *delivery, pending *pendingBounce, edge
 		}
 	}
 	message := logsite.Msg("the shim refused to stand down over live work; the bounce is re-registered behind that work and dispatch resumes on the shim that keeps serving")
-	if errors.Is(runErr, bounce.ErrDeferredBehindLease) {
+	switch {
+	case errors.Is(runErr, bounce.ErrCarryBusy):
+		message = logsite.Msg("the session was mid-exchange, so its work could not be carried now; the bounce is re-registered for that work's next edge and dispatch resumes on the shim that keeps serving")
+	case errors.Is(runErr, bounce.ErrDeferredBehindLease):
 		message = logsite.Msg("another holder's lease holds the workspace; the bounce is re-registered behind it and dispatch resumes on the shim that keeps serving")
 	}
 	log.Log(dlog.LevelInfo, opBounce, message, fields)

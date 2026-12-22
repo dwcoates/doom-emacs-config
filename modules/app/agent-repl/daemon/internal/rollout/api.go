@@ -28,6 +28,7 @@ import (
 
 	agentreplv1 "agentrepl/proto/agentrepl/v1"
 	conversationv1 "agentrepl/proto/conversation/v1"
+	shimv1 "agentrepl/proto/shim/v1"
 
 	"agent-repld/internal/bounce"
 	"agent-repld/internal/bringup"
@@ -56,6 +57,15 @@ type RelaunchReason string
 // a stale skill set), which owe the session only a fresher process.
 func (r RelaunchReason) waitsBehindAMerge() bool {
 	return r == ReasonBuildStale || r == ReasonSkillsChanged || r == ReasonRename
+}
+
+// carriesWork reports whether a bounce for this reason may hand the session's
+// running work to its fresh shim instead of waiting for it to end: true for the
+// replacements that want only a fresher shim process. Every other reason wants
+// what the vendor process holds gone too (its skills, its account, its
+// directory, its dead query), and only its end gives that.
+func (r RelaunchReason) carriesWork() bool {
+	return r == ReasonBuildStale || r == ReasonShimLogCeiling
 }
 
 // movesFirst reports whether the bounce moves the workspace before its
@@ -857,6 +867,25 @@ type ShimFleet interface {
 	// holder brought up. The relaunch holds it from the stand-down through
 	// the resume.
 	HoldStarts(ws ids.WorkspaceID) (release func())
+	// CarryHeldBack answers why the workspace's running session may not move
+	// to a shim prelaunched now, empty when it may.
+	CarryHeldBack(ctx context.Context, ws ids.WorkspaceID) (string, error)
+	// HoldVerbs has every verb that asks for the workspace's shim wait until
+	// the release is called, so none reaches a shim letting its session go.
+	// The release may be called more than once.
+	HoldVerbs(ws ids.WorkspaceID) (release func())
+	// LetGo tells the session's watcher that its shim let the session go, so
+	// that shim's exit is not read as the session's end. TakeUp or Lost
+	// follows.
+	LetGo(ws ids.WorkspaceID)
+	// TakeUp has c take over the running session DETACHED names and makes c
+	// the workspace's shim, its watcher and every wait on it kept. An error
+	// leaves the fleet as it was and c the caller's to end; ErrTakenAway says
+	// a stop took the session meanwhile, and c is ended.
+	TakeUp(ctx context.Context, ws ids.WorkspaceID, c shimclient.Client, detached *shimv1.DetachedSession) error
+	// Lost tells the session's watcher that no shim took the let-go session
+	// up, for REASON: its work ended, as a dead shim's does.
+	Lost(ws ids.WorkspaceID, reason string)
 	// Adopt dials the workspace's ALREADY RUNNING shim without spawning — the
 	// successor's half of a transfer, and a crash boot's surviving process.
 	Adopt(ctx context.Context, ws ids.WorkspaceID) (shimclient.Client, error)

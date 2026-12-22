@@ -16,7 +16,7 @@ import { create } from "@bufbuild/protobuf";
 import { conversationv1 } from "../proto.js";
 import { activitySettled } from "./foreground.js";
 
-interface OpenItem {
+export interface OpenItem {
   readonly activity: conversationv1.AgentActivity;
   readonly surfacedAtMs: number;
 }
@@ -25,7 +25,7 @@ export class OpenActivity {
   /** The turn the items below belong to; undefined before any row. */
   private turn: string | undefined;
   /** The open items by activity id, in the order they surfaced. */
-  private readonly items = new Map<string, OpenItem>();
+  private items = new Map<string, OpenItem>();
 
   constructor(private readonly nowMs: () => number) {}
 
@@ -58,5 +58,15 @@ export class OpenActivity {
         surfacedAtMs: BigInt(item.surfacedAtMs),
       }),
     );
+  }
+
+  /** The state a detaching shim hands over (engine/carry.ts). */
+  carry() {
+    return { turn: this.turn, items: this.items };
+  }
+
+  /** Take over the state {@link carry} answered in the shim before this one. */
+  adopt(carried: ReturnType<OpenActivity["carry"]>): void {
+    ({ turn: this.turn, items: this.items } = carried);
   }
 }

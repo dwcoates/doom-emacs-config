@@ -92,7 +92,7 @@ type ForegroundVerdict =
   | { readonly kind: "live_detachable" }
   | { readonly kind: "not_detachable" };
 
-interface Unit {
+export interface Unit {
   readonly activityId: string;
   /** The `AgentActivity.item` arm: `bash`, `subagent`, `read`, `response`, … */
   readonly kind: string;
@@ -100,10 +100,10 @@ interface Unit {
 
 /** Every unit this session has seen, at the state it has reached. */
 export class ForegroundUnitTable {
-  private readonly inFlight = new Map<string, Unit>();
-  private readonly settled = new Map<string, Unit>();
+  private inFlight = new Map<string, Unit>();
+  private settled = new Map<string, Unit>();
   /** Settled ids, oldest first, so the oldest is the one evicted. */
-  private readonly order: string[] = [];
+  private order: string[] = [];
 
   /**
    * A unit reached a state.
@@ -158,5 +158,15 @@ export class ForegroundUnitTable {
   /** Nothing is in flight any more. */
   clear(): void {
     this.inFlight.clear();
+  }
+
+  /** The state a detaching shim hands over (engine/carry.ts). */
+  carry() {
+    return { inFlight: this.inFlight, settled: this.settled, order: this.order };
+  }
+
+  /** Take over the state {@link carry} answered in the shim before this one. */
+  adopt(carried: ReturnType<ForegroundUnitTable["carry"]>): void {
+    ({ inFlight: this.inFlight, settled: this.settled, order: this.order } = carried);
   }
 }

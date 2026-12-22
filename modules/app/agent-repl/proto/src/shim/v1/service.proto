@@ -8,7 +8,9 @@ syntax = "proto3";
 
 package shim.v1;
 
+import "shim/v1/endpoint_describe_carry.proto";
 import "shim/v1/endpoint_detach_foreground.proto";
+import "shim/v1/endpoint_detach_session.proto";
 import "shim/v1/endpoint_retry_vendor_error_now.proto";
 import "shim/v1/endpoint_network_changed.proto";
 import "shim/v1/endpoint_fork_session.proto";
@@ -104,6 +106,15 @@ service Shim {
   // every live task, whichever turn spawned it. Refuses while anything is
   // live unless forced; names what it killed.
   rpc KillSession(KillSessionRequest) returns (KillSessionResponse);
+
+  // The shape of session state this build attaches with. Asked of a fresh
+  // shim before the shim it replaces is asked to detach.
+  rpc DescribeCarry(DescribeCarryRequest) returns (DescribeCarryResponse);
+
+  // LET GO: the opposite of END. The vendor child, its open turn and its live
+  // tasks run on, held for the shim that attaches next (StartSession's
+  // `attach` source), and this shim exits. A refusal changes nothing.
+  rpc DetachSession(DetachSessionRequest) returns (DetachSessionResponse);
 
   // ---- Agent: start a turn on any agent, watch any agent, speak to it ----
 

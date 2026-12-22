@@ -32,6 +32,8 @@ import {
   validateNetworkChangedRequest,
   validateReviseResponseRequest,
   validateSendKeepaliveRequest,
+  validateDescribeCarryRequest,
+  validateDetachSessionRequest,
   validateKillSessionRequest,
   validateKillTurnRequest,
   validateReadTranscriptsRequest,
@@ -261,6 +263,18 @@ export function shimRoutes(engine: Engine): (router: ConnectRouter) => void {
         entered("KillSession");
         validateKillSessionRequest(request);
         return answering("KillSession", () => engine.killSession(request));
+      },
+
+      async detachSession(request) {
+        entered("DetachSession");
+        validateDetachSessionRequest(request);
+        return answering("DetachSession", () => engine.detachSession(request));
+      },
+
+      async describeCarry(request) {
+        entered("DescribeCarry");
+        validateDescribeCarryRequest(request);
+        return answering("DescribeCarry", () => engine.describeCarry(request));
       },
 
       // ---- Agent ----

@@ -82,7 +82,7 @@ function nextCountingInstant(nowMs: number): number {
 
 /** One latency kind's cumulative distribution within a counting run. */
 class CumulativeHistogram {
-  private readonly counts: number[];
+  private counts: number[];
   private count = 0;
   private sum = 0;
 
@@ -108,6 +108,16 @@ class CumulativeHistogram {
     this.sum += seconds;
   }
 
+  /** The state a detaching shim hands over (engine/carry.ts). */
+  carry() {
+    return { counts: this.counts, count: this.count, sum: this.sum };
+  }
+
+  /** Take over the state {@link carry} answered in the shim before this one. */
+  adopt(carried: ReturnType<CumulativeHistogram["carry"]>): void {
+    ({ counts: this.counts, count: this.count, sum: this.sum } = carried);
+  }
+
   /** The histogram as the measurements arm states it, or nothing before its first observation. */
   snapshot(): shimv1.ShimLatencyHistogram | undefined {
     if (this.count === 0) return undefined;
@@ -128,7 +138,7 @@ class CumulativeHistogram {
 /** One counting run's figures. */
 export class Measurements {
   /** When this run started counting, Unix milliseconds. */
-  readonly countedSinceMs: number;
+  countedSinceMs: number;
   private readonly firstOutput = new CumulativeHistogram(shimv1.ShimLatencyKind.FIRST_OUTPUT, VENDOR_FIRST_OUTPUT_BUCKETS);
   private readonly eventLoopDelay = new CumulativeHistogram(shimv1.ShimLatencyKind.EVENT_LOOP_DELAY, EVENT_LOOP_DELAY_BUCKETS);
   private readonly updateGap = new CumulativeHistogram(shimv1.ShimLatencyKind.UPDATE_GAP, UPDATE_GAP_BUCKETS);
@@ -169,6 +179,30 @@ export class Measurements {
   observeEventLoopDelay(seconds: number): void {
     this.eventLoopDelay.observe(seconds, "an event-loop delay");
     this.changes += 1;
+  }
+
+  /** The state a detaching shim hands over (engine/carry.ts). */
+  carry() {
+    return {
+      countedSinceMs: this.countedSinceMs,
+      firstOutput: this.firstOutput.carry(),
+      eventLoopDelay: this.eventLoopDelay.carry(),
+      updateGap: this.updateGap.carry(),
+      changes: this.changes,
+      vendorSpend: this.vendorSpend.carry(),
+    };
+  }
+
+  /** Take over the state {@link carry} answered in the shim before this one:
+   * the counting run goes on, so nothing it counted is counted twice or lost.
+   */
+  adopt(carried: ReturnType<Measurements["carry"]>): void {
+    this.countedSinceMs = carried.countedSinceMs;
+    this.firstOutput.adopt(carried.firstOutput);
+    this.eventLoopDelay.adopt(carried.eventLoopDelay);
+    this.updateGap.adopt(carried.updateGap);
+    this.changes = carried.changes;
+    this.vendorSpend.adopt(carried.vendorSpend);
   }
 
   /** Every figure as the session stream's measurements arm states it, the heap read now. */

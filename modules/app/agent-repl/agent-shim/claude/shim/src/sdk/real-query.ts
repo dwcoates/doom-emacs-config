@@ -49,6 +49,7 @@ import { systemPromptOption } from "../metaprompt.js";
 import { importRealSDK } from "../vendor-guard.js";
 import { denyResult } from "../engine/deny-result.js";
 import { agentReplHooks } from "./agent-repl-hooks.js";
+import { heldChildSpawner, type HeldChildRequest } from "./held-child.js";
 import { AGENT_REPL_AUTO_ALLOWED_TOOLS, agentReplMcpServers } from "./agent-repl-mcp.js";
 import type {
   CanUseToolLike,
@@ -188,6 +189,12 @@ export interface RealQuerySpec {
    * Fed by the same spawner, so it is reported only beside `onChildExit`.
    */
   readonly onChildSpawn?: () => void;
+  /**
+   * Have `vendor-holder` hold the child, so it can outlive this shim
+   * (sdk/held-child.ts). Set for a session's own query only: a side query's
+   * child ends with its one answer. Read only beside `onChildExit`.
+   */
+  readonly heldChild?: HeldChildRequest;
   /**
    * Launch the CLI with `--replay-user-messages`, so it echoes every user
    * message it takes into a turn ({@link REPLAY_USER_MESSAGES_FLAG}). Set for a
@@ -372,11 +379,14 @@ export function realQueryOptions(spec: RealQuerySpec, mcpServers: Record<string,
     ...(spec.onChildExit === undefined
       ? { ...(spec.onStderr === undefined ? {} : { stderr: spec.onStderr }) }
       : {
-          spawnClaudeCodeProcess: vendorSpawner({
-            onChildExit: spec.onChildExit,
-            ...(spec.onChildSpawn === undefined ? {} : { onChildSpawn: spec.onChildSpawn }),
-            ...(spec.onStderr === undefined ? {} : { onStderr: spec.onStderr }),
-          }),
+          spawnClaudeCodeProcess: vendorSpawner(
+            {
+              onChildExit: spec.onChildExit,
+              ...(spec.onChildSpawn === undefined ? {} : { onChildSpawn: spec.onChildSpawn }),
+              ...(spec.onStderr === undefined ? {} : { onStderr: spec.onStderr }),
+            },
+            spec.heldChild === undefined ? defaultSpawn : heldChildSpawner(spec.heldChild),
+          ),
         }),
     ...bindingOptions(spec),
   };

@@ -52,7 +52,7 @@ export const OWN_SENDS_REMEMBERED = 256;
 
 /** The uuids the shim has sent under, newest last, bounded. */
 export class OwnSends {
-  private readonly uuids = new Set<string>();
+  private uuids = new Set<string>();
 
   /** A send is about to be pushed under `uuid`. A re-delivery under the same uuid is the same send. */
   note(uuid: string): void {
@@ -68,6 +68,16 @@ export class OwnSends {
   /** Whether the shim sent under `uuid` (within the remembered window). */
   has(uuid: string): boolean {
     return this.uuids.has(uuid);
+  }
+
+  /** The state a detaching shim hands over (engine/carry.ts). */
+  carry() {
+    return { uuids: this.uuids };
+  }
+
+  /** Take over the state {@link carry} answered in the shim before this one. */
+  adopt(carried: ReturnType<OwnSends["carry"]>): void {
+    ({ uuids: this.uuids } = carried);
   }
 }
 

@@ -46,6 +46,7 @@ func (c *controller) BounceShim(ctx context.Context, ws ids.WorkspaceID, reason 
 		// The registry holds it behind a merge's lease (bounce.Request); the
 		// run's own lease check below stays for a lease taken while it ran.
 		WaitsBehindMerge: reason.waitsBehindAMerge() && !force,
+		CarriesWork:      reason.carriesWork() && !force,
 		Done: func(err error) {
 			switch bounce.OutcomeOf(err) {
 			case bounce.OutcomeUnregistered:
@@ -90,6 +91,10 @@ func (c *controller) BounceShim(ctx context.Context, ws ids.WorkspaceID, reason 
 		c.log.Info(opBounce, "bouncing the shim now over its work in flight (forced)", dlog.Merge(fields, dlog.Context{
 			"turn_in_flight": decision.TurnInFlight, "detached_work": decision.DetachedWork,
 		}))
+	case decision.Now && (decision.TurnInFlight || decision.DetachedWork > 0):
+		c.log.Info(opBounce, "bouncing the shim now; the fresh shim takes over the work in flight", dlog.Merge(fields, dlog.Context{
+			"turn_in_flight": decision.TurnInFlight, "detached_work": decision.DetachedWork,
+		}))
 	case decision.Now:
 		c.log.Info(opBounce, "bouncing the shim now; nothing was in flight", fields)
 	default:
@@ -112,11 +117,14 @@ func (c *controller) BounceShim(ctx context.Context, ws ids.WorkspaceID, reason 
 //  3. STAND THE OLD SHIM DOWN — gracefully, or FORCED (which ends its turn and
 //     every detached item in its vendor child) — force-killing only when a
 //     stand-down the shim ACCEPTED (or a forced one) outlives the window, and
-//     saying so loudly. AN UNFORCED REPLACEMENT NEVER ENDS LIVE WORK: a shim
-//     that refuses the graceful stand-down as `live`, or never answers it and
-//     does not leave, keeps serving untouched; the prelaunch is retired, the
-//     hold released, and the run answers bounce.ErrDeferred, on which the
-//     registry re-registers the bounce behind that work.
+//     saying so loudly. AN UNFORCED REPLACEMENT NEVER ENDS LIVE WORK. A shim
+//     that refuses the graceful stand-down as `live` has its session, turn and
+//     detached work included, taken over by the prelaunched shim when the
+//     reason allows it (carrywork.go), and the bounce is done. One whose work
+//     cannot be taken over, or that never answers and does not leave, keeps
+//     serving untouched; the prelaunch is retired, the hold released, and the
+//     run answers bounce.ErrDeferred, on which the registry re-registers the
+//     bounce behind that work.
 //  4. THE REAP IS THE GATE: the old process is confirmed GONE before anything
 //     else, which is the guarantee that at most one vendor binary ever touches
 //     the session's transcript.
@@ -323,14 +331,39 @@ func (c *controller) relaunchOnce(ctx context.Context, ws ids.WorkspaceID, reaso
 		c.deps.Replacing(ws, true)
 		defer c.deps.Replacing(ws, false)
 		stoodDown := c.deps.Clock.Now()
-		if err := c.standDown(ctx, old, ws, reason, force, fields); err != nil {
+		err := c.standDown(ctx, old, ws, reason, force, fields)
+		// WORK THE SHIM REFUSED TO END IS CARRIED to the fresh shim when the
+		// reason allows it, and waited for only when it cannot be.
+		var live *StandDownLiveError
+		if errors.As(err, &live) && fresh != nil && reason.carriesWork() {
+			var outcome carried
+			outcome, err = c.carryWork(ctx, ws, reason, old, fresh, live, fields)
+			if err == nil && outcome == takenUp {
+				c.forgetReported(ws)
+				return fresh, Resumed{}, nil
+			}
+			if outcome == lost {
+				// THE FRESH SHIM WENT WITH THE SESSION it could not take up, so
+				// the ordinary resume below gets another. An error here ends
+				// the bounce with nothing to put back.
+				if err == nil {
+					fresh, err = c.prelaunch(ctx, ws, reason, fields)
+				}
+				if err != nil {
+					return nil, Resumed{}, err
+				}
+			}
+		}
+		if err != nil {
 			c.retirePrelaunch(ctx, fresh, reason, fields)
 			if bounce.OutcomeOf(err) == bounce.OutcomeDeferred {
 				c.log.Info(opRelaunch, "the bounce is deferred: the old shim keeps serving untouched, and the registry takes the bounce again at the workspace's next freeness", fields)
 			}
 			return nil, Resumed{}, err
 		}
-		c.shimStep(ws, reason, restarttiming.ShimStandDown, stoodDown)
+		if live == nil {
+			c.shimStep(ws, reason, restarttiming.ShimStandDown, stoodDown)
+		}
 	} else {
 		c.log.Debug(opRelaunch, "the workspace had no running shim to stand down", fields)
 	}
@@ -436,7 +469,11 @@ func (c *controller) prelaunch(ctx context.Context, ws ids.WorkspaceID, reason R
 
 // settleRelaunch finishes a bounce whose resume answered: the cold gate when
 // the resume answered cold, the new shim's pid, and the recovery edges.
+//
+// It records what already happened, so it runs to its end though the daemon is
+// leaving: the next daemon adopts the shim by the pid written here.
 func (c *controller) settleRelaunch(ctx context.Context, ws ids.WorkspaceID, fresh shimclient.Client, resumed Resumed, fields dlog.Context) error {
+	ctx = context.WithoutCancel(ctx)
 	if resumed.Cold != nil {
 		// THE ORDINARY COLD GATE. A fast swap stays warm because the context
 		// cache is server-side, so this fires only on a genuinely lapsed TTL.
@@ -534,6 +571,15 @@ type StandDownLiveError struct {
 	Workspace ids.WorkspaceID
 	// Live is the shim's statement, as the refusal carried it.
 	Live *conversationv1.SessionLive
+	// Busy reports that the session could have moved to the fresh shim but for
+	// something mid-exchange, so asking again at its next edge can move it
+	// (bounce.ErrCarryBusy).
+	Busy bool
+}
+
+// busy answers the same refusal, marked Busy.
+func (e *StandDownLiveError) busy() *StandDownLiveError {
+	return &StandDownLiveError{Workspace: e.Workspace, Live: e.Live, Busy: true}
 }
 
 // Error implements error.
@@ -541,8 +587,14 @@ func (e *StandDownLiveError) Error() string {
 	return fmt.Sprintf("rollout: relaunch %q: stand down: %v", e.Workspace, ErrStandDownLive)
 }
 
-// Unwrap answers ErrStandDownLive, which wraps bounce.ErrDeferred.
-func (e *StandDownLiveError) Unwrap() error { return ErrStandDownLive }
+// Unwrap answers ErrStandDownLive, which wraps bounce.ErrDeferred, and
+// bounce.ErrCarryBusy beside it for a busy session.
+func (e *StandDownLiveError) Unwrap() []error {
+	if e.Busy {
+		return []error{ErrStandDownLive, bounce.ErrCarryBusy}
+	}
+	return []error{ErrStandDownLive}
+}
 
 // RefusedLive answers the shim's statement of what is live in it.
 func (e *StandDownLiveError) RefusedLive() *conversationv1.SessionLive { return e.Live }

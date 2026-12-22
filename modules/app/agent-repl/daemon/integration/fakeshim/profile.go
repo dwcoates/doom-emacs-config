@@ -127,6 +127,10 @@ type Profile struct {
 	// to, at the same index (newest first); absent or "" leaves an entry
 	// unstamped, as pre-contract data is.
 	ResumeTurns []string `json:"resume_turns,omitempty"`
+	// CarryShape is the state shape this fake writes and reads of a let-go
+	// session (carry.go), DefaultCarryShape when unset: two builds that state
+	// different shapes cannot hand a session over.
+	CarryShape string `json:"carry_shape,omitempty"`
 	// HistoryPageSize is the fake store's page size, DefaultHistoryPageSize
 	// when unset: what ReadHistory pages each agent's book in (book.go).
 	HistoryPageSize int `json:"history_page_size,omitempty"`

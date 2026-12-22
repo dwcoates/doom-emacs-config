@@ -41,10 +41,11 @@ func (e *BuildFailed) Error() string {
 }
 
 // Targets are build-frontend.sh's targets a deploy stages, in build order. lock
-// rides with the shim — the shim spawns shim-lock for every kernel claim — so
-// it is built and installed, but it is not a running process with a build of
-// its own to compare.
-var Targets = []string{"shim", "webapp", "daemon", "store", "sidecar", "zettel", "tests", "persistent-wifi", "watcher", "login", "chessboard", "news-digest", "resources", "lock", "sockethold"}
+// and vendor-holder ride with the shim — it spawns shim-lock for every kernel
+// claim and vendor-holder for every vendor child — so each is built and
+// installed, but no running process of either is compared with its build: a
+// vendor-holder lives as long as its vendor child, on the build that started it.
+var Targets = []string{"shim", "webapp", "daemon", "store", "sidecar", "zettel", "tests", "persistent-wifi", "watcher", "login", "chessboard", "news-digest", "resources", "lock", VendorHolderBinary, "sockethold"}
 
 // BuildObserver is told each build step as it begins and ends: the hot
 // reload's card draws every service's build from it (hotreload.Tracker).
@@ -292,5 +293,5 @@ func wifiSourceHash(app string) (string, error) {
 }
 
 // CacheBin is a staged cache-bin artifact (shim-store, shim-claude-sidecar,
-// shim-lock).
+// shim-lock, vendor-holder).
 func (s Staged) CacheBin(name string) string { return filepath.Join(s.Dir, "cache-bin", name) }

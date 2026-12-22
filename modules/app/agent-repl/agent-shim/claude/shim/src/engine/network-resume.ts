@@ -280,7 +280,7 @@ export interface NetworkResumeDeps {
 }
 
 /** One agent run the shim saw start. */
-interface KnownRun {
+export interface KnownRun {
   /** The run's own call (the spawn, or the `SendMessage` that resumed it): its `DetachedWorkId` value. */
   readonly toolUseId: string;
   readonly taskId: string;
@@ -342,9 +342,9 @@ export class NetworkResume {
   private readonly intervalMs: number;
   private readonly windowMs: number;
   /** A run's `tool_use_id` (spawn or `SendMessage`) → the agent it runs. */
-  private readonly runs = new Map<string, KnownRun>();
+  private runs = new Map<string, KnownRun>();
   /** The last error each agent's own messages stated. */
-  private readonly evidence = new Map<string, FailureEvidence>();
+  private evidence = new Map<string, FailureEvidence>();
   private readonly chains = new Map<string, Chain>();
   /**
    * The standing waits, at most one per agent, keyed by the agent's task id.
@@ -995,6 +995,36 @@ export class NetworkResume {
     for (const [toolUseId, run] of this.runs) {
       if (run.taskId === taskId) this.runs.delete(toolUseId);
     }
+  }
+
+  /** What keeps this from being handed over now, or absence: a wait whose resume is a timer or a prompt of this process. */
+  get uncarried(): string | undefined {
+    if (this.waiting.size > 0 || this.chains.size > 0) return "a subagent waits for the network to be resumed";
+    return this.probing ? "the network is being probed" : undefined;
+  }
+
+  /** The state a detaching shim hands over (engine/carry.ts). */
+  carry() {
+    return {
+      runs: this.runs,
+      evidence: this.evidence,
+      nextWaitId: this.nextWaitId,
+      faultStanding: this.faultStanding,
+      unanswered: this.unanswered,
+    };
+  }
+
+  /** Take over the state {@link carry} answered in the shim before this one. */
+  adopt(carried: ReturnType<NetworkResume["carry"]>): void {
+    ({
+      runs: this.runs,
+      evidence: this.evidence,
+      nextWaitId: this.nextWaitId,
+      faultStanding: this.faultStanding,
+      unanswered: this.unanswered,
+    } = carried);
+    // THE LOOP IS WHAT ENDS EITHER, when no request does.
+    if (this.faultStanding || this.unanswered !== undefined) this.ensureLoop();
   }
 }
 

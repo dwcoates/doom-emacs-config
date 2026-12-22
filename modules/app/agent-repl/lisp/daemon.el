@@ -708,7 +708,7 @@ timer wipe the later one's status."
 
 ;;;; ---- The build ----
 
-(defconst agent-repl-daemon--default-build-targets '("shim" "webapp" "daemon" "lock")
+(defconst agent-repl-daemon--default-build-targets '("shim" "webapp" "daemon" "lock" "vendor-holder")
   "The targets `bin/build-frontend.sh' builds when given none.
 Mirrors the script's own default set; the elisp pre-check has to know
 which artifacts a default run would cover in order to decide whether one
@@ -756,6 +756,12 @@ is worth starting at all.")
        (list "lock"
              :artifact (expand-file-name "shim-lock" cache-bin)
              :sources (list (at "agent-shim/shim-lock") (at "agent-shim/logging/go"))
+             :match agent-repl-daemon--go-source-regexp)
+       ;; The shim holds every vendor child with this one, so it is a default
+       ;; target for the same reason.
+       (list "vendor-holder"
+             :artifact (expand-file-name "vendor-holder" cache-bin)
+             :sources (list (at "agent-shim/vendor-holder") (at "agent-shim/logging/go"))
              :match agent-repl-daemon--go-source-regexp))))
   "Per-target artifact and source set, mirroring `bin/build-frontend.sh'.
 

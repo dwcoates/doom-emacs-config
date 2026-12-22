@@ -146,12 +146,19 @@ func TestAFenceWhoseStartDoesNotReturnLiftsItselfAndSaysSo(t *testing.T) {
 		t.Fatal("a fence that gave up stands")
 	}
 	close(let)
-	entered, returned := underWay(t, f.fleet, "w1", nil)
+	// The start ends with the test: one left holding the gate would hold the
+	// fence's abandoned waiter in flight for every test after this one.
+	finish := make(chan struct{})
+	entered, returned := underWay(t, f.fleet, "w1", finish)
 	<-entered
 	select {
 	case err := <-returned:
 		t.Fatalf("a start after the lifted fence ended at once (%v), want it running", err)
 	default:
+	}
+	close(finish)
+	if err := <-returned; err != nil {
+		t.Fatalf("the start after the lifted fence ended on %v, want it to finish", err)
 	}
 }
 

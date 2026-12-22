@@ -185,7 +185,8 @@ type client struct {
 	// SessionEnding (internal/workspace/fleet_rollout.go); this is the same
 	// courtesy for the SUPERVISOR's own stream, which nothing was telling.
 	standDown atomic.Bool
-	// killsInFlight counts this client's KillSession calls still unanswered.
+	// departuresInFlight counts this client's KillSession and DetachSession
+	// calls still unanswered: the two verbs a shim leaves after.
 	// The latch reads raised while one is in flight, so a departure it causes
 	// is ordered; the call's own answer then decides. A shim that ended its
 	// session (or whose answer was never read) raises `standDown` for good. A
@@ -193,7 +194,7 @@ type client struct {
 	// its watches opening again (2026-11-18, send-slack-link-formatting: a
 	// refused skills bounce left the latch raised for 86s, no watch of a new
 	// subagent opened, and its shell was drawn in no feed).
-	killsInFlight atomic.Int32
+	departuresInFlight atomic.Int32
 
 	// daemonStandDown reads the SUPERVISOR's own stand-down latch, and it is
 	// the second half of the same signal `standDown` above is the first half
@@ -373,7 +374,7 @@ func (c *client) StandDownOrdered() bool {
 // reached this client" are different facts and a reader that is given only the
 // first cannot tell an unnamed client's ordered departure from a crash.
 func (c *client) standDownLatches() (asked, daemon bool) {
-	return c.standDown.Load() || c.killsInFlight.Load() > 0, c.daemonStandDown != nil && c.daemonStandDown()
+	return c.standDown.Load() || c.departuresInFlight.Load() > 0, c.daemonStandDown != nil && c.daemonStandDown()
 }
 
 // standDownFields states both latches on a record.
@@ -1790,34 +1791,77 @@ func (c *client) NetworkChanged(ctx context.Context, req *shimv1.NetworkChangedR
 // WAITS (rollout's awaitUnansweredStandDown), so without the hang-up that
 // shim would wait forever and the relaunch would defer behind it.
 func (c *client) KillSession(ctx context.Context, req *shimv1.KillSessionRequest) (*shimv1.KillSessionResponse, error) {
-	c.killsInFlight.Add(1)
+	c.departuresInFlight.Add(1)
 	resp, err := unary(ctx, c, "kill_session", req, validateKillSessionRequest, c.rpc.KillSession)
 	if err == nil && resp.GetSuccess() == nil {
 		// THE SHIM REFUSED: it serves on, so the latch is left as it was.
-		c.killsInFlight.Add(-1)
+		c.departuresInFlight.Add(-1)
 		c.log.Info("daemon.shimclient.kill_session", "the shim refused the stand-down; it serves on, and its watches open again", dlog.Context{
 			"workspace_id": string(c.ws), "ordered": c.standDown.Load()})
 		return resp, nil
 	}
 	c.standDown.Store(true)
-	c.killsInFlight.Add(-1)
-	c.hangUpAfterKill(err == nil)
+	c.departuresInFlight.Add(-1)
+	c.hangUp("KillSession", err == nil)
 	return resp, err
 }
 
-// hangUpAfterKill hangs up on the shim after a KillSession that ended its
-// session (answered) or whose answer was never read (!answered).
-func (c *client) hangUpAfterKill(answered bool) {
+// DescribeCarry asks which shape of session state this shim's build reads.
+func (c *client) DescribeCarry(ctx context.Context, req *shimv1.DescribeCarryRequest) (*shimv1.DescribeCarryResponse, error) {
+	return unary(ctx, c, "describe_carry", req, validateDescribeCarryRequest, c.rpc.DescribeCarry)
+}
+
+// DetachSession asks the shim to let go of its running session. It latches the
+// stand-down as KillSession does, because the shim ends its watch streams
+// before it answers, and those ends are the daemon's own doing. It does NOT
+// hang up: the caller tells the session's watcher first, then calls HangUp.
+//
+// A CALL THAT FAILED LATCHES TOO. Its answer was never read, so the shim may
+// have let go, and the caller hangs up and waits for it either way. A shim that
+// answers it has no such verb is the exception: it let go of nothing.
+func (c *client) DetachSession(ctx context.Context, req *shimv1.DetachSessionRequest) (*shimv1.DetachSessionResponse, error) {
+	c.departuresInFlight.Add(1)
+	defer c.departuresInFlight.Add(-1)
+	resp, err := unary(ctx, c, "detach_session", req, validateDetachSessionRequest, c.rpc.DetachSession)
+	var malformed *InvalidRequestError
+	if errors.As(err, &malformed) {
+		return nil, err // the shim was never asked, so it serves on
+	}
+	if connect.CodeOf(err) == connect.CodeUnimplemented {
+		c.log.Info("daemon.shimclient.detach_session", "the shim's build has no such verb; it kept its session and serves on", dlog.Context{
+			"workspace_id": string(c.ws), "ordered": c.standDown.Load()})
+		return nil, err
+	}
+	if err == nil && resp.GetSuccess() == nil {
+		c.log.Info("daemon.shimclient.detach_session", "the shim kept its session; it serves on, and its watches open again", dlog.Context{
+			"workspace_id": string(c.ws), "ordered": c.standDown.Load(), "detail": resp.GetFailure().GetDetail()})
+		return resp, nil
+	}
+	c.standDown.Store(true)
+	return resp, err
+}
+
+// HangUp ends a shim that leaves on its caller's hang-up: one that let its
+// session go, or one whose attach failed. See Client.HangUp.
+func (c *client) HangUp() {
+	if c.StandDown() {
+		c.hangUp("HangUp", true)
+	}
+}
+
+// hangUp closes every connection to the shim after the verb that ends it:
+// answered says whether that verb's answer was read.
+func (c *client) hangUp(after string, answered bool) {
 	closed, hangUpErr := c.conns.hangUp()
-	fields := dlog.Context{"workspace_id": string(c.ws), "connections": closed, "answered": answered}
+	fields := dlog.Context{"workspace_id": string(c.ws), "connections": closed, "answered": answered, "after": after}
 	if hangUpErr != nil {
 		// The shim then waits for a hang-up that never comes; the caller's
 		// stop escalation is what ends it, and this record says why.
 		fields["error"] = hangUpErr.Error()
-		c.log.Error("daemon.shimclient.kill_session", "could not hang up on the shim after its KillSession; the shim exits only on the stop escalation", fields)
+		c.log.Error("daemon.shimclient.hang_up", "could not hang up on the shim; it exits only on the stop escalation", fields)
 		return
 	}
-	c.log.Debug("daemon.shimclient.kill_session", "hung up on the shim after its KillSession; the shim exits on the hang-up", fields)
+	c.log.Debug("daemon.shimclient.hang_up", "hung up on the shim, which exits on it", fields)
 }
 
 // StartTurn opens a turn with the daemon's minted TurnId and its origin.

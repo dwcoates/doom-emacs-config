@@ -306,15 +306,15 @@ export interface ExitProfileDeps {
 /** Posts METHOD and answers its result, which a same-thread session gives at once. */
 function postNow(port: SyncInspectorPort, method: string): unknown {
   let answered = false;
-  let failure: Error | null = null;
+  const failures: Error[] = [];
   let result: unknown;
   port.post(method, (err, res) => {
     answered = true;
-    failure = err;
+    if (err !== null) failures.push(err);
     result = res;
   });
   if (!answered) throw new Error(`profiling: the inspector did not answer ${method} at once`);
-  if (failure) throw failure;
+  if (failures[0] !== undefined) throw failures[0];
   return result;
 }
 

@@ -160,6 +160,17 @@ export function recordAgentBinaryVersion(version: string): void {
   agentBinaryVersionSource = "session_init";
 }
 
+/** What a detaching shim hands over about the running child's version (engine/carry.ts). */
+export function carryAgentBinary(): { readonly version: string | undefined; readonly source: "manifest" | "session_init" | undefined } {
+  return { version: agentBinaryVersion, source: agentBinaryVersionSource };
+}
+
+/** Take over what {@link carryAgentBinary} answered: the child is the one that shim started. */
+export function adoptAgentBinary(carried: ReturnType<typeof carryAgentBinary>): void {
+  agentBinaryVersion = carried.version;
+  agentBinaryVersionSource = carried.source;
+}
+
 /** Forget the recorded agent binary version. Test seam; never called in production. */
 export function resetAgentBinaryVersionForTest(): void {
   agentBinaryVersion = undefined;

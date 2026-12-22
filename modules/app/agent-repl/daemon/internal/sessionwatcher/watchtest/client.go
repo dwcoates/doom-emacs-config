@@ -553,6 +553,16 @@ func (c *Client) KillSession(context.Context, *shimv1.KillSessionRequest) (*shim
 	panic("sessionwatcher must not call KillSession")
 }
 
+func (c *Client) DescribeCarry(context.Context, *shimv1.DescribeCarryRequest) (*shimv1.DescribeCarryResponse, error) {
+	panic("sessionwatcher must not call DescribeCarry")
+}
+
+func (c *Client) DetachSession(context.Context, *shimv1.DetachSessionRequest) (*shimv1.DetachSessionResponse, error) {
+	panic("sessionwatcher must not call DetachSession")
+}
+
+func (c *Client) HangUp() { panic("sessionwatcher must not call HangUp") }
+
 func (c *Client) StartTurn(context.Context, *shimv1.StartTurnRequest) (*shimv1.StartTurnResponse, error) {
 	panic("sessionwatcher must not call StartTurn")
 }

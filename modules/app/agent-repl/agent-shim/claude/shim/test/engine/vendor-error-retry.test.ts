@@ -7,6 +7,7 @@
  * No clock and no vendor: the scheduler is fired by hand, `nowMs` is a
  * variable, and delivery and the usage reading are scripted.
  */
+import { overTheWire } from "../over-the-wire.js";
 import { readFileSync } from "node:fs";
 import { create } from "@bufbuild/protobuf";
 import { describe, expect, it } from "vitest";
@@ -2043,5 +2044,37 @@ describe("closing a chain", () => {
 
     // Assert: a hand-rolled ending elsewhere would withdraw it a second way.
     expect(withdrawals).toBe(1);
+  });
+});
+
+describe("the retry carried between shims", () => {
+  it("has nothing in the way of a hand-over with no chain", () => {
+    expect(harness().retry.uncarried).toBeUndefined();
+  });
+
+  it("names a turn waiting for its retry as in the way", async () => {
+    // Arrange
+    const h = harness();
+
+    // Act
+    await failedTurnEnds(h, "turn-1");
+
+    // Assert
+    expect(h.retry.uncarried).toBe("a failed turn waits for its retry");
+  });
+
+  it("never gives a chain an id the last shim gave one", async () => {
+    // Arrange
+    const last = harness();
+    await failedTurnEnds(last, "turn-1");
+    last.retry.turnEnded("retry-1", COMPLETED);
+    const next = harness();
+
+    // Act
+    next.retry.adopt(overTheWire(last.retry.carry()));
+
+    // Assert
+    expect(next.retry.carry()).toEqual(last.retry.carry());
+    expect(next.retry.carry()).not.toEqual(harness().retry.carry());
   });
 });

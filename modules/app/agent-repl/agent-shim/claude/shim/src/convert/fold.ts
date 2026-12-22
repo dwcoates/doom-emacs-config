@@ -88,6 +88,7 @@ import {
   vendorTaskTypeOf,
   type TaskAgentKnowledge,
   type TaskAwaitingKind,
+  type CarriedTaskKinds,
   type TaskKindRegistry,
 } from "./detached.js";
 import { describeDetachedWorkAnswer, type DetachedWorkAnswer } from "../store/detached-work.js";
@@ -100,6 +101,7 @@ import {
   convertHookStarted,
   convertHookProgress,
   createHookRegistry,
+  type CarriedHooks,
   type HookRegistry,
 } from "./hooks.js";
 import { convertPermissionDenied } from "./permission.js";
@@ -135,6 +137,7 @@ import {
   endQueryCalls,
   endTurnCalls,
   type CallRegistry,
+  type CarriedCalls,
   type PendingCall,
 } from "./tool-calls.js";
 import { TOOL_CONVERTERS } from "./tools/registry.js";
@@ -179,6 +182,10 @@ const SILENTLY_IGNORED_TYPES: ReadonlySet<string> = new Set(["keep_alive"]);
  * break the ordering every upsert depends on.
  */
 interface Fold {
+  /** The state a detaching shim hands over (engine/carry.ts). */
+  carry(): CarriedFold;
+  /** Take over the state {@link carry} answered in the shim before this one. */
+  adopt(carried: CarriedFold): void;
   /**
    * Convert one SDK message.
    *
@@ -274,6 +281,19 @@ interface Fold {
   concludeAbsorbedTurn(context: FoldContext, coordinate: string): FoldOutput;
 }
 
+/** The fold's state, as a detaching shim hands it over. */
+export interface CarriedFold {
+  readonly streams: ReturnType<StreamBlocks["carry"]>;
+  readonly calls: CarriedCalls;
+  readonly hooks: CarriedHooks;
+  readonly taskKinds: CarriedTaskKinds;
+  readonly compaction: string | undefined;
+  readonly pendingCompaction: PendingCompaction | undefined;
+  readonly pendingClear: PendingClear | undefined;
+  readonly lastAnswer: conversationv1.AgentActivityId | undefined;
+  readonly vendorApiError: VendorApiError | undefined;
+}
+
 /** Everything the fold remembers. Each field is named in this file's header. */
 interface FoldState {
   readonly streams: StreamBlocks;
@@ -320,6 +340,28 @@ export function createFold(): Fold {
   }
 
   return {
+    carry: () => ({
+      streams: state.streams.carry(),
+      calls: state.calls.carry(),
+      hooks: state.hooks.carry(),
+      taskKinds: state.taskKinds.carry(),
+      compaction: state.compaction.carry(),
+      pendingCompaction: state.pendingCompaction,
+      pendingClear: state.pendingClear,
+      lastAnswer: state.lastAnswer,
+      vendorApiError: state.vendorApiError,
+    }),
+    adopt(carried) {
+      state.streams.adopt(carried.streams);
+      state.calls.adopt(carried.calls);
+      state.hooks.adopt(carried.hooks);
+      state.taskKinds.adopt(carried.taskKinds);
+      state.compaction.adopt(carried.compaction);
+      state.pendingCompaction = carried.pendingCompaction;
+      state.pendingClear = carried.pendingClear;
+      state.lastAnswer = carried.lastAnswer;
+      state.vendorApiError = carried.vendorApiError;
+    },
     onSdkMessage(message: SdkMessage, context: FoldContext): FoldOutput {
       try {
         // THE TASK'S KIND IS THE RESTATED ONE here too, so a fold driven

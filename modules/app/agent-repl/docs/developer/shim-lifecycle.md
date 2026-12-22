@@ -130,9 +130,67 @@ vendor states itself busy (`conversation.v1.SessionVendorActivity`).
   never served as busy.
 - **The daemon's side.** `sessionwatcher` counts a busy vendor as not free
   (`vendoractivity.go`), so the move to idle is a freeness edge. That edge
-  re-runs a replacement the shim refused (`promptqueue.deferReplacementLocked`).
+  re-runs a replacement the shim refused (`promptqueue.deferReplacementLocked`)
+  and whose work could not be carried (next section).
 - **Force still ends work.** A forced deploy and `UpdateShutdownSchedule{now}`
   stand shims down over anything.
+
+## A stale shim is replaced under its running work
+
+Owner ruling, 2026-12-21: replacing a shim whose build is stale, or whose log
+reached its ceiling, does not wait for the session's turn or detached work, and
+ends neither. The vendor child is held outside the shim by
+`agent-shim/vendor-holder`, a process that knows nothing but bytes, so the two
+shims pass the child between them. The daemon's side is
+`daemon/internal/rollout/carrywork.go`, the shim's `engine/detach.ts`,
+`engine/carry.ts` and `sdk/held-child.ts`, and the contract
+`docs/protobuf-design/shim-detach-attach.md`.
+
+1. The fresh shim is started beside the old one, with no session. The old one is
+   asked to stand down unforced, and refuses because work is live.
+2. The fresh shim says which shape of session state it reads
+   (`shim.v1.DescribeCarry`).
+3. The old shim is asked to let the session go for that shape
+   (`shim.v1.DetachSession`). It finds an instant between two vendor messages
+   with nothing half done, copies everything it knows about the session into one
+   file, has the holder detach it, and answers where the file is.
+4. The daemon keeps the session's watcher (`Watcher.LetGo`) and hangs up. The old
+   shim exits, which releases the session's locks.
+5. The fresh shim attaches (`StartSession`'s `attach` source), reads the state
+   back and goes on. The daemon's watcher opens its streams on it
+   (`Fleet.TakeUp`).
+
+Prompts sent meanwhile are held as for any bounce, and a verb such as stop waits
+for the fresh shim.
+
+### When the work cannot be carried
+
+| The old shim answers | What happens |
+|---|---|
+| `busy`: nothing it could copy at any instant for ten seconds | It serves on, and is asked again at the next edge of its work |
+| `shape_differs`: the two builds keep the state differently, or drive different agent SDKs | It serves on until the workspace is free, as before the ruling |
+| `no_session`, `handoff_failed`, or a build that has no such verb | The same |
+
+A session whose next start goes to another account root also waits, because its
+child holds the old root for life. So does a replacement asked for together with
+a move that waits for freeness.
+
+After the old shim let go there is no way back. If the fresh shim cannot take the
+session up, it ends the child, and the daemon treats the work as a dead shim's:
+the session resumes on another shim, and the turn that was cut is resumed as any
+crash's is. The same holds for a daemon that dies between the two steps. An
+abandoned child ends by itself after two minutes.
+
+### What a carried session keeps
+
+- Its vendor process, so its system prompt and its warm prompt cache. A change
+  to the metaprompt reaches it when that process next ends.
+- Its holder. A newer holder build never replaces a running one.
+- Its background work, its open questions and permission asks, and its place in
+  the conversation.
+
+The restart phases `detach`, `attach` and `carry` of `shim_restart` time it
+(`/agent-repl-metrics`).
 
 ## No UX waits on a shim
 

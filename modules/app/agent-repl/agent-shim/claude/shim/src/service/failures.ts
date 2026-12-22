@@ -85,6 +85,7 @@ type StartSessionCause =
     }
   | { readonly kind: "unknownSession" }
   | { readonly kind: "alreadyStarted" }
+  | { readonly kind: "attachFailed" }
   | { readonly kind: "conversationOwned" }
   | { readonly kind: "lockHolderUnavailable"; readonly binary: string; readonly how: LockHolderHow };
 
@@ -104,14 +105,16 @@ export function startSessionFailure(
             ? { case: "unknownSession", value: create(shimv1.StartSessionUnknownSessionSchema, {}) }
             : cause.kind === "alreadyStarted"
               ? { case: "alreadyStarted", value: create(shimv1.StartSessionAlreadyStartedSchema, {}) }
-              : cause.kind === "lockHolderUnavailable"
-                ? {
-                    case: "lockHolderUnavailable",
-                    value: create(shimv1.StartSessionLockHolderUnavailableSchema, {
-                      failure: lockHolderFailure(cause.binary, cause.how),
-                    }),
-                  }
-                : { case: "conversationOwned", value: create(shimv1.StartSessionConversationOwnedSchema, {}) },
+              : cause.kind === "attachFailed"
+                ? { case: "attachFailed", value: create(shimv1.StartSessionAttachFailedSchema, {}) }
+                : cause.kind === "lockHolderUnavailable"
+                  ? {
+                      case: "lockHolderUnavailable",
+                      value: create(shimv1.StartSessionLockHolderUnavailableSchema, {
+                        failure: lockHolderFailure(cause.binary, cause.how),
+                      }),
+                    }
+                  : { case: "conversationOwned", value: create(shimv1.StartSessionConversationOwnedSchema, {}) },
   });
 }
 
@@ -605,6 +608,74 @@ export function killSessionRefused(
 ): shimv1.KillSessionResponse {
   return create(shimv1.KillSessionResponseSchema, {
     result: { case: "failure", value: killSessionFailure(cause, detail) },
+  });
+}
+
+// ---------------------------------------------------------------------------
+// DetachSession and DescribeCarry
+// ---------------------------------------------------------------------------
+
+/** Why the session was not let go. OWN is the shape this build writes. */
+type DetachSessionCause =
+  | { readonly kind: "noSession" }
+  | { readonly kind: "shapeDiffers"; readonly own: string | undefined }
+  | { readonly kind: "busy" }
+  | { readonly kind: "handoffFailed" };
+
+/** A shape as the wire states it. */
+function carryShapeOf(value: string): shimv1.CarryShape {
+  return create(shimv1.CarryShapeSchema, { value });
+}
+
+/** The base constructor for `shim.v1.DetachSessionFailure`. */
+export function detachSessionFailure(cause: DetachSessionCause, detail: string): shimv1.DetachSessionFailure {
+  return create(shimv1.DetachSessionFailureSchema, { detail, cause: detachSessionCause(cause) });
+}
+
+function detachSessionCause(cause: DetachSessionCause): shimv1.DetachSessionFailure["cause"] {
+  switch (cause.kind) {
+    case "noSession":
+      return { case: "noSession", value: create(shimv1.DetachSessionNoSessionSchema, {}) };
+    case "shapeDiffers":
+      return {
+        case: "shapeDiffers",
+        // A BUILD WITH NO SHAPE STATES NONE: only one run from its sources.
+        value: create(shimv1.DetachSessionShapeDiffersSchema, cause.own === undefined ? {} : { own: carryShapeOf(cause.own) }),
+      };
+    case "busy":
+      return { case: "busy", value: create(shimv1.DetachSessionBusySchema, {}) };
+    case "handoffFailed":
+      return { case: "handoffFailed", value: create(shimv1.DetachSessionHandoffFailedSchema, {}) };
+  }
+}
+
+/** The refusal as the whole response the handler returns. */
+export function detachSessionRefused(cause: DetachSessionCause, detail: string): shimv1.DetachSessionResponse {
+  return create(shimv1.DetachSessionResponseSchema, {
+    result: { case: "failure", value: detachSessionFailure(cause, detail) },
+  });
+}
+
+/** The session was let go; the next shim attaches with what CARRY_PATH holds. */
+export function detachSessionDetached(carryPath: string): shimv1.DetachSessionResponse {
+  return create(shimv1.DetachSessionResponseSchema, {
+    result: {
+      case: "success",
+      value: create(shimv1.DetachSessionSuccessSchema, { detached: create(shimv1.DetachedSessionSchema, { carryPath }) }),
+    },
+  });
+}
+
+/** The shape this build reads, or that it was never given one. */
+export function carryDescribed(shape: string | undefined): shimv1.DescribeCarryResponse {
+  return create(shimv1.DescribeCarryResponseSchema, {
+    result:
+      shape === undefined
+        ? {
+            case: "failure",
+            value: create(shimv1.DescribeCarryFailureSchema, { detail: "this shim runs unbundled, so its build stated no carry shape" }),
+          }
+        : { case: "success", value: create(shimv1.DescribeCarrySuccessSchema, { shape: carryShapeOf(shape) }) },
   });
 }
 

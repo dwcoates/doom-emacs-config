@@ -212,6 +212,11 @@ export class SkillSetWatch {
   /** Ends the liveness probe while it waits; undefined once it has settled. */
   private endProbe: (() => void) | undefined;
   private abandoned = false;
+  /**
+   * The skills the watch compares against once it is live, until it has: as it
+   * found them, or as the shim before this one left them ({@link adopt}).
+   */
+  private baseline: readonly Inventory[] | undefined;
 
   constructor(
     roots: readonly string[],
@@ -226,7 +231,26 @@ export class SkillSetWatch {
     if (this.started) return;
     this.started = true;
     for (const root of this.roots) root.arm();
-    this.awaitLive(this.roots.map((root) => root.inventory()));
+    this.baseline ??= this.roots.map((root) => root.inventory());
+    this.awaitLive(this.baseline);
+  }
+
+  /**
+   * The skills the next shim compares against, which a detaching shim hands
+   * over (engine/carry.ts): as they stand, or, from a watch not yet live, its
+   * own baseline, since a change since then is one nobody has reported.
+   */
+  carry(): readonly Inventory[] {
+    return this.baseline ?? this.roots.map((root) => root.inventory());
+  }
+
+  /**
+   * Compare against the skills as the shim before this one left them, once the
+   * watch is live: a skill that changed while no shim watched is then reported
+   * as any other change is. Called before {@link start}.
+   */
+  adopt(carried: readonly Inventory[]): void {
+    this.baseline = carried;
   }
 
   /**
@@ -272,6 +296,7 @@ export class SkillSetWatch {
     const settle = (): void => {
       if (this.endProbe === undefined) return;
       this.endProbe = undefined;
+      this.baseline = undefined;
       for (const stop of stops) stop();
       probe.remove();
     };
@@ -348,7 +373,7 @@ export class SkillSetWatch {
  * (the directory itself, each entry, each skill's file), by a stamp that
  * moves whenever what it names does.
  */
-type Inventory = ReadonlyMap<string, string>;
+export type Inventory = ReadonlyMap<string, string>;
 
 /** Every path whose stamp differs between BEFORE and AFTER, either side's alone included. */
 export function changedPaths(before: Inventory, after: Inventory): string[] {

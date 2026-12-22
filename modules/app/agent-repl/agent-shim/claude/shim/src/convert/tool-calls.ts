@@ -284,7 +284,18 @@ export const CALL_REGISTRY_CAPACITY = 512;
  *     and a stop cuts it first;
  *   - the QUERY ENDS ({@link drain} again): nothing it announced can settle.
  */
+/** The in-flight registry's state, as a detaching shim hands it over. */
+export interface CarriedCalls {
+  readonly calls: Map<string, PendingCall>;
+  readonly detached: Set<string>;
+  readonly offered: ReadonlySet<string> | undefined;
+}
+
 export interface CallRegistry {
+  /** The state a detaching shim hands over (engine/carry.ts). */
+  carry(): CarriedCalls;
+  /** Take over the state {@link carry} answered in the shim before this one. */
+  adopt(carried: CarriedCalls): void;
   /** Record the tools the session offers, as the vendor's init names them. */
   offer(tools: readonly string[]): void;
   /**
@@ -328,8 +339,8 @@ export interface CallRegistry {
 }
 
 export function createCallRegistry(): CallRegistry {
-  const calls = new Map<string, PendingCall>();
-  const detached = new Set<string>();
+  let calls = new Map<string, PendingCall>();
+  let detached = new Set<string>();
   let offered: ReadonlySet<string> | undefined;
 
   const holds = (spawningCall: string | undefined): boolean =>
@@ -356,6 +367,10 @@ export function createCallRegistry(): CallRegistry {
   };
 
   return {
+    carry: () => ({ calls, detached, offered }),
+    adopt(carried) {
+      ({ calls, detached, offered } = carried);
+    },
     offer(tools) {
       offered = new Set(tools);
       LOGGER.logVerbose({ tools: tools.length }, "the session's offered tools are recorded");

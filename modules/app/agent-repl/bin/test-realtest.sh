@@ -986,23 +986,24 @@ test_ignores_a_shim_listening_under_another_state_directory() {
     pass "$name"
 }
 
-test_declines_when_a_shim_lock_lacks_the_guard() {
-    local name="the script DECLINES when a running shim-lock lacks the vendor guard"
+test_declines_when_a_shim_helper_lacks_the_guard() {
+    local helper="$1"
+    local name="the script DECLINES when a running $helper lacks the vendor guard"
     local dir out status=0
-    dir="$(scratch_bin unguarded-lock)"
+    dir="$(scratch_bin unguarded-$helper)"
     prepare_home
     ready_json > "$SCRATCH/readiness.json"
-    # shim-lock inherits the shim's environment, so it tells the same story
+    # A helper inherits the shim's environment, so it tells the same story
     # about the shim that spawned it.
-    printf '81003 /Users/someone/.cache/agent-repl/bin/shim-lock --hold /tmp/lock PATH=/usr/bin\n' > "$SCRATCH/procs"
+    printf '81003 /Users/someone/.cache/agent-repl/bin/%s --hold /tmp/lock PATH=/usr/bin\n' "$helper" > "$SCRATCH/procs"
 
     out="$(run_script "$dir")" || status=$?
     if [ "$status" -ne "$EXIT_DECLINED" ]; then
         fail "$name" "exit was $status, want $EXIT_DECLINED; output: $out"
         return
     fi
-    if ! grep_in "$out" -q 'shim-lock pid 81003'; then
-        fail "$name" "the refusal does not name the shim-lock pid: $out"
+    if ! grep_in "$out" -q "$helper pid 81003"; then
+        fail "$name" "the refusal does not name the $helper pid: $out"
         return
     fi
     pass "$name"
@@ -2328,7 +2329,8 @@ test_declines_when_a_listening_shim_lacks_the_guard
 test_declines_on_an_owner_shim_whatever_the_callers_state_dir
 test_runs_when_every_listening_shim_carries_the_guard
 test_ignores_a_shim_listening_under_another_state_directory
-test_declines_when_a_shim_lock_lacks_the_guard
+test_declines_when_a_shim_helper_lacks_the_guard shim-lock
+test_declines_when_a_shim_helper_lacks_the_guard vendor-holder
 test_the_unguarded_shim_refusal_names_the_consent
 test_the_unguarded_shims_are_stopped_under_the_consent
 test_a_preflight_decline_after_a_quit_still_hands_an_editor_back

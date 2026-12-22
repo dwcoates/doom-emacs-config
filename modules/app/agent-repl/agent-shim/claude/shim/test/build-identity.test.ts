@@ -1,6 +1,9 @@
 import { describe, it, expect, afterEach, vi } from "vitest";
+import { overTheWire } from "./over-the-wire.js";
 import {
+  adoptAgentBinary,
   bundledAgentBinaryVersion,
+  carryAgentBinary,
   recordAgentBinaryVersion,
   requireSessionRuntime,
   resetAgentBinaryVersionForTest,
@@ -262,5 +265,21 @@ describe("reading the SDK's metadata when it is not what it should be", () => {
     await expect(async () => identity.requireSessionRuntime()).rejects.toThrow(
       /agent binary version is not established yet/,
     );
+  });
+});
+
+describe("the running child's version, carried between shims", () => {
+  it("is the version the last shim read, not the one this build bundles", () => {
+    // Arrange
+    recordAgentBinaryVersion("9.9.9-carried");
+    const carried = overTheWire(carryAgentBinary());
+    resetAgentBinaryVersionForTest();
+
+    // Act
+    adoptAgentBinary(carried);
+
+    // Assert
+    expect(requireSessionRuntime().agentBinaryVersion).toBe("9.9.9-carried");
+    resetAgentBinaryVersionForTest();
   });
 });

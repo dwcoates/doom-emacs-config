@@ -1,0 +1,33 @@
+// endpoint_describe_carry.proto — DescribeCarry: the shape of the session state
+// THIS shim build reads when it attaches. Asked of a freshly launched shim,
+// which holds no session, before the shim it replaces is asked to detach.
+
+syntax = "proto3";
+
+package shim.v1;
+
+import "shim/v1/detached_session.proto";
+
+option go_package = "agentrepl/proto/shim/v1;shimv1";
+
+// Asks nothing but the build's own constant.
+message DescribeCarryRequest {}
+
+// THE ARM IS THE OUTCOME.
+message DescribeCarryResponse {
+  oneof result {
+    DescribeCarrySuccess success = 1;
+    DescribeCarryFailure failure = 2;
+  }
+}
+// The build can attach.
+message DescribeCarrySuccess {
+  // The shape it reads. Always set; handed unchanged to DetachSession.
+  CarryShape shape = 1;
+}
+// The build carries no shape. Only a shim run from its sources, unbundled,
+// answers this; a deployed bundle always has one.
+message DescribeCarryFailure {
+  // The shim's account, for a human and for logs; never switched on.
+  string detail = 1;
+}

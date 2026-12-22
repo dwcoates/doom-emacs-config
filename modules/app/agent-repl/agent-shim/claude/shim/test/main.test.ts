@@ -1205,7 +1205,7 @@ describe("main", () => {
     /** Resolves with the first fatal main() reported, so no poll is needed. */
     readonly firstFatal: Promise<unknown>;
     readonly exits: number[];
-    readonly hungUp: ReturnType<typeof vi.fn>;
+    readonly hungUp: ReturnType<typeof vi.fn<(rpc?: string) => Promise<void>>>;
     readonly close: ReturnType<typeof vi.fn>;
     readonly stdout: string[];
     /** The signals main() registered a handler for, without registering them. */
@@ -1535,6 +1535,39 @@ describe("main", () => {
     expect(h.fatals).toEqual([failure]);
     expect(h.exits[0]).toBe(1);
     expect(h.close).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { how: "killed", rpc: "KillSession", outcome: "session_killed_exit" },
+    { how: "handed_over", rpc: "DetachSession", outcome: "session_handed_over_exit" },
+    { how: "attach_failed", rpc: "StartSession", outcome: "session_attach_failed_exit" },
+  ])("waits for $rpc's connection when the session left as $how", async ({ how, rpc, outcome }) => {
+    // Arrange.
+    const h = await harness(SERVING);
+    h.run();
+    h.letServeReturn();
+    await h.reached("serving");
+
+    // Act.
+    (h.engineDeps()["endProcess"] as (code: number, how: string) => void)(0, how);
+    const record = await h.reached(outcome);
+
+    // Assert.
+    expect(h.hungUp).toHaveBeenCalledWith(rpc);
+    expect(record.fields["level"]).toBe("info");
+    expect(h.exits).toEqual([0]);
+  });
+
+  it("has a real vendor's child held outside the shim", async () => {
+    // Arrange.
+    const h = await harness(SERVING);
+
+    // Act.
+    h.run();
+    await h.reached("startup_arguments_validated");
+
+    // Assert.
+    expect(h.engineDeps()["holdVendorChild"]).toEqual({ dir: expect.stringMatching(/\/vendor$/) as unknown, workspace: expect.stringMatching(/^[0-9a-f]{16}$/) as unknown });
   });
 
   it("exits nonzero and at error when the kill left writes the store never acked", async () => {

@@ -10,6 +10,7 @@
  * (R15) — a crash between the two would leave a turn's activity hanging under a
  * prompt that was never recorded.
  */
+import { overTheWire } from "../over-the-wire.js";
 import { create } from "@bufbuild/protobuf";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { describe, expect, it, vi } from "vitest";
@@ -4367,5 +4368,22 @@ describe("a turn no user attends", () => {
 
     // Assert
     expect(h.open?.unattended === true).toBe(unattended);
+  });
+});
+
+describe("the turns a shim accepted, carried between shims", () => {
+  it("answers a repeated StartTurn as the last shim would have, submitting nothing", async () => {
+    // Arrange
+    const last = await harness();
+    const first = await last.turns.startTurn(startTurn());
+    const next = await harness();
+
+    // Act
+    next.turns.adopt(overTheWire(last.turns.carry()));
+    const repeated = await next.turns.startTurn(startTurn());
+
+    // Assert
+    expect(next.submitted).toEqual([]);
+    expect(repeated.result.case).toBe(first.result.case);
   });
 });

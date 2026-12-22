@@ -261,6 +261,10 @@ type Services interface {
 // (agent-shim/sockethold).
 const HolderBinary = "sockethold"
 
+// VendorHolderBinary is the binary the shim holds each vendor child with
+// (agent-shim/vendor-holder): build-frontend's target and the installed name.
+const VendorHolderBinary = "vendor-holder"
+
 // Clock is the deploy's view of time.
 type Clock = rollout.Clock
 
@@ -750,7 +754,7 @@ func (d *Deployer) timeDecideStep(step restarttiming.DecideStep, since time.Time
 }
 
 // builtComponents are the running components a deploy's build stages, named
-// on the building line. shim-lock rides with the shim (see Targets).
+// on the building line. shim-lock and vendor-holder ride with the shim (see Targets).
 var builtComponents = []deployprogress.Component{
 	deployprogress.Shim, deployprogress.Webapp, deployprogress.Daemon,
 	deployprogress.Store, deployprogress.Sidecar, deployprogress.Zettel, deployprogress.Launcher,
@@ -962,6 +966,8 @@ type builds struct {
 	shim, webapp, daemon, store, sidecar, lock, elisp string
 	// holder is the socket holder binary's fresh build (HolderBinary).
 	holder string
+	// vendorHolder is the vendor-holder binary's fresh build (VendorHolderBinary).
+	vendorHolder string
 	// standalone is each standalone service's fresh build, by component.
 	standalone map[Component]string
 	// wifi is the Wi-Fi helper's source hash (wifiSourceHash); empty where
@@ -996,6 +1002,8 @@ func (b builds) fields() dlog.Context {
 		"wifi":     b.wifi,
 		"launcher": b.launcher,
 		"holder":   b.holder,
+
+		"vendor_holder": b.vendorHolder,
 	}
 	for _, s := range Standalones {
 		if build, ok := b.standalone[s.Component]; ok {
@@ -1035,6 +1043,7 @@ func (d *Deployer) hashStaged(s Staged) (builds, error) {
 		b.standalone[sv.Component] = hash
 	}
 	step("lock", &b.lock, func() (string, error) { return buildid.File(s.CacheBin(sessionlock.HolderBinary)) })
+	step(VendorHolderBinary, &b.vendorHolder, func() (string, error) { return buildid.File(s.CacheBin(VendorHolderBinary)) })
 	step(HolderBinary, &b.holder, func() (string, error) { return buildid.File(s.CacheBin(HolderBinary)) })
 	step("elisp", &b.elisp, func() (string, error) { return buildid.Elisp(d.deps.Live.ModuleRoot) })
 	if d.deps.Live.WifiApp != "" {
@@ -1068,8 +1077,8 @@ func (d *Deployer) install(ctx context.Context, s Staged, fresh builds, nonce st
 		// restamp installs only the stamps beside the artifact; nil for an
 		// artifact whose stamps live inside it (the webapp's tree).
 		restamp func() error
-		// rider is an artifact that rides with its component (shim-lock with
-		// the shim, the Wi-Fi helper with the daemon): the component's builds
+		// rider is an artifact that rides with its component (shim-lock and
+		// vendor-holder with the shim, the Wi-Fi helper with the daemon): the component's builds
 		// are named by its own artifact, never by a rider's.
 		rider bool
 	}
@@ -1094,6 +1103,7 @@ func (d *Deployer) install(ctx context.Context, s Staged, fresh builds, nonce st
 	storeInstall, storeWrites, storeRestamp := cacheBin(buildreport.ServiceStore)
 	sidecarInstall, sidecarWrites, sidecarRestamp := cacheBin(buildreport.ServiceSidecar)
 	lockInstall, lockWrites, lockRestamp := cacheBin(sessionlock.HolderBinary)
+	vendorHolderInstall, vendorHolderWrites, vendorHolderRestamp := cacheBin(VendorHolderBinary)
 	holderInstall, holderWrites, holderRestamp := cacheBin(HolderBinary)
 	artifacts := []artifact{
 		{component: ComponentShim, name: "shim", fresh: fresh.shim, installed: d.deps.Bundle.Build, install: func() error {
@@ -1120,6 +1130,12 @@ func (d *Deployer) install(ctx context.Context, s Staged, fresh builds, nonce st
 		{component: ComponentShim, name: sessionlock.HolderBinary, fresh: fresh.lock, installed: func() (string, error) {
 			return buildid.File(live.CacheBinPath(sessionlock.HolderBinary))
 		}, install: lockInstall, writes: lockWrites, restamp: lockRestamp, rider: true},
+		// A RUNNING HOLDER KEEPS THE BUILD IT STARTED FROM until its vendor
+		// child ends: the install renames a new file into place, and nothing
+		// is restarted for it.
+		{component: ComponentShim, name: VendorHolderBinary, fresh: fresh.vendorHolder, installed: func() (string, error) {
+			return buildid.File(live.CacheBinPath(VendorHolderBinary))
+		}, install: vendorHolderInstall, writes: vendorHolderWrites, restamp: vendorHolderRestamp, rider: true},
 		// THE SOCKET HOLDER RIDES WITH THE DAEMON, whose newer requests it
 		// answers: its restart (services) is no component of its own.
 		{component: ComponentDaemon, name: HolderBinary, fresh: fresh.holder, installed: func() (string, error) {

@@ -78,6 +78,7 @@ import {
   type InferenceSpec,
   type QuerySpec,
   type SessionEngine,
+  type SessionLeft,
 } from "./engine/session.js";
 import { createFold } from "./convert/fold.js";
 import { createStoreClient } from "./store/client.js";
@@ -93,10 +94,12 @@ import {
   denyEveryTool,
   PER_TASK_STOP_AFFORDANCE,
 } from "./sdk/real-query.js";
+import { holderPlace } from "./sdk/held-child.js";
 import type { QueryLike } from "./sdk/types.js";
 import { createFakeQuery } from "./fake/index.js";
 import { forkFakeSession } from "./fake/fork.js";
 import { forkRealSession } from "./sdk/real-fork.js";
+import { carryShape } from "./engine/carry.js";
 import type { ForkVendorSession } from "./engine/fork-session.js";
 import {
   createFakeReachabilityProbe,
@@ -108,7 +111,7 @@ import type { ReachabilityProbe } from "./engine/network-resume.js";
 import { ensureWorkspaceTrusted } from "./trust.js";
 import { randomUUID } from "node:crypto";
 import { shimRoutes } from "./service/routes.js";
-import { serve, type ShimServer } from "./service/server.js";
+import { serve, type EndingRpc, type ShimServer } from "./service/server.js";
 import { backgroundTimerWait } from "./engine/measurements.js";
 
 export {
@@ -906,6 +909,7 @@ export function queryFactory(
           ...(spec.onStderr === undefined ? {} : { onStderr: spec.onStderr }),
           ...(spec.onChildExit === undefined ? {} : { onChildExit: spec.onChildExit }),
           ...(spec.onChildSpawn === undefined ? {} : { onChildSpawn: spec.onChildSpawn }),
+          ...(spec.heldChild === undefined ? {} : { heldChild: spec.heldChild }),
           ...(spec.resumeSessionAt === undefined ? {} : { resumeSessionAt: spec.resumeSessionAt }),
           ...(spec.resumeDropsTurn === undefined ? {} : { resumeDropsTurn: spec.resumeDropsTurn }),
           ...(spec.replayUserMessages === true ? { replayUserMessages: true } : {}),
@@ -978,6 +982,13 @@ export interface MainDeps {
   readonly serve: typeof serve;
   readonly shimRoutes: typeof shimRoutes;
 }
+
+/** The call whose answer the daemon must have read before the process ends, by how the session left. */
+const LAST_CALL: Record<SessionLeft, EndingRpc> = {
+  killed: "KillSession",
+  handed_over: "DetachSession",
+  attach_failed: "StartSession",
+};
 
 /** The real modules: what the program runs on. */
 export const PRODUCTION_MAIN_DEPS: MainDeps = {
@@ -1085,7 +1096,7 @@ export async function main(deps: MainDeps = PRODUCTION_MAIN_DEPS): Promise<void>
   // placeholder name no replay could absorb against.
   // Filled the moment the listener exists; `KillSession` cannot fire before
   // then, because it arrives over that listener.
-  let endProcess: (code: number) => void = (code) => {
+  let endProcess: (code: number, how?: SessionLeft) => void = (code) => {
     deps.lifecycle.error(
       { outcome: "exit_before_serving", exit_code: code, detail: "the listener did not exist when process exit was requested" },
       "a session end was requested before the listener existed; exiting immediately",
@@ -1093,9 +1104,10 @@ export async function main(deps: MainDeps = PRODUCTION_MAIN_DEPS): Promise<void>
     process.exit(code);
   };
 
+  const shape = carryShape();
   const engine: SessionEngine = deps.createEngine({
-    endProcess: (code) => {
-      endProcess(code);
+    endProcess: (code, how) => {
+      endProcess(code, how);
     },
     persistence: deps.createPersistence({
       client: deps.createStoreClient(environment.storeSocket),
@@ -1114,7 +1126,9 @@ export async function main(deps: MainDeps = PRODUCTION_MAIN_DEPS): Promise<void>
     eventLoopSampling: { wait: backgroundTimerWait, monoMs: () => performance.now(), signal: new AbortController().signal },
     ...(coldGateLaterMs === undefined ? {} : { coldGateLaterMs }),
     ...(watcherConclusionBudgetMs === undefined ? {} : { watcherConclusionBudgetMs }),
-    ...(args.fake ? { skipMcpSettle: true } : {}),
+    // THE MOCKED VENDOR IS NO PROCESS, so there is no child to hold.
+    ...(args.fake ? { skipMcpSettle: true } : { holdVendorChild: holderPlace(environment.stateDir, workspaceId) }),
+    ...(shape === undefined ? {} : { carryShape: shape }),
     probeApiReachable,
     ...(networkResumeIntervalMs === undefined ? {} : { networkResumeIntervalMs }),
     ...(networkResumeWindowMs === undefined ? {} : { networkResumeWindowMs }),
@@ -1122,27 +1136,31 @@ export async function main(deps: MainDeps = PRODUCTION_MAIN_DEPS): Promise<void>
 
   const server = await deps.serve(args.listen, deps.shimRoutes(engine));
 
-  // KillSession's own exit. The engine has already torn the session down and
-  // built its response; the process may only end once the daemon has READ it
+  // The exit after the call that ended this shim's hold on its session: a
+  // KillSession, a DetachSession, or a StartSession whose attach failed. The
+  // engine has already let the session go and built its response; the process may only end once the daemon has READ it
   // and hung up, which is what `hungUp` waits for (see ShimServer.hungUp for
   // the race an exit on the answer alone lost). Nothing is left to drain on a
   // connection the daemon closed, so there is no wait for the wire before it,
   // and NO BOUND on it: a daemon that dies closes its sockets in the kernel,
   // and one that never hangs up stops this process itself.
   let ending = false;
-  endProcess = (code): void => {
+  endProcess = (code, how = "killed"): void => {
     if (ending) return;
     ending = true;
     void (async (): Promise<void> => {
       try {
-        await server.hungUp();
+        await server.hungUp(LAST_CALL[how]);
         await server.close();
-        const fields = {
-          outcome: code === 0 ? "session_killed_exit" : "session_killed_exit_lost_writes",
-          exit_code: code,
-        };
-        if (code === 0) deps.lifecycle.info(fields, "the session was killed over the wire; the process is ending");
-        else deps.lifecycle.error({ ...fields, detail: "the session was killed with writes the store never acked; exiting nonzero" }, "the session was killed with writes the store never acked; exiting nonzero");
+        if (how !== "killed") {
+          // WHY IT ENDS IS ALREADY LOGGED by the engine, a failed attach at error.
+          deps.lifecycle.info({ outcome: `session_${how}_exit`, exit_code: code }, "this shim no longer has a session; the process is ending");
+        } else if (code === 0) {
+          deps.lifecycle.info({ outcome: "session_killed_exit", exit_code: code }, "the session was killed over the wire; the process is ending");
+        } else {
+          const fields = { outcome: "session_killed_exit_lost_writes", exit_code: code };
+          deps.lifecycle.error({ ...fields, detail: "the session was killed with writes the store never acked; exiting nonzero" }, "the session was killed with writes the store never acked; exiting nonzero");
+        }
       } catch (err) {
         deps.reportFatal(err);
         process.exit(1);

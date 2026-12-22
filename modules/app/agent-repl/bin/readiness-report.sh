@@ -15,7 +15,9 @@
 #
 # Systems reported: daemon, shim, webapp, shim-store, shim-claude-sidecar, zettel, agent-repl-tests, agent-repl-wifi, agent-repl-watcher, agent-repl-login, agent-repl-chessboard, agent-repl-newsdigest, agent-repl-resources,
 # shim-lock, and on macOS launcher (Zettel.app, installed in ~/Applications). shim-lock has no long-lived process — it lives exactly as long as
-# the claim it holds — so it reports staleness only, never a running build.
+# the claim it holds — so it reports staleness only, never a running build. So
+# does vendor-holder: each one lives as long as its vendor child, on the build
+# that child was started under, which no deploy replaces.
 #
 # ELISP IS DELIBERATELY NOT REPORTED. Every other system's deployed revision is
 # recoverable from disk, but elisp is deployed by LOADING it into a live Emacs,
@@ -157,7 +159,7 @@ REL_ROOT="$(deploy_stamp_rel_root "$REPO_ROOT" "$ROOT")"
 
 CACHE_BIN="$HOME/.cache/agent-repl/bin"
 
-SYSTEMS=(daemon shim webapp shim-store shim-claude-sidecar shim-lock zettel agent-repl-tests agent-repl-wifi agent-repl-watcher agent-repl-login agent-repl-chessboard agent-repl-newsdigest agent-repl-resources)
+SYSTEMS=(daemon shim webapp shim-store shim-claude-sidecar shim-lock vendor-holder zettel agent-repl-tests agent-repl-wifi agent-repl-watcher agent-repl-login agent-repl-chessboard agent-repl-newsdigest agent-repl-resources)
 # The launcher is macOS's alone: elsewhere a banner program posts.
 [ "$(uname)" != Darwin ] || SYSTEMS+=(launcher)
 APPLICATIONS_DIR="${AGENT_REPL_APPLICATIONS_DIR:-$HOME/Applications}"
@@ -190,6 +192,7 @@ system_stamp() {
         shim-store)          printf '%s' "$CACHE_BIN/.shim-store.built-sha" ;;
         shim-claude-sidecar) printf '%s' "$CACHE_BIN/.shim-claude-sidecar.built-sha" ;;
         shim-lock)           printf '%s' "$CACHE_BIN/.shim-lock.built-sha" ;;
+        vendor-holder)       printf '%s' "$CACHE_BIN/.vendor-holder.built-sha" ;;
         zettel)              printf '%s' "$CACHE_BIN/.zettel.built-sha" ;;
         agent-repl-tests)    printf '%s' "$CACHE_BIN/.agent-repl-tests.built-sha" ;;
         agent-repl-wifi)     printf '%s' "$CACHE_BIN/.agent-repl-wifi.built-sha" ;;
@@ -222,6 +225,7 @@ system_tree_stamp() {
         shim-store)          printf '%s' "$CACHE_BIN/.shim-store.source-tree" ;;
         shim-claude-sidecar) printf '%s' "$CACHE_BIN/.shim-claude-sidecar.source-tree" ;;
         shim-lock)           printf '%s' "$CACHE_BIN/.shim-lock.source-tree" ;;
+        vendor-holder)       printf '%s' "$CACHE_BIN/.vendor-holder.source-tree" ;;
         zettel)              printf '%s' "$CACHE_BIN/.zettel.source-tree" ;;
         agent-repl-tests)    printf '%s' "$CACHE_BIN/.agent-repl-tests.source-tree" ;;
         agent-repl-wifi)     printf '%s' "$CACHE_BIN/.agent-repl-wifi.source-tree" ;;

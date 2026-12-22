@@ -86,6 +86,7 @@ func TestADeployInstallsOnlyWhatDiffers(t *testing.T) {
 		h.live.DaemonBin(): theFresh.daemon,
 		h.live.CacheBinPath(buildreport.ServiceSidecar):              theFresh.sidecar,
 		h.live.CacheBinPath("shim-lock"):                             theFresh.lock,
+		h.live.CacheBinPath(VendorHolderBinary):                      theFresh.vendorHolder,
 		filepath.Join(filepath.Dir(h.live.ShimMain()), ".built-sha"): "sha-" + theFresh.shim,
 	} {
 		if got := readFile(t, path); got != want {
@@ -2331,9 +2332,9 @@ func TestADeployTellsItsHotReloadEachInstalledArtifact(t *testing.T) {
 	}
 
 	// Assert
-	want := []string{"installed:shim:primary=true:replaced=true", "installed:shim:primary=false:replaced=true"}
+	want := []string{"installed:shim:primary=true:replaced=true", "installed:shim:primary=false:replaced=true", "installed:shim:primary=false:replaced=true"}
 	if told := h.hotReload.told(); !toldAll(told, want) {
-		t.Fatalf("told %v, want the shim bundle as its build and shim-lock as a rider", told)
+		t.Fatalf("told %v, want the shim bundle as its build and shim-lock and vendor-holder as riders", told)
 	}
 }
 

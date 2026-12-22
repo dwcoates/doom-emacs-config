@@ -363,6 +363,7 @@ func TestBuildSteps(t *testing.T) {
 		{"a target built", func(f *fixture) { f.t.BuildStepBegan("webapp"); f.t.BuildStepEnded("webapp", nil) }, ServiceWebapp, "build", "done:built"},
 		{"a target that failed", func(f *fixture) { f.t.BuildStepBegan("store"); f.t.BuildStepEnded("store", errors.New("x")) }, ServiceStore, "build", "failed:the build failed"},
 		{"a rider target gets its own step", func(f *fixture) { f.t.BuildStepBegan("lock") }, ServiceShim, "build shim-lock", "running:building"},
+		{"the vendor holder's target is the shim's", func(f *fixture) { f.t.BuildStepBegan("vendor-holder") }, ServiceShim, "build vendor-holder", "running:building"},
 		{"the Wi-Fi helper rides with the daemon", func(f *fixture) { f.t.BuildStepBegan("wifi") }, ServiceDaemon, "build Wi-Fi helper", "running:building"},
 		{"the socket holder building rides with the daemon", func(f *fixture) { f.t.BuildStepBegan("sockethold") }, ServiceDaemon, "build socket holder", "running:building"},
 		{"the socket holder built", func(f *fixture) { f.t.BuildStepBegan("sockethold"); f.t.BuildStepEnded("sockethold", nil) }, ServiceDaemon, "build socket holder", "done:built"},
