@@ -3216,3 +3216,139 @@ func TestFakeReorderWaitingMovesOnlyWaitingEntries(t *testing.T) {
 		t.Fatal("the moved entry did not take the front mark")
 	}
 }
+
+// backgroundRunOf builds a waiting member's rebase of the harness's
+// workspace, unregistered.
+func backgroundRunOf(t *testing.T, h *harness) *run {
+	t.Helper()
+	runCtx, cancel := context.WithCancelCause(context.Background())
+	t.Cleanup(func() { cancel(nil) })
+	return h.o.newBackgroundRun(runCtx, cancel, h.repoKey(), theWorkspace, 0)
+}
+
+// holdsFrontClaim reports whether the head admission holds its claim on the
+// harness's workspace.
+func holdsFrontClaim(h *harness) bool {
+	h.o.mu.Lock()
+	defer h.o.mu.Unlock()
+	_, claimed := h.o.frontClaims[theWorkspace]
+	return claimed
+}
+
+// TestTheHeadAdmissionAndAWaitingRebaseNeverBothTakeTheFront pins that the
+// admission's look for a rebase of the front and its claim are one step, and
+// that a rebase registers only where no claim stands: whichever comes first
+// is the one that goes on to the merge lease.
+func TestTheHeadAdmissionAndAWaitingRebaseNeverBothTakeTheFront(t *testing.T) {
+	t.Run("a front the admission claimed refuses a waiting rebase", func(t *testing.T) {
+		// Arrange
+		h := newHarness(t)
+		if got := h.o.claimFront(h.repoKey(), theWorkspace); got != frontClaimed {
+			t.Fatalf("claimFront = %v, want the front claimed", got)
+		}
+
+		// Act
+		registered := h.o.registerBackground(backgroundRunOf(t, h))
+
+		// Assert
+		if registered {
+			t.Fatal("a waiting rebase registered on a front the admission holds")
+		}
+	})
+	t.Run("a front whose rebase is registered is not claimed", func(t *testing.T) {
+		// Arrange
+		h := newHarness(t)
+		if !h.o.registerBackground(backgroundRunOf(t, h)) {
+			t.Fatal("the waiting rebase could not register")
+		}
+
+		// Act
+		got := h.o.claimFront(h.repoKey(), theWorkspace)
+
+		// Assert
+		if got != frontRebasing || holdsFrontClaim(h) {
+			t.Fatalf("claimFront = %v, claimed %v; want the front rebasing and unclaimed", got, holdsFrontClaim(h))
+		}
+	})
+	t.Run("a dropped claim lets the waiting rebase register", func(t *testing.T) {
+		// Arrange
+		h := newHarness(t)
+		h.o.claimFront(h.repoKey(), theWorkspace)
+
+		// Act
+		h.o.dropFrontClaim(theWorkspace)
+
+		// Assert
+		if !h.o.registerBackground(backgroundRunOf(t, h)) {
+			t.Fatal("a waiting rebase could not register once the claim was dropped")
+		}
+	})
+}
+
+func TestAnAdmissionThatAdmitsNothingKeepsNoClaimOnTheFront(t *testing.T) {
+	// Arrange: another holder leases the front's workspace, so the admission
+	// waits for it unadmitted.
+	h := newHarness(t)
+	landing(h, 1)
+	enqueue(t, h)
+	restartHolds(t, h)
+
+	// Act
+	_, _, admitted, err := h.o.admitFront(context.Background(), h.repoKey())
+
+	// Assert
+	if admitted || err != nil {
+		t.Fatalf("admitFront admitted %v, %v; want nothing admitted and no error", admitted, err)
+	}
+	if holdsFrontClaim(h) {
+		t.Fatal("the admission kept its claim on a front it did not admit")
+	}
+}
+
+func TestTheAdmissionsClaimOnTheFrontStandsUntilItsRunEnds(t *testing.T) {
+	// Arrange
+	h := newHarness(t)
+	landing(h, 1)
+	enqueue(t, h)
+
+	// Act
+	_, _, admitted, err := h.o.admitFront(context.Background(), h.repoKey())
+	if !admitted || err != nil {
+		t.Fatalf("admitFront admitted %v, %v; want the front admitted", admitted, err)
+	}
+	claimedAfterAdmission := holdsFrontClaim(h)
+	refusedBeforeTheRun := !h.o.registerBackground(backgroundRunOf(t, h))
+	if err := h.o.runAdmitted(context.Background(), h.repoKey(), theWorkspace); err != nil {
+		t.Fatalf("runAdmitted: %v", err)
+	}
+
+	// Assert
+	t.Run("the claim stands once the front is admitted", func(t *testing.T) {
+		if !claimedAfterAdmission {
+			t.Fatal("the admission dropped its claim before its run started")
+		}
+	})
+	t.Run("no waiting rebase registers between the admission and its run", func(t *testing.T) {
+		if !refusedBeforeTheRun {
+			t.Fatal("a waiting rebase registered on an admitted front whose run had not started")
+		}
+	})
+}
+
+func TestThePumpDropsTheAdmissionsClaimWhenItsRunEnds(t *testing.T) {
+	// Arrange
+	h := newHarness(t)
+	landing(h, 1)
+	enqueue(t, h)
+
+	// Act
+	ran, err := h.o.pumpOnce(context.Background(), h.repoKey())
+
+	// Assert
+	if !ran || err != nil {
+		t.Fatalf("pumpOnce = %v, %v; want the merge run", ran, err)
+	}
+	if holdsFrontClaim(h) {
+		t.Fatal("the claim outlived the run it was taken for")
+	}
+}

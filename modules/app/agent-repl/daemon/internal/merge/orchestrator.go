@@ -266,6 +266,13 @@ type orchestrator struct {
 	// race recorded (claimRace), and a run leaving its line (leaveLine). See
 	// lineWrite.
 	lines keyedmutex.Set[wsm.RepoKey]
+	// frontClaims are the workspaces the head admission holds from the moment
+	// it finds no run of theirs to the end of the run it starts
+	// (claimFront). A waiting member's rebase registers only where no claim
+	// stands (registerBackground), so the admission's look for such a rebase
+	// and its taking of the merge lease can never have a rebase begin between
+	// them.
+	frontClaims map[ids.WorkspaceID]struct{}
 	// headLeases are the merge leases admitFront took for the heads it
 	// admitted, handed to start: the lease goes first and the admission
 	// after, so an admitted head always has its run's lease.
@@ -421,6 +428,7 @@ func newOrchestrator(deps Deps) (*orchestrator, error) {
 		pumping:            map[wsm.RepoKey]bool{},
 		drainRetries:       map[wsm.RepoKey]*drainRetry{},
 		afterFunc:          func(d time.Duration, f func()) func() bool { return time.AfterFunc(d, f).Stop },
+		frontClaims:        map[ids.WorkspaceID]struct{}{},
 		headLeases:         map[ids.WorkspaceID]wsm.Lease{},
 		leaseWaits:         map[ids.WorkspaceID]wsm.RepoKey{},
 		events:             newQueueEvents(),

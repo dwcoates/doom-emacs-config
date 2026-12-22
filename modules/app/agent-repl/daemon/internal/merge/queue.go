@@ -1647,6 +1647,10 @@ func (o *orchestrator) pumpOnce(ctx context.Context, repo wsm.RepoKey) (bool, er
 		<-promoted.finished
 		return true, nil
 	}
+	// THE ADMISSION'S CLAIM ENDS WITH THE RUN (claimFront): from its
+	// registration to its end the run itself is what a waiting member's
+	// rebase finds, and a start that made no run leaves nothing else to.
+	defer o.dropFrontClaim(front)
 	if err := o.runAdmitted(ctx, repo, front); err != nil {
 		// ONE MERGE'S FAILURE IS NOT THE QUEUE'S. A run that reached its own
 		// terminal has already recorded the failure at ERROR, published the
@@ -1834,23 +1838,27 @@ func (o *orchestrator) admitFront(ctx context.Context, repo wsm.RepoKey) (ids.Wo
 		return "", nil, false, nil
 	}
 	// A FRONT WHOSE BACKGROUND REBASE IS STILL RUNNING is admitted once it
-	// settles back into line (rebasewaiting.go kicks the pump then).
-	o.mu.Lock()
-	held := o.runsByWorkspace[front.Workspace]
-	rebasing := held != nil && held.background
-	o.mu.Unlock()
-	if rebasing {
+	// settles back into line (rebasewaiting.go kicks the pump then). A FRONT
+	// ALREADY STARTING BEHIND THE HEAD is its chain's: it is promoted once
+	// its admission is written, never started a second time here. A front
+	// with neither is claimed in the same look (claimFront), so no rebase of
+	// it begins from here to the end of its run.
+	switch o.claimFront(repo, front.Workspace) {
+	case frontRebasing:
 		o.deps.Log.Global().Debug(op, "the queue front is rebasing in the background; it is admitted once that settles",
 			dlog.Context{"repo": string(repo), "workspace": string(front.Workspace)})
 		return "", nil, false, nil
-	}
-	// A FRONT ALREADY STARTING BEHIND THE HEAD is its chain's: it is promoted
-	// once its admission is written, never started a second time here.
-	if o.inChain(repo, front.Workspace) {
+	case frontInChain:
 		o.deps.Log.Global().Debug(op, "the queue front is starting in its chain; it is promoted once admitted",
 			dlog.Context{"repo": string(repo), "workspace": string(front.Workspace)})
 		return "", nil, false, nil
 	}
+	admitted := false
+	defer func() {
+		if !admitted {
+			o.dropFrontClaim(front.Workspace)
+		}
+	}()
 	taken, err := o.holdRepoLock(repo)
 	if err != nil {
 		return "", nil, false, err
@@ -1903,7 +1911,57 @@ func (o *orchestrator) admitFront(ctx context.Context, repo wsm.RepoKey) (ids.Wo
 		o.deps.Log.Global().Info(op, "a merge back in line from its repair heads the queue; it is admitted under its ledger and resumes from its record",
 			dlog.Context{"repo": string(repo), "workspace": string(front.Workspace), "lease": string(lease.ID)})
 	}
+	admitted = true
 	return front.Workspace, nil, true, nil
+}
+
+// frontStanding is what the head admission finds of the queue front's runs
+// in this daemon (claimFront).
+type frontStanding int
+
+const (
+	// frontClaimed: no run of the front stands, and the admission now holds
+	// its claim.
+	frontClaimed frontStanding = iota
+	// frontRebasing: the front's background rebase is still running.
+	frontRebasing
+	// frontInChain: the front is starting behind the head in its chain.
+	frontInChain
+)
+
+// claimFront looks for a run of the queue front WS and, finding none, claims
+// WS for the head admission, in ONE hold of o.mu.
+//
+// THE LOOK AND THE CLAIM ARE ONE STEP so a waiting member's rebase cannot
+// begin between the admission's look and its lease. They were two: the
+// waiting pass works from a read of the line taken before a landing, so it
+// could register a rebase of the new front and take its merge lease after the
+// admission had found no rebase, and the admission then failed on a lease
+// "already held by merge" (2026-12-22,
+// TestTheStatusOrderAfterAReturnIsTheOrderTheQueueRuns). registerBackground
+// refuses a claimed workspace under the same lock, so exactly one of the two
+// goes on.
+//
+// THE CLAIM STANDS UNTIL THE RUN IT STARTS ENDS (pumpOnce), or until the
+// admission returns having admitted nothing (admitFront).
+func (o *orchestrator) claimFront(repo wsm.RepoKey, ws ids.WorkspaceID) frontStanding {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	if held := o.runsByWorkspace[ws]; held != nil && held.background {
+		return frontRebasing
+	}
+	if o.inChainLocked(repo, ws) {
+		return frontInChain
+	}
+	o.frontClaims[ws] = struct{}{}
+	return frontClaimed
+}
+
+// dropFrontClaim gives up the head admission's claim on WS (claimFront).
+func (o *orchestrator) dropFrontClaim(ws ids.WorkspaceID) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	delete(o.frontClaims, ws)
 }
 
 // LeaseChanged is told each lease change of a workspace (the prompt queue's
