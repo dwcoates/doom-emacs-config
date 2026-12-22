@@ -789,13 +789,15 @@ var daemonUnitInputs = map[string][]string{
 	// prose holds the daemon's parse to the old webapp parser's golden
 	// answers, and to the webapp's parsed-prose fixture.
 	"internal/prose": {"tree-sitter-tldr/tldr/test/golden/golden.json", "webapp/test/fixtures/"},
-	// The integration pass boots the daemon on the briefs, the vocabulary and
-	// the repository's lifecycle config, and the daemon half of every
+	// The integration pass's sources are the files its test binary and its
+	// programs are compiled from (reuse.AddGoCompiled), so no other daemon
+	// file is an input of it. It boots the daemon on the briefs, the vocabulary
+	// and the repository's lifecycle config, and the daemon half of every
 	// mocked-vendor scenario (integration/scenariogoldens_test.go) reads the
 	// shim's goldens and keeps its own feed.json beside them. Every daemon it
 	// boots reads the module's requirements manifest (requireManifest), which
 	// the pinned checkout links in.
-	"integration[integration]": {"daemon/", "prompts/", "proto/vocab/", "skills/", "bin/agent-repld",
+	"integration[integration]": {"daemon/internal/wsm/testdata/layout3.sql", "prompts/", "proto/vocab/", "skills/", "bin/agent-repld",
 		"/.githooks/reference-transaction", "/.agent-repl/", "bin/test-all.sh", "bin/deploy-landing.sh",
 		"bin/push-release.sh", "bin/hooks/", "testdata/scenario-goldens/", "requirements.json"},
 }

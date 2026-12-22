@@ -306,7 +306,7 @@ func TestAHeldPromptSurvivesADaemonRestart(t *testing.T) {
 // boot outright, so there is no live daemon left to show an "empty tray": the
 // all-or-nothing loss is total, not partial. This test asserts the actual,
 // deliberately documented contract (a loud non-zero refusal, matching
-// TestBootRefusesAnUnwritableStateRoot's pattern) rather than the softer
+// TestBootRefusesACorruptTaskRow's pattern) rather than the softer
 // "daemon boots with an empty tray" some report of this critique assumed; see
 // the report for that divergence.
 func TestACorruptedHeldPromptRowFailsBootLoudlyWithExactlyOneRestoreError(t *testing.T) {

@@ -265,3 +265,87 @@ func TestHeldGoListListsWhileHoldingOneCoreSeat(t *testing.T) {
 		})
 	}
 }
+
+func TestDecodeGoListReadsEverySourceListABuildCompiles(t *testing.T) {
+	// Arrange
+	out := []byte(`{"ImportPath":"m/p","GoFiles":["a.go"],"CFiles":["c.c"],"CXXFiles":["d.cc"],"MFiles":["e.m"],"HFiles":["f.h"],` +
+		`"FFiles":["g.f"],"SFiles":["h.s"],"SwigFiles":["i.swig"],"SwigCXXFiles":["j.swigcxx"],"SysoFiles":["k.syso"]}`)
+
+	// Act
+	pkgs, err := DecodeGoList(out)
+
+	// Assert
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := pkgs[0]
+	got := slices.Concat(p.GoFiles, p.CFiles, p.CXXFiles, p.MFiles, p.HFiles, p.FFiles, p.SFiles, p.SwigFiles, p.SwigCXXFiles, p.SysoFiles)
+	if want := []string{"a.go", "c.c", "d.cc", "e.m", "f.h", "g.f", "h.s", "i.swig", "j.swigcxx", "k.syso"}; !slices.Equal(got, want) {
+		t.Fatalf("source lists = %v, want %v", got, want)
+	}
+}
+
+func TestAddGoCompiledPlacesOnlyWhatABuildCompiles(t *testing.T) {
+	// Arrange: a package beside its test file and prose, a test variant whose
+	// files include one, and a test main whose source is in the build cache.
+	root := writeTree(t, map[string]string{
+		"mod/go.mod":            "module m",
+		"mod/go.sum":            "",
+		"mod/pkg/a.go":          "package pkg",
+		"mod/pkg/a_test.go":     "package pkg",
+		"mod/pkg/AGENTS.md":     "prose",
+		"mod/pkg/asm.s":         "",
+		"mod/pkg/assets/x.txt":  "x",
+		"mod/pkg/testdata/c":    "c",
+		"mod/it/it_test.go":     "package it",
+		"mod/it/AGENTS.md":      "prose",
+		"mod/pkg/assets/te.txt": "te",
+	})
+	mod := &GoModule{GoMod: filepath.Join(root, "mod", "go.mod")}
+	cache := filepath.Join(t.TempDir(), "gen.go")
+	pkgs := []GoPackage{
+		{ImportPath: "m/pkg", Dir: filepath.Join(root, "mod", "pkg"), Module: mod, GoFiles: []string{"a.go"}, SFiles: []string{"asm.s"},
+			EmbedFiles: []string{"assets/x.txt"}, TestEmbedFiles: []string{"assets/te.txt"}},
+		{ImportPath: "m/it [m/it.test]", Dir: filepath.Join(root, "mod", "it"), Module: mod, GoFiles: []string{"it_test.go"}},
+		{ImportPath: "m/it.test", Dir: filepath.Join(root, "mod", "it"), Module: mod, GoFiles: []string{cache}},
+	}
+	set := NewInputSet()
+
+	// Act
+	err := AddGoCompiled(set, root, pkgs)
+
+	// Assert
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"mod/go.mod", "mod/go.sum", "mod/it/it_test.go", "mod/pkg/a.go", "mod/pkg/asm.s", "mod/pkg/assets/x.txt"}
+	if got := set.Files(); !slices.Equal(got, want) {
+		t.Errorf("Files = %v, want %v", got, want)
+	}
+	if len(set.FlatDirs()) != 0 || len(set.Dirs()) != 0 || len(set.Trees()) != 0 {
+		t.Errorf("set places directories %v %v %v, want files alone", set.FlatDirs(), set.Dirs(), set.Trees())
+	}
+}
+
+func TestAddGoCompiledPlacesACgoPackagesWholeTree(t *testing.T) {
+	// Arrange
+	root := writeTree(t, map[string]string{
+		"mod/go.mod":                           "module m",
+		"mod/grammar/src/binding.go":           "package grammar",
+		"mod/grammar/src/tree_sitter/parser.h": "",
+	})
+	pkgs := []GoPackage{{ImportPath: "m/grammar", Dir: filepath.Join(root, "mod", "grammar", "src"),
+		Module: &GoModule{GoMod: filepath.Join(root, "mod", "go.mod")}, CgoFiles: []string{"binding.go"}}}
+	set := NewInputSet()
+
+	// Act
+	err := AddGoCompiled(set, root, pkgs)
+
+	// Assert
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := set.Trees(), []string{"mod/grammar/src"}; !slices.Equal(got, want) {
+		t.Errorf("Trees = %v, want %v", got, want)
+	}
+}

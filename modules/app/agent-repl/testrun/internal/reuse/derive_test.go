@@ -217,6 +217,127 @@ func TestDeriveGoKeysASubtestSelectionOnItsPackagesTestBinary(t *testing.T) {
 	}
 }
 
+// integrationFixture gives f's lock module an integration pass: the tagged
+// package integration/ linking dep/, a program (zettel) it starts, and prose
+// and test files beside each that no build of the pass compiles.
+func integrationFixture(t *testing.T, f *fixture) (roster.Suite, suites.Units) {
+	t.Helper()
+	for p, body := range map[string]string{
+		"/lock/integration/a_test.go":       "package integration",
+		"/lock/integration/testdata/c.json": "{}",
+		"/lock/integration/AGENTS.md":       "prose",
+		"/lock/dep/dep.go":                  "package dep",
+		"/lock/dep/dep_test.go":             "package dep",
+		"/lock/dep/AGENTS.md":               "prose",
+		"/zettel/go.mod":                    "module zettel",
+		"/zettel/main.go":                   "package main",
+		"/zettel/main_test.go":              "package main",
+		"/testrun/main_test.go":             "package main",
+	} {
+		write(t, f.d.Repo, fixtureModule+p, body)
+	}
+	lockDir := filepath.Join(f.d.Module, "lock")
+	f.d.GoList = func(dir, tags string, tests bool, patterns ...string) ([]GoPackage, error) {
+		mod := &GoModule{GoMod: filepath.Join(dir, "go.mod")}
+		switch filepath.Base(dir) {
+		case "testrun":
+			return []GoPackage{{ImportPath: "testrun", Dir: dir, Module: mod, GoFiles: []string{"main.go"}}}, nil
+		case "zettel":
+			return []GoPackage{{ImportPath: "zettel", Dir: dir, Module: mod, GoFiles: []string{"main.go"}}}, nil
+		}
+		it := filepath.Join(lockDir, "integration")
+		return []GoPackage{
+			{ImportPath: "lock/dep", Dir: filepath.Join(lockDir, "dep"), Module: mod, GoFiles: []string{"dep.go"}},
+			{ImportPath: "lock/integration [lock/integration.test]", Dir: it, Module: mod, GoFiles: []string{"a_test.go"}},
+			{ImportPath: "lock/integration.test", Dir: it, Module: mod, Deps: []string{"lock/dep", "lock/integration [lock/integration.test]"}},
+		}, nil
+	}
+	s := roster.Suite{Name: "lock", Kind: roster.GoModule, Path: "lock", IntegrationTags: "integration", IntegrationPackages: "./integration",
+		Programs: map[string][]string{"integration": {"zettel"}},
+		Reuse:    &roster.Reuse{Units: map[string][]string{"integration[integration]": {"prompts/"}}}}
+	u := suites.Units{Splits: []suites.Split{{Group: "lock:integration[integration]", Suite: "lock", Package: "integration", Tags: "integration",
+		Chunk: func(id string, _ []string) run.Spec { return spec(id) }}}}
+	return s, u
+}
+
+func TestAnIntegrationPassIsKeyedOnWhatItsBuildsCompileAndWhatItReads(t *testing.T) {
+	tests := []struct {
+		name string
+		// edit is the file written after the recorded pass, module-relative.
+		edit    string
+		ignored Ignored
+		reused  bool
+	}{
+		{name: "nothing changed", reused: true},
+		{name: "a dependency's test file", edit: "/lock/dep/dep_test.go", reused: true},
+		{name: "a dependency's prose", edit: "/lock/dep/AGENTS.md", reused: true},
+		{name: "a file added beside a dependency that no build compiles", edit: "/lock/dep/notes.txt", reused: true},
+		{name: "the integration package's own prose", edit: "/lock/integration/AGENTS.md", reused: true},
+		{name: "a program's test file", edit: "/zettel/main_test.go", reused: true},
+		{name: "the runner's test file", edit: "/testrun/main_test.go", reused: true},
+		{name: "a linked package's source", edit: "/lock/dep/dep.go"},
+		{name: "the integration package's test source", edit: "/lock/integration/a_test.go"},
+		{name: "the integration package's testdata", edit: "/lock/integration/testdata/c.json"},
+		{name: "a program's source", edit: "/zettel/main.go"},
+		{name: "the runner's source", edit: "/testrun/main.go"},
+		{name: "a module's go.mod", edit: "/lock/go.mod"},
+		{name: "a declared data file", edit: "/prompts/p.md"},
+		{name: "ignored build output among the declared data", edit: "/prompts/out.bin",
+			ignored: Ignored{fixtureModule + "/prompts/out.bin"}, reused: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			f := newFixture(t)
+			s, u := integrationFixture(t, &f)
+			f.d.Ignored = tt.ignored
+			f.d.ListIgnored = func() (Ignored, error) { return tt.ignored, nil }
+			f.record(t, Reusing, run.Passed, f.decide(t, Reusing, s, u))
+			if tt.edit != "" {
+				// A go.mod is still read for its module path.
+				body := "changed"
+				if strings.HasSuffix(tt.edit, "go.mod") {
+					body = "module lock\n\ngo 1.24"
+				}
+				write(t, f.d.Repo, fixtureModule+tt.edit, body)
+			}
+			f.d.Hashes = NewHashCache()
+
+			// Act
+			v := f.decide(t, Reusing, s, u)
+
+			// Assert
+			if got := v.Units[0]; (got.Reused != nil) != tt.reused {
+				t.Fatalf("reused = %v, want %v (why %s)", got.Reused != nil, tt.reused, got.Why)
+			}
+		})
+	}
+}
+
+func TestAnIntegrationPassCannotReadAFileNoBuildCompiles(t *testing.T) {
+	// Arrange
+	f := newFixture(t)
+	s, u := integrationFixture(t, &f)
+
+	// Act
+	su, err := Derive(f.d, s, u, true)
+
+	// Assert: what the unit's profile is written from places none of them, so
+	// a test that reads one fails.
+	if err != nil {
+		t.Fatal(err)
+	}
+	set := unitsByName(su)["integration[integration]"].Set
+	if !slices.Contains(set.Dirs(), fixtureModule+"/lock/integration") {
+		t.Errorf("Dirs = %v, want the tested package's directory, its binary's working directory", set.Dirs())
+	}
+	for _, p := range []string{"/lock/dep/dep_test.go", "/lock/dep/AGENTS.md", "/zettel/main_test.go"} {
+		if set.Contains(fixtureModule + p) {
+			t.Errorf("the integration pass may read %s", p)
+		}
+	}
+}
+
 func TestDeriveGoFailures(t *testing.T) {
 	tests := []struct {
 		name    string
