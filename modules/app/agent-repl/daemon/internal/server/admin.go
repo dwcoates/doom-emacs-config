@@ -107,8 +107,7 @@ func (s *server) UpdateMergeQueue(
 		if err := s.deps.Merge.DecideDeployCheck(ctx, intake, decisionOf(m)); err != nil {
 			return answer(resp, s.answerRefusal(s.log, rpc, resp, err, nil))
 		}
-		resp.Result = &agentreplv1.UpdateMergeQueueResponse_Success{Success: &agentreplv1.UpdateMergeQueueSuccess{}}
-		return connect.NewResponse(resp), nil
+		return s.mergeQueueActed(resp)
 	}
 
 	if ignored := req.Msg.GetIgnoredRecords(); ignored != nil {
@@ -129,8 +128,7 @@ func (s *server) UpdateMergeQueue(
 		if err != nil {
 			return answer(resp, s.answerRefusal(s.log, rpc, resp, err, nil))
 		}
-		resp.Result = &agentreplv1.UpdateMergeQueueResponse_Success{Success: &agentreplv1.UpdateMergeQueueSuccess{}}
-		return connect.NewResponse(resp), nil
+		return s.mergeQueueActed(resp)
 	}
 
 	if give := req.Msg.GetGiveUp(); give != nil {
@@ -149,8 +147,7 @@ func (s *server) UpdateMergeQueue(
 		if err := s.deps.Merge.ReleaseEscalation(ctx, *scopeOf(release.GetRepository())); err != nil {
 			return answer(resp, s.answerRefusal(s.log, rpc, resp, err, nil))
 		}
-		resp.Result = &agentreplv1.UpdateMergeQueueResponse_Success{Success: &agentreplv1.UpdateMergeQueueSuccess{}}
-		return connect.NewResponse(resp), nil
+		return s.mergeQueueActed(resp)
 	}
 
 	if move := req.Msg.GetMove(); move != nil {
@@ -180,10 +177,7 @@ func (s *server) UpdateMergeQueue(
 	}
 	s.log.Info("daemon.server.update_merge_queue", "applied the merge-queue action",
 		dlog.Context{"scoped": scope != nil})
-	resp.Result = &agentreplv1.UpdateMergeQueueResponse_Success{
-		Success: &agentreplv1.UpdateMergeQueueSuccess{},
-	}
-	return connect.NewResponse(resp), nil
+	return s.mergeQueueActed(resp)
 }
 
 // actOnQueuedMerge is the one body of every UpdateMergeQueue arm that acts on
@@ -204,8 +198,16 @@ func (s *server) actOnQueuedMerge(
 	if err := act(subject.Record.ID); err != nil {
 		return answer(resp, s.answerRefusal(subject.Log, rpc, resp, err, nil))
 	}
+	return s.mergeQueueActed(resp)
+}
+
+// mergeQueueActed is the one success every UpdateMergeQueue arm answers. THE
+// ORCHESTRATOR REPUBLISHED THE QUEUE BEFORE IT RETURNED (merge.rosterQueueDB),
+// so the roster standing now carries the action: its revision is the one a
+// page that already drew the action waits for.
+func (s *server) mergeQueueActed(resp *agentreplv1.UpdateMergeQueueResponse) (*connect.Response[agentreplv1.UpdateMergeQueueResponse], error) {
 	resp.Result = &agentreplv1.UpdateMergeQueueResponse_Success{
-		Success: &agentreplv1.UpdateMergeQueueSuccess{},
+		Success: &agentreplv1.UpdateMergeQueueSuccess{RosterRevision: s.deps.Sidebar.Revision()},
 	}
 	return connect.NewResponse(resp), nil
 }

@@ -66,6 +66,7 @@
 (declare-function agent-repl-wire--decoded "agent-repl-wire-common" (message-name value))
 (declare-function agent-repl-wire-decode-inside-temporary-directory "agent-repl-wire-common" (message-name value))
 (declare-function agent-repl-wire--object "agent-repl-wire-common" (message-name value))
+(declare-function agent-repl-wire--decode-roster-revision-success "agent-repl-wire-common" (message-name value))
 (declare-function agent-repl-wire--encode-string "agent-repl-wire-common" (message-name field value))
 (declare-function agent-repl-wire--check-keys "agent-repl-wire-common" (message-name object allowed))
 (declare-function agent-repl-wire--decode-oneof "agent-repl-wire-common"
@@ -3980,8 +3981,9 @@ queue action names who asked, so the daemon records it."
                (list :move-to 'moveTo #'agent-repl-wire-encode-update-merge-queue-request-move-to)))))
 
 (defun agent-repl-wire-decode-update-merge-queue-success (json)
-  "Decode UpdateMergeQueueSuccess from JSON.  Empty: the bubbles reflect it."
-  (agent-repl-wire-verbs--decode-empty "UpdateMergeQueueSuccess" json))
+  "Decode UpdateMergeQueueSuccess from JSON, `(:roster-revision N)'.
+N is the revision of a roster that carries the action."
+  (agent-repl-wire--decode-roster-revision-success "UpdateMergeQueueSuccess" json))
 
 (defun agent-repl-wire-decode-update-merge-queue-unknown-workspace (json)
   "Decode UpdateMergeQueueUnknownWorkspace from JSON.  Empty: The workspace id

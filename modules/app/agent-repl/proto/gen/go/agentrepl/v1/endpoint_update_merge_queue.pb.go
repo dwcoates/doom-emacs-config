@@ -2018,9 +2018,19 @@ func (*UpdateMergeQueueResponse_Error) isUpdateMergeQueueResponse_Result() {}
 
 // Done; the bubbles and roster reflect it.
 type UpdateMergeQueueSuccess struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// THE REVISION OF A ROSTER THAT CARRIES THE ACTION
+	// (frontend.v1.RosterPush.revision), as
+	// ArrangeSidebarSuccess.roster_revision: every roster at or above it shows
+	// the queue as the action left it. The answer and the push travel on
+	// separate streams, so a page that drew a moved merge in its new place at
+	// once holds its own drawing until a push at or above this revision
+	// arrives, rather than drawing the old order again for an instant. An
+	// action that changed nothing answers the revision the roster stands at. 0
+	// when the daemon has resolved no roster yet.
+	RosterRevision uint64 `protobuf:"varint,1,opt,name=roster_revision,json=rosterRevision,proto3" json:"roster_revision,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *UpdateMergeQueueSuccess) Reset() {
@@ -2051,6 +2061,13 @@ func (x *UpdateMergeQueueSuccess) ProtoReflect() protoreflect.Message {
 // Deprecated: Use UpdateMergeQueueSuccess.ProtoReflect.Descriptor instead.
 func (*UpdateMergeQueueSuccess) Descriptor() ([]byte, []int) {
 	return file_agentrepl_v1_endpoint_update_merge_queue_proto_rawDescGZIP(), []int{28}
+}
+
+func (x *UpdateMergeQueueSuccess) GetRosterRevision() uint64 {
+	if x != nil {
+		return x.RosterRevision
+	}
+	return 0
 }
 
 // Arms derived from the daemon's refusal sites (landing 4, 2026-08-29).
@@ -3566,8 +3583,9 @@ const file_agentrepl_v1_endpoint_update_merge_queue_proto_rawDesc = "" +
 	"\x18UpdateMergeQueueResponse\x12A\n" +
 	"\asuccess\x18\x01 \x01(\v2%.agentrepl.v1.UpdateMergeQueueSuccessH\x00R\asuccess\x12;\n" +
 	"\x05error\x18\x02 \x01(\v2#.agentrepl.v1.UpdateMergeQueueErrorH\x00R\x05errorB\b\n" +
-	"\x06result\"\x19\n" +
-	"\x17UpdateMergeQueueSuccess\"\xf6\x0f\n" +
+	"\x06result\"B\n" +
+	"\x17UpdateMergeQueueSuccess\x12'\n" +
+	"\x0froster_revision\x18\x01 \x01(\x04R\x0erosterRevision\"\xf6\x0f\n" +
 	"\x15UpdateMergeQueueError\x12]\n" +
 	"\x11unknown_workspace\x18\x01 \x01(\v2..agentrepl.v1.UpdateMergeQueueUnknownWorkspaceH\x00R\x10unknownWorkspace\x12j\n" +
 	"\x16workspace_ref_mismatch\x18\x02 \x01(\v22.agentrepl.v1.UpdateMergeQueueWorkspaceRefMismatchH\x00R\x14workspaceRefMismatch\x12]\n" +

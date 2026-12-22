@@ -1922,6 +1922,23 @@ helper, so a hand-rolled arm cannot drift from the others."
     (should-error (agent-repl-wire-encode-update-merge-queue-request nil)
                   :type 'agent-repl-wire-error)))
 
+(ert-deftest agent-repl-test-wire-verbs-merge-queue-response-success-carries-its-roster-revision ()
+  "A queue change that took names the roster revision that carries it."
+  (agent-repl-test-wire-verbs--with-common
+    (should (equal (agent-repl-wire-decode-update-merge-queue-response
+                    (agent-repl-test-wire-verbs--parse
+                     "{\"success\":{\"rosterRevision\":\"42\"}}"))
+                   '(:arm :success :value (:roster-revision 42))))))
+
+(ert-deftest agent-repl-test-wire-verbs-roster-revision-successes-share-one-decoder ()
+  "Every success holding a roster revision alone decodes through the shared
+helper, so a hand-rolled one cannot drift from the others."
+  (dolist (fn '(agent-repl-wire-decode-update-merge-queue-success
+                agent-repl-wire-decode-select-workspace-success))
+    (should (string-match-p
+             "agent-repl-wire--decode-roster-revision-success"
+             (prin1-to-string (symbol-function fn))))))
+
 (ert-deftest agent-repl-test-wire-verbs-merge-queue-response-error ()
   "A refused queue change decodes to the error arm carrying its cause."
   (agent-repl-test-wire-verbs--with-common
