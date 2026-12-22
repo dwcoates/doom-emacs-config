@@ -15,32 +15,39 @@
 //
 //   - It spawns COMMAND with ARGS as its child, the child's stderr appended to
 //     the --stderr file, and listens on the --socket path.
+//
 //   - It copies bytes between the child's stdin/stdout and ONE connected client
 //     (the shim), unchanged. A second connection while one is attached is
 //     closed at once.
+//
 //   - With no client attached it stops reading the child's stdout, so the
 //     pipe's backpressure stalls the child; nothing is buffered or lost.
+//
 //   - The client closing its end ends the child's stdin, so the child ends
 //     exactly as it would with no holder: a shim that exits or crashes ends its
 //     session, as it always has.
+//
 //   - SIGUSR1 DETACHES the client instead: the holder stops sending it the
 //     child's stdout (the client reads to EOF, so it has every byte the holder
 //     gave it), keeps copying what the client still writes until the client
 //     closes, and leaves the child's stdin open for the next client.
+//
 //   - A child with no client for --detach-bound (none attached since the
 //     start, or since a detach) has its stdin closed, so an abandoned child
 //     ends rather than stalls forever.
+//
 //   - SIGTERM, SIGINT, SIGHUP and SIGQUIT are forwarded to the child.
+//
 //   - When the child's stdout ends it waits for the child, writes the child's
 //     exit to the --exit-file (written before the client's connection closes,
 //     so a client that reads EOF finds it), and exits.
 //
-//	argv: --socket PATH --exit-file PATH --stderr PATH --detach-bound DURATION
-//	      [--log PATH] -- COMMAND [ARGS...]
-//	stdout: the one line `ready <child pid>` once the socket listens and the
-//	        child runs; nothing else, ever
-//	exit 0: the child ended and its exit was written; 1: anything failed;
-//	exit 2: the arguments were wrong
+//     argv: --socket PATH --exit-file PATH --stderr PATH --detach-bound DURATION
+//     [--log PATH] -- COMMAND [ARGS...]
+//     stdout: the one line `ready <child pid>` once the socket listens and the
+//     child runs; nothing else, ever
+//     exit 0: the child ended and its exit was written; 1: anything failed;
+//     exit 2: the arguments were wrong
 package main
 
 import (
@@ -205,6 +212,7 @@ func run(cfg config, signals <-chan os.Signal, ready io.Writer, log *recordlog.L
 	// every detach.
 	var (
 		cur         *client
+		next        *net.UnixConn
 		detaching   bool
 		stdinClosed bool
 		bound       = time.After(cfg.detachBound)
@@ -220,7 +228,8 @@ func run(cfg config, signals <-chan os.Signal, ready io.Writer, log *recordlog.L
 	}
 	attach := func(conn *net.UnixConn) {
 		c := &client{conn: conn, stop: make(chan struct{})}
-		cur = c
+		cur, bound = c, nil
+		log.Info("vendor-holder.attach", "a client attached", fields)
 		go pump(c, out, events, log)
 		go func() {
 			_, err := io.Copy(stdin, conn)
@@ -233,6 +242,14 @@ func run(cfg config, signals <-chan os.Signal, ready io.Writer, log *recordlog.L
 		case ev := <-events:
 			switch ev := ev.(type) {
 			case evConnected:
+				if detaching && next == nil {
+					// THE NEXT CLIENT MAY COME BEFORE THE LAST ONE'S CLOSE IS
+					// READ HERE, though it closed first: two sockets keep no
+					// order between them. It waits for that close.
+					next = ev.conn
+					log.Info("vendor-holder.attach", "the next client waits for the detaching one to close", fields)
+					continue
+				}
 				if cur != nil {
 					// One client at a time is what keeps the child's stdin a
 					// single writer's. The shim's replacement attaches only
@@ -241,9 +258,7 @@ func run(cfg config, signals <-chan os.Signal, ready io.Writer, log *recordlog.L
 					_ = ev.conn.Close()
 					continue
 				}
-				bound = nil
 				attach(ev.conn)
-				log.Info("vendor-holder.attach", "a client attached", fields)
 			case evClientClosed:
 				if ev.c != cur {
 					continue
@@ -257,6 +272,10 @@ func run(cfg config, signals <-chan os.Signal, ready io.Writer, log *recordlog.L
 					cur, detaching = nil, false
 					bound = time.After(cfg.detachBound)
 					log.Info("vendor-holder.detach", "the client detached; the child waits for the next client", fields)
+					if next != nil {
+						attach(next)
+						next = nil
+					}
 					continue
 				}
 				// THE CLIENT ENDED ITS SESSION (or died): end the child's stdin,

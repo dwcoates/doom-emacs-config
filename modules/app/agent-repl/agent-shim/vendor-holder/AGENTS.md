@@ -47,7 +47,9 @@ on the old holder keeps the old holder until its vendor child ends.
 The rules, each one load-bearing:
 
 - **One client at a time.** A second connection while one is attached is
-  closed at once (ERROR): one writer on the child's stdin.
+  closed at once (ERROR): one writer on the child's stdin. The one exception is
+  the next client of a detach: it may connect before the holder has read the
+  last client's close, so it waits for that close and is then attached.
 - **No client, no reading.** With no client attached the holder stops reading
   the child's stdout, so the pipe fills and the child STALLS on its next
   write. Nothing is buffered beyond one 64KB chunk in hand, and nothing is

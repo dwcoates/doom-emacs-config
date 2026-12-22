@@ -298,7 +298,9 @@ func TestStartFailuresAreRecorded(t *testing.T) {
 				t.Fatal(err)
 			}
 		}},
-		{name: "the command does not exist", prepare: func(t *testing.T, cfg *config) { cfg.argv = []string{filepath.Join(filepath.Dir(cfg.socket), "missing")} }},
+		{name: "the command does not exist", prepare: func(t *testing.T, cfg *config) {
+			cfg.argv = []string{filepath.Join(filepath.Dir(cfg.socket), "missing")}
+		}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -477,6 +479,35 @@ func TestASecondClientIsRefusedWhileOneIsAttached(t *testing.T) {
 	first.send(t, "bravo")
 	if got := first.line(t); got != "got:bravo" {
 		t.Fatalf("the attached client's answer after the refusal = %q", got)
+	}
+	r.signals <- syscall.SIGTERM
+	r.awaitExit(t)
+}
+
+func TestAClientThatComesBeforeTheDetachingOneClosedWaitsForIt(t *testing.T) {
+	// Arrange: the first client is let go and has not closed yet.
+	r := start(t, "echo", guard)
+	first := r.dial(t)
+	first.send(t, "alpha")
+	_ = first.line(t)
+	r.signals <- syscall.SIGUSR1
+	_ = first.rest(t)
+
+	// Act
+	second := r.dial(t)
+	r.log.await(t, "info", "vendor-holder.attach", "the next client waits for the detaching one to close")
+	third := r.dial(t)
+	refused := third.rest(t)
+	first.send(t, "bravo")
+	_ = first.c.Close()
+	second.send(t, "charlie")
+
+	// Assert: the first one's last line reached the child before the second's.
+	if got := []string{second.line(t), second.line(t)}; got[0] != "got:bravo" || got[1] != "got:charlie" {
+		t.Fatalf("the waiting client read %q, want both answers in order", got)
+	}
+	if refused != "" {
+		t.Fatalf("a second waiting client read %q, want it refused", refused)
 	}
 	r.signals <- syscall.SIGTERM
 	r.awaitExit(t)
