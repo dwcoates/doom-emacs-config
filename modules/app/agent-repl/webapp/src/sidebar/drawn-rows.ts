@@ -3,7 +3,8 @@
  *
  * A workspace's row can be drawn more than once under the rail (a band and its
  * section), and a fade that outlives a redraw paints every copy. This is the
- * one lookup each fade paints through.
+ * lookup the fold fade paints through; the selection fade, which paints space
+ * headers too, goes through `drawnSelectables` (row-slots.ts).
  */
 import { queryAll } from "../dom.js";
 

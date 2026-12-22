@@ -34,7 +34,7 @@ describe("the highlight and the receded styling", () => {
     // Arrange / Act
     const row = rulesOf(stylesheet).find((rule) => rule.selectors.includes("#ws-sidebar .row"))?.declarations;
     // Assert
-    expect(row).toMatch(/border-radius:\s*5px/);
+    expect([row?.includes("border-radius: var(--row-fill-radius);"), stylesheet.includes("--row-fill-radius: 5px;")]).toEqual([true, true]);
   });
 
   it("fills the current row's line midway from --card toward the rail, 4.4% brighter", () => {

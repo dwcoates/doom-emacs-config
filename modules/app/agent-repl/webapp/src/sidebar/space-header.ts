@@ -210,7 +210,9 @@ function decorateHeader(
   head.setAttribute(SPACE_KIND_ATTRIBUTE, spaceKindName(space.kind));
   const row = requireMessage(lead.row, `${path}.row`);
   const current = drawRosterRowCurrent(requireMessage(row.current, `${path}.row.current`), `${path}.row.current`);
-  paintCurrent(head, drawnHighlight(sc, space.lead, current));
+  const highlighted = drawnHighlight(sc, space.lead, current);
+  paintCurrent(head, highlighted);
+  sc.selectionFade.apply(space.lead.id, head, highlighted);
   paintLeadInk(label, lead, path);
   if (headerTakesTab(lead, path)) head.prepend(drawTabNumberSlot());
   wireHeaderFold(box, head, lead, space, sc, path);
@@ -412,6 +414,7 @@ export function repaintSpaceHeader(element: HTMLElement, lead: RosterOpenRow, sp
   }
   if (head.hasAttribute(CURRENT_ATTRIBUTE) !== current) {
     paintCurrent(head, current);
+    sc.selectionFade.apply(space.lead.id, head, current);
     repainted += 1;
   }
   if (paintFoldHidesMark(element, lead.foldHides, `${path}.fold_hides`)) repainted += 1;
