@@ -156,7 +156,7 @@ func TestAnAnswerWithNothingHeldSettlesNothing(t *testing.T) {
 	err := h.q.ColdGateAnswered(context.Background(), theWorkspace, GateDiscard)
 
 	// Assert
-	if err != nil || !logged(h.log.Records(), "info", opColdGate, "no prompt is held at the cold gate; the answer has nothing to settle") {
+	if err != nil || !logged(h.log.Records(), "info", opColdGate, "no prompt is held at the cold gate; the clear has nothing to discard") {
 		t.Fatalf("ColdGateAnswered = %v, records = %+v; want nil and the INFO record", err, h.log.Records())
 	}
 }
