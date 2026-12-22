@@ -3022,3 +3022,199 @@ func TestEndingAKeptDrainTakesIntakeAgain(t *testing.T) {
 		t.Fatal("movedAway = true after the reclaim, want false")
 	}
 }
+
+// ---- a replacement that carries the session's work ----
+
+// carrying is a gate's request marked as a shim replacement that hands the
+// session's running work to the fresh shim.
+func (g *gate) carrying(reason string) bounce.Request {
+	req := g.relaunching(reason)
+	req.CarriesWork = true
+	return req
+}
+
+// startCarryingReplacement asks for a carrying replacement while a turn and a
+// monitor run, and waits for its run to start.
+func startCarryingReplacement(t *testing.T, h *harness, g *gate) bounce.Decision {
+	t.Helper()
+	running(t, h, "running-turn", "the running work")
+	h.watcher.detached(monitors(1))
+	decision, err := h.q.RequestBounce(context.Background(), theWorkspace, g.carrying("build_stale"))
+	if err != nil {
+		t.Fatalf("RequestBounce: %v", err)
+	}
+	g.awaitStart(t)
+	return decision
+}
+
+func TestACarryingReplacementStartsOverRunningWorkWithoutForcingIt(t *testing.T) {
+	// Arrange
+	h := newHarness(t)
+	g := newGate()
+
+	// Act
+	decision := startCarryingReplacement(t, h, g)
+
+	// Assert
+	g.finish(h, nil)
+	if !decision.Now || decision.Forced || !decision.TurnInFlight || decision.DetachedWork != 1 {
+		t.Fatalf("decision = %+v, want it started now, unforced, naming the turn and the monitor", decision)
+	}
+	if !logged(h.log.Records(), "info", opBounce, "bouncing now over the work in flight, which the fresh shim takes over") {
+		t.Fatalf("records = %+v, want the carry said", h.log.Records())
+	}
+}
+
+func TestAForcedCarryingReplacementStillReadsForced(t *testing.T) {
+	// Arrange
+	h := newHarness(t)
+	running(t, h, "running-turn", "the running work")
+	g := newGate()
+	req := g.carrying("build_stale")
+	req.Force = true
+
+	// Act
+	decision, err := h.q.RequestBounce(context.Background(), theWorkspace, req)
+
+	// Assert
+	if err != nil || !decision.Now || !decision.Forced {
+		t.Fatalf("RequestBounce = (%+v, %v), want it forced over the turn", decision, err)
+	}
+	g.awaitStart(t)
+	g.finish(h, nil)
+}
+
+func TestACarriedTurnIsNotOvertakenByAPromptHeldThroughTheSwap(t *testing.T) {
+	// Arrange: a prompt waits behind the running turn.
+	h := newHarness(t)
+	running(t, h, "running-turn", "the running work")
+	heldPrompt(t, h, "queued", classifier.Verdict{Route: classifier.RouteQueue, Reason: "independent"})
+	g := newGate()
+	if _, err := h.q.RequestBounce(context.Background(), theWorkspace, g.carrying("build_stale")); err != nil {
+		t.Fatalf("RequestBounce: %v", err)
+	}
+	g.awaitStart(t)
+
+	// Act: the replacement finishes with the turn still running.
+	g.finish(h, nil)
+
+	// Assert
+	if started := h.sender.started(); len(started) != 0 {
+		t.Fatalf("started = %v, want the prompt still held behind the carried turn", started)
+	}
+}
+
+func TestWhatADeferredCarryWaitsFor(t *testing.T) {
+	tests := []struct {
+		name     string
+		outcome  error
+		wantRuns int32
+	}{
+		{name: "work that cannot be carried is waited out", outcome: errDeferredRun, wantRuns: 1},
+		{name: "a session mid-exchange is carried at the next edge", outcome: fmt.Errorf("rollout: %w", bounce.ErrCarryBusy), wantRuns: 2},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange: the carry was deferred with a turn and a monitor running.
+			h := newHarness(t)
+			g := newGate()
+			startCarryingReplacement(t, h, g)
+			g.finish(h, tc.outcome)
+
+			// Act: the turn ends; the monitor still runs.
+			h.watcher.idle()
+			h.q.OnTurnEnded(theWorkspace, "running-turn", wsm.CloseCompleted)
+
+			// Assert
+			if tc.wantRuns == 2 {
+				g.awaitStart(t)
+				g.finish(h, nil)
+			}
+			if got := g.runs.Load(); got != tc.wantRuns {
+				t.Fatalf("the replacement ran %d times, want %d", got, tc.wantRuns)
+			}
+		})
+	}
+}
+
+func TestANewerRequestCarriesAgainAfterWorkCouldNotBeCarried(t *testing.T) {
+	// Arrange: one build's carry was refused for good.
+	h := newHarness(t)
+	first := newGate()
+	startCarryingReplacement(t, h, first)
+	first.finish(h, errDeferredRun)
+	second := newGate()
+
+	// Act: a later deploy asks with its own build.
+	decision, err := h.q.RequestBounce(context.Background(), theWorkspace, second.carrying("build_stale"))
+
+	// Assert
+	if err != nil || !decision.Now {
+		t.Fatalf("RequestBounce = (%+v, %v), want the newer replacement started over the work", decision, err)
+	}
+	second.awaitStart(t)
+	second.finish(h, nil)
+}
+
+func TestACarryingReplacementBesideAMoveWaitsForFreeness(t *testing.T) {
+	// Arrange: a move that waits for freeness is registered behind a turn.
+	h := newHarness(t)
+	running(t, h, "running-turn", "the running work")
+	move, replacement := newGate(), newGate()
+	if _, err := h.q.RequestBounce(context.Background(), theWorkspace, move.moving("handover_transfer")); err != nil {
+		t.Fatalf("RequestBounce: %v", err)
+	}
+
+	// Act
+	decision, err := h.q.RequestBounce(context.Background(), theWorkspace, replacement.carrying("build_stale"))
+
+	// Assert
+	if err != nil || decision.Now || replacement.runs.Load() != 0 {
+		t.Fatalf("RequestBounce = (%+v, %v) with %d runs, want both left registered", decision, err, replacement.runs.Load())
+	}
+}
+
+func TestAMoveJoiningACarryWaitsForTheCarriedWork(t *testing.T) {
+	// Arrange: a freeness-gated move joins while the carry runs.
+	h := newHarness(t)
+	replacement, move := newGate(), newGate()
+	startCarryingReplacement(t, h, replacement)
+	if _, err := h.q.RequestBounce(context.Background(), theWorkspace, move.moving("handover_transfer")); err != nil {
+		t.Fatalf("RequestBounce: %v", err)
+	}
+
+	// Act
+	replacement.finish(h, nil)
+
+	// Assert
+	if move.runs.Load() != 0 || h.q.isDraining(theWorkspace) {
+		t.Fatalf("the move ran %d times (draining %v), want it registered behind the carried work", move.runs.Load(), h.q.isDraining(theWorkspace))
+	}
+	h.watcher.idle()
+	h.watcher.detached(sessionwatcher.LiveWorkSet{})
+	h.q.OnFree(theWorkspace)
+	move.awaitStart(t)
+	move.finish(h, nil)
+}
+
+func TestACarryingReplacementDeferredBehindAShimCallStartsAtItsSettle(t *testing.T) {
+	// Arrange: a turn runs and a shim call stands on it.
+	h := newHarness(t)
+	running(t, h, "running-turn", "the running work")
+	g := newGate()
+	d := h.q.lockDelivery(theWorkspace)
+	h.q.mu.Lock()
+	d.state.bounce = &pendingBounce{replace: newStage(g.carrying("build_stale")), waitsOn: h.watcher}
+	h.q.mu.Unlock()
+
+	// Act
+	started := h.q.decideBounceLocked(d, h.log.Global())
+	d.unlock()
+
+	// Assert
+	if !started {
+		t.Fatal("the bounce was not started over the work it carries")
+	}
+	g.awaitStart(t)
+	g.finish(h, nil)
+}

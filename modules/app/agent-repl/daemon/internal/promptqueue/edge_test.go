@@ -66,3 +66,13 @@ func TestErrDeferredBehindLeaseIsADeferral(t *testing.T) {
 		t.Fatalf("OutcomeOf = %v, want OutcomeDeferred", got)
 	}
 }
+
+func TestErrCarryBusyIsADeferral(t *testing.T) {
+	// Act
+	got := bounce.OutcomeOf(bounce.ErrCarryBusy)
+
+	// Assert
+	if got != bounce.OutcomeDeferred || errors.Is(bounce.ErrCarryBusy, bounce.ErrDeferredBehindLease) {
+		t.Fatalf("outcome = %v, want a deferral that waits on no lease", got)
+	}
+}
