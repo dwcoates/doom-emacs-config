@@ -30,8 +30,10 @@ const SandboxExec = "/usr/bin/sandbox-exec"
 // fixed instead of the key narrowed.
 
 // keyedEnvNames are the inherited variables a keyed unit keeps whose VALUES
-// are part of the key: who and where the host's user is, and what the unit's
-// commands resolve to.
+// are part of the key: who and where the host's user is, and where the unit's
+// commands are looked for. PATH is the runner's own by then
+// (UseCanonicalPath), never the one that started the run, so every run on the
+// host keys it alike.
 var keyedEnvNames = map[string]bool{
 	"HOME": true, "PATH": true, "USER": true, "LOGNAME": true, "SHELL": true,
 }

@@ -206,3 +206,37 @@ func TestEventsStreamRefusesAClosedDescriptor(t *testing.T) {
 		t.Fatalf("eventsStream = %v, want a descriptor that is no file refused", err)
 	}
 }
+
+// TestRunningAndPlanningSetTheRunnersPathFirst pins that both commands put the
+// process on the runner's own PATH before they start anything: a module with
+// no requirements manifest, which names that PATH's Emacs, is refused.
+func TestRunningAndPlanningSetTheRunnersPathFirst(t *testing.T) {
+	tests := []struct {
+		name     string
+		cmd      func(*run.Log, []string) int
+		wantCode int
+	}{
+		{"plan", planCmd, 2},
+		{"run", func(_ *run.Log, argv []string) int { return runnerCmd(argv) }, 1},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			path := os.Getenv("PATH")
+			t.Setenv("PATH", path)
+			log, _, errs := logBuffers()
+			module := t.TempDir()
+
+			// Act
+			code := tt.cmd(log, []string{"--module", module})
+
+			// Assert
+			if code != tt.wantCode || os.Getenv("PATH") != path {
+				t.Fatalf("exit %d with PATH %q, want exit %d and PATH untouched", code, os.Getenv("PATH"), tt.wantCode)
+			}
+			if tt.name == "plan" && !strings.Contains(errs.String(), "read the requirements manifest") {
+				t.Fatalf("logged %q", errs.String())
+			}
+		})
+	}
+}

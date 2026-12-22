@@ -192,6 +192,11 @@ func runnerCmd(argv []string) int {
 		log.Errorf("%v", err)
 		return 1
 	}
+	// Before anything is started: the run's PATH is the runner's own.
+	if err := reuse.UseCanonicalPath(args.Module); err != nil {
+		log.Errorf("%v", err)
+		return 1
+	}
 	self, err := os.Executable()
 	if err != nil {
 		log.Errorf("resolve the testrun binary: %v", err)
@@ -896,6 +901,11 @@ func planCmd(log *run.Log, argv []string) int {
 	}
 	args, err := cli.ParseArgs(rest)
 	if err != nil {
+		log.Errorf("%v", err)
+		return 2
+	}
+	// A plan resolves tools as the run it describes does.
+	if err := reuse.UseCanonicalPath(args.Module); err != nil {
 		log.Errorf("%v", err)
 		return 2
 	}
