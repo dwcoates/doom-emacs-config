@@ -244,6 +244,7 @@ export const PASSES = {
   learn: { protectedPaths: LEARN_PROTECTED_PATHS, line: (line) => learnLine(line), path: (path) => learnPath(path) },
   product: {
     protectedPaths: PRODUCT_PROTECTED_PATHS,
+    movesProtected: true,
     prepare: productContext,
     line: productLine,
     path: (path, context) => productLine(path, path, context),
@@ -318,7 +319,15 @@ export function run(passName, root, check, tree = gitTree(root)) {
   };
   const context = pass.prepare ? pass.prepare(files, readText) : undefined;
   for (const path of files) {
-    if (isProtected(pass, path)) continue;
+    if (isProtected(pass, path)) {
+      // A protected file's text is never rewritten. A pass that renames the
+      // directories above it still moves it with them.
+      if (pass.movesProtected) {
+        const target = pass.path(path, context);
+        if (target !== path) moved.push([path, target]);
+      }
+      continue;
+    }
     const full = join(root, path);
     const link = readLink(full);
     if (link !== null) {

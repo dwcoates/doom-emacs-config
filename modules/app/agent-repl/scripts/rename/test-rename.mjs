@@ -220,6 +220,13 @@ withTree({ "skills/agent-repl-help/SKILL.md": "agent-repld help\n", "lisp/a.el":
   check("product run reports the link among the changed", result.changed.includes("link"), true);
 });
 
+withTree({ "agent-repl/scripts/rename/map.mjs": "agent-repl stays in the tool\n", "agent-repl/a.go": "// x\n" }, (root) => {
+  const moves = [];
+  run("product", root, false, fsTree(root, ["agent-repl/scripts/rename/map.mjs", "agent-repl/a.go"], moves));
+  check("product run moves a protected file with its directory", existsSync(join(root, "zettel/scripts/rename/map.mjs")), true);
+  check("product run leaves a protected file's text alone", readFileSync(join(root, "zettel/scripts/rename/map.mjs"), "utf8"), "agent-repl stays in the tool\n");
+});
+
 withTree({}, (root) => {
   const result = run("learn", root, false, fsTree(root, ["gone/file.go"], []));
   check("a tracked path with no file is skipped", result.changed.length, 0);
