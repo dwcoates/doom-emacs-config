@@ -43,9 +43,8 @@ func TestTheTestsTabFollowsEachSuiteFromWaitingThroughRunningToPassed(t *testing
 
 	// Assert.
 	var states []string
-	h.feed.mu.Lock()
-	for _, row := range h.feed.rows {
-		for _, suite := range row.Row.GetMergeTab().GetTestsRun().GetOutput().GetSuites() {
+	for _, run := range runPushes(h) {
+		for _, suite := range run.GetOutput().GetSuites() {
 			if suite.GetName() != "daemon" {
 				continue
 			}
@@ -55,7 +54,6 @@ func TestTheTestsTabFollowsEachSuiteFromWaitingThroughRunningToPassed(t *testing
 			}
 		}
 	}
-	h.feed.mu.Unlock()
 	if want := []string{"daemon=waiting", "daemon=running", "daemon=passed"}; !equal(states, want) {
 		t.Fatalf("tab suite states = %v, want %v", states, want)
 	}
@@ -100,15 +98,13 @@ func TestAReusedSuiteSettlesItsRowAndDrawsNoFooterEdge(t *testing.T) {
 
 	// Assert.
 	var reused bool
-	h.feed.mu.Lock()
-	for _, row := range h.feed.rows {
-		for _, suite := range row.Row.GetMergeTab().GetTestsRun().GetOutput().GetSuites() {
+	for _, run := range runPushes(h) {
+		for _, suite := range run.GetOutput().GetSuites() {
 			if suite.GetName() == "daemon" && suite.GetReused() != nil {
 				reused = true
 			}
 		}
 	}
-	h.feed.mu.Unlock()
 	if !reused {
 		t.Fatal("the daemon suite's row never read reused")
 	}
@@ -623,10 +619,8 @@ func TestTheTestsTabDrawsTheRunnersSeatWaitUntilItTakesASeat(t *testing.T) {
 	}
 	var waits []drawn
 	clearedAfterWait := false
-	h.feed.mu.Lock()
-	for _, row := range h.feed.rows {
-		run := row.Row.GetMergeTab().GetTestsRun()
-		if run == nil || run.GetLive() == nil {
+	for _, run := range runPushes(h) {
+		if run.GetLive() == nil {
 			continue
 		}
 		w := run.GetOutput().GetSeatWait()
@@ -643,7 +637,6 @@ func TestTheTestsTabDrawsTheRunnersSeatWaitUntilItTakesASeat(t *testing.T) {
 			waits = append(waits, d)
 		}
 	}
-	h.feed.mu.Unlock()
 	if len(waits) != 2 || waits[0].reason != "ceiling" || waits[0].holders != 1 || waits[1].reason != "memory" || waits[1].holders != 2 {
 		t.Fatalf("drawn waits = %+v, want the ceiling wait behind one holder, then the memory wait behind two", waits)
 	}
