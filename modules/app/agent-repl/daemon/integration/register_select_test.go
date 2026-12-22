@@ -56,7 +56,8 @@ func TestRegisterWorkspaceAfterARestartIsIdempotent(t *testing.T) {
 // page decoded, applied and repainted twice (2026-10-08).
 func TestSwitchingWorkspacesIsOneRosterPush(t *testing.T) {
 	t.Parallel()
-	// Arrange: two opened workspaces, both ready, A selected.
+	// Arrange: two opened workspaces, both ready, A selected, and nothing of
+	// either still to be drawn.
 	d := viewInGroup(t, groupSelection)
 	opened := func(repo *harness.Repo) *fixture {
 		f := &fixture{d: d, repo: repo, ws: harness.Register(t, d, worktreeOf(t, repo, "ws")), t: t}
@@ -72,7 +73,9 @@ func TestSwitchingWorkspacesIsOneRosterPush(t *testing.T) {
 	awaitRoster(t, d, roster, "both ready with A current", func(r *frontendv1.RosterPush) bool {
 		rowA, rowB := rosterRow(r, fa.ws.GetId()), rosterRow(r, fb.ws.GetId())
 		return r.GetWorkspaces().GetCurrent().GetWorkspace().GetId() == fa.ws.GetId() &&
-			rowA != nil && rowA.GetReady() != nil && rowB != nil && rowB.GetReady() != nil
+			rowA != nil && rowA.GetReady() != nil && rowB != nil && rowB.GetReady() != nil &&
+			rowA.GetDetail().GetSummary().GetText() == harness.SeededShortSummary &&
+			rowB.GetDetail().GetSummary().GetText() == harness.SeededShortSummary
 	})
 
 	// Act

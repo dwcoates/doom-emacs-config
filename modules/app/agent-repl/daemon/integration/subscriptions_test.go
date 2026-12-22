@@ -131,16 +131,21 @@ func subscriptionScenarioFor(name string) (subscriptionScenario, bool) {
 	case "WatchWorkspaceRoster":
 		var ws2, ws3 *workspacev1.WorkspaceRef
 		return subscriptionScenario{
+			// EACH DRIVE IS A REGISTRATION ALONE: harness.Register also states
+			// a summary, which the row's detail draws, so it is a second
+			// change a late subscriber's first push may already carry. The
+			// case's own workspace is settled first for the same reason.
 			drive1: func(t *testing.T, f *fixture) {
+				f.d.AwaitIdle()
 				repo2 := harness.NewRepo(t)
-				ws2 = harness.Register(t, f.d, repo2.Dir)
+				ws2 = harness.RegisterOwingSummary(t, f.d, repo2.Dir)
 			},
 			isFirst: func(msg proto.Message) bool {
 				return ws2 != nil && rosterRow(msg.(*frontendv1.RosterPush), ws2.GetId()) != nil
 			},
 			drive2: func(t *testing.T, f *fixture) {
 				repo3 := harness.NewRepo(t)
-				ws3 = harness.Register(t, f.d, repo3.Dir)
+				ws3 = harness.RegisterOwingSummary(t, f.d, repo3.Dir)
 			},
 			isSecond: func(msg proto.Message) bool {
 				return ws3 != nil && rosterRow(msg.(*frontendv1.RosterPush), ws3.GetId()) != nil

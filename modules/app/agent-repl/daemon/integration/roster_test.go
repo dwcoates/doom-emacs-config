@@ -26,7 +26,9 @@ func TestRegisteringAWorkspaceDrawsOneRowWithStatusNone(t *testing.T) {
 	repo := harness.NewRepo(t)
 
 	// Act
-	ws := harness.Register(t, d, repo.Dir)
+	// The registration ALONE: harness.Register also states a summary, which
+	// the row's detail draws, so it is a push of its own.
+	ws := harness.RegisterOwingSummary(t, d, repo.Dir)
 
 	// Assert
 	got := awaitRoster(t, d, roster, "the new workspace's row", func(r *frontendv1.RosterPush) bool {
