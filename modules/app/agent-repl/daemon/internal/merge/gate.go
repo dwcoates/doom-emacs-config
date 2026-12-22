@@ -274,7 +274,9 @@ func (g *gateRun) unrun(ctx context.Context, err error) error {
 
 // gateRunnerUnavailable is the exit status of a test run whose runner could
 // not be built or started (bin/test-all.sh RUNNER_UNAVAILABLE): no suite ran,
-// so nothing of the branch was judged.
+// so nothing of the branch was judged. A runner the compiler rejected at the
+// branch's own source is not one: the script exits as a failed run
+// (RUNNER_DOES_NOT_COMPILE), which takes a fixing attempt.
 const gateRunnerUnavailable = 75
 
 // runnerUnavailableCause names what the runner's build or start hit, from the

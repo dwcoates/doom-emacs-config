@@ -43,7 +43,7 @@ EOF
     cat >"$tree/stubs/go" <<'EOF'
 #!/usr/bin/env bash
 printf 'go %s (in %s)\n' "$*" "$PWD" >>"$STUB_LOG"
-[ "${STUB_GO_FAIL:-0}" = 1 ] && { echo "stub go: compile error" >&2; exit 1; }
+[ "${STUB_GO_FAIL:-0}" = 1 ] && { printf '%s\n' "${STUB_GO_ERRORS:-stub go: compile error}" >&2; exit 1; }
 [ "$1" = build ] && [ "$2" = -o ] || exit 98
 cat >"$3" <<'INNER'
 #!/usr/bin/env bash
@@ -81,7 +81,7 @@ run_test_all() {
     : >"$STUB_LOG"
     set +e
     PATH="$path" STUB_LOG="$STUB_LOG" AGENT_REPL_TEST_LOG_ROOT="$tree/test-runs" \
-        STUB_GO_FAIL="${STUB_GO_FAIL:-0}" STUB_TESTRUN_EXIT="${STUB_TESTRUN_EXIT:-0}" \
+        STUB_GO_FAIL="${STUB_GO_FAIL:-0}" STUB_GO_ERRORS="${STUB_GO_ERRORS:-}" STUB_TESTRUN_EXIT="${STUB_TESTRUN_EXIT:-0}" \
         "$tree/modules/app/agent-repl/bin/test-all.sh" "$@" \
         >"$tree/stdout" 2>"$tree/stderr"
     RUN_RC=$?
@@ -423,6 +423,64 @@ test_a_failed_build_fails_before_anything_runs() {
     rm -rf "$tree"
 }
 
+# failed_build runs test-all.sh in a fresh tree whose `go build` fails
+# printing ERRORS, the tree holding the source file testrun/internal/reuse/reuse.go,
+# and leaves the run's status in RUN_RC and its tree in FAILED_BUILD_TREE.
+failed_build() {
+    FAILED_BUILD_TREE="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXXXXXX")"
+    make_tree "$FAILED_BUILD_TREE"
+    mkdir -p "$FAILED_BUILD_TREE/modules/app/agent-repl/testrun/internal/reuse"
+    : >"$FAILED_BUILD_TREE/modules/app/agent-repl/testrun/internal/reuse/reuse.go"
+    STUB_GO_FAIL=1 STUB_GO_ERRORS="$1" run_test_all "$FAILED_BUILD_TREE" "$(stub_path "$FAILED_BUILD_TREE")"
+}
+
+# A build the compiler rejected at the tree's own source is the tree's
+# failure (exit 1, a fixing attempt), never the runner unavailable (75).
+test_a_build_the_compiler_rejected_at_the_trees_source_is_the_trees_failure() {
+    local name errors
+    while IFS='|' read -r name errors; do
+        failed_build "$(printf '%b' "$errors")"
+        if [ "$RUN_RC" -eq 1 ] &&
+            grep -q 'ERROR: the test runner in .*/testrun does not compile' "$FAILED_BUILD_TREE/stdout" &&
+            grep -qF 'internal/reuse/reuse.go:252:37' "$FAILED_BUILD_TREE/stdout" &&
+            ! grep -qE '^(safe|testrun)' "$STUB_LOG"; then
+            pass "$name is the tree's failure (1), with the compiler's report in the run's output"
+        else
+            fail "$name (rc=$RUN_RC): $(cat "$FAILED_BUILD_TREE/stdout")"
+        fi
+        rm -rf "$FAILED_BUILD_TREE"
+    done <<'CASES'
+a call with too few arguments|# agentrepl/testrun/internal/reuse\ninternal/reuse/reuse.go:252:37: not enough arguments in call to addProgramGraphs\n\thave (Deps, *InputSet, roster.Suite, []string)\n\twant (Deps, *InputSet, roster.Suite, []string, placeGo)
+a report cut at the compiler's cap|# agentrepl/testrun/internal/reuse\ninternal/reuse/reuse.go:252:37: undefined: placeGo\ninternal/reuse/reuse.go:260:2: undefined: placeGo\ntoo many errors
+CASES
+}
+
+# Any other failed build is the runner unavailable (75): the host's fault.
+test_a_build_that_failed_for_anything_else_is_the_runner_unavailable() {
+    local name errors
+    while IFS='|' read -r name errors; do
+        failed_build "$(printf '%b' "$errors")"
+        if [ "$RUN_RC" -eq 75 ] &&
+            grep -q 'ERROR: building the test runner in .*/testrun failed' "$FAILED_BUILD_TREE/stdout" &&
+            ! grep -q 'does not compile' "$FAILED_BUILD_TREE/stdout" &&
+            ! grep -qE '^(safe|testrun)' "$STUB_LOG"; then
+            pass "$name is the runner unavailable (75)"
+        else
+            fail "$name (rc=$RUN_RC): $(cat "$FAILED_BUILD_TREE/stdout")"
+        fi
+        rm -rf "$FAILED_BUILD_TREE"
+    done <<'CASES'
+a package that could not be loaded for a full descriptor table|go/src/crypto/tls/handshake_client.go:14:2: open go/src/crypto/internal/fips140/tls13/cast.go: too many open files in system
+a positioned line under no package header|internal/reuse/reuse.go:252:37: open internal/reuse/reuse.go: too many open files in system
+a diagnostic in a file the tree does not hold|# agentrepl/testrun/internal/reuse\ninternal/elsewhere/gone.go:3:1: undefined: x
+a diagnostic at an absolute path|# crypto/tls\n/usr/local/go/src/crypto/tls/conn.go:3:1: undefined: x
+an import the compiler could not read|# agentrepl/testrun/internal/reuse\ninternal/reuse/reuse.go:5:2: could not import os (open /cache/os.a: too many open files in system)
+a compiler that could not write its output|# agentrepl/testrun/internal/reuse\ncompile: writing output: no space left on device
+a header with no diagnostic|# agentrepl/testrun/internal/reuse
+a continuation line before any diagnostic|# agentrepl/testrun/internal/reuse\n\thave (Deps)
+CASES
+}
+
 test_no_go_toolchain_fails_loudly() {
     local tree
     tree="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXXXXXX")"
@@ -571,6 +629,8 @@ test_a_failed_record_run_never_finishes
 test_builds_the_runner_from_its_own_tree
 test_the_runners_exit_status_is_the_runs
 test_a_failed_build_fails_before_anything_runs
+test_a_build_the_compiler_rejected_at_the_trees_source_is_the_trees_failure
+test_a_build_that_failed_for_anything_else_is_the_runner_unavailable
 test_no_go_toolchain_fails_loudly
 test_integration_clean_record_run_exits_0_with_no_tag
 test_integration_real_drift_during_record_run_is_still_caught
