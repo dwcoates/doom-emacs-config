@@ -297,11 +297,15 @@ const FINISH_OUTCOME_LABELS: Readonly<Record<FinishOutcome, string>> = {
  * sending FinishWorkspace with that outcome. There is no default: the reader
  * picks one. Every control that finishes a workspace draws this (the rail's
  * Finish, the footer's child X, the cold gate's close).
+ *
+ * SENT is told of each finish as it leaves, with the promise that settles once
+ * it is answered, so a card with controls of its own can hold them meanwhile.
  */
 export function drawFinishChoice(
   sc: Pick<SidebarContext, "ctx">,
   workspace: WorkspaceRef,
   kind: RowKind,
+  sent?: (outcome: FinishOutcome, answered: Promise<boolean>) => void,
 ): HTMLElement {
   const confirm = document.createElement("div");
   confirm.className = "sb-confirm sb-confirm-finish";
@@ -320,7 +324,8 @@ export function drawFinishChoice(
     go.addEventListener("click", (event) => {
       event.preventDefault();
       event.stopPropagation();
-      void fireVerb(go, finishWorkspaceCall(sc, workspace, outcome));
+      const answered = fireVerb(go, finishWorkspaceCall(sc, workspace, outcome));
+      sent?.(outcome, answered);
     });
     confirm.appendChild(go);
   }

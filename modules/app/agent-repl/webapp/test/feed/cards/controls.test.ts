@@ -7,6 +7,7 @@ import {
   foldSection,
   initialFold,
   refusal,
+  latch,
   release,
   whileInFlight,
 } from "../../../src/feed/cards/controls.js";
@@ -182,6 +183,14 @@ describe("whileInFlight", () => {
       throw err;
     });
     expect(answered).toEqual({ failed: err });
+  });
+});
+
+describe("latch", () => {
+  it("holds every control inert", () => {
+    const held = [createControl(), createControl()];
+    latch(held);
+    expect(held.map((b) => b.disabled)).toEqual([true, true]);
   });
 });
 

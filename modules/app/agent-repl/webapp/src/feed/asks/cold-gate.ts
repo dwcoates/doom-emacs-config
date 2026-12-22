@@ -88,6 +88,7 @@ import { callUnary } from "../../rpc/unary.js";
 import {
   clearRefusals,
   drawMalformedRefusal,
+  latch,
   refusal,
   release,
   whileInFlight,
@@ -452,7 +453,7 @@ function drawActions(
   const hide = gateButton("cold-gate-hide", ["data-cold-gate-hide", ""], COLD_GATE_COPY.hide, buttons);
   const close = gateButton("cold-gate-close", ["data-cold-gate-close", ""], COLD_GATE_COPY.close, buttons);
   row.append(clear, pay, hide, close);
-  const closeChoice = drawCloseChoice(rc);
+  const closeChoice = drawCloseChoice(rc, buttons);
   actions.append(closeChoice);
   pay.addEventListener("click", () => {
     void answer(rc, actions, buttons, progress, { kind: "pay" });
@@ -711,20 +712,25 @@ async function hideWorkspace(rc: RowContext, actions: HTMLElement, buttons: read
 
 /**
  * The close button's finish choice, hidden until the button opens it. It is
- * the shared finish choice, so the call, its refusals and its in-flight latch
- * are the sidebar's; this adds only the record that the close came from a gate.
+ * the shared finish choice, so the call and its refusals are the sidebar's;
+ * this adds the record that the close came from a gate, and the latch.
+ *
+ * ONE CALL AT A TIME LEAVES THE CARD. The outcome buttons join BUTTONS, so a
+ * gate answer or a hide in flight holds them inert, and a finish in flight
+ * holds every button in turn. Two calls therefore never overlap, and neither
+ * can give back a button the other still holds.
  */
-function drawCloseChoice(rc: RowContext): HTMLElement {
-  const choice = drawFinishChoice(rc, rc.ctx.workspace, "workspace");
-  choice.hidden = true;
-  for (const go of queryAll<HTMLElement>(choice, "[data-outcome]")) {
-    go.addEventListener("click", () => {
-      log.info("closing the workspace from a cold gate", {
-        operation: "feed.asks.cold-gate.close",
-        context: { workspace: rc.ctx.workspace.id, outcome: go.getAttribute("data-outcome") },
-      });
+function drawCloseChoice(rc: RowContext, buttons: Control[]): HTMLElement {
+  const choice = drawFinishChoice(rc, rc.ctx.workspace, "workspace", (outcome, answered) => {
+    log.info("closing the workspace from a cold gate", {
+      operation: "feed.asks.cold-gate.close",
+      context: { workspace: rc.ctx.workspace.id, outcome },
     });
-  }
+    latch(buttons);
+    void answered.finally(() => release(buttons));
+  });
+  choice.hidden = true;
+  buttons.push(...queryAll<Control>(choice, "[data-outcome]"));
   return choice;
 }
 

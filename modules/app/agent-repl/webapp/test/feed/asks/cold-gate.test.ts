@@ -1272,6 +1272,14 @@ describe("the hide workspace button", () => {
     expect([...el.querySelectorAll<Control>("ar-button")].every((b) => !b.disabled)).toBe(true);
   });
 
+  it("gives the close choice's outcome buttons back after a refused hide", async () => {
+    const h = askHarness({ hide: refusedHide({ case: "unknownWorkspace", value: {} }) });
+    const el = drawFeedColdGate(gate(standing()), h.rc);
+    hideButton(el)?.click();
+    await settle();
+    expect([...el.querySelectorAll<Control>("[data-outcome]")].map((b) => b.disabled)).toEqual([false, false]);
+  });
+
   it("draws a transport failure at the buttons when the daemon was not reached", async () => {
     const h = askHarness({ fail: true, failCode: Code.Unavailable });
     const el = drawFeedColdGate(gate(standing()), h.rc);
@@ -1423,6 +1431,22 @@ describe("the close workspace button", () => {
       choice(el).querySelector(".refusal")?.getAttribute("data-arm"),
       outcomeButton(el, "delivered").disabled,
     ]).toEqual(["repositoryLead", false]);
+  });
+
+  it("latches every button inert while the finish is in flight", () => {
+    const el = drawFeedColdGate(gate(standing({ heldPrompts: 1 })), askHarness().rc);
+    outcomeButton(el, "delivered").click();
+    expect([...el.querySelectorAll<Control>("ar-button")].every((b) => b.disabled)).toBe(true);
+  });
+
+  it("gives every button back after a refused finish", async () => {
+    const finish = create(FinishWorkspaceResponseSchema, {
+      result: { case: "error", value: { cause: { case: "repositoryLead", value: {} } } },
+    });
+    const el = drawFeedColdGate(gate(standing({ heldPrompts: 1 })), askHarness({ finish }).rc);
+    outcomeButton(el, "delivered").click();
+    await settle();
+    expect([...el.querySelectorAll<Control>("ar-button")].some((b) => b.disabled)).toBe(false);
   });
 
   it("logs the close with the workspace and outcome", async () => {
