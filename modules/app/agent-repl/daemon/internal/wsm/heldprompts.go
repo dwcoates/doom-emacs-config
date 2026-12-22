@@ -20,6 +20,15 @@ import (
 // retired `accepted` column is not read: every write stores 0 so the build
 // before this one, which still decodes it, never sees an acceptance it would
 // refuse (see schema.go).
+// The stored values of the two retired cold-gate holds: one for a prompt held
+// while its session was parked at its cold gate, one for a prompt kept for the
+// user after the gate's answer. Neither is written any more, and no later hold
+// kind may take either number.
+const (
+	retiredHoldColdGate     = 4
+	retiredHoldColdGateKept = 5
+)
+
 const heldPromptColumns = `turn_id, workspace_id, said, origin, target, hold_kind, hold_schedule_id,
 	classification_arm, classification_reason, classification_command, classification_at,
 	tombstone_kind, tombstone_at, queued_at, delivery, act_kind, act_value, coalesced, sent_by, thread_parent,
@@ -94,6 +103,12 @@ func scanHeldPrompt(row interface{ Scan(...any) error }) (HeldPrompt, error) {
 	}
 	if holdKind.Valid {
 		kind := HoldKind(holdKind.Int64)
+		// A PREDECESSOR BUILD MAY STILL WRITE A RETIRED COLD-GATE HOLD while it
+		// drains, after the step that rewrote the standing ones (layout 265).
+		// Each was a wait on the session, and reads as one.
+		if holdKind.Int64 == retiredHoldColdGate || holdKind.Int64 == retiredHoldColdGateKept {
+			kind = HoldReconnect
+		}
 		if !kind.valid() {
 			return HeldPrompt{}, &DecodeError{Table: "held_prompts", Row: id, Field: "hold_kind", Err: fmt.Errorf("unknown hold kind %d", holdKind.Int64)}
 		}

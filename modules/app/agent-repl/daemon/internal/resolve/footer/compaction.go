@@ -110,7 +110,7 @@ func compactionSentence(p *conversationv1.SessionCompactionProgress) string {
 // acknowledged, then the phases refine it.
 func CompactionRequestLine(choice, detail string) string {
 	switch choice {
-	case ChoiceCompact, ChoiceCompactAndResume:
+	case ChoiceCompact:
 		if detail != "" {
 			return "compaction requested (" + detail + ")"
 		}

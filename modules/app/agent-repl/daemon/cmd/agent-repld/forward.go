@@ -257,7 +257,7 @@ func (f *verbsForwarder) answerColdGate(ctx context.Context, ws ids.WorkspaceID,
 }
 
 // answerDeployCheckColdGate answers a gate raised on a standing deploy check
-// with compact-and-resume, for the fleet's gate hook. A failure is the
+// by a compaction, for the fleet's gate hook. A failure is the
 // verb's to record; one asked before the verbs are bound is answered as an
 // error.
 func (f *verbsForwarder) answerDeployCheckColdGate(ctx context.Context, ws ids.WorkspaceID) error {

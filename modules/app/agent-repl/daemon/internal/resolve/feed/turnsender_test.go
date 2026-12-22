@@ -244,7 +244,7 @@ func TestAHeldAgentSentPromptIsHeadedByTheWorkspaceThatSentIt(t *testing.T) {
 	sender := senderWorkspace
 
 	// Act
-	h.resolver.SetHeldPrompts(testWorkspace, []wsm.HeldPrompt{agentSentHold("t1", &sender)})
+	h.resolver.SetHeldPrompts(testWorkspace, []wsm.HeldPrompt{agentSentHold("t1", &sender)}, false)
 
 	// Assert
 	if got := addressLine(h.heldSender()); got != "← workspace parser-fix" {
@@ -259,7 +259,7 @@ func TestAHeldAgentSentPromptWhoseSenderCannotBeNamedIsHeadedUnnamed(t *testing.
 	sender := senderWorkspace
 
 	// Act
-	h.resolver.SetHeldPrompts(testWorkspace, []wsm.HeldPrompt{agentSentHold("t1", &sender)})
+	h.resolver.SetHeldPrompts(testWorkspace, []wsm.HeldPrompt{agentSentHold("t1", &sender)}, false)
 
 	// Assert
 	if got := addressLine(h.heldSender()); got != "← unnamed workspace "+unnamedWorkspaceSender {
@@ -275,7 +275,7 @@ func TestAHeldAgentSentPromptWithNoRecordedSenderIsHeadedUnnamedAndIsAnError(t *
 	h := newHarness(t)
 
 	// Act
-	h.resolver.SetHeldPrompts(testWorkspace, []wsm.HeldPrompt{agentSentHold("t1", nil)})
+	h.resolver.SetHeldPrompts(testWorkspace, []wsm.HeldPrompt{agentSentHold("t1", nil)}, false)
 
 	// Assert
 	if got := addressLine(h.heldSender()); got != "← unnamed workspace "+unnamedWorkspaceSender {
@@ -291,7 +291,7 @@ func TestAHeldPromptNoAgentSentHasNoSenderHeader(t *testing.T) {
 	h := newHarness(t)
 
 	// Act
-	h.resolver.SetHeldPrompts(testWorkspace, []wsm.HeldPrompt{standingHold("t1", "a person typed this", 0)})
+	h.resolver.SetHeldPrompts(testWorkspace, []wsm.HeldPrompt{standingHold("t1", "a person typed this", 0)}, false)
 
 	// Assert
 	if got := h.heldSender(); got != nil {

@@ -101,10 +101,9 @@ func TestTheQueueAsksHoldfoldWhetherAHoldIsSeen(t *testing.T) {
 	}
 }
 
-// TestTheQueueReadsTheLineThroughHoldfold pins itemAhead to holdfold.InLine,
+// TestTheQueueReadsTheLineThroughHoldfold pins itemAhead to holdfold.Drawn,
 // the reading the fold and the tray's "fold above" share: an ahead.go that
-// tests a cold gate's kept prompt or a daemon notice by hand fails here
-// rather than drifting from the tray.
+// tests a daemon notice by hand fails here rather than drifting from the tray.
 func TestTheQueueReadsTheLineThroughHoldfold(t *testing.T) {
 	sourcescan.InPackage(t, internalPromptqueueDir)
 	// Arrange
@@ -116,11 +115,11 @@ func TestTheQueueReadsTheLineThroughHoldfold(t *testing.T) {
 	}
 
 	// Act
-	handRolled := regexp.MustCompile(`HoldColdGateAnswered|holdfold\.Seen\(`).FindAllString(source, -1)
+	handRolled := regexp.MustCompile(`holdfold\.Seen\(`).FindAllString(source, -1)
 
 	// Assert
-	if !strings.Contains(source, "holdfold.InLine(") || len(handRolled) != 0 {
-		t.Fatalf("ahead.go calls holdfold.InLine: %v, hand-rolls %v; want the one reading", strings.Contains(source, "holdfold.InLine("), handRolled)
+	if !strings.Contains(source, "holdfold.Drawn(") || len(handRolled) != 0 {
+		t.Fatalf("ahead.go calls holdfold.Drawn: %v, hand-rolls %v; want the one reading", strings.Contains(source, "holdfold.Drawn("), handRolled)
 	}
 }
 

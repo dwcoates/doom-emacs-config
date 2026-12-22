@@ -61,16 +61,6 @@ func TestTrayConvertsEachClassificationArm(t *testing.T) {
 			want: "daemon_held",
 		},
 		{
-			name: "unjudged under the cold-gate hold draws daemon_held",
-			held: func() wsm.HeldPrompt { h := hold("t1", "wake up"); h.Hold = kindOf(wsm.HoldColdGate); return h }(),
-			want: "daemon_held",
-		},
-		{
-			name: "unjudged under the answered cold-gate hold draws daemon_held",
-			held: func() wsm.HeldPrompt { h := hold("t1", "wake up"); h.Hold = kindOf(wsm.HoldColdGateAnswered); return h }(),
-			want: "daemon_held",
-		},
-		{
 			name: "a verdict under a daemon hold keeps its verdict",
 			held: func() wsm.HeldPrompt {
 				h := verdict(hold("t1", "then run the tests"), wsm.ArmHoldForTurnEnd, "no urgency")
@@ -86,7 +76,7 @@ func TestTrayConvertsEachClassificationArm(t *testing.T) {
 			r, _ := newRenderer(t)
 
 			// Act.
-			r.SetHeldPrompts(testWS, []wsm.HeldPrompt{tc.held})
+			r.SetHeldPrompts(testWS, []wsm.HeldPrompt{tc.held}, false)
 
 			// Assert.
 			if got := classificationName(onlyPrompt(t, latest(t, r))); got != tc.want {
@@ -101,7 +91,7 @@ func TestTrayCardCarriesTheBodyItsDrawerResolves(t *testing.T) {
 	r, _ := newRenderer(t)
 
 	// Act.
-	r.SetHeldPrompts(testWS, []wsm.HeldPrompt{hold("t1", "look at this")})
+	r.SetHeldPrompts(testWS, []wsm.HeldPrompt{hold("t1", "look at this")}, false)
 
 	// Assert.
 	if got := onlyPrompt(t, latest(t, r)).GetBody().GetBlocks()[0].GetText().GetProse().GetSource().GetMarkdown(); got != "drawn:look at this" {
@@ -115,7 +105,7 @@ func TestTrayCarriesTheAfterToolCallRationale(t *testing.T) {
 	held := verdict(hold("t1", "also cover the edge case"), wsm.ArmAfterToolCall, "adds to the running work")
 
 	// Act.
-	r.SetHeldPrompts(testWS, []wsm.HeldPrompt{held})
+	r.SetHeldPrompts(testWS, []wsm.HeldPrompt{held}, false)
 
 	// Assert.
 	if got := onlyPrompt(t, latest(t, r)).GetAfterToolCall().GetRationale(); got != "adds to the running work" {
@@ -129,7 +119,7 @@ func TestTrayCarriesTheInterjectRationale(t *testing.T) {
 	held := verdict(hold("t1", "stop"), wsm.ArmInterject, "the user said stop")
 
 	// Act.
-	r.SetHeldPrompts(testWS, []wsm.HeldPrompt{held})
+	r.SetHeldPrompts(testWS, []wsm.HeldPrompt{held}, false)
 
 	// Assert.
 	got := onlyPrompt(t, latest(t, r)).GetInterject().GetRationale()
@@ -144,7 +134,7 @@ func TestTrayNamesTheUninterruptibleCommand(t *testing.T) {
 	held := uninterruptible(hold("t1", "wait"), conversationv1.SessionCommand_SESSION_COMMAND_CLEAR)
 
 	// Act.
-	r.SetHeldPrompts(testWS, []wsm.HeldPrompt{held})
+	r.SetHeldPrompts(testWS, []wsm.HeldPrompt{held}, false)
 
 	// Assert.
 	got := onlyPrompt(t, latest(t, r)).GetUninterruptibleTurn().GetCommand()
@@ -159,7 +149,7 @@ func TestTrayRecordsAnUninterruptibleVerdictThatNamesNoCommand(t *testing.T) {
 	held := uninterruptible(hold("t1", "wait"), conversationv1.SessionCommand_SESSION_COMMAND_UNSPECIFIED)
 
 	// Act.
-	r.SetHeldPrompts(testWS, []wsm.HeldPrompt{held})
+	r.SetHeldPrompts(testWS, []wsm.HeldPrompt{held}, false)
 
 	// Assert.
 	if !hasError(surfaces.Records(), "daemon.holds.classification") {
@@ -173,7 +163,7 @@ func TestTrayStillDrawsAnUninterruptibleVerdictThatNamesNoCommand(t *testing.T) 
 	held := uninterruptible(hold("t1", "wait"), conversationv1.SessionCommand_SESSION_COMMAND_UNSPECIFIED)
 
 	// Act.
-	r.SetHeldPrompts(testWS, []wsm.HeldPrompt{held})
+	r.SetHeldPrompts(testWS, []wsm.HeldPrompt{held}, false)
 
 	// Assert: the prompt is really held, so hiding it would hide pending work.
 	if len(prompts(t, latest(t, r))) != 1 {
@@ -193,8 +183,6 @@ func TestTrayConvertsEachHoldArm(t *testing.T) {
 		{name: "reconnect", kind: kindOf(wsm.HoldReconnect), want: "reconnect"},
 		{name: "build refresh", kind: kindOf(wsm.HoldBuildRefresh), want: "build_refresh"},
 		{name: "merge", kind: kindOf(wsm.HoldMerge), want: "merge"},
-		{name: "cold gate", kind: kindOf(wsm.HoldColdGate), want: "cold_gate"},
-		{name: "cold gate answered", kind: kindOf(wsm.HoldColdGateAnswered), want: "cold_gate_answered"},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -205,7 +193,7 @@ func TestTrayConvertsEachHoldArm(t *testing.T) {
 			held.ScheduleID = tc.schedule
 
 			// Act.
-			r.SetHeldPrompts(testWS, []wsm.HeldPrompt{held})
+			r.SetHeldPrompts(testWS, []wsm.HeldPrompt{held}, false)
 
 			// Assert.
 			if got := holdName(onlyPrompt(t, latest(t, r))); got != tc.want {
@@ -235,7 +223,7 @@ func TestASessionHoldIsAfterLoadingWhileAShimLoads(t *testing.T) {
 			r, _ := newRenderer(t)
 			held := hold("t1", "queued")
 			held.Hold = kindOf(wsm.HoldReconnect)
-			r.SetHeldPrompts(testWS, []wsm.HeldPrompt{held})
+			r.SetHeldPrompts(testWS, []wsm.HeldPrompt{held}, false)
 
 			// Act.
 			r.SetShimLoading(testWS, tc.loading)
@@ -257,7 +245,7 @@ func TestTrayCarriesTheShutdownSchedule(t *testing.T) {
 	held.ScheduleID = "sched-7"
 
 	// Act.
-	r.SetHeldPrompts(testWS, []wsm.HeldPrompt{held})
+	r.SetHeldPrompts(testWS, []wsm.HeldPrompt{held}, false)
 
 	// Assert.
 	if got := onlyPrompt(t, latest(t, r)).GetShutdown().GetScheduleId(); got != "sched-7" {
@@ -272,7 +260,7 @@ func TestTrayRecordsAShutdownHoldThatNamesNoSchedule(t *testing.T) {
 	held.Hold = kindOf(wsm.HoldShutdown)
 
 	// Act.
-	r.SetHeldPrompts(testWS, []wsm.HeldPrompt{held})
+	r.SetHeldPrompts(testWS, []wsm.HeldPrompt{held}, false)
 
 	// Assert.
 	if !hasError(surfaces.Records(), "daemon.holds.hold") {
@@ -290,7 +278,7 @@ func TestTrayCarriesTheWholeSaid(t *testing.T) {
 	})
 
 	// Act.
-	r.SetHeldPrompts(testWS, []wsm.HeldPrompt{held})
+	r.SetHeldPrompts(testWS, []wsm.HeldPrompt{held}, false)
 
 	// Assert.
 	if got := len(onlyPrompt(t, latest(t, r)).GetSaid().GetContent().GetBlocks()); got != 2 {
@@ -303,7 +291,7 @@ func TestTrayCarriesTheMintedTurn(t *testing.T) {
 	r, _ := newRenderer(t)
 
 	// Act.
-	r.SetHeldPrompts(testWS, []wsm.HeldPrompt{hold("turn-42", "queued")})
+	r.SetHeldPrompts(testWS, []wsm.HeldPrompt{hold("turn-42", "queued")}, false)
 
 	// Assert.
 	if got := onlyPrompt(t, latest(t, r)).GetTurn().GetValue(); got != "turn-42" {
@@ -316,7 +304,7 @@ func TestTrayStampsWhenThePromptWasQueued(t *testing.T) {
 	r, _ := newRenderer(t)
 
 	// Act.
-	r.SetHeldPrompts(testWS, []wsm.HeldPrompt{hold("t1", "queued")})
+	r.SetHeldPrompts(testWS, []wsm.HeldPrompt{hold("t1", "queued")}, false)
 
 	// Assert.
 	if got := onlyPrompt(t, latest(t, r)).GetQueuedAt().GetAtMs(); got != queuedAt.UnixMilli() {
@@ -331,7 +319,7 @@ func TestTraySkipsARetiredHold(t *testing.T) {
 	retired.Tombstone = &wsm.Tombstone{Kind: "delivered", At: queuedAt}
 
 	// Act.
-	r.SetHeldPrompts(testWS, []wsm.HeldPrompt{retired, hold("t2", "still standing")})
+	r.SetHeldPrompts(testWS, []wsm.HeldPrompt{retired, hold("t2", "still standing")}, false)
 
 	// Assert.
 	got := prompts(t, latest(t, r))
@@ -348,7 +336,7 @@ func TestTrayDrawsHoldsOldestFirst(t *testing.T) {
 	older := hold("t-older", "first")
 
 	// Act: handed to the tray newest-first, so only the resolver's order can fix it.
-	r.SetHeldPrompts(testWS, []wsm.HeldPrompt{newer, older})
+	r.SetHeldPrompts(testWS, []wsm.HeldPrompt{newer, older}, false)
 
 	// Assert.
 	got := prompts(t, latest(t, r))
@@ -362,7 +350,7 @@ func TestTrayBreaksAnOrderTieOnTheTurnId(t *testing.T) {
 	r, _ := newRenderer(t)
 
 	// Act.
-	r.SetHeldPrompts(testWS, []wsm.HeldPrompt{hold("t-b", "second"), hold("t-a", "first")})
+	r.SetHeldPrompts(testWS, []wsm.HeldPrompt{hold("t-b", "second"), hold("t-a", "first")}, false)
 
 	// Assert.
 	got := prompts(t, latest(t, r))
@@ -379,7 +367,7 @@ func TestTrayNeverReordersTheCallersSlice(t *testing.T) {
 	given := []wsm.HeldPrompt{newer, hold("t-older", "first")}
 
 	// Act.
-	r.SetHeldPrompts(testWS, given)
+	r.SetHeldPrompts(testWS, given, false)
 
 	// Assert: the slice belongs to the prompt queue.
 	if given[0].Turn != ids.TurnID("t-newer") {
@@ -439,8 +427,6 @@ func holdName(p *frontendv1.HeldPrompt) string {
 		return "merge"
 	case *frontendv1.HeldPrompt_ColdGate:
 		return "cold_gate"
-	case *frontendv1.HeldPrompt_ColdGateAnswered:
-		return "cold_gate_answered"
 	default:
 		return ""
 	}
@@ -597,11 +583,6 @@ func TestHeldStatusComposesEveryStatus(t *testing.T) {
 			want: wantStatus{badge: wantBadge{"awaiting cold gate", "held until the cold gate is answered; a prompt never answers it"}, fact: "cold_gate", notes: []string{"after this turn"}},
 		},
 		{
-			name: "answered cold-gate hold under daemon_held draws the hold's badge alone",
-			p:    &frontendv1.HeldPrompt{Classification: &frontendv1.HeldPrompt_DaemonHeld{DaemonHeld: &frontendv1.HeldPromptDaemonHeld{}}, Hold: &frontendv1.HeldPrompt_ColdGateAnswered{ColdGateAnswered: &frontendv1.HeldPromptColdGateAnsweredHold{}}},
-			want: wantStatus{badge: wantBadge{"held for you", "kept when the cold gate was answered; only you send it"}, fact: "cold_gate_answered", notes: []string{}},
-		},
-		{
 			name: "awaiting delivery",
 			p:    &frontendv1.HeldPrompt{Classification: &frontendv1.HeldPrompt_AwaitingDelivery{AwaitingDelivery: &frontendv1.HeldPromptAwaitingDelivery{}}},
 			want: wantStatus{badge: wantBadge{"queued", "waits its turn in the queue; nothing is classifying it"}, fact: "awaiting_delivery", notes: []string{}},
@@ -643,7 +624,6 @@ func TestHeldStatusLabelsAreOneToThreeWords(t *testing.T) {
 		{Classification: holdForTurnEnd(), Hold: &frontendv1.HeldPrompt_Reconnect{Reconnect: &frontendv1.HeldPromptReconnectHold{}}},
 		{Classification: &frontendv1.HeldPrompt_DaemonHeld{DaemonHeld: &frontendv1.HeldPromptDaemonHeld{}}, Hold: &frontendv1.HeldPrompt_Merge{Merge: &frontendv1.HeldPromptMergeHold{}}},
 		{Classification: &frontendv1.HeldPrompt_DaemonHeld{DaemonHeld: &frontendv1.HeldPromptDaemonHeld{}}, Hold: &frontendv1.HeldPrompt_ColdGate{ColdGate: &frontendv1.HeldPromptColdGateHold{}}},
-		{Classification: &frontendv1.HeldPrompt_DaemonHeld{DaemonHeld: &frontendv1.HeldPromptDaemonHeld{}}, Hold: &frontendv1.HeldPrompt_ColdGateAnswered{ColdGateAnswered: &frontendv1.HeldPromptColdGateAnsweredHold{}}},
 		{Classification: &frontendv1.HeldPrompt_AwaitingDelivery{AwaitingDelivery: &frontendv1.HeldPromptAwaitingDelivery{}}},
 		{Classification: holdForTurnEnd(), SentNow: &frontendv1.HeldPromptSentNow{WaitsFor: "the session reconnects"}},
 	}
@@ -743,7 +723,7 @@ func TestHeldStatusNeverEmitsAnEmptyLabel(t *testing.T) {
 	}
 
 	// Act.
-	r.SetHeldPrompts(testWS, held)
+	r.SetHeldPrompts(testWS, held, false)
 
 	// Assert.
 	for _, p := range prompts(t, latest(t, r)) {
@@ -761,7 +741,7 @@ func TestTrayCarriesTheComposedBadge(t *testing.T) {
 	held.ScheduleID = "s-7"
 
 	// Act.
-	r.SetHeldPrompts(testWS, []wsm.HeldPrompt{held})
+	r.SetHeldPrompts(testWS, []wsm.HeldPrompt{held}, false)
 
 	// Assert.
 	got := promptStatus(onlyPrompt(t, latest(t, r)))
@@ -778,7 +758,7 @@ func TestTrayCarriesTheSentNowMark(t *testing.T) {
 	held.SentNow = &wsm.SentNow{WaitsFor: "the bounce brings up the new session"}
 
 	// Act.
-	r.SetHeldPrompts(testWS, []wsm.HeldPrompt{held})
+	r.SetHeldPrompts(testWS, []wsm.HeldPrompt{held}, false)
 
 	// Assert.
 	prompt := onlyPrompt(t, latest(t, r))
@@ -797,7 +777,7 @@ func TestTrayCarriesNoSentNowWithoutAMark(t *testing.T) {
 	r, _ := newRenderer(t)
 
 	// Act.
-	r.SetHeldPrompts(testWS, []wsm.HeldPrompt{verdict(hold("t1", "x"), wsm.ArmHoldForTurnEnd, "no urgency")})
+	r.SetHeldPrompts(testWS, []wsm.HeldPrompt{verdict(hold("t1", "x"), wsm.ArmHoldForTurnEnd, "no urgency")}, false)
 
 	// Assert.
 	if got := onlyPrompt(t, latest(t, r)).GetSentNow(); got != nil {
@@ -833,7 +813,7 @@ func TestTrayCarriesAHeldSessionAct(t *testing.T) {
 			held.Act = &act
 
 			// Act.
-			r.SetHeldPrompts(testWS, []wsm.HeldPrompt{held})
+			r.SetHeldPrompts(testWS, []wsm.HeldPrompt{held}, false)
 
 			// Assert.
 			if got := tc.want(onlyPrompt(t, latest(t, r)).GetAct()); got != tc.act.Value {
@@ -848,7 +828,7 @@ func TestTrayCarriesNoActForAPrompt(t *testing.T) {
 	r, _ := newRenderer(t)
 
 	// Act.
-	r.SetHeldPrompts(testWS, []wsm.HeldPrompt{hold("t1", "fix it")})
+	r.SetHeldPrompts(testWS, []wsm.HeldPrompt{hold("t1", "fix it")}, false)
 
 	// Assert.
 	if act := onlyPrompt(t, latest(t, r)).GetAct(); act != nil {
@@ -863,7 +843,7 @@ func TestTrayRecordsAnUnknownActLoudly(t *testing.T) {
 	held.Act = &wsm.HeldAct{Kind: "theme", Value: "dark"}
 
 	// Act.
-	r.SetHeldPrompts(testWS, []wsm.HeldPrompt{held})
+	r.SetHeldPrompts(testWS, []wsm.HeldPrompt{held}, false)
 
 	// Assert.
 	if act := onlyPrompt(t, latest(t, r)).GetAct(); act != nil {
@@ -881,7 +861,7 @@ func TestTrayMarksACoalescedHold(t *testing.T) {
 	held.Coalesced = true
 
 	// Act.
-	r.SetHeldPrompts(testWS, []wsm.HeldPrompt{held})
+	r.SetHeldPrompts(testWS, []wsm.HeldPrompt{held}, false)
 
 	// Assert.
 	if onlyPrompt(t, latest(t, r)).GetCoalesced() == nil {
@@ -898,7 +878,7 @@ func TestTrayComposesTheCoalescedNote(t *testing.T) {
 	held.Coalesced = true
 
 	// Act.
-	r.SetHeldPrompts(testWS, []wsm.HeldPrompt{held})
+	r.SetHeldPrompts(testWS, []wsm.HeldPrompt{held}, false)
 
 	// Assert.
 	got := promptStatus(onlyPrompt(t, latest(t, r)))
@@ -1004,20 +984,6 @@ func TestTrayOffersFoldAbove(t *testing.T) {
 			},
 			want: []string{"", "t1"},
 		},
-		{
-			name: "a prompt kept at a cold gate's answer between two prompts is passed over, and offers no fold itself",
-			holds: []wsm.HeldPrompt{
-				hold("t1", "first"),
-				func() wsm.HeldPrompt {
-					h := queuedSecond("t2", "kept")
-					kind := wsm.HoldColdGateAnswered
-					h.Hold = &kind
-					return h
-				}(),
-				func() wsm.HeldPrompt { h := hold("t3", "third"); h.QueuedAt = queuedAt.Add(2 * time.Second); return h }(),
-			},
-			want: []string{"", "", "t1"},
-		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -1026,7 +992,7 @@ func TestTrayOffersFoldAbove(t *testing.T) {
 			r.SetEditing(testWS, tt.editing)
 
 			// Act.
-			r.SetHeldPrompts(testWS, tt.holds)
+			r.SetHeldPrompts(testWS, tt.holds, false)
 
 			// Assert.
 			got := prompts(t, latest(t, r))
@@ -1052,7 +1018,7 @@ func TestTrayDrawsNoCardForADaemonNotice(t *testing.T) {
 	sent.QueuedAt = queuedAt.Add(time.Second)
 
 	// Act.
-	r.SetHeldPrompts(testWS, []wsm.HeldPrompt{notice, sent})
+	r.SetHeldPrompts(testWS, []wsm.HeldPrompt{notice, sent}, false)
 
 	// Assert.
 	cards := latest(t, r)
@@ -1071,7 +1037,7 @@ func TestTrayCardCarriesTheSenderHeaderItsResolverNames(t *testing.T) {
 	held := []wsm.HeldPrompt{hold("t1", "look at this")}
 
 	// Act.
-	cards := holds.Prompts(held, "", holds.ShimStartNone, textBody, func(wsm.HeldPrompt) *frontendv1.FeedAgentPromptAddress { return header }, dlog.NewTestSurfaces().Global())
+	cards := holds.Prompts(held, "", holds.ShimStartNone, false, textBody, func(wsm.HeldPrompt) *frontendv1.FeedAgentPromptAddress { return header }, dlog.NewTestSurfaces().Global())
 
 	// Assert.
 	if len(cards) != 1 || cards[0].Prompt.GetSender() != header {
@@ -1084,10 +1050,42 @@ func TestTrayCardOfAPromptNoAgentSentHasNoSender(t *testing.T) {
 	r, _ := newRenderer(t)
 
 	// Act.
-	r.SetHeldPrompts(testWS, []wsm.HeldPrompt{hold("t1", "look at this")})
+	r.SetHeldPrompts(testWS, []wsm.HeldPrompt{hold("t1", "look at this")}, false)
 
 	// Assert.
 	if got := onlyPrompt(t, latest(t, r)).GetSender(); got != nil {
 		t.Fatalf("sender = %v, want none", got)
+	}
+}
+
+// A prompt waiting on the session is drawn at the cold gate exactly while the
+// gate stands, and no other hold is (owner ruling, 2026-12-22).
+func TestTrayDrawsTheColdGateExactlyWhileItStands(t *testing.T) {
+	tests := []struct {
+		name string
+		kind wsm.HoldKind
+		gate bool
+		want string
+	}{
+		{name: "a session wait, the gate there", kind: wsm.HoldReconnect, gate: true, want: "cold_gate"},
+		{name: "a session wait, the gate not there", kind: wsm.HoldReconnect, gate: false, want: "reconnect"},
+		{name: "a merge's hold, the gate there", kind: wsm.HoldMerge, gate: true, want: "merge"},
+		{name: "a build refresh's hold, the gate there", kind: wsm.HoldBuildRefresh, gate: true, want: "build_refresh"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange.
+			r, _ := newRenderer(t)
+			held := hold("t1", "queued")
+			held.Hold = kindOf(tc.kind)
+
+			// Act.
+			r.SetHeldPrompts(testWS, []wsm.HeldPrompt{held}, tc.gate)
+
+			// Assert.
+			if got := holdName(onlyPrompt(t, latest(t, r))); got != tc.want {
+				t.Fatalf("hold arm = %q, want %q", got, tc.want)
+			}
+		})
 	}
 }

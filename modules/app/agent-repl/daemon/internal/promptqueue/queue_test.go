@@ -452,7 +452,7 @@ func TestAnUnresolvedWorkspaceIsNotWatched(t *testing.T) {
 }
 
 func TestStandingSessionHold(t *testing.T) {
-	reconnect, coldGate, merge := wsm.HoldReconnect, wsm.HoldColdGate, wsm.HoldMerge
+	reconnect, merge := wsm.HoldReconnect, wsm.HoldMerge
 	retired := &wsm.Tombstone{Kind: tombstoneDropped}
 	tests := []struct {
 		name string
@@ -461,8 +461,6 @@ func TestStandingSessionHold(t *testing.T) {
 	}{
 		{name: "a standing reconnect hold", held: wsm.HeldPrompt{Hold: &reconnect}, want: true},
 		{name: "a retired reconnect hold", held: wsm.HeldPrompt{Hold: &reconnect, Tombstone: retired}, want: false},
-		{name: "a standing cold-gate hold", held: wsm.HeldPrompt{Hold: &coldGate}, want: true},
-		{name: "a retired cold-gate hold", held: wsm.HeldPrompt{Hold: &coldGate, Tombstone: retired}, want: false},
 		{name: "a standing hold of another kind", held: wsm.HeldPrompt{Hold: &merge}, want: false},
 		{name: "a standing prompt with no hold", held: wsm.HeldPrompt{}, want: false},
 	}

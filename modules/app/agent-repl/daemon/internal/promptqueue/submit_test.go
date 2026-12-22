@@ -943,7 +943,7 @@ func TestAGateWaitingPromptStandsOnTheGatesHoldOrWait(t *testing.T) {
 			if err != nil {
 				t.Fatalf("HeldPrompts: %v", err)
 			}
-			if len(held) != 1 || held[0].Hold == nil || *held[0].Hold != wsm.HoldColdGate {
+			if len(held) != 1 || held[0].Hold == nil || *held[0].Hold != wsm.HoldReconnect {
 				t.Fatalf("held = %+v, want the prompt on the cold gate's hold", held)
 			}
 		})

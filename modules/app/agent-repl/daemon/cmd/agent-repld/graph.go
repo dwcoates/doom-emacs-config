@@ -1266,6 +1266,7 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 		Lifecycles:     lifecycles,
 		ColdGateRaised: coldGateRaiseSinks{
 			cache:     cacheKeeper.ColdGateRaised,
+			holds:     lifecycle.OnColdGateChanged,
 			followers: edges.ColdGated,
 			queue: func() coldGateQueue {
 				if coldGates == nil {
@@ -1278,6 +1279,7 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 			log:               log,
 		}.raised,
 		ColdGateRetired: func(ws ids.WorkspaceID) {
+			lifecycle.OnColdGateChanged(ws)
 			if queue := coldGates; queue != nil {
 				queue.ColdGateRetired(ws)
 			}
@@ -1415,10 +1417,7 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 		},
 		// AN AGENT'S PROMPT AT A COLD GATE PASSES IT, through the verbs'
 		// one compaction (pass-gate's), built after the queue.
-		GatePass: gatePasser{f: verbsRef, log: log},
-		// The standing gate offers its compact-and-resume answer exactly
-		// while prompts are held at it.
-		ColdGateHeld:  fleet.SetColdGateHeld,
+		GatePass:      gatePasser{f: verbsRef, log: log},
 		DrainRefusals: refusalNoter{ref: &drainController},
 		// A held-prompt edit is state on the host view; the server exists only
 		// later, so the publish reads it out of the relay forwarder.

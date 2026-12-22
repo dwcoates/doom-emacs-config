@@ -3190,9 +3190,9 @@ other drop retires every view of it, its feed row included
 
 A prompt never answers the gate (judgement call 11; owner, re-affirmed
 2026-10-10). A NEW prompt is refused `cold_gate`. One already held when a
-revival parks at the gate waits in the held tray under the `cold_gate` hold,
-badge "awaiting cold gate", and the session the gate's answer brings up
-delivers it (`daemon/AGENTS.md`, "A prompt waits at the cold gate").
+revival parks at the gate waits in the held tray, drawn at the gate (badge
+"awaiting cold gate") exactly while the gate stands, and is sent once the
+gate is gone, unless the answer cleared the context (`daemon/AGENTS.md`, "A prompt waits at the cold gate").
 
 ## What each status color means
 

@@ -60,7 +60,6 @@ import type {
   HeldPromptBuildRefreshHold,
   HeldPromptClassificationError,
   HeldPromptClassifying,
-  HeldPromptColdGateAnsweredHold,
   HeldPromptColdGateHold,
   HeldPromptDaemonHeld,
   HeldPromptHoldForTurnEnd,
@@ -163,7 +162,7 @@ export const NO_RELEASE_TITLES: Readonly<Record<string, string>> = {
   merge:
     "a merge is driving the session, so a prompt sent now would run inside it — it is delivered the moment the merge ends",
   coldGate:
-    "the session is parked at its cold gate, and a prompt never answers the gate — the gate's answer decides it: clear discards it, pay and compact keep it for you to send, compact and resume sends it",
+    "the session is parked at its cold gate, and a prompt never answers the gate — it is sent once the gate is gone, and clearing the context discards it",
 };
 
 /**
@@ -351,7 +350,6 @@ function holdCardHooks(hold: string | null): string[] {
     case "reconnect":
     case "loading":
     case "coldGate":
-    case "coldGateAnswered":
       // The card's `data-hold` names the wait; it wears no hook of its own.
       return ["held-right"];
     default:
@@ -606,11 +604,6 @@ function drawHold(
       return drawHeldPromptMergeHold(hold.value, `${path}.merge`);
     case "coldGate":
       return drawHeldPromptColdGateHold(hold.value, `${path}.cold_gate`);
-    case "coldGateAnswered":
-      return drawHeldPromptColdGateAnsweredHold(
-        hold.value,
-        `${path}.cold_gate_answered`,
-      );
     default: {
       const other: { case: string } = hold;
       return unreachableArm(path, other.case);
@@ -691,21 +684,6 @@ export function drawHeldPromptColdGateHold(
     context: { path },
   });
   return "coldGate";
-}
-
-/**
- * Kept when the cold gate was answered with pay or compact: only the reader's
- * own "Send now" sends it. Empty on the wire: presence is the fact.
- */
-export function drawHeldPromptColdGateAnsweredHold(
-  _u: HeldPromptColdGateAnsweredHold,
-  path: string,
-): HeldStatus {
-  log.debug("drawing a hold kept at the cold gate's answer", {
-    operation: "held.held-prompt.cold-gate-answered-hold",
-    context: { path },
-  });
-  return "coldGateAnswered";
 }
 
 /** What the actions row needs to know about the entry it acts on. */
@@ -1295,7 +1273,6 @@ export const HELD_STATUS_BADGES = {
   loading: "teal",
   coldGate: "teal",
   awaitingDelivery: "muted",
-  coldGateAnswered: "muted",
   editing: "run",
   sentNow: "run",
 } as const satisfies Record<HeldStatus, HeldBadgeTone>;

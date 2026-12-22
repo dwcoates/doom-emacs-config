@@ -90,7 +90,7 @@ func TestAColdGatedRevivalHoldsItsPromptAtTheGate(t *testing.T) {
 	h := revivedIntoTheGate(t)
 
 	// Assert
-	if !heldUnder(h, "t1", wsm.HoldColdGate) {
+	if !heldUnder(h, "t1", wsm.HoldReconnect) {
 		t.Fatalf("hold = %+v, want t1 held at the cold gate", h.db.hold("t1"))
 	}
 }
@@ -151,8 +151,8 @@ func TestAColdGatedRevivalPublishesTheColdGateHold(t *testing.T) {
 
 	// Assert
 	last := h.holds.last()
-	if len(last) != 1 || last[0].Hold == nil || *last[0].Hold != wsm.HoldColdGate {
-		t.Fatalf("last tray = %+v, want t1 drawn at the cold gate", last)
+	if len(last) != 1 || last[0].Hold == nil || *last[0].Hold != wsm.HoldReconnect || !h.holds.lastAtColdGate() {
+		t.Fatalf("last tray = %+v, at the gate = %v; want t1 drawn at the cold gate", last, h.holds.lastAtColdGate())
 	}
 }
 
@@ -225,7 +225,7 @@ func TestASessionUpReleaseHoldsAStrandedPromptAtTheStandingGate(t *testing.T) {
 	h.q.ReleaseReconnectHolds(theWorkspace)
 
 	// Assert
-	if !heldUnder(h, "t1", wsm.HoldColdGate) {
+	if !heldUnder(h, "t1", wsm.HoldReconnect) {
 		t.Fatalf("hold = %+v, want the stranded prompt held at the cold gate", h.db.hold("t1"))
 	}
 }
@@ -261,7 +261,7 @@ func TestAPopIntoAParkedSessionHoldsTheEntryAtTheGate(t *testing.T) {
 	d.unlock()
 
 	// Assert
-	if delivered || err != nil || !heldUnder(h, "t1", wsm.HoldColdGate) {
+	if delivered || err != nil || !heldUnder(h, "t1", wsm.HoldReconnect) {
 		t.Fatalf("pop = (%v, %v), hold = %+v, want nothing delivered and t1 held at the gate", delivered, err, h.db.hold("t1"))
 	}
 }
@@ -331,7 +331,7 @@ func TestADeliveryWhoseRevivalParksAtTheGateHoldsTheEntryThere(t *testing.T) {
 	d.unlock()
 
 	// Assert
-	if sent || err != nil || !heldUnder(h, "t1", wsm.HoldColdGate) {
+	if sent || err != nil || !heldUnder(h, "t1", wsm.HoldReconnect) {
 		t.Fatalf("deliverHeld = (%v, %v), hold = %+v, want t1 held at the gate with no error", sent, err, h.db.hold("t1"))
 	}
 }
@@ -363,7 +363,7 @@ func TestALeaseEndingOverAParkedSessionHoldsItsPromptsAtTheGate(t *testing.T) {
 	h.q.OnLeaseChanged(theWorkspace)
 
 	// Assert
-	if !heldUnder(h, "t1", wsm.HoldColdGate) || len(h.sender.started()) != 0 {
+	if !heldUnder(h, "t1", wsm.HoldReconnect) || len(h.sender.started()) != 0 {
 		t.Fatalf("hold = %+v, started = %v, want t1 held at the gate and nothing sent", h.db.hold("t1"), h.sender.started())
 	}
 }

@@ -127,7 +127,7 @@ func TestStandingHoldsAreHeldInQueueOrderUnderTheirPromptRowIDs(t *testing.T) {
 	// Act
 	h.resolver.SetHeldPrompts(testWorkspace, []wsm.HeldPrompt{
 		standingHold("turn-2", "second", 10), standingHold("turn-1", "first", 0),
-	})
+	}, false)
 
 	// Assert
 	want := []string{h.promptRowID("turn-1"), h.promptRowID("turn-2")}
@@ -142,7 +142,7 @@ func TestAHoldsChangeIsPublishedOnTheRootFeed(t *testing.T) {
 	_, pubs := h.rootPublications()
 
 	// Act
-	h.resolver.SetHeldPrompts(testWorkspace, []wsm.HeldPrompt{standingHold("turn-1", "first", 0)})
+	h.resolver.SetHeldPrompts(testWorkspace, []wsm.HeldPrompt{standingHold("turn-1", "first", 0)}, false)
 
 	// Assert
 	pub := next(t, pubs)
@@ -160,7 +160,7 @@ func TestAnOrdinaryHoldsChangeNamesNoFold(t *testing.T) {
 	_, pubs := h.rootPublications()
 
 	// Act
-	h.resolver.SetHeldPrompts(testWorkspace, []wsm.HeldPrompt{standingHold("turn-1", "first", 0)})
+	h.resolver.SetHeldPrompts(testWorkspace, []wsm.HeldPrompt{standingHold("turn-1", "first", 0)}, false)
 
 	// Assert
 	if folds := next(t, pubs).Held.GetFolds(); len(folds) != 0 {
@@ -173,11 +173,11 @@ func TestAFoldIsPublishedNamingBothHeldItems(t *testing.T) {
 	h := newHarness(t)
 	h.resolver.SetHeldPrompts(testWorkspace, []wsm.HeldPrompt{
 		standingHold("turn-1", "first", 0), standingHold("turn-2", "second", 10),
-	})
+	}, false)
 	_, pubs := h.rootPublications()
 
 	// Act
-	h.resolver.FoldHeldPrompts(testWorkspace, []wsm.HeldPrompt{standingHold("turn-1", "first\n\nsecond", 0)},
+	h.resolver.FoldHeldPrompts(testWorkspace, []wsm.HeldPrompt{standingHold("turn-1", "first\n\nsecond", 0)}, false,
 		holds.Fold{From: "turn-2", Into: "turn-1"})
 
 	// Assert
@@ -197,11 +197,11 @@ func TestAFoldIsPublishedWhenTheSectionDrawsNeitherItem(t *testing.T) {
 	// still the change's to name.
 	h := newHarness(t)
 	standing := []wsm.HeldPrompt{standingHold("turn-1", "first", 0)}
-	h.resolver.SetHeldPrompts(testWorkspace, standing)
+	h.resolver.SetHeldPrompts(testWorkspace, standing, false)
 	_, pubs := h.rootPublications()
 
 	// Act
-	h.resolver.FoldHeldPrompts(testWorkspace, standing, holds.Fold{From: "turn-8", Into: "turn-9"})
+	h.resolver.FoldHeldPrompts(testWorkspace, standing, false, holds.Fold{From: "turn-8", Into: "turn-9"})
 
 	// Assert
 	if folds := next(t, pubs).Held.GetFolds(); len(folds) != 1 {
@@ -213,11 +213,11 @@ func TestAnUnchangedSectionIsNotPublishedAgain(t *testing.T) {
 	// Arrange
 	h := newHarness(t)
 	holds := []wsm.HeldPrompt{standingHold("turn-1", "first", 0)}
-	h.resolver.SetHeldPrompts(testWorkspace, holds)
+	h.resolver.SetHeldPrompts(testWorkspace, holds, false)
 	_, pubs := h.rootPublications()
 
 	// Act: the same holds, then a marker row.
-	h.resolver.SetHeldPrompts(testWorkspace, holds)
+	h.resolver.SetHeldPrompts(testWorkspace, holds, false)
 	h.deliverPrompt("turn-9", "a marker")
 
 	// Assert: the marker is the first publication after the pin.
@@ -229,7 +229,7 @@ func TestAnUnchangedSectionIsNotPublishedAgain(t *testing.T) {
 func TestTheOpenedRootPageCarriesTheSectionAtThePin(t *testing.T) {
 	// Arrange
 	h := newHarness(t)
-	h.resolver.SetHeldPrompts(testWorkspace, []wsm.HeldPrompt{standingHold("turn-1", "first", 0)})
+	h.resolver.SetHeldPrompts(testWorkspace, []wsm.HeldPrompt{standingHold("turn-1", "first", 0)}, false)
 
 	// Act
 	held, _ := h.rootPublications()
@@ -243,7 +243,7 @@ func TestTheOpenedRootPageCarriesTheSectionAtThePin(t *testing.T) {
 func TestAnOpenedSubFeedCarriesNoSection(t *testing.T) {
 	// Arrange
 	h := newHarness(t)
-	h.resolver.SetHeldPrompts(testWorkspace, []wsm.HeldPrompt{standingHold("turn-1", "first", 0)})
+	h.resolver.SetHeldPrompts(testWorkspace, []wsm.HeldPrompt{standingHold("turn-1", "first", 0)}, false)
 	lease := ids.LeaseID("lease-7")
 
 	// Act
@@ -261,7 +261,7 @@ func TestAnOpenedSubFeedCarriesNoSection(t *testing.T) {
 func TestAMirroredHoldSettlesAsOnePublicationCarryingItsRow(t *testing.T) {
 	// Arrange
 	h := newHarness(t)
-	h.resolver.SetHeldPrompts(testWorkspace, []wsm.HeldPrompt{standingHold("turn-1", "first", 0)})
+	h.resolver.SetHeldPrompts(testWorkspace, []wsm.HeldPrompt{standingHold("turn-1", "first", 0)}, false)
 	_, pubs := h.rootPublications()
 
 	// Act
@@ -284,7 +284,7 @@ func TestAMirroredHoldSettlesAsOnePublicationCarryingItsRow(t *testing.T) {
 func TestARetiredMirrorReturnsItsStandingHoldInOnePublication(t *testing.T) {
 	// Arrange
 	h := newHarness(t)
-	h.resolver.SetHeldPrompts(testWorkspace, []wsm.HeldPrompt{standingHold("turn-1", "first", 0)})
+	h.resolver.SetHeldPrompts(testWorkspace, []wsm.HeldPrompt{standingHold("turn-1", "first", 0)}, false)
 	h.mirror("turn-1", "first")
 	_, pubs := h.rootPublications()
 
@@ -310,7 +310,7 @@ func TestAMirrorAtAnotherFeedLeavesTheRootSectionWithoutARow(t *testing.T) {
 	h := newHarness(t)
 	lease := ids.LeaseID("lease-7")
 	h.resolver.AddressTurn(testWorkspace, "turn-1", &sessionwatcher.OutputAddress{Feed: feedid.Feed{Merge: &lease}})
-	h.resolver.SetHeldPrompts(testWorkspace, []wsm.HeldPrompt{standingHold("turn-1", "first", 0)})
+	h.resolver.SetHeldPrompts(testWorkspace, []wsm.HeldPrompt{standingHold("turn-1", "first", 0)}, false)
 	_, pubs := h.rootPublications()
 
 	// Act
@@ -330,7 +330,7 @@ func TestARetiredHoldIsNotHeld(t *testing.T) {
 	retired.Tombstone = &wsm.Tombstone{Kind: "delivered", At: heldQueuedAt}
 
 	// Act
-	h.resolver.SetHeldPrompts(testWorkspace, []wsm.HeldPrompt{retired})
+	h.resolver.SetHeldPrompts(testWorkspace, []wsm.HeldPrompt{retired}, false)
 
 	// Assert
 	if got := itemIDs(h.heldNow()); len(got) != 0 {
@@ -341,7 +341,7 @@ func TestARetiredHoldIsNotHeld(t *testing.T) {
 func TestTheEditClaimMarksItsHeldPrompt(t *testing.T) {
 	// Arrange
 	h := newHarness(t)
-	h.resolver.SetHeldPrompts(testWorkspace, []wsm.HeldPrompt{standingHold("turn-1", "first", 0)})
+	h.resolver.SetHeldPrompts(testWorkspace, []wsm.HeldPrompt{standingHold("turn-1", "first", 0)}, false)
 
 	// Act
 	h.resolver.SetEditing(testWorkspace, "turn-1")
@@ -355,7 +355,7 @@ func TestTheEditClaimMarksItsHeldPrompt(t *testing.T) {
 func TestAResetKeepsTheSection(t *testing.T) {
 	// Arrange
 	h := newHarness(t)
-	h.resolver.SetHeldPrompts(testWorkspace, []wsm.HeldPrompt{standingHold("turn-1", "first", 0)})
+	h.resolver.SetHeldPrompts(testWorkspace, []wsm.HeldPrompt{standingHold("turn-1", "first", 0)}, false)
 
 	// Act
 	h.resolver.ResetWorkspace(testWorkspace, "a bind")
@@ -402,7 +402,7 @@ func (h *harness) ingressID(key string) string {
 func TestIngressEntriesAreHeldAfterTheStandingHoldsUnderTheirOwnIDs(t *testing.T) {
 	// Arrange
 	h := newHarness(t)
-	h.resolver.SetHeldPrompts(testWorkspace, []wsm.HeldPrompt{standingHold("turn-1", "first", 0)})
+	h.resolver.SetHeldPrompts(testWorkspace, []wsm.HeldPrompt{standingHold("turn-1", "first", 0)}, false)
 
 	// Act
 	h.resolver.SetIngressPending(testWorkspace, []holds.IngressEntry{ingressEntry("k-1", "a"), ingressEntry("k-2", "b")})
@@ -437,7 +437,7 @@ func TestAHeldCardDrawsWhatWasSaidAsTheDaemonsParse(t *testing.T) {
 	h := newHarness(t)
 
 	// Act
-	h.resolver.SetHeldPrompts(testWorkspace, []wsm.HeldPrompt{standingHold("turn-1", heldTree, 0)})
+	h.resolver.SetHeldPrompts(testWorkspace, []wsm.HeldPrompt{standingHold("turn-1", heldTree, 0)}, false)
 
 	// Assert
 	got := onlyDrawnText(t, h.heldNow().GetItems()[0].GetPrompt().GetBody())
@@ -511,7 +511,7 @@ func TestAClaimedEntrySettlesIntoItsHoldInOnePublication(t *testing.T) {
 	_, pubs := h.rootPublications()
 
 	// Act
-	h.resolver.SetHeldPrompts(testWorkspace, []wsm.HeldPrompt{standingHold("turn-1", "a", 0)})
+	h.resolver.SetHeldPrompts(testWorkspace, []wsm.HeldPrompt{standingHold("turn-1", "a", 0)}, false)
 
 	// Assert
 	pub := next(t, pubs)
@@ -549,10 +549,10 @@ func TestASettledEntryNeverReturnsWhenItsHoldLeaves(t *testing.T) {
 	h := newHarness(t)
 	h.resolver.SetIngressPending(testWorkspace, []holds.IngressEntry{ingressEntry("k-1", "a")})
 	h.resolver.ClaimIngress(testWorkspace, "k-1", "turn-1")
-	h.resolver.SetHeldPrompts(testWorkspace, []wsm.HeldPrompt{standingHold("turn-1", "a", 0)})
+	h.resolver.SetHeldPrompts(testWorkspace, []wsm.HeldPrompt{standingHold("turn-1", "a", 0)}, false)
 
 	// Act: the hold is folded away before the ingress drops the entry.
-	h.resolver.SetHeldPrompts(testWorkspace, nil)
+	h.resolver.SetHeldPrompts(testWorkspace, nil, false)
 
 	// Assert
 	if got := itemIDs(h.heldNow()); len(got) != 0 {
@@ -583,7 +583,7 @@ func TestStatingEntriesForgetsTheClaimsOfEntriesNoLongerStated(t *testing.T) {
 
 	// Act: an entry under the same key is stated again.
 	h.resolver.SetIngressPending(testWorkspace, []holds.IngressEntry{ingressEntry("k-1", "a")})
-	h.resolver.SetHeldPrompts(testWorkspace, []wsm.HeldPrompt{standingHold("turn-1", "a", 0)})
+	h.resolver.SetHeldPrompts(testWorkspace, []wsm.HeldPrompt{standingHold("turn-1", "a", 0)}, false)
 
 	// Assert
 	want := []string{h.promptRowID("turn-1"), h.ingressID("k-1")}
@@ -607,7 +607,7 @@ func TestAHeldCardDrawsItsBodyAsThePromptsRowWill(t *testing.T) {
 	})
 
 	// Act
-	h.resolver.SetHeldPrompts(testWorkspace, []wsm.HeldPrompt{hold})
+	h.resolver.SetHeldPrompts(testWorkspace, []wsm.HeldPrompt{hold}, false)
 
 	// Assert
 	blocks := h.heldNow().GetItems()[0].GetPrompt().GetBody().GetBlocks()

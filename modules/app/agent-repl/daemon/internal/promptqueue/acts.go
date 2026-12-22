@@ -129,7 +129,8 @@ func (q *queue) submitSessionAct(ctx context.Context, ws ids.WorkspaceID, act Ac
 	}
 
 	if cut {
-		if kind, why, waiting := q.sessionWait(ws); waiting {
+		if _, why, waiting := q.sessionWait(ws); waiting {
+			kind := wsm.HoldReconnect
 			sub := heldActSubmission(ws, act)
 			if _, err := q.hold(ctx, sub, "", &leaseHold{kind: kind}, log); err != nil {
 				return false, err

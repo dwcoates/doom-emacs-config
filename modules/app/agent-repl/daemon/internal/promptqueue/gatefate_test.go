@@ -23,39 +23,86 @@ func answered(t *testing.T, h *harness, fate GateFate) {
 	}
 }
 
-// keptAtAnEarlierGate holds t1 at a gate the user answered with KEEP, and
-// brings the session up as that answer does.
-func keptAtAnEarlierGate(t *testing.T) *harness {
+// drawnAtColdGate answers whether the last published tray drew its waiting
+// prompts at the cold gate.
+func drawnAtColdGate(t *testing.T, h *harness) bool {
 	t.Helper()
-	h := revivedIntoTheGate(t)
-	answered(t, h, GateKeep)
-	answerGate(h)
-	h.q.ReleaseReconnectHolds(theWorkspace)
-	return h
+	return h.holds.lastAtColdGate()
 }
 
-// lastGateCount answers the last count of prompts held at a gate the queue
-// reported.
-func (h *harness) lastGateCount(t *testing.T) int {
-	t.Helper()
-	h.gateMu.Lock()
-	defer h.gateMu.Unlock()
-	if len(h.gateCounts) == 0 {
-		t.Fatal("the queue reported no count of prompts held at a cold gate")
+// THE ONE RULE (owner ruling, 2026-12-22): a prompt is held for the cold gate
+// if and only if the gate stands, however the gate came to be gone.
+func TestAPromptIsHeldForTheColdGateExactlyWhileItStands(t *testing.T) {
+	tests := []struct {
+		name  string
+		stand bool
+	}{
+		{name: "the gate there: held", stand: true},
+		{name: "the gate not there: not held", stand: false},
 	}
-	return h.gateCounts[len(h.gateCounts)-1]
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			h := revivedIntoTheGate(t)
+			if !tc.stand {
+				answerGate(h)
+			}
+
+			// Act
+			h.q.ReleaseReconnectHolds(theWorkspace)
+
+			// Assert
+			held := !started(h, "t1")
+			if held != tc.stand {
+				t.Fatalf("held = %v, want %v: t1 = %+v, started = %v", held, tc.stand, h.db.hold("t1"), h.sender.started())
+			}
+			if tc.stand && !drawnAtColdGate(t, h) {
+				t.Fatal("the tray does not draw the held prompt at the cold gate")
+			}
+		})
+	}
+}
+
+func TestTheTrayDrawsAWaitingPromptAtTheGateOnlyWhileItStands(t *testing.T) {
+	// Arrange: the gate is gone and the session is still not up.
+	h := revivedIntoTheGate(t)
+	h.coldGate = ""
+
+	// Act
+	h.q.ReleaseReconnectHolds(theWorkspace)
+
+	// Assert
+	if drawnAtColdGate(t, h) || !heldUnder(h, "t1", wsm.HoldReconnect) {
+		t.Fatalf("at the gate = %v, t1 = %+v; want it waiting on the session alone", drawnAtColdGate(t, h), h.db.hold("t1"))
+	}
+}
+
+// DEFECT 2 (2026-12-22): a prompt left held after the gate kept a merge's
+// compaction waiting behind it without end. Nothing is left held now.
+func TestACompactionIsNotQueuedBehindAPromptOnceTheGateIsGone(t *testing.T) {
+	// Arrange
+	h := revivedIntoTheGate(t)
+	answered(t, h, GateSend)
+	answerGate(h)
+
+	// Act
+	h.q.ReleaseReconnectHolds(theWorkspace)
+
+	// Assert
+	standing, err := h.db.HeldPrompts(context.Background(), theWorkspace)
+	if err != nil || len(standing) != 0 || !started(h, "t1") {
+		t.Fatalf("standing = %+v, err = %v, started = %v; want t1 sent and nothing left for an act to wait behind", standing, err, h.sender.started())
+	}
 }
 
 func TestAnsweringTheGateSettlesTheHeldPromptsFate(t *testing.T) {
 	tests := []struct {
-		name string
-		fate GateFate
-		// wantHold is the hold t1 stands on afterwards; nil wants it retired.
-		wantHold *wsm.HoldKind
+		name          string
+		fate          GateFate
+		wantDiscarded bool
 	}{
-		{name: "clear discards it", fate: GateDiscard, wantHold: nil},
-		{name: "pay or compact keeps it for the user", fate: GateKeep, wantHold: kindPtr(wsm.HoldColdGateAnswered)},
-		{name: "compact and resume leaves it to be sent", fate: GateSend, wantHold: kindPtr(wsm.HoldColdGate)},
+		{name: "clear discards it", fate: GateDiscard, wantDiscarded: true},
+		{name: "every other answer leaves it to be sent", fate: GateSend},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -64,147 +111,21 @@ func TestAnsweringTheGateSettlesTheHeldPromptsFate(t *testing.T) {
 
 			// Act
 			answered(t, h, tc.fate)
-
-			// Assert
-			got := h.db.hold("t1")
-			if tc.wantHold == nil {
-				if got.Tombstone == nil || got.Tombstone.Kind != tombstoneCleared {
-					t.Fatalf("hold = %+v, want t1 retired as cleared at the cold gate", got)
-				}
-				return
-			}
-			if !heldUnder(h, "t1", *tc.wantHold) {
-				t.Fatalf("hold = %+v, want t1 standing on %s", got, *tc.wantHold)
-			}
-		})
-	}
-}
-
-func TestOnlyTheSendFateDeliversOnceTheSessionIsUp(t *testing.T) {
-	tests := []struct {
-		name        string
-		fate        GateFate
-		wantStarted int
-	}{
-		{name: "clear sends nothing", fate: GateDiscard, wantStarted: 0},
-		{name: "pay or compact sends nothing", fate: GateKeep, wantStarted: 0},
-		{name: "compact and resume sends the held prompt", fate: GateSend, wantStarted: 1},
-	}
-	for _, tc := range tests {
-		t.Run(tc.name, func(t *testing.T) {
-			// Arrange
-			h := revivedIntoTheGate(t)
-			answered(t, h, tc.fate)
 			answerGate(h)
-
-			// Act: the answer's session-up edge.
 			h.q.ReleaseReconnectHolds(theWorkspace)
 
 			// Assert
-			if got := h.sender.started(); len(got) != tc.wantStarted {
-				t.Fatalf("started = %v, want %d turn(s)", got, tc.wantStarted)
+			if tc.wantDiscarded {
+				got := h.db.hold("t1")
+				if got.Tombstone == nil || got.Tombstone.Kind != tombstoneCleared || started(h, "t1") {
+					t.Fatalf("hold = %+v, started = %v; want t1 retired as cleared and never sent", got, h.sender.started())
+				}
+				return
+			}
+			if !started(h, "t1") {
+				t.Fatalf("started = %v, want t1 sent", h.sender.started())
 			}
 		})
-	}
-}
-
-func TestAKeptPromptIsNotDeliveredByATurnEnd(t *testing.T) {
-	// Arrange
-	h := keptAtAnEarlierGate(t)
-	running(t, h, "later-turn", "something else")
-	h.watcher.idle()
-
-	// Act
-	h.q.OnTurnEnded(theWorkspace, "later-turn", wsm.CloseCompleted)
-
-	// Assert
-	if got := h.sender.started(); len(got) != 0 || !heldUnder(h, "t1", wsm.HoldColdGateAnswered) {
-		t.Fatalf("started = %v, t1 = %+v; want nothing sent and the kept prompt still kept", got, h.db.hold("t1"))
-	}
-}
-
-func TestASubmissionBesideAKeptPromptIsDeliveredAndLeavesItKept(t *testing.T) {
-	// Arrange
-	h := keptAtAnEarlierGate(t)
-
-	// Act
-	disposition, err := h.q.Submit(context.Background(), submission("t2", "a fresh prompt"))
-
-	// Assert
-	if err != nil || !disposition.Delivered || !heldUnder(h, "t1", wsm.HoldColdGateAnswered) {
-		t.Fatalf("disposition = %+v, err = %v, t1 = %+v; want t2 delivered and t1 still kept", disposition, err, h.db.hold("t1"))
-	}
-}
-
-func TestAPromptQueuedAfterAKeptOneIsNotJudgedAgainstIt(t *testing.T) {
-	// Arrange
-	h := keptAtAnEarlierGate(t)
-	strandedRow(t, h, "t2")
-
-	// Act
-	kind, _, err := h.q.itemAhead(context.Background(), theWorkspace, "t2")
-
-	// Assert
-	if err != nil || kind != aheadRunning {
-		t.Fatalf("itemAhead = %v, %v; want the running turn ahead, the kept prompt standing outside the line", kind, err)
-	}
-}
-
-func TestReleasingAKeptPromptDeliversIt(t *testing.T) {
-	// Arrange
-	h := keptAtAnEarlierGate(t)
-
-	// Act
-	err := h.q.Release(context.Background(), theWorkspace, "t1")
-
-	// Assert
-	if got := h.sender.started(); err != nil || len(got) != 1 || got[0] != "t1" {
-		t.Fatalf("Release = %v, started = %v; want t1 delivered", err, got)
-	}
-}
-
-func TestReleasingAKeptPromptAtAStandingGateIsRefused(t *testing.T) {
-	// Arrange: the kept prompt's session parked at a gate again.
-	h := keptAtAnEarlierGate(t)
-	parkAtGate(h)
-
-	// Act
-	err := h.q.Release(context.Background(), theWorkspace, "t1")
-
-	// Assert
-	refusedFor(t, h, err, RefusedColdGate)
-	if !heldUnder(h, "t1", wsm.HoldColdGateAnswered) {
-		t.Fatalf("Release = %v, t1 = %+v; want refused and t1 still kept", err, h.db.hold("t1"))
-	}
-}
-
-func TestALaterGatesClearDiscardsAKeptPrompt(t *testing.T) {
-	// Arrange
-	h := keptAtAnEarlierGate(t)
-	parkAtGate(h)
-
-	// Act
-	answered(t, h, GateDiscard)
-
-	// Assert
-	if got := h.db.hold("t1").Tombstone; got == nil || got.Kind != tombstoneCleared {
-		t.Fatalf("tombstone = %+v, want the kept prompt discarded", got)
-	}
-}
-
-func TestALaterGatesCompactAndResumeSendsAKeptPrompt(t *testing.T) {
-	// Arrange
-	h := keptAtAnEarlierGate(t)
-	parkAtGate(h)
-	answered(t, h, GateSend)
-	answerGate(h)
-
-	// Act
-	h.q.ReleaseReconnectHolds(theWorkspace)
-
-	// Assert
-	if got := h.sender.started(); len(got) != 1 || got[0] != "t1" {
-		t.Fatalf("started = %v, want the kept prompt sent", got)
 	}
 }
 
@@ -249,7 +170,7 @@ func TestAClearWhoseDiscardFailsIsRefusedAndDiscardsNothing(t *testing.T) {
 	err := h.q.ColdGateAnswered(context.Background(), theWorkspace, GateDiscard)
 
 	// Assert
-	if err == nil || !heldUnder(h, "t1", wsm.HoldColdGate) {
+	if err == nil || !heldUnder(h, "t1", wsm.HoldReconnect) {
 		t.Fatalf("ColdGateAnswered = %v, t1 = %+v; want an error and t1 still held at the gate", err, h.db.hold("t1"))
 	}
 }
@@ -269,45 +190,16 @@ func TestAClearWhoseDiscardFailsIsRecordedAtError(t *testing.T) {
 	}
 }
 
-func TestAKeepWhoseRestampFailsIsRefused(t *testing.T) {
-	// Arrange
-	h := revivedIntoTheGate(t)
-	h.db.holdErr = errors.New("disk full")
-
-	// Act
-	err := h.q.ColdGateAnswered(context.Background(), theWorkspace, GateKeep)
-
-	// Assert
-	if err == nil || !heldUnder(h, "t1", wsm.HoldColdGate) {
-		t.Fatalf("ColdGateAnswered = %v, t1 = %+v; want an error and t1 unmoved", err, h.db.hold("t1"))
-	}
-}
-
-func TestAKeepWhoseRestampFailsIsRecordedAtError(t *testing.T) {
-	// Arrange
-	h := revivedIntoTheGate(t)
-	h.db.holdErr = errors.New("disk full")
-
-	// Act
-	_ = h.q.ColdGateAnswered(context.Background(), theWorkspace, GateKeep)
-
-	// Assert
-	r, ok := dlog.FindRecord(h.log.Records(), dlog.RecordQuery{Level: "error", Operation: opColdGate, Message: "a prompt held at the cold gate could not be moved to its answer's hold; the answer is refused"})
-	if !ok || r.Context["turn"] != "t1" || r.Context["cause"] != "disk full" || r.Context["hold"] != "cold_gate_answered" {
-		t.Fatalf("records = %+v, want the ERROR record with the turn, hold and cause", h.log.Records())
-	}
-}
-
 func TestAnAnswerWhoseHoldsCannotBeReadIsRefused(t *testing.T) {
 	// Arrange
 	h := revivedIntoTheGate(t)
 	h.db.heldErr = errors.New("disk full")
 
 	// Act
-	err := h.q.ColdGateAnswered(context.Background(), theWorkspace, GateKeep)
+	err := h.q.ColdGateAnswered(context.Background(), theWorkspace, GateDiscard)
 
 	// Assert
-	if err == nil || !logged(h.log.Records(), "error", opColdGate, "the prompts held at the cold gate could not be read; the answer is refused") {
+	if err == nil || !logged(h.log.Records(), "error", opColdGate, "the prompts held at the cold gate could not be read; the clear is refused") {
 		t.Fatalf("ColdGateAnswered = %v, want an error and the ERROR record", err)
 	}
 }
@@ -321,43 +213,8 @@ func TestAnUnknownFateIsRefusedLoudly(t *testing.T) {
 
 	// Assert
 	r, ok := dlog.FindRecord(h.log.Records(), dlog.RecordQuery{Level: "error", Operation: opColdGate, Message: "the cold gate's answer named no fate for its held prompts"})
-	if err == nil || !ok || r.Context["invariant_violation"] == nil || !heldUnder(h, "t1", wsm.HoldColdGate) {
+	if err == nil || !ok || r.Context["invariant_violation"] == nil || !heldUnder(h, "t1", wsm.HoldReconnect) {
 		t.Fatalf("ColdGateAnswered = %v, records = %+v; want an error, the invariant record, and t1 unmoved", err, h.log.Records())
-	}
-}
-
-func TestTheTrayReportsHowManyPromptsAreHeldAtTheGate(t *testing.T) {
-	tests := []struct {
-		name string
-		fate GateFate
-		want int
-	}{
-		{name: "a kept prompt is still held at the gate", fate: GateKeep, want: 1},
-		{name: "a discarded prompt is not", fate: GateDiscard, want: 0},
-	}
-	for _, tc := range tests {
-		t.Run(tc.name, func(t *testing.T) {
-			// Arrange
-			h := revivedIntoTheGate(t)
-
-			// Act
-			answered(t, h, tc.fate)
-
-			// Assert
-			if got := h.lastGateCount(t); got != tc.want {
-				t.Fatalf("held at the gate = %d, want %d", got, tc.want)
-			}
-		})
-	}
-}
-
-func TestTheTrayCountsAPromptWaitingAtTheGate(t *testing.T) {
-	// Arrange / Act
-	h := revivedIntoTheGate(t)
-
-	// Assert
-	if got := h.lastGateCount(t); got != 1 {
-		t.Fatalf("held at the gate = %d, want 1", got)
 	}
 }
 

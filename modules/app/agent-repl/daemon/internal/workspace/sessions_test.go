@@ -3768,26 +3768,21 @@ func TestTheGateDockFollowsTheShownGate(t *testing.T) {
 		name       string
 		act        func(f *fleetFixture, ws ids.WorkspaceID)
 		wantDocked bool
-		wantHeld   uint32
 	}{
-		{"a raised gate is docked", raise, true, 0},
+		{"a raised gate is docked", raise, true},
 		{"an answered gate leaves the dock", func(f *fleetFixture, ws ids.WorkspaceID) {
 			raise(f, ws)
 			f.fleet.TakeColdGate(ws, "vendor-1")
-		}, false, 0},
+		}, false},
 		{"a gate stood again after a failed re-open is docked again", func(f *fleetFixture, ws ids.WorkspaceID) {
 			raise(f, ws)
 			f.fleet.TakeColdGate(ws, "vendor-1")
 			f.fleet.ReraiseColdGate(ws, "vendor-1")
-		}, true, 0},
+		}, true},
 		{"a stopped workspace's gate leaves the dock", func(f *fleetFixture, ws ids.WorkspaceID) {
 			raise(f, ws)
 			_ = f.fleet.Stop(context.Background(), ws, true)
-		}, false, 0},
-		{"prompts held at the gate are docked with it", func(f *fleetFixture, ws ids.WorkspaceID) {
-			raise(f, ws)
-			f.fleet.SetColdGateHeld(ws, 2)
-		}, true, 2},
+		}, false},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -3805,9 +3800,6 @@ func TestTheGateDockFollowsTheShownGate(t *testing.T) {
 			}
 			if (gate != nil) != tt.wantDocked {
 				t.Fatalf("docked gate = %v, want docked %t", gate, tt.wantDocked)
-			}
-			if got := gate.GetStanding().GetCompactAndResume().GetHeldPrompts(); got != tt.wantHeld {
-				t.Fatalf("docked held prompts = %d, want %d", got, tt.wantHeld)
 			}
 		})
 	}
@@ -4617,8 +4609,6 @@ func TestARetirementEndedByItsCallIsNoFailure(t *testing.T) {
 	}
 }
 
-// ---- the gate's compact-and-resume button follows the held prompts ----
-
 // lastGateStanding answers the standing gate the last synthesized row drew.
 func lastGateStanding(t *testing.T, f *fleetFixture) *frontendv1.FeedColdGateStanding {
 	t.Helper()
@@ -4630,37 +4620,6 @@ func lastGateStanding(t *testing.T, f *fleetFixture) *frontendv1.FeedColdGateSta
 		t.Fatalf("last row = %v, want a standing gate", f.feed.synthesized[len(f.feed.synthesized)-1])
 	}
 	return standing
-}
-
-func TestAGateRaisedOverHeldPromptsOffersCompactAndResumeAtOnce(t *testing.T) {
-	// Arrange.
-	f := newFleetFixture(t)
-	ws := f.workspace("w1")
-	f.fleet.SetColdGateHeld(ws.ID, 2)
-
-	// Act.
-	f.fleet.raiseColdGate(ws.ID, "vendor-1", coldResponse().GetFailure().GetCold(), "/config", RaiseJudged)
-
-	// Assert.
-	if got := lastGateStanding(t, f).GetCompactAndResume().GetHeldPrompts(); got != 2 {
-		t.Fatalf("held_prompts = %d, want 2", got)
-	}
-}
-
-func TestTheLastHeldPromptLeavingRepublishesTheGateWithoutCompactAndResume(t *testing.T) {
-	// Arrange.
-	f := newFleetFixture(t)
-	ws := f.workspace("w1")
-	f.fleet.SetColdGateHeld(ws.ID, 1)
-	f.fleet.raiseColdGate(ws.ID, "vendor-1", coldResponse().GetFailure().GetCold(), "/config", RaiseJudged)
-
-	// Act.
-	f.fleet.SetColdGateHeld(ws.ID, 0)
-
-	// Assert.
-	if got := lastGateStanding(t, f).GetCompactAndResume(); got != nil {
-		t.Fatalf("compact_and_resume = %v, want none once nothing is held", got)
-	}
 }
 
 func TestARejectionTheSignInCuresIsLabeledWithTheRefusal(t *testing.T) {
@@ -4689,20 +4648,6 @@ func TestARejectionTheSignInCuresIsLabeledWithTheRefusal(t *testing.T) {
 				t.Fatalf("Start = %v, want a rejection labeled with sign-in %q", err, tc.want)
 			}
 		})
-	}
-}
-
-func TestAHeldCountChangeWithNoGatePublishesNoRow(t *testing.T) {
-	// Arrange.
-	f := newFleetFixture(t)
-	ws := f.workspace("w1")
-
-	// Act.
-	f.fleet.SetColdGateHeld(ws.ID, 1)
-
-	// Assert.
-	if len(f.feed.synthesized) != 0 {
-		t.Fatalf("rows = %v, want none with no gate standing", f.feed.synthesized)
 	}
 }
 

@@ -20,12 +20,11 @@
  * THE CHOICES ARE THE SCHEMA'S ARMS, and each says what it KEEPS rather than
  * only what it costs — the reader is deciding what the conversation loses, and
  * a label that names only the price cannot be weighed against one that names
- * only the loss. NO CHOICE SENDS A HELD PROMPT BUT "compact and resume" (owner
- * ruling, 2026-10-13): clear discards them, pay and compact keep them for the
- * reader to send, and the compact-and-resume button stands only while the
- * daemon says prompts are held at the gate.
+ * only the loss. THE PROMPTS HELD AT THE GATE ARE
+ * SENT once the gate is gone, whichever choice took it away, except clear,
+ * which discards them (owner ruling, 2026-12-22).
  *
- * THE WAIT IS THE DAEMON'S SENTENCE, NOT THIS CARD'S. "compact and resume"
+ * THE WAIT IS THE DAEMON'S SENTENCE, NOT THIS CARD'S. "compact first"
  * starts a compaction that runs for as long as it runs — a minute is ordinary —
  * with every button on this card latched inert. The daemon composes the phase
  * line for exactly that on the footer's own stream
@@ -72,7 +71,6 @@ import type { AgentModel } from "../../../../proto/gen/ts/conversation/v1/api_pb
 import { SessionCompactScope } from "../../../../proto/gen/ts/conversation/v1/session_pb";
 import type {
   FeedColdGate,
-  FeedColdGateCompactAndResume,
   FeedColdGateCompactMenu,
   FeedColdGateContextTokens,
   FeedColdGateLastRequest,
@@ -125,7 +123,7 @@ export const COLD_GATE_COPY = {
   lapse: "last vendor request {age} ago",
   pay: {
     label: "pay and resume",
-    hint: "re-read everything now, in the background; held prompts stay held for you to send",
+    hint: "re-read everything now, in the background; held prompts are then sent",
   },
   clear: {
     label: "clear context",
@@ -133,7 +131,7 @@ export const COLD_GATE_COPY = {
   },
   compact: {
     label: "compact first",
-    hint: "summarize, then resume from the summary; held prompts stay held for you to send",
+    hint: "summarize, then resume from the summary; held prompts are then sent",
   },
   hide: {
     label: "hide workspace",
@@ -143,16 +141,10 @@ export const COLD_GATE_COPY = {
     label: "close workspace",
     hint: "finish this workspace as delivered or abandoned; its worktree is removed and the branch stays",
   },
-  /** {held} is the served count of prompts held at the gate, worded by heldPromptsPhrase. */
-  compactAndResume: {
-    label: "compact and resume",
-    hint: "summarize, then send {held} once the session is back",
-  },
   submenu: {
     model: "summarizer",
     scope: "what to summarize",
-    /** The send's label is the label of the button that opened the submenu. */
-    send: { compact: "compact", compactAndResume: "compact and resume" },
+    send: "compact",
   },
   scopes: {
     ALL: "everything",
@@ -206,13 +198,11 @@ export function drawFeedColdGateStanding(
   const lastRequest = requireMessage(u.lastRequest, `${path}.last_request`);
   const model = requireMessage(u.model, `${path}.model`);
   const menu = u.compact;
-  const resume = u.compactAndResume;
   log.debug("drawing a standing cold gate", {
     operation: "feed.asks.cold-gate.standing",
     context: {
       path,
       compaction_offered: menu !== undefined,
-      compact_and_resume_offered: resume !== undefined,
       models: menu?.models.length ?? 0,
       scopes: menu?.scopes.length ?? 0,
     },
@@ -238,7 +228,7 @@ export function drawFeedColdGateStanding(
   card.style.setProperty(COLD_GATE_HEAT_PROPERTY, figure.style.color);
   card.append(drawLead(figure, drawFeedColdGateModel(model, `${path}.model`)));
 
-  card.append(drawActions(rc, menu, resume, path));
+  card.append(drawActions(rc, menu, path));
   return card;
 }
 
@@ -384,37 +374,10 @@ export function drawFeedColdGateResolvedCompact(
     .replace("{model}", drawFeedColdGateModel(model, `${path}.model`));
 }
 
-/**
- * The compact-and-resume button's props: how many held prompts it would send,
- * worded into its hint. The element stands only while the daemon serves it.
- */
-export function drawFeedColdGateCompactAndResume(
-  u: FeedColdGateCompactAndResume,
-  path: string,
-): string {
-  log.debug("reading a cold gate's compact-and-resume offer", {
-    operation: "feed.asks.cold-gate.compact-and-resume",
-    context: { path, held_prompts: u.heldPrompts },
-  });
-  if (u.heldPrompts < 1) {
-    throw new MalformedView(`${path}.held_prompts`, "compact and resume was offered with no prompt held");
-  }
-  return COLD_GATE_COPY.compactAndResume.hint.replace("{held}", heldPromptsPhrase(u.heldPrompts));
-}
-
-/** "the held prompt", or "the N held prompts". */
-export function heldPromptsPhrase(held: number): string {
-  return held === 1 ? "the held prompt" : `the ${held} held prompts`;
-}
-
-/** Which compact button opened the submenu, and so what its send answers. */
-type CompactMode = "compact" | "compactAndResume";
-
-/** The one row of action buttons, plus the compact submenu the compact buttons open. */
+/** The one row of action buttons, plus the compact submenu the compact button opens. */
 function drawActions(
   rc: RowContext,
   menu: FeedColdGateCompactMenu | undefined,
-  resume: FeedColdGateCompactAndResume | undefined,
   path: string,
 ): HTMLElement {
   const actions = document.createElement("div");
@@ -476,42 +439,23 @@ function drawActions(
     return actions;
   }
 
-  // The compact path needs two values before it can be sent, so each compact
-  // button opens the ONE submenu rather than firing on the first click, and
-  // the button that opened it decides what its send answers. An opener is not
-  // the verb's control — the submenu's send button is — so the two carry
+  // The compact path needs two values before it can be sent, so the compact
+  // button opens a submenu rather than firing on the first click. The opener is
+  // not the verb's control — the submenu's send button is — so the two carry
   // different hooks.
   const submenu = drawCompactSubmenu(rc, menu, buttons, actions, progress, `${path}.compact`);
-  submenu.el.hidden = true;
-  actions.append(submenu.el, progress);
-  const opener = (mode: CompactMode, label: string, hint: string): Control => {
-    // BOTH WEAR THE COMPACT BUTTON'S COLOR (owner ruling, 2026-10-13).
-    const button = gateButton("cold-gate-compact", ["data-compact-open", mode], { label, hint }, buttons);
-    button.addEventListener("click", () => {
-      const open = submenu.el.hidden || submenu.mode() !== mode;
-      submenu.setMode(mode);
-      submenu.el.hidden = !open;
-      log.debug("the reader {action} the compact submenu", {
-        operation: "feed.asks.cold-gate.submenu-toggled",
-        context: { open, mode },
-      }, { action: open ? "opened" : "closed" });
-    });
-    return button;
-  };
-  // COMPACT LEADS THE ROW (owner request, 2026-10-03): the first button on
-  // the left, with compact-and-resume beside it when it stands.
-  const compactFirst = opener("compact", COLD_GATE_COPY.compact.label, COLD_GATE_COPY.compact.hint);
-  if (resume === undefined) {
-    row.prepend(compactFirst);
-    return actions;
-  }
-  const compactAndResume = opener(
-    "compactAndResume",
-    COLD_GATE_COPY.compactAndResume.label,
-    drawFeedColdGateCompactAndResume(resume, `${path}.compact_and_resume`),
-  );
-  compactAndResume.setAttribute("data-cold-gate-held-prompts", String(resume.heldPrompts));
-  row.prepend(compactFirst, compactAndResume);
+  submenu.hidden = true;
+  actions.append(submenu, progress);
+  const compactFirst = gateButton("cold-gate-compact", ["data-compact-open", "compact"], COLD_GATE_COPY.compact, buttons);
+  compactFirst.addEventListener("click", () => {
+    submenu.hidden = !submenu.hidden;
+    log.debug("the reader {action} the compact submenu", {
+      operation: "feed.asks.cold-gate.submenu-toggled",
+      context: { open: !submenu.hidden },
+    }, { action: submenu.hidden ? "closed" : "opened" });
+  });
+  // COMPACT LEADS THE ROW (owner request, 2026-10-03).
+  row.prepend(compactFirst);
   return actions;
 }
 
@@ -550,9 +494,6 @@ function gateButton(
  * BOTH LISTS COME FROM THE SERVED MENU and the first of each is pre-selected, so
  * the send is always a legal answer: an unselected submenu would either need a
  * disabled send or a default this end invented.
- *
- * ITS MODE IS THE BUTTON THAT OPENED IT: the send answers `compact` or
- * `compact_and_resume`, and is labelled as that button is.
  */
 function drawCompactSubmenu(
   rc: RowContext,
@@ -561,7 +502,7 @@ function drawCompactSubmenu(
   actions: HTMLElement,
   progress: HTMLElement,
   path: string,
-): { el: HTMLElement; mode: () => CompactMode; setMode: (mode: CompactMode) => void } {
+): HTMLElement {
   const el = document.createElement("div");
   el.className = "cold-gate-submenu";
 
@@ -619,15 +560,10 @@ function drawCompactSubmenu(
   });
   el.append(scopeLabelEl, scopeList);
 
-  let mode: CompactMode = "compact";
   const send = createControl();
   send.className = "cold-gate-compact";
-  const setMode = (next: CompactMode): void => {
-    mode = next;
-    send.setAttribute("data-cold-gate", next);
-    send.textContent = COLD_GATE_COPY.submenu.send[next];
-  };
-  setMode("compact");
+  send.setAttribute("data-cold-gate", "compact");
+  send.textContent = COLD_GATE_COPY.submenu.send;
   el.append(send);
   buttons.push(send);
 
@@ -639,9 +575,9 @@ function drawCompactSubmenu(
       // must not invent either value.
       throw new MalformedView(path, "the compact menu offered no model or no scope");
     }
-    void answer(rc, actions, buttons, progress, { kind: mode, model, scope });
+    void answer(rc, actions, buttons, progress, { kind: "compact", model, scope });
   });
-  return { el, mode: () => mode, setMode };
+  return el;
 }
 
 /** Send the choice, and draw a refusal at the buttons if it was refused. */

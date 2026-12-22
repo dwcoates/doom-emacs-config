@@ -476,8 +476,9 @@ func (q *queue) mayPop(ctx context.Context, ws ids.WorkspaceID, log dlog.Logger)
 	// and the session coming up releases it. A workspace with NO shim is not
 	// this case: the delivery revives it (deliverHeld), as a hibernated
 	// session's lease release requires.
-	if kind, why, waiting := q.sessionWait(ws); waiting {
-		if _, shim := q.deps.Client(ws); shim || kind == wsm.HoldColdGate {
+	if atGate, why, waiting := q.sessionWait(ws); waiting {
+		if _, shim := q.deps.Client(ws); shim || atGate {
+			kind := wsm.HoldReconnect
 			moved := q.holdForSession(ctx, ws, kind, opTurnEnded, log)
 			log.Info(opTurnEnded, "the session does not serve; nothing is delivered and the waiting prompts are held for it",
 				dlog.Context{"hold": kind.String(), "why": why, "moved": moved})
@@ -676,14 +677,14 @@ func (q *queue) OnLeaseChanged(ws ids.WorkspaceID) {
 	// un-stamps and delivers when the session is actually up.
 	revivalPending := false
 	if want == nil && len(standing) > 0 {
-		if kind, why, waiting := q.sessionWait(ws); waiting && kind == wsm.HoldColdGate {
+		if atGate, why, waiting := q.sessionWait(ws); waiting && atGate {
 			// A LEASE ENDING OVER A SESSION PARKED AT ITS COLD GATE delivers
 			// nothing into it: its holds wait for the gate's answer. It is read
 			// before any client is looked for, since the gate runs no shim
 			// until it is answered (owner ruling, 2026-10-27).
 			log.Info(opLeaseChange, "the lease ended while the session is parked at its cold gate; its holds wait for the gate's answer",
 				dlog.Context{"why": why, "holds": len(standing)})
-			want = &leaseHold{kind: wsm.HoldColdGate}
+			want = &leaseHold{kind: wsm.HoldReconnect}
 		} else if _, live := q.deps.Client(ws); !live {
 			want = &leaseHold{kind: wsm.HoldReconnect}
 			revivalPending = true
@@ -738,6 +739,9 @@ func (q *queue) OnLeaseChanged(ws ids.WorkspaceID) {
 	if !changed {
 		log.Debug(opLeaseChange, "no standing hold changed under the new lease",
 			dlog.Context{"holds": len(standing)})
+		// A CREATE PROMPT ALREADY AT THE GATE publishes no change here, so its
+		// pass is asked for directly. A failure is recorded where it happened.
+		_ = q.passGateForCreatePrompts(ctx, ws, standing, log)
 		if revivalPending {
 			q.reviveForLease(ctx, ws, log)
 			return
@@ -854,7 +858,7 @@ func (q *queue) RestoreHolds(ctx context.Context) error {
 		byWorkspace[h.Workspace] = append(byWorkspace[h.Workspace], h)
 	}
 	for ws, standing := range byWorkspace {
-		q.deps.Holds.SetHeldPrompts(ws, standing)
+		q.deps.Holds.SetHeldPrompts(ws, standing, q.standsAtColdGate(ws))
 	}
 	global.Info(opRestore, "restored the standing holds", dlog.Context{
 		"holds": len(all), "workspaces": len(byWorkspace),

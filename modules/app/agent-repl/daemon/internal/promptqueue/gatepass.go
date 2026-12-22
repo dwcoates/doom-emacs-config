@@ -2,6 +2,7 @@ package promptqueue
 
 import (
 	"context"
+	"fmt"
 	"slices"
 
 	conversationv1 "agentrepl/proto/conversation/v1"
@@ -9,6 +10,7 @@ import (
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/ids"
 	"agent-repld/internal/inflight"
+	"agent-repld/internal/promptorigin"
 	"agent-repld/internal/wsm"
 )
 
@@ -26,6 +28,15 @@ import (
 // for the user. The gate's answer then drives the wait (arrivalGateAnswered),
 // and the session the compaction brings up delivers it.
 //
+// THE FIRST PROMPT OF A WORKSPACE AN AGENT CREATED PASSES THE GATE TOO. It is
+// that agent's prompt, though it travels under PROMPT_ORIGIN_WORKSPACE_CREATED,
+// which a user's create shares, so who created the workspace is read off its
+// record (wsm.Workspace.RequestedBy: the creating agent's workspace, nil for
+// the user's own create, which waits for the user as before). It is HELD at
+// the gate, as every create prompt is, and the daemon passes the gate for it
+// wherever it comes to stand there: the tray's publish, a gate raised over a
+// hold already stamped, a lease change, and the boot.
+//
 // THE PASS IS STRUCTURAL, NOT TIMED. The wait is recorded and the pass is
 // raised under the workspace's delivery lock, in one step, so there is no
 // instant at which an agent's prompt waits at the gate with no pass running;
@@ -40,6 +51,8 @@ import (
 // WHAT EACH ORIGIN DOES AT A STANDING GATE:
 //
 //   - an agent's prompt waits at the gate and passes it (passesColdGate);
+//   - an agent's create prompt is held at the gate and passes it
+//     (passGateForCreatePrompts);
 //   - a daemon notice that waits out the gate (waitsOutColdGate) waits there
 //     and passes nothing: the daemon composed it, so no one asked to spend;
 //   - a prompt the user typed is refused, since the user answers the gate on
@@ -57,21 +70,19 @@ func passesColdGate(origin conversationv1.PromptOrigin) bool {
 
 // awaitColdGateLocked records SUB's wait at the standing cold gate, in words
 // WHY, and, for a prompt whose origin passes the gate, starts the gate's pass
-// in the same step (passGateLocked). The caller holds the delivery lock (d).
+// in the same step (passGate). The caller holds the delivery lock (d).
 func (q *queue) awaitColdGateLocked(ctx context.Context, d *delivery, sub Submission, why string, log dlog.Logger) (Disposition, error) {
 	disposition, err := q.awaitArrival(ctx, sub, wsm.WaitColdGate, why, log)
 	if err != nil || !passesColdGate(sub.Origin) {
 		return disposition, err
 	}
-	q.passGateLocked(d, sub.Turn, log)
+	q.passGate(d.ws, sub.Turn, log)
 	return disposition, nil
 }
 
-// passGateLocked starts the pass of the gate D's workspace stands at for
-// TURN, or joins the one running. A turn whose pass already ran starts none.
-// The caller holds the delivery lock (d).
-func (q *queue) passGateLocked(d *delivery, turn ids.TurnID, log dlog.Logger) {
-	ws := d.ws
+// passGate starts the pass of the gate WS stands at for TURN, or joins the one
+// running. A turn whose pass already ran starts none.
+func (q *queue) passGate(ws ids.WorkspaceID, turn ids.TurnID, log dlog.Logger) {
 	fields := dlog.Context{"turn": string(turn)}
 	s := q.state(ws)
 	q.mu.Lock()
@@ -97,6 +108,112 @@ func (q *queue) passGateLocked(d *delivery, turn ids.TurnID, log dlog.Logger) {
 		defer q.gatePasses.Done()
 		q.runGatePass(ws, log)
 	})
+}
+
+// agentCreatePrompts answers the entries of STANDING that are the first prompt
+// of a workspace an agent created, waiting on the session, and the
+// workspace whose agent created it. The record is read only when a create
+// prompt stands there.
+func (q *queue) agentCreatePrompts(ctx context.Context, ws ids.WorkspaceID, standing []wsm.HeldPrompt) ([]wsm.HeldPrompt, *ids.WorkspaceID, error) {
+	var prompts []wsm.HeldPrompt
+	for _, h := range standing {
+		if createPromptAtGate(h) {
+			prompts = append(prompts, h)
+		}
+	}
+	if len(prompts) == 0 {
+		return nil, nil, nil
+	}
+	record, err := q.deps.DB.Workspace(ctx, ws)
+	if err != nil {
+		return nil, nil, fmt.Errorf("read who created %q: %w", ws, err)
+	}
+	if record.RequestedBy == nil {
+		return nil, nil, nil
+	}
+	return prompts, record.RequestedBy, nil
+}
+
+// createPromptAtGate reports whether H is a workspace's create prompt standing
+// waiting on the session, whoever created the workspace.
+func createPromptAtGate(h wsm.HeldPrompt) bool {
+	return h.Tombstone == nil && h.Hold != nil && *h.Hold == wsm.HoldReconnect &&
+		promptorigin.Named(h.Origin) == conversationv1.PromptOrigin_PROMPT_ORIGIN_WORKSPACE_CREATED
+}
+
+// passGateForCreatePrompts passes the cold gate standing on WS for an agent's
+// create prompt among STANDING. It does nothing while no gate stands: an
+// answered gate already has its compaction or its answer. A failed read is
+// recorded here and answered.
+func (q *queue) passGateForCreatePrompts(ctx context.Context, ws ids.WorkspaceID, standing []wsm.HeldPrompt, log dlog.Logger) error {
+	if _, gate := q.coldGate(ws); gate != GateStanding {
+		return nil
+	}
+	prompts, _, err := q.agentCreatePrompts(ctx, ws, standing)
+	if err != nil {
+		log.Error(opGatePass, "could not read whether an agent created the workspace; its create prompt's pass of the cold gate is not started", dlog.Context{"cause": err.Error()})
+		return err
+	}
+	for _, h := range prompts {
+		q.passGate(ws, h.Turn, log)
+	}
+	return nil
+}
+
+// driveCreatePromptsAtGate is the boot's drive of the create prompts agents'
+// workspaces hold at a cold gate: a gate standing is passed, and a workspace
+// with no shim has its session revived, whose coming up raises the gate again
+// or releases the prompt. Without it, a pass cut by the predecessor's exit
+// left the prompt waiting for a user nobody told.
+func (q *queue) driveCreatePromptsAtGate(ctx context.Context) error {
+	global := q.deps.Log.Global()
+	all, err := q.deps.DB.AllHeldPrompts(ctx)
+	if err != nil {
+		global.Error(opGatePass, "the boot could not read the held prompts; no create prompt at a cold gate is driven", dlog.Context{"cause": err.Error()})
+		return fmt.Errorf("drive the create prompts at a cold gate: %w", err)
+	}
+	seen := map[ids.WorkspaceID]bool{}
+	for _, h := range all {
+		if createPromptAtGate(h) && !seen[h.Workspace] {
+			seen[h.Workspace] = true
+			q.driveCreatePrompt(ctx, h.Workspace)
+		}
+	}
+	return nil
+}
+
+// driveCreatePrompt is the boot's drive of one workspace's create prompt. Its
+// failures are recorded where they happen.
+func (q *queue) driveCreatePrompt(ctx context.Context, ws ids.WorkspaceID) {
+	log, err := q.logger(ctx, ws)
+	if err != nil {
+		return
+	}
+	d := q.lockDelivery(ws)
+	defer d.unlock()
+	standing, err := q.deps.DB.HeldPrompts(ctx, ws)
+	if err != nil {
+		log.Error(opGatePass, "could not read the held prompts; the create prompt at the cold gate is not driven", dlog.Context{"cause": err.Error()})
+		return
+	}
+	prompts, _, err := q.agentCreatePrompts(ctx, ws, standing)
+	if err != nil {
+		log.Error(opGatePass, "could not read whether an agent created the workspace; its create prompt is not driven", dlog.Context{"cause": err.Error()})
+		return
+	}
+	if len(prompts) == 0 {
+		return
+	}
+	if _, gate := q.coldGate(ws); gate == GateStanding {
+		q.passGate(ws, prompts[0].Turn, log)
+		return
+	}
+	if _, shim := q.deps.Client(ws); shim {
+		log.Debug(opGatePass, "the workspace has a shim; its session's own edges settle the create prompt", nil)
+		return
+	}
+	log.Info(opGatePass, "an agent's create prompt is held for a cold gate and the workspace has no shim; its session is revived", nil)
+	q.reviveForLease(ctx, ws, log)
 }
 
 // runGatePass runs the pass of WS's cold gate to its end, off the delivery
@@ -144,7 +261,8 @@ func (q *queue) gatePassFailed(ws ids.WorkspaceID, cause error, log dlog.Logger)
 }
 
 // gateSenders answers, once each and in a stable order, the workspaces whose
-// agents' prompts wait at WS's cold gate.
+// agents' prompts wait at WS's cold gate, the creator of a workspace whose
+// create prompt is held there among them.
 func (q *queue) gateSenders(ctx context.Context, ws ids.WorkspaceID) ([]ids.WorkspaceID, error) {
 	waits, err := q.deps.DB.ArrivalWaits(ctx, ws)
 	if err != nil {
@@ -158,6 +276,17 @@ func (q *queue) gateSenders(ctx context.Context, ws ids.WorkspaceID) ([]ids.Work
 		}
 		seen[*w.SentBy] = true
 		senders = append(senders, *w.SentBy)
+	}
+	standing, err := q.deps.DB.HeldPrompts(ctx, ws)
+	if err != nil {
+		return nil, err
+	}
+	_, creator, err := q.agentCreatePrompts(ctx, ws, standing)
+	if err != nil {
+		return nil, err
+	}
+	if creator != nil && !seen[*creator] {
+		senders = append(senders, *creator)
 	}
 	slices.Sort(senders)
 	return senders, nil

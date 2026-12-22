@@ -93,7 +93,7 @@ var lifecycleRefusals = func() []describedRefusal {
 				refusalCase{name: "finished", err: armed(compact, "finished", nil), want: "ws is closed, so no session runs to compact"},
 				refusalCase{name: "no_session", err: armed(compact, "no_session", nil), want: "ws has no session to compact"},
 				refusalCase{name: "cold_gate", err: armed(compact, "cold_gate", nil),
-					want: "ws is parked at its cold gate, where compacting is the gate's compact or compact-and-resume answer, which the user must ask for or approve; nothing was submitted"}),
+					want: "ws is parked at its cold gate, where compacting is the gate's compact answer, which the user must ask for or approve; nothing was submitted"}),
 			describe: func(e proto.Message) (string, error) {
 				return describeCompactRefusal("ws", e.(*agentreplv1.CompactWorkspaceError))
 			}},
@@ -102,7 +102,7 @@ var lifecycleRefusals = func() []describedRefusal {
 				refusalCase{name: "finished", err: armed(setModel, "finished", nil), want: "ws is closed, so no session runs to compact or set a model on"},
 				refusalCase{name: "no_session", err: armed(setModel, "no_session", nil), want: "ws has no session to compact or set a model on"},
 				refusalCase{name: "cold_gate", err: armed(setModel, "cold_gate", nil),
-					want: "ws is parked at its cold gate, where compacting is the gate's compact or compact-and-resume answer, which the user must ask for or approve; nothing was compacted and the model is unchanged"},
+					want: "ws is parked at its cold gate, where compacting is the gate's compact answer, which the user must ask for or approve; nothing was compacted and the model is unchanged"},
 				refusalCase{name: "model_not_in_catalog", err: &agentreplv1.SetWorkspaceModelError{Cause: &agentreplv1.SetWorkspaceModelError_ModelNotInCatalog{ModelNotInCatalog: &agentreplv1.SetWorkspaceModelNotInCatalog{
 					Model: "gpt", ConfigDir: "/home/.claude", Options: []string{"opus", "sonnet"}}}},
 					want: `the model "gpt" is not in the catalog of login "/home/.claude" (opus, sonnet), so ws was not compacted and its model is unchanged`},

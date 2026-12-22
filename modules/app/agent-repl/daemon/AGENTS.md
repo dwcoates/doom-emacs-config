@@ -2105,8 +2105,8 @@ resume it refuses cold:
   claims its fault rung over it; the topbar reads it `no_session`.
 - **The queue reads the gate before it looks for a shim**: a revival that
   parked at it, a held delivery, a lease ending over it and a prompt that waits
-  it out are held under `wsm.HoldColdGate`, never read as a session that did
-  not come up.
+  it out wait on the session (`wsm.HoldReconnect`), never read as a session
+  that did not come up.
 - **The answer spawns the shim it resumes through** (`ResumeCold`,
   `heldForAnswer`, under the workspace's start gate). A re-open that fails
   raises the gate again and stands that shim down again.
@@ -2164,13 +2164,23 @@ with no hold and no verdict, drawn "classifying", with nothing to re-drive it.
 
 - **A PROMPT NEVER ANSWERS THE COLD GATE.** Judgement call 11 and owner ruling
   2 stand: only `AnswerColdGate` spends the cold re-read. A NEW submission is
-  refused `cold_gate` as before. A prompt ALREADY held when a revival parks at
-  the gate is held under `wsm.HoldColdGate` (the tray's `cold_gate` arm, badge
-  "awaiting cold gate"). Send now on it is refused, and Cancel drops it.
+  refused `cold_gate` as before. Send now on a prompt held at the gate is
+  refused, and Cancel drops it.
+- **HELD FOR THE GATE IF AND ONLY IF THE GATE STANDS** (owner ruling,
+  2026-12-22). No cold-gate hold is stored: a prompt at a parked session waits
+  on the session (`wsm.HoldReconnect`), and the tray draws it under the
+  `cold_gate` arm, badge "awaiting cold gate", exactly while the gate stands.
+  A gate raised or gone republishes the tray
+  (`lifecycleSink.OnColdGateChanged`). How the gate went is never asked: the
+  session coming up sends what waits, and only the clear answer discards it,
+  at the answer.
+- **AN AGENT'S CREATE PROMPT PASSES THE GATE** (owner ruling, 2026-12-22,
+  `gatepass.go`), as another agent's prompt does; a user's create prompt waits
+  for the user's answer.
 - **ONLY A SESSION THAT SERVES IS HANDED A PROMPT** (`queue.sessionWait`): no
   standing gate, a shim client, a started session and a watcher.
   - The session-up release (`releaseReconnectHoldsLocked`) holds what waits
-    at the gate, or under the reconnect hold for a session that is not up.
+    under the reconnect hold while no session serves, the gate included.
     It never claims a served session it does not have.
   - The pop (`mayPop`) does the same for a shim that is there and does not
     serve. A workspace with no shim still revives on delivery.
@@ -2180,7 +2190,7 @@ with no hold and no verdict, drawn "classifying", with nothing to re-drive it.
   that found no client or no watcher re-holds it under the reconnect hold and
   still returns `ErrNoSession`, so the caller's ERROR stands. Either way the
   session coming up (`ReleaseReconnectHolds`, the one guaranteed edge)
-  delivers it. `standingSessionHold` is the one predicate for both holds.
+  delivers it.
 - **THE FACTS COME FIRST.** Until the watcher has taken the session facts
   up, an adopted shim's running turn reads as none, so the session-up release
   and the idle pop deliver nothing on that nil: they wait
@@ -3255,7 +3265,7 @@ SUBMIT_PROMPT_DELIVERY_DEFERRED` (`internal/promptqueue/classify.go`,
   hold's decode rather than being read as ordinary.
 - **HELD LIKE ANY HELD PROMPT.** It is in the tray. A merge or a cold gate
   refuses a NEW submission (deferred or not), and one already held when a
-  revival parks at the gate waits under the cold-gate hold; Emacs writes a
+  revival parks at the gate waits on the session; Emacs writes a
   refused deferred submission to the held-prompt ingress with its `delivery`,
   whose backoff retries it until the condition clears. The ingress submits it
   under the same delivery. A user's Release from the tray still sends it

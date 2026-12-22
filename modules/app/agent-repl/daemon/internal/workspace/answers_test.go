@@ -1180,28 +1180,17 @@ func TestTheReopensCompactionPhasesReachTheFooterWithTheirProgress(t *testing.T)
 	}
 }
 
-// compactAndResumeAnswer is the gate's `compact and resume`, answered against
-// the menu standingGate serves.
-func compactAndResumeAnswer() *agentreplv1.AnswerColdGateRequest {
-	return &agentreplv1.AnswerColdGateRequest{
-		Choice: &agentreplv1.AnswerColdGateRequest_CompactAndResume{CompactAndResume: &agentreplv1.AnswerColdGateCompact{
-			Model: &conversationv1.AgentModel{Name: "opus"}, Scope: conversationv1.SessionCompactScope_SESSION_COMPACT_SCOPE_ALL,
-		}},
-	}
-}
-
-// THE ANSWER SETTLES THE HELD PROMPTS' FATE (owner ruling, 2026-10-13): only
-// compact-and-resume sends them.
+// THE ANSWER SETTLES THE HELD PROMPTS' FATE: clear discards them and every
+// other answer sends them (owner ruling, 2026-12-22).
 func TestAnswerColdGateSettlesTheHeldPromptsFateByItsChoice(t *testing.T) {
 	tests := []struct {
 		name   string
 		answer *agentreplv1.AnswerColdGateRequest
 		want   promptqueue.GateFate
 	}{
-		{name: "pay keeps them", answer: payAnswer(), want: promptqueue.GateKeep},
+		{name: "pay sends them", answer: payAnswer(), want: promptqueue.GateSend},
 		{name: "clear discards them", answer: clearAnswer(), want: promptqueue.GateDiscard},
-		{name: "compact keeps them", answer: compactAnswer(), want: promptqueue.GateKeep},
-		{name: "compact and resume sends them", answer: compactAndResumeAnswer(), want: promptqueue.GateSend},
+		{name: "compact sends them", answer: compactAnswer(), want: promptqueue.GateSend},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -1239,58 +1228,6 @@ func TestAnswerColdGateSettlesTheFateBeforeTheSessionIsReopened(t *testing.T) {
 	// Assert.
 	if reopensAtFate != 0 || len(f.fleet.resumes) != 1 {
 		t.Fatalf("re-opens when the fate was settled = %d, after = %d; want 0 then 1", reopensAtFate, len(f.fleet.resumes))
-	}
-}
-
-func TestAnswerColdGateCompactAndResumeCarriesTheCompactRemediation(t *testing.T) {
-	// Arrange.
-	f := newFixture(t)
-	f.workspace("w1", t.TempDir())
-	standingGate(f)
-
-	// Act.
-	if err := f.verbs.AnswerColdGate(context.Background(), "w1", compactAndResumeAnswer()); err != nil {
-		t.Fatalf("AnswerColdGate: %v", err)
-	}
-
-	// Assert.
-	compact := f.fleet.resumes[0].Remediation.GetCompact()
-	if compact.GetModel().GetName() != "opus" ||
-		compact.GetScope() != conversationv1.SessionCompactScope_SESSION_COMPACT_SCOPE_ALL {
-		t.Fatalf("compact remediation = %v, want opus over the ALL scope", compact)
-	}
-}
-
-func TestAnswerColdGateCompactAndResumeIsNarratedAsTheCompactionItIs(t *testing.T) {
-	// Arrange.
-	f := newFixture(t)
-	f.workspace("w1", t.TempDir())
-	standingGate(f)
-
-	// Act.
-	if err := f.verbs.AnswerColdGate(context.Background(), "w1", compactAndResumeAnswer()); err != nil {
-		t.Fatalf("AnswerColdGate: %v", err)
-	}
-
-	// Assert.
-	if got := f.footer.coldAnswers; len(got) == 0 || got[0] == nil || got[0].Choice != footer.ChoiceCompactAndResume {
-		t.Fatalf("footer answers = %+v, want the compact-and-resume choice published", got)
-	}
-}
-
-func TestAnswerColdGateRefusesCompactAndResumeWhenTheGateOfferedNoCompaction(t *testing.T) {
-	// Arrange.
-	f := newFixture(t)
-	f.workspace("w1", t.TempDir())
-	f.cards.coldGate = &ServedColdGate{VendorSessionID: "vendor-1"}
-
-	// Act.
-	err := f.verbs.AnswerColdGate(context.Background(), "w1", compactAndResumeAnswer())
-
-	// Assert.
-	asRefusal(t, err, ArmUnservedRemediation)
-	if len(f.queue.gateFates) != 0 || f.cards.coldGatesCleared != 0 {
-		t.Fatalf("fates = %v, gates spent = %d; want nothing settled and the gate standing", f.queue.gateFates, f.cards.coldGatesCleared)
 	}
 }
 
@@ -1381,7 +1318,6 @@ func TestAnswerColdGateShowsABackloggedWorkspaceBeforeTheReopen(t *testing.T) {
 		{name: "pay", answer: payAnswer},
 		{name: "clear", answer: clearAnswer},
 		{name: "compact", answer: compactAnswer},
-		{name: "compact and resume", answer: compactAndResumeAnswer},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -1476,7 +1412,6 @@ func TestAnswerColdGateMarksTheCacheColdBeforeSettlingThePrompts(t *testing.T) {
 		{name: "pay", answer: payAnswer()},
 		{name: "clear", answer: clearAnswer()},
 		{name: "compact", answer: compactAnswer()},
-		{name: "compact and resume", answer: compactAndResumeAnswer()},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -1545,8 +1480,8 @@ func TestPassColdGateCompactsAllTheContextByHaiku(t *testing.T) {
 	if len(f.fleet.resumes) != 1 || !proto.Equal(f.fleet.resumes[0].Remediation.GetCompact(), wantSummarizer) {
 		t.Fatalf("resumes = %+v, want one re-open compacting all the context by Haiku", f.fleet.resumes)
 	}
-	if got := f.queue.gateFates; len(got) != 1 || got[0] != promptqueue.GateKeep {
-		t.Fatalf("fates = %v, want the held prompts kept for the user", got)
+	if got := f.queue.gateFates; len(got) != 1 || got[0] != promptqueue.GateSend {
+		t.Fatalf("fates = %v, want the held prompts sent", got)
 	}
 }
 

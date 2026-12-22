@@ -63,7 +63,7 @@ func TestAnAgentsPromptAtAColdGateStartsOnePassAndIsDeliveredAfterIt(t *testing.
 	// Act: the pass answers the gate (what the verbs do), and brings the
 	// session up.
 	h.coldGate = ""
-	if err := h.q.ColdGateAnswered(context.Background(), theWorkspace, GateKeep); err != nil {
+	if err := h.q.ColdGateAnswered(context.Background(), theWorkspace, GateSend); err != nil {
 		t.Fatalf("ColdGateAnswered: %v", err)
 	}
 	answer <- gatePassAnswer{up: true}
@@ -185,7 +185,7 @@ func TestAHandoverBetweenTheWaitAndTheAnswerKeepsThePromptAtTheGate(t *testing.T
 
 	// Act: the successor's answer settles it.
 	answerGate(h)
-	if err := successor.ColdGateAnswered(context.Background(), theWorkspace, GateKeep); err != nil {
+	if err := successor.ColdGateAnswered(context.Background(), theWorkspace, GateSend); err != nil {
 		t.Fatalf("ColdGateAnswered: %v", err)
 	}
 

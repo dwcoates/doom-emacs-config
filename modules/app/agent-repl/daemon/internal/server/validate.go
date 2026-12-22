@@ -564,9 +564,6 @@ func validateAnswerColdGateRequest(req *agentreplv1.AnswerColdGateRequest) *conn
 	if compact := req.GetCompact(); compact != nil {
 		return validateAnswerColdGateCompact("compact", compact)
 	}
-	if compact := req.GetCompactAndResume(); compact != nil {
-		return validateAnswerColdGateCompact("compact_and_resume", compact)
-	}
 	return nil
 }
 

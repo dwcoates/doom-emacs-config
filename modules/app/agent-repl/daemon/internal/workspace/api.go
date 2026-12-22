@@ -539,11 +539,11 @@ type Verbs interface {
 	// with nil, as the asker (nil for the user) asks (standings.go).
 	SetCorrespondence(ctx context.Context, ws ids.WorkspaceID, asker *ids.WorkspaceID, awaited *ids.WorkspaceID) error
 	// AnswerDeployCheckColdGate answers a cold gate standing on a standing
-	// deploy check with compact-and-resume at once.
+	// deploy check by a compaction at once.
 	AnswerDeployCheckColdGate(ctx context.Context, ws ids.WorkspaceID) error
 	// CompactRequeuedMergeColdGate answers the cold gate standing on a
-	// workspace whose merge was requeued, by a compaction that keeps the
-	// prompts held at the gate (deploychecks.go, answerColdGateByCompaction),
+	// workspace whose merge was requeued, by a compaction
+	// (deploychecks.go, answerColdGateByCompaction),
 	// answering only once the answer's re-open has settled: whether the
 	// session came up, or the failure.
 	CompactRequeuedMergeColdGate(ctx context.Context, ws ids.WorkspaceID) (bool, error)
@@ -789,7 +789,7 @@ type Verbs interface {
 	// AssignTask assigns a workspace to a task, or unassigns it.
 	AssignTask(ctx context.Context, ws ids.WorkspaceID, task *ids.TaskID) error
 	// AnswerColdGate resolves a standing cold gate with the request's choice:
-	// pay, clear, compact{model, scope} or compact_and_resume{model, scope}.
+	// pay, clear or compact{model, scope}.
 	// The choice also decides the prompts held at the gate (gatefate.go in the
 	// prompt queue), settled before the session is brought back.
 	AnswerColdGate(ctx context.Context, ws ids.WorkspaceID, answer *agentreplv1.AnswerColdGateRequest) error

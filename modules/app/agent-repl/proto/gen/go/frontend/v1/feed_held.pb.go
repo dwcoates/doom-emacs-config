@@ -273,7 +273,6 @@ type HeldPrompt struct {
 	//	*HeldPrompt_BuildRefresh
 	//	*HeldPrompt_Merge
 	//	*HeldPrompt_ColdGate
-	//	*HeldPrompt_ColdGateAnswered
 	Hold isHeldPrompt_Hold `protobuf_oneof:"hold"`
 	// PRESENT WHILE THIS PROMPT IS BEING EDITED (EditHeldPrompt.begin), absent
 	// otherwise. Daemon-stated: the card draws its editing badge off this
@@ -545,15 +544,6 @@ func (x *HeldPrompt) GetColdGate() *HeldPromptColdGateHold {
 	return nil
 }
 
-func (x *HeldPrompt) GetColdGateAnswered() *HeldPromptColdGateAnsweredHold {
-	if x != nil {
-		if x, ok := x.Hold.(*HeldPrompt_ColdGateAnswered); ok {
-			return x.ColdGateAnswered
-		}
-	}
-	return nil
-}
-
 func (x *HeldPrompt) GetEditing() *HeldPromptEditing {
 	if x != nil {
 		return x.Editing
@@ -733,16 +723,9 @@ type HeldPrompt_Merge struct {
 }
 
 type HeldPrompt_ColdGate struct {
-	// The workspace's session is parked at its cold gate, and the prompt
-	// waits for the user's answer to the gate.
+	// The workspace's cold gate stands, and the prompt waits for it to be
+	// gone.
 	ColdGate *HeldPromptColdGateHold `protobuf:"bytes,24,opt,name=cold_gate,json=coldGate,proto3,oneof"`
-}
-
-type HeldPrompt_ColdGateAnswered struct {
-	// The workspace's cold gate was answered with pay or compact, and the
-	// prompt waits for the user to send it: no answer but compact-and-resume
-	// sends a prompt held at the gate.
-	ColdGateAnswered *HeldPromptColdGateAnsweredHold `protobuf:"bytes,25,opt,name=cold_gate_answered,json=coldGateAnswered,proto3,oneof"`
 }
 
 func (*HeldPrompt_Shutdown) isHeldPrompt_Hold() {}
@@ -756,8 +739,6 @@ func (*HeldPrompt_BuildRefresh) isHeldPrompt_Hold() {}
 func (*HeldPrompt_Merge) isHeldPrompt_Hold() {}
 
 func (*HeldPrompt_ColdGate) isHeldPrompt_Hold() {}
-
-func (*HeldPrompt_ColdGateAnswered) isHeldPrompt_Hold() {}
 
 // The user's "Send now" waiting on what keeps the prompt.
 type HeldPromptSentNow struct {
@@ -1104,7 +1085,6 @@ type HeldPromptBadge struct {
 	//	*HeldPromptBadge_Merge
 	//	*HeldPromptBadge_ColdGate
 	//	*HeldPromptBadge_AwaitingDelivery
-	//	*HeldPromptBadge_ColdGateAnswered
 	//	*HeldPromptBadge_SentNow
 	StandsFor     isHeldPromptBadge_StandsFor `protobuf_oneof:"stands_for"`
 	unknownFields protoimpl.UnknownFields
@@ -1288,15 +1268,6 @@ func (x *HeldPromptBadge) GetAwaitingDelivery() *HeldPromptBadgeAwaitingDelivery
 	return nil
 }
 
-func (x *HeldPromptBadge) GetColdGateAnswered() *HeldPromptBadgeColdGateAnswered {
-	if x != nil {
-		if x, ok := x.StandsFor.(*HeldPromptBadge_ColdGateAnswered); ok {
-			return x.ColdGateAnswered
-		}
-	}
-	return nil
-}
-
 func (x *HeldPromptBadge) GetSentNow() *HeldPromptBadgeSentNow {
 	if x != nil {
 		if x, ok := x.StandsFor.(*HeldPromptBadge_SentNow); ok {
@@ -1380,11 +1351,6 @@ type HeldPromptBadge_AwaitingDelivery struct {
 	AwaitingDelivery *HeldPromptBadgeAwaitingDelivery `protobuf:"bytes,15,opt,name=awaiting_delivery,json=awaitingDelivery,proto3,oneof"`
 }
 
-type HeldPromptBadge_ColdGateAnswered struct {
-	// Held after the cold gate's answer, until the user sends it.
-	ColdGateAnswered *HeldPromptBadgeColdGateAnswered `protobuf:"bytes,16,opt,name=cold_gate_answered,json=coldGateAnswered,proto3,oneof"`
-}
-
 type HeldPromptBadge_SentNow struct {
 	// The user pressed "Send now"; it goes once what keeps it clears.
 	SentNow *HeldPromptBadgeSentNow `protobuf:"bytes,18,opt,name=sent_now,json=sentNow,proto3,oneof"`
@@ -1417,8 +1383,6 @@ func (*HeldPromptBadge_Merge) isHeldPromptBadge_StandsFor() {}
 func (*HeldPromptBadge_ColdGate) isHeldPromptBadge_StandsFor() {}
 
 func (*HeldPromptBadge_AwaitingDelivery) isHeldPromptBadge_StandsFor() {}
-
-func (*HeldPromptBadge_ColdGateAnswered) isHeldPromptBadge_StandsFor() {}
 
 func (*HeldPromptBadge_SentNow) isHeldPromptBadge_StandsFor() {}
 
@@ -1940,43 +1904,6 @@ func (*HeldPromptBadgeAwaitingDelivery) Descriptor() ([]byte, []int) {
 	return file_frontend_v1_feed_held_proto_rawDescGZIP(), []int{23}
 }
 
-// The badge shows the hold that keeps a prompt after the cold gate's answer.
-type HeldPromptBadgeColdGateAnswered struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *HeldPromptBadgeColdGateAnswered) Reset() {
-	*x = HeldPromptBadgeColdGateAnswered{}
-	mi := &file_frontend_v1_feed_held_proto_msgTypes[24]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *HeldPromptBadgeColdGateAnswered) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*HeldPromptBadgeColdGateAnswered) ProtoMessage() {}
-
-func (x *HeldPromptBadgeColdGateAnswered) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_feed_held_proto_msgTypes[24]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use HeldPromptBadgeColdGateAnswered.ProtoReflect.Descriptor instead.
-func (*HeldPromptBadgeColdGateAnswered) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_feed_held_proto_rawDescGZIP(), []int{24}
-}
-
 // The badge shows the user's "Send now" waiting.
 type HeldPromptBadgeSentNow struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -1986,7 +1913,7 @@ type HeldPromptBadgeSentNow struct {
 
 func (x *HeldPromptBadgeSentNow) Reset() {
 	*x = HeldPromptBadgeSentNow{}
-	mi := &file_frontend_v1_feed_held_proto_msgTypes[25]
+	mi := &file_frontend_v1_feed_held_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1998,7 +1925,7 @@ func (x *HeldPromptBadgeSentNow) String() string {
 func (*HeldPromptBadgeSentNow) ProtoMessage() {}
 
 func (x *HeldPromptBadgeSentNow) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_feed_held_proto_msgTypes[25]
+	mi := &file_frontend_v1_feed_held_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2011,7 +1938,7 @@ func (x *HeldPromptBadgeSentNow) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HeldPromptBadgeSentNow.ProtoReflect.Descriptor instead.
 func (*HeldPromptBadgeSentNow) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_feed_held_proto_rawDescGZIP(), []int{25}
+	return file_frontend_v1_feed_held_proto_rawDescGZIP(), []int{24}
 }
 
 // One standing fact the card's badge does not show, said in full.
@@ -2026,7 +1953,7 @@ type HeldPromptStatusNote struct {
 
 func (x *HeldPromptStatusNote) Reset() {
 	*x = HeldPromptStatusNote{}
-	mi := &file_frontend_v1_feed_held_proto_msgTypes[26]
+	mi := &file_frontend_v1_feed_held_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2038,7 +1965,7 @@ func (x *HeldPromptStatusNote) String() string {
 func (*HeldPromptStatusNote) ProtoMessage() {}
 
 func (x *HeldPromptStatusNote) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_feed_held_proto_msgTypes[26]
+	mi := &file_frontend_v1_feed_held_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2051,7 +1978,7 @@ func (x *HeldPromptStatusNote) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HeldPromptStatusNote.ProtoReflect.Descriptor instead.
 func (*HeldPromptStatusNote) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_feed_held_proto_rawDescGZIP(), []int{26}
+	return file_frontend_v1_feed_held_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *HeldPromptStatusNote) GetSentence() string {
@@ -2071,7 +1998,7 @@ type HeldPromptEditing struct {
 
 func (x *HeldPromptEditing) Reset() {
 	*x = HeldPromptEditing{}
-	mi := &file_frontend_v1_feed_held_proto_msgTypes[27]
+	mi := &file_frontend_v1_feed_held_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2083,7 +2010,7 @@ func (x *HeldPromptEditing) String() string {
 func (*HeldPromptEditing) ProtoMessage() {}
 
 func (x *HeldPromptEditing) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_feed_held_proto_msgTypes[27]
+	mi := &file_frontend_v1_feed_held_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2096,7 +2023,7 @@ func (x *HeldPromptEditing) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HeldPromptEditing.ProtoReflect.Descriptor instead.
 func (*HeldPromptEditing) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_feed_held_proto_rawDescGZIP(), []int{27}
+	return file_frontend_v1_feed_held_proto_rawDescGZIP(), []int{26}
 }
 
 // When a held prompt was queued.
@@ -2110,7 +2037,7 @@ type HeldPromptQueuedAt struct {
 
 func (x *HeldPromptQueuedAt) Reset() {
 	*x = HeldPromptQueuedAt{}
-	mi := &file_frontend_v1_feed_held_proto_msgTypes[28]
+	mi := &file_frontend_v1_feed_held_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2122,7 +2049,7 @@ func (x *HeldPromptQueuedAt) String() string {
 func (*HeldPromptQueuedAt) ProtoMessage() {}
 
 func (x *HeldPromptQueuedAt) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_feed_held_proto_msgTypes[28]
+	mi := &file_frontend_v1_feed_held_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2135,7 +2062,7 @@ func (x *HeldPromptQueuedAt) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HeldPromptQueuedAt.ProtoReflect.Descriptor instead.
 func (*HeldPromptQueuedAt) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_feed_held_proto_rawDescGZIP(), []int{28}
+	return file_frontend_v1_feed_held_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *HeldPromptQueuedAt) GetAtMs() int64 {
@@ -2154,7 +2081,7 @@ type HeldPromptClassifying struct {
 
 func (x *HeldPromptClassifying) Reset() {
 	*x = HeldPromptClassifying{}
-	mi := &file_frontend_v1_feed_held_proto_msgTypes[29]
+	mi := &file_frontend_v1_feed_held_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2166,7 +2093,7 @@ func (x *HeldPromptClassifying) String() string {
 func (*HeldPromptClassifying) ProtoMessage() {}
 
 func (x *HeldPromptClassifying) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_feed_held_proto_msgTypes[29]
+	mi := &file_frontend_v1_feed_held_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2179,7 +2106,7 @@ func (x *HeldPromptClassifying) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HeldPromptClassifying.ProtoReflect.Descriptor instead.
 func (*HeldPromptClassifying) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_feed_held_proto_rawDescGZIP(), []int{29}
+	return file_frontend_v1_feed_held_proto_rawDescGZIP(), []int{28}
 }
 
 // Deliver NOW: interrupt the running turn and submit once it has ended.
@@ -2193,7 +2120,7 @@ type HeldPromptInterject struct {
 
 func (x *HeldPromptInterject) Reset() {
 	*x = HeldPromptInterject{}
-	mi := &file_frontend_v1_feed_held_proto_msgTypes[30]
+	mi := &file_frontend_v1_feed_held_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2205,7 +2132,7 @@ func (x *HeldPromptInterject) String() string {
 func (*HeldPromptInterject) ProtoMessage() {}
 
 func (x *HeldPromptInterject) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_feed_held_proto_msgTypes[30]
+	mi := &file_frontend_v1_feed_held_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2218,7 +2145,7 @@ func (x *HeldPromptInterject) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HeldPromptInterject.ProtoReflect.Descriptor instead.
 func (*HeldPromptInterject) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_feed_held_proto_rawDescGZIP(), []int{30}
+	return file_frontend_v1_feed_held_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *HeldPromptInterject) GetRationale() string {
@@ -2240,7 +2167,7 @@ type HeldPromptAfterToolCall struct {
 
 func (x *HeldPromptAfterToolCall) Reset() {
 	*x = HeldPromptAfterToolCall{}
-	mi := &file_frontend_v1_feed_held_proto_msgTypes[31]
+	mi := &file_frontend_v1_feed_held_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2252,7 +2179,7 @@ func (x *HeldPromptAfterToolCall) String() string {
 func (*HeldPromptAfterToolCall) ProtoMessage() {}
 
 func (x *HeldPromptAfterToolCall) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_feed_held_proto_msgTypes[31]
+	mi := &file_frontend_v1_feed_held_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2265,7 +2192,7 @@ func (x *HeldPromptAfterToolCall) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HeldPromptAfterToolCall.ProtoReflect.Descriptor instead.
 func (*HeldPromptAfterToolCall) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_feed_held_proto_rawDescGZIP(), []int{31}
+	return file_frontend_v1_feed_held_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *HeldPromptAfterToolCall) GetRationale() string {
@@ -2286,7 +2213,7 @@ type HeldPromptHoldForTurnEnd struct {
 
 func (x *HeldPromptHoldForTurnEnd) Reset() {
 	*x = HeldPromptHoldForTurnEnd{}
-	mi := &file_frontend_v1_feed_held_proto_msgTypes[32]
+	mi := &file_frontend_v1_feed_held_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2298,7 +2225,7 @@ func (x *HeldPromptHoldForTurnEnd) String() string {
 func (*HeldPromptHoldForTurnEnd) ProtoMessage() {}
 
 func (x *HeldPromptHoldForTurnEnd) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_feed_held_proto_msgTypes[32]
+	mi := &file_frontend_v1_feed_held_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2311,7 +2238,7 @@ func (x *HeldPromptHoldForTurnEnd) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HeldPromptHoldForTurnEnd.ProtoReflect.Descriptor instead.
 func (*HeldPromptHoldForTurnEnd) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_feed_held_proto_rawDescGZIP(), []int{32}
+	return file_frontend_v1_feed_held_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *HeldPromptHoldForTurnEnd) GetRationale() string {
@@ -2349,7 +2276,7 @@ type HeldPromptUninterruptibleTurn struct {
 
 func (x *HeldPromptUninterruptibleTurn) Reset() {
 	*x = HeldPromptUninterruptibleTurn{}
-	mi := &file_frontend_v1_feed_held_proto_msgTypes[33]
+	mi := &file_frontend_v1_feed_held_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2361,7 +2288,7 @@ func (x *HeldPromptUninterruptibleTurn) String() string {
 func (*HeldPromptUninterruptibleTurn) ProtoMessage() {}
 
 func (x *HeldPromptUninterruptibleTurn) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_feed_held_proto_msgTypes[33]
+	mi := &file_frontend_v1_feed_held_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2374,7 +2301,7 @@ func (x *HeldPromptUninterruptibleTurn) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HeldPromptUninterruptibleTurn.ProtoReflect.Descriptor instead.
 func (*HeldPromptUninterruptibleTurn) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_feed_held_proto_rawDescGZIP(), []int{33}
+	return file_frontend_v1_feed_held_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *HeldPromptUninterruptibleTurn) GetCommand() v1.SessionCommand {
@@ -2399,7 +2326,7 @@ type HeldPromptClassificationError struct {
 
 func (x *HeldPromptClassificationError) Reset() {
 	*x = HeldPromptClassificationError{}
-	mi := &file_frontend_v1_feed_held_proto_msgTypes[34]
+	mi := &file_frontend_v1_feed_held_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2411,7 +2338,7 @@ func (x *HeldPromptClassificationError) String() string {
 func (*HeldPromptClassificationError) ProtoMessage() {}
 
 func (x *HeldPromptClassificationError) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_feed_held_proto_msgTypes[34]
+	mi := &file_frontend_v1_feed_held_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2424,7 +2351,7 @@ func (x *HeldPromptClassificationError) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HeldPromptClassificationError.ProtoReflect.Descriptor instead.
 func (*HeldPromptClassificationError) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_feed_held_proto_rawDescGZIP(), []int{34}
+	return file_frontend_v1_feed_held_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *HeldPromptClassificationError) GetDetail() string {
@@ -2450,7 +2377,7 @@ type HeldPromptShutdownHold struct {
 
 func (x *HeldPromptShutdownHold) Reset() {
 	*x = HeldPromptShutdownHold{}
-	mi := &file_frontend_v1_feed_held_proto_msgTypes[35]
+	mi := &file_frontend_v1_feed_held_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2462,7 +2389,7 @@ func (x *HeldPromptShutdownHold) String() string {
 func (*HeldPromptShutdownHold) ProtoMessage() {}
 
 func (x *HeldPromptShutdownHold) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_feed_held_proto_msgTypes[35]
+	mi := &file_frontend_v1_feed_held_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2475,7 +2402,7 @@ func (x *HeldPromptShutdownHold) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HeldPromptShutdownHold.ProtoReflect.Descriptor instead.
 func (*HeldPromptShutdownHold) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_feed_held_proto_rawDescGZIP(), []int{35}
+	return file_frontend_v1_feed_held_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *HeldPromptShutdownHold) GetScheduleId() string {
@@ -2521,7 +2448,7 @@ type HeldPromptReconnectHold struct {
 
 func (x *HeldPromptReconnectHold) Reset() {
 	*x = HeldPromptReconnectHold{}
-	mi := &file_frontend_v1_feed_held_proto_msgTypes[36]
+	mi := &file_frontend_v1_feed_held_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2533,7 +2460,7 @@ func (x *HeldPromptReconnectHold) String() string {
 func (*HeldPromptReconnectHold) ProtoMessage() {}
 
 func (x *HeldPromptReconnectHold) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_feed_held_proto_msgTypes[36]
+	mi := &file_frontend_v1_feed_held_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2546,7 +2473,7 @@ func (x *HeldPromptReconnectHold) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HeldPromptReconnectHold.ProtoReflect.Descriptor instead.
 func (*HeldPromptReconnectHold) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_feed_held_proto_rawDescGZIP(), []int{36}
+	return file_frontend_v1_feed_held_proto_rawDescGZIP(), []int{35}
 }
 
 // Held because the workspace's shim is loading: no session is up yet, and the
@@ -2559,7 +2486,7 @@ type HeldPromptLoadingHold struct {
 
 func (x *HeldPromptLoadingHold) Reset() {
 	*x = HeldPromptLoadingHold{}
-	mi := &file_frontend_v1_feed_held_proto_msgTypes[37]
+	mi := &file_frontend_v1_feed_held_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2571,7 +2498,7 @@ func (x *HeldPromptLoadingHold) String() string {
 func (*HeldPromptLoadingHold) ProtoMessage() {}
 
 func (x *HeldPromptLoadingHold) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_feed_held_proto_msgTypes[37]
+	mi := &file_frontend_v1_feed_held_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2584,7 +2511,7 @@ func (x *HeldPromptLoadingHold) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HeldPromptLoadingHold.ProtoReflect.Descriptor instead.
 func (*HeldPromptLoadingHold) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_feed_held_proto_rawDescGZIP(), []int{37}
+	return file_frontend_v1_feed_held_proto_rawDescGZIP(), []int{36}
 }
 
 // Held because a merge of this workspace is in flight: the merge drives the
@@ -2603,7 +2530,7 @@ type HeldPromptMergeHold struct {
 
 func (x *HeldPromptMergeHold) Reset() {
 	*x = HeldPromptMergeHold{}
-	mi := &file_frontend_v1_feed_held_proto_msgTypes[38]
+	mi := &file_frontend_v1_feed_held_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2615,7 +2542,7 @@ func (x *HeldPromptMergeHold) String() string {
 func (*HeldPromptMergeHold) ProtoMessage() {}
 
 func (x *HeldPromptMergeHold) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_feed_held_proto_msgTypes[38]
+	mi := &file_frontend_v1_feed_held_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2628,7 +2555,7 @@ func (x *HeldPromptMergeHold) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HeldPromptMergeHold.ProtoReflect.Descriptor instead.
 func (*HeldPromptMergeHold) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_feed_held_proto_rawDescGZIP(), []int{38}
+	return file_frontend_v1_feed_held_proto_rawDescGZIP(), []int{37}
 }
 
 // No classifier ran and none will: a daemon condition holds the entry (the
@@ -2641,7 +2568,7 @@ type HeldPromptDaemonHeld struct {
 
 func (x *HeldPromptDaemonHeld) Reset() {
 	*x = HeldPromptDaemonHeld{}
-	mi := &file_frontend_v1_feed_held_proto_msgTypes[39]
+	mi := &file_frontend_v1_feed_held_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2653,7 +2580,7 @@ func (x *HeldPromptDaemonHeld) String() string {
 func (*HeldPromptDaemonHeld) ProtoMessage() {}
 
 func (x *HeldPromptDaemonHeld) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_feed_held_proto_msgTypes[39]
+	mi := &file_frontend_v1_feed_held_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2666,27 +2593,22 @@ func (x *HeldPromptDaemonHeld) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HeldPromptDaemonHeld.ProtoReflect.Descriptor instead.
 func (*HeldPromptDaemonHeld) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_feed_held_proto_rawDescGZIP(), []int{39}
+	return file_frontend_v1_feed_held_proto_rawDescGZIP(), []int{38}
 }
 
-// Held because the workspace's session is PARKED AT ITS COLD GATE: the shim
-// is up, no session is started on it, and the gate asks the user to pay,
-// clear or compact before the cold conversation is re-read.
+// Held because the workspace's COLD GATE STANDS: the shim is up, no session is
+// started on it, and the gate asks the user to pay, clear or compact before
+// the cold conversation is re-read.
 //
-// A PROMPT NEVER ANSWERS THE GATE. Answering it spends the user's money, and
-// only the gate's own answer (AnswerColdGate) may do that
-// (REALTEST-JUDGEMENT-CALLS.md "The cold gate's feedback", call 11; owner
-// ruling 2, 2026-09-13, re-affirmed 2026-10-10). A prompt that was already
-// held when a revival parked at the gate waits here instead of being sent
-// into a session that does not exist.
+// A PROMPT IS HELD HERE IF AND ONLY IF THE GATE STANDS (owner ruling,
+// 2026-12-22). Once the gate is gone, however it went, the prompts held for it
+// are released and sent in order. Clearing the context is the one answer that
+// does not send them: it DISCARDS them the moment the daemon takes it, so that
+// it spends nothing.
 //
-// THE ANSWER DECIDES THE ENTRY'S FATE, and only the compact-and-resume answer
-// sends it:
-//   - clear DISCARDS it the moment the daemon takes the answer;
-//   - pay and compact KEEP it, moving it to `cold_gate_answered`, so it is
-//     never sent until the user sends it;
-//   - compact-and-resume leaves it here, and the compacted session coming up
-//     (the same session-up edge that releases `reconnect`) delivers it.
+// A PROMPT THE USER WRITES NEVER ANSWERS THE GATE. Answering it spends the
+// user's money (REALTEST-JUDGEMENT-CALLS.md "The cold gate's feedback", call
+// 11; owner ruling 2, 2026-09-13, re-affirmed 2026-10-10).
 //
 // The user's cancel is the other exit. The classifier NEVER runs while an
 // entry is held here, and there is NO force-through. DELIBERATELY EMPTY: the
@@ -2700,7 +2622,7 @@ type HeldPromptColdGateHold struct {
 
 func (x *HeldPromptColdGateHold) Reset() {
 	*x = HeldPromptColdGateHold{}
-	mi := &file_frontend_v1_feed_held_proto_msgTypes[40]
+	mi := &file_frontend_v1_feed_held_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2712,7 +2634,7 @@ func (x *HeldPromptColdGateHold) String() string {
 func (*HeldPromptColdGateHold) ProtoMessage() {}
 
 func (x *HeldPromptColdGateHold) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_feed_held_proto_msgTypes[40]
+	mi := &file_frontend_v1_feed_held_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2725,56 +2647,7 @@ func (x *HeldPromptColdGateHold) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HeldPromptColdGateHold.ProtoReflect.Descriptor instead.
 func (*HeldPromptColdGateHold) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_feed_held_proto_rawDescGZIP(), []int{40}
-}
-
-// Held because the workspace's cold gate was ANSWERED WITH PAY OR COMPACT
-// while this prompt waited at it. Those answers re-open the session and send
-// nothing: when the held prompts go out is the user's call, never a side
-// effect of paying for the cold read or of compacting.
-//
-// The exits are the user's release (send now), which delivers it as any
-// release does once the session serves, and the user's cancel. Nothing else
-// delivers it: not the session coming up, not a turn's end, not a later
-// submission (a prompt submitted after it is neither queued behind it nor
-// folded into it). While a cold gate stands again, the release is refused, and
-// that gate counts this entry as held at it: its clear discards the entry and
-// its compact-and-resume sends it. The classifier NEVER runs while an entry is
-// held here. DELIBERATELY EMPTY: the arm's presence is the whole fact.
-type HeldPromptColdGateAnsweredHold struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *HeldPromptColdGateAnsweredHold) Reset() {
-	*x = HeldPromptColdGateAnsweredHold{}
-	mi := &file_frontend_v1_feed_held_proto_msgTypes[41]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *HeldPromptColdGateAnsweredHold) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*HeldPromptColdGateAnsweredHold) ProtoMessage() {}
-
-func (x *HeldPromptColdGateAnsweredHold) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_feed_held_proto_msgTypes[41]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use HeldPromptColdGateAnsweredHold.ProtoReflect.Descriptor instead.
-func (*HeldPromptColdGateAnsweredHold) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_feed_held_proto_rawDescGZIP(), []int{41}
+	return file_frontend_v1_feed_held_proto_rawDescGZIP(), []int{39}
 }
 
 // No classifier is running on this entry and no daemon condition holds it: it
@@ -2788,7 +2661,7 @@ type HeldPromptAwaitingDelivery struct {
 
 func (x *HeldPromptAwaitingDelivery) Reset() {
 	*x = HeldPromptAwaitingDelivery{}
-	mi := &file_frontend_v1_feed_held_proto_msgTypes[42]
+	mi := &file_frontend_v1_feed_held_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2800,7 +2673,7 @@ func (x *HeldPromptAwaitingDelivery) String() string {
 func (*HeldPromptAwaitingDelivery) ProtoMessage() {}
 
 func (x *HeldPromptAwaitingDelivery) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_feed_held_proto_msgTypes[42]
+	mi := &file_frontend_v1_feed_held_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2813,7 +2686,7 @@ func (x *HeldPromptAwaitingDelivery) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HeldPromptAwaitingDelivery.ProtoReflect.Descriptor instead.
 func (*HeldPromptAwaitingDelivery) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_feed_held_proto_rawDescGZIP(), []int{42}
+	return file_frontend_v1_feed_held_proto_rawDescGZIP(), []int{40}
 }
 
 // Held because the session's shim is being restarted onto the current build
@@ -2828,7 +2701,7 @@ type HeldPromptBuildRefreshHold struct {
 
 func (x *HeldPromptBuildRefreshHold) Reset() {
 	*x = HeldPromptBuildRefreshHold{}
-	mi := &file_frontend_v1_feed_held_proto_msgTypes[43]
+	mi := &file_frontend_v1_feed_held_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2840,7 +2713,7 @@ func (x *HeldPromptBuildRefreshHold) String() string {
 func (*HeldPromptBuildRefreshHold) ProtoMessage() {}
 
 func (x *HeldPromptBuildRefreshHold) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_feed_held_proto_msgTypes[43]
+	mi := &file_frontend_v1_feed_held_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2853,7 +2726,7 @@ func (x *HeldPromptBuildRefreshHold) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HeldPromptBuildRefreshHold.ProtoReflect.Descriptor instead.
 func (*HeldPromptBuildRefreshHold) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_feed_held_proto_rawDescGZIP(), []int{43}
+	return file_frontend_v1_feed_held_proto_rawDescGZIP(), []int{41}
 }
 
 // A prompt the editor wrote to the durable held-prompt ingress
@@ -2896,7 +2769,7 @@ type HeldIngressPrompt struct {
 
 func (x *HeldIngressPrompt) Reset() {
 	*x = HeldIngressPrompt{}
-	mi := &file_frontend_v1_feed_held_proto_msgTypes[44]
+	mi := &file_frontend_v1_feed_held_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2908,7 +2781,7 @@ func (x *HeldIngressPrompt) String() string {
 func (*HeldIngressPrompt) ProtoMessage() {}
 
 func (x *HeldIngressPrompt) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_feed_held_proto_msgTypes[44]
+	mi := &file_frontend_v1_feed_held_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2921,7 +2794,7 @@ func (x *HeldIngressPrompt) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HeldIngressPrompt.ProtoReflect.Descriptor instead.
 func (*HeldIngressPrompt) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_feed_held_proto_rawDescGZIP(), []int{44}
+	return file_frontend_v1_feed_held_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *HeldIngressPrompt) GetSaid() *v1.UserSaid {
@@ -2963,7 +2836,7 @@ type HeldIngressPromptQueuedAt struct {
 
 func (x *HeldIngressPromptQueuedAt) Reset() {
 	*x = HeldIngressPromptQueuedAt{}
-	mi := &file_frontend_v1_feed_held_proto_msgTypes[45]
+	mi := &file_frontend_v1_feed_held_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2975,7 +2848,7 @@ func (x *HeldIngressPromptQueuedAt) String() string {
 func (*HeldIngressPromptQueuedAt) ProtoMessage() {}
 
 func (x *HeldIngressPromptQueuedAt) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_feed_held_proto_msgTypes[45]
+	mi := &file_frontend_v1_feed_held_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2988,7 +2861,7 @@ func (x *HeldIngressPromptQueuedAt) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HeldIngressPromptQueuedAt.ProtoReflect.Descriptor instead.
 func (*HeldIngressPromptQueuedAt) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_feed_held_proto_rawDescGZIP(), []int{45}
+	return file_frontend_v1_feed_held_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *HeldIngressPromptQueuedAt) GetAtMs() int64 {
@@ -3026,7 +2899,7 @@ type HeldIngressPromptBadge struct {
 
 func (x *HeldIngressPromptBadge) Reset() {
 	*x = HeldIngressPromptBadge{}
-	mi := &file_frontend_v1_feed_held_proto_msgTypes[46]
+	mi := &file_frontend_v1_feed_held_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3038,7 +2911,7 @@ func (x *HeldIngressPromptBadge) String() string {
 func (*HeldIngressPromptBadge) ProtoMessage() {}
 
 func (x *HeldIngressPromptBadge) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_feed_held_proto_msgTypes[46]
+	mi := &file_frontend_v1_feed_held_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3051,7 +2924,7 @@ func (x *HeldIngressPromptBadge) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HeldIngressPromptBadge.ProtoReflect.Descriptor instead.
 func (*HeldIngressPromptBadge) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_feed_held_proto_rawDescGZIP(), []int{46}
+	return file_frontend_v1_feed_held_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *HeldIngressPromptBadge) GetLabel() string {
@@ -3187,7 +3060,7 @@ type HeldIngressPromptBadgeAwaitingIntake struct {
 
 func (x *HeldIngressPromptBadgeAwaitingIntake) Reset() {
 	*x = HeldIngressPromptBadgeAwaitingIntake{}
-	mi := &file_frontend_v1_feed_held_proto_msgTypes[47]
+	mi := &file_frontend_v1_feed_held_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3199,7 +3072,7 @@ func (x *HeldIngressPromptBadgeAwaitingIntake) String() string {
 func (*HeldIngressPromptBadgeAwaitingIntake) ProtoMessage() {}
 
 func (x *HeldIngressPromptBadgeAwaitingIntake) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_feed_held_proto_msgTypes[47]
+	mi := &file_frontend_v1_feed_held_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3212,7 +3085,7 @@ func (x *HeldIngressPromptBadgeAwaitingIntake) ProtoReflect() protoreflect.Messa
 
 // Deprecated: Use HeldIngressPromptBadgeAwaitingIntake.ProtoReflect.Descriptor instead.
 func (*HeldIngressPromptBadgeAwaitingIntake) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_feed_held_proto_rawDescGZIP(), []int{47}
+	return file_frontend_v1_feed_held_proto_rawDescGZIP(), []int{45}
 }
 
 // The badge shows the workspace has no session to take the entry.
@@ -3224,7 +3097,7 @@ type HeldIngressPromptBadgeNoSession struct {
 
 func (x *HeldIngressPromptBadgeNoSession) Reset() {
 	*x = HeldIngressPromptBadgeNoSession{}
-	mi := &file_frontend_v1_feed_held_proto_msgTypes[48]
+	mi := &file_frontend_v1_feed_held_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3236,7 +3109,7 @@ func (x *HeldIngressPromptBadgeNoSession) String() string {
 func (*HeldIngressPromptBadgeNoSession) ProtoMessage() {}
 
 func (x *HeldIngressPromptBadgeNoSession) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_feed_held_proto_msgTypes[48]
+	mi := &file_frontend_v1_feed_held_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3249,7 +3122,7 @@ func (x *HeldIngressPromptBadgeNoSession) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HeldIngressPromptBadgeNoSession.ProtoReflect.Descriptor instead.
 func (*HeldIngressPromptBadgeNoSession) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_feed_held_proto_rawDescGZIP(), []int{48}
+	return file_frontend_v1_feed_held_proto_rawDescGZIP(), []int{46}
 }
 
 // The badge shows a merge of the workspace holds the entry back.
@@ -3261,7 +3134,7 @@ type HeldIngressPromptBadgeMerge struct {
 
 func (x *HeldIngressPromptBadgeMerge) Reset() {
 	*x = HeldIngressPromptBadgeMerge{}
-	mi := &file_frontend_v1_feed_held_proto_msgTypes[49]
+	mi := &file_frontend_v1_feed_held_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3273,7 +3146,7 @@ func (x *HeldIngressPromptBadgeMerge) String() string {
 func (*HeldIngressPromptBadgeMerge) ProtoMessage() {}
 
 func (x *HeldIngressPromptBadgeMerge) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_feed_held_proto_msgTypes[49]
+	mi := &file_frontend_v1_feed_held_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3286,7 +3159,7 @@ func (x *HeldIngressPromptBadgeMerge) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HeldIngressPromptBadgeMerge.ProtoReflect.Descriptor instead.
 func (*HeldIngressPromptBadgeMerge) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_feed_held_proto_rawDescGZIP(), []int{49}
+	return file_frontend_v1_feed_held_proto_rawDescGZIP(), []int{47}
 }
 
 // The badge shows the session's cold gate holds the entry back.
@@ -3298,7 +3171,7 @@ type HeldIngressPromptBadgeColdGate struct {
 
 func (x *HeldIngressPromptBadgeColdGate) Reset() {
 	*x = HeldIngressPromptBadgeColdGate{}
-	mi := &file_frontend_v1_feed_held_proto_msgTypes[50]
+	mi := &file_frontend_v1_feed_held_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3310,7 +3183,7 @@ func (x *HeldIngressPromptBadgeColdGate) String() string {
 func (*HeldIngressPromptBadgeColdGate) ProtoMessage() {}
 
 func (x *HeldIngressPromptBadgeColdGate) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_feed_held_proto_msgTypes[50]
+	mi := &file_frontend_v1_feed_held_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3323,7 +3196,7 @@ func (x *HeldIngressPromptBadgeColdGate) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HeldIngressPromptBadgeColdGate.ProtoReflect.Descriptor instead.
 func (*HeldIngressPromptBadgeColdGate) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_feed_held_proto_rawDescGZIP(), []int{50}
+	return file_frontend_v1_feed_held_proto_rawDescGZIP(), []int{48}
 }
 
 // The badge shows the workspace moving to another daemon holds it back.
@@ -3335,7 +3208,7 @@ type HeldIngressPromptBadgeMovedAway struct {
 
 func (x *HeldIngressPromptBadgeMovedAway) Reset() {
 	*x = HeldIngressPromptBadgeMovedAway{}
-	mi := &file_frontend_v1_feed_held_proto_msgTypes[51]
+	mi := &file_frontend_v1_feed_held_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3347,7 +3220,7 @@ func (x *HeldIngressPromptBadgeMovedAway) String() string {
 func (*HeldIngressPromptBadgeMovedAway) ProtoMessage() {}
 
 func (x *HeldIngressPromptBadgeMovedAway) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_feed_held_proto_msgTypes[51]
+	mi := &file_frontend_v1_feed_held_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3360,7 +3233,7 @@ func (x *HeldIngressPromptBadgeMovedAway) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HeldIngressPromptBadgeMovedAway.ProtoReflect.Descriptor instead.
 func (*HeldIngressPromptBadgeMovedAway) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_feed_held_proto_rawDescGZIP(), []int{51}
+	return file_frontend_v1_feed_held_proto_rawDescGZIP(), []int{49}
 }
 
 // The badge shows the queue refused the entry by a fault.
@@ -3372,7 +3245,7 @@ type HeldIngressPromptBadgeRefused struct {
 
 func (x *HeldIngressPromptBadgeRefused) Reset() {
 	*x = HeldIngressPromptBadgeRefused{}
-	mi := &file_frontend_v1_feed_held_proto_msgTypes[52]
+	mi := &file_frontend_v1_feed_held_proto_msgTypes[50]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3384,7 +3257,7 @@ func (x *HeldIngressPromptBadgeRefused) String() string {
 func (*HeldIngressPromptBadgeRefused) ProtoMessage() {}
 
 func (x *HeldIngressPromptBadgeRefused) ProtoReflect() protoreflect.Message {
-	mi := &file_frontend_v1_feed_held_proto_msgTypes[52]
+	mi := &file_frontend_v1_feed_held_proto_msgTypes[50]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3397,7 +3270,7 @@ func (x *HeldIngressPromptBadgeRefused) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HeldIngressPromptBadgeRefused.ProtoReflect.Descriptor instead.
 func (*HeldIngressPromptBadgeRefused) Descriptor() ([]byte, []int) {
-	return file_frontend_v1_feed_held_proto_rawDescGZIP(), []int{52}
+	return file_frontend_v1_feed_held_proto_rawDescGZIP(), []int{50}
 }
 
 var File_frontend_v1_feed_held_proto protoreflect.FileDescriptor
@@ -3411,7 +3284,7 @@ const file_frontend_v1_feed_held_proto_rawDesc = "" +
 	"\x02id\x18\x01 \x01(\v2\x13.frontend.v1.FeedIdR\x02id\x121\n" +
 	"\x06prompt\x18\x03 \x01(\v2\x17.frontend.v1.HeldPromptH\x00R\x06prompt\x12:\n" +
 	"\aingress\x18\x05 \x01(\v2\x1e.frontend.v1.HeldIngressPromptH\x00R\aingressB\x06\n" +
-	"\x04itemJ\x04\b\x02\x10\x03J\x04\b\x04\x10\x05R\x05mergeR\x05offer\"\x8a\x0f\n" +
+	"\x04itemJ\x04\b\x02\x10\x03J\x04\b\x04\x10\x05R\x05mergeR\x05offer\"\xc7\x0e\n" +
 	"\n" +
 	"HeldPrompt\x12+\n" +
 	"\x04turn\x18\x01 \x01(\v2\x17.conversation.v1.TurnIdR\x04turn\x12-\n" +
@@ -3432,8 +3305,7 @@ const file_frontend_v1_feed_held_proto_rawDesc = "" +
 	"\aloading\x18\x1b \x01(\v2\".frontend.v1.HeldPromptLoadingHoldH\x01R\aloading\x12N\n" +
 	"\rbuild_refresh\x18\f \x01(\v2'.frontend.v1.HeldPromptBuildRefreshHoldH\x01R\fbuildRefresh\x128\n" +
 	"\x05merge\x18\x14 \x01(\v2 .frontend.v1.HeldPromptMergeHoldH\x01R\x05merge\x12B\n" +
-	"\tcold_gate\x18\x18 \x01(\v2#.frontend.v1.HeldPromptColdGateHoldH\x01R\bcoldGate\x12[\n" +
-	"\x12cold_gate_answered\x18\x19 \x01(\v2+.frontend.v1.HeldPromptColdGateAnsweredHoldH\x01R\x10coldGateAnswered\x128\n" +
+	"\tcold_gate\x18\x18 \x01(\v2#.frontend.v1.HeldPromptColdGateHoldH\x01R\bcoldGate\x128\n" +
 	"\aediting\x18\r \x01(\v2\x1e.frontend.v1.HeldPromptEditingR\aediting\x122\n" +
 	"\x05badge\x18\x15 \x01(\v2\x1c.frontend.v1.HeldPromptBadgeR\x05badge\x127\n" +
 	"\x05notes\x18\x16 \x03(\v2!.frontend.v1.HeldPromptStatusNoteR\x05notes\x12>\n" +
@@ -3446,8 +3318,8 @@ const file_frontend_v1_feed_held_proto_rawDesc = "" +
 	"\x0eclassificationB\x06\n" +
 	"\x04holdB\r\n" +
 	"\v_fold_aboveB\t\n" +
-	"\a_senderJ\x04\b\n" +
-	"\x10\vJ\x04\b\x0e\x10\x0fR\n" +
+	"\a_senderJ\x04\b\x19\x10\x1aJ\x04\b\n" +
+	"\x10\vJ\x04\b\x0e\x10\x0fR\x12cold_gate_answeredR\n" +
 	"keep_aliveR\x06badges\"0\n" +
 	"\x11HeldPromptSentNow\x12\x1b\n" +
 	"\twaits_for\x18\x01 \x01(\tR\bwaitsFor\"D\n" +
@@ -3461,7 +3333,7 @@ const file_frontend_v1_feed_held_proto_rawDesc = "" +
 	"\x13HeldSessionActModel\x12\x14\n" +
 	"\x05model\x18\x01 \x01(\tR\x05model\"2\n" +
 	"\x1cHeldSessionActPermissionMode\x12\x12\n" +
-	"\x04mode\x18\x01 \x01(\tR\x04mode\"\xc6\n" +
+	"\x04mode\x18\x01 \x01(\tR\x04mode\"\x82\n" +
 	"\n" +
 	"\x0fHeldPromptBadge\x12\x14\n" +
 	"\x05label\x18\x01 \x01(\tR\x05label\x12\x1b\n" +
@@ -3480,12 +3352,11 @@ const file_frontend_v1_feed_held_proto_rawDesc = "" +
 	"\aloading\x18\x11 \x01(\v2#.frontend.v1.HeldPromptBadgeLoadingH\x00R\aloading\x129\n" +
 	"\x05merge\x18\r \x01(\v2!.frontend.v1.HeldPromptBadgeMergeH\x00R\x05merge\x12C\n" +
 	"\tcold_gate\x18\x0e \x01(\v2$.frontend.v1.HeldPromptBadgeColdGateH\x00R\bcoldGate\x12[\n" +
-	"\x11awaiting_delivery\x18\x0f \x01(\v2,.frontend.v1.HeldPromptBadgeAwaitingDeliveryH\x00R\x10awaitingDelivery\x12\\\n" +
-	"\x12cold_gate_answered\x18\x10 \x01(\v2,.frontend.v1.HeldPromptBadgeColdGateAnsweredH\x00R\x10coldGateAnswered\x12@\n" +
+	"\x11awaiting_delivery\x18\x0f \x01(\v2,.frontend.v1.HeldPromptBadgeAwaitingDeliveryH\x00R\x10awaitingDelivery\x12@\n" +
 	"\bsent_now\x18\x12 \x01(\v2#.frontend.v1.HeldPromptBadgeSentNowH\x00R\asentNowB\f\n" +
 	"\n" +
 	"stands_forB\t\n" +
-	"\a_detail\"\x1c\n" +
+	"\a_detailJ\x04\b\x10\x10\x11R\x12cold_gate_answered\"\x1c\n" +
 	"\x1aHeldPromptBadgeClassifying\"\x1a\n" +
 	"\x18HeldPromptBadgeInterject\"\x1e\n" +
 	"\x1cHeldPromptBadgeAfterToolCall\"\x1f\n" +
@@ -3499,8 +3370,7 @@ const file_frontend_v1_feed_held_proto_rawDesc = "" +
 	"\x16HeldPromptBadgeLoading\"\x16\n" +
 	"\x14HeldPromptBadgeMerge\"\x19\n" +
 	"\x17HeldPromptBadgeColdGate\"!\n" +
-	"\x1fHeldPromptBadgeAwaitingDelivery\"!\n" +
-	"\x1fHeldPromptBadgeColdGateAnswered\"\x18\n" +
+	"\x1fHeldPromptBadgeAwaitingDelivery\"\x18\n" +
 	"\x16HeldPromptBadgeSentNow\"2\n" +
 	"\x14HeldPromptStatusNote\x12\x1a\n" +
 	"\bsentence\x18\x01 \x01(\tR\bsentence\"\x13\n" +
@@ -3525,8 +3395,7 @@ const file_frontend_v1_feed_held_proto_rawDesc = "" +
 	"\x15HeldPromptLoadingHold\"\x15\n" +
 	"\x13HeldPromptMergeHold\"\x16\n" +
 	"\x14HeldPromptDaemonHeld\"\x18\n" +
-	"\x16HeldPromptColdGateHold\" \n" +
-	"\x1eHeldPromptColdGateAnsweredHold\"\x1c\n" +
+	"\x16HeldPromptColdGateHold\"\x1c\n" +
 	"\x1aHeldPromptAwaitingDelivery\"\x1c\n" +
 	"\x1aHeldPromptBuildRefreshHold\"\xf7\x01\n" +
 	"\x11HeldIngressPrompt\x12-\n" +
@@ -3569,7 +3438,7 @@ func file_frontend_v1_feed_held_proto_rawDescGZIP() []byte {
 	return file_frontend_v1_feed_held_proto_rawDescData
 }
 
-var file_frontend_v1_feed_held_proto_msgTypes = make([]protoimpl.MessageInfo, 53)
+var file_frontend_v1_feed_held_proto_msgTypes = make([]protoimpl.MessageInfo, 51)
 var file_frontend_v1_feed_held_proto_goTypes = []any{
 	(*FeedHeld)(nil),                             // 0: frontend.v1.FeedHeld
 	(*FeedHeldItem)(nil),                         // 1: frontend.v1.FeedHeldItem
@@ -3595,109 +3464,105 @@ var file_frontend_v1_feed_held_proto_goTypes = []any{
 	(*HeldPromptBadgeMerge)(nil),                 // 21: frontend.v1.HeldPromptBadgeMerge
 	(*HeldPromptBadgeColdGate)(nil),              // 22: frontend.v1.HeldPromptBadgeColdGate
 	(*HeldPromptBadgeAwaitingDelivery)(nil),      // 23: frontend.v1.HeldPromptBadgeAwaitingDelivery
-	(*HeldPromptBadgeColdGateAnswered)(nil),      // 24: frontend.v1.HeldPromptBadgeColdGateAnswered
-	(*HeldPromptBadgeSentNow)(nil),               // 25: frontend.v1.HeldPromptBadgeSentNow
-	(*HeldPromptStatusNote)(nil),                 // 26: frontend.v1.HeldPromptStatusNote
-	(*HeldPromptEditing)(nil),                    // 27: frontend.v1.HeldPromptEditing
-	(*HeldPromptQueuedAt)(nil),                   // 28: frontend.v1.HeldPromptQueuedAt
-	(*HeldPromptClassifying)(nil),                // 29: frontend.v1.HeldPromptClassifying
-	(*HeldPromptInterject)(nil),                  // 30: frontend.v1.HeldPromptInterject
-	(*HeldPromptAfterToolCall)(nil),              // 31: frontend.v1.HeldPromptAfterToolCall
-	(*HeldPromptHoldForTurnEnd)(nil),             // 32: frontend.v1.HeldPromptHoldForTurnEnd
-	(*HeldPromptUninterruptibleTurn)(nil),        // 33: frontend.v1.HeldPromptUninterruptibleTurn
-	(*HeldPromptClassificationError)(nil),        // 34: frontend.v1.HeldPromptClassificationError
-	(*HeldPromptShutdownHold)(nil),               // 35: frontend.v1.HeldPromptShutdownHold
-	(*HeldPromptReconnectHold)(nil),              // 36: frontend.v1.HeldPromptReconnectHold
-	(*HeldPromptLoadingHold)(nil),                // 37: frontend.v1.HeldPromptLoadingHold
-	(*HeldPromptMergeHold)(nil),                  // 38: frontend.v1.HeldPromptMergeHold
-	(*HeldPromptDaemonHeld)(nil),                 // 39: frontend.v1.HeldPromptDaemonHeld
-	(*HeldPromptColdGateHold)(nil),               // 40: frontend.v1.HeldPromptColdGateHold
-	(*HeldPromptColdGateAnsweredHold)(nil),       // 41: frontend.v1.HeldPromptColdGateAnsweredHold
-	(*HeldPromptAwaitingDelivery)(nil),           // 42: frontend.v1.HeldPromptAwaitingDelivery
-	(*HeldPromptBuildRefreshHold)(nil),           // 43: frontend.v1.HeldPromptBuildRefreshHold
-	(*HeldIngressPrompt)(nil),                    // 44: frontend.v1.HeldIngressPrompt
-	(*HeldIngressPromptQueuedAt)(nil),            // 45: frontend.v1.HeldIngressPromptQueuedAt
-	(*HeldIngressPromptBadge)(nil),               // 46: frontend.v1.HeldIngressPromptBadge
-	(*HeldIngressPromptBadgeAwaitingIntake)(nil), // 47: frontend.v1.HeldIngressPromptBadgeAwaitingIntake
-	(*HeldIngressPromptBadgeNoSession)(nil),      // 48: frontend.v1.HeldIngressPromptBadgeNoSession
-	(*HeldIngressPromptBadgeMerge)(nil),          // 49: frontend.v1.HeldIngressPromptBadgeMerge
-	(*HeldIngressPromptBadgeColdGate)(nil),       // 50: frontend.v1.HeldIngressPromptBadgeColdGate
-	(*HeldIngressPromptBadgeMovedAway)(nil),      // 51: frontend.v1.HeldIngressPromptBadgeMovedAway
-	(*HeldIngressPromptBadgeRefused)(nil),        // 52: frontend.v1.HeldIngressPromptBadgeRefused
-	(*FeedId)(nil),                               // 53: frontend.v1.FeedId
-	(*v1.TurnId)(nil),                            // 54: conversation.v1.TurnId
-	(*v1.UserSaid)(nil),                          // 55: conversation.v1.UserSaid
-	(*FeedUserPromptBody)(nil),                   // 56: frontend.v1.FeedUserPromptBody
-	(*FeedAgentPromptAddress)(nil),               // 57: frontend.v1.FeedAgentPromptAddress
-	(v1.SessionCommand)(0),                       // 58: conversation.v1.SessionCommand
+	(*HeldPromptBadgeSentNow)(nil),               // 24: frontend.v1.HeldPromptBadgeSentNow
+	(*HeldPromptStatusNote)(nil),                 // 25: frontend.v1.HeldPromptStatusNote
+	(*HeldPromptEditing)(nil),                    // 26: frontend.v1.HeldPromptEditing
+	(*HeldPromptQueuedAt)(nil),                   // 27: frontend.v1.HeldPromptQueuedAt
+	(*HeldPromptClassifying)(nil),                // 28: frontend.v1.HeldPromptClassifying
+	(*HeldPromptInterject)(nil),                  // 29: frontend.v1.HeldPromptInterject
+	(*HeldPromptAfterToolCall)(nil),              // 30: frontend.v1.HeldPromptAfterToolCall
+	(*HeldPromptHoldForTurnEnd)(nil),             // 31: frontend.v1.HeldPromptHoldForTurnEnd
+	(*HeldPromptUninterruptibleTurn)(nil),        // 32: frontend.v1.HeldPromptUninterruptibleTurn
+	(*HeldPromptClassificationError)(nil),        // 33: frontend.v1.HeldPromptClassificationError
+	(*HeldPromptShutdownHold)(nil),               // 34: frontend.v1.HeldPromptShutdownHold
+	(*HeldPromptReconnectHold)(nil),              // 35: frontend.v1.HeldPromptReconnectHold
+	(*HeldPromptLoadingHold)(nil),                // 36: frontend.v1.HeldPromptLoadingHold
+	(*HeldPromptMergeHold)(nil),                  // 37: frontend.v1.HeldPromptMergeHold
+	(*HeldPromptDaemonHeld)(nil),                 // 38: frontend.v1.HeldPromptDaemonHeld
+	(*HeldPromptColdGateHold)(nil),               // 39: frontend.v1.HeldPromptColdGateHold
+	(*HeldPromptAwaitingDelivery)(nil),           // 40: frontend.v1.HeldPromptAwaitingDelivery
+	(*HeldPromptBuildRefreshHold)(nil),           // 41: frontend.v1.HeldPromptBuildRefreshHold
+	(*HeldIngressPrompt)(nil),                    // 42: frontend.v1.HeldIngressPrompt
+	(*HeldIngressPromptQueuedAt)(nil),            // 43: frontend.v1.HeldIngressPromptQueuedAt
+	(*HeldIngressPromptBadge)(nil),               // 44: frontend.v1.HeldIngressPromptBadge
+	(*HeldIngressPromptBadgeAwaitingIntake)(nil), // 45: frontend.v1.HeldIngressPromptBadgeAwaitingIntake
+	(*HeldIngressPromptBadgeNoSession)(nil),      // 46: frontend.v1.HeldIngressPromptBadgeNoSession
+	(*HeldIngressPromptBadgeMerge)(nil),          // 47: frontend.v1.HeldIngressPromptBadgeMerge
+	(*HeldIngressPromptBadgeColdGate)(nil),       // 48: frontend.v1.HeldIngressPromptBadgeColdGate
+	(*HeldIngressPromptBadgeMovedAway)(nil),      // 49: frontend.v1.HeldIngressPromptBadgeMovedAway
+	(*HeldIngressPromptBadgeRefused)(nil),        // 50: frontend.v1.HeldIngressPromptBadgeRefused
+	(*FeedId)(nil),                               // 51: frontend.v1.FeedId
+	(*v1.TurnId)(nil),                            // 52: conversation.v1.TurnId
+	(*v1.UserSaid)(nil),                          // 53: conversation.v1.UserSaid
+	(*FeedUserPromptBody)(nil),                   // 54: frontend.v1.FeedUserPromptBody
+	(*FeedAgentPromptAddress)(nil),               // 55: frontend.v1.FeedAgentPromptAddress
+	(v1.SessionCommand)(0),                       // 56: conversation.v1.SessionCommand
 }
 var file_frontend_v1_feed_held_proto_depIdxs = []int32{
 	1,  // 0: frontend.v1.FeedHeld.items:type_name -> frontend.v1.FeedHeldItem
-	53, // 1: frontend.v1.FeedHeldItem.id:type_name -> frontend.v1.FeedId
+	51, // 1: frontend.v1.FeedHeldItem.id:type_name -> frontend.v1.FeedId
 	2,  // 2: frontend.v1.FeedHeldItem.prompt:type_name -> frontend.v1.HeldPrompt
-	44, // 3: frontend.v1.FeedHeldItem.ingress:type_name -> frontend.v1.HeldIngressPrompt
-	54, // 4: frontend.v1.HeldPrompt.turn:type_name -> conversation.v1.TurnId
-	55, // 5: frontend.v1.HeldPrompt.said:type_name -> conversation.v1.UserSaid
-	56, // 6: frontend.v1.HeldPrompt.body:type_name -> frontend.v1.FeedUserPromptBody
-	28, // 7: frontend.v1.HeldPrompt.queued_at:type_name -> frontend.v1.HeldPromptQueuedAt
-	29, // 8: frontend.v1.HeldPrompt.classifying:type_name -> frontend.v1.HeldPromptClassifying
-	30, // 9: frontend.v1.HeldPrompt.interject:type_name -> frontend.v1.HeldPromptInterject
-	32, // 10: frontend.v1.HeldPrompt.hold_for_turn_end:type_name -> frontend.v1.HeldPromptHoldForTurnEnd
-	31, // 11: frontend.v1.HeldPrompt.after_tool_call:type_name -> frontend.v1.HeldPromptAfterToolCall
-	33, // 12: frontend.v1.HeldPrompt.uninterruptible_turn:type_name -> frontend.v1.HeldPromptUninterruptibleTurn
-	34, // 13: frontend.v1.HeldPrompt.classification_error:type_name -> frontend.v1.HeldPromptClassificationError
-	39, // 14: frontend.v1.HeldPrompt.daemon_held:type_name -> frontend.v1.HeldPromptDaemonHeld
-	42, // 15: frontend.v1.HeldPrompt.awaiting_delivery:type_name -> frontend.v1.HeldPromptAwaitingDelivery
-	35, // 16: frontend.v1.HeldPrompt.shutdown:type_name -> frontend.v1.HeldPromptShutdownHold
-	36, // 17: frontend.v1.HeldPrompt.reconnect:type_name -> frontend.v1.HeldPromptReconnectHold
-	37, // 18: frontend.v1.HeldPrompt.loading:type_name -> frontend.v1.HeldPromptLoadingHold
-	43, // 19: frontend.v1.HeldPrompt.build_refresh:type_name -> frontend.v1.HeldPromptBuildRefreshHold
-	38, // 20: frontend.v1.HeldPrompt.merge:type_name -> frontend.v1.HeldPromptMergeHold
-	40, // 21: frontend.v1.HeldPrompt.cold_gate:type_name -> frontend.v1.HeldPromptColdGateHold
-	41, // 22: frontend.v1.HeldPrompt.cold_gate_answered:type_name -> frontend.v1.HeldPromptColdGateAnsweredHold
-	27, // 23: frontend.v1.HeldPrompt.editing:type_name -> frontend.v1.HeldPromptEditing
-	9,  // 24: frontend.v1.HeldPrompt.badge:type_name -> frontend.v1.HeldPromptBadge
-	26, // 25: frontend.v1.HeldPrompt.notes:type_name -> frontend.v1.HeldPromptStatusNote
-	5,  // 26: frontend.v1.HeldPrompt.coalesced:type_name -> frontend.v1.HeldPromptCoalesced
-	6,  // 27: frontend.v1.HeldPrompt.act:type_name -> frontend.v1.HeldSessionAct
-	4,  // 28: frontend.v1.HeldPrompt.fold_above:type_name -> frontend.v1.HeldPromptFoldAbove
-	3,  // 29: frontend.v1.HeldPrompt.sent_now:type_name -> frontend.v1.HeldPromptSentNow
-	57, // 30: frontend.v1.HeldPrompt.sender:type_name -> frontend.v1.FeedAgentPromptAddress
-	54, // 31: frontend.v1.HeldPromptFoldAbove.above:type_name -> conversation.v1.TurnId
-	7,  // 32: frontend.v1.HeldSessionAct.model:type_name -> frontend.v1.HeldSessionActModel
-	8,  // 33: frontend.v1.HeldSessionAct.permission_mode:type_name -> frontend.v1.HeldSessionActPermissionMode
-	10, // 34: frontend.v1.HeldPromptBadge.classifying:type_name -> frontend.v1.HeldPromptBadgeClassifying
-	11, // 35: frontend.v1.HeldPromptBadge.interject:type_name -> frontend.v1.HeldPromptBadgeInterject
-	12, // 36: frontend.v1.HeldPromptBadge.after_tool_call:type_name -> frontend.v1.HeldPromptBadgeAfterToolCall
-	13, // 37: frontend.v1.HeldPromptBadge.hold_for_turn_end:type_name -> frontend.v1.HeldPromptBadgeHoldForTurnEnd
-	14, // 38: frontend.v1.HeldPromptBadge.uninterruptible_turn:type_name -> frontend.v1.HeldPromptBadgeUninterruptibleTurn
-	15, // 39: frontend.v1.HeldPromptBadge.classification_error:type_name -> frontend.v1.HeldPromptBadgeClassificationError
-	16, // 40: frontend.v1.HeldPromptBadge.editing:type_name -> frontend.v1.HeldPromptBadgeEditing
-	17, // 41: frontend.v1.HeldPromptBadge.shutdown:type_name -> frontend.v1.HeldPromptBadgeShutdown
-	18, // 42: frontend.v1.HeldPromptBadge.build_refresh:type_name -> frontend.v1.HeldPromptBadgeBuildRefresh
-	19, // 43: frontend.v1.HeldPromptBadge.reconnect:type_name -> frontend.v1.HeldPromptBadgeReconnect
-	20, // 44: frontend.v1.HeldPromptBadge.loading:type_name -> frontend.v1.HeldPromptBadgeLoading
-	21, // 45: frontend.v1.HeldPromptBadge.merge:type_name -> frontend.v1.HeldPromptBadgeMerge
-	22, // 46: frontend.v1.HeldPromptBadge.cold_gate:type_name -> frontend.v1.HeldPromptBadgeColdGate
-	23, // 47: frontend.v1.HeldPromptBadge.awaiting_delivery:type_name -> frontend.v1.HeldPromptBadgeAwaitingDelivery
-	24, // 48: frontend.v1.HeldPromptBadge.cold_gate_answered:type_name -> frontend.v1.HeldPromptBadgeColdGateAnswered
-	25, // 49: frontend.v1.HeldPromptBadge.sent_now:type_name -> frontend.v1.HeldPromptBadgeSentNow
-	58, // 50: frontend.v1.HeldPromptUninterruptibleTurn.command:type_name -> conversation.v1.SessionCommand
-	55, // 51: frontend.v1.HeldIngressPrompt.said:type_name -> conversation.v1.UserSaid
-	56, // 52: frontend.v1.HeldIngressPrompt.body:type_name -> frontend.v1.FeedUserPromptBody
-	45, // 53: frontend.v1.HeldIngressPrompt.queued_at:type_name -> frontend.v1.HeldIngressPromptQueuedAt
-	46, // 54: frontend.v1.HeldIngressPrompt.badge:type_name -> frontend.v1.HeldIngressPromptBadge
-	47, // 55: frontend.v1.HeldIngressPromptBadge.awaiting_intake:type_name -> frontend.v1.HeldIngressPromptBadgeAwaitingIntake
-	48, // 56: frontend.v1.HeldIngressPromptBadge.no_session:type_name -> frontend.v1.HeldIngressPromptBadgeNoSession
-	49, // 57: frontend.v1.HeldIngressPromptBadge.merge:type_name -> frontend.v1.HeldIngressPromptBadgeMerge
-	50, // 58: frontend.v1.HeldIngressPromptBadge.cold_gate:type_name -> frontend.v1.HeldIngressPromptBadgeColdGate
-	51, // 59: frontend.v1.HeldIngressPromptBadge.moved_away:type_name -> frontend.v1.HeldIngressPromptBadgeMovedAway
-	52, // 60: frontend.v1.HeldIngressPromptBadge.refused:type_name -> frontend.v1.HeldIngressPromptBadgeRefused
-	61, // [61:61] is the sub-list for method output_type
-	61, // [61:61] is the sub-list for method input_type
-	61, // [61:61] is the sub-list for extension type_name
-	61, // [61:61] is the sub-list for extension extendee
-	0,  // [0:61] is the sub-list for field type_name
+	42, // 3: frontend.v1.FeedHeldItem.ingress:type_name -> frontend.v1.HeldIngressPrompt
+	52, // 4: frontend.v1.HeldPrompt.turn:type_name -> conversation.v1.TurnId
+	53, // 5: frontend.v1.HeldPrompt.said:type_name -> conversation.v1.UserSaid
+	54, // 6: frontend.v1.HeldPrompt.body:type_name -> frontend.v1.FeedUserPromptBody
+	27, // 7: frontend.v1.HeldPrompt.queued_at:type_name -> frontend.v1.HeldPromptQueuedAt
+	28, // 8: frontend.v1.HeldPrompt.classifying:type_name -> frontend.v1.HeldPromptClassifying
+	29, // 9: frontend.v1.HeldPrompt.interject:type_name -> frontend.v1.HeldPromptInterject
+	31, // 10: frontend.v1.HeldPrompt.hold_for_turn_end:type_name -> frontend.v1.HeldPromptHoldForTurnEnd
+	30, // 11: frontend.v1.HeldPrompt.after_tool_call:type_name -> frontend.v1.HeldPromptAfterToolCall
+	32, // 12: frontend.v1.HeldPrompt.uninterruptible_turn:type_name -> frontend.v1.HeldPromptUninterruptibleTurn
+	33, // 13: frontend.v1.HeldPrompt.classification_error:type_name -> frontend.v1.HeldPromptClassificationError
+	38, // 14: frontend.v1.HeldPrompt.daemon_held:type_name -> frontend.v1.HeldPromptDaemonHeld
+	40, // 15: frontend.v1.HeldPrompt.awaiting_delivery:type_name -> frontend.v1.HeldPromptAwaitingDelivery
+	34, // 16: frontend.v1.HeldPrompt.shutdown:type_name -> frontend.v1.HeldPromptShutdownHold
+	35, // 17: frontend.v1.HeldPrompt.reconnect:type_name -> frontend.v1.HeldPromptReconnectHold
+	36, // 18: frontend.v1.HeldPrompt.loading:type_name -> frontend.v1.HeldPromptLoadingHold
+	41, // 19: frontend.v1.HeldPrompt.build_refresh:type_name -> frontend.v1.HeldPromptBuildRefreshHold
+	37, // 20: frontend.v1.HeldPrompt.merge:type_name -> frontend.v1.HeldPromptMergeHold
+	39, // 21: frontend.v1.HeldPrompt.cold_gate:type_name -> frontend.v1.HeldPromptColdGateHold
+	26, // 22: frontend.v1.HeldPrompt.editing:type_name -> frontend.v1.HeldPromptEditing
+	9,  // 23: frontend.v1.HeldPrompt.badge:type_name -> frontend.v1.HeldPromptBadge
+	25, // 24: frontend.v1.HeldPrompt.notes:type_name -> frontend.v1.HeldPromptStatusNote
+	5,  // 25: frontend.v1.HeldPrompt.coalesced:type_name -> frontend.v1.HeldPromptCoalesced
+	6,  // 26: frontend.v1.HeldPrompt.act:type_name -> frontend.v1.HeldSessionAct
+	4,  // 27: frontend.v1.HeldPrompt.fold_above:type_name -> frontend.v1.HeldPromptFoldAbove
+	3,  // 28: frontend.v1.HeldPrompt.sent_now:type_name -> frontend.v1.HeldPromptSentNow
+	55, // 29: frontend.v1.HeldPrompt.sender:type_name -> frontend.v1.FeedAgentPromptAddress
+	52, // 30: frontend.v1.HeldPromptFoldAbove.above:type_name -> conversation.v1.TurnId
+	7,  // 31: frontend.v1.HeldSessionAct.model:type_name -> frontend.v1.HeldSessionActModel
+	8,  // 32: frontend.v1.HeldSessionAct.permission_mode:type_name -> frontend.v1.HeldSessionActPermissionMode
+	10, // 33: frontend.v1.HeldPromptBadge.classifying:type_name -> frontend.v1.HeldPromptBadgeClassifying
+	11, // 34: frontend.v1.HeldPromptBadge.interject:type_name -> frontend.v1.HeldPromptBadgeInterject
+	12, // 35: frontend.v1.HeldPromptBadge.after_tool_call:type_name -> frontend.v1.HeldPromptBadgeAfterToolCall
+	13, // 36: frontend.v1.HeldPromptBadge.hold_for_turn_end:type_name -> frontend.v1.HeldPromptBadgeHoldForTurnEnd
+	14, // 37: frontend.v1.HeldPromptBadge.uninterruptible_turn:type_name -> frontend.v1.HeldPromptBadgeUninterruptibleTurn
+	15, // 38: frontend.v1.HeldPromptBadge.classification_error:type_name -> frontend.v1.HeldPromptBadgeClassificationError
+	16, // 39: frontend.v1.HeldPromptBadge.editing:type_name -> frontend.v1.HeldPromptBadgeEditing
+	17, // 40: frontend.v1.HeldPromptBadge.shutdown:type_name -> frontend.v1.HeldPromptBadgeShutdown
+	18, // 41: frontend.v1.HeldPromptBadge.build_refresh:type_name -> frontend.v1.HeldPromptBadgeBuildRefresh
+	19, // 42: frontend.v1.HeldPromptBadge.reconnect:type_name -> frontend.v1.HeldPromptBadgeReconnect
+	20, // 43: frontend.v1.HeldPromptBadge.loading:type_name -> frontend.v1.HeldPromptBadgeLoading
+	21, // 44: frontend.v1.HeldPromptBadge.merge:type_name -> frontend.v1.HeldPromptBadgeMerge
+	22, // 45: frontend.v1.HeldPromptBadge.cold_gate:type_name -> frontend.v1.HeldPromptBadgeColdGate
+	23, // 46: frontend.v1.HeldPromptBadge.awaiting_delivery:type_name -> frontend.v1.HeldPromptBadgeAwaitingDelivery
+	24, // 47: frontend.v1.HeldPromptBadge.sent_now:type_name -> frontend.v1.HeldPromptBadgeSentNow
+	56, // 48: frontend.v1.HeldPromptUninterruptibleTurn.command:type_name -> conversation.v1.SessionCommand
+	53, // 49: frontend.v1.HeldIngressPrompt.said:type_name -> conversation.v1.UserSaid
+	54, // 50: frontend.v1.HeldIngressPrompt.body:type_name -> frontend.v1.FeedUserPromptBody
+	43, // 51: frontend.v1.HeldIngressPrompt.queued_at:type_name -> frontend.v1.HeldIngressPromptQueuedAt
+	44, // 52: frontend.v1.HeldIngressPrompt.badge:type_name -> frontend.v1.HeldIngressPromptBadge
+	45, // 53: frontend.v1.HeldIngressPromptBadge.awaiting_intake:type_name -> frontend.v1.HeldIngressPromptBadgeAwaitingIntake
+	46, // 54: frontend.v1.HeldIngressPromptBadge.no_session:type_name -> frontend.v1.HeldIngressPromptBadgeNoSession
+	47, // 55: frontend.v1.HeldIngressPromptBadge.merge:type_name -> frontend.v1.HeldIngressPromptBadgeMerge
+	48, // 56: frontend.v1.HeldIngressPromptBadge.cold_gate:type_name -> frontend.v1.HeldIngressPromptBadgeColdGate
+	49, // 57: frontend.v1.HeldIngressPromptBadge.moved_away:type_name -> frontend.v1.HeldIngressPromptBadgeMovedAway
+	50, // 58: frontend.v1.HeldIngressPromptBadge.refused:type_name -> frontend.v1.HeldIngressPromptBadgeRefused
+	59, // [59:59] is the sub-list for method output_type
+	59, // [59:59] is the sub-list for method input_type
+	59, // [59:59] is the sub-list for extension type_name
+	59, // [59:59] is the sub-list for extension extendee
+	0,  // [0:59] is the sub-list for field type_name
 }
 
 func init() { file_frontend_v1_feed_held_proto_init() }
@@ -3725,7 +3590,6 @@ func file_frontend_v1_feed_held_proto_init() {
 		(*HeldPrompt_BuildRefresh)(nil),
 		(*HeldPrompt_Merge)(nil),
 		(*HeldPrompt_ColdGate)(nil),
-		(*HeldPrompt_ColdGateAnswered)(nil),
 	}
 	file_frontend_v1_feed_held_proto_msgTypes[6].OneofWrappers = []any{
 		(*HeldSessionAct_Model)(nil),
@@ -3746,10 +3610,9 @@ func file_frontend_v1_feed_held_proto_init() {
 		(*HeldPromptBadge_Merge)(nil),
 		(*HeldPromptBadge_ColdGate)(nil),
 		(*HeldPromptBadge_AwaitingDelivery)(nil),
-		(*HeldPromptBadge_ColdGateAnswered)(nil),
 		(*HeldPromptBadge_SentNow)(nil),
 	}
-	file_frontend_v1_feed_held_proto_msgTypes[46].OneofWrappers = []any{
+	file_frontend_v1_feed_held_proto_msgTypes[44].OneofWrappers = []any{
 		(*HeldIngressPromptBadge_AwaitingIntake)(nil),
 		(*HeldIngressPromptBadge_NoSession)(nil),
 		(*HeldIngressPromptBadge_Merge)(nil),
@@ -3763,7 +3626,7 @@ func file_frontend_v1_feed_held_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_frontend_v1_feed_held_proto_rawDesc), len(file_frontend_v1_feed_held_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   53,
+			NumMessages:   51,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

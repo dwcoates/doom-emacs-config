@@ -1326,11 +1326,11 @@ The footer's `disconnected` status has three vendor substatuses for a Claude SDK
 - **A prompt that is waiting on the cold gate shows the badge "awaiting cold gate".**
   - This happens when you send to a workspace with no live session and it comes back parked at its cold gate.
   - The prompt never answers the gate for you, because answering it spends money: pay, clear or compact in the gate card.
-  - Your answer decides what happens to the held prompts, and only one answer sends them:
-    - "clear context" discards them, so clearing spends nothing at all.
-    - "pay and resume" and "compact first" keep them, with the badge "held for you", until you press Send now or Cancel.
-    - "compact and resume" compacts, then sends them once the session is back.
-      - The gate shows this button only while prompts are held at it.
+  - A prompt is held for the gate only while the gate stands.
+    - Once the gate is gone, the held prompts are sent in order, however it went.
+    - "pay and resume" and "compact first" send them once the session is back.
+    - "clear context" discards them instead, so clearing spends nothing at all.
+  - The first prompt of a workspace an agent created does not wait for you: agent-repl compacts its context with Haiku and sends it.
 - **Switching to a workspace at its cold gate does not load its feed.**
   - The gate stands at the bottom as always, and a subtle "load conversation" button stands where the feed would be.
   - Clicking the button loads the feed.

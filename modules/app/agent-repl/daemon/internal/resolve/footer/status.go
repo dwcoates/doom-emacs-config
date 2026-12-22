@@ -755,7 +755,7 @@ func (r *resolver) coldGateAnswer(s *wsState, log dlog.Logger) *frontendv1.Foote
 	}
 	arm := &frontendv1.FooterStatusWorking{}
 	switch s.coldAnswer.Choice {
-	case ChoiceCompact, ChoiceCompactAndResume:
+	case ChoiceCompact:
 		log.Debug("daemon.footer.status_decision", "selected a footer status branch: cold gate answered with compact", dlog.Context{"function": "status", "branch": "cold gate answered with compact"})
 		arm.Substatus = &frontendv1.FooterStatusWorking_Compacting{
 			Compacting: &frontendv1.FooterSubStatusWorkingCompacting{}}

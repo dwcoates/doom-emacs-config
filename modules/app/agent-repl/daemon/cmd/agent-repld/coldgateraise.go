@@ -20,6 +20,9 @@ type coldGateQueue interface {
 type coldGateRaiseSinks struct {
 	// cache is the cache-lapse keeper (cachelapse.Keeper.ColdGateRaised).
 	cache func(ws ids.WorkspaceID, judged bool)
+	// holds tells the prompt queue the gate stands
+	// (lifecycleSink.OnColdGateChanged).
+	holds func(ws ids.WorkspaceID)
 	// followers tells the workspace's followers the session went cold.
 	followers func(ws ids.WorkspaceID)
 	// queue answers the merge queue, nil until it is wired.
@@ -39,6 +42,7 @@ type coldGateRaiseSinks struct {
 // failing re-open is never retried in a loop (2026-11-21).
 func (s coldGateRaiseSinks) raised(ws ids.WorkspaceID, raise workspace.ColdGateRaise) {
 	s.cache(ws, raise.Judged())
+	s.holds(ws)
 	// A GATE A SHIM JUDGED JUST NOW IS NEWS to the workspace's followers; one
 	// raised again from its record is not.
 	if raise.Judged() {

@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"testing"
 	"time"
 
@@ -284,52 +285,71 @@ func TestUpdateHeldPromptHoldRequiresAScheduleForAShutdownHold(t *testing.T) {
 	}
 }
 
-// TestUpdateHeldPromptHoldRoundTripsAColdGateHold pins that the cold-gate hold
-// a parked revival stamps is stored and read back as that kind.
-func TestUpdateHeldPromptHoldRoundTripsAColdGateHold(t *testing.T) {
-	// Arrange
-	s, _ := testStore(t)
-	ws := testWorkspace(t, s)
-	turn := standingHold(t, s, ws.ID)
-	hold := HoldColdGate
-
-	// Act
-	if err := s.UpdateHeldPromptHold(context.Background(), turn, &hold, ""); err != nil {
-		t.Fatalf("UpdateHeldPromptHold: %v", err)
+// A retired cold-gate hold a predecessor build wrote reads as the wait on the
+// session it was.
+func TestARetiredColdGateHoldReadsAsTheReconnectHold(t *testing.T) {
+	tests := []struct {
+		name   string
+		stored int
+	}{
+		{name: "the hold at a standing gate", stored: retiredHoldColdGate},
+		{name: "the prompt kept after the gate's answer", stored: retiredHoldColdGateKept},
 	}
-	got, err := s.HeldPrompts(context.Background(), ws.ID)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			db, path := migratedNamesFile(t, "cold_gate_holds_wait_on_the_session")
+			turn := standingHold(t, db.(*store), "ws-main")
+			execRaw(t, path, fmt.Sprintf(`UPDATE held_prompts SET hold_kind = %d WHERE turn_id = '%s'`, tt.stored, turn))
 
-	// Assert
-	if err != nil {
-		t.Fatalf("HeldPrompts: %v", err)
-	}
-	if got[0].Hold == nil || *got[0].Hold != HoldColdGate {
-		t.Fatalf("hold = %v, want the cold-gate hold", got[0].Hold)
+			// Act
+			got, err := db.HeldPrompts(context.Background(), "ws-main")
+
+			// Assert
+			if err != nil {
+				t.Fatalf("HeldPrompts: %v", err)
+			}
+			if len(got) != 1 || got[0].Hold == nil || *got[0].Hold != HoldReconnect {
+				t.Fatalf("holds = %+v, want the one reconnect hold", got)
+			}
+		})
 	}
 }
 
-// TestUpdateHeldPromptHoldRoundTripsAColdGateAnsweredHold pins that the hold
-// a pay or compact answer moves the gate's prompts to is stored and read back
-// as that kind.
-func TestUpdateHeldPromptHoldRoundTripsAColdGateAnsweredHold(t *testing.T) {
-	// Arrange
-	s, _ := testStore(t)
-	ws := testWorkspace(t, s)
-	turn := standingHold(t, s, ws.ID)
-	hold := HoldColdGateAnswered
-
-	// Act
-	if err := s.UpdateHeldPromptHold(context.Background(), turn, &hold, ""); err != nil {
-		t.Fatalf("UpdateHeldPromptHold: %v", err)
+// The layout-265 step moves every row on a retired cold-gate hold to the
+// reconnect hold and leaves every other hold as it stands.
+func TestTheColdGateHoldsStepMovesRetiredHoldsToTheReconnectHold(t *testing.T) {
+	tests := []struct {
+		name   string
+		stored int
+		want   int
+	}{
+		{name: "the hold at a standing gate", stored: retiredHoldColdGate, want: int(HoldReconnect)},
+		{name: "the prompt kept after the gate's answer", stored: retiredHoldColdGateKept, want: int(HoldReconnect)},
+		{name: "a merge's hold", stored: int(HoldMerge), want: int(HoldMerge)},
 	}
-	got, err := s.HeldPrompts(context.Background(), ws.ID)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Act
+			_, path := migratedNamesFile(t, "cold_gate_holds_wait_on_the_session",
+				fmt.Sprintf(`INSERT INTO held_prompts (turn_id, workspace_id, said, origin, hold_kind, accepted, queued_at)
+					VALUES ('turn-1', 'ws-main', '{}', 'PROMPT_ORIGIN_USER_SENT', %d, 0, 1)`, tt.stored))
+
+			// Assert
+			if got := rawScalar[int](t, path, `SELECT hold_kind FROM held_prompts WHERE turn_id = 'turn-1'`); got != tt.want {
+				t.Fatalf("hold_kind = %d, want %d", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestTheColdGateHoldsStepIsAdditive(t *testing.T) {
+	// Act
+	m := migrationTo(t, stepNamed(t, "cold_gate_holds_wait_on_the_session"))
 
 	// Assert
-	if err != nil {
-		t.Fatalf("HeldPrompts: %v", err)
-	}
-	if got[0].Hold == nil || *got[0].Hold != HoldColdGateAnswered {
-		t.Fatalf("hold = %v, want the answered cold-gate hold", got[0].Hold)
+	if m.Kind != MigrationAdditive {
+		t.Fatalf("the step is %v, want additive: the previous build reads the reconnect hold", m.Kind)
 	}
 }
 

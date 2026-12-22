@@ -445,29 +445,36 @@ func (q *queue) publishTray(ctx context.Context, ws ids.WorkspaceID, fold *holds
 		log.Error(opTray, "could not read the standing holds", dlog.Context{"cause": err.Error()})
 		return fmt.Errorf("read the holds for %q: %w", ws, err)
 	}
+	// THE COLD GATE IS READ HERE, not stored on any prompt: what waits on the
+	// session is drawn at the gate exactly while one stands (gatefate.go).
+	atColdGate := q.standsAtColdGate(ws)
 	if fold == nil {
-		q.deps.Holds.SetHeldPrompts(ws, standing)
+		q.deps.Holds.SetHeldPrompts(ws, standing, atColdGate)
 	} else {
-		q.deps.Holds.FoldHeldPrompts(ws, standing, *fold)
-	}
-	if q.deps.ColdGateHeld != nil {
-		q.deps.ColdGateHeld(ws, countHeldAtGate(standing))
+		q.deps.Holds.FoldHeldPrompts(ws, standing, atColdGate, *fold)
 	}
 	log.Debug(opTray, "republished the hold tray", dlog.Context{"holds": len(standing)})
-	return nil
+	// EVERY PROMPT NEWLY WAITING AT A GATE IS PUBLISHED HERE, so this is where
+	// an agent's create prompt held at one passes it (gatepass.go).
+	return q.passGateForCreatePrompts(ctx, ws, standing, log)
 }
 
-// standingSessionHold reports whether a hold is standing (not retired) under a
-// hold that waits on the SESSION: the reconnect hold (a session coming up) or
-// the cold-gate hold (a session parked at its gate). The session coming up is
-// what releases both.
+// standingSessionHold reports whether a hold is standing (not retired) under
+// the hold that waits on the SESSION: a session coming up, or one parked at its
+// cold gate. The session coming up is what releases it.
 func standingSessionHold(h wsm.HeldPrompt) bool {
 	return h.Tombstone == nil && h.Hold != nil && waitsOnSession(*h.Hold)
 }
 
 // waitsOnSession reports whether a hold kind waits on the session coming up.
 func waitsOnSession(kind wsm.HoldKind) bool {
-	return kind == wsm.HoldReconnect || kind == wsm.HoldColdGate
+	return kind == wsm.HoldReconnect
+}
+
+// standsAtColdGate reports whether an unanswered cold gate stands on WS.
+func (q *queue) standsAtColdGate(ws ids.WorkspaceID) bool {
+	_, gate := q.coldGate(ws)
+	return gate == GateStanding
 }
 
 // standingHold finds one workspace's standing hold by turn. A hold that has

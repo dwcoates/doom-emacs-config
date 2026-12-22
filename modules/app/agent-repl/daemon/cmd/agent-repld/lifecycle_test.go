@@ -1096,6 +1096,40 @@ func TestALinkComingBackBeforeTheQueueIsWiredIsRecordedAtError(t *testing.T) {
 	t.Fatalf("records = %+v, want the unwired queue at ERROR", log.Records())
 }
 
+func TestAColdGateChangeSettlesTheQueuesReconnectHolds(t *testing.T) {
+	// Arrange
+	queue := &releaseQueue{released: make(chan ids.WorkspaceID, 1)}
+	var deferred []func()
+	sink := &lifecycleSink{queue: queue, log: dlog.NewTestLogger(), async: func(f func()) { deferred = append(deferred, f) }}
+
+	// Act
+	sink.OnColdGateChanged("ws-1")
+
+	// Assert: told off the caller, once.
+	if len(queue.released) != 0 || len(deferred) != 1 {
+		t.Fatalf("released = %d, deferred = %d; want the release deferred off the caller", len(queue.released), len(deferred))
+	}
+	deferred[0]()
+	if got := <-queue.released; got != "ws-1" {
+		t.Fatalf("released = %q, want ws-1", got)
+	}
+}
+
+func TestAColdGateChangeBeforeTheQueueIsWiredIsRecordedAtError(t *testing.T) {
+	// Arrange
+	log := dlog.NewTestLogger()
+	sink := &lifecycleSink{log: log}
+
+	// Act
+	sink.OnColdGateChanged("ws-1")
+
+	// Assert
+	r, ok := dlog.FindRecord(log.Records(), dlog.RecordQuery{Level: dlog.LevelError, Operation: "daemon.cmd.lifecycle"})
+	if !ok || r.Context["workspace"] != "ws-1" || r.Context["edge"] != "the cold gate changed" {
+		t.Fatalf("records = %+v, want the unwired queue at ERROR with its workspace and edge", log.Records())
+	}
+}
+
 // fakeCaches records every session-up the sink told the cache keeper.
 type fakeCaches struct {
 	up, free []ids.WorkspaceID

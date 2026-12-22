@@ -42,6 +42,9 @@ type heldState struct {
 	// editing is the held prompt an EditHeldPrompt claim stands on, empty when
 	// none does.
 	editing ids.TurnID
+	// atColdGate says an unanswered cold gate stands, as the prompt queue
+	// last stated it.
+	atColdGate bool
 	// loading and relaunching are the shim start facts the Sink is told
 	// (holds.StartOf).
 	loading, relaunching bool
@@ -89,29 +92,30 @@ func heldSenders(held []wsm.HeldPrompt) []ids.WorkspaceID {
 	return out
 }
 
-func (r *resolver) SetHeldPrompts(ws ids.WorkspaceID, held []wsm.HeldPrompt) {
+func (r *resolver) SetHeldPrompts(ws ids.WorkspaceID, held []wsm.HeldPrompt, atColdGate bool) {
 	r.prime(ws)
 	r.readNames(heldSenders(held)...)
-	r.installHeld(ws, held, nil)
+	r.installHeld(ws, held, atColdGate, nil)
 }
 
 // FoldHeldPrompts installs a workspace's standing holds, whole, in the change
 // FOLD made, and publishes the section naming the fold.
-func (r *resolver) FoldHeldPrompts(ws ids.WorkspaceID, held []wsm.HeldPrompt, fold holds.Fold) {
+func (r *resolver) FoldHeldPrompts(ws ids.WorkspaceID, held []wsm.HeldPrompt, atColdGate bool, fold holds.Fold) {
 	r.prime(ws)
 	r.readNames(heldSenders(held)...)
-	r.installHeld(ws, held, []holds.Fold{fold})
+	r.installHeld(ws, held, atColdGate, []holds.Fold{fold})
 }
 
 // installHeld is SetHeldPrompts and FoldHeldPrompts' one body: FOLDS is
 // empty for a change that folded nothing.
-func (r *resolver) installHeld(ws ids.WorkspaceID, held []wsm.HeldPrompt, folds []holds.Fold) {
+func (r *resolver) installHeld(ws ids.WorkspaceID, held []wsm.HeldPrompt, atColdGate bool, folds []holds.Fold) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	s := r.state(ws)
-	r.heldOf(ws).prompts = held
+	h := r.heldOf(ws)
+	h.prompts, h.atColdGate = held, atColdGate
 	r.logger(ws).Debug(opHeld, "the held section took the standing holds", dlog.Context{
-		"held": len(held), "folds": len(folds),
+		"held": len(held), "folds": len(folds), "at_cold_gate": atColdGate,
 	})
 	r.publishHeld(s, nil, folds)
 }
@@ -216,7 +220,7 @@ func (r *resolver) renderHeld(s *wsState, h *heldState) *frontendv1.FeedHeld {
 	draw := func(content *conversationv1.UserContent) *frontendv1.FeedUserPromptBody {
 		return &frontendv1.FeedUserPromptBody{Blocks: r.drawUserBlocks(s, content)}
 	}
-	for _, card := range holds.Prompts(h.prompts, h.editing, holds.StartOf(h.loading, h.relaunching), draw, func(p wsm.HeldPrompt) *frontendv1.FeedAgentPromptAddress { return r.heldPromptHeader(s, p) }, log) {
+	for _, card := range holds.Prompts(h.prompts, h.editing, holds.StartOf(h.loading, h.relaunching), h.atColdGate, draw, func(p wsm.HeldPrompt) *frontendv1.FeedAgentPromptAddress { return r.heldPromptHeader(s, p) }, log) {
 		id, drawn := r.promptRowDrawn(s, card.Turn)
 		if drawn {
 			log.Debug(opHeld, "a standing hold's prompt row is drawn; it has settled out of the section", dlog.Context{
