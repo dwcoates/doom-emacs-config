@@ -23,13 +23,14 @@
  * growing under its own root, and the daemon's port of that conversation
  * between accounts refuses a destination that already exists.
  */
-import { copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmdirSync, rmSync, statSync, writeFileSync, constants as fsConstants } from "node:fs";
+import { copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmdirSync, rmSync, statSync, constants as fsConstants } from "node:fs";
 import path from "node:path";
 import type { shimv1 } from "../proto.js";
 import { bindLog } from "../log.js";
 import { workspaceLockKey } from "../locks.js";
 
 import { createAgentIdentityStore } from "./identity.js";
+import { rewriteTranscript, sessionDirOf } from "./transcript-rewrite.js";
 import { transcriptPath } from "./vendor-paths.js";
 
 const LOGGER = bindLog("shim.engine.fork-session", { component: "shim-engine-fork-session", operation: "shim.engine.fork_session" });
@@ -333,11 +334,6 @@ type ParentImportOutcome =
   | { readonly kind: "imported"; readonly import: ParentImport }
   | { readonly kind: "failed"; readonly source: string; readonly destination: string; readonly cause: string };
 
-/** The vendor's per-session directory beside a transcript: its path without `.jsonl`. */
-function sessionDirOf(transcript: string): string {
-  return transcript.slice(0, -".jsonl".length);
-}
-
 /**
  * Copy the parent's transcript, and its sibling session directory when it has
  * one, from `sourceRoot` into `destinationRoot` under the same project.
@@ -421,12 +417,11 @@ export function removeImport(imported: ParentImport, context: Record<string, str
  * nothing the request carries changes but the boundaries the vendor reads.
  */
 export function repairForkedTranscript(file: string): number {
-  const repaired = remapForkedCompactBoundaries(readFileSync(file, "utf8"));
-  if (repaired.remapped === 0) return 0;
-  const staged = `${file}.repairing`;
-  writeFileSync(staged, repaired.text);
-  renameSync(staged, file);
-  return repaired.remapped;
+  return rewriteTranscript(file, (text) => {
+    const repaired = remapForkedCompactBoundaries(text);
+    // One entry per remapped reference, so the rewrite's count is theirs.
+    return { text: repaired.text, changes: Array.from({ length: repaired.remapped }, () => true) };
+  }).length;
 }
 
 /**
