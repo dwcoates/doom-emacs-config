@@ -42,7 +42,7 @@ describe("a folded container's name", () => {
   it.each(
     BOXES.flatMap(([what, build, selector]) => [
       [`a folded ${what} whose fold hides a workspace`, () => build(true, true), selector, true],
-      [`a folded ${what} whose fold hides nothing`, () => build(true, false), selector, build === workspaceRow ? false : true],
+      [`a folded ${what} whose fold hides nothing`, () => build(true, false), selector, true],
       [`an open ${what}`, () => build(false, false), selector, false],
     ]),
   )("%s is struck through = %s", (_what, build, selector, struck) => {

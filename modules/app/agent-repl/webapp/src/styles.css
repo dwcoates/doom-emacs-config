@@ -7164,14 +7164,15 @@ bubble-body.bubble-body { display: block; }
 }
 /* A FOLDED CONTAINER'S NAME IS STRUCK THROUGH (owner request, 2026-12-01):
    a repository or subsection header's label while its box wears the folded
-   class (src/sidebar/folded-class.ts), EVEN WHEN IT HOLDS NOTHING to hide (owner
-   request, 2026-12-19), and a workspace row's name only while the daemon's fold
-   indicator says its fold hides a workspace (src/sidebar/fold-hides.ts), which
-   the empty containers never draw as a "(N)". Only the name is struck, never
-   the count beside it. */
+   class (src/sidebar/folded-class.ts), and a workspace row's name while its
+   box does, EVEN WHEN THE FOLD HIDES NOTHING (owner requests, 2026-12-19 and,
+   for a workspace row, 2026-12-22), so a fold click always shows. A workspace
+   row's "(N)" still draws only while the daemon's fold indicator says its fold
+   hides a workspace (src/sidebar/fold-hides.ts). Only the name is struck,
+   never the count beside it. */
 #ws-sidebar .repo.folded > .repo-head .sb-label,
 #ws-sidebar .sb-subsection.folded > .sb-subsection-head .sb-subsection-label,
-#ws-sidebar .ws.folded[data-fold-hides] > .row > .name {
+#ws-sidebar .ws.folded > .row > .name {
   text-decoration: line-through;
 }
 /* AN UNVIEWED ROW'S STRUCK NAME KEEPS ITS STATUS TONE (owner request,
