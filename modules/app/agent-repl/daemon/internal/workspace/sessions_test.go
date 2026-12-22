@@ -585,6 +585,19 @@ type fakeWatcher struct {
 	settled chan wsm.TurnClose
 	// vendorBusy is the vendor's busy statement, which Free counts.
 	vendorBusy bool
+	// moves is every step of a move between shims it was told, in order, and
+	// takeUpErr what TakeUp answers.
+	moves     []string
+	takeUpErr error
+}
+
+func (w *fakeWatcher) LetGo() { w.moves = append(w.moves, "let_go") }
+
+func (w *fakeWatcher) Lost(reason string) { w.moves = append(w.moves, "lost: "+reason) }
+
+func (w *fakeWatcher) TakeUp(c shimclient.Client) error {
+	w.moves = append(w.moves, fmt.Sprintf("take_up: %d", c.PID()))
+	return w.takeUpErr
 }
 
 // Free mirrors the real watcher's freeLocked: no turn, no live detached
@@ -4433,8 +4446,8 @@ func TestDetachedWorkIsItsWorkspaces(t *testing.T) {
 }
 
 // quietLifecycle is the fleet fixture's lifecycle sink. The fleet's watchers
-// are fakes, so nothing calls it but a test's own OnVendorSessionID; any other
-// call is a fixture defect and panics on the nil embedded sink.
+// are fakes, so nothing calls it but a test's own call of a method below; any
+// other call is a fixture defect and panics on the nil embedded sink.
 type quietLifecycle struct{ sessionwatcher.LifecycleSink }
 
 // OnVendorSessionID takes the id and does nothing.
@@ -4442,6 +4455,10 @@ func (*quietLifecycle) OnVendorSessionID(ids.WorkspaceID, string) {}
 
 // OnConversationAnnouncedFresh takes the id and does nothing.
 func (*quietLifecycle) OnConversationAnnouncedFresh(ids.WorkspaceID, string) {}
+
+// OnDeparted takes the departure and does nothing.
+func (*quietLifecycle) OnDeparted(ids.WorkspaceID, sessionwatcher.Watcher, sessionwatcher.Departure) {
+}
 
 // A LOCK WHOSE OWNER IS GOING AWAY IS WAITED OUT: held over a stale socket
 // for a moment after a shim died, it reads free once its holder exits, and the
