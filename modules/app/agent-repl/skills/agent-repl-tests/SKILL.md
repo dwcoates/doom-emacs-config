@@ -594,6 +594,11 @@ coverage impact (always none).
     - Open lead: schema parsing (`sqlite3RunParser`) is now about a third of `wsm`'s CPU, from every test opening a fresh database and running the migrations.
     - Coverage impact: none; no test or assertion changed.
 
+26. **The inherited PATH as part of every reuse key.**
+    - Evidence (2026-12-18 to 2026-12-22, about 192 gates): 807 of 3,511 missed `daemon` units differed from their record in `PATH` alone; the daemon's and the tests service's `PATH` differ, and any reorder or unrelated entry changes the string.
+    - Fix: the runner sets its own fixed `PATH` and keys each tool it holds by resolved path and version (`modules/app/agent-repl/AGENTS.md`, "A run reuses an earlier pass of each unit's exact inputs"). A new tool a suite runs is added to `hostTools` (`testrun/internal/reuse/toolchain.go`).
+    - Coverage impact: none; every input a test observes is still keyed.
+
 ## Changes that LOOK faster and are refused
 
 - Skipping a test, or moving it behind a flag nobody sets: coverage loss.

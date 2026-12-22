@@ -17,15 +17,16 @@ import (
 
 // KeyVersion is part of every key. Changing what a key covers, or how it is
 // spelled, bumps it, so no record made under the old meaning is ever reused.
-const KeyVersion = "reuse-key-v3"
+const KeyVersion = "reuse-key-v4"
 
 // Facts are the non-file inputs of a suite: everything besides the checkout
 // that decides what its tests observe.
 type Facts struct {
 	// Suite describes the suite's roster entry: how it is built and run.
 	Suite string
-	// Toolchain names each tool the suite is built and run with and its
-	// version (go, node, emacs, the OS and architecture).
+	// Toolchain names each tool the suite is built and run with, with the
+	// file it resolves to and its version (hostTools), and the OS and
+	// architecture built for.
 	Toolchain map[string]string
 	// Env is every environment variable the suite's units are given, with its
 	// value (Confine gives them nothing else). Run-scoped variables, whose

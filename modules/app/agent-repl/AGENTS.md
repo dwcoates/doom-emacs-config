@@ -350,7 +350,8 @@ unit".
   its suite's `Reuse` declares (`Inputs` for every unit, `Units["<unit>"]`
   for one). Its roster facts are its own suite's whole entry
   (`reuse.suiteFacts`), so editing one suite's entry reruns only that
-  suite's units. Its toolchain (go, node, npm) and environment complete it. No checkout
+  suite's units. Its toolchain (each tool
+  the suites run, by resolved path and version) and environment complete it. No checkout
   path, branch, commit or workspace enters a key: the same bytes key the same
   in any worktree, on any branch, in any queue order, so a unit one workspace
   passed is reused by every other on the host.
@@ -365,9 +366,9 @@ unit".
   so.
 - **Every keyed unit runs in ONE canonical environment**, whichever process
   started its run (the daemon, from Doom's env file, or the launchd tests
-  service): the runner keeps only the variables a test can behave
-  differently on, and keys their values (`HOME`, `PATH`, `USER`, `LOGNAME`,
-  `SHELL`, and the `GO*` and `CGO_*` build settings), sets
+  service): the runner sets `PATH` itself (below), keeps only the variables a
+  test can behave differently on, and keys their values (`HOME`, `PATH`,
+  `USER`, `LOGNAME`, `SHELL`, and the `GO*` and `CGO_*` build settings), sets
   `reuse.canonicalEnv` (`GOENV=off`, so the go env file never changes a build
   unseen) over them, and drops everything else, the module-fetch settings
   (`GOPRIVATE`, `GOPROXY`, ...) and the locale and zone included
@@ -375,6 +376,18 @@ unit".
   a workspace made reran every unit on `@env GOPRIVATE` (2026-11-20). A unit
   rerun because a value differs from its record's logs it at INFO, with both
   values, secrets redacted.
+- **The runner sets its own `PATH`** before it starts anything
+  (`reuse.UseCanonicalPath`, `testrun/internal/reuse/path.go`), for every run
+  and plan, keyed or not: the Emacs app `requirements.json` names, then
+  Homebrew's, Go's and the system's directories. So the `PATH` that started a
+  run is no input; it was the only changed input of 807 of 3,511 missed daemon
+  units (2026-12-18 to 2026-12-22). A tool outside that list is not found, and
+  the inherited `PATH` is never searched.
+- **Every tool the suites run is keyed by resolved path and version**
+  (`hostTools`, `testrun/internal/reuse/toolchain.go`), with `sw_vers`'s
+  system build standing for the system programs that print no version. A tool
+  the list names that is not on the runner's `PATH` fails the run, naming it.
+  A suite that starts running a new tool adds it there.
 - **Every suite declares its inputs**, or a written reason it never can be
   reused (`NeverReused`: a container's daemon reads outside any profile, a
   scan walks the whole module, a latency measurement). `roster.Check`
@@ -2286,7 +2299,7 @@ manifest, and `bin/requirements.sh` is the one program that reads them.
 - **Where entries live.**
   - `requirements.json` at the module root holds agent-repl-wide entries: Emacs, Doom, the Claude CLI, the banner program, environment variables, skills, the pre-commit hook, and module-wide dev tools.
   - The daemon reads the module root's `requirements.json` at boot (`paths.RequirementsManifest`): its `env` entries are the per-user settings every daemon it spawns refreshes from Emacs's env file (`internal/userenv`), so a checkout without a readable one refuses the daemon's boot rather than its first deploy.
-  - The same read names the configured Emacs app (`install.source.<platform>.app` of the `emacs` entry, `internal/emacsapp`), whose executables every merge gate's PATH names first (`gateEnv`): the daemon's own PATH is the one Doom's env file held when Emacs started, and after the app's rename (2026-12-19) it named a directory that no longer existed, so every ERT gate failed on `execvp() of 'emacs'` (2026-12-21). A manifest naming no Emacs refuses the boot; a configured app with no executable is a `daemon.merge.gate_emacs` WARN.
+  - The same read names the configured Emacs app (`install.source.<platform>.app` of the `emacs` entry, `internal/emacsapp`), whose executables every merge gate's PATH names first (`gateEnv`; the test runner reads the same entry through the same parse, `testrun/emacsapp`, for the `PATH` its units run with): the daemon's own PATH is the one Doom's env file held when Emacs started, and after the app's rename (2026-12-19) it named a directory that no longer existed, so every ERT gate failed on `execvp() of 'emacs'` (2026-12-21). A manifest naming no Emacs refuses the boot; a configured app with no executable is a `daemon.merge.gate_emacs` WARN.
   - Every daemon reader of a manifest reads it through `internal/reqmanifest.Read`, never its own `os.ReadFile` and `json.Unmarshal`.
   - Each system keeps its own `requirements.json` beside its code (`lisp/`, `daemon/`, `webapp/`, `proto/`, `e2e/`, `agent-shim/claude/shim/`, `agent-shim/shim-lock/`, `agent-shim/shim-store/`, `agent-shim/claude/shim-sidecar/`, `zettel/`), and the root's `includes` names every one of them.
   - An id two systems share (a toolchain like `go` or `node`) is declared identically in each, and the runner refuses any difference.
