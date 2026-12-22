@@ -10,7 +10,7 @@ import { dirname, join, relative } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { driveGolden, GOLDEN_SCENARIOS, goldenName, GOLDENS_DIR, GOLDENS_WRITE_ENV, renderMeta, type GoldenOutput } from "./goldens.js";
+import { driveGolden, GOLDEN_SCENARIOS, goldenName, GOLDENS_DIR, GOLDENS_WRITE_ENV, numberStreamResidue, renderMeta, type GoldenOutput } from "./goldens.js";
 import { filesUnder } from "../files-under.js";
 
 const writing = process.env[GOLDENS_WRITE_ENV] === "1";
@@ -69,5 +69,22 @@ describe("the scenario goldens", () => {
 
     // Assert.
     expect(stray).toEqual([]);
+  });
+});
+
+describe("numberStreamResidue", () => {
+  const first = "residue:stream:3ade77ee-07cd-4953-a425-a52685953656";
+  const second = "residue:stream:0b57ea78-d848-4886-8967-090195aabbcc";
+
+  it.each([
+    ["one id reads the same everywhere", `${first} ${first}`, "residue:stream:1 residue:stream:1"],
+    ["two ids never read alike", `${second} ${first} ${second}`, "residue:stream:1 residue:stream:2 residue:stream:1"],
+    ["a key of the file plane is left alone", "residue:file:/a/b.jsonl:12", "residue:file:/a/b.jsonl:12"],
+  ])("%s", (_name, frames, want) => {
+    // Act.
+    const numbered = numberStreamResidue(frames);
+
+    // Assert.
+    expect(numbered).toBe(want);
   });
 });
