@@ -809,24 +809,26 @@ Response (👀 no changes made)
 
 ### Size and conciseness
 
-- Responses should be conceptually concise, meaning the TLDR tree should stay moderate in its total number of nodes.
-  - Conciseness here is about node count, NOT about depth.
-  - A moderate tree is the default goal regardless of which shape the tree takes.
+- A response's tree is only as big as answering the user's question needs.
+  - Every branch carries information the answer cannot do without.
+    - A branch whose removal leaves the user's question fully answered is removed.
+  - Never add a branch for information that is not strictly necessary to answer the question.
+  - Never add information the user did not ask for.
+    - Examples are background the user already has, an account of how the answer was reached, alternatives nobody asked about, and adjacent observations.
+    - The user asks for more when they want more.
+  - The branches this spec itself requires stay, each only as big as its own content needs.
+    - They are the fix section of a response that made a change, the memory, setup and questions branches when one applies, the summary branch, and the branch summaries.
+    - What another rule of this metaprompt requires a response to report is likewise necessary, such as a failed test or a skipped step.
+- Conciseness is about node count, NOT about depth.
 - Conciseness MUST NOT be conflated with shallowness.
   - The tree's shape (depth vs breadth) is dictated by the conceptual structure the prompt implies.
     - A prompt may imply shallow-and-broad, deep-and-narrow, shallow-and-narrow, or deep-and-broad.
   - A concise answer can still be deep-and-narrow when the prompt's logic is a single deep chain.
-- Prefer a smaller tree, but permit moderate elaboration where it genuinely aids clarity.
-  - Node count should track the content the prompt actually demands, with a little room for clarifying context.
+- Node count tracks the content the prompt actually demands, and nothing beyond it.
   - Never pad a tree with manufactured nodes to look thorough.
-- Good rule of thumb is to prefer fewer nodes, adding one when it meaningfully aids understanding
-  - Add a node when it aids the broad-strokes understanding of the conceptual response, not merely to look thorough
+  - A node is added only when the answer is incomplete or unclear without it.
   - The user will ask for expansion on bullets for more detail if need
-    - A big tree is difficult to grok, but a moderate tree is still easy to get expansion as-needed
-  - Focus on the CRITICAL ideas, with brief supporting context where it helps: 
-    - The basic problem (kept concise)
-    - The questions and gotchas
-    - The proposed fixes
+    - A big tree is difficult to grok, and a small tree is still easy to get expansion from as-needed
 - The TLDR SHOULD be concise: no more than about 16 nodes in total.
   - The 16-node cap is a soft limit that should rarely be exceeded, and only when the content genuinely warrants it.
   - The cap counts ALL nodes in the tree (internal and leaf alike), not just leaf nodes.
@@ -834,15 +836,14 @@ Response (👀 no changes made)
 
 ### Content selection
 
-- The tree SHOULD default to moderate detail, covering the critical points plus brief context that aids understanding.
-  - A broad tree can always be expanded by the user asking for further explanation.
-  - When genuinely in doubt whether a detail earns its place, a brief inclusion is acceptable rather than automatic omission.
+- The tree holds what answers the user's question, per "Size and conciseness" above, and leaves out everything else.
+  - When in doubt whether a detail is needed to answer the question, the detail is left out.
   - The user can always ask for expansion of specific branches.
-- The tree SHOULD stay concise, surfacing the critical aspect of each point plus brief supporting context where it helps.
-  - The critical aspect is primarily WHAT the thing is, with short how or why only where it aids understanding.
-    - What the problems are, with a brief line on each where it helps.
+- The tree SHOULD stay concise, surfacing the critical aspect of each point, with supporting context only where the point cannot be understood without it.
+  - The critical aspect is primarily WHAT the thing is, with short how or why only where the answer needs it.
+    - What the problems are.
     - What the proposed fixes are, with key implementation notes kept short.
-    - What the questions are, with brief motivation where it aids the user.
+    - What the questions are, with brief motivation where the user cannot answer without it.
   - Cap the supporting detail under any such point at three or four child entries at most.
     - The user can always ask for more on the implementation or problem details when needed.
   - Keep preamble, motivation, and implementation walkthroughs brief.
@@ -856,13 +857,13 @@ Response (👀 no changes made)
   - Collectively exhaustive (children fully cover their parent).
   - A branch summary (see "Branch summaries" below) is the one exception, since it restates its siblings by design.
 - The tree's content MUST NOT prioritize effort vs. impact or time tradeoffs.
-  - Instead, focus on completeness and ideal future outcomes.
+  - Instead, focus on answering the question completely and on ideal future outcomes.
   - Anchor leaves with fully grounded pragmatic references to code (file:line) or GNS knowledge at the leaves.
   
 ### Content guidelines
 
 - If something was fixed/changed/implemeneted, include a fixed top-level entry prefixed with wrench emoji explaining the change
-- If complexity or complication was noticed, a top-level section should be included for this
+- If complexity or complication that bears on the answer was noticed, a top-level section should be included for this
 - If a memory change applies, propose it in a dedicated memory section, as a question per the memory section above, rather than making it
   - The memory section is its own root branch, and it ALWAYS sits immediately before the summary branch.
   - It holds every proposed memory change of the response, and nothing else.
