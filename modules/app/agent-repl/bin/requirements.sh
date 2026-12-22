@@ -72,6 +72,10 @@
 #   command_link             a command of the repository linked into the user's
 #                            bin dir (AGENT_REPL_BIN_DIR, ~/.local/bin by
 #                            default), which must be on PATH
+#   playwright_browser       a browser build the pinned playwright-core of an
+#                            npm package (`package`, in the module) launches
+#                            (`browser`, such as `webkit`), fetched with
+#                            `playwright-core install`
 #   git_hook                 a managed git hook in the repository's hooks dir
 #   service                  a service the platform's service manager keeps
 #                            running (launchd on macOS, systemd --user on
@@ -487,6 +491,7 @@ validate_entries() {
        elif $e.kind == "app_build" then need($e; ["app", "build", "platforms"]),
          (select($e.build != null and $e.build.module == null) | "\($e._file): \($e.id): an app_build build is a path in the module (\"module\")")
        elif $e.kind == "location_permission" then need($e; ["app", "platforms"])
+       elif $e.kind == "playwright_browser" then need($e; ["package", "browser", "platforms"])
        elif $e.kind == "signing_identity" then need($e; ["name", "platforms"])
        elif $e.kind == "sudo_grant" then need($e; ["command", "invocations", "file", "platforms"]),
          (select($e.command != null and ($e.command | test("^/[A-Za-z0-9_./-]+$") | not))
@@ -1540,6 +1545,30 @@ check_download() {
   fi
 }
 
+# playwright_package_dir ENTRY: the npm package whose playwright-core names the build.
+playwright_package_dir() { printf '%s/%s\n' "$MODULE_DIR" "$(field "$1" .package)"; }
+
+# check_playwright_browser ENTRY: the browser build the package's installed
+# playwright-core launches is on the machine. The build is the one its version
+# pins, so only that package can name it.
+check_playwright_browser() {
+  local e="$1" dir browser exe
+  dir="$(playwright_package_dir "$e")"
+  browser="$(field "$e" .browser)"
+  FIX="install fetches it: (cd $dir && npx playwright-core install $browser)"
+  if [ ! -d "$dir/node_modules/playwright-core" ]; then
+    STATUS=missing; DETAIL="$dir has no playwright-core installed to name the $browser build"; return
+  fi
+  if ! exe="$(cd "$dir" && node -e 'process.stdout.write(require("playwright-core")[process.argv[1]].executablePath())' "$browser" </dev/null 2>&1)"; then
+    STATUS=failed; DETAIL="asking $dir's playwright-core for its $browser build failed: $exe"; return
+  fi
+  if [ -x "$exe" ]; then
+    STATUS=ok; DETAIL="$exe"
+  else
+    STATUS=missing; DETAIL="$exe is not installed"
+  fi
+}
+
 check_entry() {
   STATUS=""; DETAIL=""; FIX=""
   if entry_enabled "$1"; then
@@ -1876,6 +1905,15 @@ install_app_permission() {
   "$cmd" "--request-$permission" >/dev/null 2>&1 \
     || say "install: macOS has not allowed $cmd its $permission permission; $(permission_fix "$permission")"
   return 0
+}
+
+install_playwright_browser() {
+  local e="$1" dir
+  dir="$(playwright_package_dir "$e")"
+  # </dev/null: the install loop reads its entries from stdin, which neither
+  # command may consume.
+  "$MODULE_DIR/bin/ensure-deps.sh" "$dir" </dev/null &&
+    (cd "$dir" && npx playwright-core install "$(field "$e" .browser)" </dev/null)
 }
 
 install_app_build() {

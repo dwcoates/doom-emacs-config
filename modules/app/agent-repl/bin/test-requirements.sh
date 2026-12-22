@@ -2611,6 +2611,66 @@ test_the_ensure_verbs_refuse_an_entry_whose_feature_is_off() {
   else fail "ensure verbs on an off entry:$bad" "$(cat "$CASE/transcript")"; fi
 }
 
+# ---------------------------------------------------------------------------
+# playwright_browser.
+# ---------------------------------------------------------------------------
+
+# browser_case: a case whose package "app" has playwright-core installed; its
+# node names $CASE/webkit as the build's executable, and its npx install makes
+# that file.
+browser_case() {
+  new_case
+  mkdir -p "$CASE/module/app/node_modules/playwright-core"
+  printf '#!/bin/sh\necho "ensure-deps $*" >>"%s/transcript"\n' "$CASE" >"$CASE/module/bin/ensure-deps.sh"
+  chmod +x "$CASE/module/bin/ensure-deps.sh"
+  write_stub node "printf '%s' '$CASE/webkit'"
+  write_stub npx ": >'$CASE/webkit' && chmod +x '$CASE/webkit'"
+  manifest '[{"id": "webkit", "kind": "playwright_browser", "why": "w", "profile": "run", "platforms": ["darwin"], "package": "app", "browser": "webkit"}]'
+}
+
+test_an_installed_playwright_browser_is_ok() {
+  browser_case
+  : >"$CASE/webkit" && chmod +x "$CASE/webkit"
+  run check
+  if [ "$RC" -eq 0 ] && has "ok          webkit:"; then
+    pass "a playwright browser whose executable is there is ok"
+  else fail "present browser" "rc=$RC" "$OUT"; fi
+}
+
+test_a_missing_playwright_browser_fails_the_check_with_its_fix() {
+  browser_case
+  run check
+  if [ "$RC" -eq 1 ] && has "$CASE/webkit is not installed" && has "npx playwright-core install webkit" && [ ! -e "$CASE/webkit" ]; then
+    pass "a missing playwright browser fails the check, names the install and fetches nothing"
+  else fail "missing browser" "rc=$RC" "$OUT"; fi
+}
+
+test_a_package_without_playwright_core_reports_its_browser_missing() {
+  browser_case
+  rmdir "$CASE/module/app/node_modules/playwright-core"
+  run check
+  if [ "$RC" -eq 1 ] && has "has no playwright-core installed to name the webkit build"; then
+    pass "a package with no installed playwright-core reports its browser missing"
+  else fail "no playwright-core" "rc=$RC" "$OUT"; fi
+}
+
+test_a_playwright_core_that_cannot_name_its_build_fails() {
+  browser_case
+  write_stub node 'echo boom >&2; exit 1'
+  run check
+  if [ "$RC" -eq 1 ] && has "playwright-core for its webkit build failed: boom"; then
+    pass "a playwright-core that cannot name its build fails with its error"
+  else fail "node failure" "rc=$RC" "$OUT"; fi
+}
+
+test_install_fetches_a_missing_playwright_browser() {
+  browser_case
+  run install
+  if [ "$RC" -eq 0 ] && ran "ensure-deps $CASE/module/app" && ran "npx playwright-core install webkit" && [ -x "$CASE/webkit" ]; then
+    pass "install ensures the package's deps and fetches its playwright browser"
+  else fail "browser install" "rc=$RC" "$OUT" "$(cat "$CASE/transcript")"; fi
+}
+
 for t in $(declare -F | awk '{print $3}' | grep '^test_'); do
   "$t"
 done

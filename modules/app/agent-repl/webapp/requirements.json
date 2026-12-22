@@ -40,6 +40,18 @@
         "dnf": "nodejs-npm",
         "pacman": "npm"
       }
+    },
+    {
+      "id": "playwright-webkit",
+      "kind": "playwright_browser",
+      "why": "the webapp-webkit test suite, which the merge queue's gate runs, lays the real stylesheet out in the WebKit build the webapp's pinned playwright-core launches",
+      "profile": "dev",
+      "platforms": [
+        "darwin",
+        "linux"
+      ],
+      "package": "webapp",
+      "browser": "webkit"
     }
   ]
 }
