@@ -979,14 +979,15 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 		return nil, fmt.Errorf("agent-repld: read the stored workspace subscriptions: %w", err)
 	}
 	childrenRef.tracker().SetFollowings(storedSubscriptions)
-	// A CHILD'S SHARED COLUMNS reach its parent's footer row OFF THE
-	// TOPBAR'S LOCK: the topbar tells its sinks under that lock, and the
-	// tracker calls back into the topbar (SetClosedChildren), so the sink
-	// only submits and the tracker takes each workspace's latest columns on
+	// A WORKSPACE'S SHARED COLUMNS reach its parent's footer row and its
+	// roster row OFF THE TOPBAR'S LOCK: the topbar tells its sinks under that
+	// lock, and the tracker calls back into the topbar (SetClosedChildren), so
+	// the sink only submits and both take each workspace's latest columns on
 	// the writer's own goroutine. The lock order cannot invert.
-	childColumns := latestwrite.New(childrenRef.SetSharedColumns,
+	columns := columnsFan{children: childrenRef.SetSharedColumns, title: sidebarResolver.SetTitle}
+	sharedColumns := latestwrite.New(columns.SetSharedColumns,
 		func(_, next topbar.SharedColumns) topbar.SharedColumns { return next })
-	topbarResolver.BindSharedColumns(childColumns.Submit)
+	topbarResolver.BindSharedColumns(sharedColumns.Submit)
 
 	// ---- the forwarders, and the fleet they let exist first ----
 

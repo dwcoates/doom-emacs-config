@@ -207,8 +207,11 @@ type wsState struct {
 
 	// merge is what the merge orchestrator last told the roster.
 	merge footer.MergeFacts
-	// summary is the row detail's summary line, empty when none is set.
+	// summary is a thread row's summary line, empty when none is set.
 	summary string
+	// title is the workspace's topbar title, the row detail's summary line,
+	// empty while the topbar draws none (SetTitle).
+	title string
 	// openOwnedPullRequest reports that the workspace owns a pull request
 	// still open (SetOpenOwnedPullRequest), which the row's
 	// frontend.v1.RosterRowOpenOwnedPullRequest marker states.

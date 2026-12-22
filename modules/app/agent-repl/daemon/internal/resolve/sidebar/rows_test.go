@@ -821,26 +821,28 @@ func TestRowDetailCarriesTheSummary(t *testing.T) {
 	r.SetRegistry(registry(workspace("w1", "one")))
 
 	// Act.
-	r.SetSummary(theWS, "rework the roster resolver")
+	r.SetTitle(theWS, "rework the roster resolver")
 
 	// Assert.
 	got := onlyRow(t, r).GetDetail().GetSummary().GetText()
 	if got != "rework the roster resolver" {
-		t.Fatalf("summary = %q, want the last prompt's line", got)
+		t.Fatalf("summary = %q, want the title", got)
 	}
 }
 
-func TestRowSummaryIsThePromptsFirstLineOnly(t *testing.T) {
+func TestAnUnchangedTitleRendersNothing(t *testing.T) {
 	// Arrange.
 	r, _ := newResolver(t)
 	r.SetRegistry(registry(workspace("w1", "one")))
+	r.SetTitle(theWS, "rework the roster resolver")
+	before := latestPush(t, r)
 
-	// Act: a prompt is often a paragraph and the row has one line to give it.
-	r.SetSummary(theWS, "rework the roster\nand then the tray\nand the footer")
+	// Act: the topbar states its columns after every fact it takes.
+	r.SetTitle(theWS, "rework the roster resolver")
 
 	// Assert.
-	if got := onlyRow(t, r).GetDetail().GetSummary().GetText(); got != "rework the roster" {
-		t.Fatalf("summary = %q, want the first line only", got)
+	if after := latestPush(t, r); after != before {
+		t.Fatalf("an unchanged title published a new push")
 	}
 }
 
@@ -850,7 +852,7 @@ func TestRowDetailOmitsAnEmptySummary(t *testing.T) {
 	r.SetRegistry(registry(workspace("w1", "one")))
 
 	// Act.
-	r.SetSummary(theWS, "")
+	r.SetTitle(theWS, "")
 
 	// Assert.
 	if got := onlyRow(t, r).GetDetail().GetSummary(); got != nil {
@@ -1216,7 +1218,7 @@ func TestAPushThatRestatesTheSameStatusKeepsTheViewedMarker(t *testing.T) {
 	r.SetInteracted(theWS, afterTurnEnd)
 
 	// Act: a re-push that leaves the arm exactly where it was.
-	r.SetSummary(theWS, "a summary line")
+	r.SetTitle(theWS, "a summary line")
 
 	// Assert: without this guard nothing could ever stay PARTIAL.
 	if got := onlyRow(t, r).GetViewed(); got == nil {
@@ -2176,7 +2178,7 @@ func TestOpenOwnedPullRequestUnchangedPublishesNothing(t *testing.T) {
 
 	// Act: the unchanged fact, then a change that must still arrive.
 	r.SetOpenOwnedPullRequest(theWS, false)
-	r.SetSummary(theWS, "a change")
+	r.SetTitle(theWS, "a change")
 
 	// Assert.
 	row := rowFor(repoRows(t, (<-ch).GetWorkspaces()), string(theWS))
@@ -2274,7 +2276,7 @@ func TestContextHeatUnchangedPublishesNothing(t *testing.T) {
 	// Act: two readings below the threshold, then a change that must still arrive.
 	r.SetContextFill(theWS, 10_000, 0.01)
 	r.SetContextFill(theWS, 20_000, 0.02)
-	r.SetSummary(theWS, "a change")
+	r.SetTitle(theWS, "a change")
 
 	// Assert.
 	row := rowFor(repoRows(t, (<-ch).GetWorkspaces()), string(theWS))

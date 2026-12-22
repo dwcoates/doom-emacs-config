@@ -1002,6 +1002,52 @@ func TestBindViewsPassesOverAWorkspaceWhoseDirectoryIsGone(t *testing.T) {
 	}
 }
 
+func TestBindViewsRestoresTheSummaryOfAWorkspaceWhoseDirectoryIsGone(t *testing.T) {
+	// Arrange.
+	f := newFixture(t)
+	dir := worktreeDir(t)
+	record, err := f.verbs.Register(context.Background(), dir, wsm.RegisterFacts{})
+	if err != nil {
+		t.Fatalf("Register: %v", err)
+	}
+	if err := os.RemoveAll(dir); err != nil {
+		t.Fatalf("remove the workspace directory: %v", err)
+	}
+	f.summaries.restored = nil
+
+	// Act.
+	if err := f.verbs.BindViews(context.Background()); err != nil {
+		t.Fatalf("BindViews: %v", err)
+	}
+
+	// Assert.
+	if !slices.Contains(f.summaries.restored, record.ID) {
+		t.Fatalf("restored = %v, want %v", f.summaries.restored, record.ID)
+	}
+}
+
+func TestBindViewsAnswersAFailedSummaryRestoreOfAGoneDirectory(t *testing.T) {
+	// Arrange.
+	f := newFixture(t)
+	dir := worktreeDir(t)
+	if _, err := f.verbs.Register(context.Background(), dir, wsm.RegisterFacts{}); err != nil {
+		t.Fatalf("Register: %v", err)
+	}
+	if err := os.RemoveAll(dir); err != nil {
+		t.Fatalf("remove the workspace directory: %v", err)
+	}
+	failed := errors.New("the store is closed")
+	f.summaries.err = failed
+
+	// Act.
+	err := f.verbs.BindViews(context.Background())
+
+	// Assert.
+	if !errors.Is(err, failed) {
+		t.Fatalf("BindViews = %v, want %v", err, failed)
+	}
+}
+
 func TestBindViewsWritesNothing(t *testing.T) {
 	// Arrange: a gone directory is exactly what PublishRegistry closes, and a
 	// joining successor's read-only handle must not be asked to.

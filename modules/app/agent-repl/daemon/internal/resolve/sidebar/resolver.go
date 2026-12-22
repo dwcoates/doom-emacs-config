@@ -1543,11 +1543,25 @@ func contextCut(turn *footer.TurnStarted) string {
 	}
 }
 
-// SetSummary installs the row detail's summary line.
+// SetSummary installs a thread row's summary line.
 func (r *resolver) SetSummary(ws ids.WorkspaceID, text string) {
 	line := firstLine(text)
 	r.mutateWorkspace(ws, "daemon.sidebar.set_summary", logsite.Msg("the roster took the row's summary line"),
 		dlog.Context{"empty": line == ""}, func(s *wsState) { s.summary = line })
+}
+
+// SetTitle installs the row detail's summary line, the workspace's topbar
+// title. The topbar states its columns after every fact it takes, so an
+// unchanged title renders nothing.
+func (r *resolver) SetTitle(ws ids.WorkspaceID, title string) {
+	r.mutateWorkspaceIf(ws, "daemon.sidebar.set_title", logsite.Msg("the roster took the workspace's topbar title"),
+		dlog.Context{"empty": title == ""}, func(s *wsState, _ dlog.Logger) bool {
+			if s.title == title {
+				return false
+			}
+			s.title = title
+			return true
+		})
 }
 
 // SetOpenOwnedPullRequest installs whether the workspace owns a pull request

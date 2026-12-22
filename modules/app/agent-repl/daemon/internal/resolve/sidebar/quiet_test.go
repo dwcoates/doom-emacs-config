@@ -80,7 +80,7 @@ func TestLeavingTheQuietStatePublishesTheCurrentRosterOnce(t *testing.T) {
 	before := latestPush(t, r).GetRevision()
 	gate.Set(true)
 	r.SetTurn(theWS, &footer.TurnStarted{At: epoch, Act: footer.ActPrompt})
-	r.SetSummary(theWS, "a summary while the lid is closed")
+	r.SetTitle(theWS, "a summary while the lid is closed")
 	updates := subscribe(t, r)
 	<-updates // the topic's replay of the last roster published
 

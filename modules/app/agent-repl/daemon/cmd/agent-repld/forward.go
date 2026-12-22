@@ -1078,6 +1078,20 @@ func (f *childrenForwarder) SetSharedColumns(ws ids.WorkspaceID, columns topbar.
 	f.tracker().SetSharedColumns(ws, columns)
 }
 
+// columnsFan hands a workspace's topbar shared columns to the children
+// tracker, whose parent footer rows repeat them, and its title to the roster,
+// whose row detail draws it.
+type columnsFan struct {
+	children topbar.SharedColumnsSink
+	title    func(ws ids.WorkspaceID, title string)
+}
+
+// SetSharedColumns states COLUMNS to both (a topbar.SharedColumnsSink).
+func (f columnsFan) SetSharedColumns(ws ids.WorkspaceID, columns topbar.SharedColumns) {
+	f.children(ws, columns)
+	f.title(ws, columns.Title)
+}
+
 // followingsDB is the server's state client, which tells the children tracker
 // every workspace subscription it takes or ends, so the subscriber's
 // subscriptions panel lists the followed workspace, and stops listing it, at

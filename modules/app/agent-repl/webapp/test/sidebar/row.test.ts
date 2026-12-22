@@ -540,6 +540,15 @@ describe("the when-column", () => {
 });
 
 describe("the detail panel", () => {
+  it("inks the workspace's short summary as the topbar's title is inked", () => {
+    // Arrange
+    const drawn = drawRosterRow(row({ id: "ws-1", detail: { summary: { text: "Fix the rail." } } }), sidebarContext(), "R");
+    // Act
+    const color = inRail(drawn, () => cascadedValue(drawn.querySelector(".detail .summary") as HTMLElement, "color"));
+    // Assert
+    expect(color).toBe("var(--tool-title)");
+  });
+
   it("draws no details entry when no line it states is a detail", () => {
     const drawn = drawRosterRow(
       row({ id: "ws-1", detail: { branch: { name: "feat/rail" }, parentBranch: { name: "master" }, commits: { count: 2 } } }),
