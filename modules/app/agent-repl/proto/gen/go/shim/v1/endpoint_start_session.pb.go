@@ -1555,7 +1555,8 @@ type StartSessionAttach struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// What DetachSession answered, unchanged. The caller sends it only after the
 	// shim that minted it is reaped. A failed attach has spent it: the vendor
-	// child is ended with it, and the caller resumes the session instead.
+	// child is ended with it, and the caller resumes the session instead, on
+	// another shim (`attach_failed`).
 	Detached      *DetachedSession `protobuf:"bytes,1,opt,name=detached,proto3" json:"detached,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1969,8 +1970,10 @@ type StartSessionFailure_LockHolderUnavailable struct {
 type StartSessionFailure_AttachFailed struct {
 	// An `attach` whose running session could not be taken over: its state
 	// could not be read, or its vendor child was gone or did not answer. The
-	// child is ENDED before this is answered, so the caller may resume the
-	// session on this same shim; what the child had in flight is lost.
+	// child is ENDED before this is answered, so no second child can write the
+	// conversation; what the child had in flight is lost. THIS SHIM EXITS once
+	// the caller has read the answer and hung up, because it may already have
+	// taken part of the state. The caller resumes the session on another shim.
 	AttachFailed *StartSessionAttachFailed `protobuf:"bytes,8,opt,name=attach_failed,json=attachFailed,proto3,oneof"`
 }
 

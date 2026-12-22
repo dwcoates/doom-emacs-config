@@ -100,7 +100,11 @@ expanded too, so a change to a message the state holds also refuses.
   the old shim is gone by then.
 - The two opaque values are typed echo tokens, because the daemon only relays them.
 - A failed attach ends the child inside the shim before answering. Two vendor
-  children on one conversation are then impossible, and the daemon resumes the
-  session on the same fresh shim.
+  children on one conversation are then impossible. The shim then exits, since it
+  may have taken part of the state, and the daemon resumes the session on another
+  fresh shim. An attach refused because another shim holds the conversation's lock
+  is the exception: it answers that, took nothing, and keeps serving.
+- A shim that let go, or failed an attach, exits when the caller hangs up, so its
+  answer is always read before the process is gone.
 - A refusal that can pass (`busy`) is separate from one that cannot
   (`shape_differs`), and the daemon treats both as "wait for freeness".

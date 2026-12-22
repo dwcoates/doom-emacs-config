@@ -31,8 +31,9 @@ message DetachSessionResponse {
 }
 
 // The session is let go and waits for its next shim. This shim holds nothing of
-// it any more and EXITS after answering, which releases the session's kernel
-// locks, so the caller attaches only once the process is reaped.
+// it any more and EXITS once the caller has read this and hung up, which
+// releases the session's kernel locks, so the caller attaches only once the
+// process is reaped.
 message DetachSessionSuccess {
   // What the next shim attaches with. Always set.
   DetachedSession detached = 1;

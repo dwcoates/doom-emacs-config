@@ -78,8 +78,9 @@ export const DetachSessionResponseSchema: GenMessage<DetachSessionResponse> = /*
 
 /**
  * The session is let go and waits for its next shim. This shim holds nothing of
- * it any more and EXITS after answering, which releases the session's kernel
- * locks, so the caller attaches only once the process is reaped.
+ * it any more and EXITS once the caller has read this and hung up, which
+ * releases the session's kernel locks, so the caller attaches only once the
+ * process is reaped.
  *
  * @generated from message shim.v1.DetachSessionSuccess
  */

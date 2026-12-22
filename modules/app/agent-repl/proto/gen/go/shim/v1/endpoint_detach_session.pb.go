@@ -161,8 +161,9 @@ func (*DetachSessionResponse_Success) isDetachSessionResponse_Result() {}
 func (*DetachSessionResponse_Failure) isDetachSessionResponse_Result() {}
 
 // The session is let go and waits for its next shim. This shim holds nothing of
-// it any more and EXITS after answering, which releases the session's kernel
-// locks, so the caller attaches only once the process is reaped.
+// it any more and EXITS once the caller has read this and hung up, which
+// releases the session's kernel locks, so the caller attaches only once the
+// process is reaped.
 type DetachSessionSuccess struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// What the next shim attaches with. Always set.
