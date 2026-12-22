@@ -1,0 +1,32 @@
+// detached_session.proto — what a shim that DETACHED from its running session
+// hands to the shim that attaches to it. DetachSession mints it, StartSession's
+// `attach` source spends it, and DescribeCarry answers the shape both sides
+// must agree on first.
+
+syntax = "proto3";
+
+package shim.v1;
+
+option go_package = "agentrepl/proto/shim/v1;shimv1";
+
+// The shape of the session state a shim build writes when it detaches and
+// reads when it attaches. OPAQUE: minted by a shim build, compared only for
+// equality. Two builds with equal shapes read each other's state exactly; two
+// builds with unequal ones never exchange any. The vendor SDK's version is part
+// of the shape, because the attaching build drives the same running vendor
+// child through its own SDK.
+message CarryShape {
+  // The build's own hash of its state's types. Never empty from a build that
+  // can detach or attach.
+  string value = 1;
+}
+
+// A session whose shim has let go of it while its vendor child runs on, held
+// for the next shim. OPAQUE to the daemon, which passes it unchanged from
+// DetachSession's answer to StartSession's `attach` source. It is good for ONE
+// attach, and only until the child's holder stops waiting for a client.
+message DetachedSession {
+  // Where the detaching shim wrote the session's state, on this machine. Read
+  // and removed by the shim that attaches.
+  string carry_path = 1;
+}

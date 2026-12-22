@@ -1,0 +1,71 @@
+// endpoint_detach_session.proto — DetachSession: LET GO of the session without
+// ending anything in it. The vendor child, its turn if one is open, and every
+// piece of detached work keep running, held outside the shim, and the answer
+// names what the next shim attaches with (StartSession's `attach` source). It
+// is how a shim on an old build is replaced while its session works.
+//
+// A REFUSAL CHANGES NOTHING: every cause below is decided before the session is
+// let go, or is undone before it is answered, and the shim keeps serving.
+
+syntax = "proto3";
+
+package shim.v1;
+
+import "shim/v1/detached_session.proto";
+
+option go_package = "agentrepl/proto/shim/v1;shimv1";
+
+// Let go of the session for a named successor.
+message DetachSessionRequest {
+  // The shape the successor reads, exactly as its DescribeCarry answered it.
+  // REQUIRED: a shim never writes state for a successor it cannot match.
+  CarryShape successor = 1;
+}
+
+// THE ARM IS THE OUTCOME.
+message DetachSessionResponse {
+  oneof result {
+    DetachSessionSuccess success = 1;
+    DetachSessionFailure failure = 2;
+  }
+}
+
+// The session is let go and waits for its next shim. This shim holds nothing of
+// it any more and EXITS after answering, which releases the session's kernel
+// locks, so the caller attaches only once the process is reaped.
+message DetachSessionSuccess {
+  // What the next shim attaches with. Always set.
+  DetachedSession detached = 1;
+}
+
+// The session was not let go. THE ARM IS WHY. The caller replaces the shim the
+// other way, by KillSession once nothing is live in it.
+message DetachSessionFailure {
+  oneof cause {
+    // No session is open on this shim, so there is nothing to let go.
+    DetachSessionNoSession no_session = 1;
+    // The successor reads a different shape of state than this shim writes.
+    // Asking again with the same successor answers the same.
+    DetachSessionShapeDiffers shape_differs = 2;
+    // Something in progress cannot be handed over, and it did not finish
+    // within the time the shim waits for it. `detail` names it. Asking again
+    // later can succeed.
+    DetachSessionBusy busy = 3;
+    // The holder of the vendor child did not let this shim go, or the session's
+    // state could not be written. The shim took the child back and serves on.
+    DetachSessionHandoffFailed handoff_failed = 4;
+  }
+  // The shim's account, for a human and for logs; never switched on.
+  string detail = 5;
+}
+// Nothing to let go.
+message DetachSessionNoSession {}
+// The two builds' states differ.
+message DetachSessionShapeDiffers {
+  // The shape THIS shim writes, for the record beside the one asked for.
+  CarryShape own = 1;
+}
+// In the middle of something that cannot be handed over.
+message DetachSessionBusy {}
+// The handoff itself failed and was undone.
+message DetachSessionHandoffFailed {}

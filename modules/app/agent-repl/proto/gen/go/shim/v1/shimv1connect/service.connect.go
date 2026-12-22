@@ -70,6 +70,10 @@ const (
 	ShimNetworkChangedProcedure = "/shim.v1.Shim/NetworkChanged"
 	// ShimKillSessionProcedure is the fully-qualified name of the Shim's KillSession RPC.
 	ShimKillSessionProcedure = "/shim.v1.Shim/KillSession"
+	// ShimDescribeCarryProcedure is the fully-qualified name of the Shim's DescribeCarry RPC.
+	ShimDescribeCarryProcedure = "/shim.v1.Shim/DescribeCarry"
+	// ShimDetachSessionProcedure is the fully-qualified name of the Shim's DetachSession RPC.
+	ShimDetachSessionProcedure = "/shim.v1.Shim/DetachSession"
 	// ShimStartTurnProcedure is the fully-qualified name of the Shim's StartTurn RPC.
 	ShimStartTurnProcedure = "/shim.v1.Shim/StartTurn"
 	// ShimWatchAgentProcedure is the fully-qualified name of the Shim's WatchAgent RPC.
@@ -123,6 +127,8 @@ var (
 	shimRetryVendorErrorNowMethodDescriptor      = shimServiceDescriptor.Methods().ByName("RetryVendorErrorNow")
 	shimNetworkChangedMethodDescriptor           = shimServiceDescriptor.Methods().ByName("NetworkChanged")
 	shimKillSessionMethodDescriptor              = shimServiceDescriptor.Methods().ByName("KillSession")
+	shimDescribeCarryMethodDescriptor            = shimServiceDescriptor.Methods().ByName("DescribeCarry")
+	shimDetachSessionMethodDescriptor            = shimServiceDescriptor.Methods().ByName("DetachSession")
 	shimStartTurnMethodDescriptor                = shimServiceDescriptor.Methods().ByName("StartTurn")
 	shimWatchAgentMethodDescriptor               = shimServiceDescriptor.Methods().ByName("WatchAgent")
 	shimUpdateAgentMethodDescriptor              = shimServiceDescriptor.Methods().ByName("UpdateAgent")
@@ -194,6 +200,13 @@ type ShimClient interface {
 	// every live task, whichever turn spawned it. Refuses while anything is
 	// live unless forced; names what it killed.
 	KillSession(context.Context, *connect.Request[v1.KillSessionRequest]) (*connect.Response[v1.KillSessionResponse], error)
+	// The shape of session state this build attaches with. Asked of a fresh
+	// shim before the shim it replaces is asked to detach.
+	DescribeCarry(context.Context, *connect.Request[v1.DescribeCarryRequest]) (*connect.Response[v1.DescribeCarryResponse], error)
+	// LET GO: the opposite of END. The vendor child, its open turn and its live
+	// tasks run on, held for the shim that attaches next (StartSession's
+	// `attach` source), and this shim exits. A refusal changes nothing.
+	DetachSession(context.Context, *connect.Request[v1.DetachSessionRequest]) (*connect.Response[v1.DetachSessionResponse], error)
 	// SPAWN the session's turn — the main agent's verb only. Unary: returns
 	// once the prompt is accepted, WITH the first page; `prompt.agent` is the
 	// WatchAgent address. An existing agent is prompted with UpdateAgent.
@@ -342,6 +355,18 @@ func NewShimClient(httpClient connect.HTTPClient, baseURL string, opts ...connec
 			connect.WithSchema(shimKillSessionMethodDescriptor),
 			connect.WithClientOptions(opts...),
 		),
+		describeCarry: connect.NewClient[v1.DescribeCarryRequest, v1.DescribeCarryResponse](
+			httpClient,
+			baseURL+ShimDescribeCarryProcedure,
+			connect.WithSchema(shimDescribeCarryMethodDescriptor),
+			connect.WithClientOptions(opts...),
+		),
+		detachSession: connect.NewClient[v1.DetachSessionRequest, v1.DetachSessionResponse](
+			httpClient,
+			baseURL+ShimDetachSessionProcedure,
+			connect.WithSchema(shimDetachSessionMethodDescriptor),
+			connect.WithClientOptions(opts...),
+		),
 		startTurn: connect.NewClient[v1.StartTurnRequest, v1.StartTurnResponse](
 			httpClient,
 			baseURL+ShimStartTurnProcedure,
@@ -462,6 +487,8 @@ type shimClient struct {
 	retryVendorErrorNow      *connect.Client[v1.RetryVendorErrorNowRequest, v1.RetryVendorErrorNowResponse]
 	networkChanged           *connect.Client[v1.NetworkChangedRequest, v1.NetworkChangedResponse]
 	killSession              *connect.Client[v1.KillSessionRequest, v1.KillSessionResponse]
+	describeCarry            *connect.Client[v1.DescribeCarryRequest, v1.DescribeCarryResponse]
+	detachSession            *connect.Client[v1.DetachSessionRequest, v1.DetachSessionResponse]
 	startTurn                *connect.Client[v1.StartTurnRequest, v1.StartTurnResponse]
 	watchAgent               *connect.Client[v1.WatchAgentRequest, v1.WatchAgentResponse]
 	updateAgent              *connect.Client[v1.UpdateAgentRequest, v1.UpdateAgentResponse]
@@ -544,6 +571,16 @@ func (c *shimClient) NetworkChanged(ctx context.Context, req *connect.Request[v1
 // KillSession calls shim.v1.Shim.KillSession.
 func (c *shimClient) KillSession(ctx context.Context, req *connect.Request[v1.KillSessionRequest]) (*connect.Response[v1.KillSessionResponse], error) {
 	return c.killSession.CallUnary(ctx, req)
+}
+
+// DescribeCarry calls shim.v1.Shim.DescribeCarry.
+func (c *shimClient) DescribeCarry(ctx context.Context, req *connect.Request[v1.DescribeCarryRequest]) (*connect.Response[v1.DescribeCarryResponse], error) {
+	return c.describeCarry.CallUnary(ctx, req)
+}
+
+// DetachSession calls shim.v1.Shim.DetachSession.
+func (c *shimClient) DetachSession(ctx context.Context, req *connect.Request[v1.DetachSessionRequest]) (*connect.Response[v1.DetachSessionResponse], error) {
+	return c.detachSession.CallUnary(ctx, req)
 }
 
 // StartTurn calls shim.v1.Shim.StartTurn.
@@ -683,6 +720,13 @@ type ShimHandler interface {
 	// every live task, whichever turn spawned it. Refuses while anything is
 	// live unless forced; names what it killed.
 	KillSession(context.Context, *connect.Request[v1.KillSessionRequest]) (*connect.Response[v1.KillSessionResponse], error)
+	// The shape of session state this build attaches with. Asked of a fresh
+	// shim before the shim it replaces is asked to detach.
+	DescribeCarry(context.Context, *connect.Request[v1.DescribeCarryRequest]) (*connect.Response[v1.DescribeCarryResponse], error)
+	// LET GO: the opposite of END. The vendor child, its open turn and its live
+	// tasks run on, held for the shim that attaches next (StartSession's
+	// `attach` source), and this shim exits. A refusal changes nothing.
+	DetachSession(context.Context, *connect.Request[v1.DetachSessionRequest]) (*connect.Response[v1.DetachSessionResponse], error)
 	// SPAWN the session's turn — the main agent's verb only. Unary: returns
 	// once the prompt is accepted, WITH the first page; `prompt.agent` is the
 	// WatchAgent address. An existing agent is prompted with UpdateAgent.
@@ -827,6 +871,18 @@ func NewShimHandler(svc ShimHandler, opts ...connect.HandlerOption) (string, htt
 		connect.WithSchema(shimKillSessionMethodDescriptor),
 		connect.WithHandlerOptions(opts...),
 	)
+	shimDescribeCarryHandler := connect.NewUnaryHandler(
+		ShimDescribeCarryProcedure,
+		svc.DescribeCarry,
+		connect.WithSchema(shimDescribeCarryMethodDescriptor),
+		connect.WithHandlerOptions(opts...),
+	)
+	shimDetachSessionHandler := connect.NewUnaryHandler(
+		ShimDetachSessionProcedure,
+		svc.DetachSession,
+		connect.WithSchema(shimDetachSessionMethodDescriptor),
+		connect.WithHandlerOptions(opts...),
+	)
 	shimStartTurnHandler := connect.NewUnaryHandler(
 		ShimStartTurnProcedure,
 		svc.StartTurn,
@@ -957,6 +1013,10 @@ func NewShimHandler(svc ShimHandler, opts ...connect.HandlerOption) (string, htt
 			shimNetworkChangedHandler.ServeHTTP(w, r)
 		case ShimKillSessionProcedure:
 			shimKillSessionHandler.ServeHTTP(w, r)
+		case ShimDescribeCarryProcedure:
+			shimDescribeCarryHandler.ServeHTTP(w, r)
+		case ShimDetachSessionProcedure:
+			shimDetachSessionHandler.ServeHTTP(w, r)
 		case ShimStartTurnProcedure:
 			shimStartTurnHandler.ServeHTTP(w, r)
 		case ShimWatchAgentProcedure:
@@ -1050,6 +1110,14 @@ func (UnimplementedShimHandler) NetworkChanged(context.Context, *connect.Request
 
 func (UnimplementedShimHandler) KillSession(context.Context, *connect.Request[v1.KillSessionRequest]) (*connect.Response[v1.KillSessionResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("shim.v1.Shim.KillSession is not implemented"))
+}
+
+func (UnimplementedShimHandler) DescribeCarry(context.Context, *connect.Request[v1.DescribeCarryRequest]) (*connect.Response[v1.DescribeCarryResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("shim.v1.Shim.DescribeCarry is not implemented"))
+}
+
+func (UnimplementedShimHandler) DetachSession(context.Context, *connect.Request[v1.DetachSessionRequest]) (*connect.Response[v1.DetachSessionResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("shim.v1.Shim.DetachSession is not implemented"))
 }
 
 func (UnimplementedShimHandler) StartTurn(context.Context, *connect.Request[v1.StartTurnRequest]) (*connect.Response[v1.StartTurnResponse], error) {
