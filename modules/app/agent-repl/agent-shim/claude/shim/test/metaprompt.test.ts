@@ -422,6 +422,28 @@ describe("this repository's committed metaprompt", () => {
     expect(text).not.toContain("📌 is reserved for the summary section, so no other root branch uses it.");
   });
 
+  it("sizes a response's tree to what answering the user's question needs, and nothing more", () => {
+    // Arrange
+    const text = readMetaprompt(homeOnThisRepository()) ?? "";
+    // Assert
+    expect(text).toContain("A response's tree is only as big as answering the user's question needs.");
+    expect(text).toContain("A branch whose removal leaves the user's question fully answered is removed.");
+    expect(text).toContain("Never add a branch for information that is not strictly necessary to answer the question.");
+    expect(text).toContain("Never add information the user did not ask for.");
+    expect(text).toContain("The branches this spec itself requires stay, each only as big as its own content needs.");
+    expect(text).toContain("When in doubt whether a detail is needed to answer the question, the detail is left out.");
+  });
+
+  it("no longer lets a response's tree grow by moderate elaboration or a doubtful detail", () => {
+    // Arrange
+    const text = readMetaprompt(homeOnThisRepository()) ?? "";
+    // Assert
+    expect(text).not.toContain("permit moderate elaboration");
+    expect(text).not.toContain("with a little room for clarifying context");
+    expect(text).not.toContain("a brief inclusion is acceptable rather than automatic omission");
+    expect(text).not.toContain("The tree SHOULD default to moderate detail");
+  });
+
   it("keeps a reply as plain prose only when it fits in a few short sentences", () => {
     // Arrange
     const text = readMetaprompt(homeOnThisRepository()) ?? "";
