@@ -4908,6 +4908,10 @@ message FeedMergeTestSuite {
     // The suite is anticipated and has not started: none of its units has
     // been admitted yet. Its counts stay UNSET.
     FeedMergeTestSuiteWaiting waiting = 8;
+    // The run ended without the suite ever starting: an earlier stage of the
+    // same gate (the rule suites) did not pass, or the gate was cut or broke
+    // first. Its counts stay UNSET.
+    FeedMergeTestSuiteNotRun not_run = 9;
   }
   // The suite's capped output as DAEMON-RESOLVED COLORED SPANS: the
   // daemon parses the terminal's ANSI escapes and ships paint classes;
@@ -4959,9 +4963,13 @@ message FeedMergeTestSuiteFailed {}
 // suite starts when the runner's host CPU governor admits its first unit, so
 // a suite waits while the governor holds its units back for cores, or while
 // the runner waits for its RAM disk seat or its slots. Drawn grey and still,
-// apart from the yellow of a suite that has started. A run that ended with
-// the suite still waiting (cut, or killed) never ran it.
+// apart from the yellow of a suite that has started. Only a run still going
+// holds a waiting suite.
 message FeedMergeTestSuiteWaiting {}
+// A selected suite of an ENDED run that never started. A settled run holds
+// this arm, never `waiting`, so no reader waits for a suite nothing will run.
+// Drawn grey and still, saying it was not run.
+message FeedMergeTestSuiteNotRun {}
 // A suite this gate did not run because every one of its units' inputs is
 // byte-identical to inputs an earlier run passed that unit on (the test
 // runner's per-unit input key: every file the unit reads, its toolchain and
