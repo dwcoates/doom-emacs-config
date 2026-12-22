@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+
+	"agentrepl/testrun/emacsapp"
 )
 
 // THE RUNNER SETS ITS OWN PATH. A run inherits whatever PATH started it (the
@@ -76,40 +78,13 @@ func emacsApp(manifest, goos string) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("reuse: read the requirements manifest: %w", err)
 	}
-	// Every kind shapes its `install` its own way, so only the emacs
-	// entry's is typed.
-	var doc struct {
-		Requirements []struct {
-			Kind    string          `json:"kind"`
-			Install json.RawMessage `json:"install"`
-		} `json:"requirements"`
-	}
+	var doc emacsapp.Manifest
 	if err := json.Unmarshal(data, &doc); err != nil {
 		return "", fmt.Errorf("reuse: %s is not a requirements manifest: %w", manifest, err)
 	}
-	for _, r := range doc.Requirements {
-		if r.Kind != "emacs" {
-			continue
-		}
-		// The source names its repository (a string) beside each platform's
-		// object, so only the platform's member is typed.
-		var install struct {
-			Source map[string]json.RawMessage `json:"source"`
-		}
-		if err := json.Unmarshal(r.Install, &install); err != nil {
-			return "", fmt.Errorf("reuse: %s: the emacs requirement's install is not the installer's shape: %w", manifest, err)
-		}
-		raw, ok := install.Source[goos]
-		if !ok {
-			return "", nil
-		}
-		var platform struct {
-			App string `json:"app"`
-		}
-		if err := json.Unmarshal(raw, &platform); err != nil {
-			return "", fmt.Errorf("reuse: %s: the emacs requirement's %s install is not the installer's shape: %w", manifest, goos, err)
-		}
-		return platform.App, nil
+	app, err := doc.App(goos)
+	if err != nil {
+		return "", fmt.Errorf("reuse: %s: %w", manifest, err)
 	}
-	return "", fmt.Errorf("reuse: %s declares no emacs requirement", manifest)
+	return app, nil
 }

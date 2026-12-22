@@ -13,11 +13,11 @@
 package emacsapp
 
 import (
-	"encoding/json"
 	"fmt"
 	"path/filepath"
 
 	"agent-repld/internal/reqmanifest"
+	shared "agentrepl/testrun/emacsapp"
 )
 
 // BinDir is the directory holding the configured Emacs app's executables
@@ -30,44 +30,16 @@ import (
 // A manifest with no `emacs` requirement is a broken manifest, an error: the
 // installer's requirement is the one place the configured app is named.
 func BinDir(path, goos string) (string, error) {
-	// ONLY THE EMACS ENTRY'S INSTALL IS TYPED: every kind shapes its
-	// `install` its own way, so the other entries' are left raw (2026-12-21:
-	// typing them all refused the real manifest at boot).
-	var manifest struct {
-		Requirements []struct {
-			Kind    string          `json:"kind"`
-			Install json.RawMessage `json:"install"`
-		} `json:"requirements"`
-	}
+	var manifest shared.Manifest
 	if err := reqmanifest.Read("emacsapp", path, &manifest); err != nil {
 		return "", err
 	}
-	for _, r := range manifest.Requirements {
-		if r.Kind != "emacs" {
-			continue
-		}
-		// The source names its repository (a string) beside each platform's
-		// object, so only the platform's member is typed.
-		var install struct {
-			Source map[string]json.RawMessage `json:"source"`
-		}
-		if err := json.Unmarshal(r.Install, &install); err != nil {
-			return "", fmt.Errorf("emacsapp: %s: the emacs requirement's install is not the installer's shape: %w", path, err)
-		}
-		raw, ok := install.Source[goos]
-		if !ok {
-			return "", nil
-		}
-		var platform struct {
-			App string `json:"app"`
-		}
-		if err := json.Unmarshal(raw, &platform); err != nil {
-			return "", fmt.Errorf("emacsapp: %s: the emacs requirement's %s install is not the installer's shape: %w", path, goos, err)
-		}
-		if platform.App == "" {
-			return "", nil
-		}
-		return filepath.Join(platform.App, "Contents", "MacOS"), nil
+	app, err := manifest.App(goos)
+	if err != nil {
+		return "", fmt.Errorf("emacsapp: %s: %w", path, err)
 	}
-	return "", fmt.Errorf("emacsapp: %s declares no emacs requirement", path)
+	if app == "" {
+		return "", nil
+	}
+	return filepath.Join(app, "Contents", "MacOS"), nil
 }
