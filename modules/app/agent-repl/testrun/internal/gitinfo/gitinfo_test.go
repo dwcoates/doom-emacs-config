@@ -9,6 +9,9 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"agentrepl/testrun/internal/command"
+	"agentrepl/testrun/internal/command/commandtest"
 )
 
 // fakeGit points the package at a shell script answering each git command
@@ -88,6 +91,40 @@ func TestAFailingGitIsNamedWithWhatItPrinted(t *testing.T) {
 	// Assert
 	if err == nil || !strings.Contains(err.Error(), "git branch --show-current") || !strings.Contains(err.Error(), "not a git repository") {
 		t.Fatalf("err = %v, want the command and git's message", err)
+	}
+}
+
+func TestAHangingGitFailsAtItsBound(t *testing.T) {
+	tests := []struct {
+		name  string
+		limit *command.Limit
+		run   func() (any, error)
+		zero  any
+		want  string
+	}{
+		{name: "a record read", limit: &gitLimit, zero: "", want: "git branch --show-current", run: func() (any, error) {
+			branch, commit, err := Head("/repo")
+			return branch + commit, err
+		}},
+		{name: "a status", limit: &gitStatusLimit, zero: false, want: "git status --porcelain", run: func() (any, error) {
+			return Dirty("/repo")
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			fakeGit(t, strings.TrimPrefix(commandtest.Hang, "#!/bin/sh\n"))
+			commandtest.Expire(t, tt.limit)
+
+			// Act
+			got, err := tt.run()
+
+			// Assert
+			commandtest.AssertTimedOut(t, err, tt.want)
+			if got != tt.zero {
+				t.Fatalf("= %v, want nothing answered", got)
+			}
+		})
 	}
 }
 

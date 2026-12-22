@@ -67,7 +67,10 @@ func TestAssertTimedOut(t *testing.T) {
 // TestTimeoutTestsShareTheseHelpers keeps a timeout test's hanging script in
 // one place.
 func TestTimeoutTestsShareTheseHelpers(t *testing.T) {
-	for _, path := range []string{"../../suites/limits_test.go", "../../cover/limits_test.go"} {
+	for _, path := range []string{
+		"../../suites/limits_test.go", "../../cover/limits_test.go", "../../reuse/limits_test.go",
+		"../../gocache/gocache_test.go", "../../gitinfo/gitinfo_test.go",
+	} {
 		// Act.
 		src, err := os.ReadFile(path)
 		if err != nil {

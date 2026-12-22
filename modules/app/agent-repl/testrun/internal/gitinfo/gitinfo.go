@@ -6,24 +6,41 @@ package gitinfo
 
 import (
 	"bytes"
-	"fmt"
-	"os/exec"
 	"strings"
+	"time"
+
+	"agentrepl/testrun/internal/command"
 )
 
 // gitBinary is the git the runner runs; tests point it at a fake.
 var gitBinary = "git"
 
-// Output runs `git -C repo args...` and answers its standard output.
+// THE BOUNDS OF THE RUNNER'S GIT COMMANDS. Each is two to three times its
+// command's healthy worst case, MEASURED 2026-12-22 on this repository on a
+// 16-core host under a load average of 11-22. They are variables only so a
+// test can make one expire.
+var (
+	// gitLimit bounds a command that reads git's records: ls-files 96ms at
+	// worst over 100 runs, worktree list, rev-parse and branch under 30ms; a
+	// full run slows a wait-bound step about 7x.
+	gitLimit = command.Limit{Expected: 700 * time.Millisecond, Bound: 2 * time.Second}
+	// gitStatusLimit bounds `git status`, which re-reads every file whose
+	// stat git's index does not hold: 1.18s at worst, for an index holding
+	// none, as a fresh checkout's may.
+	gitStatusLimit = command.Limit{Expected: 1200 * time.Millisecond, Bound: 3600 * time.Millisecond}
+)
+
+// Output runs `git -C repo args...` and answers its standard output, killing
+// a git that has not answered within its bound.
 func Output(repo string, args ...string) ([]byte, error) {
-	cmd := exec.Command(gitBinary, append([]string{"-C", repo}, args...)...)
-	var stderr bytes.Buffer
-	cmd.Stderr = &stderr
-	out, err := cmd.Output()
-	if err != nil {
-		return nil, fmt.Errorf("git %s: %w: %s", strings.Join(args, " "), err, strings.TrimSpace(stderr.String()))
+	limit := gitLimit
+	if len(args) > 0 && args[0] == "status" {
+		limit = gitStatusLimit
 	}
-	return out, nil
+	return command.Output(command.Call{
+		What: "git " + strings.Join(args, " "), Limit: limit,
+		Name: gitBinary, Args: append([]string{"-C", repo}, args...),
+	})
 }
 
 // Head answers the checkout's branch ("" when detached) and HEAD commit.
