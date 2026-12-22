@@ -30,7 +30,10 @@ import (
 // the fake's own Profile; the harness keeps its own copy so a test never
 // imports a `main` package.
 type ShimProfile struct {
-	BuildSHA         string `json:"build_sha,omitempty"`
+	BuildSHA string `json:"build_sha,omitempty"`
+	// CarryShape is the shape of session state this shim writes and reads:
+	// two shims that state different ones never carry a session between them.
+	CarryShape       string `json:"carry_shape,omitempty"`
 	DelayDiagnostics bool   `json:"delay_diagnostics,omitempty"`
 	// OpeningFault makes the opening diagnostics push of every session stream
 	// unhealthy, carrying one store_unreachable fault with this detail.
