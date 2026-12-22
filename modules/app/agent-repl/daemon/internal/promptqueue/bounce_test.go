@@ -3197,6 +3197,28 @@ func TestAMoveJoiningACarryWaitsForTheCarriedWork(t *testing.T) {
 	move.finish(h, nil)
 }
 
+// A FORCED REPLACEMENT CARRIES NOTHING, even one that could have: the move
+// behind it has no carried work to wait for.
+func TestAMoveBehindAForcedCarryingReplacementRunsRightBehindIt(t *testing.T) {
+	// Arrange
+	h := newHarness(t)
+	replacement, move := newGate(), newGate()
+	registerBehindWork(t, h, move.moving("handover_transfer"))
+	forced := replacement.carrying("build_stale")
+	forced.Force = true
+	if _, err := h.q.RequestBounce(context.Background(), theWorkspace, forced); err != nil {
+		t.Fatalf("RequestBounce: %v", err)
+	}
+	replacement.awaitStart(t)
+
+	// Act
+	replacement.releaseStage(nil)
+
+	// Assert
+	move.awaitStart(t)
+	move.finish(h, nil)
+}
+
 func TestACarryingReplacementDeferredBehindAShimCallStartsAtItsSettle(t *testing.T) {
 	// Arrange: a turn runs and a shim call stands on it.
 	h := newHarness(t)

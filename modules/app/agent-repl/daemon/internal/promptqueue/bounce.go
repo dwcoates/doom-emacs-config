@@ -1098,10 +1098,13 @@ func (q *queue) finishStage(ws ids.WorkspaceID, stage *bounceStage, runErr error
 	dones := stage.dones
 	stage.dones = nil
 	var next *bounceStage
-	// A MOVE THAT WAITS FOR FREENESS WAITS FOR IT HERE TOO. The replacement
-	// ahead of it may have carried work to the fresh shim, and what is still
-	// running there is the move's to wait for.
-	moveWaits := pending != nil && stage == pending.replace && pending.moveNeedsFreeness() && !free
+	// A MOVE THAT WAITS FOR FREENESS WAITS FOR IT HERE TOO, behind a
+	// replacement that may have carried work to the fresh shim: what is still
+	// running there is the move's to wait for. Any other replacement (a forced
+	// one ends the work, bounce.Request.Force) leaves nothing to wait for, so
+	// the move runs right behind it.
+	mayHaveCarried := req.CarriesWork && !req.Force
+	moveWaits := pending != nil && stage == pending.replace && mayHaveCarried && pending.moveNeedsFreeness() && !free
 	if pending != nil && !moveWaits {
 		next = pending.next()
 	}
