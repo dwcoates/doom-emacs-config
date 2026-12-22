@@ -5749,7 +5749,7 @@ ANSWERS are the merged pages the daemon gives."
                        ("h" :backlog) ("m-m1" :merged)))))))
 
 (ert-deftest agent-repl-test-roster-selectable-entries-leave-out-a-finished-workspace ()
-  "A finished row the daemon lists closed is not selectable by the walk."
+  "A finished row the daemon lists closed is not selectable."
   (agent-repl-test-roster--with-editor
     (let ((roster (agent-repl-test-roster--roster
                    :spaces (list (agent-repl-test-roster--space
@@ -5779,6 +5779,21 @@ ANSWERS are the merged pages the daemon gives."
           (list (lambda (_request) (signal 'agent-repl-wire-error '(boom))))
         (should-error (agent-repl-roster-selectable-entries 'conn nil)
                       :type 'agent-repl-roster-merged-error)))))
+
+(ert-deftest agent-repl-test-roster-unmerged-entries-read-no-merged-page ()
+  "The walk's listing is Open and Backlog alone, with no daemon read."
+  (agent-repl-test-roster--with-editor
+    (let ((agent-repl-roster-view
+           (agent-repl-test-roster--roster
+            :spaces (list (agent-repl-test-roster--space
+                           "repo" (list (agent-repl-test-roster--row "a" "a" :ready))))
+            :backlog (list (agent-repl-test-roster--row "h" "h" :ready))
+            :finished (list (agent-repl-test-roster--row "x" "gone" :ready :finished t)))))
+      (cl-letf (((symbol-function 'agent-repl-roster-merged-entries-sync)
+                 (lambda (&rest _) (error "the walk read the merged pages"))))
+        (should (equal (mapcar (lambda (entry) (list (plist-get entry :name) (plist-get entry :section)))
+                               (agent-repl-roster-unmerged-entries))
+                       '(("lead-repo" :repository) ("a" :repository) ("h" :backlog))))))))
 
 (ert-deftest agent-repl-test-roster-selection-recency-order-reads-the-given-instants ()
   "INSTANT-FN, when given, replaces the roster's interaction reader."
