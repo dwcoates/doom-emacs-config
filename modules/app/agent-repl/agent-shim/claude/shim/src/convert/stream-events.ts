@@ -212,7 +212,7 @@ function reportOneUnsettled(key: string, messageId: string, index: number, unit:
  * stream) and at its agent's end (a subagent's).
  */
 export class StreamBlocks {
-  readonly #open = new Map<string, BlockState>();
+  #open = new Map<string, BlockState>();
   /**
    * What the MAIN stream left unsettled at a `message_stop`, held for the
    * turn's end to judge (endTurn): a stop or a failure cuts the response
@@ -385,6 +385,16 @@ export class StreamBlocks {
       { stream: streamLabel(key), message_id: state.messageId, at },
       "a stream's response is over; its block state is dropped",
     );
+  }
+
+  /** The state a detaching shim hands over (engine/carry.ts). */
+  carry() {
+    return { open: this.#open, heldForTurn: this.#heldForTurn, supersededForTurn: this.#supersededForTurn };
+  }
+
+  /** Take over the state {@link carry} answered in the shim before this one. */
+  adopt(carried: ReturnType<StreamBlocks["carry"]>): void {
+    ({ open: this.#open, heldForTurn: this.#heldForTurn, supersededForTurn: this.#supersededForTurn } = carried);
   }
 }
 

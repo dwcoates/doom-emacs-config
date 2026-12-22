@@ -282,7 +282,7 @@ interface Waiter {
 export class PeerAdmissions {
   private readonly waiting = new Map<string, Waiter>();
   /** Peer sends the vendor answered, so a late or repeated frame about one is named, not ignored. */
-  private readonly settled = new Map<string, { turnId: string; admitted: boolean }>();
+  private settled = new Map<string, { turnId: string; admitted: boolean }>();
 
   constructor(
     private readonly budgetMs: number = PEER_ADMISSION_BUDGET_MS,
@@ -439,6 +439,16 @@ export class PeerAdmissions {
       if (oldest.done === true) break;
       this.settled.delete(oldest.value);
     }
+  }
+
+  /** The state a detaching shim hands over (engine/carry.ts). */
+  carry() {
+    return { settled: this.settled };
+  }
+
+  /** Take over the state {@link carry} answered in the shim before this one. */
+  adopt(carried: ReturnType<PeerAdmissions["carry"]>): void {
+    ({ settled: this.settled } = carried);
   }
 }
 

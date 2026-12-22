@@ -22,6 +22,8 @@ export interface BoundaryChange<V, R> {
   wait(value: V, superseded: R): Promise<R>;
   /** Take the waiting change, emptying the slot; undefined when none waits. */
   take(): WaitingChange<V, R> | undefined;
+  /** Whether a change waits, leaving it waiting. */
+  waiting(): boolean;
 }
 
 /** A fresh, empty slot. */
@@ -39,5 +41,6 @@ export function boundaryChange<V, R>(): BoundaryChange<V, R> {
       waiting = undefined;
       return taken;
     },
+    waiting: () => waiting !== undefined,
   };
 }

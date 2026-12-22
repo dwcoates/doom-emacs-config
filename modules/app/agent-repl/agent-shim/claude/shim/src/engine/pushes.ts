@@ -140,12 +140,12 @@ export function transientFault(fault: conversationv1.SessionFault): boolean {
 
 export class SessionPushes {
   private readonly subscribers = new Set<Subscriber>();
-  private readonly faults: conversationv1.SessionFault[] = [];
+  private faults: conversationv1.SessionFault[] = [];
   /** How many times each standing (component, kind) fault has recurred, for the log record only. */
-  private readonly faultRepeats = new Map<string, number>();
-  private readonly degradedWindows: conversationv1.SessionDegradedWindow[] = [];
+  private faultRepeats = new Map<string, number>();
+  private degradedWindows: conversationv1.SessionDegradedWindow[] = [];
   /** The current value of each replayed arm, so a late subscriber is not blind. */
-  private readonly current = new Map<string, conversationv1.SessionUpdate>();
+  private current = new Map<string, conversationv1.SessionUpdate>();
   private standingDown = false;
 
   /**
@@ -454,5 +454,15 @@ export class SessionPushes {
     for (const subscriber of this.subscribers) subscriber.close();
     this.subscribers.clear();
     LOGGER.debug({}, "closed every WatchSession stream");
+  }
+
+  /** The state a detaching shim hands over (engine/carry.ts). */
+  carry() {
+    return { faults: this.faults, faultRepeats: this.faultRepeats, degradedWindows: this.degradedWindows, current: this.current };
+  }
+
+  /** Take over the state {@link carry} answered in the shim before this one. */
+  adopt(carried: ReturnType<SessionPushes["carry"]>): void {
+    ({ faults: this.faults, faultRepeats: this.faultRepeats, degradedWindows: this.degradedWindows, current: this.current } = carried);
   }
 }

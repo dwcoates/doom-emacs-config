@@ -75,4 +75,14 @@ export class ResponseWait {
     this.current = { turn, awaiting };
     this.publish(turn, awaiting);
   }
+
+  /** The state a detaching shim hands over (engine/carry.ts). */
+  carry() {
+    return { current: this.current };
+  }
+
+  /** Take over the state {@link carry} answered in the shim before this one. */
+  adopt(carried: ReturnType<ResponseWait["carry"]>): void {
+    ({ current: this.current } = carried);
+  }
 }

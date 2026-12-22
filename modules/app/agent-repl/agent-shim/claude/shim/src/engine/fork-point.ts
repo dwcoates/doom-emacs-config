@@ -65,7 +65,7 @@ export type ForkPointAnswer =
     };
 
 /** The newest concluded turn whose final record this process saw. */
-interface Concluded {
+export interface Concluded {
   readonly turnId: string;
   readonly recordUuid: string;
   readonly atMs: number;
@@ -79,7 +79,7 @@ interface Concluded {
  * a turn's records are dropped the moment it concludes.
  */
 export class ForkPointTracker {
-  private readonly records = new Map<string, { first: string; last: string }>();
+  private records = new Map<string, { first: string; last: string }>();
   private concluded: Concluded | undefined;
 
   /**
@@ -172,5 +172,15 @@ export class ForkPointTracker {
       };
     }
     return { kind: "before_record", recordUuid: earliest.openerUuid, throughMs: earliest.startedAtMs, uninherited };
+  }
+
+  /** The state a detaching shim hands over (engine/carry.ts). */
+  carry() {
+    return { records: this.records, concluded: this.concluded };
+  }
+
+  /** Take over the state {@link carry} answered in the shim before this one. */
+  adopt(carried: ReturnType<ForkPointTracker["carry"]>): void {
+    ({ records: this.records, concluded: this.concluded } = carried);
   }
 }

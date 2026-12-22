@@ -281,19 +281,19 @@ export function isTopLevelReply(message: SdkMessage): boolean {
 export type FirstReply = (send: Send, seconds: number) => void;
 
 export class SendLedger {
-  private readonly open = new Map<string, Send>();
+  private open = new Map<string, Send>();
   /** When each prompt still awaiting its first reply was registered, monotonic ms. */
-  private readonly awaitingFirstReply = new Map<string, number>();
+  private awaitingFirstReply = new Map<string, number>();
   /** Answered or forgotten sends, oldest first, bounded by {@link RETIRED_SENDS_REMEMBERED}. */
-  private readonly retired = new Map<string, Send>();
+  private retired = new Map<string, Send>();
   /** A batch member's uuid -> the uuid of the batch's first send ({@link batched}). */
-  private readonly batchedUnder = new Map<string, string>();
+  private batchedUnder = new Map<string, string>();
   /** A consumed send's uuid -> the uuid of the send whose turn consumed it (see the file comment). */
-  private readonly consumedInto = new Map<string, string>();
+  private consumedInto = new Map<string, string>();
   /** Remote prompts' uuids, oldest first, bounded by {@link FOREIGN_PROMPTS_REMEMBERED}. */
-  private readonly foreignPrompts = new Set<string>();
+  private foreignPrompts = new Set<string>();
   /** Open sends the vendor's `command_lifecycle` stated `started`: it ran them, so none is ever judged skipped. */
-  private readonly startedByVendor = new Set<string>();
+  private startedByVendor = new Set<string>();
   private running: VendorTurn = UNSTATED;
 
   /**
@@ -761,6 +761,37 @@ export class SendLedger {
       links.delete(uuid);
       for (const [member, host] of links) if (host === uuid) links.delete(member);
     }
+  }
+
+  /** The state a detaching shim hands over (engine/carry.ts). */
+  carry() {
+    const now = this.monoMs();
+    return {
+      open: this.open,
+      // ELAPSED, NEVER THE INSTANT: the monotonic clock is this process's own.
+      awaitingFirstReplyForMs: new Map([...this.awaitingFirstReply].map(([uuid, at]) => [uuid, now - at])),
+      retired: this.retired,
+      batchedUnder: this.batchedUnder,
+      consumedInto: this.consumedInto,
+      foreignPrompts: this.foreignPrompts,
+      startedByVendor: this.startedByVendor,
+      running: this.running,
+    };
+  }
+
+  /** Take over the state {@link carry} answered in the shim before this one. */
+  adopt(carried: ReturnType<SendLedger["carry"]>): void {
+    const now = this.monoMs();
+    this.awaitingFirstReply = new Map([...carried.awaitingFirstReplyForMs].map(([uuid, ms]) => [uuid, now - ms]));
+    ({
+      open: this.open,
+      retired: this.retired,
+      batchedUnder: this.batchedUnder,
+      consumedInto: this.consumedInto,
+      foreignPrompts: this.foreignPrompts,
+      startedByVendor: this.startedByVendor,
+      running: this.running,
+    } = carried);
   }
 }
 

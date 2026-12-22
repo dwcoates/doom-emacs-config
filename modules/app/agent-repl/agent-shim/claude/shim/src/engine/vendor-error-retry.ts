@@ -755,6 +755,16 @@ export class VendorErrorRetry {
     this.pending = undefined;
     this.deps.state(undefined);
   }
+
+  /** The state a detaching shim hands over (engine/carry.ts). */
+  carry() {
+    return { nextChainId: this.nextChainId };
+  }
+
+  /** Take over the state {@link carry} answered in the shim before this one. */
+  adopt(carried: ReturnType<VendorErrorRetry["carry"]>): void {
+    ({ nextChainId: this.nextChainId } = carried);
+  }
 }
 
 /**

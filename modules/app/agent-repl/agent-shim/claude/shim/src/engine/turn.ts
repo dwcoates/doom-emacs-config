@@ -426,7 +426,7 @@ type KeepaliveWait = "free" | "expired" | "abandoned";
 export const STARTED_TURNS_REMEMBERED = 64;
 
 /** What the shim remembers of a turn it accepted. */
-interface StartedTurn {
+export interface StartedTurn {
   /** The ORIGINAL start's origin, which a repeat is answered with. */
   readonly origin: conversationv1.PromptOrigin;
 }
@@ -466,7 +466,7 @@ export class TurnEngine {
    * {@link STARTED_TURNS_REMEMBERED}. A refused start is never recorded: it
    * started nothing, so its retry is a first start.
    */
-  private readonly started = new Map<string, StartedTurn>();
+  private started = new Map<string, StartedTurn>();
 
   /**
    * Whether a `StartTurn` is being processed right now.
@@ -1856,5 +1856,15 @@ export class TurnEngine {
     this.session.concludeStoppedRuns([entry]);
     LOGGER.info({ work_id: work.value }, "stopped a detached shell run");
     return stopBashStopped();
+  }
+
+  /** The state a detaching shim hands over (engine/carry.ts). */
+  carry() {
+    return { started: this.started };
+  }
+
+  /** Take over the state {@link carry} answered in the shim before this one. */
+  adopt(carried: ReturnType<TurnEngine["carry"]>): void {
+    ({ started: this.started } = carried);
   }
 }

@@ -181,4 +181,14 @@ export class RemoteControl {
     this.chain = next.catch(() => undefined);
     return next;
   }
+
+  /** The state a detaching shim hands over (engine/carry.ts). */
+  carry() {
+    return { held: this.held };
+  }
+
+  /** Take over the state {@link carry} answered in the shim before this one. */
+  adopt(carried: ReturnType<RemoteControl["carry"]>): void {
+    ({ held: this.held } = carried);
+  }
 }
