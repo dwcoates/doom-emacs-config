@@ -3,6 +3,7 @@ package wsm
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 
 	"agent-repld/internal/dlog"
@@ -377,6 +378,11 @@ func TestReleaseOthersServing(t *testing.T) {
 		t.Fatalf("ClaimServing(theirs): %v", err)
 	}
 
+	listed, err := s.ServedByOthers(ctx, self)
+	if err != nil {
+		t.Fatalf("ServedByOthers: %v", err)
+	}
+
 	// Act
 	released, err := s.ReleaseOthersServing(ctx, self)
 	if err != nil {
@@ -391,6 +397,11 @@ func TestReleaseOthersServing(t *testing.T) {
 	t.Run("it answers exactly the rows that named another instance", func(t *testing.T) {
 		if len(released) != 1 || released[0] != (ServingRelease{Workspace: theirs.ID, Instance: gone}) {
 			t.Fatalf("released = %+v, want only %s from %s", released, theirs.ID, gone)
+		}
+	})
+	t.Run("the listing before the release names the same rows", func(t *testing.T) {
+		if !slices.Equal(listed, released) {
+			t.Fatalf("ServedByOthers = %+v, ReleaseOthersServing released %+v; want the same rows", listed, released)
 		}
 	})
 	t.Run("a row naming another instance is cleared", func(t *testing.T) {

@@ -1446,6 +1446,9 @@ type DB interface {
 	// ReleaseServing gives up serving ownership, refusing when this instance
 	// does not hold it.
 	ReleaseServing(ctx context.Context, id WorkspaceID, daemon InstanceID) error
+	// ServedByOthers lists every serving row naming an instance other than
+	// daemon: what ReleaseOthersServing would clear.
+	ServedByOthers(ctx context.Context, daemon InstanceID) ([]ServingRelease, error)
 	// ReleaseOthersServing clears every serving row naming an instance other
 	// than daemon and answers the rows it cleared. Only a daemon that runs
 	// alone on the host calls it: every other instance a row names is gone.

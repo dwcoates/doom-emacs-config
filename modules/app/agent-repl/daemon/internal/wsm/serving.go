@@ -215,24 +215,8 @@ func (s *store) ReleaseOthersServing(ctx context.Context, daemon InstanceID) ([]
 	}
 	var released []ServingRelease
 	err := s.write(ctx, op, fields, func(ctx context.Context, tx *sql.Tx) error {
-		released = nil
-		rows, err := tx.QueryContext(ctx,
-			`SELECT id, serving_instance FROM workspaces WHERE serving_instance IS NOT NULL AND serving_instance != '' AND serving_instance != ? ORDER BY id`, string(daemon))
-		if err != nil {
-			return err
-		}
-		for rows.Next() {
-			var r ServingRelease
-			if err := rows.Scan(&r.Workspace, &r.Instance); err != nil {
-				rows.Close()
-				return err
-			}
-			released = append(released, r)
-		}
-		if err := rows.Close(); err != nil {
-			return err
-		}
-		if err := rows.Err(); err != nil {
+		var err error
+		if released, err = servedByOthers(ctx, tx, daemon); err != nil {
 			return err
 		}
 		_, err = tx.ExecContext(ctx,
@@ -243,4 +227,41 @@ func (s *store) ReleaseOthersServing(ctx context.Context, daemon InstanceID) ([]
 		return nil, err
 	}
 	return released, nil
+}
+
+// ServedByOthers lists every serving row naming an instance other than
+// daemon, in workspace order: what ReleaseOthersServing would clear.
+func (s *store) ServedByOthers(ctx context.Context, daemon InstanceID) ([]ServingRelease, error) {
+	var out []ServingRelease
+	err := s.read(ctx, "daemon.wsm.served_by_others", dlog.Context{"instance": string(daemon)}, func(ctx context.Context) error {
+		var err error
+		out, err = servedByOthers(ctx, s.q(ctx), daemon)
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// servedByOthers is ServedByOthers and ReleaseOthersServing's one read of
+// the rows naming an instance other than daemon.
+func servedByOthers(ctx context.Context, q interface {
+	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)
+}, daemon InstanceID) ([]ServingRelease, error) {
+	rows, err := q.QueryContext(ctx,
+		`SELECT id, serving_instance FROM workspaces WHERE serving_instance IS NOT NULL AND serving_instance != '' AND serving_instance != ? ORDER BY id`, string(daemon))
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []ServingRelease
+	for rows.Next() {
+		var r ServingRelease
+		if err := rows.Scan(&r.Workspace, &r.Instance); err != nil {
+			return nil, err
+		}
+		out = append(out, r)
+	}
+	return out, rows.Err()
 }
