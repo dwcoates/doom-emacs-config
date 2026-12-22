@@ -388,6 +388,10 @@ var readWorkspaceRows = []readStep{
 		_, err := db.ServingOf(ctx, ids)
 		return err
 	}},
+	{"ServedByOthers", func(ctx context.Context, db DB, _ *probeScope) error {
+		_, err := db.ServedByOthers(ctx, "the-handover-probe")
+		return err
+	}},
 	{"FinishRequests", func(ctx context.Context, db DB, _ *probeScope) error {
 		_, err := db.FinishRequests(ctx)
 		return err

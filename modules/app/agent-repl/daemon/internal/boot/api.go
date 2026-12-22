@@ -97,6 +97,10 @@ type Report struct {
 	// their directory no longer exists and every workspace under them was
 	// closed; their workspace records went with them.
 	RetiredRepositories []ids.RepoID
+	// GoneServingReleased are the serving rows this boot cleared because they
+	// named a daemon that no longer runs: this daemon boots alone, so every
+	// other instance a row names is gone.
+	GoneServingReleased []wsm.ServingRelease
 	// ClosedServingReleased are the CLOSED workspaces whose row still named a
 	// serving instance (or a spawned shim pid), which this boot released: a
 	// closed workspace is served by no daemon.
@@ -202,6 +206,9 @@ type Deps struct {
 	Layout stateroot.Layout
 	// DB is the durable state being reconciled.
 	DB wsm.DB
+	// Instance is this daemon's instance: the one whose serving rows a boot
+	// that joins no handover keeps.
+	Instance ids.InstanceID
 	// Supervisor adopts the surviving shims.
 	Supervisor shimclient.Supervisor
 	// Queue restores the held prompts.
@@ -404,6 +411,8 @@ func New(deps Deps) (Sequence, error) {
 	switch {
 	case deps.DB == nil:
 		return nil, missing("a state client")
+	case deps.Instance == "":
+		return nil, missing("this daemon's instance")
 	case deps.Supervisor == nil:
 		return nil, missing("a shim supervisor")
 	case deps.Queue == nil:

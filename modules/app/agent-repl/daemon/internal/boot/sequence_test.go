@@ -323,7 +323,7 @@ func TestAClosedWorkspaceIsSkipped(t *testing.T) {
 
 // TestBootReleasesAClosedWorkspacesServing pins the boot heal: a closed row
 // still naming a serving instance (498b3b658c074bf4, 2026-09-27) is released
-// and stated at ERROR, while an open served row is left untouched.
+// and stated at ERROR, while an open row this daemon serves is left untouched.
 func TestBootReleasesAClosedWorkspacesServing(t *testing.T) {
 	tests := []struct {
 		name        string
@@ -346,8 +346,14 @@ func TestBootReleasesAClosedWorkspacesServing(t *testing.T) {
 					t.Fatalf("MarkFinished: %v", err)
 				}
 			}
-			// The stale claim a leaked close path left behind.
-			if err := h.db.ClaimServing(ctx, ws.ID, wsm.NewInstanceID()); err != nil {
+			// The closed row carries the stale claim a leaked close path left
+			// behind. The open row is this daemon's own: one naming another
+			// instance is released whatever its standing (releaseGoneServing).
+			claimant := wsm.NewInstanceID()
+			if !tt.closed {
+				claimant = testInstance
+			}
+			if err := h.db.ClaimServing(ctx, ws.ID, claimant); err != nil {
 				t.Fatalf("ClaimServing: %v", err)
 			}
 
@@ -2757,6 +2763,106 @@ func TestTheBootFailsWhenAnOrphanLeaseCannotBeReleased(t *testing.T) {
 	// Assert
 	if !errors.Is(err, errBoom) {
 		t.Fatalf("Run = %v, want the release failure", err)
+	}
+}
+
+// TestABootAloneReleasesTheServingRowsOfGoneDaemons pins that a boot joining
+// no handover clears the row of a workspace it does not bring up when that
+// row names another instance: the daemon runs alone, so that instance is
+// gone (2026-12-22, fb8cff6ef3444e8b named a daemon that died with the host).
+func TestABootAloneReleasesTheServingRowsOfGoneDaemons(t *testing.T) {
+	// Arrange
+	ctx := context.Background()
+	h := newHarness(t)
+	ws := h.registerNeverStarted(t, t.TempDir(), sessionlock.StateFree)
+	gone := wsm.NewInstanceID()
+	if err := h.db.ClaimServing(ctx, ws.ID, gone); err != nil {
+		t.Fatalf("ClaimServing: %v", err)
+	}
+
+	// Act
+	report, err := h.seq.Run(ctx)
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+
+	// Assert
+	t.Run("the row is cleared", func(t *testing.T) {
+		owner, err := h.db.Serving(ctx, ws.ID)
+		if err != nil || owner != nil {
+			t.Fatalf("Serving = (%v, %v), want none", owner, err)
+		}
+	})
+	t.Run("the report names the row and the gone instance", func(t *testing.T) {
+		want := wsm.ServingRelease{Workspace: ws.ID, Instance: gone}
+		if len(report.GoneServingReleased) != 1 || report.GoneServingReleased[0] != want {
+			t.Fatalf("report.GoneServingReleased = %+v, want %+v", report.GoneServingReleased, want)
+		}
+	})
+	t.Run("the release is recorded at INFO with both", func(t *testing.T) {
+		record, ok := dlog.FindRecord(h.log.Records(), dlog.RecordQuery{Level: "info", Operation: "daemon.boot.release_gone_serving"})
+		if !ok {
+			t.Fatalf("no INFO record of the release: %v", h.log.Records())
+		}
+		context := fmt.Sprint(record.Context)
+		if !strings.Contains(context, string(ws.ID)) || !strings.Contains(context, string(gone)) {
+			t.Fatalf("the record's context = %s, want the workspace and the gone instance", context)
+		}
+	})
+}
+
+// TestAJoiningBootReleasesNoServingRow pins that a joining successor clears
+// nothing: the rows name the incumbent, which is alive and still serves.
+func TestAJoiningBootReleasesNoServingRow(t *testing.T) {
+	// Arrange
+	ctx := context.Background()
+	h := newHarness(t, func(d *Deps, _ *harness) { d.JoiningAddress = "127.0.0.1:41111" })
+	ws := h.registerNeverStarted(t, t.TempDir(), sessionlock.StateFree)
+	incumbent := wsm.NewInstanceID()
+	if err := h.db.ClaimServing(ctx, ws.ID, incumbent); err != nil {
+		t.Fatalf("ClaimServing: %v", err)
+	}
+
+	// Act
+	report, err := h.seq.Run(ctx)
+
+	// Assert
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	owner, err := h.db.Serving(ctx, ws.ID)
+	if err != nil || owner == nil || *owner != incumbent {
+		t.Fatalf("Serving after a joining boot = (%v, %v), want the incumbent %s kept", owner, err, incumbent)
+	}
+	if len(report.GoneServingReleased) != 0 {
+		t.Fatalf("a joining boot released serving rows: %+v", report.GoneServingReleased)
+	}
+}
+
+func TestTheBootFailsWhenTheGoneDaemonsServingRowsCannotBeReleased(t *testing.T) {
+	// Arrange
+	ctx := context.Background()
+	h := newHarness(t, func(d *Deps, _ *harness) { d.DB = failingOthersServing{DB: d.DB, err: errBoom} })
+	ws := h.registerNeverStarted(t, t.TempDir(), sessionlock.StateFree)
+	gone := wsm.NewInstanceID()
+	if err := h.db.ClaimServing(ctx, ws.ID, gone); err != nil {
+		t.Fatalf("ClaimServing: %v", err)
+	}
+
+	// Act
+	_, err := h.seq.Run(ctx)
+
+	// Assert
+	if !errors.Is(err, errBoom) {
+		t.Fatalf("Run = %v, want the release failure", err)
+	}
+	record, ok := dlog.FindRecord(h.log.Records(), dlog.RecordQuery{Level: "error", Operation: "daemon.boot.release_gone_serving"})
+	if !ok || !strings.Contains(fmt.Sprint(record.Context), string(testInstance)) {
+		t.Fatalf("no ERROR record naming this daemon's instance: %v", h.log.Records())
+	}
+	owner, err := h.db.Serving(ctx, ws.ID)
+	if err != nil || owner == nil || *owner != gone {
+		t.Fatalf("Serving after the failed boot = (%v, %v), want %s kept", owner, err, gone)
 	}
 }
 

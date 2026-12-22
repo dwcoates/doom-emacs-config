@@ -2357,6 +2357,7 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 			SettleMissingDirectory: verbs.SettleMissingDirectory,
 			Layout:                 p.Layout,
 			DB:                     p.DB,
+			Instance:               p.Instance,
 			Supervisor:             supervisor,
 			Queue:                  queue,
 			Merge:                  mergeOrchestrator,

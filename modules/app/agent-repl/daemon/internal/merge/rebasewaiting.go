@@ -631,6 +631,11 @@ func (o *orchestrator) registerBackground(r *run) bool {
 	if o.draining || o.runsByWorkspace[r.ws] != nil || o.inChainLocked(r.repo, r.ws) || o.isTakenAwayLocked(r.ws) {
 		return false
 	}
+	// THE HEAD ADMISSION HOLDS THE WORKSPACE (claimFront): it found no run of
+	// it and is taking its merge lease, or its run is starting.
+	if _, claimed := o.frontClaims[r.ws]; claimed {
+		return false
+	}
 	o.runsByWorkspace[r.ws] = r
 	return true
 }

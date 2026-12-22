@@ -191,3 +191,77 @@ func (s *store) ReleaseServing(ctx context.Context, id WorkspaceID, daemon Insta
 		return err
 	})
 }
+
+// ServingRelease is one serving row ReleaseOthersServing cleared: the
+// workspace, and the instance its row named.
+type ServingRelease struct {
+	Workspace WorkspaceID
+	Instance  InstanceID
+}
+
+// ReleaseOthersServing clears every serving row naming an instance other
+// than daemon, in one transaction, and answers the rows it cleared.
+//
+// IT IS FOR THE ONE DAEMON ON THE HOST: a daemon that boots holding the boot
+// claim and joins no handover runs alone, so every other instance a row names
+// is gone and serves nothing. A row left naming one made the next handover's
+// successor refuse the workspace's page calls (2026-12-22, fb8cff6ef3444e8b:
+// its row named a9ed572f9cb44eb9, which had died with the host).
+func (s *store) ReleaseOthersServing(ctx context.Context, daemon InstanceID) ([]ServingRelease, error) {
+	const op = "daemon.wsm.release_others_serving"
+	fields := dlog.Context{"instance": string(daemon)}
+	if err := s.requireInstance(op, fields, daemon, logsite.Msg("refused a release of the other instances' serving rows with no instance")); err != nil {
+		return nil, err
+	}
+	var released []ServingRelease
+	err := s.write(ctx, op, fields, func(ctx context.Context, tx *sql.Tx) error {
+		var err error
+		if released, err = servedByOthers(ctx, tx, daemon); err != nil {
+			return err
+		}
+		_, err = tx.ExecContext(ctx,
+			`UPDATE workspaces SET serving_instance = NULL WHERE serving_instance IS NOT NULL AND serving_instance != '' AND serving_instance != ?`, string(daemon))
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	return released, nil
+}
+
+// ServedByOthers lists every serving row naming an instance other than
+// daemon, in workspace order: what ReleaseOthersServing would clear.
+func (s *store) ServedByOthers(ctx context.Context, daemon InstanceID) ([]ServingRelease, error) {
+	var out []ServingRelease
+	err := s.read(ctx, "daemon.wsm.served_by_others", dlog.Context{"instance": string(daemon)}, func(ctx context.Context) error {
+		var err error
+		out, err = servedByOthers(ctx, s.q(ctx), daemon)
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// servedByOthers is ServedByOthers and ReleaseOthersServing's one read of
+// the rows naming an instance other than daemon.
+func servedByOthers(ctx context.Context, q interface {
+	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)
+}, daemon InstanceID) ([]ServingRelease, error) {
+	rows, err := q.QueryContext(ctx,
+		`SELECT id, serving_instance FROM workspaces WHERE serving_instance IS NOT NULL AND serving_instance != '' AND serving_instance != ? ORDER BY id`, string(daemon))
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []ServingRelease
+	for rows.Next() {
+		var r ServingRelease
+		if err := rows.Scan(&r.Workspace, &r.Instance); err != nil {
+			return nil, err
+		}
+		out = append(out, r)
+	}
+	return out, rows.Err()
+}
