@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { changedPaths, LIVE_BOUND_MS, PROBE_EVERY_MS, SkillSetWatch, skillDirsOf } from "../../src/engine/skill-watch.js";
 import { FakeSkillWatchFs as FakeFs } from "./skill-watch-fake.js";
 import { logRecordsDuring } from "../log-records.js";
+import { overTheWire } from "../over-the-wire.js";
 
 const CONFIG = "/home/u/.claude";
 const CWD = "/work/ws";
@@ -691,5 +692,65 @@ describe("changedPaths", () => {
 
   it("names nothing for equal inventories", () => {
     expect(changedPaths(new Map([["/a", "x"]]), new Map([["/a", "x"]]))).toEqual([]);
+  });
+});
+
+describe("a watch carried between shims", () => {
+  /** The watch the next shim starts over the same directories, given what the last one handed on. */
+  function next(arranged: ReturnType<typeof arrange>, carried: ReturnType<SkillSetWatch["carry"]>): { changes: string[]; watch: SkillSetWatch } {
+    const changes: string[] = [];
+    const watch = new SkillSetWatch([ROOT], arranged.fsys, (changed) => changes.push(changed));
+    watch.adopt(overTheWire(carried));
+    watch.start();
+    return { changes, watch };
+  }
+
+  function install(fsys: FakeFs, skill: string): void {
+    fsys.mkdir(`${SHARED}/${skill}`);
+    fsys.link(`${ROOT}/${skill}`, `${SHARED}/${skill}`);
+  }
+
+  it("reports a skill that changed while no shim watched", () => {
+    // Arrange
+    const arranged = arrange();
+    arranged.watch.start();
+    const carried = arranged.watch.carry();
+    install(arranged.fsys, "beta");
+
+    // Act
+    const { changes } = next(arranged, carried);
+    arranged.fsys.tick(PROBE_EVERY_MS);
+
+    // Assert
+    expect(changes).toEqual([`${ROOT}/beta`]);
+  });
+
+  it("reports nothing when nothing changed", () => {
+    // Arrange
+    const arranged = arrange();
+    arranged.watch.start();
+
+    // Act
+    const { changes } = next(arranged, arranged.watch.carry());
+    arranged.fsys.tick(PROBE_EVERY_MS);
+
+    // Assert
+    expect(changes).toEqual([]);
+  });
+
+  it("hands on what a watch not yet live had still to compare", () => {
+    // Arrange: a skill installed before the first watch could see it.
+    const arranged = arrange();
+    arranged.fsys.live = false;
+    arranged.watch.start();
+    install(arranged.fsys, "beta");
+
+    // Act
+    const { changes } = next(arranged, arranged.watch.carry());
+    arranged.fsys.goLive();
+    arranged.fsys.tick(PROBE_EVERY_MS);
+
+    // Assert
+    expect(changes).toEqual([`${ROOT}/beta`]);
   });
 });

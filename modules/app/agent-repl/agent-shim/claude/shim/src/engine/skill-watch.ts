@@ -212,8 +212,11 @@ export class SkillSetWatch {
   /** Ends the liveness probe while it waits; undefined once it has settled. */
   private endProbe: (() => void) | undefined;
   private abandoned = false;
-  /** The skills as an earlier shim left them, when there was one. */
-  private carried: readonly Inventory[] | undefined;
+  /**
+   * The skills the watch compares against once it is live, until it has: as it
+   * found them, or as the shim before this one left them ({@link adopt}).
+   */
+  private baseline: readonly Inventory[] | undefined;
 
   constructor(
     roots: readonly string[],
@@ -228,12 +231,17 @@ export class SkillSetWatch {
     if (this.started) return;
     this.started = true;
     for (const root of this.roots) root.arm();
-    this.awaitLive(this.carried ?? this.roots.map((root) => root.inventory()));
+    this.baseline ??= this.roots.map((root) => root.inventory());
+    this.awaitLive(this.baseline);
   }
 
-  /** Every root's skills as they stand, which a detaching shim hands over (engine/carry.ts). */
+  /**
+   * The skills the next shim compares against, which a detaching shim hands
+   * over (engine/carry.ts): as they stand, or, from a watch not yet live, its
+   * own baseline, since a change since then is one nobody has reported.
+   */
   carry(): readonly Inventory[] {
-    return this.roots.map((root) => root.inventory());
+    return this.baseline ?? this.roots.map((root) => root.inventory());
   }
 
   /**
@@ -242,7 +250,7 @@ export class SkillSetWatch {
    * as any other change is. Called before {@link start}.
    */
   adopt(carried: readonly Inventory[]): void {
-    this.carried = carried;
+    this.baseline = carried;
   }
 
   /**
@@ -288,6 +296,7 @@ export class SkillSetWatch {
     const settle = (): void => {
       if (this.endProbe === undefined) return;
       this.endProbe = undefined;
+      this.baseline = undefined;
       for (const stop of stops) stop();
       probe.remove();
     };
