@@ -92,7 +92,7 @@ const LOCKFILE = JSON.parse(
  * this suite reports. It is spelled out rather than read from the lockfile so
  * that a lockfile bump alone cannot slip through green.
  */
-const PINNED_SDK_VERSION = "0.3.311";
+const PINNED_SDK_VERSION = "0.3.354";
 
 /** The lockfile key the SDK is pinned under. */
 const LOCK_KEY = "node_modules/@anthropic-ai/claude-agent-sdk";
@@ -221,7 +221,7 @@ describe("the pin", () => {
  */
 const QUERY_METHODS: ReadonlyArray<readonly [string, string]> = [
   ["interrupt", "Promise<SDKControlInterruptResponse | undefined>"],
-  ["setPermissionMode", "Promise<void>"],
+  ["setPermissionMode", "Promise<SDKControlSetPermissionModeResponse | undefined>"],
   ["setModel", "Promise<void>"],
   ["applyFlagSettings", "Promise<void>"],
   ["supportedModels", "Promise<ModelInfo[]>"],
@@ -284,7 +284,10 @@ describe("the undeclared cancelAsyncMessage the shim relies on", () => {
   });
 
   it("drops only a message still queued, the arbitration a withdrawn join stands on", () => {
-    expect(SDK_DTS).toContain("Drops a pending async user message from the command queue by uuid. No-op if already dequeued for execution.");
+    // 0.3.354: it also drops a message held ahead of the queue, and answers
+    // cancelled=false for the re-run of an interrupted turn; the shim reads
+    // only that answer, so a message already dequeued is still never dropped.
+    expect(SDK_DTS).toContain("Drops a pending async user message by uuid: one in the command queue, or one received and held ahead of the queue. No-op if already dequeued for execution.");
   });
 });
 

@@ -214,7 +214,9 @@ export interface QueryLike extends AsyncIterable<SdkMessage> {
   /** Stop the current turn. Resolves the receipt of what survived. */
   interrupt(): Promise<InterruptReceipt | undefined>;
   /** Change the gate's mode for every subsequent permission request. */
-  setPermissionMode(mode: PermissionModeLike): Promise<void>;
+  // Since 0.3.354 the vendor answers the set with its control response (or
+  // nothing); the shim reads no part of it, so the answer is unknown here.
+  setPermissionMode(mode: PermissionModeLike): Promise<unknown>;
   /** Merge settings into the session-scoped flag layer; see {@link FlagSettingsLike}. */
   applyFlagSettings(settings: FlagSettingsLike): Promise<void>;
   /**
