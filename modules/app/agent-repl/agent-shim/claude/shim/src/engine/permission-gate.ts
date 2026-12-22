@@ -558,7 +558,7 @@ export interface PendingBase {
   readonly agentId: conversationv1.AgentId;
   /** Whether a keep-alive raised it on the main agent: such an ask is never served. */
   readonly keepalive: boolean;
-  resolve(result: PermissionResultLike): void;
+  readonly resolve: (result: PermissionResultLike) => void;
 }
 
 export interface PendingQuestion extends PendingBase {
