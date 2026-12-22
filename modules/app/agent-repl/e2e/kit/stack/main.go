@@ -42,7 +42,7 @@ type layout struct {
 	storeDir   string // .../modules/app/agent-repl/agent-shim/shim-store
 	lockDir    string // .../modules/app/agent-repl/agent-shim/shim-lock
 	sidecarDir string // .../modules/app/agent-repl/agent-shim/claude/shim-sidecar
-	learnDir  string // .../modules/app/agent-repl/learn
+	learnDir   string // .../modules/app/agent-repl/learn
 }
 
 var Repo layout

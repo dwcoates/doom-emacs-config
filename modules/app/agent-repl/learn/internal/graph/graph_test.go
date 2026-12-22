@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	sharedlogging "agentrepl/logging"
 	"agentrepl/learn/internal/zlog"
+	sharedlogging "agentrepl/logging"
 )
 
 type fixture struct {

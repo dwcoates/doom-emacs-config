@@ -24,7 +24,7 @@ describe("rosterApps", () => {
 
     // Assert
     const [row] = roster.threads!.rows;
-    expect(row.thread).toMatchObject({ id: "t-1", dir: "/learn/threads/why" });
+    expect(row.thread).toMatchObject({ id: "t-1", dir: "/zettel/threads/why" });
     expect(row.name?.text).toBe("why");
     expect(row.summary?.text).toBe("light");
     expect(row.current).toBeDefined();

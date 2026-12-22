@@ -319,7 +319,7 @@ describe("the rail's search in the Chat app", () => {
             value: {
               matches: [
                 {
-                  thread: { id: "t-1", dir: "/learn/threads/why blue" },
+                  thread: { id: "t-1", dir: "/zettel/threads/why blue" },
                   snippet: { parts: [{ part: { case: "plain", value: "Rayleigh " } }, { part: { case: "hit", value: "scattering" } }] },
                 },
               ],

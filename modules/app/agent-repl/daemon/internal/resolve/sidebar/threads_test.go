@@ -23,7 +23,7 @@ const zettelHomeID = ids.RepoID("repo-learn")
 func thread(id, name string, at *time.Time) wsm.Workspace {
 	return wsm.Workspace{
 		ID: ids.WorkspaceID(id), Kind: wsm.WorkspaceKindThread, Repo: zettelHomeID,
-		Dir: "/home/learn/threads/" + name, Name: name, CreatedAt: epoch, LastAskedAt: at,
+		Dir: "/home/zettel/threads/" + name, Name: name, CreatedAt: epoch, LastAskedAt: at,
 	}
 }
 

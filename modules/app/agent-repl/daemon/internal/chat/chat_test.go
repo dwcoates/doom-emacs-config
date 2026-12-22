@@ -216,7 +216,7 @@ type fixture struct {
 	t      *testing.T
 	namer  *fakeNamer
 	abbrev *fakeAbbreviator
-	learn *fakeLearn
+	learn  *fakeLearn
 	turns  *fakeTurns
 	log    *dlog.TestLogger
 	svc    *Service

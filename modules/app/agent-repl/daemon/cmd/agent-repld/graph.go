@@ -89,6 +89,7 @@ import (
 	"agent-repld/internal/wifirpc"
 	"agent-repld/internal/wifitranslate"
 
+	"agent-repld/internal/learnclient"
 	"agent-repld/internal/prompthandler"
 	"agent-repld/internal/promptqueue"
 	"agent-repld/internal/prompts"
@@ -133,7 +134,6 @@ import (
 	"agent-repld/internal/wsedges"
 	"agent-repld/internal/wsm"
 	"agent-repld/internal/wssummary"
-	"agent-repld/internal/learnclient"
 )
 
 // THE COMPOSITION ROOT.
@@ -853,7 +853,7 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 	// THE CHAT SERVICE: each learn chat thread's view, fed by the feed's
 	// answers below, and the recording of those answers in learn.
 	chatService := chat.New(chat.Deps{
-		Learn:  learnclient.New(p.Opts.learnSocket),
+		Learn:   learnclient.New(p.Opts.learnSocket),
 		Turns:   p.DB,
 		Context: ctx,
 		// A THREAD IS NAMED after its first question by the workspace verbs,

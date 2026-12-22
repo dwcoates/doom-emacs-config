@@ -229,9 +229,9 @@ func integrationFixture(t *testing.T, f *fixture) (roster.Suite, suites.Units) {
 		"/lock/dep/dep.go":                  "package dep",
 		"/lock/dep/dep_test.go":             "package dep",
 		"/lock/dep/AGENTS.md":               "prose",
-		"/learn/go.mod":                    "module learn",
-		"/learn/main.go":                   "package main",
-		"/learn/main_test.go":              "package main",
+		"/learn/go.mod":                     "module learn",
+		"/learn/main.go":                    "package main",
+		"/learn/main_test.go":               "package main",
 		"/testrun/main_test.go":             "package main",
 	} {
 		write(t, f.d.Repo, fixtureModule+p, body)

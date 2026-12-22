@@ -40,7 +40,7 @@ const opHotReload = "daemon.hotreload"
 const (
 	ServiceStore   = "store"
 	ServiceSidecar = "sidecar"
-	ServiceLearn  = "learn"
+	ServiceLearn   = "learn"
 	ServiceTests   = "test service"
 	// ServicePersistentWifi is the persistent-wifi service.
 	ServicePersistentWifi = "persistent-wifi service"
@@ -136,7 +136,7 @@ var buildTargets = map[string]struct{ service, step string }{
 	"sockethold":      {ServiceDaemon, "build socket holder"},
 	"store":           {ServiceStore, stepBuild},
 	"sidecar":         {ServiceSidecar, stepBuild},
-	"learn":          {ServiceLearn, stepBuild},
+	"learn":           {ServiceLearn, stepBuild},
 	"tests":           {ServiceTests, stepBuild},
 	"persistent-wifi": {ServicePersistentWifi, stepBuild},
 	"watcher":         {ServiceWatcher, stepBuild},

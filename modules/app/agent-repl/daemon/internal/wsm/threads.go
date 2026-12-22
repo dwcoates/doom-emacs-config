@@ -97,7 +97,7 @@ func (r Repository) IsZettelHome() bool { return r.Kind == RepositoryKindZettel 
 // is taken from the prompt's words when the turn row is written, so an edit of
 // the held prompt can never leave a stale copy of it.
 const threadsDDL = `
-ALTER TABLE repositories ADD COLUMN kind TEXT NOT NULL DEFAULT 'git' CHECK (kind IN ('git', 'learn'));
+ALTER TABLE repositories ADD COLUMN kind TEXT NOT NULL DEFAULT 'git' CHECK (kind IN ('git', 'zettel'));
 ALTER TABLE workspaces ADD COLUMN kind TEXT NOT NULL DEFAULT 'repository' CHECK (kind IN ('repository', 'thread'));
 ALTER TABLE held_prompts ADD COLUMN thread_parent BLOB;
 ALTER TABLE turns ADD COLUMN thread_question TEXT;
@@ -105,14 +105,14 @@ ALTER TABLE turns ADD COLUMN thread_parent BLOB;
 
 CREATE TRIGGER workspaces_thread_lives_in_the_zettel_home_insert
 BEFORE INSERT ON workspaces
-WHEN (NEW.kind = 'thread') != (COALESCE((SELECT kind FROM repositories WHERE id = NEW.repo_id), 'git') = 'learn')
+WHEN (NEW.kind = 'thread') != (COALESCE((SELECT kind FROM repositories WHERE id = NEW.repo_id), 'git') = 'zettel')
 BEGIN
   SELECT RAISE(ABORT, 'wsm: a thread lives in the zettel home, and nothing else does');
 END;
 
 CREATE TRIGGER workspaces_thread_lives_in_the_zettel_home_update
 BEFORE UPDATE OF kind, repo_id ON workspaces
-WHEN (NEW.kind = 'thread') != (COALESCE((SELECT kind FROM repositories WHERE id = NEW.repo_id), 'git') = 'learn')
+WHEN (NEW.kind = 'thread') != (COALESCE((SELECT kind FROM repositories WHERE id = NEW.repo_id), 'git') = 'zettel')
 BEGIN
   SELECT RAISE(ABORT, 'wsm: a thread lives in the zettel home, and nothing else does');
 END;
@@ -187,7 +187,7 @@ func ensureZettelHome(ctx context.Context, tx *sql.Tx, home string) (RepoID, err
 		return "", err
 	}
 	id = NewRepoID()
-	if _, err := tx.ExecContext(ctx, `INSERT INTO repositories (id, dir, name, default_branch, kind) VALUES (?, ?, 'learn', '', 'learn')`, id, home); err != nil {
+	if _, err := tx.ExecContext(ctx, `INSERT INTO repositories (id, dir, name, default_branch, kind) VALUES (?, ?, 'zettel', '', 'zettel')`, id, home); err != nil {
 		return "", err
 	}
 	return id, nil

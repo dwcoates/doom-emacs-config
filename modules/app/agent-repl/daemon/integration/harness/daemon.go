@@ -35,6 +35,7 @@ import (
 	"agent-repld/internal/daemonaddr"
 	"agent-repld/internal/externalbrowser"
 	"agent-repld/internal/features"
+	"agent-repld/internal/learnclient"
 	"agent-repld/internal/newsdigest"
 	"agent-repld/internal/procgroup"
 	"agent-repld/internal/stateroot"
@@ -42,7 +43,6 @@ import (
 	"agent-repld/internal/userenv"
 	"agent-repld/internal/workspace"
 	"agent-repld/internal/wsm"
-	"agent-repld/internal/learnclient"
 
 	"connectrpc.com/connect"
 )

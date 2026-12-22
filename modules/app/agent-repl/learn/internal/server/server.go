@@ -18,10 +18,10 @@ import (
 	"strings"
 	"time"
 
-	learnv1 "agentrepl/proto/learn/v1"
-	"agentrepl/proto/learn/v1/learnv1connect"
 	"agentrepl/learn/internal/graph"
 	"agentrepl/learn/internal/zlog"
+	learnv1 "agentrepl/proto/learn/v1"
+	"agentrepl/proto/learn/v1/learnv1connect"
 
 	"connectrpc.com/connect"
 	"golang.org/x/net/http2"

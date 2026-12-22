@@ -4,8 +4,8 @@ import (
 	"testing"
 	"time"
 
-	learnv1 "agentrepl/proto/learn/v1"
 	"agentrepl/learn/internal/graph"
+	learnv1 "agentrepl/proto/learn/v1"
 
 	"google.golang.org/protobuf/reflect/protoreflect"
 )

@@ -14,8 +14,8 @@ import (
 	agentreplv1 "agentrepl/proto/agentrepl/v1"
 	conversationv1 "agentrepl/proto/conversation/v1"
 	frontendv1 "agentrepl/proto/frontend/v1"
-	workspacev1 "agentrepl/proto/workspace/v1"
 	learnv1 "agentrepl/proto/learn/v1"
+	workspacev1 "agentrepl/proto/workspace/v1"
 
 	"agent-repld/internal/chat"
 	"agent-repld/internal/dlog"
@@ -109,8 +109,8 @@ func (f *fakeChat) Search(_ context.Context, query string) ([]*learnv1.SearchThr
 
 // withThread registers a thread beside the harness's agent workspace.
 func withThread(h *harness) *workspacev1.WorkspaceRef {
-	h.DB.workspaces[testThreadID] = wsm.Workspace{ID: testThreadID, Kind: wsm.WorkspaceKindThread, Dir: "/learn/threads/why", Name: "why"}
-	return &workspacev1.WorkspaceRef{Id: string(testThreadID), Dir: "/learn/threads/why"}
+	h.DB.workspaces[testThreadID] = wsm.Workspace{ID: testThreadID, Kind: wsm.WorkspaceKindThread, Dir: "/zettel/threads/why", Name: "why"}
+	return &workspacev1.WorkspaceRef{Id: string(testThreadID), Dir: "/zettel/threads/why"}
 }
 
 func nodeParent(node, quote string) *learnv1.NodeParent {
@@ -124,7 +124,7 @@ func nodeParent(node, quote string) *learnv1.NodeParent {
 func TestCreateThreadCreatesAndSubmitsTheFirstQuestion(t *testing.T) {
 	// Arrange
 	h := newHarness(t)
-	h.Verbs.createThread = wsm.Workspace{ID: testThreadID, Kind: wsm.WorkspaceKindThread, Dir: "/learn/threads/why", Name: "why"}
+	h.Verbs.createThread = wsm.Workspace{ID: testThreadID, Kind: wsm.WorkspaceKindThread, Dir: "/zettel/threads/why", Name: "why"}
 	h.Prompts.outcome = prompthandler.Outcome{Turn: "turn-1"}
 
 	// Act
@@ -152,7 +152,7 @@ func TestCreateThreadCreatesAndSubmitsTheFirstQuestion(t *testing.T) {
 func TestCreateThreadWhoseSelectionFailsIsAFailure(t *testing.T) {
 	// Arrange
 	h := newHarness(t)
-	h.Verbs.createThread = wsm.Workspace{ID: testThreadID, Kind: wsm.WorkspaceKindThread, Dir: "/learn/threads/why", Name: "why"}
+	h.Verbs.createThread = wsm.Workspace{ID: testThreadID, Kind: wsm.WorkspaceKindThread, Dir: "/zettel/threads/why", Name: "why"}
 	h.Verbs.selectErr = errors.New("db gone")
 
 	// Act

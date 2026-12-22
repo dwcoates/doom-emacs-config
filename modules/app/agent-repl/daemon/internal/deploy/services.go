@@ -27,7 +27,7 @@ import (
 const (
 	StoreLabel   = "com.agentrepl.shim-store"
 	SidecarLabel = "com.agentrepl.shim-claude-sidecar"
-	LearnLabel  = "com.agentrepl.learn"
+	LearnLabel   = "com.agentrepl.learn"
 	TestsLabel   = "com.agentrepl.tests"
 	// WifiLabel is the persistent-wifi service.
 	WifiLabel = "com.agentrepl.persistent-wifi"

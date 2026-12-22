@@ -67,7 +67,7 @@ type Component string
 const (
 	ComponentStore   Component = "store"
 	ComponentSidecar Component = "sidecar"
-	ComponentLearn  Component = "learn"
+	ComponentLearn   Component = "learn"
 	ComponentTests   Component = "tests"
 	// ComponentPersistentWifi is the persistent-wifi service, which holds
 	// the persistent-wifi mode.

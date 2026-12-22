@@ -4,8 +4,8 @@ import (
 	"net"
 	"time"
 
-	"agentrepl/logging/singletonsocket"
 	"agentrepl/learn/internal/zlog"
+	"agentrepl/logging/singletonsocket"
 )
 
 // probeTimeout bounds the dial that decides whether an existing socket has a

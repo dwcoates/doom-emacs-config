@@ -22,7 +22,7 @@ import { createAgentReplClient } from "../../src/rpc/client.js";
 import { testAppContext } from "../rpc/app-context.js";
 import { fakeTicker, SINK } from "../sidebar/harness.js";
 
-const THREAD = create(WorkspaceRefSchema, { id: "thread-1", dir: "/learn/threads/why" });
+const THREAD = create(WorkspaceRefSchema, { id: "thread-1", dir: "/zettel/threads/why" });
 
 type ViewInit = MessageInitShape<typeof ChatViewSchema>;
 

@@ -106,7 +106,7 @@ function learnKeeps(line, start, end) {
   if (/(~|\$HOME|\$\{HOME\})\/$/.test(before)) return true;
   if (/(Sources|MacOS)\/$/.test(before) || before.endsWith("app.")) return true;
   if (after.startsWith(".app") || after.startsWith(" Emacs")) return true;
-  if (/^ home\b/i.test(after)) return true;
+  if (/^ home\b/i.test(after) || after.startsWith("/threads")) return true;
   // The stored repository kind is the data directory's, and is persisted.
   if (line.includes("RepositoryKind")) return true;
   if (matched === "Zettel") {
@@ -116,6 +116,8 @@ function learnKeeps(line, start, end) {
   }
   if (matched === "zettel") {
     if (LEARN_APP_COMMAND_LINE.test(line)) return true;
+    // The repository kind as SQL stores it, in the registry's own schema.
+    if (before.endsWith("'") && after.startsWith("'") && /\bkind\b/.test(line)) return true;
     // `"zettel"` joined to the home directory names the data directory.
     if (/[hH]ome\w*\)?,\s*"$/.test(before) && after.startsWith('"')) return true;
   }

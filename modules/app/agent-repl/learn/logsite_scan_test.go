@@ -3,8 +3,8 @@ package main
 import (
 	"testing"
 
-	"agentrepl/logging/logsite/scan"
 	"agentrepl/learn/internal/zlog"
+	"agentrepl/logging/logsite/scan"
 )
 
 // logCalls are recordlog.Logger's call shapes: a level method's template

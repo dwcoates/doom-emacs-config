@@ -19,7 +19,7 @@ const (
 	ProgramShell       = "shell"
 	ProgramStore       = "store"
 	ProgramSidecar     = "sidecar"
-	ProgramLearn      = "learn"
+	ProgramLearn       = "learn"
 	ProgramTestService = "test_service"
 	ProgramOther       = "other"
 	// ProgramUnsampled is the CPU the unit's wait accounting holds beyond
@@ -64,7 +64,7 @@ var programs = map[string]string{
 	"dash":                 ProgramShell,
 	"shim-store":           ProgramStore,
 	"shim-claude-sidecar":  ProgramSidecar,
-	"learn":               ProgramLearn,
+	"learn":                ProgramLearn,
 	"agent-repl-tests":     ProgramTestService,
 }
 

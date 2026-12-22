@@ -18,8 +18,8 @@ import (
 	"agentrepl/e2e/kit/stack"
 	agentreplv1 "agentrepl/proto/agentrepl/v1"
 	frontendv1 "agentrepl/proto/frontend/v1"
-	workspacev1 "agentrepl/proto/workspace/v1"
 	learnv1 "agentrepl/proto/learn/v1"
+	workspacev1 "agentrepl/proto/workspace/v1"
 
 	"agent-repld/integration/harness"
 )
@@ -89,7 +89,7 @@ func testAChatThreadLivesItsWholeLife(t *testing.T) {
 		t.Fatalf("CreateThread = %v, %v", created, err)
 	}
 	thread := created.Msg.GetSuccess().GetThread()
-	if !strings.Contains(thread.GetDir(), "/learn/threads/t-") {
+	if !strings.Contains(thread.GetDir(), "/zettel/threads/t-") {
 		t.Fatalf("thread dir = %q, want a token directory under the zettel home", thread.GetDir())
 	}
 	chat := w.WatchChat(thread)

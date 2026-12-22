@@ -32,6 +32,7 @@ import (
 	"agent-repld/internal/dirpath"
 	"agent-repld/internal/envc"
 	"agent-repld/internal/features"
+	"agent-repld/internal/learnclient"
 	"agent-repld/internal/loginrpc"
 	"agent-repld/internal/newsdigestfront"
 	"agent-repld/internal/resourcesclient"
@@ -41,7 +42,6 @@ import (
 	"agent-repld/internal/watcherrpc"
 	"agent-repld/internal/wifirpc"
 	"agent-repld/internal/wsm"
-	"agent-repld/internal/learnclient"
 )
 
 // exitSuccess is the status of a run that ended with nothing wrong -- and of a

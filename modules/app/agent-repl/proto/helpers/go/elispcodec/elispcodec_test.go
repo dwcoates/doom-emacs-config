@@ -12,6 +12,7 @@ import (
 	_ "agentrepl/proto/agentrepl/v1"
 	_ "agentrepl/proto/conversation/v1"
 	_ "agentrepl/proto/frontend/v1"
+	_ "agentrepl/proto/learn/v1"
 	_ "agentrepl/proto/repoconfig/v1"
 	_ "agentrepl/proto/shim/v1"
 	_ "agentrepl/proto/store/v1"
@@ -19,7 +20,6 @@ import (
 	_ "agentrepl/proto/testrun/v1"
 	_ "agentrepl/proto/testservice/v1"
 	_ "agentrepl/proto/workspace/v1"
-	_ "agentrepl/proto/learn/v1"
 
 	frontendv1 "agentrepl/proto/frontend/v1"
 )

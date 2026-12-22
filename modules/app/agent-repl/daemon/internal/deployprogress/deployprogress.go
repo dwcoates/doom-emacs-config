@@ -67,7 +67,7 @@ const (
 	Daemon  Component = "daemon"
 	Shim    Component = "shim"
 	Webapp  Component = "webapp"
-	Learn  Component = "learn"
+	Learn   Component = "learn"
 	Tests   Component = "tests"
 	// PersistentWifi is the persistent-wifi service, which holds the
 	// persistent-wifi mode.

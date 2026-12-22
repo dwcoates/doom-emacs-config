@@ -10,10 +10,10 @@ import (
 	"testing"
 	"time"
 
-	sharedlogging "agentrepl/logging"
-	learnv1 "agentrepl/proto/learn/v1"
 	"agentrepl/learn/internal/graph"
 	"agentrepl/learn/internal/zlog"
+	sharedlogging "agentrepl/logging"
+	learnv1 "agentrepl/proto/learn/v1"
 
 	"connectrpc.com/connect"
 )

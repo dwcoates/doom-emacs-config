@@ -40,9 +40,9 @@ import (
 	"agent-repld/internal/holdfold"
 	"agent-repld/internal/ids"
 	"agent-repld/internal/inflight"
+	"agent-repld/internal/learnclient"
 	"agent-repld/internal/publish"
 	"agent-repld/internal/wsm"
-	"agent-repld/internal/learnclient"
 )
 
 // NodeID is a learn node's id.

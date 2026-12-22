@@ -55,7 +55,7 @@ func TestAServiceTheTestStoppedFailsNothing(t *testing.T) {
 func TestALearnThatDiedOnItsOwnFailsTheTest(t *testing.T) {
 	cases := []struct {
 		name     string
-		learn   *Learn
+		learn    *Learn
 		wantFail bool
 	}{
 		{name: "no learn in the world", learn: nil},
