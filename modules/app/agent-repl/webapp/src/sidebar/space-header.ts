@@ -34,7 +34,7 @@ import { guardMalformed } from "../rpc/guard.js";
 import { requireCase, requireMessage, unreachableArm } from "../rpc/strict.js";
 import { spaceFoldKey, type SidebarContext } from "./context.js";
 import { isSubsectionKind, type RepositorySpace, type Space, type SpaceKind } from "./entries.js";
-import { paintFoldHidesMark } from "./fold-hides.js";
+import { drawRosterFoldHides } from "./fold-hides.js";
 import { markFoldControl, spaceFold, type SpaceFold } from "./fold.js";
 import { FOLDED_CLASS } from "./folded-class.js";
 import { FOLD_CONTROL_ATTRIBUTE } from "./view.js";
@@ -222,7 +222,9 @@ function decorateHeader(
   head.addEventListener("click", (event) =>
     selectOrFold({ drawn: head, box, control: head, sc, workspace: space.lead, fold: headerFolds.get(head), kind: "header", narrow: event.shiftKey }),
   );
-  paintFoldHidesMark(box, lead.foldHides, `${path}.fold_hides`);
+  // A HEADER DRAWS NOTHING OF ITS LEAD'S FOLD INDICATOR (its strike reads the
+  // box's folded class alone), but a malformed one still fails the draw.
+  drawRosterFoldHides(lead.foldHides, `${path}.fold_hides`);
 }
 
 /**
@@ -387,10 +389,10 @@ export function spaceHeadOf(element: HTMLElement, path: string): HTMLElement {
 
 /**
  * Repaint on the drawn space ELEMENT what a push that changed only rows
- * changes on its header: whether its lead is drawn as the selection, and its
- * fold indicator (`fold-hides.ts`), in place. A drawn header naming another
+ * changes on its header: whether its lead is drawn as the selection, whether
+ * it is a fold control, and its lead's status ink, in place. A drawn header naming another
  * lead than LEAD's is a broken invariant: a space whose lead changed is drawn
- * anew, never patched. Answers how many of the two it changed.
+ * anew, never patched. Answers how many of them it changed.
  */
 export function repaintSpaceHeader(element: HTMLElement, lead: RosterOpenRow, space: Space, sc: SidebarContext, path: string): number {
   const head = spaceHeadOf(element, path);
@@ -417,7 +419,7 @@ export function repaintSpaceHeader(element: HTMLElement, lead: RosterOpenRow, sp
     sc.selectionFade.apply(space.lead.id, head, current);
     repainted += 1;
   }
-  if (paintFoldHidesMark(element, lead.foldHides, `${path}.fold_hides`)) repainted += 1;
+  drawRosterFoldHides(lead.foldHides, `${path}.fold_hides`);
   if (paintLeadInk(label, lead, path)) repainted += 1;
   return repainted;
 }

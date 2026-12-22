@@ -1721,10 +1721,8 @@ html.sb-resizing, html.sb-resizing * { cursor: row-resize !important; }
 /* A workspace row's "(N)" is the same size as a subsection header's: the
    header's 0.7rem times the 0.85em above, since a row's own font is larger. */
 #ws-sidebar .row > .sb-fold-hides { font-size: calc(0.7rem * 0.85 * var(--sidebar-text-scale)); }
-#ws-sidebar .row > .sb-fold-hides,
-#ws-sidebar .sb-subsection-head > .sb-fold-hides { flex: none; margin-left: 0.3em; font-weight: 400; }
-#ws-sidebar .ws[data-fold-hides] > .row > .sb-fold-hides,
-#ws-sidebar .sb-subsection.folded[data-fold-hides] > .sb-subsection-head > .sb-fold-hides { display: inline; }
+#ws-sidebar .row > .sb-fold-hides { flex: none; margin-left: 0.3em; font-weight: 400; }
+#ws-sidebar .ws[data-fold-hides] > .row > .sb-fold-hides { display: inline; }
 /* A SPACE'S COUNT (src/sidebar/space-count.ts): how many workspaces under a
    subsection's, the one-shots' or the merge queue's space are hidden, after
    its name, shown folded or not, in the fold indicator's size and ink and

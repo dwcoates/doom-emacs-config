@@ -724,13 +724,13 @@ describe("a section's folded count", () => {
 
   const foldHidesOf = (drawn: HTMLElement): HTMLElement | null => pane(drawn).querySelector(`.repo-section > .repo-head > .${FOLD_HIDES_CLASS}`);
 
-  it("draws no count in a folded repository header whose fold hides a workspace, marking its fold", () => {
+  it("draws no count in a folded repository header whose fold hides a workspace, marking nothing", () => {
     const drawn = drawWorkspaceRoster(
       roster({ repos: [repoSection({ id: "repo-1", rows: [row({ id: "ws-1" })], collapsed: true, foldHides: 7 })] }),
       sidebarContext(),
     );
     const section = pane(drawn).querySelector(".repo-section") as HTMLElement;
-    expect([foldHidesOf(drawn), section.hasAttribute(FOLD_HIDES_ATTRIBUTE)]).toEqual([null, true]);
+    expect([foldHidesOf(drawn), section.hasAttribute(FOLD_HIDES_ATTRIBUTE)]).toEqual([null, false]);
   });
 
   it.each([
@@ -1559,7 +1559,7 @@ describe("the roster drawer: a push redraws only what it changed", () => {
     expect([second.querySelector(".repo-section") === section, marks]).toEqual([true, [false, true]]);
   });
 
-  it("repaints a header's fold indicator in place, keeping the space", () => {
+  it("keeps the space, marking no header, when only a fold indicator changes", () => {
     // Arrange
     const drawer = createRosterDrawer(sidebarContext());
     const at = (hides: number | undefined) =>
@@ -1570,7 +1570,7 @@ describe("the roster drawer: a push redraws only what it changed", () => {
     const second = drawer.draw(at(1));
 
     // Assert
-    expect([second.querySelector(".repo-section") === section, second.querySelector(".sb-subsection")?.hasAttribute(FOLD_HIDES_ATTRIBUTE)]).toEqual([true, true]);
+    expect([second.querySelector(".repo-section") === section, second.querySelector(".sb-subsection")?.hasAttribute(FOLD_HIDES_ATTRIBUTE)]).toEqual([true, false]);
   });
 
   it("draws a space anew when a subsection's fold changed", () => {

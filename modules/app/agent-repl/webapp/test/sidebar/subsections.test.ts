@@ -199,7 +199,7 @@ describe("a repository's subsections", () => {
     ]).toEqual(["sub-1", "later", true]);
   });
 
-  it("mark a folded one whose fold hides a workspace, drawing no fold count", () => {
+  it("draw no fold indicator for a folded one whose fold hides a workspace", () => {
     // Arrange
     const sub = { id: "sub-1", rows: [row({ id: "ws-1" }), row({ id: "ws-2" }), row({ id: "ws-3" })], collapsed: true, unfolded: 1, foldHides: 2 };
 
@@ -208,7 +208,7 @@ describe("a repository's subsections", () => {
 
     // Assert
     const drawn = pane.querySelector(".sb-subsection") as HTMLElement;
-    expect([drawn.hasAttribute(FOLD_HIDES_ATTRIBUTE), drawn.querySelector(`.${FOLD_HIDES_CLASS}`)]).toEqual([true, null]);
+    expect([drawn.hasAttribute(FOLD_HIDES_ATTRIBUTE), drawn.querySelector(`.${FOLD_HIDES_CLASS}`)]).toEqual([false, null]);
   });
 
   it("draw no fold indicator for a folded one whose fold hides nothing", () => {
@@ -1917,13 +1917,12 @@ describe("a subsection whose workspaces work", () => {
     });
   });
 
-  // A SUBSECTION'S FOLD INDICATOR moves with its rows, so a row patch
-  // repaints it in place: a row whose turn ends under the fold is counted at
-  // once, its section kept.
+  // A HEADER DRAWS NOTHING OF ITS FOLD INDICATOR, so a push that only moves
+  // the daemon's count keeps the section and marks nothing on it.
   it.each([
-    { name: "repaints a kept subsection's indicator once its fold hides a row", from: undefined, to: 1, want: [true] },
-    { name: "takes a kept subsection's indicator away once its fold hides none", from: 1, to: undefined, want: [false] },
-  ])("$name", ({ from, to, want }) => {
+    { name: "marks nothing on a kept subsection once its fold hides a row", from: undefined, to: 1 },
+    { name: "marks nothing on a kept subsection once its fold hides none", from: 1, to: undefined },
+  ])("$name", ({ from, to }) => {
     // Arrange
     const over = (hides: number | undefined, arm: string) =>
       roster({ repos: [repoSection({ id: "repo-1", subsections: [{ id: "sub-1", label: "later", rows: [on("a", arm)], collapsed: true, foldHides: hides }] })] });
@@ -1938,7 +1937,7 @@ describe("a subsection whose workspaces work", () => {
       after.querySelector(".repo-section") === section,
       subOf(after).querySelector(`.${FOLD_HIDES_CLASS}`),
       subOf(after).hasAttribute(FOLD_HIDES_ATTRIBUTE),
-    ]).toEqual([true, null, ...want]);
+    ]).toEqual([true, null, false]);
   });
 
   it("moves a row from the section's own rows into a subsection, drawing no row", () => {

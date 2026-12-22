@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
-// The fold indicator a folded box draws. See src/sidebar/fold-hides.ts.
+// The fold indicator a folded workspace row draws. See src/sidebar/fold-hides.ts.
 import { describe, expect, it } from "vitest";
 import { create } from "@bufbuild/protobuf";
 import { RosterFoldHidesSchema, RosterOpenRowChildrenFoldSchema } from "../../../proto/gen/ts/frontend/v1/sidebar_pb";
 import { MalformedView } from "../../src/rpc/malformed.js";
-import { FOLD_HIDES_ATTRIBUTE, FOLD_HIDES_CLASS, drawRosterFoldHides, paintFoldHides, paintFoldHidesMark } from "../../src/sidebar/fold-hides.js";
+import { FOLD_HIDES_ATTRIBUTE, FOLD_HIDES_CLASS, drawRosterFoldHides, paintFoldHides } from "../../src/sidebar/fold-hides.js";
 import { drawRosterFamily } from "../../src/sidebar/row.js";
 import { drawWorkspaceRoster } from "../../src/sidebar/roster.js";
 import { appContext, openRow, repoSection, roster, row, sidebarContext } from "./harness.js";
@@ -134,11 +134,10 @@ describe("a row's fold indicator", () => {
   });
 });
 
-describe("every fold indicator", () => {
-  // ONE SHAPE: a repository's space, a subsection's and a row each paint theirs
-  // through paintFoldHides, so a hand-rolled site that drew its own count
-  // would differ here.
-  it("is the one mark a repository section, a subsection and a row all wear, the row alone counting", () => {
+describe("a space's header beside a row", () => {
+  // THE ROW ALONE DRAWS THE INDICATOR: a header's strike reads its box's
+  // folded class, so neither a repository's nor a subsection's box is marked.
+  it("leaves a repository section and a subsection unmarked, the row alone marked and counting", () => {
     // Arrange
     const folded = openRow(row({ id: "p", children: [row({ id: "c" })] }));
     folded.childrenFold = create(RosterOpenRowChildrenFoldSchema, { fold: { case: "collapsed", value: {} } });
@@ -165,30 +164,9 @@ describe("every fold indicator", () => {
       return [host.hasAttribute(FOLD_HIDES_ATTRIBUTE), next?.classList.contains(FOLD_HIDES_CLASS) ?? false];
     });
     expect(shapes).toEqual([
-      [true, false],
-      [true, false],
+      [false, false],
+      [false, false],
       [true, true],
     ]);
-  });
-});
-
-describe("paintFoldHidesMark", () => {
-  it.each([
-    { name: "marks a box whose fold hides a workspace", was: false, hides: 2, want: [true, true] },
-    { name: "unmarks a box whose fold hides none", was: true, hides: undefined, want: [true, false] },
-    { name: "leaves a marked box marked, answering no change", was: true, hides: 3, want: [false, true] },
-    { name: "leaves an unmarked box unmarked, answering no change", was: false, hides: undefined, want: [false, false] },
-  ])("$name", ({ was, hides, want }) => {
-    // Arrange
-    const box = document.createElement("div");
-    box.toggleAttribute(FOLD_HIDES_ATTRIBUTE, was);
-    // Act
-    const changed = paintFoldHidesMark(box, hides === undefined ? undefined : create(RosterFoldHidesSchema, { workspaces: hides }), "F");
-    // Assert
-    expect([changed, box.hasAttribute(FOLD_HIDES_ATTRIBUTE), box.children.length]).toEqual([...want, 0]);
-  });
-
-  it("refuses an indicator hiding no workspace", () => {
-    expect(() => paintFoldHidesMark(document.createElement("div"), create(RosterFoldHidesSchema, { workspaces: 0 }), "F")).toThrow(MalformedView);
   });
 });
