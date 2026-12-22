@@ -842,8 +842,8 @@ The daemon's host view states the gate (`HostWorkspace.gate'); while it
 stands the gate's answer replaces the composer, so the input window is
 not laid out and the webview, grown into its space, docks the gate's
 banner at the bottom, once Emacs admits it there
-\(`agent-repl-window-sync-gate-admission').  An unnamed gate (set, no arm this build knows)
-hides the input too."
+\(`agent-repl-window-sync-gate-admission').  An unnamed gate
+\(set, no arm this build knows) hides the input too."
   (and ws (plist-get (agent-repl-host-state ws) :gate) t))
 
 (defun agent-repl-window-sync-gate-height (&optional frame ws)
