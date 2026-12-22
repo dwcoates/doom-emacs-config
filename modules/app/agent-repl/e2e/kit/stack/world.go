@@ -109,8 +109,8 @@ type World struct {
 	*harness.Daemon
 	Store   *Store
 	Sidecar *Sidecar
-	// Zettel is the world's real zettel (WorldOpts.Zettel), or nil.
-	Zettel *Zettel
+	// Learn is the world's real learn (WorldOpts.Learn), or nil.
+	Learn *Learn
 }
 
 // WorldOpts configures one World. DaemonOpts is forwarded to
@@ -148,11 +148,11 @@ type WorldOpts struct {
 	// world runs with a short window is stated at its construction site.
 	SidecarStaleness SidecarStaleness
 
-	// Zettel runs a REAL zettel beside the daemon, on a socket and a graph of
+	// Learn runs a REAL learn beside the daemon, on a socket and a graph of
 	// the world's own, for a test of the chat threads. Unset, the daemon's
-	// zettel socket is an unserved path (harness.UnservedZettelEnv), as every
+	// learn socket is an unserved path (harness.UnservedLearnEnv), as every
 	// other world's is.
-	Zettel bool
+	Learn bool
 }
 
 // SidecarStaleness is the sidecar's LOST-policy window set, as this suite
@@ -279,13 +279,13 @@ func newWorld(t testing.TB, opts WorldOpts, family *lifecycleServices) *World {
 	spoolRoot := t.TempDir()
 
 	daemonOpts := opts.DaemonOpts
-	var zettel *Zettel
-	if opts.Zettel {
-		zettel = startZettel(t, shortSocketPath(t, "zettel"), filepath.Join(t.TempDir(), "zettel.db"),
-			filepath.Join(logsDir, "zettel.log"), lockDir)
+	var learn *Learn
+	if opts.Learn {
+		learn = startLearn(t, shortSocketPath(t, "learn"), filepath.Join(t.TempDir(), "learn.db"),
+			filepath.Join(logsDir, "learn.log"), lockDir)
 		// Appended to the caller's ExtraEnv, which harness.StartDaemon appends
-		// after its own unserved zettel socket, so this one is the daemon's.
-		daemonOpts.ExtraEnv = append(append([]string{}, daemonOpts.ExtraEnv...), harness.ZettelSocketEnv+"="+zettel.Socket)
+		// after its own unserved learn socket, so this one is the daemon's.
+		daemonOpts.ExtraEnv = append(append([]string{}, daemonOpts.ExtraEnv...), harness.LearnSocketEnv+"="+learn.Socket)
 	}
 	// A root this world minted is fresh, so its state lives in memory unless
 	// the test asked for DurableState (harness.Opts.FreshStateDir).
@@ -326,7 +326,7 @@ func newWorld(t testing.TB, opts WorldOpts, family *lifecycleServices) *World {
 
 	assertOneSpoolRoot(t, daemonOpts.ExtraEnv, sidecar)
 
-	w := &World{Daemon: d, Store: store, Sidecar: sidecar, Zettel: zettel}
+	w := &World{Daemon: d, Store: store, Sidecar: sidecar, Learn: learn}
 	// Every wait on the world's daemon ends the moment a service the world
 	// runs exits unasked: no wait could be satisfied without it.
 	// A family's store outlives this world's daemon, so only a store of the
@@ -337,8 +337,8 @@ func newWorld(t testing.TB, opts WorldOpts, family *lifecycleServices) *World {
 	sidecar.latched = d
 	latchExit(d, "the store", store.exit)
 	latchExit(d, "the sidecar", sidecar.exit)
-	if zettel != nil {
-		latchExit(d, "zettel", zettel.exit)
+	if learn != nil {
+		latchExit(d, "learn", learn.exit)
 	}
 
 	// Registered LAST, so t.Cleanup's LIFO unwind runs this FIRST — before
@@ -350,7 +350,7 @@ func newWorld(t testing.TB, opts WorldOpts, family *lifecycleServices) *World {
 	// Store.StartSameDB) records the exit as INTENTIONAL by setting
 	// Store.stopped; this assertion is the only reader of that bit that
 	// treats it as authoritative.
-	t.Cleanup(func() { requireServicesOutlivedTheTest(t, store, sidecar, zettel) })
+	t.Cleanup(func() { requireServicesOutlivedTheTest(t, store, sidecar, learn) })
 
 	return w
 }
@@ -419,12 +419,12 @@ func (w *World) RequireOpen(t testing.TB, ws *workspacev1.WorkspaceRef) {
 	}
 }
 
-// requireServicesOutlivedTheTest fails t if the store, the sidecar or zettel
+// requireServicesOutlivedTheTest fails t if the store, the sidecar or learn
 // (nil in a world that runs none) exited on its own before t's cleanup: one a
 // test stopped on purpose (Store.Stop, Store.StartSameDB) is the test's own
 // doing. Every world's test asks it, an owned World's and a shared World's
 // alike.
-func requireServicesOutlivedTheTest(t testing.TB, store *Store, sidecar *Sidecar, zettel *Zettel) {
+func requireServicesOutlivedTheTest(t testing.TB, store *Store, sidecar *Sidecar, learn *Learn) {
 	t.Helper()
 	if store.Exited() && !store.stopped {
 		t.Errorf("e2e: the store exited before test cleanup (%s), and was never stopped by the test:\n%s",
@@ -434,8 +434,8 @@ func requireServicesOutlivedTheTest(t testing.TB, store *Store, sidecar *Sidecar
 		t.Errorf("e2e: the sidecar exited before test cleanup (%s), and was never stopped by the test",
 			sidecar.exit.status())
 	}
-	if zettel != nil && zettel.Exited() && !zettel.stopped {
-		t.Errorf("e2e: zettel exited before test cleanup (%s), and was never stopped by the test", zettel.exit.status())
+	if learn != nil && learn.Exited() && !learn.stopped {
+		t.Errorf("e2e: learn exited before test cleanup (%s), and was never stopped by the test", learn.exit.status())
 	}
 }
 
@@ -1543,8 +1543,8 @@ func coverageSystemOf(service string) string {
 		return "shim-store"
 	case "sidecar":
 		return "shim-claude-sidecar"
-	case "zettel":
-		return "zettel"
+	case "learn":
+		return "learn"
 	}
 	panic("e2e: no coverage system for service " + service)
 }

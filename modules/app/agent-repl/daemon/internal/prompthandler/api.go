@@ -162,7 +162,7 @@ type Submitter interface {
 // Handler is SubmitPrompt's body.
 type Handler interface {
 	Submitter
-	// SubmitThreadQuestion runs one submission to a zettel chat thread: exactly
+	// SubmitThreadQuestion runs one submission to a learn chat thread: exactly
 	// Submit, except that an ordinary prompt reaches the queue carrying ASK,
 	// where its question was asked from, so the turn it is delivered as records
 	// the question whole. A recognized command, panel or act is handled as

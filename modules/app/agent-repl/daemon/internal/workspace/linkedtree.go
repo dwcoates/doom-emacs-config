@@ -15,7 +15,7 @@ import (
 type linkedTree struct{ repo, dir, branch string }
 
 // linkedTreeOf answers the linked worktree RECORD has on disk: nil when it has
-// none (its tree is already gone, or it is a zettel chat thread, which never
+// none (its tree is already gone, or it is a learn chat thread, which never
 // had one). A repository's lead never finishes, so no main worktree reaches
 // here.
 //

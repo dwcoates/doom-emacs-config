@@ -412,7 +412,7 @@ daemon\='s to know.")
   "CreateThread"
   agent-repl-wire-encode-create-thread-request
   agent-repl-wire-decode-create-thread-response
-  "Start a zettel chat thread from its first question.
+  "Start a learn chat thread from its first question.
 The daemon names the thread after the question, brings its session up and
 submits the question; the thread arrives through the roster push.")
 

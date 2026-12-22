@@ -92,7 +92,7 @@ system_source_file() {
         webapp)                      printf 'webapp/src/main.ts' ;;
         agent-shim/claude/shim)      printf 'agent-shim/claude/shim/src/main.ts' ;;
         launcher)                    printf 'launcher/Sources/Zettel/main.swift' ;;
-        agent-shim/claude/shim-sidecar|agent-shim/shim-store|agent-shim/shim-lock|agent-shim/vendor-holder|zettel)
+        agent-shim/claude/shim-sidecar|agent-shim/shim-store|agent-shim/shim-lock|agent-shim/vendor-holder|learn)
                                      printf '%s/main.go' "$1" ;;
     esac
 }
@@ -121,7 +121,7 @@ make_repo() {
              "$root/agent-shim/shim-store" \
              "$root/agent-shim/claude/shim/dist" \
              "$root/agent-shim/claude/shim-sidecar" \
-             "$root/agent-shim/shim-lock" "$root/agent-shim/vendor-holder" "$root/zettel" "$root/launcher" \
+             "$root/agent-shim/shim-lock" "$root/agent-shim/vendor-holder" "$root/learn" "$root/launcher" \
              "$root/webapp/dist" "$root/home/.cache/agent-repl/bin"
     cp "$SCRIPT_UNDER_TEST" "$root/bin/readiness-report.sh"
     cp "$LIB_UNDER_TEST" "$root/bin/lib-deploy-stamp.sh"
@@ -138,7 +138,7 @@ make_repo() {
     # `replace` lines say which modules it compiles from, as the real ones do.
     for d in proto agent-shim/shim-store \
              agent-shim/claude/shim agent-shim/claude/shim-sidecar \
-             agent-shim/shim-lock agent-shim/vendor-holder zettel launcher webapp daemon; do
+             agent-shim/shim-lock agent-shim/vendor-holder learn launcher webapp daemon; do
         f="$(system_source_file "$d")"
         mkdir -p "$(dirname "$root/$f")"
         echo "rev0" > "$root/$f"
@@ -147,7 +147,7 @@ make_repo() {
             : > "$root/launcher/Package.swift"; : > "$root/launcher/Package.resolved"; : > "$root/launcher/Bundle/Info.plist"
         fi
         case "$d" in
-            daemon|agent-shim/shim-store|agent-shim/claude/shim-sidecar|zettel)
+            daemon|agent-shim/shim-store|agent-shim/claude/shim-sidecar|learn)
                 printf 'module m\nreplace agentrepl/proto => %s\n' "$(relpath_to "$d" proto/gen/go)" > "$root/$(go_module_dir "$d")/go.mod"
                 # Only the daemon compiles the test runner's roster in.
                 [ "$d" != daemon ] || printf 'replace agentrepl/testrun => %s\n' "$(relpath_to "$d" testrun)" >> "$root/daemon/go.mod" ;;
@@ -380,12 +380,12 @@ t_proto_commit_stales_the_systems_that_compile_from_it() {
     run_report "$root"
     local want; want="$(head_sha "$root")"
     # The fixture's go.mod files say who compiles the generated Go: the daemon,
-    # the store, the sidecar and zettel `replace` it. Every other system's
+    # the store, the sidecar and learn `replace` it. Every other system's
     # build reads none of it (the shim-lock speaks no wire, the launcher reads
     # only proto/gen/swift, the shim and the webapp import none of it here), so
     # a proto regeneration genuinely cannot stale them.
     if [ "$(jq_get "$OUT" "sorted(s['name'] for s in d['systems'] if s['source_sha'] == '$want')")" \
-         = "['agent-repl-chessboard', 'agent-repl-login', 'agent-repl-newsdigest', 'agent-repl-resources', 'agent-repl-watcher', 'agent-repl-wifi', 'daemon', 'shim-claude-sidecar', 'shim-store', 'zettel']" ]; then
+         = "['agent-repl-chessboard', 'agent-repl-login', 'agent-repl-newsdigest', 'agent-repl-resources', 'agent-repl-watcher', 'agent-repl-wifi', 'daemon', 'shim-claude-sidecar', 'shim-store', 'learn']" ]; then
         pass "a proto commit becomes the source revision of exactly the systems that compile from it"
     else
         fail "a proto commit becomes the source revision of exactly the systems that compile from it" \

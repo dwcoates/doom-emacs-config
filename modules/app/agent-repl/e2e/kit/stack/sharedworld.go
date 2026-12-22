@@ -79,7 +79,7 @@ func (g *worldGroups) group(name string, opts WorldOpts) (*sharedWorld, error) {
 // GroupWorld answers t's view of the suite's one World for the group NAME,
 // built with OPTS on the first test that asks and shared like SharedWorld by
 // every test that asks for the group: one World per precondition (a
-// keep-alive interval, a sidecar window, a real zettel), never one per test.
+// keep-alive interval, a sidecar window, a real learn), never one per test.
 // The tests of a group read its options and never change them. Asking for a
 // group under options other than those it was built with is a broken test
 // and fails it.
@@ -104,8 +104,8 @@ func (s *sharedWorld) viewFor(t testing.TB, build func() *World) *World {
 	case s.skip != nil:
 		t.Skipf("e2e: the shared World did not build: %s", s.skip.Reason)
 	}
-	t.Cleanup(func() { requireServicesOutlivedTheTest(t, s.world.Store, s.world.Sidecar, s.world.Zettel) })
-	return &World{Daemon: s.world.Daemon.View(t), Store: s.world.Store, Sidecar: s.world.Sidecar, Zettel: s.world.Zettel}
+	t.Cleanup(func() { requireServicesOutlivedTheTest(t, s.world.Store, s.world.Sidecar, s.world.Learn) })
+	return &World{Daemon: s.world.Daemon.View(t), Store: s.world.Store, Sidecar: s.world.Sidecar, Learn: s.world.Learn}
 }
 
 // newSharedWorld builds a World with OPTS on the suite and marks its store and

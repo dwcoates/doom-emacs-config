@@ -19,10 +19,10 @@ func TestRestartOntoStatesThePhaseRecordsTheAskAndAnswersTheOutcome(t *testing.T
 		wantTold   []string
 	}{
 		{name: "a restart that succeeds", wantRecord: dlog.RecordQuery{Level: "info", Message: "restarted the widget onto the fresh build"},
-			wantTold: []string{"restarting:zettel", "restarted:zettel"}},
+			wantTold: []string{"restarting:learn", "restarted:learn"}},
 		{name: "a restart that fails", restartErr: errors.New("kickstart refused"), wantErr: true,
 			wantRecord: dlog.RecordQuery{Level: "error", Message: "the widget service restart failed"},
-			wantTold:   []string{"restarting:zettel"}},
+			wantTold:   []string{"restarting:learn"}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -31,7 +31,7 @@ func TestRestartOntoStatesThePhaseRecordsTheAskAndAnswersTheOutcome(t *testing.T
 			asked := false
 
 			// Act
-			err := h.d.restartOnto(context.Background(), ComponentZettel, "the widget service", "the widget", deployprogress.Zettel,
+			err := h.d.restartOnto(context.Background(), ComponentLearn, "the widget service", "the widget", deployprogress.Learn,
 				func() { asked = true }, func(context.Context) error { return tc.restartErr }, dlog.Context{"widget_build": "b"})
 
 			// Assert
@@ -39,14 +39,14 @@ func TestRestartOntoStatesThePhaseRecordsTheAskAndAnswersTheOutcome(t *testing.T
 				t.Fatal("the ask was not recorded, so a rollback would not restart the service")
 			}
 			var failed *ServiceRestartFailed
-			if tc.wantErr != errors.As(err, &failed) || (failed != nil && failed.Component != ComponentZettel) {
+			if tc.wantErr != errors.As(err, &failed) || (failed != nil && failed.Component != ComponentLearn) {
 				t.Fatalf("restartOnto = %v, want a failure: %v", err, tc.wantErr)
 			}
 			if !logged(h.log, tc.wantRecord.Level, opDecide, tc.wantRecord.Message) {
 				t.Fatalf("no %s record %q", tc.wantRecord.Level, tc.wantRecord.Message)
 			}
 			if got := h.progress.lastStated(); got == nil || got.Phase != deployprogress.RestartingServices ||
-				len(got.Components) != 1 || got.Components[0] != deployprogress.Zettel {
+				len(got.Components) != 1 || got.Components[0] != deployprogress.Learn {
 				t.Fatalf("progress = %+v, want the restarting phase naming the service", got)
 			}
 			if got := h.hotReload.told(); !reflect.DeepEqual(got, tc.wantTold) {
@@ -74,12 +74,12 @@ func TestRollbackRestartRecordsAndHandsOnItsFailure(t *testing.T) {
 			var failed []string
 
 			// Act
-			h.d.rollbackRestart(context.Background(), ComponentZettel, "the widget",
+			h.d.rollbackRestart(context.Background(), ComponentLearn, "the widget",
 				func(context.Context) error { return tc.restartErr },
 				func(c Component, what string, _ error) { failed = append(failed, string(c)+": "+what) })
 
 			// Assert
-			if tc.wantFailed != (len(failed) == 1 && failed[0] == "zettel: restart the widget") {
+			if tc.wantFailed != (len(failed) == 1 && failed[0] == "learn: restart the widget") {
 				t.Fatalf("failures = %v, want one: %v", failed, tc.wantFailed)
 			}
 			if !logged(h.log, tc.wantRecord.Level, opRollback, tc.wantRecord.Message) {

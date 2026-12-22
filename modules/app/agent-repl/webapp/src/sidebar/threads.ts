@@ -32,7 +32,7 @@ import type {
   SidebarApp,
 } from "../../../proto/gen/ts/frontend/v1/sidebar_pb.js";
 import type { WorkspaceRef } from "../../../proto/gen/ts/workspace/v1/workspace_pb.js";
-import type { NodeId } from "../../../proto/gen/ts/zettel/v1/zettel_pb.js";
+import type { NodeId } from "../../../proto/gen/ts/learn/v1/learn_pb.js";
 import { createLogger } from "../log.js";
 import type { DaemonContext } from "../rpc/context.js";
 import { sendGesture } from "../rpc/gesture.js";

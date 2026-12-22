@@ -9,8 +9,8 @@
 package agentreplv1
 
 import (
+	v11 "agentrepl/proto/learn/v1"
 	v1 "agentrepl/proto/workspace/v1"
-	v11 "agentrepl/proto/zettel/v1"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	reflect "reflect"
@@ -795,17 +795,17 @@ var File_agentrepl_v1_endpoint_select_chat_text_proto protoreflect.FileDescripto
 
 const file_agentrepl_v1_endpoint_select_chat_text_proto_rawDesc = "" +
 	"\n" +
-	",agentrepl/v1/endpoint_select_chat_text.proto\x12\fagentrepl.v1\x1a\x1cworkspace/v1/workspace.proto\x1a\x16zettel/v1/zettel.proto\"\x90\x01\n" +
+	",agentrepl/v1/endpoint_select_chat_text.proto\x12\fagentrepl.v1\x1a\x1cworkspace/v1/workspace.proto\x1a\x14learn/v1/learn.proto\"\x90\x01\n" +
 	"\x15SelectChatTextRequest\x122\n" +
 	"\x06thread\x18\x01 \x01(\v2\x1a.workspace.v1.WorkspaceRefR\x06thread\x12C\n" +
 	"\tselection\x18\x02 \x01(\v2%.agentrepl.v1.SelectChatTextSelectionR\tselection\"\xb0\x01\n" +
 	"\x17SelectChatTextSelection\x12K\n" +
 	"\vhighlighted\x18\x01 \x01(\v2'.agentrepl.v1.SelectChatTextHighlightedH\x00R\vhighlighted\x12?\n" +
 	"\acleared\x18\x02 \x01(\v2#.agentrepl.v1.SelectChatTextClearedH\x00R\aclearedB\a\n" +
-	"\x05state\"n\n" +
-	"\x19SelectChatTextHighlighted\x12%\n" +
-	"\x04node\x18\x01 \x01(\v2\x11.zettel.v1.NodeIdR\x04node\x12*\n" +
-	"\x05quote\x18\x02 \x01(\v2\x14.zettel.v1.NodeQuoteR\x05quote\"\x17\n" +
+	"\x05state\"l\n" +
+	"\x19SelectChatTextHighlighted\x12$\n" +
+	"\x04node\x18\x01 \x01(\v2\x10.learn.v1.NodeIdR\x04node\x12)\n" +
+	"\x05quote\x18\x02 \x01(\v2\x13.learn.v1.NodeQuoteR\x05quote\"\x17\n" +
 	"\x15SelectChatTextCleared\"\x9e\x01\n" +
 	"\x16SelectChatTextResponse\x12?\n" +
 	"\asuccess\x18\x01 \x01(\v2#.agentrepl.v1.SelectChatTextSuccessH\x00R\asuccess\x129\n" +
@@ -861,16 +861,16 @@ var file_agentrepl_v1_endpoint_select_chat_text_proto_goTypes = []any{
 	(*SelectChatTextNotAThread)(nil),           // 11: agentrepl.v1.SelectChatTextNotAThread
 	(*SelectChatTextUnknownNode)(nil),          // 12: agentrepl.v1.SelectChatTextUnknownNode
 	(*v1.WorkspaceRef)(nil),                    // 13: workspace.v1.WorkspaceRef
-	(*v11.NodeId)(nil),                         // 14: zettel.v1.NodeId
-	(*v11.NodeQuote)(nil),                      // 15: zettel.v1.NodeQuote
+	(*v11.NodeId)(nil),                         // 14: learn.v1.NodeId
+	(*v11.NodeQuote)(nil),                      // 15: learn.v1.NodeQuote
 }
 var file_agentrepl_v1_endpoint_select_chat_text_proto_depIdxs = []int32{
 	13, // 0: agentrepl.v1.SelectChatTextRequest.thread:type_name -> workspace.v1.WorkspaceRef
 	1,  // 1: agentrepl.v1.SelectChatTextRequest.selection:type_name -> agentrepl.v1.SelectChatTextSelection
 	2,  // 2: agentrepl.v1.SelectChatTextSelection.highlighted:type_name -> agentrepl.v1.SelectChatTextHighlighted
 	3,  // 3: agentrepl.v1.SelectChatTextSelection.cleared:type_name -> agentrepl.v1.SelectChatTextCleared
-	14, // 4: agentrepl.v1.SelectChatTextHighlighted.node:type_name -> zettel.v1.NodeId
-	15, // 5: agentrepl.v1.SelectChatTextHighlighted.quote:type_name -> zettel.v1.NodeQuote
+	14, // 4: agentrepl.v1.SelectChatTextHighlighted.node:type_name -> learn.v1.NodeId
+	15, // 5: agentrepl.v1.SelectChatTextHighlighted.quote:type_name -> learn.v1.NodeQuote
 	5,  // 6: agentrepl.v1.SelectChatTextResponse.success:type_name -> agentrepl.v1.SelectChatTextSuccess
 	6,  // 7: agentrepl.v1.SelectChatTextResponse.error:type_name -> agentrepl.v1.SelectChatTextError
 	7,  // 8: agentrepl.v1.SelectChatTextError.unknown_workspace:type_name -> agentrepl.v1.SelectChatTextUnknownWorkspace

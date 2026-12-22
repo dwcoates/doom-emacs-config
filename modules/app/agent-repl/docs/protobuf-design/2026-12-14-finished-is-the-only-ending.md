@@ -65,7 +65,7 @@ purged automatically three days later.
   - Reopening a finished workspace checks its worktree out again from the
     branch (the restore path `OpenWorkspace` already had for a vanished
     directory), and its transcripts let the conversation resume.
-  - A zettel chat thread has no worktree, so finishing one deletes nothing.
+  - A learn chat thread has no worktree, so finishing one deletes nothing.
 
 ### P4. A finished workspace is purged three days after it finishes
 

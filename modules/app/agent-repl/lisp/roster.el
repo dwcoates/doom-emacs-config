@@ -1109,7 +1109,7 @@ Once per push over every finished row, which is why it is DEBUG."
 
 ;;;; ---- Threads -----------------------------------------------------------
 ;;
-;; A ZETTEL CHAT THREAD IS A WORKSPACE (the daemon's `thread' kind) with a
+;; A LEARN CHAT THREAD IS A WORKSPACE (the daemon's `thread' kind) with a
 ;; page and a composer of its own, so Emacs opens one exactly as it opens a
 ;; tab -- a perspective, its host stream, its panels -- from the roster's
 ;; thread section.  It is never DRAWN: threads are not on the tab bar and are
@@ -1131,7 +1131,7 @@ it and offers it to no thread command: the sidebar restores it."
               (plist-get (plist-get (or roster agent-repl-roster-view) :threads) :rows)))
 
 (defun agent-repl-roster-thread-p (ws)
-  "Return non-nil when the workspace named WS is a zettel chat thread.
+  "Return non-nil when the workspace named WS is a learn chat thread.
 The roster states it on every reconcile (`agent-repl-roster--reconcile-row');
 a name the roster opened no workspace under, nil included, is no thread."
   (and ws (agent-repl--ws-get ws :thread)))

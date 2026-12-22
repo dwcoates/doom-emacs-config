@@ -53,7 +53,7 @@ import "frontend/v1/feed.proto";
 import "frontend/v1/workspace_name_prefix.proto";
 import "google/protobuf/timestamp.proto";
 import "workspace/v1/workspace.proto";
-import "zettel/v1/zettel.proto";
+import "learn/v1/learn.proto";
 
 option go_package = "agentrepl/proto/frontend/v1;frontendv1";
 
@@ -277,7 +277,7 @@ message SidebarApp {
 // agent-repl's workspaces: the repository sections and their bands.
 message SidebarAppWorkspaces {}
 
-// zettel's chat threads.
+// learn's chat threads.
 message SidebarAppChat {}
 
 // The rail's title and the dropdown it opens.
@@ -508,13 +508,13 @@ message RosterThreadOutlineBreadcrumbElided {
 // One folded level: a run above the rows. A click shows its first question.
 message RosterThreadOutlineCrumb {
   // The run's first question, handed back to agentrepl.v1.ShowChatNode.
-  zettel.v1.NodeId node = 1;
+  learn.v1.NodeId node = 1;
   // The run's first question's text.
   RosterThreadOutlineLabel label = 2;
 }
 
 // A run's label: its first question, abbreviated where the daemon has
-// minted an abbreviation (zettel.v1.NodeQuestion.abbreviation).
+// minted an abbreviation (learn.v1.NodeQuestion.abbreviation).
 message RosterThreadOutlineLabel {
   // What the row draws: the question's abbreviation, or the question
   // verbatim while it has none.
@@ -526,7 +526,7 @@ message RosterThreadOutlineLabel {
 // One run of the outline. A click shows its first question.
 message RosterThreadOutlineRow {
   // The run's first question, handed back to agentrepl.v1.ShowChatNode.
-  zettel.v1.NodeId node = 1;
+  learn.v1.NodeId node = 1;
   // The run's first question's text.
   RosterThreadOutlineLabel label = 2;
   // How many levels below the first row's this run sits: 0 to 3.

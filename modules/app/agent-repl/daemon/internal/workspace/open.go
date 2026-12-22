@@ -348,7 +348,7 @@ func (v *verbs) restoreWorktree(ctx context.Context, log dlog.Logger, record wsm
 		return refuseUnrestorable(log, rpc, record, detail)
 	}
 	// A CHAT THREAD'S DIRECTORY HOLDS NOTHING BUT ITS RECORDS: its graph is
-	// zettel's and its transcript the store's. So it is made again, with no
+	// learn's and its transcript the store's. So it is made again, with no
 	// branch to restore and no repository to ask.
 	if record.IsThread() {
 		if err := os.MkdirAll(record.Dir, 0o755); err != nil {

@@ -176,8 +176,8 @@ var suiteRules = []suiteRule{
 	{Kind: matchSubtree, Path: moduleRoot + "agent-shim/claude/shim/", Suites: []string{"shim", "sidecar", "e2e-kit", "e2e", repoScans, shellcheck}},
 	{Kind: matchSubtree, Path: moduleRoot + "agent-shim/claude/shim-sidecar/", Suites: []string{"sidecar", "e2e", repoScans}},
 	{Kind: matchSubtree, Path: moduleRoot + "agent-shim/shim-store/", Suites: []string{"store", "e2e", repoScans}},
-	// zettel, the knowledge graph service: its own suite.
-	{Kind: matchSubtree, Path: moduleRoot + "zettel/", Suites: []string{"zettel", repoScans}},
+	// learn, the knowledge graph service: its own suite.
+	{Kind: matchSubtree, Path: moduleRoot + "learn/", Suites: []string{"learn", repoScans}},
 	// the test service, which runs every merge gate: its own suite.
 	{Kind: matchSubtree, Path: moduleRoot + "testservice/", Suites: []string{"testservice", repoScans}},
 	// The shim's integration files, and the sidecar's mocked vendor, spawn the
@@ -190,10 +190,10 @@ var suiteRules = []suiteRule{
 
 	// SHARED BY SEVERAL SYSTEMS: their consumers, plus the end-to-end suites.
 	// The logging module's Go half is replaced into the daemon, the store, the
-	// sidecar, the lock helper, the vendor holder, the test runner, zettel and the test service; its TS half is imported by the shim and the
+	// sidecar, the lock helper, the vendor holder, the test runner, learn and the test service; its TS half is imported by the shim and the
 	// webapp (whose build harness builds the webapp).
 	{Kind: matchSubtree, Path: moduleRoot + "agent-shim/logging/", Suites: []string{
-		"logging", "logging-density", "daemon", "store", "sidecar", "lock", "vendor-holder", "sockethold", "zettel", "testservice", "shim", "webapp", "webapp-rules", "webapp-webkit", "build-frontend-harness", testrunSuite, "e2e-kit", "e2e", repoScans}},
+		"logging", "logging-density", "daemon", "store", "sidecar", "lock", "vendor-holder", "sockethold", "learn", "testservice", "shim", "webapp", "webapp-rules", "webapp-webkit", "build-frontend-harness", testrunSuite, "e2e-kit", "e2e", repoScans}},
 	// The TLDR-tree grammars: their consumer, the daemon (which parses every
 	// drawn text with tldr through cgo, internal/prose, and holds its reading
 	// to tldr's golden answers), the end-to-end suites whose real daemon serves

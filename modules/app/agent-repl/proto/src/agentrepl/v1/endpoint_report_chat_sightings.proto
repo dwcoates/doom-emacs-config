@@ -5,7 +5,7 @@ syntax = "proto3";
 package agentrepl.v1;
 
 import "workspace/v1/workspace.proto";
-import "zettel/v1/zettel.proto";
+import "learn/v1/learn.proto";
 
 option go_package = "agentrepl/proto/agentrepl/v1;agentreplv1";
 
@@ -16,7 +16,7 @@ message ReportChatSightingsRequest {
   // The thread the bubbles are in.
   workspace.v1.WorkspaceRef thread = 1;
   // The nodes whose answer bubbles were seen, echoed from the chat view.
-  repeated zettel.v1.NodeId nodes = 2;
+  repeated learn.v1.NodeId nodes = 2;
 }
 
 // THE ARM IS THE OUTCOME.

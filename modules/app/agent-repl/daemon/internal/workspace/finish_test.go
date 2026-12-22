@@ -1036,7 +1036,7 @@ func TestFinishLeavesTheTreeAsItsOutcomeSays(t *testing.T) {
 }
 
 // TestFinishRemovesNoTreeItDoesNotHave covers the finishes with nothing to
-// remove: a repository workspace whose tree is already gone, and a zettel
+// remove: a repository workspace whose tree is already gone, and a learn
 // chat thread, which has none. Each still ends the session and records.
 func TestFinishRemovesNoTreeItDoesNotHave(t *testing.T) {
 	tests := []struct {
@@ -1050,7 +1050,7 @@ func TestFinishRemovesNoTreeItDoesNotHave(t *testing.T) {
 			}
 			return ws
 		}},
-		{name: "a zettel chat thread", arrange: func(t *testing.T, f *fixture) wsm.Workspace {
+		{name: "a learn chat thread", arrange: func(t *testing.T, f *fixture) wsm.Workspace {
 			ws := wsm.Workspace{ID: "w1", Kind: wsm.WorkspaceKindThread, Dir: t.TempDir(), Name: "why"}
 			f.db.with(ws)
 			return ws

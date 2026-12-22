@@ -1,5 +1,5 @@
 // Package h2cclient is the daemon's one way to build an HTTP/2 cleartext
-// (prior-knowledge h2c) client for a Connect peer: a shim or zettel on a unix
+// (prior-knowledge h2c) client for a Connect peer: a shim or learn on a unix
 // domain socket, or a daemon on its loopback TCP address. One connection
 // carries every unary call and every open stream at once.
 package h2cclient

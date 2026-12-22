@@ -52,8 +52,8 @@
 package frontendv1
 
 import (
+	v11 "agentrepl/proto/learn/v1"
 	v1 "agentrepl/proto/workspace/v1"
-	v11 "agentrepl/proto/zettel/v1"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
@@ -634,7 +634,7 @@ func (*SidebarAppWorkspaces) Descriptor() ([]byte, []int) {
 	return file_frontend_v1_sidebar_proto_rawDescGZIP(), []int{5}
 }
 
-// zettel's chat threads.
+// learn's chat threads.
 type SidebarAppChat struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -2016,7 +2016,7 @@ func (x *RosterThreadOutlineCrumb) GetLabel() *RosterThreadOutlineLabel {
 }
 
 // A run's label: its first question, abbreviated where the daemon has
-// minted an abbreviation (zettel.v1.NodeQuestion.abbreviation).
+// minted an abbreviation (learn.v1.NodeQuestion.abbreviation).
 type RosterThreadOutlineLabel struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// What the row draws: the question's abbreviation, or the question
@@ -15416,7 +15416,7 @@ var File_frontend_v1_sidebar_proto protoreflect.FileDescriptor
 
 const file_frontend_v1_sidebar_proto_rawDesc = "" +
 	"\n" +
-	"\x19frontend/v1/sidebar.proto\x12\vfrontend.v1\x1a\x16frontend/v1/feed.proto\x1a'frontend/v1/workspace_name_prefix.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1cworkspace/v1/workspace.proto\x1a\x16zettel/v1/zettel.proto\"\xe4\x03\n" +
+	"\x19frontend/v1/sidebar.proto\x12\vfrontend.v1\x1a\x16frontend/v1/feed.proto\x1a'frontend/v1/workspace_name_prefix.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1cworkspace/v1/workspace.proto\x1a\x14learn/v1/learn.proto\"\xe4\x03\n" +
 	"\n" +
 	"RosterPush\x12\x1a\n" +
 	"\brevision\x18\x01 \x01(\x04R\brevision\x12A\n" +
@@ -15541,15 +15541,15 @@ const file_frontend_v1_sidebar_proto_rawDesc = "" +
 	"#RosterThreadOutlineBreadcrumbElided\x12;\n" +
 	"\x05first\x18\x01 \x01(\v2%.frontend.v1.RosterThreadOutlineCrumbR\x05first\x12\x18\n" +
 	"\aomitted\x18\x02 \x01(\rR\aomitted\x129\n" +
-	"\x04last\x18\x03 \x01(\v2%.frontend.v1.RosterThreadOutlineCrumbR\x04last\"~\n" +
-	"\x18RosterThreadOutlineCrumb\x12%\n" +
-	"\x04node\x18\x01 \x01(\v2\x11.zettel.v1.NodeIdR\x04node\x12;\n" +
+	"\x04last\x18\x03 \x01(\v2%.frontend.v1.RosterThreadOutlineCrumbR\x04last\"}\n" +
+	"\x18RosterThreadOutlineCrumb\x12$\n" +
+	"\x04node\x18\x01 \x01(\v2\x10.learn.v1.NodeIdR\x04node\x12;\n" +
 	"\x05label\x18\x02 \x01(\v2%.frontend.v1.RosterThreadOutlineLabelR\x05label\"J\n" +
 	"\x18RosterThreadOutlineLabel\x12\x12\n" +
 	"\x04text\x18\x01 \x01(\tR\x04text\x12\x1a\n" +
-	"\bquestion\x18\x02 \x01(\tR\bquestion\"\xb5\x02\n" +
-	"\x16RosterThreadOutlineRow\x12%\n" +
-	"\x04node\x18\x01 \x01(\v2\x11.zettel.v1.NodeIdR\x04node\x12;\n" +
+	"\bquestion\x18\x02 \x01(\tR\bquestion\"\xb4\x02\n" +
+	"\x16RosterThreadOutlineRow\x12$\n" +
+	"\x04node\x18\x01 \x01(\v2\x10.learn.v1.NodeIdR\x04node\x12;\n" +
 	"\x05label\x18\x02 \x01(\v2%.frontend.v1.RosterThreadOutlineLabelR\x05label\x12\x14\n" +
 	"\x05depth\x18\x03 \x01(\rR\x05depth\x12\x14\n" +
 	"\x05turns\x18\x04 \x01(\rR\x05turns\x12C\n" +
@@ -16493,7 +16493,7 @@ var file_frontend_v1_sidebar_proto_goTypes = []any{
 	(*RosterMergedKeyTarget)(nil),                  // 245: frontend.v1.RosterMergedKeyTarget
 	(*RosterMergedRowKeyNumber)(nil),               // 246: frontend.v1.RosterMergedRowKeyNumber
 	(*v1.WorkspaceRef)(nil),                        // 247: workspace.v1.WorkspaceRef
-	(*v11.NodeId)(nil),                             // 248: zettel.v1.NodeId
+	(*v11.NodeId)(nil),                             // 248: learn.v1.NodeId
 	(*FeedId)(nil),                                 // 249: frontend.v1.FeedId
 	(*FeedColdGate)(nil),                           // 250: frontend.v1.FeedColdGate
 	(*timestamppb.Timestamp)(nil),                  // 251: google.protobuf.Timestamp
@@ -16549,9 +16549,9 @@ var file_frontend_v1_sidebar_proto_depIdxs = []int32{
 	29,  // 45: frontend.v1.RosterThreadOutlineBreadcrumbWhole.crumbs:type_name -> frontend.v1.RosterThreadOutlineCrumb
 	29,  // 46: frontend.v1.RosterThreadOutlineBreadcrumbElided.first:type_name -> frontend.v1.RosterThreadOutlineCrumb
 	29,  // 47: frontend.v1.RosterThreadOutlineBreadcrumbElided.last:type_name -> frontend.v1.RosterThreadOutlineCrumb
-	248, // 48: frontend.v1.RosterThreadOutlineCrumb.node:type_name -> zettel.v1.NodeId
+	248, // 48: frontend.v1.RosterThreadOutlineCrumb.node:type_name -> learn.v1.NodeId
 	30,  // 49: frontend.v1.RosterThreadOutlineCrumb.label:type_name -> frontend.v1.RosterThreadOutlineLabel
-	248, // 50: frontend.v1.RosterThreadOutlineRow.node:type_name -> zettel.v1.NodeId
+	248, // 50: frontend.v1.RosterThreadOutlineRow.node:type_name -> learn.v1.NodeId
 	30,  // 51: frontend.v1.RosterThreadOutlineRow.label:type_name -> frontend.v1.RosterThreadOutlineLabel
 	32,  // 52: frontend.v1.RosterThreadOutlineRow.folded:type_name -> frontend.v1.RosterThreadOutlineFolded
 	33,  // 53: frontend.v1.RosterThreadOutlineRow.place:type_name -> frontend.v1.RosterThreadOutlinePlace

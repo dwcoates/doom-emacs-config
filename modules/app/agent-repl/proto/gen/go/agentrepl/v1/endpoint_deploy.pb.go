@@ -73,7 +73,7 @@ const (
 	DeployComponent_DEPLOY_COMPONENT_STORE       DeployComponent = 4
 	DeployComponent_DEPLOY_COMPONENT_SIDECAR     DeployComponent = 5
 	DeployComponent_DEPLOY_COMPONENT_ELISP       DeployComponent = 6
-	DeployComponent_DEPLOY_COMPONENT_ZETTEL      DeployComponent = 7
+	DeployComponent_DEPLOY_COMPONENT_LEARN       DeployComponent = 7
 	DeployComponent_DEPLOY_COMPONENT_TESTS       DeployComponent = 8
 	// The launcher, Zettel.app (launcher/), which posts every macOS desktop
 	// banner: installed at ~/Applications/Zettel.app and run by launchd as
@@ -116,7 +116,7 @@ var (
 		4:  "DEPLOY_COMPONENT_STORE",
 		5:  "DEPLOY_COMPONENT_SIDECAR",
 		6:  "DEPLOY_COMPONENT_ELISP",
-		7:  "DEPLOY_COMPONENT_ZETTEL",
+		7:  "DEPLOY_COMPONENT_LEARN",
 		8:  "DEPLOY_COMPONENT_TESTS",
 		9:  "DEPLOY_COMPONENT_LAUNCHER",
 		10: "DEPLOY_COMPONENT_PERSISTENT_WIFI",
@@ -134,7 +134,7 @@ var (
 		"DEPLOY_COMPONENT_STORE":           4,
 		"DEPLOY_COMPONENT_SIDECAR":         5,
 		"DEPLOY_COMPONENT_ELISP":           6,
-		"DEPLOY_COMPONENT_ZETTEL":          7,
+		"DEPLOY_COMPONENT_LEARN":           7,
 		"DEPLOY_COMPONENT_TESTS":           8,
 		"DEPLOY_COMPONENT_LAUNCHER":        9,
 		"DEPLOY_COMPONENT_PERSISTENT_WIFI": 10,
@@ -1636,7 +1636,7 @@ const file_agentrepl_v1_endpoint_deploy_proto_rawDesc = "" +
 	"\x06detail\x18\x02 \x01(\tR\x06detail\"j\n" +
 	"\x13DeployInstallFailed\x12;\n" +
 	"\tcomponent\x18\x01 \x01(\x0e2\x1d.agentrepl.v1.DeployComponentR\tcomponent\x12\x16\n" +
-	"\x06detail\x18\x02 \x01(\tR\x06detail*\xf9\x03\n" +
+	"\x06detail\x18\x02 \x01(\tR\x06detail*\xf8\x03\n" +
 	"\x0fDeployComponent\x12 \n" +
 	"\x1cDEPLOY_COMPONENT_UNSPECIFIED\x10\x00\x12\x1b\n" +
 	"\x17DEPLOY_COMPONENT_DAEMON\x10\x01\x12\x19\n" +
@@ -1644,8 +1644,8 @@ const file_agentrepl_v1_endpoint_deploy_proto_rawDesc = "" +
 	"\x17DEPLOY_COMPONENT_WEBAPP\x10\x03\x12\x1a\n" +
 	"\x16DEPLOY_COMPONENT_STORE\x10\x04\x12\x1c\n" +
 	"\x18DEPLOY_COMPONENT_SIDECAR\x10\x05\x12\x1a\n" +
-	"\x16DEPLOY_COMPONENT_ELISP\x10\x06\x12\x1b\n" +
-	"\x17DEPLOY_COMPONENT_ZETTEL\x10\a\x12\x1a\n" +
+	"\x16DEPLOY_COMPONENT_ELISP\x10\x06\x12\x1a\n" +
+	"\x16DEPLOY_COMPONENT_LEARN\x10\a\x12\x1a\n" +
 	"\x16DEPLOY_COMPONENT_TESTS\x10\b\x12\x1d\n" +
 	"\x19DEPLOY_COMPONENT_LAUNCHER\x10\t\x12$\n" +
 	" DEPLOY_COMPONENT_PERSISTENT_WIFI\x10\n" +

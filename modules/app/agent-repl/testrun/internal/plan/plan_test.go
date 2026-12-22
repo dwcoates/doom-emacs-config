@@ -510,7 +510,7 @@ func TestBuildHoldsAUnitsExpectedTimeAboveItsFloors(t *testing.T) {
 		estimates: estimates{},
 		peaks: map[string]float64{
 			UnitKey("daemon:internal/tiny"): 0.025, OverheadKey("daemon:internal/merge"): 0.4, OverheadKey("daemon-other:x"): 9,
-			UnitKey("program:git"): 0.2, UnitKey("program:zettel"): 3,
+			UnitKey("program:git"): 0.2, UnitKey("program:learn"): 3,
 			UnitKey("ert:solo"): 0.01, OverheadKey("ert/wire"): 1.5,
 			UnitKey("lone"): 0.05,
 		},
@@ -522,7 +522,7 @@ func TestBuildHoldsAUnitsExpectedTimeAboveItsFloors(t *testing.T) {
 	}{
 		{"a tiny unit is held to its suite's slowest Go start, not another suite's", atomic("daemon:internal/tiny", "daemon"), secs(0.4)},
 		{"a program build is held to the slowest program build", atomic("program:git", "e2e"), secs(3)},
-		{"the slowest program build is held to its own peak", atomic("program:zettel", "e2e"), secs(3)},
+		{"the slowest program build is held to its own peak", atomic("program:learn", "e2e"), secs(3)},
 		{"a unit is held to its suite's slowest start under a slash group", atomic("ert:solo", "ert"), secs(1.5)},
 		{"a unit of a suite with no measured start keeps its own peak", atomic("lone", "lone"), secs(0.05)},
 	}

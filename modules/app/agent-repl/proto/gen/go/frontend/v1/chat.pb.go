@@ -1,4 +1,4 @@
-// chat.proto — THE CHAT VIEW: one zettel thread drawn as a chat stream, the
+// chat.proto — THE CHAT VIEW: one learn thread drawn as a chat stream, the
 // page component a thread's page shows in place of the agent feed.
 //
 // LAYOUT (each box is one message, nesting for nesting):
@@ -35,7 +35,7 @@
 package frontendv1
 
 import (
-	v1 "agentrepl/proto/zettel/v1"
+	v1 "agentrepl/proto/learn/v1"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	reflect "reflect"
@@ -1104,7 +1104,7 @@ var File_frontend_v1_chat_proto protoreflect.FileDescriptor
 
 const file_frontend_v1_chat_proto_rawDesc = "" +
 	"\n" +
-	"\x16frontend/v1/chat.proto\x12\vfrontend.v1\x1a\x16zettel/v1/zettel.proto\"\x90\x01\n" +
+	"\x16frontend/v1/chat.proto\x12\vfrontend.v1\x1a\x14learn/v1/learn.proto\"\x90\x01\n" +
 	"\bChatView\x122\n" +
 	"\x05empty\x18\x01 \x01(\v2\x1a.frontend.v1.ChatViewEmptyH\x00R\x05empty\x12G\n" +
 	"\fconversation\x18\x02 \x01(\v2!.frontend.v1.ChatViewConversationH\x00R\fconversationB\a\n" +
@@ -1119,13 +1119,13 @@ const file_frontend_v1_chat_proto_rawDesc = "" +
 	"\x06reveal\x18\x03 \x01(\v2\x17.frontend.v1.ChatRevealH\x01R\x06reveal\x88\x01\x01B\n" +
 	"\n" +
 	"\b_pendingB\t\n" +
-	"\a_reveal\"O\n" +
+	"\a_reveal\"N\n" +
 	"\n" +
-	"ChatReveal\x12%\n" +
-	"\x04node\x18\x01 \x01(\v2\x11.zettel.v1.NodeIdR\x04node\x12\x1a\n" +
-	"\bsequence\x18\x02 \x01(\x04R\bsequence\"\xe6\x01\n" +
-	"\fChatExchange\x12%\n" +
-	"\x04node\x18\x01 \x01(\v2\x11.zettel.v1.NodeIdR\x04node\x125\n" +
+	"ChatReveal\x12$\n" +
+	"\x04node\x18\x01 \x01(\v2\x10.learn.v1.NodeIdR\x04node\x12\x1a\n" +
+	"\bsequence\x18\x02 \x01(\x04R\bsequence\"\xe5\x01\n" +
+	"\fChatExchange\x12$\n" +
+	"\x04node\x18\x01 \x01(\v2\x10.learn.v1.NodeIdR\x04node\x125\n" +
 	"\bquestion\x18\x02 \x01(\v2\x19.frontend.v1.ChatQuestionR\bquestion\x12:\n" +
 	"\bsiblings\x18\x03 \x01(\v2\x19.frontend.v1.ChatSiblingsH\x00R\bsiblings\x88\x01\x01\x12/\n" +
 	"\x06answer\x18\x04 \x01(\v2\x17.frontend.v1.ChatAnswerR\x06answerB\v\n" +
@@ -1201,7 +1201,7 @@ var file_frontend_v1_chat_proto_goTypes = []any{
 	(*ChatPendingAnswer)(nil),          // 16: frontend.v1.ChatPendingAnswer
 	(*ChatPendingAnswerWaiting)(nil),   // 17: frontend.v1.ChatPendingAnswerWaiting
 	(*ChatPendingAnswerStreaming)(nil), // 18: frontend.v1.ChatPendingAnswerStreaming
-	(*v1.NodeId)(nil),                  // 19: zettel.v1.NodeId
+	(*v1.NodeId)(nil),                  // 19: learn.v1.NodeId
 }
 var file_frontend_v1_chat_proto_depIdxs = []int32{
 	1,  // 0: frontend.v1.ChatView.empty:type_name -> frontend.v1.ChatViewEmpty
@@ -1210,8 +1210,8 @@ var file_frontend_v1_chat_proto_depIdxs = []int32{
 	5,  // 3: frontend.v1.ChatViewConversation.exchanges:type_name -> frontend.v1.ChatExchange
 	15, // 4: frontend.v1.ChatViewConversation.pending:type_name -> frontend.v1.ChatPending
 	4,  // 5: frontend.v1.ChatViewConversation.reveal:type_name -> frontend.v1.ChatReveal
-	19, // 6: frontend.v1.ChatReveal.node:type_name -> zettel.v1.NodeId
-	19, // 7: frontend.v1.ChatExchange.node:type_name -> zettel.v1.NodeId
+	19, // 6: frontend.v1.ChatReveal.node:type_name -> learn.v1.NodeId
+	19, // 7: frontend.v1.ChatExchange.node:type_name -> learn.v1.NodeId
 	6,  // 8: frontend.v1.ChatExchange.question:type_name -> frontend.v1.ChatQuestion
 	9,  // 9: frontend.v1.ChatExchange.siblings:type_name -> frontend.v1.ChatSiblings
 	11, // 10: frontend.v1.ChatExchange.answer:type_name -> frontend.v1.ChatAnswer

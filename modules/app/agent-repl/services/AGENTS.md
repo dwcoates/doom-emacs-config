@@ -2,7 +2,7 @@
 
 The services the platform's service manager keeps running: the shim-ecosystem
 services `com.agentrepl.shim-store` and `com.agentrepl.shim-claude-sidecar`,
-the knowledge-graph service `com.agentrepl.zettel`, the test service
+the knowledge-graph service `com.agentrepl.learn`, the test service
 `com.agentrepl.tests`, the Login service `com.agentrepl.login` (the vendor's login terminal per account root, with its socket holder), the news digest service `com.agentrepl.news-digest` (`daemon/AGENTS.md`, "The news digest is its own service"), the Resource Manager `com.agentrepl.resources`, the metrics store `com.agentrepl.victoriametrics`, and,
 on macOS alone, the launcher `app.zettel.launcher` (Zettel.app; `launcher/AGENTS.md`)
 with its socket holder `app.zettel.sockethold.launcher`. launchd runs them on macOS and the user's own systemd
@@ -13,7 +13,7 @@ it is a macOS app, and Linux's banners are `notify-send`'s.
 ## One entry, rendered for either service manager
 
 Each service is ONE `service` entry in its system's `requirements.json`
-(`agent-shim/shim-store/`, `agent-shim/claude/shim-sidecar/`, `zettel/`,
+(`agent-shim/shim-store/`, `agent-shim/claude/shim-sidecar/`, `learn/`,
 `testservice/`, `metrics/`, `launcher/`): its label, its program (built here,
 or an installed command), its arguments, environment and log files. A built
 program runs from the cache's `bin/` unless its build installs it elsewhere,
@@ -73,7 +73,7 @@ Every service's program is run by `/usr/bin/env`, which execs it in its
 place, on both platforms. macOS's background task manager names each login
 item by its program's code signature and posts an "App Background Activity"
 notice whenever it sees a new one. The binaries built here (`shim-store`,
-`shim-claude-sidecar`, `zettel`) carry only the Go linker's ad-hoc signature,
+`shim-claude-sidecar`, `learn`) carry only the Go linker's ad-hoc signature,
 so every rebuild read as a new login item and posted a notice on each deploy
 (2026-11-02). Apple-signed `/usr/bin/env` never changes, so each service keeps
 one identity across rebuilds. A `command` service (the metrics store's
@@ -104,10 +104,10 @@ passed; every other flag keeps its default.
   `--metrics-root` (`~/.cache/agent-repl/metrics`). `--log`,
   `--poll-interval` (1s) and `--rescan-interval` (30s) stay at their defaults.
 
-- `com.agentrepl.zettel` — `--socket` (`~/.cache/agent-repl/sock/zettel.sock`),
-  `--db` (`~/zettel/zettel.db`, beside the threads' directories, because the
+- `com.agentrepl.learn` — `--socket` (`~/.cache/agent-repl/sock/learn.sock`),
+  `--db` (`~/zettel/learn.db`, beside the threads' directories, because the
   graph is the user's data and never cache) and `--log`
-  (`~/.cache/agent-repl/log/zettel.log`). `AGENT_REPL_ZETTEL_SOCKET` is its
+  (`~/.cache/agent-repl/log/learn.log`). `AGENT_REPL_LEARN_SOCKET` is its
   test-only socket override, deliberately not set. The daemon keeps it loaded
   and on the installed build at every boot and deploy
   (`daemon/internal/deploy/services.go`); nothing else depends on its socket.
@@ -121,7 +121,7 @@ passed; every other flag keeps its default.
   `--tests-socket` beats; `--listen-fd` serves an already-listening socket a
   test harness binds and hands over (`daemon/integration/harness/testservice.go`),
   so a client's connect queues until the service accepts. The daemon keeps it
-  loaded and current exactly as it keeps zettel.
+  loaded and current exactly as it keeps learn.
 - `com.agentrepl.persistent-wifi` — `--socket` (the Connect-over-UDS server
   path, `~/.cache/agent-repl/sock/persistent-wifi.sock`), `--holder` (the
   socket holder's control socket,

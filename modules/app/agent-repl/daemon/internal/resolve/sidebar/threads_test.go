@@ -17,13 +17,13 @@ import (
 // threads' absence from every repository section and the tab bar.
 
 // zettelHomeID is the threads' repository, which the registry never lists.
-const zettelHomeID = ids.RepoID("repo-zettel")
+const zettelHomeID = ids.RepoID("repo-learn")
 
 // thread is a chat thread in the zettel home, last asked a question at AT.
 func thread(id, name string, at *time.Time) wsm.Workspace {
 	return wsm.Workspace{
 		ID: ids.WorkspaceID(id), Kind: wsm.WorkspaceKindThread, Repo: zettelHomeID,
-		Dir: "/home/zettel/threads/" + name, Name: name, CreatedAt: epoch, LastAskedAt: at,
+		Dir: "/home/learn/threads/" + name, Name: name, CreatedAt: epoch, LastAskedAt: at,
 	}
 }
 
@@ -43,7 +43,7 @@ func TestThreadsAreDrawnOnlyInTheThreadSection(t *testing.T) {
 	// Assert
 	roster := latest(t, r)
 	if got := rowNames(repoRows(t, roster)); !equal(got, []string{"a"}) {
-		t.Fatalf("repository rows = %v, want only the agent workspace (and no zettel section)", got)
+		t.Fatalf("repository rows = %v, want only the agent workspace (and no learn section)", got)
 	}
 	if got := tabIDsOf(roster); !equal(got, []string{"w-a:drawn"}) {
 		t.Fatalf("tab bar = %v, want no thread tab", got)

@@ -4,7 +4,7 @@ agent-repl's own handling of the check of the deploy of `{{repo_dir}}` that bega
 - What failed: {{what}}
 - The cause: {{cause}}
 
-The merge queue lands nothing past the deploy until you decide it. The user was notified that the check could not run, and can release the queue themselves (the "release" beside "zettel needs you").
+The merge queue lands nothing past the deploy until you decide it. The user was notified that the check could not run, and can release the queue themselves (the "release" beside "learn needs you").
 
 Your job is the usual one, without the digest: find out whether this deploy broke anything, fix what it broke, and decide the deploy. The decision is yours alone: you need no approval from the user.
 

@@ -141,12 +141,12 @@
 ;;;; ---- The services' build ----
 
 (ert-deftest agent-repl-test-services-build-builds-only-the-service-targets ()
-  "The services' build names the store, the sidecar and zettel, and nothing else."
+  "The services' build names the store, the sidecar and learn, and nothing else."
   (agent-repl-test-services--with-harness
     ;; Arrange / Act
     (agent-repl--shim-services-build #'ignore #'ignore)
     ;; Assert
-    (should (equal agent-repl-test-services--builds '(("store" "sidecar" "zettel"))))))
+    (should (equal agent-repl-test-services--builds '(("store" "sidecar" "learn"))))))
 
 (ert-deftest agent-repl-test-services-build-succeeds-once-both-binaries-are-installed ()
   "A landed build with the store's and the sidecar's binaries is success."
@@ -225,7 +225,7 @@
     (agent-repl--runtime-prepare #'ignore #'ignore)
     ;; Assert: newest first, so the services' build came second.
     (should (equal agent-repl-test-services--builds
-                   '(("store" "sidecar" "zettel") nil)))))
+                   '(("store" "sidecar" "learn") nil)))))
 
 (ert-deftest agent-repl-test-services-runtime-restart-without-the-binaries-stops-nothing ()
   "A services build that installed nothing must not take the daemon down."

@@ -404,14 +404,14 @@ func TestNoSuiteSpellsTheServingPredicateItself(t *testing.T) {
 
 // TestSingletonServicesBindThroughTheSharedHelper pins the extraction of the
 // socket binding (agent-shim/logging/go/singletonsocket): no launchd service
-// (the store, the sidecar, zettel) binds a unix socket by hand, so the
+// (the store, the sidecar, learn) binds a unix socket by hand, so the
 // occupied/stale/non-socket/owner-only rules can never drift between them.
 func TestSingletonServicesBindThroughTheSharedHelper(t *testing.T) {
 	// Arrange
 	root := moduleRootDir(t)
 	handRolled := regexp.MustCompile(`net\.Listen\("unix"`)
 	scanned := 0
-	for _, dir := range []string{"agent-shim/shim-store", "agent-shim/claude/shim-sidecar", "zettel"} {
+	for _, dir := range []string{"agent-shim/shim-store", "agent-shim/claude/shim-sidecar", "learn"} {
 		err := filepath.WalkDir(filepath.Join(root, dir), func(path string, d os.DirEntry, err error) error {
 			if err != nil {
 				return err

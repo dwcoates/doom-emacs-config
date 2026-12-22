@@ -4,7 +4,7 @@
  * The rail's search (search.ts) narrows every row by its name. With Chat
  * shown, a thread whose QUESTIONS OR ANSWERS say the typed words is kept too,
  * and its row draws the words around the best match, the matched words
- * marked: the daemon answers which (SearchChats, over zettel's search).
+ * marked: the daemon answers which (SearchChats, over learn's search).
  *
  * ONE ANSWER PER QUERY, AND ONLY THE NEWEST QUERY'S. A query is asked once
  * the typing pauses (`CHAT_SEARCH_PAUSE_MS`), and an answer that arrives for
@@ -12,7 +12,7 @@
  * matches for words the user has since changed.
  */
 import { SearchChatsResponseSchema } from "../../../proto/gen/ts/agentrepl/v1/endpoint_search_chats_pb.js";
-import type { Snippet } from "../../../proto/gen/ts/zettel/v1/endpoint_search_threads_pb.js";
+import type { Snippet } from "../../../proto/gen/ts/learn/v1/endpoint_search_threads_pb.js";
 import { childrenMatching, queryAll } from "../dom.js";
 import { createLogger } from "../log.js";
 import type { DaemonContext } from "../rpc/context.js";

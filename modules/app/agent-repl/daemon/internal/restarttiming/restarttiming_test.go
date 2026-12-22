@@ -60,7 +60,7 @@ func TestEveryDeployDecideStepAndServiceHasItsOwnLabel(t *testing.T) {
 	// Arrange
 	decide := []restarttiming.DecideStep{restarttiming.DecideLayout, restarttiming.DecideHandoverAccepted,
 		restarttiming.DecideShimJudgement, restarttiming.DecideWebappReload, restarttiming.DecideElispPush}
-	services := []restarttiming.Service{restarttiming.Store, restarttiming.Sidecar, restarttiming.Holder, restarttiming.Zettel,
+	services := []restarttiming.Service{restarttiming.Store, restarttiming.Sidecar, restarttiming.Holder, restarttiming.Learn,
 		restarttiming.Tests, restarttiming.PersistentWifi, restarttiming.Watcher, restarttiming.Login, restarttiming.Chessboard,
 		restarttiming.NewsDigest, restarttiming.Resources, restarttiming.Launcher}
 

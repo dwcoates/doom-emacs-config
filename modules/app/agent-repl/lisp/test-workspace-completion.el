@@ -141,16 +141,16 @@ takes them."
 (ert-deftest agent-repl-test-workspace-completion-annotates-each-name-with-its-repository ()
   "Each offered name's annotation is its repository, in a column past the longest name."
   (agent-repl-test-workspace-completion--with "fix"
-      '(("fix-a" "doom") ("fix-longer" "zettel"))
+      '(("fix-a" "doom") ("fix-longer" "learn"))
     (should (equal (mapcar (lambda (pair) (cons (car pair) (substring-no-properties (cdr pair))))
                            (agent-repl-test-workspace-completion--annotations
                             (agent-repl-workspace-completion-at-point)))
-                   '(("fix-a" . "       doom") ("fix-longer" . "  zettel"))))))
+                   '(("fix-a" . "       doom") ("fix-longer" . "  learn"))))))
 
 (ert-deftest agent-repl-test-workspace-completion-aligns-past-the-offered-names-only ()
   "The column is measured over the names offered, not every open workspace."
   (agent-repl-test-workspace-completion--with "fix"
-      '(("fix" "doom") ("a-much-longer-unoffered-name" "zettel"))
+      '(("fix" "doom") ("a-much-longer-unoffered-name" "learn"))
     (should (equal (substring-no-properties
                     (cdar (agent-repl-test-workspace-completion--annotations
                            (agent-repl-workspace-completion-at-point))))

@@ -8,19 +8,19 @@ import type { GenFile, GenMessage } from "@bufbuild/protobuf/codegenv2";
 import { fileDesc, messageDesc } from "@bufbuild/protobuf/codegenv2";
 import type { WorkspaceRef } from "../../workspace/v1/workspace_pb";
 import { file_workspace_v1_workspace } from "../../workspace/v1/workspace_pb";
-import type { Snippet } from "../../zettel/v1/endpoint_search_threads_pb";
-import { file_zettel_v1_endpoint_search_threads } from "../../zettel/v1/endpoint_search_threads_pb";
+import type { Snippet } from "../../learn/v1/endpoint_search_threads_pb";
+import { file_learn_v1_endpoint_search_threads } from "../../learn/v1/endpoint_search_threads_pb";
 import type { Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file agentrepl/v1/endpoint_search_chats.proto.
  */
 export const file_agentrepl_v1_endpoint_search_chats: GenFile = /*@__PURE__*/
-  fileDesc("CihhZ2VudHJlcGwvdjEvZW5kcG9pbnRfc2VhcmNoX2NoYXRzLnByb3RvEgxhZ2VudHJlcGwudjEiIwoSU2VhcmNoQ2hhdHNSZXF1ZXN0Eg0KBXF1ZXJ5GAEgASgJIoUBChNTZWFyY2hDaGF0c1Jlc3BvbnNlEjMKB3N1Y2Nlc3MYASABKAsyIC5hZ2VudHJlcGwudjEuU2VhcmNoQ2hhdHNTdWNjZXNzSAASLwoFZXJyb3IYAiABKAsyHi5hZ2VudHJlcGwudjEuU2VhcmNoQ2hhdHNFcnJvckgAQggKBnJlc3VsdCJFChJTZWFyY2hDaGF0c1N1Y2Nlc3MSLwoHbWF0Y2hlcxgBIAMoCzIeLmFnZW50cmVwbC52MS5TZWFyY2hDaGF0c01hdGNoImMKEFNlYXJjaENoYXRzTWF0Y2gSKgoGdGhyZWFkGAEgASgLMhoud29ya3NwYWNlLnYxLldvcmtzcGFjZVJlZhIjCgdzbmlwcGV0GAIgASgLMhIuemV0dGVsLnYxLlNuaXBwZXQiWQoQU2VhcmNoQ2hhdHNFcnJvchI8CgxncmFwaF9mYWlsZWQYASABKAsyJC5hZ2VudHJlcGwudjEuU2VhcmNoQ2hhdHNHcmFwaEZhaWxlZEgAQgcKBWNhdXNlIigKFlNlYXJjaENoYXRzR3JhcGhGYWlsZWQSDgoGZGV0YWlsGAEgASgJQipaKGFnZW50cmVwbC9wcm90by9hZ2VudHJlcGwvdjE7YWdlbnRyZXBsdjFiBnByb3RvMw", [file_workspace_v1_workspace, file_zettel_v1_endpoint_search_threads]);
+  fileDesc("CihhZ2VudHJlcGwvdjEvZW5kcG9pbnRfc2VhcmNoX2NoYXRzLnByb3RvEgxhZ2VudHJlcGwudjEiIwoSU2VhcmNoQ2hhdHNSZXF1ZXN0Eg0KBXF1ZXJ5GAEgASgJIoUBChNTZWFyY2hDaGF0c1Jlc3BvbnNlEjMKB3N1Y2Nlc3MYASABKAsyIC5hZ2VudHJlcGwudjEuU2VhcmNoQ2hhdHNTdWNjZXNzSAASLwoFZXJyb3IYAiABKAsyHi5hZ2VudHJlcGwudjEuU2VhcmNoQ2hhdHNFcnJvckgAQggKBnJlc3VsdCJFChJTZWFyY2hDaGF0c1N1Y2Nlc3MSLwoHbWF0Y2hlcxgBIAMoCzIeLmFnZW50cmVwbC52MS5TZWFyY2hDaGF0c01hdGNoImIKEFNlYXJjaENoYXRzTWF0Y2gSKgoGdGhyZWFkGAEgASgLMhoud29ya3NwYWNlLnYxLldvcmtzcGFjZVJlZhIiCgdzbmlwcGV0GAIgASgLMhEubGVhcm4udjEuU25pcHBldCJZChBTZWFyY2hDaGF0c0Vycm9yEjwKDGdyYXBoX2ZhaWxlZBgBIAEoCzIkLmFnZW50cmVwbC52MS5TZWFyY2hDaGF0c0dyYXBoRmFpbGVkSABCBwoFY2F1c2UiKAoWU2VhcmNoQ2hhdHNHcmFwaEZhaWxlZBIOCgZkZXRhaWwYASABKAlCKlooYWdlbnRyZXBsL3Byb3RvL2FnZW50cmVwbC92MTthZ2VudHJlcGx2MWIGcHJvdG8z", [file_workspace_v1_workspace, file_learn_v1_endpoint_search_threads]);
 
 /**
  * SearchChats: the sidebar's search, while the Chat app is shown, asks which
- * threads' questions and answers say the typed words (zettel.v1.SearchThreads
+ * threads' questions and answers say the typed words (learn.v1.SearchThreads
  * states how words match). The rail keeps the threads whose NAME matches, as
  * it narrows every list, and also keeps every thread answered here, drawing
  * its snippet under the row. A blank query is invalid.
@@ -112,7 +112,7 @@ export type SearchChatsMatch = Message<"agentrepl.v1.SearchChatsMatch"> & {
   /**
    * The words around the best match in the thread, the matched words marked.
    *
-   * @generated from field: zettel.v1.Snippet snippet = 2;
+   * @generated from field: learn.v1.Snippet snippet = 2;
    */
   snippet?: Snippet | undefined;
 };
@@ -137,7 +137,7 @@ export type SearchChatsError = Message<"agentrepl.v1.SearchChatsError"> & {
    */
   cause: {
     /**
-     * zettel could not search its graph.
+     * learn could not search its graph.
      *
      * @generated from field: agentrepl.v1.SearchChatsGraphFailed graph_failed = 1;
      */
@@ -154,13 +154,13 @@ export const SearchChatsErrorSchema: GenMessage<SearchChatsError> = /*@__PURE__*
   messageDesc(file_agentrepl_v1_endpoint_search_chats, 4);
 
 /**
- * zettel could not search its graph.
+ * learn could not search its graph.
  *
  * @generated from message agentrepl.v1.SearchChatsGraphFailed
  */
 export type SearchChatsGraphFailed = Message<"agentrepl.v1.SearchChatsGraphFailed"> & {
   /**
-   * zettel's own account, verbatim.
+   * learn's own account, verbatim.
    *
    * @generated from field: string detail = 1;
    */

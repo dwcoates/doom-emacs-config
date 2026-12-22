@@ -1089,7 +1089,7 @@ func (s *sequence) BringUp(ctx context.Context, pending []wsm.Workspace) BringUp
 				"error": err.Error(),
 			})
 		} else {
-			log.Error("daemon.boot.bring_up", "a standalone service could not be made current; until it is, chat threads cannot record their graph (zettel) or merge gates cannot run (the test service)", dlog.Context{
+			log.Error("daemon.boot.bring_up", "a standalone service could not be made current; until it is, chat threads cannot record their graph (learn) or merge gates cannot run (the test service)", dlog.Context{
 				"error": err.Error(),
 			})
 		}

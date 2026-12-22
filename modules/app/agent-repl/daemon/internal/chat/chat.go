@@ -1,14 +1,14 @@
-// Package chat is the daemon's chat service: each zettel chat thread's view
+// Package chat is the daemon's chat service: each learn chat thread's view
 // (frontend.v1.ChatView), the gestures that move it, and the recording of the
-// thread's answered questions in zettel.
+// thread's answered questions in learn.
 //
 // A THREAD IS A WORKSPACE (wsm.WorkspaceKindThread), so its session, turns and
 // feed are the daemon's ordinary ones. This package adds what a chat has and
 // an agent workspace does not: the graph of questions asked of answers, held
-// by the zettel service, and the per-visit choice of which branch is shown.
+// by the learn service, and the per-visit choice of which branch is shown.
 //
 // WHERE EACH FACT COMES FROM:
-//   - the nodes: zettel (Thread, then every node this service records);
+//   - the nodes: learn (Thread, then every node this service records);
 //   - the question in flight: the daemon's own prompt records (an open turn
 //     carrying its wsm.ThreadQuestion, or a held prompt carrying its
 //     wsm.ThreadAsk), read again at every edge that can change them;
@@ -19,7 +19,7 @@
 //     starts a fresh visit.
 //
 // THE FEED SINK IS CALLED UNDER THE FEED RESOLVER'S LOCK, so the three sink
-// methods only touch this service's memory; every read of zettel or the
+// methods only touch this service's memory; every read of learn or the
 // database they cause runs as a job (Deps.Go).
 package chat
 
@@ -34,7 +34,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	frontendv1 "agentrepl/proto/frontend/v1"
-	zettelv1 "agentrepl/proto/zettel/v1"
+	learnv1 "agentrepl/proto/learn/v1"
 
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/holdfold"
@@ -42,10 +42,10 @@ import (
 	"agent-repld/internal/inflight"
 	"agent-repld/internal/publish"
 	"agent-repld/internal/wsm"
-	"agent-repld/internal/zettelclient"
+	"agent-repld/internal/learnclient"
 )
 
-// NodeID is a zettel node's id.
+// NodeID is a learn node's id.
 type NodeID string
 
 // Direction is which way a sibling switch moves.
@@ -76,7 +76,7 @@ type Highlight struct {
 	// Node is the answer's node.
 	Node NodeID
 	// Quote is the highlighted words and their context.
-	Quote *zettelv1.NodeQuote
+	Quote *learnv1.NodeQuote
 }
 
 // Turns is the daemon's prompt records, as this service reads them (wsm.DB).
@@ -88,8 +88,8 @@ type Turns interface {
 
 // Deps are the service's collaborators. Every field is required but Go.
 type Deps struct {
-	// Zettel holds the graph.
-	Zettel zettelclient.Client
+	// Learn holds the graph.
+	Learn learnclient.Client
 	// Turns reads the threads' prompt records.
 	Turns Turns
 	// Log answers a thread's logger.
@@ -124,8 +124,8 @@ type Service struct {
 
 // New builds the service.
 func New(deps Deps) *Service {
-	if deps.Zettel == nil || deps.Turns == nil || deps.Log == nil || deps.Context == nil || deps.Outline == nil || deps.Abbreviator == nil || deps.Name == nil {
-		panic("chat: Zettel, Turns, Log, Context, Outline, Abbreviator and Name are required")
+	if deps.Learn == nil || deps.Turns == nil || deps.Log == nil || deps.Context == nil || deps.Outline == nil || deps.Abbreviator == nil || deps.Name == nil {
+		panic("chat: Learn, Turns, Log, Context, Outline, Abbreviator and Name are required")
 	}
 	if deps.Go == nil {
 		deps.Go = inflight.Go
@@ -141,7 +141,7 @@ type thread struct {
 	// loaded marks that nodes holds the thread's graph; until then the thread
 	// has no view and the feed's edges about it are not kept.
 	loaded bool
-	nodes  map[NodeID]*zettelv1.Node
+	nodes  map[NodeID]*learnv1.Node
 	// order is every node, oldest first.
 	order []NodeID
 	// picks is, per node on the shown path, which child is shown below it:
@@ -197,7 +197,7 @@ func (s *Service) state(id ids.WorkspaceID) *thread {
 	if !ok {
 		t = &thread{
 			id: id, topic: publish.NewLatestOnly[*frontendv1.ChatView](),
-			nodes: map[NodeID]*zettelv1.Node{}, picks: map[NodeID]NodeID{},
+			nodes: map[NodeID]*learnv1.Node{}, picks: map[NodeID]NodeID{},
 			prose: map[ids.TurnID]string{}, answered: map[ids.TurnID]answeredTurn{}, ended: map[ids.TurnID]bool{},
 			abbreviating: map[ids.TurnID]bool{}, minted: map[ids.TurnID]string{}, unabbreviated: map[ids.TurnID]bool{},
 		}
@@ -226,7 +226,7 @@ func (s *Service) Open(ctx context.Context, id ids.WorkspaceID) error {
 // Asked is told a question was submitted, asked from ASKED (what Ask
 // answered): the highlight it quoted is consumed, and the thread's questions
 // in flight are read again.
-func (s *Service) Asked(ctx context.Context, id ids.WorkspaceID, asked *zettelv1.NodeParent) error {
+func (s *Service) Asked(ctx context.Context, id ids.WorkspaceID, asked *learnv1.NodeParent) error {
 	if err := s.ensureLoaded(ctx, id); err != nil {
 		return err
 	}
@@ -240,7 +240,7 @@ func (s *Service) Asked(ctx context.Context, id ids.WorkspaceID, asked *zettelv1
 	return s.refresh(ctx, id)
 }
 
-// ensureLoaded reads the thread's graph from zettel the first time.
+// ensureLoaded reads the thread's graph from learn the first time.
 func (s *Service) ensureLoaded(ctx context.Context, id ids.WorkspaceID) error {
 	s.mu.Lock()
 	loaded := s.state(id).loaded
@@ -248,9 +248,9 @@ func (s *Service) ensureLoaded(ctx context.Context, id ids.WorkspaceID) error {
 	if loaded {
 		return nil
 	}
-	nodes, err := s.deps.Zettel.Thread(ctx, id)
+	nodes, err := s.deps.Learn.Thread(ctx, id)
 	if err != nil {
-		s.deps.Log(id).Error("daemon.chat.load_failed", "the thread's graph could not be read from zettel", dlog.Context{
+		s.deps.Log(id).Error("daemon.chat.load_failed", "the thread's graph could not be read from learn", dlog.Context{
 			"thread": string(id), "cause": err.Error(),
 		})
 		return err
@@ -268,7 +268,7 @@ func (s *Service) ensureLoaded(ctx context.Context, id ids.WorkspaceID) error {
 	s.publish(t)
 	owed := t.owedAbbreviations()
 	s.mu.Unlock()
-	s.deps.Log(id).Debug("daemon.chat.loaded", "the thread's graph was read from zettel", dlog.Context{
+	s.deps.Log(id).Debug("daemon.chat.loaded", "the thread's graph was read from learn", dlog.Context{
 		"thread": string(id), "nodes": len(nodes), "abbreviations_owed": len(owed),
 	})
 	s.abbreviateAll(owed)
@@ -361,7 +361,7 @@ func (s *Service) AnswerProse(ws ids.WorkspaceID, turn ids.TurnID, markdown stri
 // folded (one turn is one question), so a fold concerns no thread.
 func (s *Service) PromptFolded(ids.WorkspaceID, ids.TurnID, ids.TurnID) {}
 
-// TurnAnswered records a turn's answer in zettel when the turn was a thread
+// TurnAnswered records a turn's answer in learn when the turn was a thread
 // question. It is told for every workspace and every plane, so the turn's own
 // record decides: a turn with no question records nothing.
 func (s *Service) TurnAnswered(ws ids.WorkspaceID, turn ids.TurnID, markdown string) {
@@ -423,16 +423,16 @@ func (s *Service) record(ctx context.Context, ws ids.WorkspaceID, turn ids.TurnI
 	// the recording is in flight is held in minted and set below, under the
 	// same lock that adds the node, so it is never lost between the two.
 	early := s.takeMinted(ws, turn)
-	node, err := s.deps.Zettel.RecordExchange(ctx, ws, turn, *row.Question, early, markdown)
+	node, err := s.deps.Learn.RecordExchange(ctx, ws, turn, *row.Question, early, markdown)
 	if err != nil {
-		log.Error("daemon.chat.record_failed", "an answered thread question could not be recorded in zettel", dlog.Context{
+		log.Error("daemon.chat.record_failed", "an answered thread question could not be recorded in learn", dlog.Context{
 			"thread": string(ws), "turn": string(turn), "parent": row.Question.Parent.String(), "cause": err.Error(),
 		})
 		s.holdMinted(ws, turn, early)
 		s.forgetAnswer(ws, turn)
 		return
 	}
-	log.Info("daemon.chat.recorded", "an answered thread question was recorded in zettel", dlog.Context{
+	log.Info("daemon.chat.recorded", "an answered thread question was recorded in learn", dlog.Context{
 		"thread": string(ws), "turn": string(turn), "node": node.GetId().GetId(),
 	})
 	s.mu.Lock()
@@ -479,7 +479,7 @@ func (s *Service) forgetAnswer(ws ids.WorkspaceID, turn ids.TurnID) {
 // highlighted answer when there is one, else the end of the shown path, else
 // the start of the thread. The highlight stands until Asked is told the
 // question was submitted.
-func (s *Service) Ask(ctx context.Context, id ids.WorkspaceID) (*zettelv1.NodeParent, error) {
+func (s *Service) Ask(ctx context.Context, id ids.WorkspaceID) (*learnv1.NodeParent, error) {
 	if err := s.ensureLoaded(ctx, id); err != nil {
 		return nil, err
 	}
@@ -500,7 +500,7 @@ func (s *Service) Ask(ctx context.Context, id ids.WorkspaceID) (*zettelv1.NodePa
 	if _, pending := t.pending(); pending {
 		return nil, ErrAwaitingFirstAnswer
 	}
-	return &zettelv1.NodeParent{Origin: &zettelv1.NodeParent_ThreadStart{ThreadStart: &zettelv1.NodeParentThreadStart{}}}, nil
+	return &learnv1.NodeParent{Origin: &learnv1.NodeParent_ThreadStart{ThreadStart: &learnv1.NodeParentThreadStart{}}}, nil
 }
 
 // SwitchSibling shows the sibling before or after a shown node.
@@ -546,14 +546,14 @@ func (s *Service) Select(ctx context.Context, id ids.WorkspaceID, h *Highlight) 
 	return nil
 }
 
-// Delete destroys a thread's graph in zettel and forgets every view and
-// question in flight held of it (workspace.ThreadGraphs). A thread zettel
+// Delete destroys a thread's graph in learn and forgets every view and
+// question in flight held of it (workspace.ThreadGraphs). A thread learn
 // holds nothing of deletes to nothing.
 func (s *Service) Delete(ctx context.Context, id ids.WorkspaceID) error {
 	log := s.deps.Log(id)
-	deleted, err := s.deps.Zettel.DeleteThread(ctx, id)
+	deleted, err := s.deps.Learn.DeleteThread(ctx, id)
 	if err != nil {
-		log.Error("daemon.chat.delete_failed", "the thread's graph could not be deleted in zettel; nothing of it was forgotten", dlog.Context{
+		log.Error("daemon.chat.delete_failed", "the thread's graph could not be deleted in learn; nothing of it was forgotten", dlog.Context{
 			"thread": string(id), "cause": err.Error(),
 		})
 		return err
@@ -569,10 +569,10 @@ func (s *Service) Delete(ctx context.Context, id ids.WorkspaceID) error {
 }
 
 // Search answers every thread whose questions or answers say QUERY's words,
-// the best match first, as zettel answers it. A failure is the caller's to
+// the best match first, as learn answers it. A failure is the caller's to
 // record, with the request it was serving.
-func (s *Service) Search(ctx context.Context, query string) ([]*zettelv1.SearchThreadsMatch, error) {
-	return s.deps.Zettel.SearchThreads(ctx, query)
+func (s *Service) Search(ctx context.Context, query string) ([]*learnv1.SearchThreadsMatch, error) {
+	return s.deps.Learn.SearchThreads(ctx, query)
 }
 
 // Sightings counts one sighting per named node, all or nothing.
@@ -582,17 +582,17 @@ func (s *Service) Sightings(ctx context.Context, id ids.WorkspaceID, nodes []Nod
 	}
 	s.mu.Lock()
 	t := s.state(id)
-	named := make([]*zettelv1.NodeId, 0, len(nodes))
+	named := make([]*learnv1.NodeId, 0, len(nodes))
 	for _, n := range nodes {
 		if t.nodes[n] == nil {
 			s.mu.Unlock()
 			return ErrUnknownNode
 		}
-		named = append(named, &zettelv1.NodeId{Id: string(n)})
+		named = append(named, &learnv1.NodeId{Id: string(n)})
 	}
 	s.mu.Unlock()
-	if err := s.deps.Zettel.RecordSightings(ctx, named); err != nil {
-		s.deps.Log(id).Error("daemon.chat.sightings_failed", "the thread's sightings could not be recorded in zettel", dlog.Context{
+	if err := s.deps.Learn.RecordSightings(ctx, named); err != nil {
+		s.deps.Log(id).Error("daemon.chat.sightings_failed", "the thread's sightings could not be recorded in learn", dlog.Context{
 			"thread": string(id), "nodes": len(nodes), "cause": err.Error(),
 		})
 		return err
@@ -602,7 +602,7 @@ func (s *Service) Sightings(ctx context.Context, id ids.WorkspaceID, nodes []Nod
 	for _, n := range nodes {
 		if node := t.nodes[n]; node != nil {
 			if node.Sightings == nil {
-				node.Sightings = &zettelv1.NodeSightings{}
+				node.Sightings = &learnv1.NodeSightings{}
 			}
 			node.Sightings.Count++
 		}
@@ -613,7 +613,7 @@ func (s *Service) Sightings(ctx context.Context, id ids.WorkspaceID, nodes []Nod
 // ---- The thread's graph ----
 
 // add keeps one node, once.
-func (t *thread) add(n *zettelv1.Node) {
+func (t *thread) add(n *learnv1.Node) {
 	id := NodeID(n.GetId().GetId())
 	if _, ok := t.nodes[id]; ok {
 		t.nodes[id] = n
@@ -665,7 +665,7 @@ func (t *thread) inFlight() []wsm.Turn {
 func (t *thread) recordedTurn(turn ids.TurnID) bool { return t.nodeOfTurn(turn) != nil }
 
 // nodeOfTurn answers the node a turn was recorded as, nil while it is none.
-func (t *thread) nodeOfTurn(turn ids.TurnID) *zettelv1.Node {
+func (t *thread) nodeOfTurn(turn ids.TurnID) *learnv1.Node {
 	for _, n := range t.nodes {
 		if ids.TurnID(n.GetTurn().GetTurnId()) == turn {
 			return n
@@ -675,14 +675,14 @@ func (t *thread) nodeOfTurn(turn ids.TurnID) *zettelv1.Node {
 }
 
 // parentOf answers the node a node was asked of, "" for a thread's root.
-func parentOf(n *zettelv1.Node) NodeID {
+func parentOf(n *learnv1.Node) NodeID {
 	return NodeID(n.GetParent().GetNode().GetNode().GetId())
 }
 
 // askedOf is a question's parent: asked of node's current revision, quoting
 // quote when set.
-func askedOf(node *zettelv1.Node, quote *zettelv1.NodeQuote) *zettelv1.NodeParent {
-	return &zettelv1.NodeParent{Origin: &zettelv1.NodeParent_Node{Node: &zettelv1.NodeParentNode{
+func askedOf(node *learnv1.Node, quote *learnv1.NodeQuote) *learnv1.NodeParent {
+	return &learnv1.NodeParent{Origin: &learnv1.NodeParent_Node{Node: &learnv1.NodeParentNode{
 		Node:     node.GetId(),
 		Revision: node.GetAnswer().GetNumber(),
 		Quote:    quote,

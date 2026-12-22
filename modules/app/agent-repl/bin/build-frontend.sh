@@ -44,7 +44,7 @@
 #               ~/.cache/agent-repl/bin/vendor-holder. The shim spawns it to
 #               hold each session's vendor child, so a shim without it starts
 #               no session: in the default set for the same reason as `lock`.
-#   7. zettel  — Go, built with `go build` -> ~/.cache/agent-repl/bin/zettel,
+#   7. learn  — Go, built with `go build` -> ~/.cache/agent-repl/bin/learn,
 #               the knowledge-graph service (a launchd service like the store)
 #   8. tests   — Go, built with `go build` ->
 #               ~/.cache/agent-repl/bin/agent-repl-tests, the test service that
@@ -117,7 +117,7 @@
 #   lock    -> DIR/cache-bin/shim-lock
 #   vendor-holder -> DIR/cache-bin/vendor-holder
 #   sockethold -> DIR/cache-bin/sockethold
-#   zettel  -> DIR/cache-bin/zettel
+#   learn  -> DIR/cache-bin/learn
 #   tests   -> DIR/cache-bin/agent-repl-tests
 #   persistent-wifi -> DIR/cache-bin/agent-repl-wifi
 #   watcher -> DIR/cache-bin/agent-repl-watcher
@@ -200,7 +200,7 @@
 #
 # Usage:
 #   build-frontend.sh [--force] [--dry-run] [-v] [--out DIR]
-#                     [shim|webapp|daemon|store|sidecar|lock|vendor-holder|sockethold|zettel|tests|persistent-wifi|watcher|login|chessboard|news-digest|resources|proto|deps|gc ...]
+#                     [shim|webapp|daemon|store|sidecar|lock|vendor-holder|sockethold|learn|tests|persistent-wifi|watcher|login|chessboard|news-digest|resources|proto|deps|gc ...]
 #     --force            rebuild the selected artifacts unconditionally
 #     --out DIR          staging mode: build every selected target into the
 #                        layout above under the ABSOLUTE DIR, never in place
@@ -241,7 +241,7 @@ SIDECAR_DIR="$ROOT/agent-shim/claude/shim-sidecar"
 LOCK_DIR="$ROOT/agent-shim/shim-lock"
 VENDOR_HOLDER_DIR="$ROOT/agent-shim/vendor-holder"
 SOCKETHOLD_DIR="$ROOT/agent-shim/sockethold"
-ZETTEL_DIR="$ROOT/zettel"
+LEARN_DIR="$ROOT/learn"
 TESTS_DIR="$ROOT/testservice"
 # The persistent-wifi service is a command of the daemon's module.
 WIFI_DIR="$ROOT/daemon"
@@ -305,7 +305,7 @@ while [ $# -gt 0 ]; do
             OUT_DIR="$2"
             shift
             ;;
-        shim|webapp|daemon|store|sidecar|lock|vendor-holder|sockethold|zettel|tests|persistent-wifi|watcher|login|chessboard|news-digest|resources|launcher|proto|deps|gc) TARGETS+=("$1") ;;
+        shim|webapp|daemon|store|sidecar|lock|vendor-holder|sockethold|learn|tests|persistent-wifi|watcher|login|chessboard|news-digest|resources|launcher|proto|deps|gc) TARGETS+=("$1") ;;
         -h|--help)
             # The whole header comment, however long it grows.
             sed -n '2,/^set -euo pipefail/p' "${BASH_SOURCE[0]}" | sed '$d' | sed 's/^# \{0,1\}//'
@@ -370,7 +370,7 @@ SIDECAR_ARTIFACT="$CACHE_BIN/shim-claude-sidecar"
 LOCK_ARTIFACT="$CACHE_BIN/shim-lock"
 VENDOR_HOLDER_ARTIFACT="$CACHE_BIN/vendor-holder"
 SOCKETHOLD_ARTIFACT="$CACHE_BIN/sockethold"
-ZETTEL_ARTIFACT="$CACHE_BIN/zettel"
+LEARN_ARTIFACT="$CACHE_BIN/learn"
 TESTS_ARTIFACT="$CACHE_BIN/agent-repl-tests"
 WIFI_ARTIFACT="$CACHE_BIN/agent-repl-wifi"
 WATCHER_ARTIFACT="$CACHE_BIN/agent-repl-watcher"
@@ -409,7 +409,7 @@ SIDECAR_SHA_STAMP="$CACHE_BIN/.shim-claude-sidecar.built-sha"
 LOCK_SHA_STAMP="$CACHE_BIN/.shim-lock.built-sha"
 VENDOR_HOLDER_SHA_STAMP="$CACHE_BIN/.vendor-holder.built-sha"
 SOCKETHOLD_SHA_STAMP="$CACHE_BIN/.sockethold.built-sha"
-ZETTEL_SHA_STAMP="$CACHE_BIN/.zettel.built-sha"
+LEARN_SHA_STAMP="$CACHE_BIN/.learn.built-sha"
 TESTS_SHA_STAMP="$CACHE_BIN/.agent-repl-tests.built-sha"
 WIFI_SHA_STAMP="$CACHE_BIN/.agent-repl-wifi.built-sha"
 WATCHER_SHA_STAMP="$CACHE_BIN/.agent-repl-watcher.built-sha"
@@ -432,7 +432,7 @@ SIDECAR_TREE_STAMP="$CACHE_BIN/.shim-claude-sidecar.source-tree"
 LOCK_TREE_STAMP="$CACHE_BIN/.shim-lock.source-tree"
 VENDOR_HOLDER_TREE_STAMP="$CACHE_BIN/.vendor-holder.source-tree"
 SOCKETHOLD_TREE_STAMP="$CACHE_BIN/.sockethold.source-tree"
-ZETTEL_TREE_STAMP="$CACHE_BIN/.zettel.source-tree"
+LEARN_TREE_STAMP="$CACHE_BIN/.learn.source-tree"
 TESTS_TREE_STAMP="$CACHE_BIN/.agent-repl-tests.source-tree"
 WIFI_TREE_STAMP="$CACHE_BIN/.agent-repl-wifi.source-tree"
 WATCHER_TREE_STAMP="$CACHE_BIN/.agent-repl-watcher.source-tree"
@@ -1126,7 +1126,7 @@ for target in "${TARGETS[@]}"; do
         lock)   build_service shim-lock "$LOCK_DIR" "$LOCK_ARTIFACT" "$LOCK_SHA_STAMP" "$LOCK_TREE_STAMP" ;;
         vendor-holder) build_service vendor-holder "$VENDOR_HOLDER_DIR" "$VENDOR_HOLDER_ARTIFACT" "$VENDOR_HOLDER_SHA_STAMP" "$VENDOR_HOLDER_TREE_STAMP" ;;
         sockethold) build_service sockethold "$SOCKETHOLD_DIR" "$SOCKETHOLD_ARTIFACT" "$SOCKETHOLD_SHA_STAMP" "$SOCKETHOLD_TREE_STAMP" ;;
-        zettel) build_service zettel "$ZETTEL_DIR" "$ZETTEL_ARTIFACT" "$ZETTEL_SHA_STAMP" "$ZETTEL_TREE_STAMP" ;;
+        learn) build_service learn "$LEARN_DIR" "$LEARN_ARTIFACT" "$LEARN_SHA_STAMP" "$LEARN_TREE_STAMP" ;;
         proto)  build_proto ;;
         tests)  build_service agent-repl-tests "$TESTS_DIR" "$TESTS_ARTIFACT" "$TESTS_SHA_STAMP" "$TESTS_TREE_STAMP" ;;
         persistent-wifi) build_service agent-repl-wifi "$WIFI_DIR" "$WIFI_ARTIFACT" "$WIFI_SHA_STAMP" "$WIFI_TREE_STAMP" "$WIFI_PACKAGE" ;;

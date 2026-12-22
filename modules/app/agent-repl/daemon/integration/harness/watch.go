@@ -381,7 +381,7 @@ func (d *Daemon) WatchRosterOn(client rosterClient) *Stream[*frontendv1.RosterPu
 		})
 }
 
-// WatchChat opens a zettel chat thread's chat view stream, each push the
+// WatchChat opens a learn chat thread's chat view stream, each push the
 // thread's whole view.
 func (d *Daemon) WatchChat(thread *workspacev1.WorkspaceRef) *Stream[*frontendv1.ChatView] {
 	d.t.Helper()

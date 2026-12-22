@@ -42,7 +42,7 @@ type Deps struct {
 	// with that roster's revision (sidebar.Resolver.Row), for the answer.
 	Row func(ws ids.WorkspaceID) (*frontendv1.RosterRow, uint64, bool)
 	// Thread reports whether the roster last resolved lists the workspace as
-	// a zettel chat thread, with that roster's revision
+	// a learn chat thread, with that roster's revision
 	// (sidebar.Resolver.Thread): a thread has no row, and is answered so.
 	Thread func(ws ids.WorkspaceID) (uint64, bool)
 	// Now stamps every frame.

@@ -27,7 +27,7 @@ shapes below were decided in-session rather than iterated with the owner.
   with their persisted summaries (`workspace_summaries`, 373 rows), so the
   facts exist; only a read was missing.
 - CONSEQUENCES:
-  - Zettel chat threads and merge workspaces are registry rows too, and are
+  - Learn chat threads and merge workspaces are registry rows too, and are
     deliberately not answered: neither is a piece of work an agent looks for.
   - The summary is the persisted synthesized summary only. The topbar also
     falls back to the vendor's ai-title while no distillation has landed;

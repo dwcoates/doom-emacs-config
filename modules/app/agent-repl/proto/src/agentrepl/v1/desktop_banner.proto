@@ -76,7 +76,7 @@ message DesktopBannerPostOutcome {
     // draw it on screen: notifications are allowed, alerts are on, and their
     // style is banners or alerts. The daemon rings the banner's chime on this
     // answer alone, so a sound always means a banner on screen. No Focus on
-    // now silences Zettel (`silenced` otherwise).
+    // now silences Learn (`silenced` otherwise).
     DesktopBannerPostOutcomePosted posted = 1;
     // Zettel's notification settings keep the banner off the screen, so it was
     // not posted. Remedied only in System Settings → Notifications → Zettel.

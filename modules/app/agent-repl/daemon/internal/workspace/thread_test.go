@@ -129,7 +129,7 @@ func TestCreateThreadOpensTheThreadInTheChatService(t *testing.T) {
 		openErr error
 	}{
 		{name: "it opens"},
-		{name: "it will not open yet", openErr: errors.New("zettel is down")},
+		{name: "it will not open yet", openErr: errors.New("learn is down")},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

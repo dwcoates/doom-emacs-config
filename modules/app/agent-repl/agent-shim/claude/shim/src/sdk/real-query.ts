@@ -565,7 +565,7 @@ export function asQueryLike(query: object): QueryLike {
  * the vendor's agent-to-agent tools, and every settings source (which
  * `denied.by_policy` gate emissions need).
  *
- * A CHAT SESSION answers questions in a zettel thread and must inherit nothing
+ * A CHAT SESSION answers questions in a learn thread and must inherit nothing
  * of the user's agent setup: no settings sources (so no skills, CLAUDE.md or
  * memory), no tools of any kind, no MCP servers, no hooks, and the daemon's system prompt
  * in place of the coding preset.

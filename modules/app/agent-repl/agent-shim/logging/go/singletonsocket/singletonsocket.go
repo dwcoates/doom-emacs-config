@@ -1,5 +1,5 @@
 // Package singletonsocket binds the unix socket of a SINGLETON SERVICE — the
-// store, zettel — where the socket file is the service's token: a live
+// store, learn — where the socket file is the service's token: a live
 // listener on the path means another instance is serving, and must never be
 // stolen from; a socket nobody answers on is a corpse a crashed instance left,
 // and is reclaimed.

@@ -462,7 +462,7 @@ export enum PromptOrigin {
   PULL_REQUEST_NOTICE = 47,
 
   /**
-   * A prompt Emacs sends to the zettel chat thread viewed last without
+   * A prompt Emacs sends to the learn chat thread viewed last without
    * switching to it (`SPC C-SPC`): the words are read in the minibuffer and
    * the frame stays where it is. Its one Emacs send site is
    * `agent-repl-thread-send-background`.

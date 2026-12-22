@@ -1,5 +1,5 @@
 // Package recordlog is the one record writer of agent-repl's standalone
-// services (zettel, the test service): every record a service writes goes
+// services (learn, the test service): every record a service writes goes
 // through a Logger, as one JSON line in the record shape every agent-repl
 // runtime shares (timestamp, runtime, pid, level, verbosity, operation,
 // message, site, template, context), so bin/logs.sh merges it with the

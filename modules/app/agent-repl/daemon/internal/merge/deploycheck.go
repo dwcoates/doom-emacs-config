@@ -134,8 +134,8 @@ type Decision struct {
 }
 
 // The spans of a deploy check a Meter records: how long its deploy rolled out
-// before its intake was told (the sidebar's "HOT-LOADING ZETTEL"), how long the
-// intake then assessed it ("ASSESSING ZETTEL HEALTH"), and both together.
+// before its intake was told (the sidebar's "HOT-LOADING LEARN"), how long the
+// intake then assessed it ("ASSESSING LEARN HEALTH"), and both together.
 const (
 	DeployCheckSpanRollout    = "rollout"
 	DeployCheckSpanAssessment = "assessment"

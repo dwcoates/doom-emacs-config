@@ -8,7 +8,7 @@ import (
 
 	conversationv1 "agentrepl/proto/conversation/v1"
 	frontendv1 "agentrepl/proto/frontend/v1"
-	zettelv1 "agentrepl/proto/zettel/v1"
+	learnv1 "agentrepl/proto/learn/v1"
 
 	"google.golang.org/protobuf/proto"
 
@@ -836,11 +836,11 @@ func stSaid(text string) *conversationv1.UserSaid {
 	}}}}
 }
 
-// stThreadQuestion is a zettel thread's question, asked of a quoted node.
+// stThreadQuestion is a learn thread's question, asked of a quoted node.
 func stThreadQuestion() *ThreadQuestion {
-	return &ThreadQuestion{Text: "What is hydronium?", Parent: &zettelv1.NodeParent{Origin: &zettelv1.NodeParent_Node{Node: &zettelv1.NodeParentNode{
-		Node: &zettelv1.NodeId{Id: "n1"}, Revision: &zettelv1.RevisionNumber{Number: 1},
-		Quote: &zettelv1.NodeQuote{Text: "forms hydronium"},
+	return &ThreadQuestion{Text: "What is hydronium?", Parent: &learnv1.NodeParent{Origin: &learnv1.NodeParent_Node{Node: &learnv1.NodeParentNode{
+		Node: &learnv1.NodeId{Id: "n1"}, Revision: &learnv1.RevisionNumber{Number: 1},
+		Quote: &learnv1.NodeQuote{Text: "forms hydronium"},
 	}}}}
 }
 

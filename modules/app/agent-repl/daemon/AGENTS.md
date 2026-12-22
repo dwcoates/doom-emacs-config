@@ -1450,7 +1450,7 @@ landing however many commits it carries) run `deploy.Deployer.Deploy`:
 
 1. build into `<state>/deploy/staging/<nonce>` (`ScriptBuilder`: `make -C
    proto all`, then `bin/build-frontend.sh --out <staging> <target>` for
-   shim, webapp, daemon, store, sidecar, zettel, lock, and on macOS
+   shim, webapp, daemon, store, sidecar, learn, lock, and on macOS
    `launcher`, staged as `cache-bin/Zettel.app`, `LauncherStaged`). THE STAGED
    LAYOUT NEVER CHANGES: the deploy is run by the running daemon, built from the
    previous revision, which hashes and installs what the new revision's script

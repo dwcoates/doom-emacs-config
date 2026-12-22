@@ -41,8 +41,8 @@ func TestFakeDeployBuilderStagesTheServicesTheWorldRuns(t *testing.T) {
 			want: func(_, _, _ string) string { return fakeServiceBinary("shim-store") }},
 		{name: "no real sidecar stages the placeholder", service: "shim-claude-sidecar",
 			want: func(_, _, _ string) string { return fakeServiceBinary("shim-claude-sidecar") }},
-		{name: "zettel stages the placeholder beside real services", real: true, service: "zettel",
-			want: func(_, _, _ string) string { return fakeServiceBinary("zettel") }},
+		{name: "learn stages the placeholder beside real services", real: true, service: "learn",
+			want: func(_, _, _ string) string { return fakeServiceBinary("learn") }},
 		{name: "a real test service is staged as a link to its binary", realTests: true, service: "agent-repl-tests",
 			want: func(_, _, tests string) string { return readOrFail(t, tests) }},
 		{name: "no real test service stages the placeholder", service: "agent-repl-tests",
@@ -67,8 +67,8 @@ func TestFakeDeployBuilderStagesTheServicesTheWorldRuns(t *testing.T) {
 			want: func(_, _, _ string) string { return "the real Resource Manager\n" }},
 		{name: "no real Resource Manager stages the placeholder", service: "agent-repl-resources",
 			want: func(_, _, _ string) string { return fakeServiceBinary("agent-repl-resources") }},
-		{name: "zettel stages the placeholder beside placeholder services", service: "zettel",
-			want: func(_, _, _ string) string { return fakeServiceBinary("zettel") }},
+		{name: "learn stages the placeholder beside placeholder services", service: "learn",
+			want: func(_, _, _ string) string { return fakeServiceBinary("learn") }},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -211,7 +211,7 @@ func readOrFail(t *testing.T, path string) string {
 // build, so a world can restate them under a handover successor once the
 // incumbent StageDeployBuild named has exited.
 func TestStateServiceBuildsNamesThePidItIsGiven(t *testing.T) {
-	for _, service := range []string{buildreport.ServiceStore, buildreport.ServiceSidecar, buildreport.ServiceZettel, buildreport.ServiceTests} {
+	for _, service := range []string{buildreport.ServiceStore, buildreport.ServiceSidecar, buildreport.ServiceLearn, buildreport.ServiceTests} {
 		t.Run(service, func(t *testing.T) {
 			// Arrange
 			d := &Daemon{t: t, LockDir: t.TempDir(), Deploy: &DeployBuilder{}}
@@ -233,7 +233,7 @@ func TestStateServiceBuildsNamesThePidItIsGiven(t *testing.T) {
 }
 
 // TestPlaceholderServicesAreTheOnesNoWorldRunsForReal pins which services the
-// harness states the builds of: zettel in every world, the store and the
+// harness states the builds of: learn in every world, the store and the
 // sidecar only in a world that runs no real ones, and the test service only
 // in a world that runs none.
 func TestPlaceholderServicesAreTheOnesNoWorldRunsForReal(t *testing.T) {
@@ -242,15 +242,15 @@ func TestPlaceholderServicesAreTheOnesNoWorldRunsForReal(t *testing.T) {
 		sources DeploySources
 		want    []string
 	}{
-		{name: "no real services", sources: DeploySources{}, want: []string{buildreport.ServiceStore, buildreport.ServiceSidecar, buildreport.ServiceZettel, buildreport.ServiceWatcher, buildreport.ServiceTests, buildreport.ServicePersistentWifi, buildreport.ServiceLogin, buildreport.ServiceChessboard, buildreport.ServiceNewsDigest, buildreport.ServiceResources}},
-		{name: "a real store and sidecar", sources: DeploySources{Store: "/bin/store", Sidecar: "/bin/sidecar"}, want: []string{buildreport.ServiceZettel, buildreport.ServiceWatcher, buildreport.ServiceTests, buildreport.ServicePersistentWifi, buildreport.ServiceLogin, buildreport.ServiceChessboard, buildreport.ServiceNewsDigest, buildreport.ServiceResources}},
-		{name: "a real test service", sources: DeploySources{Tests: "/bin/tests"}, want: []string{buildreport.ServiceStore, buildreport.ServiceSidecar, buildreport.ServiceZettel, buildreport.ServiceWatcher, buildreport.ServicePersistentWifi, buildreport.ServiceLogin, buildreport.ServiceChessboard, buildreport.ServiceNewsDigest, buildreport.ServiceResources}},
-		{name: "a real persistent-wifi service", sources: DeploySources{Wifi: "/bin/wifi"}, want: []string{buildreport.ServiceStore, buildreport.ServiceSidecar, buildreport.ServiceZettel, buildreport.ServiceWatcher, buildreport.ServiceTests, buildreport.ServiceLogin, buildreport.ServiceChessboard, buildreport.ServiceNewsDigest, buildreport.ServiceResources}},
-		{name: "a real login service", sources: DeploySources{Login: "/bin/login"}, want: []string{buildreport.ServiceStore, buildreport.ServiceSidecar, buildreport.ServiceZettel, buildreport.ServiceWatcher, buildreport.ServiceTests, buildreport.ServicePersistentWifi, buildreport.ServiceChessboard, buildreport.ServiceNewsDigest, buildreport.ServiceResources}},
-		{name: "a real chess board service", sources: DeploySources{Chessboard: "/bin/chessboard"}, want: []string{buildreport.ServiceStore, buildreport.ServiceSidecar, buildreport.ServiceZettel, buildreport.ServiceWatcher, buildreport.ServiceTests, buildreport.ServicePersistentWifi, buildreport.ServiceLogin, buildreport.ServiceNewsDigest, buildreport.ServiceResources}},
-		{name: "a real news digest service", sources: DeploySources{NewsDigest: "/bin/newsdigest"}, want: []string{buildreport.ServiceStore, buildreport.ServiceSidecar, buildreport.ServiceZettel, buildreport.ServiceWatcher, buildreport.ServiceTests, buildreport.ServicePersistentWifi, buildreport.ServiceLogin, buildreport.ServiceChessboard, buildreport.ServiceResources}},
-		{name: "a real Resource Manager", sources: DeploySources{Resources: "/bin/resources"}, want: []string{buildreport.ServiceStore, buildreport.ServiceSidecar, buildreport.ServiceZettel, buildreport.ServiceWatcher, buildreport.ServiceTests, buildreport.ServicePersistentWifi, buildreport.ServiceLogin, buildreport.ServiceChessboard, buildreport.ServiceNewsDigest}},
-		{name: "every service real but zettel and the Watcher", sources: DeploySources{Store: "/bin/store", Sidecar: "/bin/sidecar", Tests: "/bin/tests", Wifi: "/bin/wifi", Login: "/bin/login", Chessboard: "/bin/chessboard", NewsDigest: "/bin/newsdigest", Resources: "/bin/resources"}, want: []string{buildreport.ServiceZettel, buildreport.ServiceWatcher}},
+		{name: "no real services", sources: DeploySources{}, want: []string{buildreport.ServiceStore, buildreport.ServiceSidecar, buildreport.ServiceLearn, buildreport.ServiceWatcher, buildreport.ServiceTests, buildreport.ServicePersistentWifi, buildreport.ServiceLogin, buildreport.ServiceChessboard, buildreport.ServiceNewsDigest, buildreport.ServiceResources}},
+		{name: "a real store and sidecar", sources: DeploySources{Store: "/bin/store", Sidecar: "/bin/sidecar"}, want: []string{buildreport.ServiceLearn, buildreport.ServiceWatcher, buildreport.ServiceTests, buildreport.ServicePersistentWifi, buildreport.ServiceLogin, buildreport.ServiceChessboard, buildreport.ServiceNewsDigest, buildreport.ServiceResources}},
+		{name: "a real test service", sources: DeploySources{Tests: "/bin/tests"}, want: []string{buildreport.ServiceStore, buildreport.ServiceSidecar, buildreport.ServiceLearn, buildreport.ServiceWatcher, buildreport.ServicePersistentWifi, buildreport.ServiceLogin, buildreport.ServiceChessboard, buildreport.ServiceNewsDigest, buildreport.ServiceResources}},
+		{name: "a real persistent-wifi service", sources: DeploySources{Wifi: "/bin/wifi"}, want: []string{buildreport.ServiceStore, buildreport.ServiceSidecar, buildreport.ServiceLearn, buildreport.ServiceWatcher, buildreport.ServiceTests, buildreport.ServiceLogin, buildreport.ServiceChessboard, buildreport.ServiceNewsDigest, buildreport.ServiceResources}},
+		{name: "a real login service", sources: DeploySources{Login: "/bin/login"}, want: []string{buildreport.ServiceStore, buildreport.ServiceSidecar, buildreport.ServiceLearn, buildreport.ServiceWatcher, buildreport.ServiceTests, buildreport.ServicePersistentWifi, buildreport.ServiceChessboard, buildreport.ServiceNewsDigest, buildreport.ServiceResources}},
+		{name: "a real chess board service", sources: DeploySources{Chessboard: "/bin/chessboard"}, want: []string{buildreport.ServiceStore, buildreport.ServiceSidecar, buildreport.ServiceLearn, buildreport.ServiceWatcher, buildreport.ServiceTests, buildreport.ServicePersistentWifi, buildreport.ServiceLogin, buildreport.ServiceNewsDigest, buildreport.ServiceResources}},
+		{name: "a real news digest service", sources: DeploySources{NewsDigest: "/bin/newsdigest"}, want: []string{buildreport.ServiceStore, buildreport.ServiceSidecar, buildreport.ServiceLearn, buildreport.ServiceWatcher, buildreport.ServiceTests, buildreport.ServicePersistentWifi, buildreport.ServiceLogin, buildreport.ServiceChessboard, buildreport.ServiceResources}},
+		{name: "a real Resource Manager", sources: DeploySources{Resources: "/bin/resources"}, want: []string{buildreport.ServiceStore, buildreport.ServiceSidecar, buildreport.ServiceLearn, buildreport.ServiceWatcher, buildreport.ServiceTests, buildreport.ServicePersistentWifi, buildreport.ServiceLogin, buildreport.ServiceChessboard, buildreport.ServiceNewsDigest}},
+		{name: "every service real but learn and the Watcher", sources: DeploySources{Store: "/bin/store", Sidecar: "/bin/sidecar", Tests: "/bin/tests", Wifi: "/bin/wifi", Login: "/bin/login", Chessboard: "/bin/chessboard", NewsDigest: "/bin/newsdigest", Resources: "/bin/resources"}, want: []string{buildreport.ServiceLearn, buildreport.ServiceWatcher}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -265,29 +265,29 @@ func TestPlaceholderServicesAreTheOnesNoWorldRunsForReal(t *testing.T) {
 	}
 }
 
-// TestUnservedZettelEnvNamesTheZettelSocketUnderDir pins the one statement
-// every test-daemon launcher makes: the zettel socket, under the world's dir.
-func TestUnservedZettelEnvNamesTheZettelSocketUnderDir(t *testing.T) {
+// TestUnservedLearnEnvNamesTheLearnSocketUnderDir pins the one statement
+// every test-daemon launcher makes: the learn socket, under the world's dir.
+func TestUnservedLearnEnvNamesTheLearnSocketUnderDir(t *testing.T) {
 	// Act
-	got := UnservedZettelEnv("/tmp/w")
+	got := UnservedLearnEnv("/tmp/w")
 
 	// Assert
-	if want := "AGENT_REPL_ZETTEL_SOCKET=/tmp/w/unused-zettel.sock"; got != want {
-		t.Fatalf("UnservedZettelEnv = %q, want %q", got, want)
+	if want := "AGENT_REPL_LEARN_SOCKET=/tmp/w/unused-learn.sock"; got != want {
+		t.Fatalf("UnservedLearnEnv = %q, want %q", got, want)
 	}
 }
 
-// TestTheHarnessDaemonStatesTheUnservedZettel pins the harness's own launcher
-// to UnservedZettelEnv, so no harness daemon can reach the owner's zettel. The
+// TestTheHarnessDaemonStatesTheUnservedLearn pins the harness's own launcher
+// to UnservedLearnEnv, so no harness daemon can reach the owner's learn. The
 // Emacs e2e world's launcher is pinned by its own package
-// (e2e/emacs_zettel_unit_test.go).
-func TestTheHarnessDaemonStatesTheUnservedZettel(t *testing.T) {
+// (e2e/emacs_learn_unit_test.go).
+func TestTheHarnessDaemonStatesTheUnservedLearn(t *testing.T) {
 	// Act
 	source := readOrFail(t, "daemon.go")
 
 	// Assert
-	if !strings.Contains(source, "UnservedZettelEnv(") {
-		t.Fatal("daemon.go states no UnservedZettelEnv")
+	if !strings.Contains(source, "UnservedLearnEnv(") {
+		t.Fatal("daemon.go states no UnservedLearnEnv")
 	}
 }
 

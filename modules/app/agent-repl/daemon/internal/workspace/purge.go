@@ -39,7 +39,7 @@ func purgeDueAt(record wsm.Workspace) (time.Time, bool) {
 
 // purge deletes everything a finished workspace RECORD still holds except its
 // branch: its session (when one is still held), a worktree still on disk, a
-// zettel chat thread's graph and directory, every vendor transcript filed
+// learn chat thread's graph and directory, every vendor transcript filed
 // under its directory, and its registry record. It is the daemon's own act,
 // three days after the finish (Purger), and the last step of an undone
 // creation (UndoCreation).

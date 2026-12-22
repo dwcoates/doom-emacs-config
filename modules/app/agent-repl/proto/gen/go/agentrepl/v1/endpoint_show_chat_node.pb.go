@@ -9,8 +9,8 @@
 package agentreplv1
 
 import (
+	v11 "agentrepl/proto/learn/v1"
 	v1 "agentrepl/proto/workspace/v1"
-	v11 "agentrepl/proto/zettel/v1"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	reflect "reflect"
@@ -620,10 +620,10 @@ var File_agentrepl_v1_endpoint_show_chat_node_proto protoreflect.FileDescriptor
 
 const file_agentrepl_v1_endpoint_show_chat_node_proto_rawDesc = "" +
 	"\n" +
-	"*agentrepl/v1/endpoint_show_chat_node.proto\x12\fagentrepl.v1\x1a\x1cworkspace/v1/workspace.proto\x1a\x16zettel/v1/zettel.proto\"p\n" +
+	"*agentrepl/v1/endpoint_show_chat_node.proto\x12\fagentrepl.v1\x1a\x1cworkspace/v1/workspace.proto\x1a\x14learn/v1/learn.proto\"o\n" +
 	"\x13ShowChatNodeRequest\x122\n" +
-	"\x06thread\x18\x01 \x01(\v2\x1a.workspace.v1.WorkspaceRefR\x06thread\x12%\n" +
-	"\x04node\x18\x02 \x01(\v2\x11.zettel.v1.NodeIdR\x04node\"\x98\x01\n" +
+	"\x06thread\x18\x01 \x01(\v2\x1a.workspace.v1.WorkspaceRefR\x06thread\x12$\n" +
+	"\x04node\x18\x02 \x01(\v2\x10.learn.v1.NodeIdR\x04node\"\x98\x01\n" +
 	"\x14ShowChatNodeResponse\x12=\n" +
 	"\asuccess\x18\x01 \x01(\v2!.agentrepl.v1.ShowChatNodeSuccessH\x00R\asuccess\x127\n" +
 	"\x05error\x18\x02 \x01(\v2\x1f.agentrepl.v1.ShowChatNodeErrorH\x00R\x05errorB\b\n" +
@@ -675,11 +675,11 @@ var file_agentrepl_v1_endpoint_show_chat_node_proto_goTypes = []any{
 	(*ShowChatNodeNotAThread)(nil),           // 8: agentrepl.v1.ShowChatNodeNotAThread
 	(*ShowChatNodeUnknownNode)(nil),          // 9: agentrepl.v1.ShowChatNodeUnknownNode
 	(*v1.WorkspaceRef)(nil),                  // 10: workspace.v1.WorkspaceRef
-	(*v11.NodeId)(nil),                       // 11: zettel.v1.NodeId
+	(*v11.NodeId)(nil),                       // 11: learn.v1.NodeId
 }
 var file_agentrepl_v1_endpoint_show_chat_node_proto_depIdxs = []int32{
 	10, // 0: agentrepl.v1.ShowChatNodeRequest.thread:type_name -> workspace.v1.WorkspaceRef
-	11, // 1: agentrepl.v1.ShowChatNodeRequest.node:type_name -> zettel.v1.NodeId
+	11, // 1: agentrepl.v1.ShowChatNodeRequest.node:type_name -> learn.v1.NodeId
 	2,  // 2: agentrepl.v1.ShowChatNodeResponse.success:type_name -> agentrepl.v1.ShowChatNodeSuccess
 	3,  // 3: agentrepl.v1.ShowChatNodeResponse.error:type_name -> agentrepl.v1.ShowChatNodeError
 	4,  // 4: agentrepl.v1.ShowChatNodeError.unknown_workspace:type_name -> agentrepl.v1.ShowChatNodeUnknownWorkspace

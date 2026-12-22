@@ -11,7 +11,7 @@ import (
 
 	conversationv1 "agentrepl/proto/conversation/v1"
 	frontendv1 "agentrepl/proto/frontend/v1"
-	zettelv1 "agentrepl/proto/zettel/v1"
+	learnv1 "agentrepl/proto/learn/v1"
 
 	"google.golang.org/protobuf/proto"
 
@@ -22,10 +22,10 @@ import (
 
 const thr = ids.WorkspaceID("thread-1")
 
-// fakeZettel is zettel in memory: RecordExchange is idempotent by turn, as the
+// fakeLearn is learn in memory: RecordExchange is idempotent by turn, as the
 // service's is.
-type fakeZettel struct {
-	nodes     []*zettelv1.Node
+type fakeLearn struct {
+	nodes     []*learnv1.Node
 	loadErr   error
 	recordErr error
 	sightErr  error
@@ -33,7 +33,7 @@ type fakeZettel struct {
 	now       int64
 	deleteErr error
 	deleted   []ids.WorkspaceID
-	matches   []*zettelv1.SearchThreadsMatch
+	matches   []*learnv1.SearchThreadsMatch
 	searchErr error
 	// recordedAbbreviations is each RecordExchange's abbreviation, in order.
 	recordedAbbreviations []*string
@@ -45,7 +45,7 @@ type fakeZettel struct {
 	onRecord func()
 }
 
-func (f *fakeZettel) RecordExchange(_ context.Context, thread ids.WorkspaceID, turn ids.TurnID, q wsm.ThreadQuestion, abbreviation *string, answer string) (*zettelv1.Node, error) {
+func (f *fakeLearn) RecordExchange(_ context.Context, thread ids.WorkspaceID, turn ids.TurnID, q wsm.ThreadQuestion, abbreviation *string, answer string) (*learnv1.Node, error) {
 	f.recordedAbbreviations = append(f.recordedAbbreviations, abbreviation)
 	if f.onRecord != nil {
 		f.onRecord()
@@ -59,40 +59,40 @@ func (f *fakeZettel) RecordExchange(_ context.Context, thread ids.WorkspaceID, t
 		}
 	}
 	f.now++
-	n := &zettelv1.Node{
-		Id: &zettelv1.NodeId{Id: fmt.Sprintf("n%d", len(f.nodes)+1)}, Thread: &zettelv1.ThreadId{Id: string(thread)},
-		Parent: q.Parent, Question: &zettelv1.NodeQuestion{Text: q.Text, Abbreviation: abbreviation},
-		Answer:      &zettelv1.NodeRevision{Number: &zettelv1.RevisionNumber{Number: 1}, Markdown: answer},
-		CreatedAtMs: f.now, Sightings: &zettelv1.NodeSightings{}, Turn: &zettelv1.ExchangeTurn{TurnId: string(turn)},
+	n := &learnv1.Node{
+		Id: &learnv1.NodeId{Id: fmt.Sprintf("n%d", len(f.nodes)+1)}, Thread: &learnv1.ThreadId{Id: string(thread)},
+		Parent: q.Parent, Question: &learnv1.NodeQuestion{Text: q.Text, Abbreviation: abbreviation},
+		Answer:      &learnv1.NodeRevision{Number: &learnv1.RevisionNumber{Number: 1}, Markdown: answer},
+		CreatedAtMs: f.now, Sightings: &learnv1.NodeSightings{}, Turn: &learnv1.ExchangeTurn{TurnId: string(turn)},
 	}
 	f.nodes = append(f.nodes, n)
 	return n, nil
 }
 
-func (f *fakeZettel) SetQuestionAbbreviation(_ context.Context, node *zettelv1.NodeId, abbreviation string) (*zettelv1.Node, error) {
+func (f *fakeLearn) SetQuestionAbbreviation(_ context.Context, node *learnv1.NodeId, abbreviation string) (*learnv1.Node, error) {
 	if f.setErr != nil {
 		return nil, f.setErr
 	}
 	for i, n := range f.nodes {
 		if n.GetId().GetId() == node.GetId() {
-			updated := proto.Clone(n).(*zettelv1.Node)
+			updated := proto.Clone(n).(*learnv1.Node)
 			updated.Question.Abbreviation = &abbreviation
 			f.nodes[i] = updated
 			f.set = append(f.set, node.GetId()+"="+abbreviation)
 			return updated, nil
 		}
 	}
-	return nil, errors.New("fake zettel: no such node")
+	return nil, errors.New("fake learn: no such node")
 }
 
-func (f *fakeZettel) Thread(context.Context, ids.WorkspaceID) ([]*zettelv1.Node, error) {
+func (f *fakeLearn) Thread(context.Context, ids.WorkspaceID) ([]*learnv1.Node, error) {
 	if f.loadErr != nil {
 		return nil, f.loadErr
 	}
-	return append([]*zettelv1.Node(nil), f.nodes...), nil
+	return append([]*learnv1.Node(nil), f.nodes...), nil
 }
 
-func (f *fakeZettel) RecordSightings(_ context.Context, nodes []*zettelv1.NodeId) error {
+func (f *fakeLearn) RecordSightings(_ context.Context, nodes []*learnv1.NodeId) error {
 	if f.sightErr != nil {
 		return f.sightErr
 	}
@@ -104,11 +104,11 @@ func (f *fakeZettel) RecordSightings(_ context.Context, nodes []*zettelv1.NodeId
 	return nil
 }
 
-func (f *fakeZettel) SearchThreads(_ context.Context, _ string) ([]*zettelv1.SearchThreadsMatch, error) {
+func (f *fakeLearn) SearchThreads(_ context.Context, _ string) ([]*learnv1.SearchThreadsMatch, error) {
 	return f.matches, f.searchErr
 }
 
-func (f *fakeZettel) DeleteThread(_ context.Context, thread ids.WorkspaceID) (uint32, error) {
+func (f *fakeLearn) DeleteThread(_ context.Context, thread ids.WorkspaceID) (uint32, error) {
 	if f.deleteErr != nil {
 		return 0, f.deleteErr
 	}
@@ -119,28 +119,28 @@ func (f *fakeZettel) DeleteThread(_ context.Context, thread ids.WorkspaceID) (ui
 }
 
 // seed adds a node asked of parent ("" for the root) with sightings seen.
-func (f *fakeZettel) seed(parent string, seen uint64) string {
+func (f *fakeLearn) seed(parent string, seen uint64) string {
 	f.now++
 	id := fmt.Sprintf("n%d", len(f.nodes)+1)
-	n := &zettelv1.Node{
-		Id: &zettelv1.NodeId{Id: id}, Thread: &zettelv1.ThreadId{Id: string(thr)}, Parent: parentNode(parent, ""),
-		Question:    &zettelv1.NodeQuestion{Text: "q " + id},
-		Answer:      &zettelv1.NodeRevision{Number: &zettelv1.RevisionNumber{Number: 1}, Markdown: "a " + id},
-		CreatedAtMs: f.now, Sightings: &zettelv1.NodeSightings{Count: seen}, Turn: &zettelv1.ExchangeTurn{TurnId: "turn-" + id},
+	n := &learnv1.Node{
+		Id: &learnv1.NodeId{Id: id}, Thread: &learnv1.ThreadId{Id: string(thr)}, Parent: parentNode(parent, ""),
+		Question:    &learnv1.NodeQuestion{Text: "q " + id},
+		Answer:      &learnv1.NodeRevision{Number: &learnv1.RevisionNumber{Number: 1}, Markdown: "a " + id},
+		CreatedAtMs: f.now, Sightings: &learnv1.NodeSightings{Count: seen}, Turn: &learnv1.ExchangeTurn{TurnId: "turn-" + id},
 	}
 	f.nodes = append(f.nodes, n)
 	return id
 }
 
-func parentNode(parent, quote string) *zettelv1.NodeParent {
+func parentNode(parent, quote string) *learnv1.NodeParent {
 	if parent == "" {
-		return &zettelv1.NodeParent{Origin: &zettelv1.NodeParent_ThreadStart{ThreadStart: &zettelv1.NodeParentThreadStart{}}}
+		return &learnv1.NodeParent{Origin: &learnv1.NodeParent_ThreadStart{ThreadStart: &learnv1.NodeParentThreadStart{}}}
 	}
-	of := &zettelv1.NodeParentNode{Node: &zettelv1.NodeId{Id: parent}, Revision: &zettelv1.RevisionNumber{Number: 1}}
+	of := &learnv1.NodeParentNode{Node: &learnv1.NodeId{Id: parent}, Revision: &learnv1.RevisionNumber{Number: 1}}
 	if quote != "" {
-		of.Quote = &zettelv1.NodeQuote{Text: quote}
+		of.Quote = &learnv1.NodeQuote{Text: quote}
 	}
-	return &zettelv1.NodeParent{Origin: &zettelv1.NodeParent_Node{Node: of}}
+	return &learnv1.NodeParent{Origin: &learnv1.NodeParent_Node{Node: of}}
 }
 
 // fakeTurns is the prompt records.
@@ -216,7 +216,7 @@ type fixture struct {
 	t      *testing.T
 	namer  *fakeNamer
 	abbrev *fakeAbbreviator
-	zettel *fakeZettel
+	learn *fakeLearn
 	turns  *fakeTurns
 	log    *dlog.TestLogger
 	svc    *Service
@@ -228,9 +228,9 @@ type fixture struct {
 
 func newFixture(t *testing.T) *fixture {
 	t.Helper()
-	f := &fixture{t: t, namer: &fakeNamer{}, abbrev: &fakeAbbreviator{}, zettel: &fakeZettel{}, turns: &fakeTurns{turns: map[ids.TurnID]wsm.Turn{}}, log: dlog.NewTestLogger()}
+	f := &fixture{t: t, namer: &fakeNamer{}, abbrev: &fakeAbbreviator{}, learn: &fakeLearn{}, turns: &fakeTurns{turns: map[ids.TurnID]wsm.Turn{}}, log: dlog.NewTestLogger()}
 	f.svc = New(Deps{
-		Zettel: f.zettel, Turns: f.turns, Context: context.Background(), Abbreviator: f.abbrev, Name: f.namer.Name,
+		Learn: f.learn, Turns: f.turns, Context: context.Background(), Abbreviator: f.abbrev, Name: f.namer.Name,
 		Log: func(ids.WorkspaceID) dlog.Logger { return f.log },
 		Go:  func(job func()) { job() },
 		Outline: func(_ ids.WorkspaceID, o *frontendv1.RosterThreadOutline) {
@@ -323,9 +323,9 @@ func TestTheShownPathPicksTheLeastSeenChild(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			// Arrange
 			f := newFixture(t)
-			root := f.zettel.seed("", 0)
-			f.zettel.seed(root, tc.seen[0])
-			f.zettel.seed(root, tc.seen[1])
+			root := f.learn.seed("", 0)
+			f.learn.seed(root, tc.seen[0])
+			f.learn.seed(root, tc.seen[1])
 
 			// Act
 			f.open()
@@ -341,9 +341,9 @@ func TestTheShownPathPicksTheLeastSeenChild(t *testing.T) {
 func TestAPickHoldsForTheVisitWhateverIsSeen(t *testing.T) {
 	// Arrange
 	f := newFixture(t)
-	root := f.zettel.seed("", 0)
-	f.zettel.seed(root, 0)
-	f.zettel.seed(root, 0)
+	root := f.learn.seed("", 0)
+	f.learn.seed(root, 0)
+	f.learn.seed(root, 0)
 	f.open()
 	if err := f.svc.Sightings(context.Background(), thr, []NodeID{"n3", "n3"}); err != nil {
 		t.Fatalf("Sightings: %v", err)
@@ -372,9 +372,9 @@ func TestSwitchingASiblingMovesAndWraps(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			// Arrange
 			f := newFixture(t)
-			root := f.zettel.seed("", 0)
-			f.zettel.seed(root, 0)
-			f.zettel.seed(root, 0)
+			root := f.learn.seed("", 0)
+			f.learn.seed(root, 0)
+			f.learn.seed(root, 0)
 			f.open()
 
 			// Act
@@ -398,11 +398,11 @@ func TestLeavingABranchEndsItsVisit(t *testing.T) {
 	// Arrange: n1 has children n2, n3; n3 has children n4, n5. n3 is shown,
 	// and its pick n5 is switched to n4.
 	f := newFixture(t)
-	f.zettel.seed("", 0)
-	f.zettel.seed("n1", 0)
-	f.zettel.seed("n1", 0)
-	f.zettel.seed("n3", 0)
-	f.zettel.seed("n3", 0)
+	f.learn.seed("", 0)
+	f.learn.seed("n1", 0)
+	f.learn.seed("n1", 0)
+	f.learn.seed("n3", 0)
+	f.learn.seed("n3", 0)
 	f.open()
 	ctx := context.Background()
 	if err := f.svc.SwitchSibling(ctx, thr, "n5", Previous); err != nil {
@@ -430,7 +430,7 @@ func TestAGestureNamingAnUnknownNodeIsRefused(t *testing.T) {
 	}{
 		{name: "switch", act: func(f *fixture) error { return f.svc.SwitchSibling(context.Background(), thr, "nope", Next) }},
 		{name: "select", act: func(f *fixture) error {
-			return f.svc.Select(context.Background(), thr, &Highlight{Node: "nope", Quote: &zettelv1.NodeQuote{Text: "x"}})
+			return f.svc.Select(context.Background(), thr, &Highlight{Node: "nope", Quote: &learnv1.NodeQuote{Text: "x"}})
 		}},
 		{name: "sightings", act: func(f *fixture) error { return f.svc.Sightings(context.Background(), thr, []NodeID{"n1", "nope"}) }},
 	}
@@ -438,7 +438,7 @@ func TestAGestureNamingAnUnknownNodeIsRefused(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			// Arrange
 			f := newFixture(t)
-			f.zettel.seed("", 0)
+			f.learn.seed("", 0)
 			f.open()
 
 			// Act
@@ -448,8 +448,8 @@ func TestAGestureNamingAnUnknownNodeIsRefused(t *testing.T) {
 			if !errors.Is(err, ErrUnknownNode) {
 				t.Fatalf("err = %v, want ErrUnknownNode", err)
 			}
-			if len(f.zettel.sighted) != 0 {
-				t.Fatalf("sightings were recorded: %v", f.zettel.sighted)
+			if len(f.learn.sighted) != 0 {
+				t.Fatalf("sightings were recorded: %v", f.learn.sighted)
 			}
 		})
 	}
@@ -466,14 +466,14 @@ func TestAskDecidesWhereTheQuestionIsAskedFrom(t *testing.T) {
 	}{
 		{name: "an empty thread asks from the start", start: true},
 		{name: "the end of the shown path", arrange: func(f *fixture) {
-			f.zettel.seed("", 0)
-			f.zettel.seed("n1", 0)
+			f.learn.seed("", 0)
+			f.learn.seed("n1", 0)
 		}, node: "n2"},
 		{name: "the held highlight", arrange: func(f *fixture) {
-			f.zettel.seed("", 0)
-			f.zettel.seed("n1", 0)
+			f.learn.seed("", 0)
+			f.learn.seed("n1", 0)
 			f.open()
-			_ = f.svc.Select(context.Background(), thr, &Highlight{Node: "n1", Quote: &zettelv1.NodeQuote{Text: "words"}})
+			_ = f.svc.Select(context.Background(), thr, &Highlight{Node: "n1", Quote: &learnv1.NodeQuote{Text: "words"}})
 		}, node: "n1", quote: "words"},
 		{name: "a first question in flight refuses", arrange: func(f *fixture) {
 			f.turns.ask("turn-1", "first?", "", "")
@@ -524,16 +524,16 @@ func TestTheSubmittedQuestionConsumesTheHighlightItQuoted(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			// Arrange
 			f := newFixture(t)
-			f.zettel.seed("", 0)
+			f.learn.seed("", 0)
 			f.open()
 			ctx := context.Background()
-			_ = f.svc.Select(ctx, thr, &Highlight{Node: "n1", Quote: &zettelv1.NodeQuote{Text: "words"}})
+			_ = f.svc.Select(ctx, thr, &Highlight{Node: "n1", Quote: &learnv1.NodeQuote{Text: "words"}})
 			asked, err := f.svc.Ask(ctx, thr)
 			if err != nil {
 				t.Fatal(err)
 			}
 			if tc.reselect != "" {
-				_ = f.svc.Select(ctx, thr, &Highlight{Node: "n1", Quote: &zettelv1.NodeQuote{Text: tc.reselect}})
+				_ = f.svc.Select(ctx, thr, &Highlight{Node: "n1", Quote: &learnv1.NodeQuote{Text: tc.reselect}})
 			}
 
 			// Act
@@ -553,8 +553,8 @@ func TestTheSubmittedQuestionConsumesTheHighlightItQuoted(t *testing.T) {
 func TestAQuestionInFlightGoesFromWaitingToANode(t *testing.T) {
 	// Arrange
 	f := newFixture(t)
-	f.zettel.seed("", 0)
-	f.zettel.seed("n1", 0)
+	f.learn.seed("", 0)
+	f.learn.seed("n1", 0)
 	f.open()
 	f.turns.ask("turn-9", "and then?", "n2", "")
 	if err := f.svc.Asked(context.Background(), thr, nil); err != nil {
@@ -590,8 +590,8 @@ func TestAQuestionInFlightGoesFromWaitingToANode(t *testing.T) {
 func TestAFoldConcernsNoThread(t *testing.T) {
 	// Arrange
 	f := newFixture(t)
-	f.zettel.seed("", 0)
-	f.zettel.seed("n1", 0)
+	f.learn.seed("", 0)
+	f.learn.seed("n1", 0)
 	f.open()
 	f.turns.ask("turn-9", "and then?", "n1", "")
 	if err := f.svc.Asked(context.Background(), thr, nil); err != nil {
@@ -617,8 +617,8 @@ func TestAFoldConcernsNoThread(t *testing.T) {
 func TestAnAnswerRecordedAfterItsTurnClosedIsShownBelowItsParent(t *testing.T) {
 	// Arrange: a highlight's question asked of n1, whose shown child is n2.
 	f := newFixture(t)
-	f.zettel.seed("", 0)
-	f.zettel.seed("n1", 0)
+	f.learn.seed("", 0)
+	f.learn.seed("n1", 0)
 	f.open()
 	f.turns.ask("turn-9", "why that word?", "n1", "sky")
 	if err := f.svc.Asked(context.Background(), thr, nil); err != nil {
@@ -630,7 +630,7 @@ func TestAnAnswerRecordedAfterItsTurnClosedIsShownBelowItsParent(t *testing.T) {
 	f.svc.TurnEnded(thr, "turn-9")
 	record, refresh := f.jobs[0], f.jobs[1]
 
-	// Act and assert: the records say closed before zettel answers the record.
+	// Act and assert: the records say closed before learn answers the record.
 	refresh()
 	if got := f.view().GetConversation().GetPending().GetAnswer().GetStreaming().GetMarkdown().GetText(); got != "Because." {
 		t.Fatalf("pending answer = %q, want the answer still in flight while it is recorded", got)
@@ -650,13 +650,13 @@ func TestAnAnswerRecordedAfterItsTurnClosedIsShownBelowItsParent(t *testing.T) {
 func TestAForgottenAnswerOfAClosedTurnIsNoLongerInFlight(t *testing.T) {
 	// Arrange
 	f := newFixture(t)
-	f.zettel.seed("", 0)
+	f.learn.seed("", 0)
 	f.open()
 	f.turns.ask("turn-9", "why?", "n1", "")
 	if err := f.svc.Asked(context.Background(), thr, nil); err != nil {
 		t.Fatal(err)
 	}
-	f.zettel.recordErr = errors.New("zettel gone")
+	f.learn.recordErr = errors.New("learn gone")
 	f.deferJobs()
 	f.svc.TurnAnswered(thr, "turn-9", "Because.")
 	f.turns.close()
@@ -679,8 +679,8 @@ func TestAForgottenAnswerOfAClosedTurnIsNoLongerInFlight(t *testing.T) {
 func TestAQuestionInFlightEndsThePathAtItsParent(t *testing.T) {
 	// Arrange
 	f := newFixture(t)
-	f.zettel.seed("", 0)
-	f.zettel.seed("n1", 0)
+	f.learn.seed("", 0)
+	f.learn.seed("n1", 0)
 	f.open()
 	f.turns.ask("turn-9", "back up?", "n1", "the quoted words")
 
@@ -701,7 +701,7 @@ func TestAQuestionInFlightEndsThePathAtItsParent(t *testing.T) {
 func TestATurnEndedUnansweredIsNoLongerInFlight(t *testing.T) {
 	// Arrange
 	f := newFixture(t)
-	f.zettel.seed("", 0)
+	f.learn.seed("", 0)
 	f.open()
 	f.turns.ask("turn-9", "why?", "n1", "")
 	_ = f.svc.Asked(context.Background(), thr, nil)
@@ -718,7 +718,7 @@ func TestATurnEndedUnansweredIsNoLongerInFlight(t *testing.T) {
 func TestAHeldQuestionIsInFlightWaiting(t *testing.T) {
 	// Arrange
 	f := newFixture(t)
-	f.zettel.seed("", 0)
+	f.learn.seed("", 0)
 	f.turns.held = []wsm.HeldPrompt{{
 		Turn: "turn-h", Ask: &wsm.ThreadAsk{Parent: parentNode("n1", "")},
 		Said: &conversationv1.UserSaid{Content: &conversationv1.UserContent{Blocks: []*conversationv1.UserContentBlock{
@@ -745,8 +745,8 @@ func TestAnAnsweredTurnThatAskedNoQuestionRecordsNothing(t *testing.T) {
 	f.svc.TurnAnswered("agent-ws", "turn-x", "an agent's answer")
 
 	// Assert
-	if len(f.zettel.nodes) != 0 {
-		t.Fatalf("nodes = %v, want none", f.zettel.nodes)
+	if len(f.learn.nodes) != 0 {
+		t.Fatalf("nodes = %v, want none", f.learn.nodes)
 	}
 	if f.records("error", "daemon.chat.record_failed") != 0 {
 		t.Fatal("a turn with no question logged a failure")
@@ -762,8 +762,8 @@ func TestAnAnsweredTurnWithNoRecordRecordsNothingAndIsNoFault(t *testing.T) {
 	f.svc.TurnAnswered("agent-ws", "adopted-x", "an adopted turn's answer")
 
 	// Assert
-	if len(f.zettel.nodes) != 0 {
-		t.Fatalf("nodes = %v, want none", f.zettel.nodes)
+	if len(f.learn.nodes) != 0 {
+		t.Fatalf("nodes = %v, want none", f.learn.nodes)
 	}
 	if f.records("error", "daemon.chat.record_failed") != 0 {
 		t.Fatalf("records = %+v, want no record_failed for an unrecorded turn", f.log.Records())
@@ -778,14 +778,14 @@ func TestAFailedRecordIsLoggedAndNoLongerDrawn(t *testing.T) {
 		name    string
 		arrange func(f *fixture)
 	}{
-		{name: "zettel refuses", arrange: func(f *fixture) { f.zettel.recordErr = errors.New("zettel down") }},
+		{name: "learn refuses", arrange: func(f *fixture) { f.learn.recordErr = errors.New("learn down") }},
 		{name: "the turn record is unreadable", arrange: func(f *fixture) { f.turns.turnErr = errors.New("db gone") }},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			// Arrange
 			f := newFixture(t)
-			f.zettel.seed("", 0)
+			f.learn.seed("", 0)
 			f.open()
 			f.turns.ask("turn-9", "why?", "n1", "")
 			_ = f.svc.Asked(context.Background(), thr, nil)
@@ -812,7 +812,7 @@ func TestAFailedRecordIsLoggedAndNoLongerDrawn(t *testing.T) {
 func TestAnUnreadableGraphIsLoggedAndRefused(t *testing.T) {
 	// Arrange
 	f := newFixture(t)
-	f.zettel.loadErr = errors.New("zettel down")
+	f.learn.loadErr = errors.New("learn down")
 
 	// Act
 	err := f.svc.Open(context.Background(), thr)
@@ -849,16 +849,16 @@ func TestSightingsAreRecordedAllOrNothing(t *testing.T) {
 		failing bool
 	}{
 		{name: "recorded"},
-		{name: "zettel refuses", failing: true},
+		{name: "learn refuses", failing: true},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			// Arrange
 			f := newFixture(t)
-			f.zettel.seed("", 0)
+			f.learn.seed("", 0)
 			f.open()
 			if tc.failing {
-				f.zettel.sightErr = errors.New("zettel down")
+				f.learn.sightErr = errors.New("learn down")
 			}
 
 			// Act
@@ -871,8 +871,8 @@ func TestSightingsAreRecordedAllOrNothing(t *testing.T) {
 				}
 				return
 			}
-			if err != nil || !equal(f.zettel.sighted[0], []string{"n1"}) {
-				t.Fatalf("err = %v, sighted = %v", err, f.zettel.sighted)
+			if err != nil || !equal(f.learn.sighted[0], []string{"n1"}) {
+				t.Fatalf("err = %v, sighted = %v", err, f.learn.sighted)
 			}
 		})
 	}
@@ -881,15 +881,15 @@ func TestSightingsAreRecordedAllOrNothing(t *testing.T) {
 func TestAnAnswerMarksTheWordsItsChildrenQuotedAndTheHighlight(t *testing.T) {
 	// Arrange
 	f := newFixture(t)
-	f.zettel.seed("", 0)
-	f.zettel.nodes = append(f.zettel.nodes, &zettelv1.Node{
-		Id: &zettelv1.NodeId{Id: "n2"}, Parent: parentNode("n1", "quoted words"), Question: &zettelv1.NodeQuestion{Text: "q"},
-		Answer: &zettelv1.NodeRevision{Number: &zettelv1.RevisionNumber{Number: 1}, Markdown: "a"}, Turn: &zettelv1.ExchangeTurn{TurnId: "t2"},
+	f.learn.seed("", 0)
+	f.learn.nodes = append(f.learn.nodes, &learnv1.Node{
+		Id: &learnv1.NodeId{Id: "n2"}, Parent: parentNode("n1", "quoted words"), Question: &learnv1.NodeQuestion{Text: "q"},
+		Answer: &learnv1.NodeRevision{Number: &learnv1.RevisionNumber{Number: 1}, Markdown: "a"}, Turn: &learnv1.ExchangeTurn{TurnId: "t2"},
 	})
 	f.open()
 
 	// Act
-	_ = f.svc.Select(context.Background(), thr, &Highlight{Node: "n1", Quote: &zettelv1.NodeQuote{Text: "held words"}})
+	_ = f.svc.Select(context.Background(), thr, &Highlight{Node: "n1", Quote: &learnv1.NodeQuote{Text: "held words"}})
 
 	// Assert
 	answer := f.exchange("n1").GetAnswer()
@@ -907,7 +907,7 @@ func TestAnAnswerMarksTheWordsItsChildrenQuotedAndTheHighlight(t *testing.T) {
 func TestDeleteDestroysTheGraphAndForgetsTheThread(t *testing.T) {
 	// Arrange: an opened thread whose view is held.
 	f := newFixture(t)
-	f.zettel.seed("", 0)
+	f.learn.seed("", 0)
 	f.open()
 	held := f.svc.Topic(thr)
 
@@ -915,8 +915,8 @@ func TestDeleteDestroysTheGraphAndForgetsTheThread(t *testing.T) {
 	err := f.svc.Delete(context.Background(), thr)
 
 	// Assert
-	if err != nil || len(f.zettel.deleted) != 1 || f.zettel.deleted[0] != thr {
-		t.Fatalf("Delete = %v, deleted = %v; want the thread's graph deleted", err, f.zettel.deleted)
+	if err != nil || len(f.learn.deleted) != 1 || f.learn.deleted[0] != thr {
+		t.Fatalf("Delete = %v, deleted = %v; want the thread's graph deleted", err, f.learn.deleted)
 	}
 	if f.svc.Topic(thr) == held {
 		t.Fatal("the thread's state outlived its delete")
@@ -929,17 +929,17 @@ func TestDeleteDestroysTheGraphAndForgetsTheThread(t *testing.T) {
 func TestAFailedDeleteForgetsNothingAndIsRecorded(t *testing.T) {
 	// Arrange
 	f := newFixture(t)
-	f.zettel.seed("", 0)
+	f.learn.seed("", 0)
 	f.open()
 	held := f.svc.Topic(thr)
-	f.zettel.deleteErr = errors.New("zettelclient: DeleteThread: unavailable")
+	f.learn.deleteErr = errors.New("learnclient: DeleteThread: unavailable")
 
 	// Act
 	err := f.svc.Delete(context.Background(), thr)
 
 	// Assert
 	if err == nil {
-		t.Fatal("Delete = nil, want zettel's failure")
+		t.Fatal("Delete = nil, want learn's failure")
 	}
 	if f.svc.Topic(thr) != held {
 		t.Fatal("a failed delete forgot the thread")
@@ -949,17 +949,17 @@ func TestAFailedDeleteForgetsNothingAndIsRecorded(t *testing.T) {
 	}
 }
 
-func TestSearchAnswersWhatZettelAnswers(t *testing.T) {
+func TestSearchAnswersWhatLearnAnswers(t *testing.T) {
 	// Arrange
 	f := newFixture(t)
-	f.zettel.matches = []*zettelv1.SearchThreadsMatch{{Thread: &zettelv1.ThreadId{Id: "t1"}}}
-	f.zettel.searchErr = errors.New("down")
+	f.learn.matches = []*learnv1.SearchThreadsMatch{{Thread: &learnv1.ThreadId{Id: "t1"}}}
+	f.learn.searchErr = errors.New("down")
 
 	// Act
 	got, err := f.svc.Search(context.Background(), "sky")
 
 	// Assert
 	if len(got) != 1 || err == nil || err.Error() != "down" {
-		t.Fatalf("Search = %v, %v; want zettel's answer passed through", got, err)
+		t.Fatalf("Search = %v, %v; want learn's answer passed through", got, err)
 	}
 }

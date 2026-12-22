@@ -1420,7 +1420,7 @@ type OpenTabsOpenedReady_Row struct {
 }
 
 type OpenTabsOpenedReady_Thread struct {
-	// A zettel chat thread, listed in the roster's thread section and never
+	// A learn chat thread, listed in the roster's thread section and never
 	// on the tab bar, so no row is drawn for it.
 	Thread *OpenTabsOpenedThread `protobuf:"bytes,3,opt,name=thread,proto3,oneof"`
 }
@@ -1527,7 +1527,7 @@ type OpenTabsOpenedFailed_Row struct {
 }
 
 type OpenTabsOpenedFailed_Thread struct {
-	// A zettel chat thread, as OpenTabsOpenedReady.thread.
+	// A learn chat thread, as OpenTabsOpenedReady.thread.
 	Thread *OpenTabsOpenedThread `protobuf:"bytes,4,opt,name=thread,proto3,oneof"`
 }
 
@@ -1535,7 +1535,7 @@ func (*OpenTabsOpenedFailed_Row) isOpenTabsOpenedFailed_Listing() {}
 
 func (*OpenTabsOpenedFailed_Thread) isOpenTabsOpenedFailed_Listing() {}
 
-// The workspace is a zettel chat thread, which no tab row draws. DELIBERATELY
+// The workspace is a learn chat thread, which no tab row draws. DELIBERATELY
 // EMPTY: the arm is the fact.
 type OpenTabsOpenedThread struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`

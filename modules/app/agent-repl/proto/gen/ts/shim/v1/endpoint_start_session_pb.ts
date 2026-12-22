@@ -582,7 +582,7 @@ export const SessionProfileAgentLinkedWorkspaceSchema: GenMessage<SessionProfile
   messageDesc(file_shim_v1_endpoint_start_session, 18);
 
 /**
- * A chat session, answering questions in a zettel thread: no filesystem
+ * A chat session, answering questions in a learn thread: no filesystem
  * settings (so no skills, CLAUDE.md or memory from the user's agent setup), no
  * tools of any kind, and the given system prompt in place of the vendor's
  * coding preset.

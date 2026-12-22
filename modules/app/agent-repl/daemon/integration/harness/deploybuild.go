@@ -34,7 +34,7 @@ import (
 // copies them into place, never writes them, and copying a binary per staged
 // deploy filled a coverage run's RAM disk (2026-11-25, `cp ... agent-repl-tests:
 // No space left on device` at 3770 of 4096 MiB). A link across volumes fails
-// the build loudly, naming the two paths. No world runs a real zettel, so zettel is a placeholder
+// the build loudly, naming the two paths. No world runs a real learn, so learn is a placeholder
 // in every world, and its report is always the harness's to state.
 //
 // A test that needs a deploy to CHANGE something — a handover, a webview
@@ -127,7 +127,7 @@ func (s DeploySources) realServices() bool { return s.Store != "" }
 
 // placeholderServices are the cache-bin services this build stages as
 // placeholder bytes, whose reports the harness states itself
-// (Daemon.StateServiceBuilds): zettel and the Watcher service always (no
+// (Daemon.StateServiceBuilds): learn and the Watcher service always (no
 // test daemon's world runs a Watcher), the store and the sidecar when the
 // world runs no real ones, and the test service, the persistent-wifi service
 // and the news digest service and the Resource Manager, each when it runs
@@ -137,7 +137,7 @@ func (s DeploySources) placeholderServices() []string {
 	if !s.realServices() {
 		out = append(out, buildreport.ServiceStore, buildreport.ServiceSidecar)
 	}
-	out = append(out, buildreport.ServiceZettel, buildreport.ServiceWatcher)
+	out = append(out, buildreport.ServiceLearn, buildreport.ServiceWatcher)
 	if s.Tests == "" {
 		out = append(out, buildreport.ServiceTests)
 	}
@@ -218,7 +218,7 @@ func NewFakeDeployBuilder(t testing.TB, dir string, src DeploySources) *DeployBu
   done
   ` + service(buildreport.ServiceStore, src.Store) + `
   ` + service(buildreport.ServiceSidecar, src.Sidecar) + `
-  ` + service(buildreport.ServiceZettel, "") + `
+  ` + service(buildreport.ServiceLearn, "") + `
   ` + service(buildreport.ServiceTests, src.Tests) + `
   ` + service(buildreport.ServicePersistentWifi, src.Wifi) + `
   ` + service(buildreport.ServiceWatcher, "") + `
@@ -236,7 +236,7 @@ func NewFakeDeployBuilder(t testing.TB, dir string, src DeploySources) *DeployBu
     printf ` + shellword.Quote(strings.TrimSuffix(fakeLauncherExecutable, "\n")+"\n") + ` > "$out/cache-bin/Zettel.app/Contents/MacOS/Zettel"
     for f in built-sha source-tree; do printf 'harness\n' > "$out/cache-bin/.Zettel.app.$f"; done
   fi
-  for n in shim-store shim-claude-sidecar zettel agent-repl-tests agent-repl-wifi agent-repl-watcher agent-repl-login agent-repl-chessboard agent-repl-newsdigest agent-repl-resources shim-lock vendor-holder sockethold; do
+  for n in shim-store shim-claude-sidecar learn agent-repl-tests agent-repl-wifi agent-repl-watcher agent-repl-login agent-repl-chessboard agent-repl-newsdigest agent-repl-resources shim-lock vendor-holder sockethold; do
     for f in built-sha source-tree; do printf 'harness\n' > "$out/cache-bin/.$n.$f"; done
   done
   exit 0

@@ -2321,11 +2321,11 @@ describe("the Backlog grouped as the Open section is", () => {
           { name: "One-shots", oneShots: true, rows: [row({ id: "d" }), row({ id: "f" })] },
         ],
       },
-      { id: "repo-2", name: "zettel", rows: [row({ id: "e" })] },
+      { id: "repo-2", name: "learn", rows: [row({ id: "e" })] },
     ]);
 
   it("draws each repository's header over its loose rows, then its subsections' headers over theirs", () => {
-    expect(shape(draw(doom()))).toEqual(["doom:", "a", "b", "[notes (1)]", "c", "[One-shots (2)]", "d", "f", "zettel:", "e"]);
+    expect(shape(draw(doom()))).toEqual(["doom:", "a", "b", "[notes (1)]", "c", "[One-shots (2)]", "d", "f", "learn:", "e"]);
   });
 
   it("draws its headers in the Open section's boxes, the one-shots ringed", () => {
@@ -2404,7 +2404,7 @@ describe("backlogRegions", () => {
   it("answers each repository's loose rows, then each of its subsections', in drawn order", () => {
     const section = groupedBacklogSection([
       { id: "repo-1", name: "doom", rows: [row({ id: "a" })], subsections: [{ name: "notes", rows: [row({ id: "c" }), row({ id: "d" })] }] },
-      { id: "repo-2", name: "zettel", rows: [row({ id: "e" })] },
+      { id: "repo-2", name: "learn", rows: [row({ id: "e" })] },
     ]);
     expect(backlogRegions(section, "B").map((r) => [r.path, r.rows.rows.length])).toEqual([
       ["B.spaces.repositories[0]", 1],

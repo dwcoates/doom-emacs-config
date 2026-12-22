@@ -13,7 +13,7 @@ import (
 // and owes it to the workspace's agent in the same transaction. It moves
 // nothing: it is Rename with no move, for the renames whose branch and
 // directory are not the workspace's to move (a repository's main checkout, a
-// zettel thread, a main workspace named after its repository).
+// learn thread, a main workspace named after its repository).
 func (s *store) SetName(ctx context.Context, id WorkspaceID, name string) error {
 	return s.rename(ctx, "daemon.wsm.set_name", id, name, nil)
 }

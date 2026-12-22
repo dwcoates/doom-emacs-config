@@ -117,8 +117,8 @@ func TestTheLayerDriverIsKilledOnlyThroughKillGroup(t *testing.T) {
 func TestEveryWorldChecksItsServicesThroughOneHelper(t *testing.T) {
 	// Arrange
 	sites := map[string]string{
-		"kit/stack/world.go":       "t.Cleanup(func() { requireServicesOutlivedTheTest(t, store, sidecar, zettel) })",
-		"kit/stack/sharedworld.go": "t.Cleanup(func() { requireServicesOutlivedTheTest(t, s.world.Store, s.world.Sidecar, s.world.Zettel) })",
+		"kit/stack/world.go":       "t.Cleanup(func() { requireServicesOutlivedTheTest(t, store, sidecar, learn) })",
+		"kit/stack/sharedworld.go": "t.Cleanup(func() { requireServicesOutlivedTheTest(t, s.world.Store, s.world.Sidecar, s.world.Learn) })",
 	}
 
 	for file, call := range sites {

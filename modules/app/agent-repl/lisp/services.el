@@ -6,7 +6,7 @@
 ;; binaries, ask the daemon to stop, and bring a fresh one up through
 ;; daemon.el.
 ;;
-;; THIS FILE DRIVES NO SERVICE MANAGER.  The store, the sidecar and zettel
+;; THIS FILE DRIVES NO SERVICE MANAGER.  The store, the sidecar and learn
 ;; are kept running by the platform's service manager (launchd on macOS,
 ;; systemd --user on Linux), and the DAEMON is the one program that
 ;; restarts them: at every boot it restarts whichever service is not
@@ -57,7 +57,7 @@
                     agent-repl--shim-service-cache-bin)
   "Installed Claude sidecar binary.")
 
-(defconst agent-repl--shim-service-build-targets '("store" "sidecar" "zettel")
+(defconst agent-repl--shim-service-build-targets '("store" "sidecar" "learn")
   "Build-script targets covering the services the service manager runs.
 They are outside the build script's default set, so the restart names
 them.  The daemon's own boot restarts each one whose running build is
@@ -66,7 +66,7 @@ not the installed one (daemon/internal/deploy/services.go).")
 ;;;; ---- The services' build ----
 
 (cl-defun agent-repl--shim-services-build (on-success on-failure)
-  "Build the store, sidecar and zettel binaries, restarting none of them.
+  "Build the store, sidecar and learn binaries, restarting none of them.
 ON-SUCCESS runs once the build landed and both the store's and the
 sidecar's binaries are installed; ON-FAILURE receives the build's
 diagnostic.  A build that reports success without both binaries is a

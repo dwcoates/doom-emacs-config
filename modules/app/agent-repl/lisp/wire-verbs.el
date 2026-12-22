@@ -3564,7 +3564,7 @@ and a forced one does not wait for in-flight work."
     ("DEPLOY_COMPONENT_STORE" . :store)
     ("DEPLOY_COMPONENT_SIDECAR" . :sidecar)
     ("DEPLOY_COMPONENT_ELISP" . :elisp)
-    ("DEPLOY_COMPONENT_ZETTEL" . :zettel)
+    ("DEPLOY_COMPONENT_LEARN" . :learn)
     ("DEPLOY_COMPONENT_TESTS" . :tests)
     ("DEPLOY_COMPONENT_LAUNCHER" . :launcher)
     ("DEPLOY_COMPONENT_PERSISTENT_WIFI" . :persistent-wifi)

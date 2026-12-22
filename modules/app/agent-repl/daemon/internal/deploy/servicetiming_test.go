@@ -28,7 +28,7 @@ func TestEveryServiceTheDeployRestartsIsTimedByItsName(t *testing.T) {
 		restart    func(h *restarterHarness) error
 		want       string
 	}{
-		{"zettel", nil, func(h *restarterHarness) error { return h.r.RestartStandalone(context.Background(), Zettel) }, "zettel:ok"},
+		{"learn", nil, func(h *restarterHarness) error { return h.r.RestartStandalone(context.Background(), Learn) }, "learn:ok"},
 		{"the test service", nil, func(h *restarterHarness) error { return h.r.RestartStandalone(context.Background(), Tests) }, "tests:ok"},
 		{"the persistent-wifi service", nil, func(h *restarterHarness) error { return h.r.RestartStandalone(context.Background(), Wifi) }, "persistent_wifi:ok"},
 		{"the Watcher service", nil, func(h *restarterHarness) error { return h.r.RestartStandalone(context.Background(), Watcher) }, "watcher:ok"},
@@ -37,7 +37,7 @@ func TestEveryServiceTheDeployRestartsIsTimedByItsName(t *testing.T) {
 		{"the news digest service", nil, func(h *restarterHarness) error { return h.r.RestartStandalone(context.Background(), NewsDigest) }, "news_digest:ok"},
 		{"a socket holder", nil, func(h *restarterHarness) error { return h.r.RestartHolder(context.Background(), holder) }, "holder:ok"},
 		{"a standalone whose restart fails", errors.New("kickstart refused"),
-			func(h *restarterHarness) error { return h.r.RestartStandalone(context.Background(), Zettel) }, "zettel:failed"},
+			func(h *restarterHarness) error { return h.r.RestartStandalone(context.Background(), Learn) }, "learn:failed"},
 		{"a holder whose restart fails", errors.New("kickstart refused"),
 			func(h *restarterHarness) error { return h.r.RestartHolder(context.Background(), holder) }, "holder:failed"},
 	}
@@ -45,7 +45,7 @@ func TestEveryServiceTheDeployRestartsIsTimedByItsName(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			// Arrange
 			h := newRestarter(t)
-			for _, label := range []string{ZettelLabel, TestsLabel, WifiLabel, WatcherLabel, LoginLabel, ChessboardLabel, NewsDigestLabel, holder.Label} {
+			for _, label := range []string{LearnLabel, TestsLabel, WifiLabel, WatcherLabel, LoginLabel, ChessboardLabel, NewsDigestLabel, holder.Label} {
 				writeFile(t, filepath.Join(h.services.dir, label+".plist"), "<plist/>")
 				h.services.loaded[label] = true
 			}

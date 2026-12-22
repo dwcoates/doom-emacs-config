@@ -9,7 +9,7 @@ import (
 
 // THE ANSWER SINK'S EDGES (api.go, AnswerSink). The feed is the one place
 // that folds a turn's prose, sees a prompt folded into a turn, and names a
-// turn's concluded answer, so a zettel chat thread and a workspace gather
+// turn's concluded answer, so a learn chat thread and a workspace gather
 // learn them here rather than re-folding the session's frames.
 
 // tellAnswerProse tells the answer sink a root-feed prose bubble grew on the

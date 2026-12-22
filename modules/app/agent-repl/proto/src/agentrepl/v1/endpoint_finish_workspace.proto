@@ -19,7 +19,7 @@
 // worktree is then removed in the background, so no finish waits for it. A
 // removal that fails is the daemon's own record, and the purge below removes
 // the tree. Its branch, its transcripts and its record stay, so
-// OpenWorkspace brings it back by checking the branch out again. A zettel chat
+// OpenWorkspace brings it back by checking the branch out again. A learn chat
 // thread has no worktree, so its finish removes nothing. THREE DAYS after it
 // finishes the daemon PURGES the workspace on its own: its transcripts, a
 // thread's graph and directory, and its record are deleted, and its branch is

@@ -157,7 +157,7 @@ test_the_real_manifests_load_on_linux_with_every_service() {
   RC=$?
   set -e
   if [ "$RC" -eq 0 ] && grep -q '^service-shim-store	' <<<"$OUT" && grep -q '^service-shim-claude-sidecar	' <<<"$OUT" \
-     && grep -q '^service-zettel	' <<<"$OUT" && grep -q '^service-victoriametrics	' <<<"$OUT" && grep -q '^emacs	' <<<"$OUT"; then
+     && grep -q '^service-learn	' <<<"$OUT" && grep -q '^service-victoriametrics	' <<<"$OUT" && grep -q '^emacs	' <<<"$OUT"; then
     pass "the real manifests load on linux and list every service"
   else
     fail "the real manifests on linux" "rc=$RC" "$OUT"

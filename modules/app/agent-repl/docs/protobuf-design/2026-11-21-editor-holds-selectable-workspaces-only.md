@@ -83,7 +83,7 @@ daemon stream's editor events, then the composer draft the daemon keeps.
 
 ### One persisted visibility gates every per-workspace allocation (supersedes the held marker)
 
-- **The principle (owner-settled 2026-11-21, relayed by `feed-bubble-zettel-headers`).**
+- **The principle (owner-settled 2026-11-21, relayed by `feed-bubble-learn-headers`).**
   A workspace's VISIBILITY is one of `NOT_VISIBLE`, `UNSELECTED_VISIBLE` and
   `SELECTED`. It is persisted in wsm, kept current on every input change, and
   is the single source of truth: no other layer recomputes it.

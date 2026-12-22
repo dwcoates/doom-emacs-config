@@ -1440,7 +1440,7 @@ Every file or directory agent-repl shows you opens in **the editor popup**.
 
 ## Chat threads
 
-A **chat thread** is a chat, in the style of claude.ai, whose questions and answers are kept in zettel, agent-repl's knowledge graph.
+A **chat thread** is a chat, in the style of claude.ai, whose questions and answers are kept in learn, agent-repl's knowledge graph.
 
 - **Starting one:** `SPC TAB t` asks for your first question in the minibuffer.
   - The daemon names the thread after the question, starts its session, asks it, and opens the thread.
@@ -1465,5 +1465,5 @@ A **chat thread** is a chat, in the style of claude.ai, whose questions and answ
   - Below each answer, the branch you have seen least is shown first, and it stays put while you read the answer above it.
 - **Where it lives:**
   - Each thread has a directory in `~/zettel/threads/`.
-  - The graph is `~/zettel/zettel.db`, kept by the `com.agentrepl.zettel` service.
+  - The graph is `~/zettel/learn.db`, kept by the `com.agentrepl.learn` service.
   - A chat runs with no tools: it answers from what the model knows and from the conversation.

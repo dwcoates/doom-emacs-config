@@ -6,7 +6,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	frontendv1 "agentrepl/proto/frontend/v1"
-	zettelv1 "agentrepl/proto/zettel/v1"
+	learnv1 "agentrepl/proto/learn/v1"
 
 	"agent-repld/internal/dlog"
 )
@@ -17,7 +17,7 @@ import (
 // pendingQuestion is the question in flight.
 type pendingQuestion struct {
 	text   string
-	parent *zettelv1.NodeParent
+	parent *learnv1.NodeParent
 	answer *frontendv1.ChatPendingAnswer
 }
 
@@ -54,7 +54,7 @@ func (s *Service) publish(t *thread) {
 		conversation.Pending = &frontendv1.ChatPending{Question: question(pending.text, pending.parent), Answer: pending.answer}
 	}
 	if t.revealSequence > 0 && slices.Contains(t.path, t.reveal) {
-		conversation.Reveal = &frontendv1.ChatReveal{Node: &zettelv1.NodeId{Id: string(t.reveal)}, Sequence: t.revealSequence}
+		conversation.Reveal = &frontendv1.ChatReveal{Node: &learnv1.NodeId{Id: string(t.reveal)}, Sequence: t.revealSequence}
 	}
 	t.topic.Publish(&frontendv1.ChatView{State: &frontendv1.ChatView_Conversation{Conversation: conversation}})
 }
@@ -193,7 +193,7 @@ func (t *thread) exchange(id NodeID) *frontendv1.ChatExchange {
 }
 
 // question draws a question bubble.
-func question(text string, parent *zettelv1.NodeParent) *frontendv1.ChatQuestion {
+func question(text string, parent *learnv1.NodeParent) *frontendv1.ChatQuestion {
 	q := &frontendv1.ChatQuestion{Text: &frontendv1.ChatQuestionText{Text: text}}
 	if quote := parent.GetNode().GetQuote().GetText(); quote != "" {
 		q.Quote = &frontendv1.ChatQuestionQuote{Text: quote}

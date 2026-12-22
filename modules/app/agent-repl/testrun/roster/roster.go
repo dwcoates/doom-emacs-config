@@ -283,7 +283,7 @@ var Programs = []Program{
 	{Name: "shim-claude-sidecar", Owner: "sidecar", Module: "agent-shim/claude/shim-sidecar", Package: "."},
 	{Name: "shim-lock", Owner: "lock", Module: "agent-shim/shim-lock", Package: "."},
 	{Name: "vendor-holder", Owner: "vendor-holder", Module: "agent-shim/vendor-holder", Package: "."},
-	{Name: "zettel", Owner: "zettel", Module: "zettel", Package: "."},
+	{Name: "learn", Owner: "learn", Module: "learn", Package: "."},
 	{Name: "agent-repl-tests", Owner: "testservice", Module: "testservice", Package: "."},
 	{Name: "agent-repl-wifi", Owner: "daemon", Module: "daemon", Package: "./cmd/agent-repl-wifi"},
 	{Name: "agent-repl-login", Owner: "daemon", Module: "daemon", Package: "./cmd/agent-repl-login"},
@@ -362,6 +362,7 @@ var Suites = []Suite{
 	{Name: "doctor-harness", Kind: Script, Path: "scripts/test-agent-shim-doctor.sh", Reuse: scripts([]string{"scripts/", "bin/"})},
 	{Name: "bounce-harness", Kind: Script, Path: "scripts/test-bounce-agent-repl-forcefully.sh", Reuse: scripts([]string{"scripts/", "bin/"})},
 	{Name: "log-discovery-harness", Kind: Script, Path: "scripts/test-agent-repl-log-discovery.sh", Reuse: scripts([]string{"scripts/", "bin/"})},
+	{Name: "rename-harness", Kind: Script, Path: "scripts/rename/test-rename.sh", Reuse: scripts([]string{"scripts/", "bin/"})},
 	{Name: "precommit-harness", Kind: Script, Path: "/.githooks/test-pre-commit.sh", Reuse: scripts(fakeGitScripts)},
 	{Name: "safe-test-run-harness", Kind: Script, Path: "/.claude/test-safe-test-run.sh", Reuse: scripts(fakeGitScripts, "lisp/test-agent-repl.el")},
 	{Name: "merge-queue-hook-harness", Kind: Script, Path: "/.githooks/test-reference-transaction.sh", Reuse: scripts(fakeGitScripts)},
@@ -459,8 +460,8 @@ var Suites = []Suite{
 	// shim's replacement. Its tests re-execute their own binary as the child.
 	// Its root package's log site scan walks the holder's own tree.
 	{Name: "vendor-holder", Kind: GoModule, Path: "agent-shim/vendor-holder", Reuse: &Reuse{Units: map[string][]string{".": {"agent-shim/vendor-holder/"}}}},
-	{Name: "zettel", Kind: GoModule, Path: "zettel", Programs: map[string][]string{"integration": {"zettel"}},
-		Reuse: &Reuse{Inputs: []string{"zettel/"}}},
+	{Name: "learn", Kind: GoModule, Path: "learn", Programs: map[string][]string{"integration": {"learn"}},
+		Reuse: &Reuse{Inputs: []string{"learn/"}}},
 	// THE TEST SERVICE, which owns every merge gate's run so a daemon deploy
 	// never cuts one. Its tests start real child processes of its own.
 	{Name: "testservice", Kind: GoModule, Path: "testservice", Reuse: &Reuse{Inputs: []string{"testservice/"}}},
@@ -600,7 +601,7 @@ var Suites = []Suite{
 		// harness.MainAt, which takes the daemon and its fakes from the
 		// run's programs rather than building them; the rest are the
 		// programs a world spawns.
-		Programs: map[string][]string{"stack": {"agent-repld", "fakeshim", "git", "shim-store", "shim-claude-sidecar", "shim-lock", "zettel", "agent-repl-tests", "agent-repl-wifi", "agent-repl-login", "agent-repl-chessboard", "agent-repl-newsdigest", "agent-repl-resources"}},
+		Programs: map[string][]string{"stack": {"agent-repld", "fakeshim", "git", "shim-store", "shim-claude-sidecar", "shim-lock", "learn", "agent-repl-tests", "agent-repl-wifi", "agent-repl-login", "agent-repl-chessboard", "agent-repl-newsdigest", "agent-repl-resources"}},
 		Reuse: &Reuse{Units: map[string][]string{
 			// The webapp layer's boot budget is held to its driver's.
 			".": {"webapp/test/webapp-layer/drive.ts"},
@@ -619,7 +620,7 @@ var Suites = []Suite{
 				"daemon/integration/", "agent-shim/claude/shim/test/"},
 		}}},
 	{Name: "e2e", Kind: E2E, Path: "e2e", TestParallel: map[string]Parallel{".": {Tests: 8, Slots: 2}}, VetTags: []string{"perf", "realtest"},
-		Programs:    map[string][]string{".": {"agent-repld", "fakeshim", "git", "shim-store", "shim-claude-sidecar", "shim-lock", "zettel", "agent-repl-tests", "agent-repl-wifi", "agent-repl-login", "agent-repl-chessboard", "agent-repl-newsdigest", "agent-repl-resources"}},
+		Programs:    map[string][]string{".": {"agent-repld", "fakeshim", "git", "shim-store", "shim-claude-sidecar", "shim-lock", "learn", "agent-repl-tests", "agent-repl-wifi", "agent-repl-login", "agent-repl-chessboard", "agent-repl-newsdigest", "agent-repl-resources"}},
 		NeverReused: "its worlds build and run every system of the module from its source, every untracked build output in it included, so no input set short of the checkout covers it"},
 }
 

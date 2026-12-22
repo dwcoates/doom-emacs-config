@@ -363,11 +363,11 @@ Either kind (a landing child's placement and version go on its own
     sight for good, and the queue's purple label opens it too;
     its conversation is compacted by Haiku the moment three quiet checks
     follow a dispatch or an escalation, never cleared.
-  - The sidebar labels the repository in purple: "HOT-LOADING ZETTEL" while
-    a build rolls out (a landing's or a landed fix's), "ASSESSING ZETTEL
-    HEALTH" while the lead checks it, "FIXING ZETTEL" while the
+  - The sidebar labels the repository in purple: "HOT-LOADING LEARN" while
+    a build rolls out (a landing's or a landed fix's), "ASSESSING LEARN
+    HEALTH" while the lead checks it, "FIXING LEARN" while the
     lead fixes it or what its gate failed on, "TESTING
-    ZETTEL FIXES" while a finished fix runs its gate and lands. A click
+    LEARN FIXES" while a finished fix runs its gate and lands. A click
     selects the workspace at work.
   - `merge-queue status` answers its advance as `checking`, with its stage
     (`rolling_out`, `assessing` or `fixing`, naming the lead) and
@@ -408,7 +408,7 @@ Either kind (a landing child's placement and version go on its own
     refused for what the deploy holds.
   - An escalated check holds the queue until the escalation's fix deploys and
     is approved, or the user releases it: the sidebar's "release" beside
-    "ZETTEL NEEDS YOU", or `merge-queue release-escalation -repository
+    "LEARN NEEDS YOU", or `merge-queue release-escalation -repository
     here|DIR`, refused `no_escalation_held` when no escalation holds the
     queue. The lead stays open.
   - The lead's `workspace finished` answers `landing_directly`:

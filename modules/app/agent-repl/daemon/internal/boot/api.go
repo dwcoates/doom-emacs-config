@@ -313,7 +313,7 @@ type Deps struct {
 	// before a shim starts, and a sidecar restart beside running shims loses
 	// nothing (it resumes from its cursors in the store).
 	EnsureSidecar func(context.Context) error
-	// EnsureStandalones keeps every standalone service (zettel, the test
+	// EnsureStandalones keeps every standalone service (learn, the test
 	// service, the persistent-wifi service) installed, loaded and on the
 	// installed build (deploy.Restarter.EnsureStandalonesCurrent): one whose
 	// binary or definition is missing (added since this machine's install)

@@ -5,7 +5,7 @@
 ;; WHILE A FRAME SHOWS AGENT-REPL, THE LINES BETWEEN ITS WINDOWS ARE THE
 ;; PANELS' OWN COLOR (owner request, 2026-11-01): the sidebar, the feed and
 ;; the composer read as one dark surface, with no light seam between them.
-;; A zettel chat thread is a workspace with the same panels, so it is the
+;; A learn chat thread is a workspace with the same panels, so it is the
 ;; same case.  Every other frame keeps its dividers as they were.
 ;;
 ;; Emacs draws the line between two windows in the frame's

@@ -52,16 +52,16 @@ func TestAServiceTheTestStoppedFailsNothing(t *testing.T) {
 	}
 }
 
-func TestAZettelThatDiedOnItsOwnFailsTheTest(t *testing.T) {
+func TestALearnThatDiedOnItsOwnFailsTheTest(t *testing.T) {
 	cases := []struct {
 		name     string
-		zettel   *Zettel
+		learn   *Learn
 		wantFail bool
 	}{
-		{name: "no zettel in the world", zettel: nil},
-		{name: "a zettel still running", zettel: &Zettel{exit: runningProcess()}},
-		{name: "a zettel the test stopped", zettel: &Zettel{exit: exitedProcess(nil), stopped: true}},
-		{name: "a zettel that died on its own", zettel: &Zettel{exit: exitedProcess(errors.New("signal: killed"))}, wantFail: true},
+		{name: "no learn in the world", learn: nil},
+		{name: "a learn still running", learn: &Learn{exit: runningProcess()}},
+		{name: "a learn the test stopped", learn: &Learn{exit: exitedProcess(nil), stopped: true}},
+		{name: "a learn that died on its own", learn: &Learn{exit: exitedProcess(errors.New("signal: killed"))}, wantFail: true},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -71,11 +71,11 @@ func TestAZettelThatDiedOnItsOwnFailsTheTest(t *testing.T) {
 			sidecar := &Sidecar{exit: runningProcess()}
 
 			// Act
-			requireServicesOutlivedTheTest(r, store, sidecar, tc.zettel)
+			requireServicesOutlivedTheTest(r, store, sidecar, tc.learn)
 
 			// Assert
-			if got := strings.Contains(r.Failures(), "zettel exited before test cleanup"); got != tc.wantFail {
-				t.Fatalf("failures = %q, want zettel's death reported %v", r.Failures(), tc.wantFail)
+			if got := strings.Contains(r.Failures(), "learn exited before test cleanup"); got != tc.wantFail {
+				t.Fatalf("failures = %q, want learn's death reported %v", r.Failures(), tc.wantFail)
 			}
 		})
 	}

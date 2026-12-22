@@ -512,7 +512,7 @@ service AgentRepl {
   // Show an app's most recent workspace: the rail title's dropdown.
   rpc ShowSidebarApp(ShowSidebarAppRequest) returns (ShowSidebarAppResponse);
 
-  // ---- CHAT: zettel threads, their chat view and its gestures ----
+  // ---- CHAT: learn threads, their chat view and its gestures ----
 
   // Start a thread with its first question.
   rpc CreateThread(CreateThreadRequest) returns (CreateThreadResponse);

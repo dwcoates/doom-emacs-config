@@ -19,7 +19,7 @@ import (
 	_ "agentrepl/proto/testrun/v1"
 	_ "agentrepl/proto/testservice/v1"
 	_ "agentrepl/proto/workspace/v1"
-	_ "agentrepl/proto/zettel/v1"
+	_ "agentrepl/proto/learn/v1"
 
 	frontendv1 "agentrepl/proto/frontend/v1"
 )

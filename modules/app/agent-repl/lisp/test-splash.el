@@ -6,7 +6,7 @@
 ;;   AGENT_REPL_FORBID_VENDOR_CALLS=1 emacs -batch -Q -l ert \
 ;;     -l lisp/test-splash.el -f ert-run-tests-batch-and-exit
 ;;
-;; splash.el dresses Doom's dashboard as ZETTEL.  These tests pin the
+;; splash.el dresses Doom's dashboard as LEARN.  These tests pin the
 ;; banner and how it is drawn, the shortcuts, the mode name with and
 ;; without a release, and what installing sets and redraws.  Doom's
 ;; dashboard module is absent under `emacs -Q', so its two helpers are
@@ -144,13 +144,13 @@ Redraws are recorded in `reloads'; centering pads to the width as Doom's does."
   "With a release pushed, the mode name carries both versions."
   (let ((doom-version "2.1.0")
         (agent-repl-roster-view '(:version (:text "0.230.1"))))
-    (should (equal (agent-repl-splash-mode-name) "DOOM v2.1.0 ZETTEL v0.230.1"))))
+    (should (equal (agent-repl-splash-mode-name) "DOOM v2.1.0 LEARN v0.230.1"))))
 
 (ert-deftest agent-repl-test-splash-mode-name-before-a-release ()
-  "Before the roster brings a release, the mode name ends at ZETTEL."
+  "Before the roster brings a release, the mode name ends at LEARN."
   (let ((doom-version "2.1.0")
         (agent-repl-roster-view nil))
-    (should (equal (agent-repl-splash-mode-name) "DOOM v2.1.0 ZETTEL"))))
+    (should (equal (agent-repl-splash-mode-name) "DOOM v2.1.0 LEARN"))))
 
 (ert-deftest agent-repl-test-splash-install-mode-name-evaluates-the-release ()
   "The installed mode name is an `:eval', so it follows the roster."
@@ -160,7 +160,7 @@ Redraws are recorded in `reloads'; centering pads to the width as Doom's does."
     (let ((doom-version "2.1.0")
           (agent-repl-roster-view '(:version (:text "0.231.0"))))
       ;; Batch Emacs's `format-mode-line' skips `:eval', so the form is run directly.
-      (should (equal (eval (cadr mode-name) t) "DOOM v2.1.0 ZETTEL v0.231.0")))))
+      (should (equal (eval (cadr mode-name) t) "DOOM v2.1.0 LEARN v0.231.0")))))
 
 ;;;; ---- Installing ----
 
@@ -191,7 +191,7 @@ Redraws are recorded in `reloads'; centering pads to the width as Doom's does."
     (should (string-match-p "elisp.splash.install: width=[0-9]+ dashboard=nil" (car logged)))))
 
 (ert-deftest agent-repl-test-splash-install-redraws-an-open-dashboard ()
-  "An open dashboard is redrawn, forced, and takes the ZETTEL mode name."
+  "An open dashboard is redrawn, forced, and takes the LEARN mode name."
   (agent-repl-test--with-temp-buffer "agent-repl-test-splash-dashboard"
     (setq mode-name "DOOM v2.1.0")
     (agent-repl-test-splash--with-dashboard "agent-repl-test-splash-dashboard"

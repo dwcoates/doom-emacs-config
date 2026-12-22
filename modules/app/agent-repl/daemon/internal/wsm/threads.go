@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	zettelv1 "agentrepl/proto/zettel/v1"
+	learnv1 "agentrepl/proto/learn/v1"
 
 	"google.golang.org/protobuf/proto"
 
@@ -17,7 +17,7 @@ import (
 	"agent-repld/internal/sqlrows"
 )
 
-// A CHAT THREAD IS A KIND OF WORKSPACE (zettel, docs/knowledge-graph/PLAN.md).
+// A CHAT THREAD IS A KIND OF WORKSPACE (learn, docs/knowledge-graph/PLAN.md).
 // It reuses the whole session lifecycle a workspace has -- a shim, its turns,
 // interrupt, rollback, hibernation, its name and summary -- and has nothing a
 // repository gives a workspace: no worktree, no branch, no merge, no deploy.
@@ -38,7 +38,7 @@ const (
 	// WorkspaceKindRepository is an agent workspace: a git worktree of a
 	// registered repository.
 	WorkspaceKindRepository WorkspaceKind = "repository"
-	// WorkspaceKindThread is a zettel chat thread, living in the zettel home.
+	// WorkspaceKindThread is a learn chat thread, living in the zettel home.
 	WorkspaceKindThread WorkspaceKind = "thread"
 )
 
@@ -53,7 +53,7 @@ const (
 	RepositoryKindZettel RepositoryKind = "zettel"
 )
 
-// IsThread reports whether the workspace is a zettel chat thread.
+// IsThread reports whether the workspace is a learn chat thread.
 func (w Workspace) IsThread() bool { return w.Kind == WorkspaceKindThread }
 
 // LastInteractedAt is when the user last interacted with the workspace: the
@@ -93,11 +93,11 @@ func (r Repository) IsZettelHome() bool { return r.Kind == RepositoryKindZettel 
 // prompt carries it (thread_parent) from the moment it is sent, so every copy
 // the queue makes of the hold carries it too, and the turn row it is delivered
 // as carries the question whole (thread_question, thread_parent) until the
-// answer is known and the exchange is recorded in zettel. The question's TEXT
+// answer is known and the exchange is recorded in learn. The question's TEXT
 // is taken from the prompt's words when the turn row is written, so an edit of
 // the held prompt can never leave a stale copy of it.
 const threadsDDL = `
-ALTER TABLE repositories ADD COLUMN kind TEXT NOT NULL DEFAULT 'git' CHECK (kind IN ('git', 'zettel'));
+ALTER TABLE repositories ADD COLUMN kind TEXT NOT NULL DEFAULT 'git' CHECK (kind IN ('git', 'learn'));
 ALTER TABLE workspaces ADD COLUMN kind TEXT NOT NULL DEFAULT 'repository' CHECK (kind IN ('repository', 'thread'));
 ALTER TABLE held_prompts ADD COLUMN thread_parent BLOB;
 ALTER TABLE turns ADD COLUMN thread_question TEXT;
@@ -105,14 +105,14 @@ ALTER TABLE turns ADD COLUMN thread_parent BLOB;
 
 CREATE TRIGGER workspaces_thread_lives_in_the_zettel_home_insert
 BEFORE INSERT ON workspaces
-WHEN (NEW.kind = 'thread') != (COALESCE((SELECT kind FROM repositories WHERE id = NEW.repo_id), 'git') = 'zettel')
+WHEN (NEW.kind = 'thread') != (COALESCE((SELECT kind FROM repositories WHERE id = NEW.repo_id), 'git') = 'learn')
 BEGIN
   SELECT RAISE(ABORT, 'wsm: a thread lives in the zettel home, and nothing else does');
 END;
 
 CREATE TRIGGER workspaces_thread_lives_in_the_zettel_home_update
 BEFORE UPDATE OF kind, repo_id ON workspaces
-WHEN (NEW.kind = 'thread') != (COALESCE((SELECT kind FROM repositories WHERE id = NEW.repo_id), 'git') = 'zettel')
+WHEN (NEW.kind = 'thread') != (COALESCE((SELECT kind FROM repositories WHERE id = NEW.repo_id), 'git') = 'learn')
 BEGIN
   SELECT RAISE(ABORT, 'wsm: a thread lives in the zettel home, and nothing else does');
 END;
@@ -187,7 +187,7 @@ func ensureZettelHome(ctx context.Context, tx *sql.Tx, home string) (RepoID, err
 		return "", err
 	}
 	id = NewRepoID()
-	if _, err := tx.ExecContext(ctx, `INSERT INTO repositories (id, dir, name, default_branch, kind) VALUES (?, ?, 'zettel', '', 'zettel')`, id, home); err != nil {
+	if _, err := tx.ExecContext(ctx, `INSERT INTO repositories (id, dir, name, default_branch, kind) VALUES (?, ?, 'learn', '', 'learn')`, id, home); err != nil {
 		return "", err
 	}
 	return id, nil
@@ -198,7 +198,7 @@ func ensureZettelHome(ctx context.Context, tx *sql.Tx, home string) (RepoID, err
 // survives every hold, re-hold and restart before delivery.
 type ThreadAsk struct {
 	// Parent is where the question came from.
-	Parent *zettelv1.NodeParent
+	Parent *learnv1.NodeParent
 }
 
 // GetParentNodeID answers the node the question was asked of, "" for a thread
@@ -230,7 +230,7 @@ func decodeThreadAsk(table, row string, parent []byte) (*ThreadAsk, error) {
 	if parent == nil {
 		return nil, nil
 	}
-	var decoded zettelv1.NodeParent
+	var decoded learnv1.NodeParent
 	if err := proto.Unmarshal(parent, &decoded); err != nil {
 		return nil, &DecodeError{Table: table, Row: row, Field: "thread_parent", Err: err}
 	}
@@ -240,7 +240,7 @@ func decodeThreadAsk(table, row string, parent []byte) (*ThreadAsk, error) {
 	return &ThreadAsk{Parent: &decoded}, nil
 }
 
-// ThreadQuestion is a thread turn's question as zettel will record it: the
+// ThreadQuestion is a thread turn's question as learn will record it: the
 // words the user typed, and where they asked them from. It rides the turn row
 // (threadsDDL) from delivery until the answer is known.
 type ThreadQuestion struct {
@@ -248,7 +248,7 @@ type ThreadQuestion struct {
 	// the daemon adds for the model.
 	Text string
 	// Parent is where the question came from.
-	Parent *zettelv1.NodeParent
+	Parent *learnv1.NodeParent
 }
 
 // encodeThreadQuestion renders a question as its two columns, both NULL for
@@ -279,7 +279,7 @@ func decodeThreadQuestion(table, row string, text sql.NullString, parent []byte)
 	case !text.Valid || parent == nil:
 		return nil, &DecodeError{Table: table, Row: row, Field: "thread_question", Err: errors.New("a thread question is stored whole or not at all")}
 	}
-	var decoded zettelv1.NodeParent
+	var decoded learnv1.NodeParent
 	if err := proto.Unmarshal(parent, &decoded); err != nil {
 		return nil, &DecodeError{Table: table, Row: row, Field: "thread_parent", Err: err}
 	}

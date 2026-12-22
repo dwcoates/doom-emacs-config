@@ -133,7 +133,7 @@ import (
 	"agent-repld/internal/wsedges"
 	"agent-repld/internal/wsm"
 	"agent-repld/internal/wssummary"
-	"agent-repld/internal/zettelclient"
+	"agent-repld/internal/learnclient"
 )
 
 // THE COMPOSITION ROOT.
@@ -850,10 +850,10 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 		return account.WorkspaceAccount{Dir: record.Dir, SelectedConfigDir: session.SelectedConfigDir}, nil
 	}, Accounts: accounts}
 
-	// THE CHAT SERVICE: each zettel chat thread's view, fed by the feed's
-	// answers below, and the recording of those answers in zettel.
+	// THE CHAT SERVICE: each learn chat thread's view, fed by the feed's
+	// answers below, and the recording of those answers in learn.
 	chatService := chat.New(chat.Deps{
-		Zettel:  zettelclient.New(p.Opts.zettelSocket),
+		Learn:  learnclient.New(p.Opts.learnSocket),
 		Turns:   p.DB,
 		Context: ctx,
 		// A THREAD IS NAMED after its first question by the workspace verbs,
@@ -890,7 +890,7 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 		Log:      p.Surfaces,
 		Instance: p.Instance,
 		Quiet:    viewGate,
-		// A ZETTEL CHAT THREAD LEARNS ITS ANSWERS from the feed, which folds
+		// A LEARN CHAT THREAD LEARNS ITS ANSWERS from the feed, which folds
 		// them, and a WORKSPACE GATHER follows its prompts' folds and answers
 		// there (feed.AnswerSink).
 		Answers: feed.AnswerSinks{chatService, gathers},

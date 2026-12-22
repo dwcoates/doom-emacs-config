@@ -59,7 +59,7 @@
      (.pfooter) and the composer all paint this token and nothing else, so
      no visible surface of the sidebar ever differs from the composer.
      THE TOPBAR WEARS IT TOO (owner request, 2026-11-02): #topbar, on a
-     workspace's page and on a zettel chat's page alike (one shell, one
+     workspace's page and on a learn chat's page alike (one shell, one
      header), paints this token directly. Its own --topbar-bg (#ffffff light,
      #141414 dark, the 2026-10-27/28 "a touch above the feed" rulings) is
      retired, so the topbar can never drift from the sidebar. The
@@ -2164,7 +2164,7 @@ html.sb-resizing, html.sb-resizing * { cursor: row-resize !important; }
      align-items: center keeps the pickers centered within it.
      THE SIDEBAR'S GROUND (owner request, 2026-11-02): exactly the color the
      sidebar renders, in both themes and on every page with a topbar (a
-     workspace's and a zettel chat's), from the one shared token. */
+     workspace's and a learn chat's), from the one shared token. */
   background: var(--sidebar-ground);
   height: var(--topbar-h);
   /* NO EDGE INSET OF ITS OWN. `.topbar-row` inside carries the strip's one
@@ -10268,7 +10268,7 @@ bubble-body.bubble-body { display: block; }
   color: var(--err);
 }
 
-/* ── The chat (src/chat/): a zettel thread's page, drawn as a chat stream ──
+/* ── The chat (src/chat/): a learn thread's page, drawn as a chat stream ──
    As the design mock draws it (docs/knowledge-graph/chat-mock.html): questions
    are user bubbles on the right rail, a question with siblings is a stack of
    cards with a "2 of 3" control, answers are cards on the answer fill on the

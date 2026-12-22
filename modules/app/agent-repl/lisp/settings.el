@@ -62,7 +62,7 @@
   "The log scope every settings record is filed under.")
 
 (defcustom agent-repl-zettel-directory "~/zettel/"
-  "The directory ZETTEL keeps its user data in."
+  "The directory LEARN keeps its user data in."
   :type 'directory
   :group 'agent-repl)
 
@@ -118,7 +118,7 @@ shape is fatal: a broken settings file is surfaced, never ignored."
     (make-directory (file-name-directory file) t)
     (agent-repl--write-file-atomically
      file
-     (concat ";; ZETTEL settings, written by the Settings page.  -*- lisp-data -*-\n"
+     (concat ";; LEARN settings, written by the Settings page.  -*- lisp-data -*-\n"
              (pp-to-string (list :keybindings agent-repl-settings-overrides
                                  :variables agent-repl-settings-variables))))
     (agent-repl--log agent-repl-settings--log-scope
@@ -389,7 +389,7 @@ The command count sits at the band's right edge."
   "Insert the page, each open section's keys read from CONTEXTS.
 CONTEXTS maps a topic id to its binding context."
   (insert "\n  " (propertize "Settings" 'face 'agent-repl-settings-title) "\n"
-          "  " (propertize (format "Every key ZETTEL binds, by feature · saved in %s"
+          "  " (propertize (format "Every key LEARN binds, by feature · saved in %s"
                                    (abbreviate-file-name (agent-repl-settings-file)))
                            'face 'agent-repl-settings-muted)
           "\n\n  "
@@ -425,8 +425,8 @@ CONTEXTS maps a topic id to its binding context."
 
 (defun agent-repl-settings--buffer ()
   "Return the Settings page's buffer, creating it in its mode."
-  (or (get-buffer "*zettel settings*")
-      (with-current-buffer (get-buffer-create "*zettel settings*")
+  (or (get-buffer "*learn settings*")
+      (with-current-buffer (get-buffer-create "*learn settings*")
         (agent-repl-settings-mode)
         (current-buffer))))
 

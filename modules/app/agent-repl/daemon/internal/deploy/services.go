@@ -27,7 +27,7 @@ import (
 const (
 	StoreLabel   = "com.agentrepl.shim-store"
 	SidecarLabel = "com.agentrepl.shim-claude-sidecar"
-	ZettelLabel  = "com.agentrepl.zettel"
+	LearnLabel  = "com.agentrepl.learn"
 	TestsLabel   = "com.agentrepl.tests"
 	// WifiLabel is the persistent-wifi service.
 	WifiLabel = "com.agentrepl.persistent-wifi"
@@ -51,7 +51,7 @@ const (
 )
 
 // Standalone is a service no other service's restart moves, and that moves
-// none: zettel, the test service, the persistent-wifi service, the Watcher
+// none: learn, the test service, the persistent-wifi service, the Watcher
 // service, the login service, the chess board service, the news digest service
 // and the Resource Manager. Every one is built, installed, judged, restarted,
 // rolled back and kept current at boot by the same code, from its entry in
@@ -82,8 +82,8 @@ type Standalone struct {
 
 // The standalone services.
 var (
-	Zettel = Standalone{Component: ComponentZettel, Label: ZettelLabel, Service: buildreport.ServiceZettel,
-		Progress: deployprogress.Zettel, Short: "zettel", Display: "zettel", Timing: restarttiming.Zettel}
+	Learn = Standalone{Component: ComponentLearn, Label: LearnLabel, Service: buildreport.ServiceLearn,
+		Progress: deployprogress.Learn, Short: "learn", Display: "learn", Timing: restarttiming.Learn}
 	Tests = Standalone{Component: ComponentTests, Label: TestsLabel, Service: buildreport.ServiceTests,
 		Progress: deployprogress.Tests, Short: "test service", Display: "the test service", Timing: restarttiming.Tests}
 	Wifi = Standalone{Component: ComponentPersistentWifi, Label: WifiLabel, Service: buildreport.ServicePersistentWifi,
@@ -107,7 +107,7 @@ var (
 )
 
 // Standalones is every standalone service, in the order a deploy reports them.
-var Standalones = []Standalone{Zettel, Tests, Wifi, Watcher, Login, Chessboard, NewsDigest, Resources}
+var Standalones = []Standalone{Learn, Tests, Wifi, Watcher, Login, Chessboard, NewsDigest, Resources}
 
 // StandalonesFor answers the standalone services whose feature ON leaves on,
 // in Standalones' order. A Feature that names no feature is a bug in this

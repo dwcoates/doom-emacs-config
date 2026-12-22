@@ -67,7 +67,7 @@ type Component string
 const (
 	ComponentStore   Component = "store"
 	ComponentSidecar Component = "sidecar"
-	ComponentZettel  Component = "zettel"
+	ComponentLearn  Component = "learn"
 	ComponentTests   Component = "tests"
 	// ComponentPersistentWifi is the persistent-wifi service, which holds
 	// the persistent-wifi mode.
@@ -112,8 +112,8 @@ func (c Component) Arm() agentreplv1.DeployComponent {
 		return agentreplv1.DeployComponent_DEPLOY_COMPONENT_SIDECAR
 	case ComponentElisp:
 		return agentreplv1.DeployComponent_DEPLOY_COMPONENT_ELISP
-	case ComponentZettel:
-		return agentreplv1.DeployComponent_DEPLOY_COMPONENT_ZETTEL
+	case ComponentLearn:
+		return agentreplv1.DeployComponent_DEPLOY_COMPONENT_LEARN
 	case ComponentTests:
 		return agentreplv1.DeployComponent_DEPLOY_COMPONENT_TESTS
 	case ComponentPersistentWifi:
@@ -302,8 +302,8 @@ func hotReloadService(c Component) string {
 		return hotreload.ServiceStore
 	case ComponentSidecar:
 		return hotreload.ServiceSidecar
-	case ComponentZettel:
-		return hotreload.ServiceZettel
+	case ComponentLearn:
+		return hotreload.ServiceLearn
 	case ComponentTests:
 		return hotreload.ServiceTests
 	case ComponentPersistentWifi:
@@ -757,7 +757,7 @@ func (d *Deployer) timeDecideStep(step restarttiming.DecideStep, since time.Time
 // on the building line. shim-lock and vendor-holder ride with the shim (see Targets).
 var builtComponents = []deployprogress.Component{
 	deployprogress.Shim, deployprogress.Webapp, deployprogress.Daemon,
-	deployprogress.Store, deployprogress.Sidecar, deployprogress.Zettel, deployprogress.Launcher,
+	deployprogress.Store, deployprogress.Sidecar, deployprogress.Learn, deployprogress.Launcher,
 }
 
 // progress states one phase on the update line.

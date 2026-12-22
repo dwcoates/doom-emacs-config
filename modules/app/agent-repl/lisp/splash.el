@@ -1,13 +1,13 @@
-;;; splash.el --- the ZETTEL splash screen over Doom's dashboard -*- lexical-binding: t; -*-
+;;; splash.el --- the LEARN splash screen over Doom's dashboard -*- lexical-binding: t; -*-
 
 ;;; Commentary:
 
-;; DOOM'S DASHBOARD, DRESSED AS ZETTEL.  ZETTEL is agent-repl's coming name.
+;; DOOM'S DASHBOARD, DRESSED AS LEARN.  LEARN is agent-repl's coming name.
 ;; Doom's dashboard module draws the splash from three variables, and this
 ;; file sets each of them rather than forking the module:
 ;;
 ;;   - `+doom-dashboard-ascii-banner-fn' draws `agent-repl-splash-banner',
-;;     ZETTEL in the style of Doom's own banner: dotted letter faces over a
+;;     LEARN in the style of Doom's own banner: dotted letter faces over a
 ;;     receding floor, EMACS beneath.
 ;;   - `+doom-dashboard-menu-sections' is `agent-repl-splash-menu-sections',
 ;;     agent-repl's own shortcuts; Doom reads each one's key off the live
@@ -18,12 +18,12 @@
 ;;     right under the banner: one Settings button, centered over the menu,
 ;;     since it opens a page rather than running a key's command.
 ;;
-;; THE MODE LINE READS "DOOM vX ZETTEL vY".  The dashboard's `mode-name' is
+;; THE MODE LINE READS "DOOM vX LEARN vY".  The dashboard's `mode-name' is
 ;; Doom's "DOOM vX"; `agent-repl-splash-install-mode-name' makes it an
 ;; `:eval' of `agent-repl-splash-mode-name', which adds the release the
 ;; daemon last pushed in the roster (`RosterVersion.text', the same release
 ;; the sidebar's header shows).  Before the first roster push there is no
-;; release to show, and the line reads "DOOM vX ZETTEL".
+;; release to show, and the line reads "DOOM vX LEARN".
 ;;
 ;; A LOAD REDRAWS AN OPEN DASHBOARD, so a deploy's reload shows the splash
 ;; without a restart.
@@ -80,7 +80,7 @@
     "=='                                                   E M A C S                                                    `=="
     "\\   _-'                                                                                                        `-_   /"
     " `''                                                                                                              ``'")
-  "ZETTEL, drawn as Doom draws DOOM, one string per line.")
+  "LEARN, drawn as Doom draws DOOM, one string per line.")
 
 (defun agent-repl-splash-banner-width ()
   "Return the banner's width: its longest line."
@@ -144,9 +144,9 @@ Doom shows each with the key that runs its `:action'.")
   (plist-get (plist-get agent-repl-roster-view :version) :text))
 
 (defun agent-repl-splash-mode-name ()
-  "Return the dashboard's mode name: Doom's version, then ZETTEL's."
+  "Return the dashboard's mode name: Doom's version, then LEARN's."
   (let ((release (agent-repl-splash-release)))
-    (concat (format "DOOM v%s ZETTEL" doom-version)
+    (concat (format "DOOM v%s LEARN" doom-version)
             (and release (concat " v" release)))))
 
 (defun agent-repl-splash-install-mode-name ()
@@ -166,7 +166,7 @@ An `:eval', so the release appears once the roster brings it."
       (force-mode-line-update))))
 
 (defun agent-repl-splash-install ()
-  "Dress Doom's dashboard as ZETTEL, and redraw it when one is open."
+  "Dress Doom's dashboard as LEARN, and redraw it when one is open."
   (setq +doom-dashboard-ascii-banner-fn #'agent-repl-splash-draw-banner
         +doom-dashboard-menu-sections agent-repl-splash-menu-sections
         +doom-dashboard--width (agent-repl-splash-banner-width)
@@ -186,7 +186,7 @@ An `:eval', so the release appears once the roster brings it."
   (modulep! :ui doom-dashboard))
 
 (defun agent-repl-splash-install-if-enabled ()
-  "Dress Doom's dashboard as ZETTEL when the profile enables the dashboard.
+  "Dress Doom's dashboard as LEARN when the profile enables the dashboard.
 Without `:ui doom-dashboard' the variables `agent-repl-splash-install'
 sets are unbound, so nothing is installed."
   (if (agent-repl-splash--dashboard-enabled-p)

@@ -1230,7 +1230,7 @@ func (*SessionProfileAgentLinkedWorkspace) Descriptor() ([]byte, []int) {
 	return file_shim_v1_endpoint_start_session_proto_rawDescGZIP(), []int{18}
 }
 
-// A chat session, answering questions in a zettel thread: no filesystem
+// A chat session, answering questions in a learn thread: no filesystem
 // settings (so no skills, CLAUDE.md or memory from the user's agent setup), no
 // tools of any kind, and the given system prompt in place of the vendor's
 // coding preset.

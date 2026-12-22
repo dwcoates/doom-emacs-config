@@ -6721,10 +6721,10 @@ Return a plist of the `:text' read, the `:allowed' value of
     (should (equal (plist-get (agent-repl-test-verbs--request :finish) :outcome)
                    '(:arm :abandoned :value (:stand nil :deparent-children t))))))
 
-;;;; ---- Creations from a zettel chat carry its context ----
+;;;; ---- Creations from a learn chat carry its context ----
 
 (defun agent-repl-test-verbs--in-thread (name body)
-  "Run BODY as if the current workspace were the zettel chat thread NAME."
+  "Run BODY as if the current workspace were the learn chat thread NAME."
   (cl-letf (((symbol-function 'agent-repl--ws-current-name) (lambda () "chat/t1"))
             ((symbol-function 'agent-repl-roster-selection) (lambda () (list :arm :settled :ws "chat/t1")))
             ((symbol-function 'agent-repl-roster-threads)
@@ -6737,32 +6737,32 @@ Return a plist of the `:text' read, the `:allowed' value of
   "Return the text of the one text block of the `UserSaid\=' plist SAID."
   (plist-get (plist-get (car (plist-get (plist-get said :content) :blocks)) :value) :text))
 
-(ert-deftest agent-repl-verbs-zettel-chat-preamble-names-the-chat ()
-  "From a thread the preamble says the context is zettel chats and names it."
+(ert-deftest agent-repl-verbs-learn-chat-preamble-names-the-chat ()
+  "From a thread the preamble says the context is learn chats and names it."
   (agent-repl-test-verbs--in-thread
    "Why is sorting slow"
    (lambda ()
-     (let ((preamble (agent-repl-verbs--zettel-chat-preamble)))
-       (should (string-match-p "zettel chats" preamble))
+     (let ((preamble (agent-repl-verbs--learn-chat-preamble)))
+       (should (string-match-p "learn chats" preamble))
        (should (string-match-p "\"Why is sorting slow\"" preamble))))))
 
-(ert-deftest agent-repl-verbs-zettel-chat-preamble-is-nil-outside-a-thread ()
+(ert-deftest agent-repl-verbs-learn-chat-preamble-is-nil-outside-a-thread ()
   "From an ordinary workspace there is no preamble."
   (cl-letf (((symbol-function 'agent-repl--ws-current-name) (lambda () "one"))
             ((symbol-function 'agent-repl-roster-selection) (lambda () (list :arm :settled :ws "one")))
             ((symbol-function 'agent-repl-roster-threads) (lambda (&optional _) nil)))
-    (should-not (agent-repl-verbs--zettel-chat-preamble))
-    (should (equal (agent-repl-verbs--with-zettel-chat-preamble "x") "x"))))
+    (should-not (agent-repl-verbs--learn-chat-preamble))
+    (should (equal (agent-repl-verbs--with-learn-chat-preamble "x") "x"))))
 
-(ert-deftest agent-repl-verbs-zettel-chat-preamble-leaves-a-blank-prompt-blank ()
+(ert-deftest agent-repl-verbs-learn-chat-preamble-leaves-a-blank-prompt-blank ()
   "A blank prompt gets no preamble, so it still sends none."
   (agent-repl-test-verbs--in-thread
    "chat"
    (lambda ()
-     (should (equal (agent-repl-verbs--with-zettel-chat-preamble "  ") "  ")))))
+     (should (equal (agent-repl-verbs--with-learn-chat-preamble "  ") "  ")))))
 
 (ert-deftest agent-repl-verbs-oneshot-from-a-thread-opens-with-the-preamble ()
-  "`SPC TAB o\=' from a zettel chat sends the preamble before the commission."
+  "`SPC TAB o\=' from a learn chat sends the preamble before the commission."
   (let (prompts)
    (agent-repl-test-verbs--with nil
     (agent-repl-test-verbs--with-oneshot-reads prompts
@@ -6775,7 +6775,7 @@ Return a plist of the `:text' read, the `:allowed' value of
                                    (agent-repl-test-verbs--said-text (plist-get (plist-get sent :value) :prompt)))))))))))
 
 (ert-deftest agent-repl-verbs-workspace-from-a-thread-opens-with-the-preamble ()
-  "`SPC TAB n\=' from a zettel chat sends the preamble before the initial prompt."
+  "`SPC TAB n\=' from a learn chat sends the preamble before the initial prompt."
   (agent-repl-test-verbs--with-standard-creates
     (agent-repl-test-verbs--in-thread
      "My chat"

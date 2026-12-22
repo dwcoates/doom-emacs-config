@@ -107,7 +107,7 @@ finished stream's rows.  THREADS are the thread section's rows, each
         :threads (list :new-thread "New thread"
                        :rows (mapcar (lambda (thread)
                                        (list :thread (list :id (car thread)
-                                                           :dir (concat "/zettel/threads/" (cdr thread)))
+                                                           :dir (concat "/learn/threads/" (cdr thread)))
                                              :name (cdr thread)
                                              :standing (list :arm :open :value nil)
                                              ;; A THREAD IS VISIBLE only while it is

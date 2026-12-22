@@ -150,7 +150,7 @@ func closedAt(ws wsm.Workspace) *time.Time {
 }
 
 // IsAgentWorkspace reports whether WS is a piece of work an agent looks for:
-// any workspace but a zettel chat thread.
+// any workspace but a learn chat thread.
 func IsAgentWorkspace(ws wsm.Workspace) bool {
 	return !ws.IsThread()
 }

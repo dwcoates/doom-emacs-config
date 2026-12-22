@@ -3060,12 +3060,12 @@ The daemon judges the name before the minibuffer closes
       (user-error "agent-repl: %s" refusal))
     name))
 
-(defun agent-repl-verbs--zettel-chat-preamble ()
-  "Return the preliminary prompt a creation from a zettel chat opens with, or nil.
-When the current workspace is a zettel chat thread, the user creating a
-workspace or one-shot almost certainly saw something about zettel chats
+(defun agent-repl-verbs--learn-chat-preamble ()
+  "Return the preliminary prompt a creation from a learn chat opens with, or nil.
+When the current workspace is a learn chat thread, the user creating a
+workspace or one-shot almost certainly saw something about learn chats
 they want changed, so the request is prefixed with a note saying its
-context is zettel chats and naming the selected chat.  Nil from any
+context is learn chats and naming the selected chat.  Nil from any
 other workspace."
   (let* ((ws (agent-repl-roster-selected-workspace))
          (row (and ws
@@ -3073,13 +3073,13 @@ other workspace."
                             :key #'agent-repl-roster-thread-workspace-name
                             :test #'equal))))
     (when row
-      (format "Context: this request is about zettel chats, made from the zettel chat named %S. What follows is a change the user wants to zettel chats.\n\n"
+      (format "Context: this request is about learn chats, made from the learn chat named %S. What follows is a change the user wants to learn chats.\n\n"
               (plist-get row :name)))))
 
-(defun agent-repl-verbs--with-zettel-chat-preamble (prompt)
-  "Return PROMPT opened with the zettel chat preamble when one applies.
+(defun agent-repl-verbs--with-learn-chat-preamble (prompt)
+  "Return PROMPT opened with the learn chat preamble when one applies.
 A blank PROMPT stays as it is, so a blank initial prompt still sends none."
-  (let ((preamble (agent-repl-verbs--zettel-chat-preamble)))
+  (let ((preamble (agent-repl-verbs--learn-chat-preamble)))
     (if (or (null preamble) (string-empty-p (string-trim prompt)))
         prompt
       (concat preamble prompt))))
@@ -3118,7 +3118,7 @@ recorded before the abandonment propagates."
     (agent-repl-verb-create
      repository :standard
      :initial-prompt (unless (string-empty-p (string-trim prompt))
-                       (agent-repl-verbs--with-zettel-chat-preamble prompt))
+                       (agent-repl-verbs--with-learn-chat-preamble prompt))
      :model model)))
 
 (defun agent-repl-create-workspace ()
@@ -3601,7 +3601,7 @@ repository says so before the commission is typed."
                       :model (prin1-to-string model) :context (prin1-to-string about))
     (agent-repl-verb-create
      repository :one-shot
-     :prompt (agent-repl-verbs--with-zettel-chat-preamble prompt)
+     :prompt (agent-repl-verbs--with-learn-chat-preamble prompt)
      :context context
      :model model)))
 

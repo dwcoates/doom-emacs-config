@@ -245,7 +245,7 @@ func serviceManagerFor(goos string, where deployPaths, p deployerParams) (deploy
 			Runner:  p.Runner,
 		}, nil
 	default:
-		return nil, fmt.Errorf("agent-repld: %s has no service manager agent-repl knows (launchd on darwin, systemd on linux) to run the store, sidecar and zettel under", goos)
+		return nil, fmt.Errorf("agent-repld: %s has no service manager agent-repl knows (launchd on darwin, systemd on linux) to run the store, sidecar and learn under", goos)
 	}
 }
 

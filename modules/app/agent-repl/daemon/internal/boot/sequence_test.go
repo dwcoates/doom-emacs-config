@@ -3025,7 +3025,7 @@ func TestTheWithheldWorkspacesAreStatedAtInfo(t *testing.T) {
 
 // TestTheStandalonesStepRunsBesideTheBringUp pins that the standalone services' step runs
 // on the bring-up, is joined before it returns, and that its outcome is
-// recorded: a failure at ERROR naming zettel, the exit's cut at INFO.
+// recorded: a failure at ERROR naming learn, the exit's cut at INFO.
 func TestTheStandalonesStepRunsBesideTheBringUp(t *testing.T) {
 	cases := []struct {
 		name      string
@@ -3034,9 +3034,9 @@ func TestTheStandalonesStepRunsBesideTheBringUp(t *testing.T) {
 		level     string
 		message   string
 	}{
-		{name: "a failed zettel step is an error", err: func(context.Context) error { return errBoom },
-			level: "error", message: "a standalone service could not be made current; until it is, chat threads cannot record their graph (zettel) or merge gates cannot run (the test service)"},
-		{name: "a zettel step the exit cut is info", err: func(ctx context.Context) error { return ctx.Err() }, cancelled: true,
+		{name: "a failed learn step is an error", err: func(context.Context) error { return errBoom },
+			level: "error", message: "a standalone service could not be made current; until it is, chat threads cannot record their graph (learn) or merge gates cannot run (the test service)"},
+		{name: "a learn step the exit cut is info", err: func(ctx context.Context) error { return ctx.Err() }, cancelled: true,
 			level: "info", message: "the daemon's exit cut the standalone services' step short; the next boot's service step completes it"},
 	}
 	for _, tc := range cases {
@@ -3061,7 +3061,7 @@ func TestTheStandalonesStepRunsBesideTheBringUp(t *testing.T) {
 
 			// Assert.
 			if !ran.Load() {
-				t.Fatal("BringUp returned before zettel's step ran")
+				t.Fatal("BringUp returned before learn's step ran")
 			}
 			if _, ok := dlog.FindRecord(h.log.Records(), dlog.RecordQuery{Level: tc.level, Operation: "daemon.boot.bring_up", Message: tc.message}); !ok {
 				t.Fatalf("records = %v, want %q at %s", h.log.Records(), tc.message, tc.level)

@@ -40,7 +40,7 @@ export function rosterApps(chat?: TestThread[]): Pick<RosterInit, "appSwitcher" 
     threads: {
       newThread: { label: "New thread" },
       rows: (chat ?? []).map((t) => ({
-        thread: { id: t.id, dir: `/zettel/threads/${t.name}` },
+        thread: { id: t.id, dir: `/learn/threads/${t.name}` },
         name: { text: t.name },
         summary: t.summary === undefined ? undefined : { text: t.summary },
         current: t.current === true ? {} : undefined,

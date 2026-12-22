@@ -9,8 +9,8 @@
 package agentreplv1
 
 import (
+	v11 "agentrepl/proto/learn/v1"
 	v1 "agentrepl/proto/workspace/v1"
-	v11 "agentrepl/proto/zettel/v1"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	reflect "reflect"
@@ -617,10 +617,10 @@ var File_agentrepl_v1_endpoint_report_chat_sightings_proto protoreflect.FileDesc
 
 const file_agentrepl_v1_endpoint_report_chat_sightings_proto_rawDesc = "" +
 	"\n" +
-	"1agentrepl/v1/endpoint_report_chat_sightings.proto\x12\fagentrepl.v1\x1a\x1cworkspace/v1/workspace.proto\x1a\x16zettel/v1/zettel.proto\"y\n" +
+	"1agentrepl/v1/endpoint_report_chat_sightings.proto\x12\fagentrepl.v1\x1a\x1cworkspace/v1/workspace.proto\x1a\x14learn/v1/learn.proto\"x\n" +
 	"\x1aReportChatSightingsRequest\x122\n" +
-	"\x06thread\x18\x01 \x01(\v2\x1a.workspace.v1.WorkspaceRefR\x06thread\x12'\n" +
-	"\x05nodes\x18\x02 \x03(\v2\x11.zettel.v1.NodeIdR\x05nodes\"\xad\x01\n" +
+	"\x06thread\x18\x01 \x01(\v2\x1a.workspace.v1.WorkspaceRefR\x06thread\x12&\n" +
+	"\x05nodes\x18\x02 \x03(\v2\x10.learn.v1.NodeIdR\x05nodes\"\xad\x01\n" +
 	"\x1bReportChatSightingsResponse\x12D\n" +
 	"\asuccess\x18\x01 \x01(\v2(.agentrepl.v1.ReportChatSightingsSuccessH\x00R\asuccess\x12>\n" +
 	"\x05error\x18\x02 \x01(\v2&.agentrepl.v1.ReportChatSightingsErrorH\x00R\x05errorB\b\n" +
@@ -672,11 +672,11 @@ var file_agentrepl_v1_endpoint_report_chat_sightings_proto_goTypes = []any{
 	(*ReportChatSightingsNotAThread)(nil),           // 8: agentrepl.v1.ReportChatSightingsNotAThread
 	(*ReportChatSightingsUnknownNode)(nil),          // 9: agentrepl.v1.ReportChatSightingsUnknownNode
 	(*v1.WorkspaceRef)(nil),                         // 10: workspace.v1.WorkspaceRef
-	(*v11.NodeId)(nil),                              // 11: zettel.v1.NodeId
+	(*v11.NodeId)(nil),                              // 11: learn.v1.NodeId
 }
 var file_agentrepl_v1_endpoint_report_chat_sightings_proto_depIdxs = []int32{
 	10, // 0: agentrepl.v1.ReportChatSightingsRequest.thread:type_name -> workspace.v1.WorkspaceRef
-	11, // 1: agentrepl.v1.ReportChatSightingsRequest.nodes:type_name -> zettel.v1.NodeId
+	11, // 1: agentrepl.v1.ReportChatSightingsRequest.nodes:type_name -> learn.v1.NodeId
 	2,  // 2: agentrepl.v1.ReportChatSightingsResponse.success:type_name -> agentrepl.v1.ReportChatSightingsSuccess
 	3,  // 3: agentrepl.v1.ReportChatSightingsResponse.error:type_name -> agentrepl.v1.ReportChatSightingsError
 	4,  // 4: agentrepl.v1.ReportChatSightingsError.unknown_workspace:type_name -> agentrepl.v1.ReportChatSightingsUnknownWorkspace

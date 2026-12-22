@@ -46,7 +46,7 @@ func TestBindPullTarget(t *testing.T) {
 			owners: pullrefs.Owners{}, origin: "git@gitlab.com:x/y.git", record: gitRecord,
 			wantLog: "the repository's origin is not on github.com; its references link nowhere"},
 		{name: "a thread links nowhere", owners: pullrefs.Owners{"/config": "ChessCom"},
-			record: wsm.Workspace{ID: "w1", Kind: wsm.WorkspaceKindThread, Dir: "/work/zettel/thread"}},
+			record: wsm.Workspace{ID: "w1", Kind: wsm.WorkspaceKindThread, Dir: "/work/learn/thread"}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

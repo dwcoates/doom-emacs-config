@@ -508,7 +508,7 @@ describe("this repository's committed metaprompt", () => {
     // Assert
     expect(text).toContain("NEVER commit personal or private data, in any repository, ever");
     expect(text).toContain("A record of a conversation: a chat thread, an agent transcript, or a session's prompts.");
-    expect(text).toContain("zettel chats, agent-repl workspace transcripts, Claude Code session files");
+    expect(text).toContain("learn chats, agent-repl workspace transcripts, Claude Code session files");
     expect(text).toContain("A secret: an API key, a token, a password, a private key, or a credential file.");
     expect(text).toContain("The value of an environment variable from a real machine, whether a secret or not.");
     expect(text).toContain("An identifier of a real person or account");

@@ -23,7 +23,7 @@ func TestEveryLogSiteIsSound(t *testing.T) {
 		name    string
 		runtime string
 	}{
-		{name: "zettel", runtime: "zettel"},
+		{name: "learn", runtime: "learn"},
 		{name: "the test service", runtime: "tests"},
 		{name: "the socket holder", runtime: "sockethold"},
 	}
