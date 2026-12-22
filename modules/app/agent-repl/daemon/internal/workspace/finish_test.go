@@ -484,6 +484,7 @@ func TestFinishEvictsTheWorkspaceLogSink(t *testing.T) {
 	if err := f.verbs.Finish(context.Background(), "w1", wsm.FinishByUser, wsm.OutcomeDelivered, wsm.ChildrenHold); err != nil {
 		t.Fatalf("Close: %v", err)
 	}
+	awaitTreeRemovals(f)
 
 	// Assert.
 	if len(f.log.evicted) != 1 || f.log.evicted[0] != ws.Dir {
