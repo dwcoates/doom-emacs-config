@@ -409,9 +409,8 @@ its remaps swapped (`agent-repl--input-paint')."
 \"N prompts waiting for the daemon\" while prompts this workspace's
 composer could not hand to a live daemon sit in the durable ingress
 (`held-ingress.el'), which is the only writer.  It is the count's RECORD,
-re-read to decide whether the line changed; each change is told to the
-page as an editor notice (`agent-repl--input-notify'), since the composer
-draws no mode line.")
+re-read to decide whether the line changed.  No view draws it: the page
+draws the held prompts themselves.")
 
 (defun agent-repl--input-waiting (ws)
   "Return WS's composer's waiting line, or nil (also with no composer)."
@@ -420,20 +419,18 @@ draws no mode line.")
 
 (defun agent-repl--input-set-waiting (ws text)
   "Set WS's composer waiting line to TEXT (nil clears it).
-A new line is told to the page as an editor notice; a cleared one tells
-nothing, since the transient it raised lapses on its own."
+The page is told nothing: a held prompt is no failure, and an editor
+notice says only a refusal or a failure (`agent-repl--input-notify')."
   (let ((buf (agent-repl--input-buffer ws)))
-    (agent-repl--log ws "elisp.input.waiting ws={ws} text={text} buffer={buffer}" :ws ws :text (prin1-to-string text) :buffer (and buf t))
+    (agent-repl--info ws "elisp.input.waiting ws={ws} text={text} buffer={buffer}" :ws ws :text (prin1-to-string text) :buffer (and buf t))
     (when buf
       (with-current-buffer buf
-        (setq agent-repl-input-waiting text)))
-    (when text (agent-repl--input-notify ws text))))
+        (setq agent-repl-input-waiting text)))))
 
 (define-derived-mode agent-repl-input-mode fundamental-mode "Agent Input"
   "Major mode for the host-native composer buffer."
   ;; THE COMPOSER HAS NO MODE LINE (owner ruling, 2026-10-31).  What it said
-  ;; (a refused send, a held-prompt edit, the prompts waiting for the daemon)
-  ;; is an editor notice the page's footer draws as a transient line
+  ;; of a refusal or a failure is an editor notice the page's footer draws
   ;; (`agent-repl--input-notify'), and the line it took is the composer's.
   ;; NOR A HEADER LINE (owner request, 2026-10-31): the Settings and Help
   ;; buttons that filled it are reachable from the splash.  Both rows are
@@ -650,16 +647,19 @@ Run once the composer's history is restored.  Returns `restored',
 ;;;; ---- The composer notice ---------------------------------------------
 ;;
 ;; THE NOTICE IS THE PAGE'S TO DRAW.  The composer has no mode line, so a
-;; notice (a refused or unanswered send, a held-prompt edit beginning, the
-;; prompts waiting for the daemon) is handed to the workspace's page through
-;; its web view, and its footer draws it as a transient line for the one
-;; transient window (frontend.v1.FooterTransientWindow).  It travels through
-;; Emacs, never the daemon, because most notices are raised exactly when
-;; the daemon cannot be reached.  Emacs keeps no copy and runs no timer: the
-;; page lets the line lapse.
+;; notice is handed to the workspace's page through its web view, and its
+;; footer draws it over its activity line for five seconds
+;; (webapp/src/footer/editor-notice.ts).  It travels through Emacs, never the
+;; daemon, because most notices are raised exactly when the daemon cannot be
+;; reached.  Emacs keeps no copy and runs no timer: the page lets it lapse.
+;;
+;; A NOTICE SAYS A REFUSAL, A REJECTION OR A FAILURE, never that something
+;; went as asked (owner ruling, 2026-12-22): it covers what the footer was
+;; saying.  What went as asked is recorded in the log alone.
 
 (defun agent-repl--input-notify (ws text)
-  "Hand TEXT to WS's page as an editor notice, drawn as a transient footer line.
+  "Hand TEXT to WS's page as an editor notice, drawn for five seconds.
+TEXT says a refusal, a rejection or a failure, and nothing else.
 Recorded at INFO with whether the host took it: a workspace with no page in
 the host yet has nowhere to draw it."
   (if (agent-repl-webhost-show-editor-notice ws text)
@@ -667,7 +667,7 @@ the host yet has nowhere to draw it."
     (agent-repl--info ws "elisp.input.notice ws={ws} text={text} outcome=no-page" :ws ws :text (prin1-to-string text))))
 
 (defun agent-repl--input-flash (ws text)
-  "Show TEXT as WS\='s composer notice: a transient footer line on its page."
+  "Show TEXT as WS\='s composer notice, in its page\='s footer."
   (agent-repl--input-notify ws text))
 
 ;;;; ---- Images in the composer ------------------------------------------
@@ -2241,8 +2241,7 @@ delivery, and the daemon's ingress re-drives it until the condition
 clears."
   (agent-repl--info ws "elisp.input.deferred-held ws={ws} origin={origin} arm={arm} key={key}"
                     :ws ws :origin (prin1-to-string origin) :arm (prin1-to-string arm) :key key)
-  (when (agent-repl--input-hold ws said origin raw key :deferred)
-    (agent-repl--input-flash ws "deferred -- held until the daemon can take it")))
+  (agent-repl--input-hold ws said origin raw key :deferred))
 
 (defconst agent-repl--input-bubble-refusal-labels
   '((:not-deliverable . "no route to that agent")
@@ -2379,7 +2378,6 @@ arms in `agent-repl--input-deferred-held-arms' rather than refused by them."
          ;; images stay put so the user can see what they wrote.
          (agent-repl--warn ws "elisp.input.duplicate-submission ws={ws} origin={origin} arm={arm} key={key}"
                            :ws ws :origin (prin1-to-string origin) :arm (prin1-to-string arm) :key key)
-         (agent-repl--input-flash ws "already submitted")
          (message "agent-repl: this submission's key was already accepted; the earlier submission stands"))
         (:cold-gate
          ;; The session is PARKED AT ITS COLD GATE.  It exists and is

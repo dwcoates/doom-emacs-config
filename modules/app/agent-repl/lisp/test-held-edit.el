@@ -157,8 +157,8 @@
     ;; Assert
     (should (equal (agent-repl-held-edit-state "ws-one") '(:turn (:value "t-1") :edit 4)))))
 
-(ert-deftest agent-repl-held-edit-the-edit-begin-is-a-page-notice ()
-  "The edit beginning hands its indicator to the page as an editor notice."
+(ert-deftest agent-repl-held-edit-the-edit-begin-raises-no-page-notice ()
+  "The edit beginning went as asked, so the page is told nothing of it."
   (agent-repl-test-he--with
     (let ((sent nil))
       (cl-letf (((symbol-function 'agent-repl-webhost-show-editor-notice)
@@ -166,7 +166,7 @@
         ;; Act
         (agent-repl-held-edit-on-host-update "ws-one" (agent-repl-test-he--edit "w"))
         ;; Assert
-        (should (equal sent '(("ws-one" "editing held prompt"))))))))
+        (should (null sent))))))
 
 (ert-deftest agent-repl-held-edit-the-begin-is-logged-at-info ()
   "Taking an edit is recorded on the info rung."
