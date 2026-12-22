@@ -17,7 +17,7 @@ describe("unavailablePersistence", () => {
 
   it("write throws store_unavailable synchronously", () => {
     expect(() => persistence.write({} as never)).toThrowError(
-      containing({ kind: "store_unavailable" }) as Error,
+      containing({ kind: "store_unavailable" }),
     );
   });
 

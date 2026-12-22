@@ -2459,7 +2459,7 @@ describe("a live request is anchored at the transcript's instant, never the rece
     // Arrange
     const timestamp = new Date(REQUEST_AT).toISOString();
     const record = { type: "assistant", timestamp, message: { usage: { input_tokens: 1, cache_read_input_tokens: 9, cache_creation_input_tokens: 0 } } };
-    const request = cacheRequestOf(record as never);
+    const request = cacheRequestOf(record);
     const { cadence, clock, anchors } = cadenceAt(TURN_AT);
     cadence.start(HOUR_CACHE, "restart");
     cadence.hold();
@@ -2475,7 +2475,7 @@ describe("a live request is anchored at the transcript's instant, never the rece
 
   it("fails hard when the answered request states no instant", () => {
     // Arrange
-    const { cadence, clock } = cadenceAt(TURN_AT);
+    const { cadence } = cadenceAt(TURN_AT);
     cadence.start(HOUR_CACHE, "restart");
 
     // Act

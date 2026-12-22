@@ -10,7 +10,7 @@ import { awaitMcpSettled, MCP_SETTLE_BOUND_MS, MCP_SETTLE_POLL_MS, pendingServer
 import type { McpServerStatusLike } from "../../src/sdk/types.js";
 import { logRecordsSince, logSinkMark } from "../log-records.js";
 
-const server = (name: string, status: McpServerStatusLike["status"]): McpServerStatusLike => ({ name, status, scope: "claudeai" }) as McpServerStatusLike;
+const server = (name: string, status: McpServerStatusLike["status"]): McpServerStatusLike => ({ name, status, scope: "claudeai" });
 
 /** A virtual clock: sleeping advances it, so no test waits on time. */
 function clock(): { nowMs: () => number; sleep: (ms: number) => Promise<void>; slept: number[] } {

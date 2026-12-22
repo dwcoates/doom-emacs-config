@@ -1205,7 +1205,7 @@ describe("main", () => {
     /** Resolves with the first fatal main() reported, so no poll is needed. */
     readonly firstFatal: Promise<unknown>;
     readonly exits: number[];
-    readonly hungUp: ReturnType<typeof vi.fn>;
+    readonly hungUp: ReturnType<typeof vi.fn<(rpc?: string) => Promise<void>>>;
     readonly close: ReturnType<typeof vi.fn>;
     readonly stdout: string[];
     /** The signals main() registered a handler for, without registering them. */

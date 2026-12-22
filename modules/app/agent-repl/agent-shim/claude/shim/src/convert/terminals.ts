@@ -412,7 +412,7 @@ function turnCompleted(raw: RawResult): boolean {
  * completed, stopped by the user, or failed (every other ending).
  */
 export function turnEnding(message: Extract<SdkMessage, { type: "result" }>): TurnEnding {
-  if (turnCompleted(message as unknown as RawResult)) return "completed";
+  if (turnCompleted(message)) return "completed";
   return isUserStop(message) ? "user_stop" : "failed";
 }
 
