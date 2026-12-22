@@ -275,6 +275,7 @@ func TestOnlyAnAbandonmentReleasedByItsCauseIsReleased(t *testing.T) {
 	}{
 		{name: "evicted", out: Ending{Kind: EndingAbandoned, Cause: CauseUserDrop}, want: true},
 		{name: "dequeued", out: Ending{Kind: EndingAbandoned, Cause: CauseUserDequeue}, want: true},
+		{name: "closed by a forced finish", out: Ending{Kind: EndingAbandoned, Cause: CauseForcedFinish}, want: true},
 		{name: "its workspace closed", out: Ending{Kind: EndingAbandoned, Cause: CauseWorkspaceClosed}},
 		{name: "the daemon shut down", out: Ending{Kind: EndingAbandoned, Cause: CauseDaemonShutdown}},
 		{name: "the merge ahead did not land", out: Ending{Kind: EndingAbandoned, Cause: CauseAheadDidNotLand}},
@@ -304,6 +305,7 @@ func TestAbandonCauseReturnsSession(t *testing.T) {
 		{cause: CauseUserDequeue, want: true},
 		{cause: CauseAheadDidNotLand, want: true},
 		{cause: CauseWorkspaceClosed},
+		{cause: CauseForcedFinish},
 		{cause: CauseDaemonShutdown},
 		{cause: CauseAgentGaveUp},
 		{cause: CauseColdGate},
@@ -329,6 +331,7 @@ func TestAWaitingMergeLeavingItsLineHandsBackTheSessionItsWaitParked(t *testing.
 		{name: "an evict hands it back", cause: CauseUserDrop, wantStart: true},
 		{name: "a dequeue hands it back", cause: CauseUserDequeue, wantStart: true},
 		{name: "a close leaves it parked", cause: CauseWorkspaceClosed},
+		{name: "a forced finish leaves it parked", cause: CauseForcedFinish},
 		{name: "a shutdown leaves it parked", cause: CauseDaemonShutdown},
 	}
 	for _, tt := range tests {
@@ -443,5 +446,25 @@ func TestTheParkAndItsHandBackAskTheSameSourcesAsParksWhileQueued(t *testing.T) 
 				t.Fatalf("parked = %v, handed back = %v; want both %v", parked, returned, want)
 			}
 		})
+	}
+}
+
+func TestDroppingAMergeForAForcedFinishTakesItOffItsQueue(t *testing.T) {
+	// Arrange.
+	h := newHarness(t)
+	enqueue(t, h)
+
+	// Act.
+	err := h.o.DropForForcedFinish(context.Background(), theWorkspace)
+
+	// Assert.
+	if err != nil {
+		t.Fatalf("DropForForcedFinish: %v", err)
+	}
+	if entries, _ := h.db.MergeQueue(context.Background(), h.repoKey()); len(entries) != 0 {
+		t.Fatalf("queue = %+v, want the merge gone", entries)
+	}
+	if got, want := h.feed.lastAbandonedSummary(), abandonSummaries[CauseForcedFinish]; got != want {
+		t.Fatalf("the bubble ended %q, want %q", got, want)
 	}
 }

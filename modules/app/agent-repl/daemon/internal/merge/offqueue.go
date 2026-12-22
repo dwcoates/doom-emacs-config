@@ -54,6 +54,12 @@ var offQueueCauses = map[string]func() *agentreplv1.MergeQueueStatusOffQueueCaus
 	string(CauseUserDequeue): func() *agentreplv1.MergeQueueStatusOffQueueCause {
 		return &agentreplv1.MergeQueueStatusOffQueueCause{Cause: &agentreplv1.MergeQueueStatusOffQueueCause_Dequeued{Dequeued: &agentreplv1.MergeQueueStatusOffQueueCauseDequeued{}}}
 	},
+	// A FORCED FINISH'S DROP READS AS AN EVICTION: the user took the merge off.
+	// Its record goes with the finish, and stands only when the finish then
+	// failed, for the user to requeue.
+	string(CauseForcedFinish): func() *agentreplv1.MergeQueueStatusOffQueueCause {
+		return &agentreplv1.MergeQueueStatusOffQueueCause{Cause: &agentreplv1.MergeQueueStatusOffQueueCause_Evicted{Evicted: &agentreplv1.MergeQueueStatusOffQueueCauseEvicted{}}}
+	},
 	// A STEP ASIDE FOR A PROMPT READS AS A DEQUEUE: the request left its
 	// line at the workspace's own instance, and the protobuf declares no arm
 	// of its own for it (the store keeps the distinct cause).

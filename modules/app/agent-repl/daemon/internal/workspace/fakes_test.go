@@ -227,7 +227,9 @@ type fakeDB struct {
 	listRepositoriesErr error
 	// mergeQueues is every repository's merge queue; mergeQueuesErr fails its
 	// read.
-	mergeQueues    map[wsm.RepoKey][]wsm.MergeQueueEntry
+	mergeQueues map[wsm.RepoKey][]wsm.MergeQueueEntry
+	// offQueued marks the workspaces whose merge request stands off its queue.
+	offQueued      map[ids.WorkspaceID]bool
 	mergeQueuesErr error
 	// books are the workspaces' recorded books (SetWorkspaceBook);
 	// setBookErr fails the record and bookErr the read.
@@ -2962,6 +2964,30 @@ func (q *fakeQueue) SubmitSessionAct(_ context.Context, ws ids.WorkspaceID, act 
 	return nil
 }
 
+// drop records WS into INTO, as every merge removal is answered.
+func (m *fakeMerge) drop(into *[]ids.WorkspaceID, ws ids.WorkspaceID) error {
+	if m.dropErr != nil {
+		return m.dropErr
+	}
+	*into = append(*into, ws)
+	if m.onDrop != nil {
+		m.onDrop()
+	}
+	return nil
+}
+
+func (m *fakeMerge) DropForForcedFinish(_ context.Context, ws ids.WorkspaceID) error {
+	return m.drop(&m.forced, ws)
+}
+
+func (m *fakeMerge) Evict(_ context.Context, ws ids.WorkspaceID) error {
+	return m.drop(&m.evictedMerges, ws)
+}
+
+func (m *fakeMerge) Discard(_ context.Context, ws ids.WorkspaceID) error {
+	return m.drop(&m.discarded, ws)
+}
+
 // fakeMerge is a merge.Orchestrator.
 type fakeMerge struct {
 	merge.Orchestrator
@@ -2991,6 +3017,14 @@ type fakeMerge struct {
 	linksChanged []ids.WorkspaceID
 	enqueued     []ids.WorkspaceID
 	enqueueErr   error
+	// forced, evictedMerges and discarded record every DropForForcedFinish,
+	// Evict and Discard; dropErr fails all three, and onDrop runs as each is
+	// made.
+	forced        []ids.WorkspaceID
+	evictedMerges []ids.WorkspaceID
+	discarded     []ids.WorkspaceID
+	dropErr       error
+	onDrop        func()
 	// steps records the restart's suspension and take-back, in order, and
 	// the rollout's bounces are appended by the tests that need the order.
 	steps      []string
@@ -6180,4 +6214,8 @@ func (m *fakeMerge) OnWorkspaceFinished(_ context.Context, ws ids.WorkspaceID) {
 	if m.onFinished != nil {
 		m.onFinished(ws)
 	}
+}
+
+func (d *fakeDB) OffQueueMergeOf(_ context.Context, ws ids.WorkspaceID) (wsm.OffQueueMerge, bool, error) {
+	return wsm.OffQueueMerge{}, d.offQueued[ws], nil
 }

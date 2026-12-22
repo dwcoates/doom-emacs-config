@@ -73,7 +73,7 @@ func TestEveryRemovalWaitsForItsRepositorysTurn(t *testing.T) {
 		remove func(v *verbs, f *fixture, ws wsm.Workspace, repo string) error
 	}{
 		{name: "a finish", remove: func(v *verbs, f *fixture, ws wsm.Workspace, repo string) error {
-			v.removeFinishedTree(context.Background(), f.log.logger, ws, wsm.OutcomeAbandoned, &linkedTree{repo: repo, dir: ws.Dir})
+			v.removeFinishedTree(context.Background(), f.log.logger, ws, wsm.OutcomeAbandoned, true, &linkedTree{repo: repo, dir: ws.Dir})
 			return nil
 		}},
 		{name: "a purge", remove: func(_ *verbs, f *fixture, ws wsm.Workspace, _ string) error { return purgeOf(f, ws) }},

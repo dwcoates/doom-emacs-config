@@ -178,6 +178,17 @@ message FinishWorkspaceDelivered {
   // (`has_open_children`, or a standing wait). A standing finish records the
   // choice and applies it when it is carried out.
   bool deparent_children = 2;
+  // TRUE CLOSES THE WORKSPACE OVER ITS UNFINISHED WORK: the user confirmed a
+  // `blocked` or `uncommitted_changes` refusal (the editor's y/n), so the
+  // finish goes ahead instead of answering either. The running turn is
+  // interrupted, live detached work ends with the session, the workspace's own
+  // merge leaves its queue, and the worktree is removed with whatever it holds.
+  // With `deparent_children`, the queued and off-queue merges of workspaces
+  // landing into this one are taken off and discarded too. The family rule
+  // still applies without `deparent_children`, and a lease the daemon holds
+  // over the workspace (a shim being replaced) or a merge already deploying
+  // still refuses. Only the user may force, and never with `stand`.
+  bool force = 3;
 }
 
 // A finish whose work was given up.
@@ -190,6 +201,9 @@ message FinishWorkspaceAbandoned {
   // workspace alone, its open children re-filed in their repository's own
   // space with no parent, each keeping where it lands.
   bool deparent_children = 2;
+  // As FinishWorkspaceDelivered.force: TRUE closes the workspace over its
+  // unfinished work, once the user confirmed it.
+  bool force = 3;
 }
 
 // THE ARM IS THE OUTCOME.

@@ -514,6 +514,12 @@ type Verbs interface {
 	// applies: wsm.ChildrenHold refuses it over open children, and
 	// wsm.ChildrenDeparent de-parents them in the finish's own write.
 	Finish(ctx context.Context, ws ids.WorkspaceID, by wsm.FinishCause, outcome wsm.FinishOutcome, children wsm.ChildrenPolicy) error
+	// FinishForced is Finish by the user over unfinished work
+	// (finish.go): the running turn is interrupted, live work ends with the
+	// session, the merges in the way leave their queues and the worktree goes
+	// with whatever it holds. A held lease, and under wsm.ChildrenHold the
+	// family rule, still refuse it.
+	FinishForced(ctx context.Context, ws ids.WorkspaceID, outcome wsm.FinishOutcome, children wsm.ChildrenPolicy) error
 	// UndoCreation takes back a workspace the daemon created and must not
 	// keep: it is finished as abandoned, its worktree and branch destroyed,
 	// and it is purged at once (purge.go).

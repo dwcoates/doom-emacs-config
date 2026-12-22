@@ -2828,6 +2828,15 @@ ref, with EDITS (a plist) replacing its fields."
                                 :outcome '(:arm :delivered :value (:stand nil :deparent-children t))))))
                    '((deparentChildren . t))))))
 
+(ert-deftest agent-repl-test-wire-verbs-finish-request-a-forced-finish-says-so ()
+  "A finish closing over unfinished work writes `force' true inside its arm."
+  (agent-repl-test-wire-verbs--with-common
+    (should (equal (cdr (assq 'abandoned
+                              (agent-repl-wire-encode-finish-workspace-request
+                               (agent-repl-test-wire-verbs--finish-request
+                                :outcome '(:arm :abandoned :value (:stand nil :force t))))))
+                   '((force . t))))))
+
 (ert-deftest agent-repl-test-wire-verbs-finish-request-a-landing-without-a-placement-is-refused ()
   "A landing naming no placement is refused: nothing is implied."
   (agent-repl-test-wire-verbs--with-common

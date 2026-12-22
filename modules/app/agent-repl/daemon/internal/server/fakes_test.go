@@ -754,8 +754,9 @@ type fakeVerbs struct {
 	sectionSizeErr error
 	finishErr      error
 	// finishes is every Finish the handler made, in order.
-	finishes []fakeFinish
-	openErr  error
+	finishes       []fakeFinish
+	forcedFinishes []fakeFinish
+	openErr        error
 
 	// openStages are replayed into whatever reporter the rpc armed, and
 	// openProgress is the reporter itself so a test can assert its absence.
@@ -1390,6 +1391,11 @@ func (f *fakeVerbs) SetCorrespondence(_ context.Context, ws ids.WorkspaceID, ask
 
 func (f *fakeVerbs) Finish(_ context.Context, ws ids.WorkspaceID, by wsm.FinishCause, outcome wsm.FinishOutcome, children wsm.ChildrenPolicy) error {
 	f.finishes = append(f.finishes, fakeFinish{ws: ws, by: by, outcome: outcome, children: children})
+	return f.finishErr
+}
+
+func (f *fakeVerbs) FinishForced(_ context.Context, ws ids.WorkspaceID, outcome wsm.FinishOutcome, children wsm.ChildrenPolicy) error {
+	f.forcedFinishes = append(f.forcedFinishes, fakeFinish{ws: ws, by: wsm.FinishByUser, outcome: outcome, children: children})
 	return f.finishErr
 }
 

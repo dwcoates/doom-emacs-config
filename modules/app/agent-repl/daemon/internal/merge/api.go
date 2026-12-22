@@ -210,6 +210,10 @@ type Orchestrator interface {
 	// which gives back its lease, its queue entry, its ledger interval and its
 	// repository's slot, and the call returns once that is done.
 	Evict(ctx context.Context, ws ids.WorkspaceID) error
+	// DropForForcedFinish is Evict for a workspace the user is closing over
+	// its own merge (CauseForcedFinish): nobody is told, and the session its
+	// wait parked is not brought back up.
+	DropForForcedFinish(ctx context.Context, ws ids.WorkspaceID) error
 	// GiveUp ends WS's merge at its own agent's word, from a repair turn the
 	// queue gave it, saying REASON (giveup.go).
 	GiveUp(ctx context.Context, ws ids.WorkspaceID, reason string) error
