@@ -1117,7 +1117,7 @@ signals."
                 (agent-repl-page-report--lines (make-hash-table :test 'equal))
                 (agent-repl--webhost-shown nil)
                 (agent-repl--webhost-gate-height nil)
-                (agent-repl--webhost-gate-docks (make-hash-table :test 'equal))
+                (agent-repl--webhost-gates-admitted (make-hash-table :test 'equal))
                 (agent-repl--webhost-held-ingress (make-hash-table :test 'equal))
                 (agent-repl--held-ingress-pushed (make-hash-table :test 'equal))
                 (agent-repl--webhost-reload-timer nil)

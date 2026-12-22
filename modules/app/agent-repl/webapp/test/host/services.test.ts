@@ -30,7 +30,7 @@ function recordingHost() {
   const told = {
     shown: null as ((id: string) => void) | null,
     height: null as ((pixels: number) => void) | null,
-    admitted: null as ((id: string) => void) | null,
+    admitted: null as ((id: string, admitted: boolean) => void) | null,
   };
   const host = {
     onShown: (listener: (id: string) => void) => {
@@ -45,7 +45,7 @@ function recordingHost() {
         told.height = null;
       };
     },
-    onGateAdmitted: (listener: (id: string) => void) => {
+    onGateAdmission: (listener: (id: string, admitted: boolean) => void) => {
       told.admitted = listener;
       return () => {
         told.admitted = null;
@@ -95,7 +95,7 @@ function recordingGate() {
     gates: [] as string[][],
     shown: [] as Array<string | null>,
     heights: [] as number[],
-    admitted: [] as string[],
+    admitted: [] as Array<[string, boolean]>,
     disposed: false,
   };
   const createGate: WebhostServicesDeps["createGate"] = () => {
@@ -103,7 +103,7 @@ function recordingGate() {
       setGates: (gates) => void told.gates.push(gates.map((g) => g.workspace?.id ?? "")),
       setShown: (id) => void told.shown.push(id),
       setHeight: (pixels) => void told.heights.push(pixels),
-      admit: (id) => void told.admitted.push(id),
+      setAdmitted: (id, admitted) => void told.admitted.push([id, admitted]),
       dispose: () => {
         told.disposed = true;
       },
@@ -193,17 +193,21 @@ describe("the webhost's gate", () => {
     expect(told.heights).toEqual([132]);
   });
 
-  it("is told every workspace Emacs admits", () => {
+  it("is told every admission and withdrawal Emacs makes", () => {
     // Arrange
     const { host, told: hostTold } = recordingHost();
     const { createGate, told } = recordingGate();
     start(host, { gate: document.createElement("div"), createGate });
 
     // Act
-    hostTold.admitted?.("ws-b");
+    hostTold.admitted?.("ws-b", true);
+    hostTold.admitted?.("ws-b", false);
 
     // Assert
-    expect(told.admitted).toEqual(["ws-b"]);
+    expect(told.admitted).toEqual([
+      ["ws-b", true],
+      ["ws-b", false],
+    ]);
   });
 
   it("is disposed, and stops hearing Emacs, when the services stop", () => {

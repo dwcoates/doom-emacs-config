@@ -1543,7 +1543,7 @@ the input window goes and the webview grows into its space."
 (defmacro agent-repl-window-test--with-gate-edges (current &rest body)
   "Run BODY with CURRENT as the workspace on screen and the reconcile recorded.
 `reconciled' counts the layout reconciles; `said' holds the INFO records;
-`told' holds (WS . RECONCILES-SO-FAR) for each height told to a page."
+`told' holds (WS . RECONCILES-SO-FAR) for each settling of a gate's admission."
   (declare (indent 1))
   `(agent-repl-test--with-clean-state
      (let ((agent-repl-window--gates-applied (make-hash-table :test 'equal))
@@ -1551,8 +1551,8 @@ the input window goes and the webview grows into its space."
            (said nil)
            (told nil))
        (cl-letf (((symbol-function 'agent-repl--ws-current-name) (lambda () ,current))
-                 ((symbol-function 'agent-repl-window-tell-gate-dock)
-                  (lambda (ws) (push (cons ws reconciled) told) 100))
+                 ((symbol-function 'agent-repl-window-sync-gate-admission)
+                  (lambda (ws) (push (cons ws reconciled) told)))
                  ((symbol-function 'agent-repl-window--ensure-layout)
                   (lambda () (cl-incf reconciled)))
                  ((symbol-function 'agent-repl--emit-info)
@@ -1601,24 +1601,32 @@ next show reads the gate (`agent-repl--frontend-display-webview')."
     (should (= reconciled 0))
     (should (null said))))
 
-(ert-deftest agent-repl-window-test-a-gate-standing-up-tells-the-page-the-input-height-first ()
-  "The page learns the input's height before the input hides."
+(ert-deftest agent-repl-window-test-a-gate-standing-up-is-admitted-after-the-composer-left ()
+  "The gate is settled only once the reconcile took the composer off screen."
   (agent-repl-window-test--with-gate-edges "a"
     ;; Act
     (agent-repl-window-on-host-update "a" '(:gate (:arm :cold-gate :value nil)))
     ;; Assert
-    (should (equal told '(("a" . 0))))))
+    (should (equal told '(("a" . 1))))))
 
-(ert-deftest agent-repl-window-test-a-gate-clearing-tells-the-page-nothing ()
-  "Restoring the input needs no height."
+(ert-deftest agent-repl-window-test-a-gate-clearing-is-withdrawn-before-the-composer-is-back ()
+  "The gate is settled before the reconcile lays the composer out."
   (agent-repl-window-test--with-gate-edges "a"
     ;; Arrange
     (agent-repl-window-on-host-update "a" '(:gate (:arm :cold-gate :value nil)))
-    (setq told nil)
+    (setq told nil reconciled 0)
     ;; Act
     (agent-repl-window-on-host-update "a" '(:gate nil))
     ;; Assert
-    (should (null told))))
+    (should (equal told '(("a" . 0))))))
+
+(ert-deftest agent-repl-window-test-a-gate-on-another-workspace-is-settled-too ()
+  "A gate edge off screen settles that workspace's admission without a layout."
+  (agent-repl-window-test--with-gate-edges "a"
+    ;; Act
+    (agent-repl-window-on-host-update "b" '(:gate (:arm :cold-gate :value nil)))
+    ;; Assert
+    (should (equal told '(("b" . 0))))))
 
 (ert-deftest agent-repl-window-test-the-composer-box-is-its-lines-and-its-border ()
   "The bordered composer is its text lines plus the border's two rows."
@@ -1703,43 +1711,52 @@ PANELS maps `:input' and `:view' to a window."
       (agent-repl-window-settle-input-height (selected-frame))
       (should-not told))))
 
-(ert-deftest agent-repl-window-test-the-dock-height-with-no-host-is-recorded ()
-  "No host to tell is recorded, never an error; the slot is kept for it."
+(cl-defun agent-repl-window-test--gate-admission (&key gate composer)
+  "What settling \"ws\"'s admission tells the webhost, in order.
+GATE is whether a gate stands on it, COMPOSER whether a window shows its
+composer."
   (agent-repl-test--with-clean-state
-    (let ((said nil))
-      (cl-letf (((symbol-function 'agent-repl-window-sync-gate-height) (lambda (&rest _) 10))
-                ((symbol-function 'agent-repl-webhost-admit-gate) (lambda (&rest _) nil))
-                ((symbol-function 'agent-repl--emit-info)
-                 (agent-repl-test--record-into said)))
-        ;; Act
-        (agent-repl-window-tell-gate-dock "ws")
-        ;; Assert
-        (should (equal said '("elisp.gate.dock-slot-held ws=ws reason=no-host")))))))
+    (let ((told nil))
+      (cl-letf (((symbol-function 'agent-repl-input-hidden-p) (lambda (_ws) gate))
+                ((symbol-function 'agent-repl-window--panel-window)
+                 (lambda (kind _ws frame)
+                   (and (eq kind :input) (eq frame t) composer (selected-window))))
+                ((symbol-function 'agent-repl-window-sync-gate-height)
+                 (lambda (&rest _) (push 'height told)))
+                ((symbol-function 'agent-repl-webhost-set-gate-admitted)
+                 (lambda (ws admitted) (push (list ws admitted) told))))
+        (agent-repl-window-sync-gate-admission "ws")
+        (nreverse told)))))
 
-(ert-deftest agent-repl-window-test-the-dock-slot-admits-the-workspaces-gate ()
-  "What is told for the workspace alone is that its input window gives way."
-  (agent-repl-test--with-clean-state
-    (let ((admitted nil))
-      (cl-letf (((symbol-function 'agent-repl-window-sync-gate-height) (lambda (&rest _) 137))
-                ((symbol-function 'agent-repl-webhost-admit-gate)
-                 (lambda (&rest args) (push args admitted) t)))
-        ;; Act
-        (agent-repl-window-tell-gate-dock "ws")
-        ;; Assert
-        (should (equal admitted '(("ws"))))))))
+(ert-deftest agent-repl-window-test-a-gate-with-no-composer-is-admitted ()
+  "The composer off screen for a standing gate admits it, its height told first."
+  (should (equal (agent-repl-window-test--gate-admission :gate t :composer nil)
+                 '(height ("ws" t)))))
 
-(ert-deftest agent-repl-window-test-the-dock-slot-records-its-height ()
-  "The told height is on the INFO record."
+(ert-deftest agent-repl-window-test-a-gate-beside-a-composer-is-withdrawn ()
+  "A composer on screen withdraws the gate, though the gate stands."
+  (should (equal (agent-repl-window-test--gate-admission :gate t :composer t)
+                 '(("ws" nil)))))
+
+(ert-deftest agent-repl-window-test-no-gate-standing-is-withdrawn ()
+  "With no gate standing nothing may be drawn, composer on screen or not."
+  (dolist (composer '(t nil))
+    (should (equal (agent-repl-window-test--gate-admission :gate nil :composer composer)
+                   '(("ws" nil))))))
+
+(ert-deftest agent-repl-window-test-every-displayed-buffer-change-settles-the-shown-gate ()
+  "Whatever changes the windows, redisplay settles the shown workspace's gate."
   (agent-repl-test--with-clean-state
-    (let ((said nil))
-      (cl-letf (((symbol-function 'agent-repl-window-sync-gate-height) (lambda (&rest _) 137))
-                ((symbol-function 'agent-repl-webhost-admit-gate) (lambda (&rest _) t))
-                ((symbol-function 'agent-repl--emit-info)
-                 (agent-repl-test--record-into said)))
+    (let ((settled nil))
+      (cl-letf (((symbol-function 'agent-repl--ws-current-name) (lambda () "ws"))
+                ((symbol-function 'agent-repl-window-sync-gate-admission)
+                 (lambda (ws) (push ws settled))))
         ;; Act
-        (agent-repl-window-tell-gate-dock "ws")
+        (agent-repl-window-sync-shown-gate (selected-frame))
         ;; Assert
-        (should (equal said '("elisp.gate.dock-slot ws=ws pixels=137")))))))
+        (should (equal settled '("ws")))
+        (should (memq 'agent-repl-window-sync-shown-gate
+                      (default-value 'window-buffer-change-functions)))))))
 
 ;;;; ---- Focus when the panels stand alone ----
 

@@ -82,6 +82,14 @@ describe("installGateDock", () => {
     expect(rule).not.toMatch(/(?<![-\w])(?:max-)?height:/);
   });
 
+  it("draws nothing while withheld, a gate standing or not", () => {
+    // Arrange / Act
+    const rule = /#gate-dock:is\(\[hidden\], \[data-gate-withheld\]\)\s*\{[^}]*\}/.exec(css)?.[0] ?? "";
+
+    // Assert
+    expect(rule).toContain("display: none");
+  });
+
   it("never scrolls the dock", () => {
     // Arrange
 

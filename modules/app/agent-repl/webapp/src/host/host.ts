@@ -110,10 +110,15 @@ export interface Host {
   setGateHeight(pixels: number): string;
   /** Tell LISTENER the gates' height, at once when one is kept and from now on; answers the stop. */
   onGateHeight(listener: (pixels: number) => void): () => void;
-  /** Workspace ID's input window gives way to its gate, which may be drawn now. Answers `admitted`. */
-  admitGate(id: string): string;
-  /** Tell LISTENER every workspace whose gate is admitted, at once and from now on; answers the stop. */
-  onGateAdmitted(listener: (id: string) => void): () => void;
+  /**
+   * Whether workspace ID's gate may be drawn: Emacs ADMITS it while its input
+   * window is off screen for it, and withdraws it before that window is back,
+   * so the gate and the composer are never drawn together. Answers `admitted`,
+   * `withdrawn`, or `refused` for an ADMITTED that is not a boolean.
+   */
+  setGateAdmitted(id: string, admitted: unknown): string;
+  /** Tell LISTENER every workspace whose gate is admitted, at once, and every admission and withdrawal from now on; answers the stop. */
+  onGateAdmission(listener: (id: string, admitted: boolean) => void): () => void;
   /**
    * Emacs moved its focus over CAUSE (`window` or `composer`): the chrome
    * view's own layers let go of what the pointer raised. A CAUSE that names
@@ -152,7 +157,7 @@ export function createHost(env: HostEnv): Host {
   };
   const gateHeights = createListeners<[number]>();
   let gateHeight: number | null = null;
-  const gateAdmissions = createListeners<[string]>();
+  const gateAdmissions = createListeners<[string, boolean]>();
   const admittedGates = new Set<string>();
   const { note, answer } = createCallAnswers(NOTE_LIMIT);
 
@@ -217,13 +222,18 @@ export function createHost(env: HostEnv): Host {
       if (gateHeight !== null) listener(gateHeight);
       return gateHeights.add(listener);
     },
-    admitGate(id) {
-      admittedGates.add(id);
-      gateAdmissions.notify(id);
-      return answer("admitGate", id, "admitted");
+    setGateAdmitted(id, admitted) {
+      if (typeof admitted !== "boolean") {
+        note("warn", `setGateAdmitted was handed ${JSON.stringify(admitted)}, which is no admission`);
+        return answer("setGateAdmitted", id, "refused");
+      }
+      if (admitted) admittedGates.add(id);
+      else admittedGates.delete(id);
+      gateAdmissions.notify(id, admitted);
+      return answer("setGateAdmitted", id, admitted ? "admitted" : "withdrawn");
     },
-    onGateAdmitted(listener) {
-      for (const id of admittedGates) listener(id);
+    onGateAdmission(listener) {
+      for (const id of admittedGates) listener(id, true);
       return gateAdmissions.add(listener);
     },
     focusMoved(value) {

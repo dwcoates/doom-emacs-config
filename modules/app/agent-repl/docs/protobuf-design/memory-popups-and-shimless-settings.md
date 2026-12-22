@@ -119,7 +119,7 @@ and report after; every decision below was taken that way.
 - Consequences outside the contract: the page/webhost messages `gateDock`
   (webhost to page) and `gateBand` (page to webhost) are retired; the webhost
   keeps the one height (`Host.setGateHeight`) and the workspaces whose gates
-  took their input window's place (`Host.admitGate`) itself, and Emacs replays
+  took their input window's place (`Host.setGateAdmitted`) itself, and Emacs replays
   both to a webhost that loads. The pages and the sidebar end above the gate's
   exact measured height (`--webhost-gate-band`), never a rounded one, which
   left a seam under a gate grown to a fractional height.

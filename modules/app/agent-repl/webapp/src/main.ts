@@ -33,7 +33,7 @@
  */
 import { readWebappBuild } from "./webapp-build.js";
 import { logBootTiming } from "./boot-timing.js";
-import { installGateDock, setGateDockSlot } from "./feed/gate-dock.js";
+import { installGateDock, setGateDockAdmitted, setGateDockSlot } from "./feed/gate-dock.js";
 import { pageSidebarOffset } from "./host/sidebar-offset.js";
 import { installPopupLayer, SIDEBAR_DISMISS_KEY_CAUSE } from "./host/sidebar-popups.js";
 import { pagePopupRelay } from "./host/sidebar-popup-relay.js";
@@ -195,6 +195,7 @@ export async function boot(): Promise<void> {
       focusLeft: pageFocusLeft(),
       webhostPresses: pageWebhostPresses(document),
       gateSlot: (pixels) => setGateDockSlot(shell.gateDock, pixels),
+      gateAdmitted: (admitted) => setGateDockAdmitted(shell.gateDock, admitted),
       sidebarOffset: pageSidebarOffset(document),
     });
 
@@ -386,8 +387,8 @@ export async function boot(): Promise<void> {
     }
 
     // A STANDING GATE DOCKS AT THE BOTTOM EDGE while Emacs hides the input
-    // window over it, in the slot Emacs tells (`gateDock`); both read the
-    // daemon's one cold-gate standing.
+    // window over it, in the slot Emacs tells (`gateDock`), and only while
+    // Emacs admits it there (`gateAdmitted`).
     installGateDock(shell.feed, shell.gateDock);
     // AN OPEN QUESTION OR PERMISSION IS DRAWN BELOW THE HELD PROMPTS, the
     // scroll zone's last region.

@@ -8455,7 +8455,9 @@ bubble-body.bubble-body { display: block; }
      keeps all four sides the same width. */
   padding-bottom: 1px;
 }
-#gate-dock[hidden] { display: none; }
+/* NEVER BESIDE EMACS'S COMPOSER (owner, 2026-12-22): withheld while Emacs has
+   its input window on screen (feed/gate-dock.ts `setGateDockAdmitted`). */
+#gate-dock:is([hidden], [data-gate-withheld]) { display: none; }
 /* The docked card wears the composer's fill, as the card does everywhere
    (owner requests, 2026-11-25 and 2026-12-21). Its controls are the card's own, and so
    is its frame: a border AROUND the gate in the token figure's heat, not a

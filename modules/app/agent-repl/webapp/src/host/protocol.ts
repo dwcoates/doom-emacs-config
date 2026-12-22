@@ -165,6 +165,20 @@ interface EditorNoticeMessage {
 }
 
 /**
+ * host -> page: whether the page may draw its workspace's cold gate. THE GATE
+ * AND THE COMPOSER ARE NEVER DRAWN TOGETHER: Emacs lays the composer out, so it
+ * alone says when the composer is off screen for the gate (ADMITTED), and it
+ * withdraws the gate before the composer is back (lisp/window.el,
+ * `agent-repl-window-sync-gate-admission`). A page starts withdrawn. Replayed
+ * on hello while admitted.
+ */
+interface GateAdmittedMessage {
+  readonly channel: typeof HOST_CHANNEL;
+  readonly kind: "gateAdmitted";
+  readonly admitted: boolean;
+}
+
+/**
  * host -> page: the height every workspace's cold gate takes at the page's
  * bottom, in pixels, border included: the composer's, whose window Emacs hides
  * while a gate stands (lisp/window.el). Told whenever the composer's changes. The page draws its own workspace's gate in
@@ -193,6 +207,7 @@ interface SidebarOffsetMessage {
 
 /** Every message the host sends a page. */
 export type HostToPage =
+  | GateAdmittedMessage
   | GateDockMessage
   | SidebarOffsetMessage
   | HeldIngressMessage
@@ -289,6 +304,10 @@ export function parseHostToPage(data: unknown): HostToPage | null {
     case "sidebarOffset":
       return typeof data.pixels === "number" && Number.isFinite(data.pixels)
         ? { channel: HOST_CHANNEL, kind: "sidebarOffset", pixels: data.pixels }
+        : null;
+    case "gateAdmitted":
+      return typeof data.admitted === "boolean"
+        ? { channel: HOST_CHANNEL, kind: "gateAdmitted", admitted: data.admitted }
         : null;
     case "gateDock":
       return typeof data.pixels === "number" && Number.isFinite(data.pixels) && data.pixels > 0

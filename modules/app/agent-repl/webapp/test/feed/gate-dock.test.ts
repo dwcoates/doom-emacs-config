@@ -3,7 +3,9 @@ import { afterEach, describe, expect, it } from "vitest";
 import {
   DOCKED_CARD_CLASS,
   DOCKED_ROW_CLASS,
+  DOCK_WITHHELD_ATTRIBUTE,
   installGateDock,
+  setGateDockAdmitted,
   setGateDockSlot,
   DOCK_FIT_ATTRIBUTE,
   DOCK_HEIGHT_PROPERTY,
@@ -263,5 +265,36 @@ describe("setGateDockSlot", () => {
     // Assert
     const record = await forwardedRecord(capture, "feed.gate-dock.slot");
     expect(record).toMatchObject({ level: { case: "info" }, context: { pixels: 96 } });
+  });
+});
+
+describe("setGateDockAdmitted", () => {
+  it.each([
+    ["withholds the dock while Emacs's composer is on screen", [false], true],
+    ["draws the dock again once the composer gave way", [false, true], false],
+  ])("%s", (_name, told, withheld) => {
+    // Arrange
+    const { dock } = page();
+
+    // Act
+    for (const admitted of told) setGateDockAdmitted(dock, admitted);
+
+    // Assert
+    expect(dock.hasAttribute(DOCK_WITHHELD_ATTRIBUTE)).toBe(withheld);
+  });
+
+  it("records each change once", async () => {
+    // Arrange
+    const capture = captureLogRecords("debug");
+    const { dock } = page();
+
+    // Act
+    setGateDockAdmitted(dock, false);
+    setGateDockAdmitted(dock, false);
+
+    // Assert
+    const record = await forwardedRecord(capture, "feed.gate-dock.admission");
+    expect(record).toMatchObject({ level: { case: "info" }, context: { admitted: false } });
+    expect(capture.sent.filter((r) => r.operation === "feed.gate-dock.admission").length).toBe(1);
   });
 });

@@ -82,6 +82,8 @@ export interface EmbedEnv {
   readonly webhostPresses: WebhostPressSource;
   /** The page's own cold gate band, which takes the slot Emacs tells (`gateDock`). */
   readonly gateSlot: (pixels: number) => void;
+  /** Whether the page's own cold gate band may be drawn, which Emacs tells (`gateAdmitted`); withdrawn until it does. */
+  readonly gateAdmitted: (admitted: boolean) => void;
   /** The page's sidebar offset, which Emacs tells (`sidebarOffset`). */
   readonly sidebarOffset: SidebarOffsetSource;
 }
@@ -119,9 +121,12 @@ function isTextField(element: Element | null): boolean {
 
 /** Connect the page in ENV to Emacs; null when the page is in no Emacs web view. */
 export function connectToHost(env: EmbedEnv): HostLink | null {
-  const { doc, win, presence, quiet, levelWindow, editorIngress, editorNotices, focusLeft, webhostPresses, gateSlot, sidebarOffset } = env;
+  const { doc, win, presence, quiet, levelWindow, editorIngress, editorNotices, focusLeft, webhostPresses, gateSlot, gateAdmitted, sidebarOffset } = env;
   const handler = emacsMessageHandler(win);
   if (handler === undefined) return null;
+  // EMACS HAS A COMPOSER OF ITS OWN, so the page's gate waits to be told that
+  // the composer gave way to it.
+  gateAdmitted(false);
   const send = (message: PageToHost): void => {
     handler.postMessage(JSON.stringify(message));
   };
@@ -165,6 +170,9 @@ export function connectToHost(env: EmbedEnv): HostLink | null {
         return;
       case "webhostPressed":
         webhostPresses.pressed();
+        return;
+      case "gateAdmitted":
+        gateAdmitted(message.admitted);
         return;
       case "gateDock":
         gateSlot(message.pixels);

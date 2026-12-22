@@ -54,7 +54,8 @@
 (declare-function agent-repl-input-hidden-p "window" (ws))
 (declare-function agent-repl-refill-keymap "core" (map fill))
 (declare-function agent-repl--sanitize-ws-name "core" (name))
-(declare-function agent-repl-window-tell-gate-dock "window" (ws))
+(declare-function agent-repl-window-sync-gate-admission "window" (ws))
+(declare-function agent-repl-window-sync-shown-gate "window" (&optional frame))
 (declare-function agent-repl-refill-keymap "core" (map fill))
 (declare-function agent-repl--log-level-window "core" (level until now))
 (defvar agent-repl--log-level-clock)
@@ -482,6 +483,8 @@ Only the selected frame decides: one page is shown at a time."
        'no-minibuf frame))))
 
 (add-hook 'window-buffer-change-functions #'agent-repl--frontend-show-displayed-pages)
+;; A gate is never drawn beside a composer: every window change settles it.
+(add-hook 'window-buffer-change-functions #'agent-repl-window-sync-shown-gate)
 
 (defun agent-repl--frontend-kill-webview (buf)
   "Kill webview BUF without the xwidget kill-query prompt.
@@ -1243,14 +1246,17 @@ panels — the extra-windows-on-first-switch bug."
                           :win (prin1-to-string win) :buffer (buffer-name (window-buffer win)))
         (set-window-dedicated-p win nil))
       (set-window-buffer win buf)
+      ;; THE COMPOSER IS OFF SCREEN HERE EITHER WAY: a standing gate is
+      ;; admitted into its slot, and one no longer standing is withdrawn
+      ;; before the composer below is laid out.
+      (agent-repl-window-sync-gate-admission ws)
       (if (agent-repl-input-hidden-p ws)
           ;; A STANDING GATE HIDES THE INPUT WINDOW: its answer replaces
           ;; the composer, and the webview, filling the input's space,
-          ;; draws the gate at the bottom at the input's height, which the
-          ;; host is told here (webapp/src/host/gate.ts).  The view is where
+          ;; draws the gate at the bottom at the input's height, as just
+          ;; admitted (webapp/src/host/gate.ts).  The view is where
           ;; the user lands.
           (progn
-            (agent-repl-window-tell-gate-dock ws)
             (select-window win)
             (agent-repl--info ws "display-webview: mounted webview-window={webview_window} input-hidden-by-gate=t"
                               :webview_window win))
