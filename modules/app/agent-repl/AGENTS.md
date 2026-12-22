@@ -340,7 +340,11 @@ unit".
 - **The key is content, not history.** A unit's key hashes every file it
   reads: a Go package's test binary's build graph from `go list -deps -test`
   (each package's directory, testdata and embedded files, the go.mod and
-  go.sum) and the programs its tests start; a vitest file's import graph
+  go.sum) and the programs its tests start; the integration pass
+  (`Suite.IntegrationTags`), which only links its test binary and starts its
+  programs, takes the files those builds compile instead of whole package
+  directories (`reuse.AddGoCompiled`), so a dependency's test file or prose
+  is no input of it; a vitest file's import graph
   with its config's and the config's setup files' (`tsimports.go`), and the
   package's manifests, and an integration file's also the graphs of what its
   integration build compiles the bundle it spawns from (the roster's

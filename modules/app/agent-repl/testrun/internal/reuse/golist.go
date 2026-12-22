@@ -27,6 +27,11 @@ type GoPackage struct {
 	// include headers by relative path from any subdirectory of the package
 	// (tree-sitter's "tree_sitter/parser.h"), which no listing names.
 	CgoFiles []string
+	// GoFiles and the C, C++, assembly and object files are every other file
+	// a build of the package compiles, relative to Dir. A test variant's
+	// ("P [P.test]") GoFiles hold its test files too.
+	GoFiles, CFiles, CXXFiles, MFiles, HFiles, FFiles, SFiles []string
+	SwigFiles, SwigCXXFiles, SysoFiles                        []string
 	// Deps are every package a build of this one imports, transitively, by
 	// import path: for a test main ("P.test"), every package its binary
 	// links, the test variants ("Q [P.test]") included.
@@ -51,7 +56,7 @@ type GoLister func(dir, tags string, tests bool, patterns ...string) ([]GoPackag
 
 // ExecGoList is GoLister over the real `go list -deps -json`.
 func ExecGoList(dir, tags string, tests bool, patterns ...string) ([]GoPackage, error) {
-	args := []string{"list", "-deps", "-json=ImportPath,Dir,Standard,Module,CgoFiles,Deps,EmbedFiles,TestEmbedFiles,XTestEmbedFiles"}
+	args := []string{"list", "-deps", "-json=ImportPath,Dir,Standard,Module,CgoFiles,GoFiles,CFiles,CXXFiles,MFiles,HFiles,FFiles,SFiles,SwigFiles,SwigCXXFiles,SysoFiles,Deps,EmbedFiles,TestEmbedFiles,XTestEmbedFiles"}
 	if tests {
 		args = append(args, "-test")
 	}
@@ -96,6 +101,50 @@ func DecodeGoList(out []byte) ([]GoPackage, error) {
 // packages outside the checkout (the module cache) are covered by the
 // toolchain version and go.sum, not by the file set.
 func AddGoPackages(set *InputSet, repo string, pkgs []GoPackage) error {
+	return addGoPackages(set, repo, pkgs, func(rel string, p GoPackage) error {
+		if len(p.CgoFiles) > 0 {
+			return set.AddTree(rel)
+		}
+		if err := addPackageDir(set, repo, rel); err != nil {
+			return err
+		}
+		return addEmbedded(set, rel, p.EmbedFiles, p.TestEmbedFiles, p.XTestEmbedFiles)
+	})
+}
+
+// AddGoCompiled places what a Go build of pkgs COMPILES from the checkout at
+// repo, and nothing else in those package directories: each package's source
+// and embedded files (a cgo package's whole tree, as AddGoPackages does) and
+// each module's go.mod and go.sum. It is for a unit that only links or starts
+// what pkgs build: an edit to a dependency's test file or prose changes no
+// byte of either. No directory listing is placed, so a source file added or
+// removed moves the key only through the file list go itself reports.
+func AddGoCompiled(set *InputSet, repo string, pkgs []GoPackage) error {
+	return addGoPackages(set, repo, pkgs, func(rel string, p GoPackage) error {
+		if len(p.CgoFiles) > 0 {
+			return set.AddTree(rel)
+		}
+		for _, files := range [][]string{p.GoFiles, p.CFiles, p.CXXFiles, p.MFiles, p.HFiles, p.FFiles, p.SFiles, p.SwigFiles, p.SwigCXXFiles, p.SysoFiles} {
+			for _, f := range files {
+				// A test main's one source is generated into the build cache
+				// and listed by its absolute path there.
+				if filepath.IsAbs(f) {
+					continue
+				}
+				if err := set.AddFile(path.Join(rel, filepath.ToSlash(f))); err != nil {
+					return err
+				}
+			}
+		}
+		// A test variant's EmbedFiles hold its test files' embeds already.
+		return addEmbedded(set, rel, p.EmbedFiles)
+	})
+}
+
+// addGoPackages walks every package of pkgs inside the checkout, placing its
+// files through place (given its repository-relative directory) and its
+// module's go.mod and go.sum.
+func addGoPackages(set *InputSet, repo string, pkgs []GoPackage, place func(rel string, p GoPackage) error) error {
 	for _, p := range pkgs {
 		if p.Standard || p.Dir == "" {
 			continue
@@ -107,14 +156,7 @@ func AddGoPackages(set *InputSet, repo string, pkgs []GoPackage) error {
 		if !inside {
 			continue
 		}
-		if len(p.CgoFiles) > 0 {
-			if err := set.AddTree(rel); err != nil {
-				return fmt.Errorf("reuse: cgo package %s: %w", p.ImportPath, err)
-			}
-		} else if err := addPackageDir(set, repo, rel); err != nil {
-			return fmt.Errorf("reuse: package %s: %w", p.ImportPath, err)
-		}
-		if err := addEmbedded(set, rel, p); err != nil {
+		if err := place(rel, p); err != nil {
 			return fmt.Errorf("reuse: package %s: %w", p.ImportPath, err)
 		}
 		if p.Module == nil || p.Module.GoMod == "" {
@@ -142,10 +184,10 @@ func AddGoPackages(set *InputSet, repo string, pkgs []GoPackage) error {
 	return nil
 }
 
-// addEmbedded places every file the package embeds, by its path under the
+// addEmbedded places every embedded file of lists, by its path under the
 // package's directory rel.
-func addEmbedded(set *InputSet, rel string, p GoPackage) error {
-	for _, files := range [][]string{p.EmbedFiles, p.TestEmbedFiles, p.XTestEmbedFiles} {
+func addEmbedded(set *InputSet, rel string, lists ...[]string) error {
+	for _, files := range lists {
 		for _, f := range files {
 			if err := set.AddFile(path.Join(rel, filepath.ToSlash(f))); err != nil {
 				return err
@@ -160,6 +202,12 @@ func addPackageDir(set *InputSet, repo, rel string) error {
 	if err := set.AddFlatDir(rel); err != nil {
 		return err
 	}
+	return addTestdataDir(set, repo, rel)
+}
+
+// addTestdataDir places the testdata tree of the package directory rel, when
+// it has one.
+func addTestdataDir(set *InputSet, repo, rel string) error {
 	td := rel + "/testdata"
 	info, err := os.Lstat(filepath.Join(repo, filepath.FromSlash(td)))
 	if errors.Is(err, fs.ErrNotExist) {

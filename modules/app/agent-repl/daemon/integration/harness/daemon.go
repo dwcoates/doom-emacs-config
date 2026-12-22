@@ -1214,7 +1214,7 @@ func (d *Daemon) awaitServing() {
 // test name under the platform's temp root, and on macOS that root is itself
 // the per-user `/var/folders/<hash>/T` — 49 bytes before the test name is even
 // spelled. A shim socket lives at `<state root>/sock/<name>`, so a state root
-// named after a test like TestBootRefusesAnUnwritableStateRoot blows the
+// named after a test like TestBootRefusesACorruptTaskRow blows the
 // 103-byte sun_path budget and the daemon refuses to boot. A suite that only
 // passes under a TMPDIR override is a broken suite, so every state root in it
 // — the harness's own default and the ones tests build for themselves — hangs

@@ -796,8 +796,17 @@ func TestPprofRefusesAWildcardBind(t *testing.T) {
 	err := runIn(t, root, func(o *options) { o.pprof = "0.0.0.0:6060" })
 
 	// Assert.
-	if err == nil || !strings.Contains(err.Error(), "profiling surface") {
-		t.Fatalf("run error = %v, want the wildcard bind refused", err)
+	if err == nil || !strings.Contains(err.Error(), "profiling surface") || !strings.Contains(err.Error(), "0.0.0.0") {
+		t.Fatalf("run error = %v, want the wildcard bind refused by name", err)
+	}
+	refusals := 0
+	for _, r := range runLogRecords(t, root) {
+		if r.Operation == "daemon.cmd.pprof" && r.Level == "error" {
+			refusals++
+		}
+	}
+	if refusals != 1 {
+		t.Fatalf("ERROR daemon.cmd.pprof records = %d, want exactly one", refusals)
 	}
 }
 
@@ -1046,6 +1055,22 @@ func TestTheBootRefusesAStateRootTooLongForAShimSocket(t *testing.T) {
 	// Assert.
 	if err == nil || !strings.Contains(err.Error(), "sock/") {
 		t.Fatalf("run = %v, want a refusal naming the socket directory that cannot fit", err)
+	}
+}
+
+func TestTheBootRefusesAnUnwritableStateRoot(t *testing.T) {
+	// Arrange: a state root nothing can be created under.
+	root := filepath.Join(shortRoot(t), "readonly")
+	if err := os.Mkdir(root, 0o500); err != nil {
+		t.Fatalf("mkdir a read-only state root: %v", err)
+	}
+
+	// Act.
+	err := runIn(t, root)
+
+	// Assert.
+	if !errors.Is(err, os.ErrPermission) || !strings.Contains(err.Error(), root) {
+		t.Fatalf("run = %v, want a permission refusal naming the state root %q", err, root)
 	}
 }
 

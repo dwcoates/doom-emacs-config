@@ -113,41 +113,6 @@ func TestARefreshedNewsDigestStandsInEveryWebview(t *testing.T) {
 	}
 }
 
-func TestARefreshedNewsDigestCarriesItsRiskSinceLastWeek(t *testing.T) {
-	t.Parallel()
-	// Arrange.
-	d := newDaemon(t, harness.Opts{ExtraEnv: newsDigestEnv(t)})
-
-	// Act.
-	shown := refreshDigest(t, d, d.WatchWebviewDaemonStream())
-
-	// Assert.
-	week := shown.GetWeek()
-	items := week.GetRisks().GetItems()
-	if week.GetHeading().GetText() != "Since last week" || len(items) != 1 ||
-		items[0].GetReason().GetText() != "Subscription sign-in in the shim stops working." ||
-		items[0].GetItem().GetEffective().GetText() != "2026-11-01" {
-		t.Fatalf("week = %v, want the marked item with its reason and date", week)
-	}
-}
-
-func TestARefreshedNewsDigestLeadsWithTheIpoOutlook(t *testing.T) {
-	t.Parallel()
-	// Arrange.
-	d := newDaemon(t, harness.Opts{ExtraEnv: newsDigestEnv(t)})
-
-	// Act.
-	shown := refreshDigest(t, d, d.WatchWebviewDaemonStream())
-
-	// Assert.
-	ipo := shown.GetIpo()
-	if ipo.GetHeading().GetText() != "IPO outlook" ||
-		ipo.GetAnthropic().GetCompany().GetText() != "Anthropic" || ipo.GetAnthropic().GetEstimate().GetText() != "Q2 2027" ||
-		ipo.GetOpenai().GetCompany().GetText() != "OpenAI" || ipo.GetOpenai().GetLinks()[0].GetUrl() != "https://press.test/openai" {
-		t.Fatalf("ipo = %v, want each company's guess from the outlook call", ipo)
-	}
-}
-
 func TestTheStandingNewsDigestSurvivesARestart(t *testing.T) {
 	t.Parallel()
 	// Arrange.

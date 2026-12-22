@@ -418,6 +418,9 @@ func TestADigestCarriesItsMarkedItemsInTheWeek(t *testing.T) {
 	// Assert
 	shown := latestStanding(t, d).GetShown()
 	items := shown.GetWeek().GetRisks().GetItems()
+	if shown.GetWeek().GetHeading().GetText() != "Since last week" {
+		t.Fatalf("week = %v, want it headed Since last week", shown.GetWeek())
+	}
 	if len(items) != 1 || !proto.Equal(items[0].GetItem(), shown.GetSections()[0].GetItems()[0]) ||
 		items[0].GetReason().GetText() != "The shim's subscription sign-in stops working." {
 		t.Fatalf("week = %v, want the marked item with its reason", shown.GetWeek())
@@ -545,6 +548,11 @@ func TestADigestLeadsWithTheIpoOutlook(t *testing.T) {
 
 	// Assert
 	ipo := latestStanding(t, d).GetShown().GetIpo()
+	if ipo.GetHeading().GetText() != "IPO outlook" ||
+		ipo.GetAnthropic().GetCompany().GetText() != "Anthropic" || ipo.GetOpenai().GetCompany().GetText() != "OpenAI" ||
+		ipo.GetOpenai().GetLinks()[0].GetUrl() != "https://press.test/openai" {
+		t.Fatalf("ipo = %v, want each company's guess under the daemon's heading", ipo)
+	}
 	if ipo.GetAnthropic().GetEstimate().GetText() != "Q2 2027" || ipo.GetOpenai().GetEstimate().GetText() != "late 2027" {
 		t.Fatalf("ipo = %v, want the model's guess for each company", ipo)
 	}

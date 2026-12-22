@@ -181,10 +181,27 @@ func unitSet(d Deps, s roster.Suite, name string, runner []GoPackage) (*InputSet
 	return batchSet(d, s, name, nil, runner)
 }
 
+// placeGo places a Go listing in a set: AddGoPackages, or AddGoCompiled for a
+// unit that only links or starts what the listing builds.
+type placeGo func(set *InputSet, repo string, pkgs []GoPackage) error
+
 // batchSet is unitSet for a batched unit: what the roster declares the unit
 // reads and what it declares each of its MEMBERS reads, since a batch reads
 // every member's inputs in its one confinement.
 func batchSet(d Deps, s roster.Suite, name string, members []string, runner []GoPackage) (*InputSet, error) {
+	set, err := declaredSet(d, s, name, members)
+	if err != nil {
+		return nil, err
+	}
+	if err := AddGoPackages(set, d.Repo, runner); err != nil {
+		return nil, err
+	}
+	return set, nil
+}
+
+// declaredSet is what the roster declares the unit, and each of its members,
+// reads.
+func declaredSet(d Deps, s roster.Suite, name string, members []string) (*InputSet, error) {
 	set := NewInputSet()
 	if err := addDeclared(d, set, s.Reuse); err != nil {
 		return nil, fmt.Errorf("reuse: %s: %w", s.Name, err)
@@ -193,9 +210,6 @@ func batchSet(d Deps, s roster.Suite, name string, members []string, runner []Go
 		if err := addInputs(d, set, s.Reuse.Units[n]); err != nil {
 			return nil, fmt.Errorf("reuse: %s's unit %s: %w", s.Name, n, err)
 		}
-	}
-	if err := AddGoPackages(set, d.Repo, runner); err != nil {
-		return nil, err
 	}
 	return set, nil
 }
@@ -229,7 +243,9 @@ func runnerPackages(d Deps) ([]GoPackage, error) {
 // "integration[integration]". Its inputs are every package its test binary
 // links, by the Go tool's own listing (`go list -deps -test`), and the
 // programs its tests start, and its vet check reads its verdict from the
-// pass's vet; a package without test files is a unit of its vet check alone,
+// pass's vet; the integration pass (Suite.IntegrationTags) only runs what it
+// links and starts, so it takes the files those builds compile rather than
+// their package directories (AddGoCompiled); a package without test files is a unit of its vet check alone,
 // over the package's own graph. The module builds and vets are infra; a
 // VetTags vet is a unit over the whole module's listing.
 
@@ -354,11 +370,22 @@ func deriveGo(d Deps, s roster.Suite, u suites.Units) ([]Unit, []string, error) 
 		if unit.Never != "" {
 			continue
 		}
-		set, err := unitSet(d, s, name, runner)
+		// THE INTEGRATION PASS only links its test binary and starts its
+		// programs, so it takes what those builds compile: a test file or a
+		// page of prose beside a dependency changes neither.
+		tag, isVet := vets[name]
+		place := placeGo(AddGoPackages)
+		if !isVet && s.IntegrationTags != "" && pkgs[name].tags == s.IntegrationTags {
+			place = AddGoCompiled
+		}
+		set, err := declaredSet(d, s, name, nil)
 		if err != nil {
 			return nil, nil, err
 		}
-		if tag, ok := vets[name]; ok {
+		if err := place(set, d.Repo, runner); err != nil {
+			return nil, nil, err
+		}
+		if isVet {
 			if _, err := listing(tag); err != nil {
 				return nil, nil, err
 			}
@@ -382,11 +409,16 @@ func deriveGo(d Deps, s roster.Suite, u suites.Units) ([]Unit, []string, error) 
 		if p.tested {
 			main += ".test"
 		}
-		if err := addTestBinary(d, set, byPath, main); err != nil {
+		if err := addTestBinary(d, set, byPath, main, place); err != nil {
 			return nil, nil, fmt.Errorf("reuse: %s tests %s: %w", s.Name, name, err)
 		}
-		if err := addProgramGraphs(d, set, s, s.Programs[p.rel]); err != nil {
+		if err := addProgramGraphs(d, set, s, s.Programs[p.rel], place); err != nil {
 			return nil, nil, err
+		}
+		if p.tested {
+			if err := addTestedDir(d, set, byPath, main); err != nil {
+				return nil, nil, fmt.Errorf("reuse: %s tests %s: %w", s.Name, name, err)
+			}
 		}
 		unit.Set = set
 		unit.Desc = unitDesc(s, name, fmt.Sprintf("tags=%q parallel=%#v programs=%q", p.tags, s.TestParallel[p.rel], s.Programs[p.rel]))
@@ -397,7 +429,7 @@ func deriveGo(d Deps, s roster.Suite, u suites.Units) ([]Unit, []string, error) 
 // addTestBinary places main, a test binary ("<import path>.test") or an
 // untested package ("<import path>"), and every package it depends on, by the
 // listing byPath.
-func addTestBinary(d Deps, set *InputSet, byPath map[string]GoPackage, main string) error {
+func addTestBinary(d Deps, set *InputSet, byPath map[string]GoPackage, main string, place placeGo) error {
 	m, ok := byPath[main]
 	if !ok {
 		return fmt.Errorf("the listing holds no test binary %s", main)
@@ -410,12 +442,30 @@ func addTestBinary(d Deps, set *InputSet, byPath map[string]GoPackage, main stri
 		}
 		pkgs = append(pkgs, p)
 	}
-	return AddGoPackages(set, d.Repo, pkgs)
+	return place(set, d.Repo, pkgs)
+}
+
+// addTestedDir places what the test binary main reads of its own package's
+// directory and no build lists: the listing of the directory, which is the
+// binary's working directory (getcwd fails inside a sandbox that refuses it),
+// and its testdata tree, which `go test` gives the package by convention.
+func addTestedDir(d Deps, set *InputSet, byPath map[string]GoPackage, main string) error {
+	rel, inside, err := relInside(d.Repo, byPath[main].Dir)
+	if err != nil {
+		return err
+	}
+	if !inside {
+		return fmt.Errorf("the tested package of %s is outside the checkout", main)
+	}
+	if err := set.AddDir(rel); err != nil {
+		return err
+	}
+	return addTestdataDir(set, d.Repo, rel)
 }
 
 // addProgramGraphs places the build graph of each shared program names: a
 // unit that starts a program reads what the program is built from.
-func addProgramGraphs(d Deps, set *InputSet, s roster.Suite, names []string) error {
+func addProgramGraphs(d Deps, set *InputSet, s roster.Suite, names []string, place placeGo) error {
 	sorted := append([]string(nil), names...)
 	sort.Strings(sorted)
 	for _, n := range sorted {
@@ -427,7 +477,7 @@ func addProgramGraphs(d Deps, set *InputSet, s roster.Suite, names []string) err
 		if err != nil {
 			return err
 		}
-		if err := AddGoPackages(set, d.Repo, pkgs); err != nil {
+		if err := place(set, d.Repo, pkgs); err != nil {
 			return err
 		}
 	}
