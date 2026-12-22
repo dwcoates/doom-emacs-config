@@ -42,6 +42,7 @@ import (
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/drain"
 	"agent-repld/internal/editorinstance"
+	"agent-repld/internal/emacsapp"
 	"agent-repld/internal/envc"
 	"agent-repld/internal/externalbrowser"
 	"agent-repld/internal/features"
@@ -366,6 +367,10 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 	})
 
 	if err := requireManifest(paths.RequirementsManifest, log); err != nil {
+		return nil, err
+	}
+	gateEmacs, err := gateEmacsDir(paths.RequirementsManifest, runtime.GOOS, log)
+	if err != nil {
 		return nil, err
 	}
 
@@ -1820,7 +1825,7 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 		TestMetricsRoot: p.Metrics.Root(),
 		TestRunner:      scripts,
 		Tests:           testsclient.New(p.Opts.testsSocket),
-		GateEnv:         gateEnv(os.Getenv("PATH")),
+		GateEnv:         gateEnv(os.Getenv("PATH"), gateEmacs),
 		HookRunner:      scripts,
 		Builtins:        lifecycleconfig.Builtins{CheckoutRoot: paths.Checkout},
 		SelfAddress:     p.Claim.Address(),
@@ -3198,13 +3203,55 @@ func successorEnviron(manifest string, log dlog.Logger) func() ([]string, error)
 	}
 }
 
+// opGateEmacs records which Emacs the merge gates run.
+const opGateEmacs = "daemon.merge.gate_emacs"
+
+// gateEmacsDir is the directory of the configured Emacs app's executables
+// (emacsapp.BinDir), which every merge gate's PATH names first, or "" where
+// the platform names no app. A manifest that names no configured Emacs
+// refuses the boot: the gates would run whatever `emacs` the daemon's PATH
+// found, which is the Emacs Doom's env file named when it was written, not
+// the one installed now (2026-12-21: the app's rename left every ERT gate
+// failing on `execvp() of 'emacs'`). A configured app whose executable is
+// missing is recorded at WARN, since every ERT gate fails until it is
+// installed, and the installer's own check says the same.
+func gateEmacsDir(manifest, goos string, log dlog.Logger) (string, error) {
+	dir, err := emacsapp.BinDir(manifest, goos)
+	if err != nil {
+		log.Error(graphOperation, "the configured Emacs could not be read from the requirements manifest; the boot is refused", dlog.Context{
+			"manifest": manifest, "cause": err.Error(),
+		})
+		return "", fmt.Errorf("agent-repld: read the configured Emacs: %w", err)
+	}
+	if dir == "" {
+		log.Info(opGateEmacs, "the platform names no Emacs app, so the merge gates run the emacs on the daemon's PATH", dlog.Context{
+			"platform": goos,
+		})
+		return "", nil
+	}
+	if _, err := os.Stat(filepath.Join(dir, "emacs")); err != nil {
+		log.Warn(opGateEmacs, "the configured Emacs app has no executable, so every ERT gate fails until it is installed", dlog.Context{
+			"dir": dir, "cause": err.Error(),
+		})
+		return dir, nil
+	}
+	log.Info(opGateEmacs, "the merge gates run the configured Emacs app", dlog.Context{"dir": dir})
+	return dir, nil
+}
+
 // gateEnv is what every merge gate's run adds to the test service's own
 // environment: the daemon's PATH, which names the toolchains a gate builds
-// and tests with (merge.Deps.GateEnv). A daemon with no PATH could start no
-// gate, which is a launch defect and panics at the composition root.
-func gateEnv(path string) []string {
+// and tests with (merge.Deps.GateEnv), with the configured Emacs app's
+// executables (emacsDir, gateEmacsDir) ahead of it when the platform names
+// one, so the gates' `emacs` is the installed app whatever the daemon's PATH
+// names. A daemon with no PATH could start no gate, which is a launch defect
+// and panics at the composition root.
+func gateEnv(path, emacsDir string) []string {
 	if path == "" {
 		panic("agent-repld: the daemon runs with no PATH, so no merge gate could find its toolchains")
+	}
+	if emacsDir != "" {
+		path = emacsDir + string(filepath.ListSeparator) + path
 	}
 	return []string{"PATH=" + path}
 }

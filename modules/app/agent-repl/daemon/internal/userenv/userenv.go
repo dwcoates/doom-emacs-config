@@ -17,11 +17,12 @@
 package userenv
 
 import (
-	"encoding/json"
 	"fmt"
 	"os"
 	"sort"
 	"strings"
+
+	"agent-repld/internal/reqmanifest"
 )
 
 // EnvFile names the env file Emacs states on the daemon's spawn: Doom's
@@ -36,18 +37,14 @@ const EmacsStated = "AGENT_REPL_EMACS_STATED_ENV"
 // SettingNames is every `env` requirement's variable in the requirements
 // manifest at path, sorted.
 func SettingNames(path string) ([]string, error) {
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return nil, fmt.Errorf("userenv: read the requirements manifest: %w", err)
-	}
 	var manifest struct {
 		Requirements []struct {
 			Kind string `json:"kind"`
 			Name string `json:"name"`
 		} `json:"requirements"`
 	}
-	if err := json.Unmarshal(data, &manifest); err != nil {
-		return nil, fmt.Errorf("userenv: %s is not a requirements manifest: %w", path, err)
+	if err := reqmanifest.Read("userenv", path, &manifest); err != nil {
+		return nil, err
 	}
 	var names []string
 	for _, r := range manifest.Requirements {

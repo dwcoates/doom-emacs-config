@@ -1298,10 +1298,15 @@ normal workspace written with the subsection and owing its worktree until
 repository, standing only while it holds a member. A root in no subsection is
 its repository lead's QUIET child (`parent_follows` 0), and a subsection's
 member its lead's; the store reads such a member as top-level
-(`wsm/spacetree.go`). No listing of workspaces carries a subsection's
-lead: the arrangement reads them apart (`wsm.Arrangement.SpaceLeads`), and
-only the roster's composition takes them in (`RosterWorkspaces`), drawing
-each as its space's header. A repository's lead never sits in a subsection.
+(`wsm/spacetree.go`). The registry's one listing (`wsm.ListWorkspaces`)
+carries every workspace, a subsection's and the one-shots' leads among
+them: a space's lead runs a session, is served, handed over, stood down and
+swept like any workspace, and a listing without the leads left two leads'
+live sessions behind at a deploy (2026-12-21). Only the arrangement sets
+them apart, reading the members (`wsm.Arrangement.Workspaces`) and the leads
+(`wsm.Arrangement.SpaceLeads`) each on their own, and the roster's
+composition takes both in (`RosterWorkspaces`), drawing each lead as its
+space's header. A repository's lead never sits in a subsection.
 
 - The sidebar and the Emacs tab bar walk ONE order (`resolve/sidebar/arrangement.go`):
   repository by repository, its walk's entries in order (a subsection's
@@ -2278,6 +2283,8 @@ manifest, and `bin/requirements.sh` is the one program that reads them.
 - **Where entries live.**
   - `requirements.json` at the module root holds agent-repl-wide entries: Emacs, Doom, the Claude CLI, the banner program, environment variables, skills, the pre-commit hook, and module-wide dev tools.
   - The daemon reads the module root's `requirements.json` at boot (`paths.RequirementsManifest`): its `env` entries are the per-user settings every daemon it spawns refreshes from Emacs's env file (`internal/userenv`), so a checkout without a readable one refuses the daemon's boot rather than its first deploy.
+  - The same read names the configured Emacs app (`install.source.<platform>.app` of the `emacs` entry, `internal/emacsapp`), whose executables every merge gate's PATH names first (`gateEnv`): the daemon's own PATH is the one Doom's env file held when Emacs started, and after the app's rename (2026-12-19) it named a directory that no longer existed, so every ERT gate failed on `execvp() of 'emacs'` (2026-12-21). A manifest naming no Emacs refuses the boot; a configured app with no executable is a `daemon.merge.gate_emacs` WARN.
+  - Every daemon reader of a manifest reads it through `internal/reqmanifest.Read`, never its own `os.ReadFile` and `json.Unmarshal`.
   - Each system keeps its own `requirements.json` beside its code (`lisp/`, `daemon/`, `webapp/`, `proto/`, `e2e/`, `agent-shim/claude/shim/`, `agent-shim/shim-lock/`, `agent-shim/shim-store/`, `agent-shim/claude/shim-sidecar/`, `zettel/`), and the root's `includes` names every one of them.
   - An id two systems share (a toolchain like `go` or `node`) is declared identically in each, and the runner refuses any difference.
 - **Packages come from the platform's own package manager.**

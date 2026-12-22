@@ -3,7 +3,6 @@ package wsm
 import (
 	"context"
 	"errors"
-	"slices"
 	"testing"
 	"time"
 )
@@ -311,44 +310,6 @@ func TestForgetRepositoryDeletesAnOpenRepositoryAndEveryRecordOfIt(t *testing.T)
 	} {
 		if n := scalar[int](t, s, check.query, check.arg); n != 0 {
 			t.Fatalf("%q left %d rows, want none", check.query, n)
-		}
-	}
-}
-
-func TestForgetRepositoryReportsTheSpaceLeadsItDeleted(t *testing.T) {
-	// Arrange: the repository's rows that lead a subsection or a one-shots
-	// space, read before they go.
-	s, _ := testStore(t)
-	main, _ := openRepositoryWithRecords(t, s)
-	var want []WorkspaceID
-	rows, err := s.db().QueryContext(context.Background(), `SELECT id FROM workspaces WHERE repo_id = ? AND leads IN ('subsection', 'one_shots') ORDER BY id`, main.Repo)
-	if err != nil {
-		t.Fatalf("read the space leads: %v", err)
-	}
-	for rows.Next() {
-		var id WorkspaceID
-		if err := rows.Scan(&id); err != nil {
-			t.Fatalf("scan a space lead: %v", err)
-		}
-		want = append(want, id)
-	}
-	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
-		t.Fatalf("read the space leads: %v", err)
-	}
-
-	// Act
-	report, err := s.ForgetRepository(context.Background(), main.Repo)
-
-	// Assert
-	if err != nil {
-		t.Fatalf("ForgetRepository: %v", err)
-	}
-	if len(want) != 2 || !slices.Equal(report.SpaceLeads, want) {
-		t.Fatalf("space leads = %v, want the one-shots and \"Group\" leads %v", report.SpaceLeads, want)
-	}
-	for _, lead := range report.SpaceLeads {
-		if !slices.Contains(report.Workspaces, lead) {
-			t.Fatalf("space lead %s is not among the deleted workspaces %v", lead, report.Workspaces)
 		}
 	}
 }

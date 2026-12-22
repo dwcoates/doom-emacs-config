@@ -777,21 +777,24 @@ func (s *store) ListSubsections(ctx context.Context) ([]Subsection, error) {
 // deleted between two reads would leave a workspace naming one the list no
 // longer holds.
 type Arrangement struct {
+	// Workspaces are the roster's members: every workspace but the space
+	// leads (listRosterMembers), each drawn as a row of its space.
 	Workspaces   []Workspace
 	Repositories []Repository
 	Subsections  []Subsection
 	// SpaceLeads are the open leads of the subsections and the one-shots
-	// spaces, which no listing of workspaces carries (listWorkspaces): the
-	// roster draws each as its space's header (RosterWorkspaces).
+	// spaces (listSpaceLeads), read apart from Workspaces so the roster draws
+	// each as its space's header (RosterWorkspaces). The registry's one
+	// listing, ListWorkspaces, carries them among every other workspace.
 	SpaceLeads []Workspace
 	// RepositoryBlocks are every parent's arranged block order
 	// (repositoryblocks.go).
 	RepositoryBlocks []RepositoryBlock
 }
 
-// RosterWorkspaces answers every workspace the roster draws: the listed
-// workspaces and the leads of the subsections and the one-shots spaces, each
-// drawn as its space's header. It is THE ONE composition of the roster's
+// RosterWorkspaces answers every workspace the roster draws: the members and
+// the leads of the subsections and the one-shots spaces, each lead drawn as
+// its space's header. It is THE ONE composition of the roster's
 // workspaces from an arrangement, so every reader of the roster's tree (the
 // roster itself, the tab bar's folds at boot) builds it over the same set.
 func (a Arrangement) RosterWorkspaces() []Workspace {
@@ -805,7 +808,7 @@ func (s *store) ReadArrangement(ctx context.Context) (Arrangement, error) {
 	err := s.snapshot(ctx, "daemon.wsm.read_arrangement", "the arrangement read", dlog.Context{}, func(ctx context.Context, tx *sql.Tx) error {
 		var read Arrangement
 		var err error
-		if read.Workspaces, err = listWorkspaces(ctx, tx); err != nil {
+		if read.Workspaces, err = listRosterMembers(ctx, tx); err != nil {
 			return err
 		}
 		if read.Repositories, err = listRepositories(ctx, tx); err != nil {

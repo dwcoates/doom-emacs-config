@@ -94,22 +94,18 @@ func (s *store) deleteRepository(ctx context.Context, op string, id RepoID, chec
 				return fmt.Errorf("wsm: repository %s has %d %s: %w", id, n, check.what, ErrRepositoryInUse)
 			}
 		}
-		rows, err := tx.QueryContext(ctx, `SELECT id, leads IN ('subsection', 'one_shots') FROM workspaces WHERE repo_id = ? ORDER BY id`, id)
+		rows, err := tx.QueryContext(ctx, `SELECT id FROM workspaces WHERE repo_id = ? ORDER BY id`, id)
 		if err != nil {
 			return err
 		}
-		var workspaces, spaceLeads []WorkspaceID
+		var workspaces []WorkspaceID
 		for rows.Next() {
 			var ws WorkspaceID
-			var leadsSpace bool
-			if err := rows.Scan(&ws, &leadsSpace); err != nil {
+			if err := rows.Scan(&ws); err != nil {
 				rows.Close()
 				return err
 			}
 			workspaces = append(workspaces, ws)
-			if leadsSpace {
-				spaceLeads = append(spaceLeads, ws)
-			}
 		}
 		if err := rows.Close(); err != nil {
 			return err
@@ -128,7 +124,6 @@ func (s *store) deleteRepository(ctx context.Context, op string, id RepoID, chec
 		}
 		out.RepositoryDir = repoDir
 		out.Workspaces = workspaces
-		out.SpaceLeads = spaceLeads
 		return nil
 	})
 	if err != nil {

@@ -11,10 +11,8 @@ package holderensure
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
-	"os"
 	"path/filepath"
 	"runtime"
 	"slices"
@@ -142,13 +140,9 @@ func Declared(root, home string, on features.Set) ([]Holder, error) {
 }
 
 func read(path string) (manifest, error) {
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return manifest{}, fmt.Errorf("holderensure: read the requirements manifest: %w", err)
-	}
 	var m manifest
-	if err := json.Unmarshal(data, &m); err != nil {
-		return manifest{}, fmt.Errorf("holderensure: parse the requirements manifest %s: %w", path, err)
+	if err := reqmanifest.Read("holderensure", path, &m); err != nil {
+		return manifest{}, err
 	}
 	return m, nil
 }

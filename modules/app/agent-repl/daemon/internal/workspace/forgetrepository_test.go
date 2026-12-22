@@ -228,28 +228,30 @@ func TestForgetRepositoryStandsDownAWorkspaceRegisteredWhileItWasForgotten(t *te
 	requireRecord(t, f, "warn", opForgetRepository, "a workspace registered while its repository was being forgotten went with it; standing its session down")
 }
 
-func TestForgetRepositoryTakesASpaceLeadItsListingLeftOutForNoLateArrival(t *testing.T) {
-	// Arrange: the repository's one-shots lead, which no listing carries.
+// A space's lead runs a session like any workspace, so a forget stands a live
+// one down before the records go, and its deletion is no late arrival.
+func TestForgetRepositoryStandsDownASubsectionLeadsLiveSession(t *testing.T) {
+	// Arrange
 	f := newFixture(t)
 	repo, _ := forgettableRepository(t, f, "repo-a", "", 0)
 	pointGitAt(f, repo.Dir)
-	f.db.spaceLeads = []ids.WorkspaceID{"one-shots-lead"}
+	lead := wsm.Workspace{ID: "later-lead", Dir: worktreeDir(t), Repo: repo.ID, Name: "later", Leads: wsm.SpaceSubsection}
+	f.db.with(lead)
+	f.fleet.live[lead.ID] = true
 
 	// Act
 	_, err := f.verbs.ForgetRepository(context.Background(), repo.Dir)
 
-	// Assert: nothing stood down for it, and no late arrival recorded.
+	// Assert
 	if err != nil {
 		t.Fatalf("ForgetRepository: %v", err)
 	}
-	for _, stop := range f.fleet.stopped {
-		if stop.WS == "one-shots-lead" {
-			t.Fatalf("stopped = %+v, want the space lead left alone: it runs no session", f.fleet.stopped)
-		}
+	if len(f.fleet.stopped) != 1 || f.fleet.stopped[0].WS != lead.ID {
+		t.Fatalf("stopped = %+v, want the lead's live session stood down", f.fleet.stopped)
 	}
 	for _, r := range f.log.logger.Records() {
 		if r.Level == "warn" && r.Operation == opForgetRepository {
-			t.Fatalf("records = %+v, want no late arrival warned of", f.log.logger.Records())
+			t.Fatalf("record = %+v, want no late arrival warned of", r)
 		}
 	}
 }

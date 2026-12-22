@@ -1889,10 +1889,115 @@ func TestReadArrangementReadsTheOpenSubsectionsLeadsApart(t *testing.T) {
 			}
 			for _, listed := range got.Workspaces {
 				if listed.ID == WorkspaceID(later.ID) {
-					t.Fatalf("the listing carries the subsection's lead %q, want it read apart", later.ID)
+					t.Fatalf("the arrangement's members carry the subsection's lead %q, want it read apart", later.ID)
 				}
 			}
 		})
+	}
+}
+
+// A space's lead is a workspace like any other to the registry's one listing:
+// the handover, the orphan pass, the drains and the sweeps read it, and on
+// 2026-12-21 a listing without the leads left two live sessions behind at a
+// deploy. Only the arrangement's members leave them out, for the roster.
+func TestListWorkspacesCarriesTheSpaceLeadsTheArrangementReadsApart(t *testing.T) {
+	tests := []struct {
+		name string
+		kind SpaceKind
+	}{
+		{name: "a subsection's lead is listed", kind: SpaceSubsection},
+		{name: "the one-shots lead is listed", kind: SpaceOneShots},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			s, _ := testStore(t)
+			ws := registerIn(t, s, arrangeRepo(t, "repo"), "w", nil)
+			mustSubsection(t, s, ws.Repo, "later")
+
+			// Act
+			listed, err := s.ListWorkspaces(context.Background())
+			if err != nil {
+				t.Fatalf("ListWorkspaces: %v", err)
+			}
+			arrangement, err := s.ReadArrangement(context.Background())
+			if err != nil {
+				t.Fatalf("ReadArrangement: %v", err)
+			}
+
+			// Assert
+			var leads []Workspace
+			for _, w := range listed {
+				if w.Leads == tt.kind {
+					leads = append(leads, w)
+				}
+			}
+			if len(leads) != 1 {
+				t.Fatalf("listed leads of kind %q = %+v, want exactly the one the repository holds", tt.kind, leads)
+			}
+			for _, member := range arrangement.Workspaces {
+				if member.ID == leads[0].ID {
+					t.Fatalf("the arrangement's members carry the lead %q, want it read apart as a space lead", leads[0].ID)
+				}
+			}
+			var apart bool
+			for _, lead := range arrangement.SpaceLeads {
+				apart = apart || lead.ID == leads[0].ID
+			}
+			if !apart {
+				t.Fatalf("SpaceLeads = %+v, want the lead %q among them", arrangement.SpaceLeads, leads[0].ID)
+			}
+		})
+	}
+}
+
+// The three listings of the workspaces table are one select
+// (listWorkspacesWhere): the registry's listing is the roster's members and
+// the open space leads together, in one order, so a listing written by hand
+// with its own columns or order fails here.
+func TestTheWorkspaceListingsPartitionOneOrder(t *testing.T) {
+	// Arrange
+	s, _ := testStore(t)
+	repo := arrangeRepo(t, "repo")
+	a := registerIn(t, s, repo, "a", nil)
+	mustSubsection(t, s, a.Repo, "later")
+	registerIn(t, s, repo, "b", nil)
+
+	// Act
+	all, err := s.ListWorkspaces(context.Background())
+	if err != nil {
+		t.Fatalf("ListWorkspaces: %v", err)
+	}
+	arrangement, err := s.ReadArrangement(context.Background())
+	if err != nil {
+		t.Fatalf("ReadArrangement: %v", err)
+	}
+
+	// Assert
+	apart := make(map[WorkspaceID]Workspace, len(all))
+	for _, ws := range arrangement.Workspaces {
+		apart[ws.ID] = ws
+	}
+	for _, ws := range arrangement.SpaceLeads {
+		if _, dup := apart[ws.ID]; dup {
+			t.Fatalf("workspace %q is both a roster member and a space lead", ws.ID)
+		}
+		apart[ws.ID] = ws
+	}
+	if len(apart) != len(all) {
+		t.Fatalf("members + space leads = %d, want the listing's %d", len(apart), len(all))
+	}
+	for i, ws := range all {
+		got, ok := apart[ws.ID]
+		if !ok {
+			t.Fatalf("listed workspace %q is neither a roster member nor a space lead", ws.ID)
+		}
+		if got.Name != ws.Name || got.Leads != ws.Leads || !got.CreatedAt.Equal(ws.CreatedAt) {
+			t.Fatalf("workspace %q reads %+v in the arrangement, want the listing's %+v", ws.ID, got, ws)
+		}
+		if i > 0 && all[i-1].CreatedAt.After(ws.CreatedAt) {
+			t.Fatalf("listing out of creation order at %d: %v after %v", i, all[i-1].CreatedAt, ws.CreatedAt)
+		}
 	}
 }
 

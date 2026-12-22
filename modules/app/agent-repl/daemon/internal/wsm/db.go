@@ -84,10 +84,11 @@ type DB interface {
 	SpaceLeadHeadsNamed(ctx context.Context, name string, within *RepoID) ([]WorkspaceHead, error)
 	// WorkspaceByDir loads one workspace by its normalized worktree directory.
 	WorkspaceByDir(ctx context.Context, dir string) (Workspace, error)
-	// ListWorkspaces loads every workspace, all-or-nothing.
+	// ListWorkspaces loads every workspace, the space leads among them,
+	// all-or-nothing.
 	ListWorkspaces(ctx context.Context) ([]Workspace, error)
-	// CountWorkspaces counts the workspaces ListWorkspaces would load, per
-	// repository and standing, all-or-nothing (workspacecounts.go).
+	// CountWorkspaces counts the roster's members, per repository and
+	// standing, all-or-nothing (workspacecounts.go).
 	CountWorkspaces(ctx context.Context) ([]WorkspaceCount, error)
 	// RefuseTemporary answers the *tempdirs.InsideError RegisterWorkspace
 	// would refuse dir with, or nil: the SAME check, for a

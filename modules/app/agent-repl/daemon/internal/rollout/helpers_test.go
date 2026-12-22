@@ -1341,13 +1341,13 @@ func (h *harness) Started() []ids.WorkspaceID {
 	return append([]ids.WorkspaceID(nil), h.started...)
 }
 
-// isMergeQueueLead tells whether WS is a repository's merge queue lead, which
-// registering the repository files beside its workspaces: structure the
-// takeover settles like any row, and no workspace a test arranged, so no test
-// counts it.
-func (h *harness) isMergeQueueLead(ws ids.WorkspaceID) bool {
+// isBuiltInLead tells whether WS is a repository's merge queue or one-shots
+// lead, which registering the repository files beside its workspaces and the
+// registry's listing carries: a row the takeover settles like any other, and
+// no workspace a test arranged, so no test counts it.
+func (h *harness) isBuiltInLead(ws ids.WorkspaceID) bool {
 	record, err := h.db.Workspace(context.Background(), ws)
-	return err == nil && record.Leads == wsm.SpaceMergeQueue
+	return err == nil && (record.Leads == wsm.SpaceMergeQueue || record.Leads == wsm.SpaceOneShots)
 }
 
 // Settled answers every workspace whose facts were settled, in order, once
@@ -1567,7 +1567,7 @@ func newHarnessOn(t *testing.T, onFile bool, adjust ...func(*Deps)) *harness {
 		},
 		ServingSettled: func(context.Context) { h.servingSettled <- struct{}{} },
 		FactsSettled: func(ws ids.WorkspaceID) {
-			if h.isMergeQueueLead(ws) {
+			if h.isBuiltInLead(ws) {
 				return
 			}
 			order.record("facts_settled")
@@ -1728,7 +1728,7 @@ func (h *harness) linkedWorkspace(t *testing.T) (ids.WorkspaceID, string) {
 }
 
 // workspaceAt registers the workspace at dir, in the repository whose main
-// checkout is repoDir, served by this daemon with a live shim.
+// checkout is repoDir, served by this daemon with a live shim (serveLive).
 func (h *harness) workspaceAt(t *testing.T, dir, repoDir string) (ids.WorkspaceID, string) {
 	t.Helper()
 	ws, _, err := h.db.RegisterWorkspace(context.Background(), dir, wsm.RegisterFacts{
@@ -1737,10 +1737,22 @@ func (h *harness) workspaceAt(t *testing.T, dir, repoDir string) (ids.WorkspaceI
 	if err != nil {
 		t.Fatalf("RegisterWorkspace: %v", err)
 	}
+	h.serveLive(t, ws)
+	return ws.ID, ws.Dir
+}
+
+// serveLive makes WS, a registered workspace, one this daemon serves with a
+// live shim: its session recorded, its serving row naming this daemon, its
+// remote control off, its row visible, its shim live and free, and its lock
+// held. THE ONE WAY a test's workspace comes to be served live, whatever its
+// kind (a plain workspace, a repository's lead, a subsection's lead), so the
+// handover meets every kind in the same standing.
+func (h *harness) serveLive(t *testing.T, ws wsm.Workspace) {
+	t.Helper()
 	pid := 4242
 	if err := h.db.PutSession(context.Background(), wsm.Session{
 		Workspace: ws.ID, HostSessionID: "host-" + string(ws.ID),
-		VendorSessionID: "vendor-" + string(ws.ID), ConfigDir: dir,
+		VendorSessionID: "vendor-" + string(ws.ID), ConfigDir: ws.Dir,
 		Model: "opus", PermissionMode: "default", StartedAt: instant,
 		ShimPID: &pid,
 	}); err != nil {
@@ -1763,7 +1775,6 @@ func (h *harness) workspaceAt(t *testing.T, dir, repoDir string) (ids.WorkspaceI
 	// the lock probe is called with the registry's spelling: keying the fake
 	// probe by anything else would silently answer "could not tell".
 	h.setLock(ws.Dir, sessionlock.StateHeld)
-	return ws.ID, ws.Dir
 }
 
 // records returns every captured record whose operation matches.

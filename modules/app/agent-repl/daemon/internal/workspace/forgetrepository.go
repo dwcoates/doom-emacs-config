@@ -219,12 +219,6 @@ func (v *verbs) forgetRepository(ctx context.Context, log dlog.Logger, repositor
 	for _, ws := range workspaces {
 		listed[ws.ID] = true
 	}
-	// A SPACE'S LEAD IS NEVER LISTED (wsm.ListWorkspaces carries no
-	// subsection or one-shots lead) and never runs a session, so its deletion
-	// is no late arrival.
-	for _, ws := range report.SpaceLeads {
-		listed[ws] = true
-	}
 	// A WORKSPACE REGISTERED UNDER THE REPOSITORY AFTER IT WAS LISTED went
 	// with it too, its session never stood down above; it is stood down now,
 	// by its id, which still names its shim.

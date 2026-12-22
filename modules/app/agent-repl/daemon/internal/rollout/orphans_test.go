@@ -542,7 +542,7 @@ func TestARowTheOrphanPassWillNotDecideIsSettledOnTheEventThatSaysSo(t *testing.
 			opts := []func(d *Deps){func(d *Deps) {
 				record := d.FactsSettled
 				d.FactsSettled = func(ws ids.WorkspaceID) {
-					if h.isMergeQueueLead(ws) {
+					if h.isBuiltInLead(ws) {
 						return
 					}
 					record(ws)
@@ -570,8 +570,8 @@ func TestARowTheOrphanPassWillNotDecideIsSettledOnTheEventThatSaysSo(t *testing.
 				t.Fatalf("settled = %v, want only the row nobody handed over", got)
 			}
 			rec, found := dlog.FindRecord(records(h.log, opOrphans), dlog.RecordQuery{Message: "the orphan pass will not run; the rows it would have decided are drawn from this daemon's own facts"})
-			if !found || rec.Level != dlog.LevelInfo || rec.Context["why"] != tc.record || rec.Context["workspaces"] != 3 {
-				t.Fatalf("record = %+v (found %v), want one INFO record naming why, for the undecided row and the merge queue lead of each of the two repositories", rec, found)
+			if !found || rec.Level != dlog.LevelInfo || rec.Context["why"] != tc.record || rec.Context["workspaces"] != 5 {
+				t.Fatalf("record = %+v (found %v), want one INFO record naming why, for the undecided row and the merge queue and one-shots leads of each of the two repositories", rec, found)
 			}
 		})
 	}

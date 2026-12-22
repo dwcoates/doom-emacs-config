@@ -10,14 +10,16 @@ import (
 	"agent-repld/internal/dlog"
 )
 
-// countedFromListing counts ListWorkspaces' rows the way CountWorkspaces
-// counts them in the database, sorted as CountWorkspaces answers.
-func countedFromListing(t *testing.T, s *store) []WorkspaceCount {
+// countedFromMembers counts the roster's members (Arrangement.Workspaces) the
+// way CountWorkspaces counts them in the database, sorted as CountWorkspaces
+// answers. The registry's listing also carries the space leads, which the
+// counts leave out.
+func countedFromMembers(t *testing.T, s *store) []WorkspaceCount {
 	t.Helper()
 	ctx := context.Background()
-	listed, err := s.ListWorkspaces(ctx)
+	arrangement, err := s.ReadArrangement(ctx)
 	if err != nil {
-		t.Fatalf("ListWorkspaces: %v", err)
+		t.Fatalf("ReadArrangement: %v", err)
 	}
 	// The zettel home is no repository to ListRepositories, but its threads
 	// are counted under its name.
@@ -40,7 +42,7 @@ func countedFromListing(t *testing.T, s *store) []WorkspaceCount {
 	}
 	type key struct{ repo, standing string }
 	counts := map[key]int{}
-	for _, w := range listed {
+	for _, w := range arrangement.Workspaces {
 		standing := StandingOpen
 		switch {
 		case w.Finished:
@@ -63,7 +65,7 @@ func countedFromListing(t *testing.T, s *store) []WorkspaceCount {
 	return out
 }
 
-func TestCountWorkspacesCountsWhatTheListingLoads(t *testing.T) {
+func TestCountWorkspacesCountsTheRostersMembers(t *testing.T) {
 	// Arrange
 	s, _ := testStore(t)
 	ctx := context.Background()
@@ -89,8 +91,8 @@ func TestCountWorkspacesCountsWhatTheListingLoads(t *testing.T) {
 	if err != nil {
 		t.Fatalf("CountWorkspaces: %v", err)
 	}
-	if want := countedFromListing(t, s); !reflect.DeepEqual(got, want) {
-		t.Fatalf("CountWorkspaces = %+v, want the listing's counts %+v", got, want)
+	if want := countedFromMembers(t, s); !reflect.DeepEqual(got, want) {
+		t.Fatalf("CountWorkspaces = %+v, want the roster members' counts %+v", got, want)
 	}
 }
 

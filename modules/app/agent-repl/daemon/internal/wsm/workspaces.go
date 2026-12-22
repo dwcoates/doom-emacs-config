@@ -679,8 +679,8 @@ func (s *store) WorkspaceByDir(ctx context.Context, dir string) (Workspace, erro
 	return out, err
 }
 
-// ListWorkspaces loads every workspace, all-or-nothing, a subsection's lead
-// standing only as its subsection (listWorkspaces).
+// ListWorkspaces loads every workspace, all-or-nothing, the leads of the
+// subsections and the one-shots spaces among them (listWorkspaces).
 func (s *store) ListWorkspaces(ctx context.Context) ([]Workspace, error) {
 	var out []Workspace
 	err := s.read(ctx, "daemon.wsm.list_workspaces", dlog.Context{}, func(ctx context.Context) error {
@@ -694,20 +694,48 @@ func (s *store) ListWorkspaces(ctx context.Context) ([]Workspace, error) {
 	return out, nil
 }
 
-// listWorkspaces loads every workspace through Q, all-or-nothing: THE ONE
-// LISTING every reader of the registry shares. A SUBSECTION'S LEAD STANDS
-// ONLY AS ITS SUBSECTION (SpaceSubsection, SpaceOneShots) until spaces are drawn
-// as their leads, so no listing carries it; it is read by its id (Workspace)
-// or as its subsection (listSubsections).
+// listWorkspaces loads EVERY workspace through Q, all-or-nothing: THE ONE
+// LISTING every reader of the registry shares. A SPACE'S LEAD IS A WORKSPACE
+// LIKE ANY OTHER to everything but the roster's drawing: it runs a session,
+// is served by a daemon, is handed over, stood down, swept and purged, so the
+// listing carries it. On 2026-12-21 a listing that left the subsection and
+// one-shots leads out made the handover's served set blind to two leads with
+// live sessions: the incumbent exited with their serving rows naming it, and
+// the successor refused every call for them until Emacs announced each again.
+// Only the roster's composition sets the leads apart, reading the members
+// (listRosterMembers) and the leads (listSpaceLeads) each on their own.
 func listWorkspaces(ctx context.Context, q sqlrows.Querier) ([]Workspace, error) {
-	return sqlrows.ListRows(ctx, q, `SELECT `+workspaceColumns+` FROM workspaces WHERE leads NOT IN ('subsection', 'one_shots') ORDER BY created_at, id`, scanWorkspace)
+	return listWorkspacesWhere(ctx, q, "")
+}
+
+// listRosterMembers loads every workspace but the leads of the subsections
+// and the one-shots spaces through Q, all-or-nothing, in listWorkspaces's
+// order: the roster's members, each drawn as a row of its space, where
+// listSpaceLeads's leads are drawn as their spaces' headers
+// (Arrangement.RosterWorkspaces). The two are disjoint, and together they are
+// listWorkspaces's open workspaces.
+func listRosterMembers(ctx context.Context, q sqlrows.Querier) ([]Workspace, error) {
+	return listWorkspacesWhere(ctx, q, `leads NOT IN ('subsection', 'one_shots')`)
 }
 
 // listSpaceLeads loads the open leads of the subsections and the one-shots
-// spaces through Q, which listWorkspaces leaves out, in the order it lists
-// workspaces, all-or-nothing.
+// spaces through Q, which listRosterMembers leaves out, in listWorkspaces's
+// order, all-or-nothing.
 func listSpaceLeads(ctx context.Context, q sqlrows.Querier) ([]Workspace, error) {
-	return sqlrows.ListRows(ctx, q, `SELECT `+workspaceColumns+` FROM workspaces WHERE leads IN ('subsection', 'one_shots') AND NOT closed ORDER BY created_at, id`, scanWorkspace)
+	return listWorkspacesWhere(ctx, q, `leads IN ('subsection', 'one_shots') AND NOT closed`)
+}
+
+// listWorkspacesWhere loads the workspaces WHERE holds of through Q, every
+// one when WHERE is empty, all-or-nothing, in THE ONE ORDER every listing of
+// workspaces shares: creation, then id. Every listing of the workspaces table
+// is this select, so the columns read and the order given never differ
+// between the registry's listing, the roster's members and the space leads.
+func listWorkspacesWhere(ctx context.Context, q sqlrows.Querier, where string) ([]Workspace, error) {
+	query := `SELECT ` + workspaceColumns + ` FROM workspaces`
+	if where != "" {
+		query += ` WHERE ` + where
+	}
+	return sqlrows.ListRows(ctx, q, query+` ORDER BY created_at, id`, scanWorkspace)
 }
 
 // repositoryColumns is every column a Repository is read from, in

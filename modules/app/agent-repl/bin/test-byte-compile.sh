@@ -53,9 +53,55 @@ fixture() {
 # run_gate MODULE: the gate's output and exit code, in OUT and RC, with its
 # TMPDIR at MODULE/tmp so a case sees what it leaves behind.
 run_gate() {
+  run_gate_with_path "$1" "$PATH"
+}
+
+# utilities_only_path DIR: a PATH holding only the utilities the gate itself
+# runs (bash for its shebang, never emacs), as symlinks under DIR/bin, so a case controls which
+# emacs the gate finds. Prints that bin directory.
+utilities_only_path() {
+  local bin tool
+  bin="$1/bin-utilities"
+  mkdir -p "$bin"
+  for tool in bash mktemp grep rm dirname; do
+    ln -s "$(command -v "$tool")" "$bin/$tool"
+  done
+  printf '%s\n' "$bin"
+}
+
+# run_gate_with_path MODULE PATH: run_gate under PATH alone.
+run_gate_with_path() {
   mkdir -p "$1/tmp"
   RC=0
-  OUT="$(TMPDIR="$1/tmp" "$1/bin/byte-compile.sh" 2>&1)" || RC=$?
+  OUT="$(PATH="$2" TMPDIR="$1/tmp" "$1/bin/byte-compile.sh" 2>&1)" || RC=$?
+}
+
+test_no_emacs_on_path_refuses_the_gate() {
+  local module utilities
+  module="$(fixture "clean.el=$CLEAN")"
+  utilities="$(utilities_only_path "$module")"
+  run_gate_with_path "$module" "$utilities"
+  if [ "$RC" -eq 2 ] && grep -qF 'no emacs on PATH' <<<"$OUT" && ! grep -qF 'compile with no warning' <<<"$OUT"; then
+    pass "a PATH with no emacs exits 2 naming the missing emacs, and passes nothing as clean"
+  else
+    fail "a PATH with no emacs exits 2 naming the missing emacs, and passes nothing as clean" "rc=$RC" "$OUT"
+  fi
+}
+
+test_an_emacs_that_exits_nonzero_fails_the_file() {
+  local module utilities fake
+  module="$(fixture "clean.el=$CLEAN")"
+  utilities="$(utilities_only_path "$module")"
+  fake="$module/bin-fake-emacs"
+  mkdir -p "$fake"
+  printf '#!/usr/bin/env bash\necho "the compile blew up with no Warning: in its output"\nexit 3\n' >"$fake/emacs"
+  chmod +x "$fake/emacs"
+  run_gate_with_path "$module" "$fake:$utilities:/usr/bin:/bin"
+  if [ "$RC" -eq 1 ] && grep -qF '=== lisp/clean.el' <<<"$OUT" && grep -qF 'emacs exited 3' <<<"$OUT" && grep -qF 'blew up' <<<"$OUT"; then
+    pass "an emacs that exits nonzero fails its file, naming the exit status and its output"
+  else
+    fail "an emacs that exits nonzero fails its file, naming the exit status and its output" "rc=$RC" "$OUT"
+  fi
 }
 
 test_a_clean_tree_passes_and_counts_its_sources() {
