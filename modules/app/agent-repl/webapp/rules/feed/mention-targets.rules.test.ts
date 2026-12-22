@@ -14,7 +14,7 @@ describe("mention-targets", () => {
     // Spelled in two pieces so this file does not match its own search.
     const schema = ["WorkspaceMentionTargets", "Schema"].join("");
     // ACT
-    const handRolled = testCodeFiles([".ts", ".tsx"])
+    const handRolled = testCodeFiles()
       .map((full) => relative(webappRoot, full))
       .filter((f) => !allowed.has(f) && readFileSync(join(webappRoot, f), "utf8").includes(schema));
     // ASSERT

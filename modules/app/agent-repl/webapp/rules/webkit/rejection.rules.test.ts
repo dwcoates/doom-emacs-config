@@ -4,9 +4,9 @@
  * value by hand. Read off the suites' text, so it runs in node with no browser.
  */
 import path from "node:path";
-import { readFile, readdir } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { beforeAll, describe, expect, it } from "vitest";
-import { testDir } from "../files-under.js";
+import { testDir, sourceNamesIn } from "../files-under.js";
 
 const here = path.join(testDir, "webkit");
 
@@ -14,7 +14,7 @@ describe("rejectionOf", () => {
   let hand: string[];
 
   beforeAll(async () => {
-    const names = (await readdir(here)).filter((name) => name.endsWith(".ts") && name !== "rejection.ts");
+    const names = sourceNamesIn(here).filter((name) => name !== "rejection.ts");
     hand = [];
     for (const name of names) {
       const src = await readFile(path.join(here, name), "utf8");

@@ -2504,3 +2504,16 @@ export function revealChatExchange(box: HTMLElement, exchange: HTMLElement): voi
     context: { cause: "chatNodeRevealed" satisfies ScrollCause, from, to },
   });
 }
+
+/**
+ * Keep a chat's scroll BOX at TOP, the place it stood before a redraw swapped
+ * an exchange for its sibling (owner request, 2026-10-25): no move, so it is
+ * not recorded as one. A shorter branch leaves the box at its own end.
+ */
+export function keepChatPlace(box: HTMLElement, top: number): void {
+  box.scrollTop = top;
+  log.debug("the chat kept its place across a redraw", {
+    operation: "scroll.chat-kept",
+    context: { top, to: box.scrollTop },
+  });
+}

@@ -14,7 +14,7 @@ import { scanLogSites, type ScanSource } from "./log-site-scan.js";
 const SOURCE_ROOT = fileURLToPath(new URL("../src/", import.meta.url));
 
 function webappSources(): ScanSource[] {
-  return filesUnder(SOURCE_ROOT, [".ts", ".tsx"])
+  return filesUnder(SOURCE_ROOT)
     .filter((file) => !file.endsWith(".d.ts"))
     .map((file) => ({ file: path.relative(SOURCE_ROOT, file), text: readFileSync(file, "utf8") }));
 }

@@ -8,7 +8,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { codeOf, withoutBlockComments } from "../test/source-text.js";
-import { codeUnder, filesUnder } from "./files-under.js";
+import { SOURCE_SUFFIXES, codeUnder, filesUnder } from "./files-under.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const SRC = path.join(here, "../src");
@@ -16,11 +16,11 @@ const SRC = path.join(here, "../src");
 describe("the one control", () => {
   it("is the only way src builds a clickable control: no module creates a <button>", () => {
     // Arrange
-    const files = filesUnder(SRC, [".ts", ".html"]).concat([path.join(here, "../index.html")]);
+    const files = filesUnder(SRC, [...SOURCE_SUFFIXES, ".html"]).concat([path.join(here, "../index.html")]);
     // Act
     const handRolled = files
       .filter((file) => {
-        const code = file.endsWith(".ts") ? codeOf(readFileSync(file, "utf8")) : readFileSync(file, "utf8");
+        const code = file.endsWith(".html") ? readFileSync(file, "utf8") : codeOf(readFileSync(file, "utf8"));
         return /createElement\(\s*["'`]button["'`]\s*\)|<button[\s>]/i.test(code);
       })
       .map((file) => path.relative(path.join(here, ".."), file));

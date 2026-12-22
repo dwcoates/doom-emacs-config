@@ -10,7 +10,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { filesUnder, testDir, webappRoot } from "./files-under.js";
+import { SOURCE_SUFFIXES, filesUnder, testDir, webappRoot } from "./files-under.js";
 import { sourceReads, type SourceRead } from "./source-reads.js";
 
 /**
@@ -77,7 +77,7 @@ function isBehaviorRead(file: string, read: SourceRead): boolean {
 /** Every file under `test/` with the source reads it makes, keyed by its path under the package. */
 function testTreeReads(): Map<string, SourceRead[]> {
   return new Map(
-    filesUnder(testDir, [".ts", ".tsx", ".mjs"]).map((file) => [path.relative(webappRoot, file), sourceReads(readFileSync(file, "utf8"))]),
+    filesUnder(testDir, [...SOURCE_SUFFIXES, ".mjs"]).map((file) => [path.relative(webappRoot, file), sourceReads(readFileSync(file, "utf8"))]),
   );
 }
 
