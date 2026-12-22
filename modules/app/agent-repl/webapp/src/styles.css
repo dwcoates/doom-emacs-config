@@ -4433,6 +4433,12 @@ html[data-feed-text-live] :is(.mp-tree, .mp-prefix, .mp-content) {
   overflow: hidden;
   border-right: var(--ellipsis-trim, 0px) solid transparent;
 }
+/* A TRIMMED BUBBLE BODY'S LINE BREAKS ANYWHERE, so narrowing it drops only
+   the stray run and never moves the whole last word down
+   (src/feed/ellipsis-trim.ts). */
+.bubble[data-more="ellipsis"] > .bubble-scroll:not(.expanded) > .bubble-body[data-ellipsis-trimmed] {
+  line-break: anywhere;
+}
 .title-fold {
   -webkit-line-clamp: 1;
   max-height: none;

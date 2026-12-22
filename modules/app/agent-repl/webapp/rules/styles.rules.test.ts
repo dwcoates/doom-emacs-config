@@ -59,7 +59,7 @@ import { ENTRY_LABEL_CLASS, ENTRY_PATH_CLASS } from "../src/feed/entry-tree.js";
 import { TREE_LABEL_CLASS } from "../src/metaprompt-tree.js";
 import { createControl } from "../src/control.js";
 import { DRAGGING_CLASS } from "../src/drag.js";
-import { ELLIPSIS_TRIM_PROPERTY } from "../src/feed/ellipsis-trim.js";
+import { ELLIPSIS_TRIMMED_ATTRIBUTE, ELLIPSIS_TRIM_PROPERTY } from "../src/feed/ellipsis-trim.js";
 import { REVEAL_HIGHLIGHT_MS } from "../src/feed/feed.js";
 import { EMPTY_SUBSECTION_ATTRIBUTE } from "../src/sidebar/band-fit.js";
 
@@ -1872,6 +1872,17 @@ describe("the one-line clamp's shared shape", () => {
 
     // Assert
     expect([/line-break:\s*auto\s*;/.test(rule), /overflow-wrap:\s*anywhere\s*;/.test(rule)]).toEqual([true, true]);
+  });
+
+  it("lets a trimmed bubble body break its kept line anywhere, so the trim drops no word", () => {
+    // Arrange / Act
+    const rule =
+      ownDeclarationsOf(
+        `.bubble[data-more="ellipsis"] > .bubble-scroll:not(.expanded) > .bubble-body[${ELLIPSIS_TRIMMED_ATTRIBUTE}]`,
+      ) ?? "";
+
+    // Assert
+    expect(rule).toMatch(/line-break:\s*anywhere\s*;/);
   });
 
   it("draws both clamps' ellipsis trim as a transparent right border, so the box never moves", () => {
