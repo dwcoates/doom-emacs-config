@@ -57,6 +57,7 @@
 import type { DescMessage, Message } from "@bufbuild/protobuf";
 import { closeStandingNewsDigest } from "../../news-digest/news-digest.js";
 import { createControl, type Control } from "../../control.js";
+import { queryAll } from "../../dom.js";
 import { formatTickedAge } from "../../duration.js";
 import { onCompactionProgress } from "../../footer/progress.js";
 import { formatTokens } from "../../format.js";
@@ -716,7 +717,7 @@ async function hideWorkspace(rc: RowContext, actions: HTMLElement, buttons: read
 function drawCloseChoice(rc: RowContext): HTMLElement {
   const choice = drawFinishChoice(rc, rc.ctx.workspace, "workspace");
   choice.hidden = true;
-  for (const go of choice.querySelectorAll<HTMLElement>("[data-outcome]")) {
+  for (const go of queryAll<HTMLElement>(choice, "[data-outcome]")) {
     go.addEventListener("click", () => {
       log.info("closing the workspace from a cold gate", {
         operation: "feed.asks.cold-gate.close",
