@@ -130,6 +130,7 @@ names its requester and outcome as well, so the request tests read
     ("agentrepl/v1/endpoint_daemon_health.pb.go" "DaemonHealthResponse")
     ("agentrepl/v1/endpoint_session_health.pb.go" "SessionHealthResponse")
     ("agentrepl/v1/endpoint_register_repository.pb.go" "RegisterRepositoryResponse")
+    ("agentrepl/v1/endpoint_forget_repository.pb.go" "ForgetRepositoryResponse")
     ("agentrepl/v1/endpoint_list_creation_models.pb.go" "ListCreationModelsResponse"))
   "Every response whose result oneof this codec decodes, with its binding.")
 
@@ -5801,6 +5802,112 @@ dir and the temporary root it carries."
                         "RegisterRepositoryError")
                        #'string<)
                  '("insideTemporaryDirectory" "notInARepository" "unreadablePath"))))
+
+;;;; ---- ForgetRepository ------------------------------------------------
+
+(ert-deftest agent-repl-test-wire-verbs-forget-repository-request-names-the-containing-path ()
+  "The request is the `containing' arm of the target oneof, holding the path."
+  (agent-repl-test-wire-verbs--with-common
+    (should (equal (agent-repl-wire-encode-forget-repository-request '(:path "/r/one"))
+                   '((containing . ((path . "/r/one"))))))))
+
+(ert-deftest agent-repl-test-wire-verbs-forget-repository-request-refuses-a-blank-path ()
+  "A blank path names no repository: refused before it can be sent."
+  (agent-repl-test-wire-verbs--with-common
+    (should-error (agent-repl-wire-encode-forget-repository-request '(:path ""))
+                  :type 'agent-repl-wire-error)))
+
+(ert-deftest agent-repl-test-wire-verbs-forget-repository-request-refuses-an-unset-path ()
+  "An unset path is a contract breach, never an empty string on the wire."
+  (agent-repl-test-wire-verbs--with-common
+    (should-error (agent-repl-wire-encode-forget-repository-request nil)
+                  :type 'agent-repl-wire-error)))
+
+(ert-deftest agent-repl-test-wire-verbs-forget-repository-success-lists-each-forgotten-repository ()
+  "The success carries every forgotten repository with its workspace refs."
+  (agent-repl-test-wire-verbs--with-common
+    (should (equal (agent-repl-wire-decode-forget-repository-success
+                    (agent-repl-test-wire-verbs--parse
+                     "{\"forgotten\":[{\"repository\":{\"id\":\"repo-1\",\"dir\":\"/r/one\"},\"workspaces\":[{\"id\":\"ws-1\",\"dir\":\"/r/one\"},{\"id\":\"ws-2\",\"dir\":\"/w/two\"}]}]}"))
+                   '(:forgotten ((:repository (:id "repo-1" :dir "/r/one")
+                                  :workspaces ((:id "ws-1" :dir "/r/one")
+                                               (:id "ws-2" :dir "/w/two")))))))))
+
+(ert-deftest agent-repl-test-wire-verbs-forget-repository-success-without-repository-is-a-breach ()
+  "A forgotten entry with no repository ref is a contract breach."
+  (agent-repl-test-wire-verbs--with-common
+    (should-error (agent-repl-wire-decode-forget-repository-success
+                   (agent-repl-test-wire-verbs--parse "{\"forgotten\":[{\"workspaces\":[]}]}"))
+                  :type 'agent-repl-wire-error)))
+
+(ert-deftest agent-repl-test-wire-verbs-forget-repository-error-empty-arms ()
+  "The path refusals decode as empty arms."
+  (agent-repl-test-wire-verbs--with-common
+    (should (equal (agent-repl-wire-decode-forget-repository-error
+                    (agent-repl-test-wire-verbs--parse "{\"notInARepository\":{}}"))
+                   '(:cause (:arm :not-in-a-repository :value nil))))
+    (should (equal (agent-repl-wire-decode-forget-repository-error
+                    (agent-repl-test-wire-verbs--parse "{\"unreadablePath\":{}}"))
+                   '(:cause (:arm :unreadable-path :value nil))))))
+
+(ert-deftest agent-repl-test-wire-verbs-forget-repository-error-unknown-repository-arm ()
+  "The unknown-repository arm carries the directory the path resolved to."
+  (agent-repl-test-wire-verbs--with-common
+    (should (equal (agent-repl-wire-decode-forget-repository-error
+                    (agent-repl-test-wire-verbs--parse "{\"unknownRepository\":{\"dir\":\"/r/one\"}}"))
+                   '(:cause (:arm :unknown-repository :value (:dir "/r/one")))))))
+
+(ert-deftest agent-repl-test-wire-verbs-forget-repository-error-merge-pending-arm ()
+  "The merge-pending arm carries the workspace and the merge's state."
+  (agent-repl-test-wire-verbs--with-common
+    (should (equal (agent-repl-wire-decode-forget-repository-error
+                    (agent-repl-test-wire-verbs--parse
+                     "{\"mergePending\":{\"workspace\":{\"id\":\"ws-1\",\"dir\":\"/w/one\"},\"mergeState\":\"queued\"}}"))
+                   '(:cause (:arm :merge-pending
+                             :value (:workspace (:id "ws-1" :dir "/w/one") :merge-state "queued")))))))
+
+(ert-deftest agent-repl-test-wire-verbs-forget-repository-error-handover-arms ()
+  "The two handover arms decode with the addresses they carry."
+  (agent-repl-test-wire-verbs--with-common
+    (should (equal (agent-repl-wire-decode-forget-repository-error
+                    (agent-repl-test-wire-verbs--parse "{\"transferringAway\":{\"address\":\"127.0.0.1:1\"}}"))
+                   '(:cause (:arm :transferring-away :value (:address "127.0.0.1:1")))))
+    (should (equal (agent-repl-wire-decode-forget-repository-error
+                    (agent-repl-test-wire-verbs--parse "{\"notYetAdopted\":{\"address\":\"127.0.0.1:2\"}}"))
+                   '(:cause (:arm :not-yet-adopted :value (:address "127.0.0.1:2")))))))
+
+(ert-deftest agent-repl-test-wire-verbs-forget-repository-error-unset-cause-is-a-breach ()
+  "An error with no arm set says nothing actionable, so it is a breach."
+  (agent-repl-test-wire-verbs--with-common
+    (should-error (agent-repl-wire-decode-forget-repository-error
+                   (agent-repl-test-wire-verbs--parse "{}"))
+                  :type 'agent-repl-wire-error)))
+
+(ert-deftest agent-repl-test-wire-verbs-forget-repository-error-unknown-arm-is-a-breach ()
+  "An arm this codec does not declare is refused, never guessed at."
+  (agent-repl-test-wire-verbs--with-common
+    (should-error (agent-repl-wire-decode-forget-repository-error
+                   (agent-repl-test-wire-verbs--parse "{\"noSuchArm\":{}}"))
+                  :type 'agent-repl-wire-error)))
+
+(ert-deftest agent-repl-test-wire-verbs-forget-repository-response-arms ()
+  "The response's two arms decode through the shared result oneof."
+  (agent-repl-test-wire-verbs--with-common
+    (should (equal (agent-repl-wire-decode-forget-repository-response
+                    (agent-repl-test-wire-verbs--parse "{\"success\":{}}"))
+                   '(:arm :success :value (:forgotten nil))))
+    (should (equal (agent-repl-wire-decode-forget-repository-response
+                    (agent-repl-test-wire-verbs--parse "{\"error\":{\"unreadablePath\":{}}}"))
+                   '(:arm :error :value (:cause (:arm :unreadable-path :value nil)))))))
+
+(ert-deftest agent-repl-test-wire-verbs-forget-repository-cause-arms-pinned ()
+  "ForgetRepositoryError's cause oneof has exactly the arms this codec decodes."
+  (should (equal (sort (agent-repl-test--generated-oneof-arms
+                        "agentrepl/v1/endpoint_forget_repository.pb.go"
+                        "ForgetRepositoryError")
+                       #'string<)
+                 '("mergePending" "notInARepository" "notYetAdopted"
+                   "transferringAway" "unknownRepository" "unreadablePath"))))
 
 ;;;; ---- AdjustFeedTextScale ---------------------------------------------
 

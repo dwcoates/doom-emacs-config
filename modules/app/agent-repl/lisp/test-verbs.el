@@ -253,6 +253,8 @@ answers a bare success, which is what almost every verb's success is."
                  (agent-repl-test-verbs--stub :create))
                 ((symbol-function 'agent-repl-rpc-register-repository)
                  (agent-repl-test-verbs--stub :register-repository))
+                ((symbol-function 'agent-repl-rpc-forget-repository)
+                 (agent-repl-test-verbs--stub :forget-repository))
                 ((symbol-function 'agent-repl-rpc-set-workspace-priority)
                  (agent-repl-test-verbs--stub :set-priority))
                 ((symbol-function 'agent-repl-rpc-set-workspace-backlogged)
@@ -2196,6 +2198,93 @@ abandoned, requiring a match and naming no default."
     ;; Assert
     (should (equal (plist-get (agent-repl-test-verbs--request :finish) :outcome)
                    '(:arm :abandoned :value (:stand nil))))))
+
+(defmacro agent-repl-test-verbs--as-repository-lead (lead-p &rest body)
+  "Run BODY with the shown workspace leading, or not leading, repository /r/one."
+  (declare (indent 1))
+  `(cl-letf (((symbol-function 'agent-repl-roster-ws-repository-lead)
+              (lambda (_ws) (list :id ,(if lead-p "ws-id-1" "ws-id-other") :dir "/r/one")))
+             ((symbol-function 'agent-repl-roster-ws-repository)
+              (lambda (_ws) (list :id "repo-1" :dir "/r/one"))))
+     ,@body))
+
+(ert-deftest agent-repl-verbs-finish-on-a-repository-lead-forgets-the-repository ()
+  "On a repository's lead the command forgets the project, by a path inside it."
+  (agent-repl-test-verbs--with nil
+    (agent-repl-test-verbs--as-repository-lead t
+      (cl-letf (((symbol-function 'y-or-n-p) (lambda (&rest _) t))
+                ((symbol-function 'completing-read)
+                 (lambda (&rest _) (error "no finish outcome is asked of a lead"))))
+        ;; Act
+        (agent-repl-finish-workspace))
+      ;; Assert
+      (should (equal (agent-repl-test-verbs--request :forget-repository) '(:path "/r/one")))
+      (should-not (agent-repl-test-verbs--request :finish)))))
+
+(ert-deftest agent-repl-verbs-forget-repository-reports-the-workspaces-removed ()
+  "A success says the repository was forgotten and how many workspaces went."
+  (agent-repl-test-verbs--with
+      '((:forget-repository
+         :response (:arm :success
+                    :value (:forgotten ((:repository (:id "repo-1" :dir "/r/one")
+                                         :workspaces ((:id "a" :dir "/r/one") (:id "b" :dir "/w/b"))))))))
+    (agent-repl-test-verbs--as-repository-lead t
+      (cl-letf (((symbol-function 'y-or-n-p) (lambda (&rest _) t)))
+        (agent-repl-finish-workspace)))
+    (should (agent-repl-test-verbs--messaged-p "repository forgotten: /r/one, 2 workspace(s)"))))
+
+(ert-deftest agent-repl-verbs-forget-repository-declined-sends-nothing ()
+  "Answering no to the confirmation sends no request."
+  (agent-repl-test-verbs--with nil
+    (agent-repl-test-verbs--as-repository-lead t
+      (cl-letf (((symbol-function 'y-or-n-p) (lambda (&rest _) nil)))
+        (agent-repl-finish-workspace)))
+    (should-not agent-repl-test-verbs--sent)))
+
+(ert-deftest agent-repl-verbs-forget-repository-confirmation-says-no-file-is-touched ()
+  "The question names the repository and that no file is touched."
+  (agent-repl-test-verbs--with nil
+    (agent-repl-test-verbs--as-repository-lead t
+      (let (asked)
+        (cl-letf (((symbol-function 'y-or-n-p) (lambda (prompt) (setq asked prompt) nil)))
+          (agent-repl-finish-workspace))
+        (should (string-match-p "/r/one" asked))
+        (should (string-match-p "no file is touched" asked))))))
+
+(ert-deftest agent-repl-verbs-finish-on-a-non-lead-still-finishes ()
+  "A workspace that leads nothing keeps the finish, never a forget."
+  (agent-repl-test-verbs--with nil
+    (agent-repl-test-verbs--as-repository-lead nil
+      (cl-letf (((symbol-function 'completing-read) (lambda (&rest _) "delivered")))
+        (agent-repl-finish-workspace)))
+    (should (agent-repl-test-verbs--request :finish))
+    (should-not (agent-repl-test-verbs--request :forget-repository))))
+
+(ert-deftest agent-repl-verbs-forget-repository-refusal-is-reported-not-swallowed ()
+  "A merge-pending refusal reaches the user and logs a warning with its fields."
+  (agent-repl-test-verbs--with
+      '((:forget-repository
+         :response (:arm :error
+                    :value (:cause (:arm :merge-pending
+                                    :value (:workspace (:id "w" :dir "/w/w") :merge-state "queued"))))))
+    (let (warnings)
+      (agent-repl-test-verbs--as-repository-lead t
+        (cl-letf (((symbol-function 'y-or-n-p) (lambda (&rest _) t))
+                  ((symbol-function 'agent-repl--emit-warn) (agent-repl-test--record-into warnings)))
+          (agent-repl-finish-workspace)))
+      (should (agent-repl-test-verbs--messaged-p "forget-repository refused: merge-pending"))
+      (should (cl-some (lambda (w) (string-match-p "forget-repository-refused" w)) warnings)))))
+
+(ert-deftest agent-repl-verbs-forget-repository-handover-arm-is-a-failure-not-a-route ()
+  "A handover arm forgot nothing: it is reported as a failure, not routed."
+  (agent-repl-test-verbs--with
+      '((:forget-repository
+         :response (:arm :error :value (:cause (:arm :transferring-away :value (:address "127.0.0.1:1"))))))
+    (agent-repl-test-verbs--as-repository-lead t
+      (cl-letf (((symbol-function 'y-or-n-p) (lambda (&rest _) t)))
+        (agent-repl-finish-workspace)))
+    (should (agent-repl-test-verbs--messaged-p "forgetting the repository FAILED"))
+    (should-not agent-repl-test-verbs--handover)))
 
 (ert-deftest agent-repl-verbs-nuke-command-is-gone ()
   "The nuke left the contract with no replacement: its command is gone."

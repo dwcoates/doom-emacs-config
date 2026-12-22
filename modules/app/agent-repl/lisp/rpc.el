@@ -130,6 +130,8 @@
 (declare-function agent-repl-wire-decode-kill-workspace-response "wire-verbs" (alist))
 (declare-function agent-repl-wire-encode-finish-workspace-request "wire-verbs" (request))
 (declare-function agent-repl-wire-decode-finish-workspace-response "wire-verbs" (alist))
+(declare-function agent-repl-wire-encode-forget-repository-request "wire-verbs" (request))
+(declare-function agent-repl-wire-decode-forget-repository-response "wire-verbs" (alist))
 (declare-function agent-repl-wire-encode-restart-workspace-request "wire-verbs" (request))
 (declare-function agent-repl-wire-decode-restart-workspace-response "wire-verbs" (alist))
 (declare-function agent-repl-wire-encode-set-workspace-priority-request "wire-verbs" (request))
@@ -532,6 +534,14 @@ Idempotent by the resolved main-worktree dir: re-registering answers one
 success carrying the same ref, with `already-known' set.  A repository
 registered this way has NO workspace; it appears on the roster as an empty
 section, and every later create can name it.")
+
+(agent-repl-rpc--defverb agent-repl-rpc-forget-repository
+  "ForgetRepository"
+  agent-repl-wire-encode-forget-repository-request
+  agent-repl-wire-decode-forget-repository-response
+  "Make the daemon stop knowing the repository holding a path.
+Every workspace of the repository is stood down and its record deleted;
+no file, worktree or branch is touched.")
 
 (agent-repl-rpc--defverb agent-repl-rpc-open-workspace
   "OpenWorkspace"
