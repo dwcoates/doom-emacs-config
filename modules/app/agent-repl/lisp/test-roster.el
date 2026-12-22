@@ -6615,8 +6615,8 @@ INSTANTS is an alist name -> interaction ms; each row's id is its name."
 
 ;;;; ---- The drawn rows ----
 
-(ert-deftest agent-repl-test-roster-drawn-rows-open-drops-folded-and-untabbed-entries ()
-  "The Open section's drawn rows are its entries but the folded and the untabbed."
+(ert-deftest agent-repl-test-roster-drawn-rows-open-drops-folded-entries-and-keeps-untabbed-leads ()
+  "The Open section's drawn rows are its entries but the folded; a space's lead is a stop."
   (cl-letf (((symbol-function 'agent-repl-roster-shown-section) (lambda (&rest _) :open))
             ((symbol-function 'agent-repl-roster-open-entries)
              (lambda (&rest _)
@@ -6624,7 +6624,7 @@ INSTANTS is an alist name -> interaction ms; each row's id is its name."
                      (list :name "lead" :untabbed t) (list :name "b")))))
     (should (equal (mapcar (lambda (row) (plist-get row :name))
                            (agent-repl-roster-drawn-rows '(:fake t)))
-                   '("a" "b")))))
+                   '("a" "lead" "b")))))
 
 (ert-deftest agent-repl-test-roster-drawn-rows-merged-section-draws-none-by-name ()
   "A merged row is a bare ref with no name, so the merged section has none."
