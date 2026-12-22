@@ -11,7 +11,7 @@
  * spills past the feed's stream area.
  */
 import { create, type DescMessage, type Message } from "@bufbuild/protobuf";
-import { FeedRowSchema, type FeedRow } from "../../../proto/gen/ts/frontend/v1/feed_pb";
+import { FeedChildMarkArmSchema, FeedRowSchema, type FeedRow } from "../../../proto/gen/ts/frontend/v1/feed_pb";
 import { mountFeed } from "../../src/feed/feed.js";
 import { createRowRenderers } from "../../src/feed/row-renderers.js";
 import { installPageLogger } from "./page-log";
@@ -45,8 +45,11 @@ import {
   earlierStepsRow,
   feedId,
   chessBoardUnit,
+  childRow,
   findingsUnit,
+  fixGateUnit,
   hookUnit,
+  hotReloadUnit,
   mcpToolCallUnit,
   mergeHandbackRow,
   mergeTabRow,
@@ -84,12 +87,15 @@ const RUN = `${"unbroken".repeat(60)}`;
  */
 const DRAWN_TEXT_FIELDS = new Set(["text", "markdown", "body", "label", "sender", "summary", "detail", "email", "name", "reason", "error", "status", "heading"]);
 
+/** The fields of those names that hold a vocabulary token, which the page interprets. */
+const TOKEN_FIELDS = new Set([`${FeedChildMarkArmSchema.typeName}.name`]);
+
 /** Stretch every drawn text field of MSG, recursively, in place. */
 function stretch(msg: Message, desc: DescMessage): void {
   for (const field of desc.fields) {
     const record = msg as unknown as Record<string, unknown>;
     const value = record[field.localName];
-    if (field.fieldKind === "scalar" && typeof value === "string" && DRAWN_TEXT_FIELDS.has(field.name) && value !== "") {
+    if (field.fieldKind === "scalar" && typeof value === "string" && DRAWN_TEXT_FIELDS.has(field.name) && !TOKEN_FIELDS.has(`${desc.typeName}.${field.name}`) && value !== "") {
       record[field.localName] = `${value} ${RUN}`;
     } else if (field.fieldKind === "message" && value !== undefined && value !== null) {
       stretch(value as Message, field.message);
@@ -126,6 +132,8 @@ export function everyRow(): FeedRow[] {
     ...PLAN_STATES.map((state) => planUnit(state)),
     findingsUnit(),
     subagentResultUnit(),
+    fixGateUnit(),
+    hotReloadUnit(),
     subagentUnit("live"),
     ...SUBAGENT_OUTCOMES.map((outcome) => subagentUnit(outcome)),
     ...MERGE_RESULTS.map((result) => mergeUnit(result)),
@@ -156,6 +164,7 @@ export function everyRow(): FeedRow[] {
     ...FEED_COMMAND_PANEL_ARMS.map((arm) => commandPanelRow(arm)),
     commandRefusedRow({ reason: `a long reason ${RUN}` }),
     earlierStepsRow(),
+    childRow(),
   ];
   return rows.map((row, i) => {
     const id = `contained-${i.toString().padStart(3, "0")}`;
