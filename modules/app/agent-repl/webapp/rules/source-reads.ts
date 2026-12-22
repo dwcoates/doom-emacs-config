@@ -18,7 +18,8 @@
  *   `__dirname`, `process.cwd()` and kin). A statement that names a fixture
  *   (a `.json`, `.svg` or log file, the vocabulary, the glyph pictures, a
  *   temporary directory, a build's output) is data, not source;
- * - `import.meta.glob(...)`, which only ever loads modules;
+ * - `import.meta.glob(...)`, with or without a type argument
+ *   (`import.meta.glob<string>(...)`), which only ever loads modules;
  * - an import of a `.ts`/`.tsx`/`.css`/`.html`/`.mjs` file as `?raw` text;
  * - an import of a helper in `rules/`, each of which reads source.
  */
@@ -64,7 +65,7 @@ export function sourceReads(text: string): SourceRead[] {
       reads.push({ kind: "reader call", text: `${call[1]}(${argument})` });
     }
   }
-  for (const glob of text.matchAll(/\bimport\.meta\.glob\s*\(/g)) {
+  for (const glob of text.matchAll(/\bimport\.meta\.glob\s*(?:<[^()]*>\s*)?\(/g)) {
     reads.push({ kind: "module glob", text: `import.meta.glob(${balanced(text, (glob.index ?? 0) + glob[0].length - 1)})` });
   }
   for (const raw of text.matchAll(RAW_IMPORT)) reads.push({ kind: "raw import", text: raw[1] });
