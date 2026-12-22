@@ -888,6 +888,22 @@ describe("the options' choice between the stderr callback and the spawner", () =
     expect(options.spawnClaudeCodeProcess).toBeUndefined();
   });
 
+  it("hands the caller a child held outside the shim when it asks for one", () => {
+    // Arrange: a command that cannot run, so no holder is spawned.
+    const held: unknown[] = [];
+    const options = realQueryOptions(
+      spec({ onChildExit: () => undefined, heldChild: { source: { kind: "spawn", record: () => undefined }, onHeld: (child) => held.push(child) } }),
+      NO_SERVERS,
+    );
+
+    // Act.
+    const child = options.spawnClaudeCodeProcess?.({ command: "/nowhere/claude", args: [], env: {}, signal: new AbortController().signal });
+    child?.on("error", () => undefined);
+
+    // Assert.
+    expect(held).toEqual([child]);
+  });
+
   it("never sets both the stderr callback and the spawner", () => {
     // NEVER BOTH, or the same chunk is reported twice: the spawner takes the
     // callback over rather than running beside it.
