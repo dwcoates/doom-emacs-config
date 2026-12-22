@@ -437,6 +437,21 @@ func TestTheWebappRulesAreARuleSuiteUnderTheirOwnConfig(t *testing.T) {
 	}
 }
 
+func TestTheWebappWebKitTestsAreASuiteUnderTheirOwnConfig(t *testing.T) {
+	// Act
+	s, ok := Lookup("webapp-webkit")
+
+	// Assert
+	if !ok {
+		t.Fatal("the roster has no webapp-webkit suite")
+	}
+	got := []any{s.Kind, s.Path, s.VitestConfig, s.VitestDir, s.Runs, s.NeverReused}
+	want := []any{Vitest, "webapp", "vitest.webkit.config.ts", "test/webkit/", RunsAlways, ""}
+	if !slices.Equal(got, want) {
+		t.Fatalf("webapp-webkit = %v, want %v", got, want)
+	}
+}
+
 func TestSuiteBatching(t *testing.T) {
 	tests := []struct {
 		name  string

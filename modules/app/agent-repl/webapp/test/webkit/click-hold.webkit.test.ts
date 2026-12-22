@@ -38,6 +38,13 @@ async function freshPage(): Promise<Page> {
   return page;
 }
 
+/** A fresh page whose tail card has a row below it, so a click on the card holds the view. */
+async function freshHeldPage(): Promise<Page> {
+  const page = await freshPage();
+  await page.evaluate(() => window.clickHold.addRowBelow());
+  return page;
+}
+
 /** Every record PAGE wrote, as `level operation`. */
 const recordsOf = (page: Page): Promise<string[]> => page.evaluate(() => window.clickHold.records());
 
@@ -46,6 +53,8 @@ describe("a click in the feed holds its view, in WebKit", () => {
   let unclicked: number;
   let clicked: number;
   let clickedRecords: string[];
+  let followed: number;
+  let followedRecords: string[];
   let swapped: number;
   let swappedRecords: string[];
   let docked: number;
@@ -56,18 +65,24 @@ describe("a click in the feed holds its view, in WebKit", () => {
   beforeAll(async () => {
     assets = await pageAssets("click-hold-page.ts", "clickHoldPage");
     browser = await webkit.launch();
-    const control = await freshPage();
+    const control = await freshHeldPage();
     unclicked = await control.evaluate(
       ([px, frames]) => window.clickHold.answerTailCard(false, px, frames),
       [SHRINK_PX, FRAMES] as const,
     );
-    const answered = await freshPage();
+    const answered = await freshHeldPage();
     clicked = await answered.evaluate(
       ([px, frames]) => window.clickHold.answerTailCard(true, px, frames),
       [SHRINK_PX, FRAMES] as const,
     );
     clickedRecords = await recordsOf(answered);
-    const swapping = await freshPage();
+    const following = await freshPage();
+    followed = await following.evaluate(
+      ([px, frames]) => window.clickHold.answerTailCard(true, px, frames),
+      [SHRINK_PX, FRAMES] as const,
+    );
+    followedRecords = await recordsOf(following);
+    const swapping = await freshHeldPage();
     swapped = await swapping.evaluate(
       ([px, frames]) => window.clickHold.swapTailCard(px, frames),
       [SWAP_DIP_PX, FRAMES] as const,
@@ -86,6 +101,14 @@ describe("a click in the feed holds its view, in WebKit", () => {
 
   afterAll(async () => {
     await browser.close();
+  });
+
+  it("keeps the follow standing for a click in the last row, so its shorter redraw leaves no blank tail", () => {
+    expect(followed).toBeGreaterThan(SHRINK_PX - TOLERANCE_PX);
+  });
+
+  it("records the last row's click as followed", () => {
+    expect(followedRecords).toContain("info scroll.last-row-click-followed");
   });
 
   it("moves a tail card that shrinks with no click before it, so the clamp is real here", () => {

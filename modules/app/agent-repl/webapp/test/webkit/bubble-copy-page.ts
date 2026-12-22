@@ -9,6 +9,7 @@ import { FeedResponseSchema, FeedUserPromptSchema } from "../../../proto/gen/ts/
 import { drawFeedUserPrompt } from "../../src/feed/rows/user-prompt.js";
 import { drawFeedResponse } from "../../src/feed/cards/response.js";
 import { BUBBLE_COPY_CLASS } from "../../src/bubble/copy-room.js";
+import { QUESTION_CONTROL_CLASS } from "../../src/feed/response-question.js";
 import { BUBBLE_SCROLL_CLASS } from "../../src/feed/bubble-scroll.js";
 import { EXPANDED_CLASS } from "../../src/expand.js";
 import { SELECTED_ENTRY_CLASS } from "../../src/feed/selected-entry.js";
@@ -29,17 +30,25 @@ export interface CopyGaps {
   top: number;
   /** Whether the control is drawn whole inside the bubble's padding box, where nothing clips it. */
   inside: boolean;
-  /** Whether every line of the text beside the control ends short of it (none beside is clear). */
+  /** Whether every line of the text beside the corner's controls ends short of them (none beside is clear). */
   clearOfText: boolean;
   /** How many lines of the text sit beside the control, however many text nodes each is drawn in. */
   besideLines: number;
   /** Whether the first line of text is one of the lines beside the control. */
   firstLineBeside: boolean;
-  /** The control's left edge less the right edge of the text beside it, in CSS pixels (null with none beside). */
+  /**
+   * The left edge of the corner's controls (the question control, where the
+   * bubble has one, sits left of the copy control) less the right edge of the
+   * text beside them, in CSS pixels (null with none beside). */
   slack: number | null;
   /** The control's height, in CSS pixels. */
   height: number;
-  /** The leading the first line of text is set in (its element's computed line-height), in CSS pixels. */
+  /**
+   * The leading the first line of the bubble's text is set in (its element's
+   * computed line-height), in CSS pixels. A reply opens with its quote's
+   * heading, set smaller than the bubble's text (owner request, 2026-10-19),
+   * so its body's leading is read instead.
+   */
   firstLineHeight: number;
 }
 
@@ -89,6 +98,8 @@ function measure(bubble: HTMLElement): CopyGaps {
   if (control === null) throw new Error("bubble-copy page: the bubble drew no copy control");
   const b = bubble.getBoundingClientRect();
   const r = control.getBoundingClientRect();
+  const question = bubble.querySelector(`.${QUESTION_CONTROL_CLASS}`);
+  const corner = question === null ? r.left : Math.min(r.left, question.getBoundingClientRect().left);
   // Each text node's own line boxes: a range over the body would also
   // return every element it holds, each a full-width block.
   const lines: DOMRect[] = [];
@@ -109,6 +120,9 @@ function measure(bubble: HTMLElement): CopyGaps {
   if (firstText?.parentElement == null) throw new Error("bubble-copy page: the bubble drew no text");
   const firstTop = Math.min(...lines.map((line) => line.top));
   const first = lines.filter((line) => line.top === firstTop);
+  const leadingHost = firstText.parentElement.closest(".prompt-quote-marker") === null
+    ? firstText.parentElement
+    : bubble.querySelector(".bubble-body")!;
   return {
     shown: r.width > 0 && r.height > 0,
     right: Math.round((b.right - r.right) * 100) / 100,
@@ -118,14 +132,14 @@ function measure(bubble: HTMLElement): CopyGaps {
       r.right <= b.left + bubble.clientLeft + bubble.clientWidth &&
       r.top >= b.top + bubble.clientTop &&
       r.bottom <= b.top + bubble.clientTop + bubble.clientHeight,
-    clearOfText: beside.every((line) => line.right <= r.left),
+    clearOfText: beside.every((line) => line.right <= corner),
     // A line drawn in several text nodes (a tree's glyphs, each its own
     // span) returns a box per node, all at the line's top: one line.
     besideLines: new Set(beside.map((line) => line.top)).size,
     firstLineBeside: first.length > 0 && first.every(isBeside),
-    slack: beside.length === 0 ? null : Math.round((r.left - Math.max(...beside.map((line) => line.right))) * 100) / 100,
+    slack: beside.length === 0 ? null : Math.round((corner - Math.max(...beside.map((line) => line.right))) * 100) / 100,
     height: Math.round(r.height * 100) / 100,
-    firstLineHeight: Math.round(Number.parseFloat(getComputedStyle(firstText.parentElement).lineHeight) * 100) / 100,
+    firstLineHeight: Math.round(Number.parseFloat(getComputedStyle(leadingHost).lineHeight) * 100) / 100,
   };
 }
 

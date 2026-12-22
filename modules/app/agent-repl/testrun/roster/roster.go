@@ -520,6 +520,18 @@ var Suites = []Suite{
 			"webapp/vitest.webapp-layer.config.ts", "webapp/vitest.webkit.config.ts",
 			"proto/gen/ts/", "proto/ts/", "agent-shim/logging/ts/",
 		}, Generated: []string{"webapp/node_modules/", "webapp/.vite-cache/", "webapp/dist/"}}},
+	// THE WEBAPP'S REAL-WEBKIT TESTS: what jsdom cannot lay out, run in the
+	// Playwright WebKit build the webapp's pinned playwright-core launches (the
+	// playwright-webkit requirement). Each bundles a page module with vite and
+	// draws the real modules over the real stylesheet, so a file reads far
+	// more than its import graph: the webapp's sources and test helpers, and
+	// what the bundle imports from outside the package.
+	{Name: "webapp-webkit", Kind: Vitest, Path: "webapp", VitestConfig: "vitest.webkit.config.ts", VitestDir: "test/webkit/",
+		Reuse: &Reuse{Inputs: []string{
+			"webapp/src/", "webapp/test/", "webapp/index.html", "webapp/protobuf-runtime-aliases.ts", "webapp/vite-cache.ts",
+			"proto/gen/ts/", "proto/ts/", "proto/vocab/", "agent-shim/logging/ts/", "images/",
+			"bin/ensure-deps.sh", "bin/lib-node-store.sh", "bin/background.sh", "bin/require-background.mjs", "bin/vite-server.mjs",
+		}, Generated: []string{"webapp/node_modules/", "webapp/.vite-cache/", "webapp/dist/"}}},
 	// The shim's integration files spawn its bundle and its lock helper
 	// (dist/main.js, dist/shim-lock): `pretest:integration` builds both, as
 	// `npm run test:integration` always has. The bundle is compiled from

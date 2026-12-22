@@ -7,6 +7,7 @@
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  ELLIPSIS_TRIMMED_ATTRIBUTE,
   ELLIPSIS_TRIM_PROPERTY,
   ELLIPSIS_TRIM_SLACK,
   ELLIPSIS_TRIM_UNMEASURABLE,
@@ -146,6 +147,17 @@ describe("applyEllipsisTrim and clearEllipsisTrim: the clamp's property", () => 
     expect(clamp.style.getPropertyValue(ELLIPSIS_TRIM_PROPERTY)).toBe(`${10 - ELLIPSIS_TRIM_SLACK}px`);
   });
 
+  it("marks a clamp it trims, so its line may break anywhere", () => {
+    // Arrange
+    const clamp = document.createElement("div");
+
+    // Act
+    applyEllipsisTrim(clamp, geometry(laid("hello world and"), 130));
+
+    // Assert
+    expect(clamp.hasAttribute(ELLIPSIS_TRIMMED_ATTRIBUTE)).toBe(true);
+  });
+
   it("sets nothing on a clamp whose cut follows a word character", () => {
     // Arrange
     const clamp = document.createElement("div");
@@ -154,7 +166,7 @@ describe("applyEllipsisTrim and clearEllipsisTrim: the clamp's property", () => 
     applyEllipsisTrim(clamp, geometry(laid("hello world"), 95));
 
     // Assert
-    expect(clamp.style.getPropertyValue(ELLIPSIS_TRIM_PROPERTY)).toBe("");
+    expect([clamp.style.getPropertyValue(ELLIPSIS_TRIM_PROPERTY), clamp.hasAttribute(ELLIPSIS_TRIMMED_ATTRIBUTE)]).toEqual(["", false]);
   });
 
   it("measures nothing more on a clamp with no laid-out line", () => {
@@ -168,6 +180,18 @@ describe("applyEllipsisTrim and clearEllipsisTrim: the clamp's property", () => 
 
     // Assert
     expect([contentRight.mock.calls.length, ellipsisWidth.mock.calls.length]).toEqual([0, 0]);
+  });
+
+  it("takes the mark off with the trim", () => {
+    // Arrange
+    const clamp = document.createElement("div");
+    clamp.setAttribute(ELLIPSIS_TRIMMED_ATTRIBUTE, "");
+
+    // Act
+    clearEllipsisTrim(clamp);
+
+    // Assert
+    expect(clamp.hasAttribute(ELLIPSIS_TRIMMED_ATTRIBUTE)).toBe(false);
   });
 
   it("clears a trim", () => {

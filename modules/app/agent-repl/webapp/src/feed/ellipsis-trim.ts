@@ -20,6 +20,12 @@
  * that fits. The engine then drops the trimmable run itself, character by
  * character, to make room for the `…`.
  *
+ * A TRIMMED LINE MAY BREAK ANYWHERE (`ELLIPSIS_TRIMMED_ATTRIBUTE`). A
+ * collapsed bubble body wraps on word boundaries, so narrowing its box moved
+ * the whole last word, stray mark and all, to the next line: "hello…" where
+ * "hello world…" was asked for (measured in WebKit, 2026-12-22). The narrowed
+ * box ends just past the kept word, so no word is split by it.
+ *
  * The measurer is bubble-more.ts's `refreshHasMore`, which already runs at
  * every moment a clamp's overflow can change, so the trim is cleared and
  * remeasured at exactly those moments, and a clamp that does not overflow (or
@@ -32,6 +38,9 @@ const log = createLogger("webapp.feed.ellipsis-trim");
 
 /** The custom property the stylesheet draws as the clamp's narrowing border. */
 export const ELLIPSIS_TRIM_PROPERTY = "--ellipsis-trim";
+
+/** The attribute a trimmed clamp wears, under which the stylesheet lets its line break anywhere. */
+export const ELLIPSIS_TRIMMED_ATTRIBUTE = "data-ellipsis-trimmed";
 
 /** The operation an unmeasurable trim is recorded under. */
 export const ELLIPSIS_TRIM_UNMEASURABLE = "feed.ellipsis-trim.unmeasurable";
@@ -99,6 +108,7 @@ export function ellipsisTrim(chars: readonly LineChar[], contentRight: number, e
 /** Drop CLAMP's trim, so it lays out its line at its full width. */
 export function clearEllipsisTrim(clamp: HTMLElement): void {
   clamp.style.removeProperty(ELLIPSIS_TRIM_PROPERTY);
+  clamp.removeAttribute(ELLIPSIS_TRIMMED_ATTRIBUTE);
 }
 
 /**
@@ -109,7 +119,9 @@ export function applyEllipsisTrim(clamp: HTMLElement, geometry: ClampGeometry = 
   const chars = geometry.firstLine(clamp);
   if (chars.length === 0) return;
   const trim = ellipsisTrim(chars, geometry.contentRight(clamp), geometry.ellipsisWidth(clamp));
-  if (trim > 0) clamp.style.setProperty(ELLIPSIS_TRIM_PROPERTY, `${trim}px`);
+  if (trim <= 0) return;
+  clamp.style.setProperty(ELLIPSIS_TRIM_PROPERTY, `${trim}px`);
+  clamp.setAttribute(ELLIPSIS_TRIMMED_ATTRIBUTE, "");
 }
 
 /** Record that CLAMP cannot be measured, and fail: a laid-out clamp always can be. */

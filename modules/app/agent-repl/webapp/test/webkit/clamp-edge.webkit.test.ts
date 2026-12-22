@@ -7,7 +7,10 @@
  * that line used to end at its last word break, a whole word short of the
  * edge. styles.css ("THE ONE-LINE CLAMP'S SHAPE") now lets the kept line break
  * anywhere, so the `…` sits as far from the right side as the text starts from
- * the left. jsdom lays nothing out and an ellipsis has no client rect, so this
+ * the left. A collapsed bubble body wraps on word boundaries again (owner
+ * ruling, 2026-11-29), so its kept line ends at a word break instead, short of
+ * the edge when the next word does not fit; the title fold is unchanged. jsdom
+ * lays nothing out and an ellipsis has no client rect, so this
  * paints the text a solid sentinel color in real headless WebKit over the real
  * stylesheet, screenshots it, and finds the sentinel's leftmost and rightmost
  * pixels against the box's own edges.
@@ -119,11 +122,11 @@ describe("the collapsed one-line clamp's ellipsis in WebKit", () => {
     expect(g.right - g.left).toBeLessThanOrEqual(EDGE_SLACK);
   });
 
-  it("ends an ellipsis bubble's ellipsis as far from the right edge as the text starts from the left", () => {
+  it("ends an ellipsis bubble's kept line at a word break, short of the edge the next word would cross", () => {
     // Arrange / Act
     const g = bubble;
 
     // Assert
-    expect(g.right - g.left).toBeLessThanOrEqual(EDGE_SLACK);
+    expect(g.right - g.left).toBeGreaterThan(EDGE_SLACK);
   });
 });

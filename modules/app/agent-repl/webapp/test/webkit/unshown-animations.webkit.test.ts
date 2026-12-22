@@ -85,13 +85,15 @@ async function setShown(page: Page, shown: boolean): Promise<void> {
  * now, once the animation has no pending play or pause. A pause the hide asks
  * for lands at the next frame, and until it does the animation's time still
  * runs: a read taken inside that window saw a time the held animation then
- * moved past, by however late a loaded machine drew that frame.
+ * moved past, by however late a loaded machine drew that frame. An animation
+ * made once the body's rendering is skipped stays pending until the show, at
+ * time 0, so there is nothing to wait for.
  */
 async function read(page: Page, id: string): Promise<Read & { now: number; opacity: string }> {
   return page.evaluate(async (elId) => {
     const el = document.getElementById(elId)!;
     const animation = el.getAnimations({ subtree: true })[0];
-    await animation.ready;
+    if (!document.documentElement.hasAttribute("data-page-skipped")) await animation.ready;
     return {
       playState: animation.playState,
       position: Number(animation.currentTime) - Number(animation.effect!.getTiming().delay),

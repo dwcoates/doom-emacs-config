@@ -12,9 +12,15 @@
  * HOW IT PAUSES. While the page is not shown the root wears
  * {@link PAGE_UNSHOWN_ATTRIBUTE}, and the stylesheet pauses every animation
  * under it (`animation-play-state: paused`). A paused animation holds its
- * current time and costs nothing per frame. The same flag skips the body's
- * rendering, so the page gives up its graphics layers while not shown
- * (styles.css, the rule above the pause).
+ * current time and costs nothing per frame.
+ *
+ * THE BODY'S RENDERING IS SKIPPED ONLY ONCE THE PAUSE HAS LANDED. A not-shown
+ * page also wears {@link PAGE_SKIPPED_ATTRIBUTE}, under which the stylesheet
+ * skips the body's rendering so the page gives up its graphics layers. WebKit
+ * applies a pause at the animation's next rendered frame, and a skipped
+ * subtree renders none: flagged together, every loop kept running under the
+ * pause and was then moved on a second time on show (measured in WebKit,
+ * 2026-12-22). So the skip waits until a frame has rendered under the pause.
  *
  * HOW IT RESUMES WITHOUT A JUMP. The loops follow a fixed start time
  * (breathing.ts), so resuming one from where it paused would put it behind,
@@ -51,11 +57,15 @@ import { createLogger } from "../log.js";
 import type { Presence } from "../presence.js";
 import { pageMutationObserver, queryAll } from "../dom.js";
 import { animatedParts, nth, writeDelays } from "../animation-delays.js";
+import { nextFrame } from "../frame.js";
 
 const log = createLogger("webapp.host.unshown-animations");
 
 /** The root attribute the stylesheet pauses every animation under. */
 export const PAGE_UNSHOWN_ATTRIBUTE = "data-page-unshown";
+
+/** The root attribute the stylesheet skips the body's rendering under. */
+export const PAGE_SKIPPED_ATTRIBUTE = "data-page-skipped";
 
 /** An element running at least one animation, which the show moves on. */
 export interface AnimatedElement {
@@ -74,6 +84,8 @@ export interface UnshownAnimationsEnv {
   readonly animated: () => Iterable<AnimatedElement>;
   /** Flush the page's style, so a lifted pause takes effect. */
   readonly flush: () => void;
+  /** Run FN on the next animation frame. */
+  readonly frame: (fn: () => void) => void;
   /** Call FN with the elements each batch of the page's mutations inserted; answers the stop. */
   readonly observe: (fn: (inserted: Iterable<Element>) => void) => () => void;
 }
@@ -90,6 +102,7 @@ export function liveUnshownAnimationsEnv(doc: Document, presence: Presence): Uns
     // A layout read resolves every element's style; a computed-style read
     // of one element resolves only its own (WebKit, 2026-11-18).
     flush: () => void doc.documentElement.offsetWidth,
+    frame: nextFrame,
     observe: (fn) => {
       const observer = pageMutationObserver(doc, (records) => fn(insertedElements(records)));
       observer.observe(doc.documentElement, { subtree: true, childList: true });
@@ -144,6 +157,27 @@ export function pauseAnimationsWhileUnshown(env: UnshownAnimationsEnv): () => vo
    */
   let insertedAt = new WeakMap<Element, number>();
   let stopObserving: (() => void) | null = null;
+  /** Which hide stands, so a frame asked for by an earlier one skips nothing. */
+  let spell = 0;
+
+  /** Skip the body's rendering once a frame has rendered under this hide's pause. */
+  const skipOncePaused = (): void => {
+    const mine = ++spell;
+    // The first callback runs BEFORE its frame renders, so the second is the
+    // first to run after one did.
+    env.frame(() => {
+      env.frame(() => {
+        if (mine === spell) root.setAttribute(PAGE_SKIPPED_ATTRIBUTE, "");
+      });
+    });
+  };
+
+  /** Lift the pause and the skip, and drop a skip still waiting for its frame. */
+  const lift = (): void => {
+    spell += 1;
+    root.removeAttribute(PAGE_UNSHOWN_ATTRIBUTE);
+    root.removeAttribute(PAGE_SKIPPED_ATTRIBUTE);
+  };
 
   /** Pause the page; answers when it was paused. */
   const hide = (): number => {
@@ -156,6 +190,7 @@ export function pauseAnimationsWhileUnshown(env: UnshownAnimationsEnv): () => vo
       // insertion is the one it is frozen since.
       for (const element of inserted) insertedAt.set(element, moment);
     });
+    skipOncePaused();
     log.debug("the page is not shown; its animations are paused", { operation: "page.animations-paused" });
     return at;
   };
@@ -171,7 +206,7 @@ export function pauseAnimationsWhileUnshown(env: UnshownAnimationsEnv): () => vo
     for (const animated of env.animated()) {
       targets.push([animated, at - (insertedAt.get(animated.element) ?? hiddenAt)]);
     }
-    root.removeAttribute(PAGE_UNSHOWN_ATTRIBUTE);
+    lift();
     // Flush the lifted pause before moving, or a one-shot past its end
     // rewinds (see the header).
     env.flush();
@@ -203,6 +238,6 @@ export function pauseAnimationsWhileUnshown(env: UnshownAnimationsEnv): () => vo
     unsubscribe();
     stopObserving?.();
     stopObserving = null;
-    root.removeAttribute(PAGE_UNSHOWN_ATTRIBUTE);
+    lift();
   };
 }

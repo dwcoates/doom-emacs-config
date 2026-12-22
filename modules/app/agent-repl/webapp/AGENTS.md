@@ -205,21 +205,23 @@ npm run build              typecheck plus vite build
 
 Tests run through the daemon, naming only the tests the change added or changed (`agent-repld test run`); the `agent-repl-tests` skill says how, and the full suite is the merge queue's gate. The suites: the unit
 suite (vitest + jsdom), the integration suite (the whole app against a
-loopback fake daemon), and `test:webkit` (real headless WebKit over the real
-stylesheet, test/webkit/).
+loopback fake daemon), and the roster's `webapp-webkit` suite (real headless
+WebKit over the real stylesheet, test/webkit/).
 
-`npm run test:webkit` (`vitest.webkit.config.ts`) is the suite for behavior
+`webapp-webkit` (`vitest.webkit.config.ts`) is the suite for behavior
 jsdom cannot lay out, run in Playwright's headless WebKit, the Emacs webview's
 engine. `playwright-core` is a pinned devDependency (1.48.2, whose WebKit build
 is `webkit-2083`); a machine without that build fetches it once with
 `npx playwright-core install webkit`. Each test bundles a page entry
 (`test/webkit/*-page.ts`) into one classic script with vite and loads it with
 `src/styles.css` through `setContent`, with no server and no network. It is out
-of `npm test` because it takes seconds. Today it holds one file:
-`anchoring.webkit.test.ts`, which scrolls a fresh 400-row feed up 120 steps and
-asserts that no PAINTED frame moves the content under the reader. It samples in
-a ResizeObserver created after the feed's own, so it reads the layout the
-feed's corrections left, not a between-frames state no frame ever shows.
+of `npm test` because it takes seconds; a file is named to
+`agent-repld test run -vitest` like any other, and the merge queue's gate runs
+the suite. `anchoring.webkit.test.ts`, for one, scrolls a fresh 400-row feed up
+120 steps and asserts that no PAINTED frame moves the content under the reader.
+It samples in a ResizeObserver created after the feed's own, so it reads the
+layout the feed's corrections left, not a between-frames state no frame ever
+shows.
 
 The test and coverage scripts (and their `pre*` hooks) run through
 `../bin/background.sh`, at background priority; every vitest config imports

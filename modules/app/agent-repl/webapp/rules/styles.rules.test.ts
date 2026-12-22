@@ -59,7 +59,7 @@ import { ENTRY_LABEL_CLASS, ENTRY_PATH_CLASS } from "../src/feed/entry-tree.js";
 import { TREE_LABEL_CLASS } from "../src/metaprompt-tree.js";
 import { createControl } from "../src/control.js";
 import { DRAGGING_CLASS } from "../src/drag.js";
-import { ELLIPSIS_TRIM_PROPERTY } from "../src/feed/ellipsis-trim.js";
+import { ELLIPSIS_TRIMMED_ATTRIBUTE, ELLIPSIS_TRIM_PROPERTY } from "../src/feed/ellipsis-trim.js";
 import { REVEAL_HIGHLIGHT_MS } from "../src/feed/feed.js";
 import { EMPTY_SUBSECTION_ATTRIBUTE } from "../src/sidebar/band-fit.js";
 
@@ -1874,6 +1874,17 @@ describe("the one-line clamp's shared shape", () => {
     expect([/line-break:\s*auto\s*;/.test(rule), /overflow-wrap:\s*anywhere\s*;/.test(rule)]).toEqual([true, true]);
   });
 
+  it("lets a trimmed bubble body break its kept line anywhere, so the trim drops no word", () => {
+    // Arrange / Act
+    const rule =
+      ownDeclarationsOf(
+        `.bubble[data-more="ellipsis"] > .bubble-scroll:not(.expanded) > .bubble-body[${ELLIPSIS_TRIMMED_ATTRIBUTE}]`,
+      ) ?? "";
+
+    // Assert
+    expect(rule).toMatch(/line-break:\s*anywhere\s*;/);
+  });
+
   it("draws both clamps' ellipsis trim as a transparent right border, so the box never moves", () => {
     // Arrange / Act
     const rule = shapeRule() ?? "";
@@ -2942,7 +2953,7 @@ describe("a bubble's copy control is one line tall", () => {
   it("keeps a header strip's first line clear of the control by the same room", () => {
     // Act + Assert
     expect(
-      valueOf(allDeclarationsOf(".bubble:has(> .bubble-scroll > .bubble-copy) > .bubble-strip:first-child"), "padding-right"),
+      valueOf(allDeclarationsOf(".bubble:has(> .bubble-box > .bubble-copy) > .bubble-strip:first-child"), "padding-right"),
     ).toBe("var(--bubble-copy-room)");
   });
 });
@@ -6228,7 +6239,7 @@ describe("the stylesheet's real-height contract", () => {
     const selectors = declaringSelectors("content-visibility");
 
     // Assert
-    expect(selectors).toEqual(["html[data-page-unshown] body"]);
+    expect(selectors).toEqual(["html[data-page-skipped] body"]);
   });
 
   it("declares contain-intrinsic-size nowhere", () => {
@@ -7462,9 +7473,9 @@ describe("the walk's hold on the feed", () => {
 });
 
 describe("a page the webhost is not showing gives up its graphics layers", () => {
-  it("skips the body's rendering while the page is unshown", () => {
+  it("skips the body's rendering under the skip flag", () => {
     // Arrange / Act
-    const rule = rulesOfSelector("html[data-page-unshown] body");
+    const rule = rulesOfSelector("html[data-page-skipped] body");
 
     // Assert
     expect(rule).toMatch(/content-visibility:\s*hidden/);

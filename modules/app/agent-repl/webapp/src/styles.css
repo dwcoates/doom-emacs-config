@@ -3003,8 +3003,11 @@ pre {
    did, while every scroll position and every layout read survives, which
    `display: none` would lose. The body keeps its own `100vh` box, so the page
    keeps its size. The cost is paid on the show: that page painted its first
-   frame 48-57ms after its show, against 7-15ms with its layers kept. */
-html[data-page-unshown] body {
+   frame 48-57ms after its show, against 7-15ms with its layers kept.
+   `data-page-skipped` follows `data-page-unshown` by one rendered frame, so
+   the pause below lands before its subtree stops rendering
+   (host/unshown-animations.ts). */
+html[data-page-skipped] body {
   content-visibility: hidden;
 }
 /* A PAGE THE WEBHOST IS NOT SHOWING RUNS NO ANIMATIONS. Hidden in the webhost
@@ -3531,8 +3534,11 @@ html[data-feed-text-live] :is(.mp-tree, .mp-prefix, .mp-content) {
 }
 :hover > .card-question, .card-question:focus-visible { opacity: var(--copy-control-rest, 0.7); }
 .card-question:hover, .card-question[data-asking] { opacity: 1; }
-/* A bubble with a question control reserves room for both controls. */
-.bubble:has(> .bubble-scroll > .bubble-question) {
+/* A bubble with a question control reserves room for both controls,
+   whatever box holds it: an uncapped one (a short final response) is no
+   `.bubble-scroll`, and `.bubble-box` is the structural rules' own hook. Set on
+   the bubble, since its header strip reads the room too. */
+.bubble:has(> * > .bubble-question) {
   --bubble-copy-room: calc(var(--bubble-copy-gap) + 2 * var(--bubble-copy-box) + var(--bubble-question-gap) + var(--bubble-copy-text-gap) - var(--bubble-scroll-gap));
 }
 /* The reservation is half a line tall: any height inside the first line
@@ -3552,7 +3558,7 @@ html[data-feed-text-live] :is(.mp-tree, .mp-prefix, .mp-content) {
 /* A BUBBLE WITH A HEADER STRIP (an agent prompt's address, a held prompt's
    badges) has its copy control beside the strip's first line, so that line
    keeps clear of it as the first line of text would: the same room. */
-.bubble:has(> .bubble-scroll > .bubble-copy) > .bubble-strip:first-child {
+.bubble:has(> .bubble-box > .bubble-copy) > .bubble-strip:first-child {
   padding-right: var(--bubble-copy-room);
 }
 .md a { color: var(--accent); }
@@ -4427,6 +4433,12 @@ html[data-feed-text-live] :is(.mp-tree, .mp-prefix, .mp-content) {
   -webkit-box-orient: vertical;
   overflow: hidden;
   border-right: var(--ellipsis-trim, 0px) solid transparent;
+}
+/* A TRIMMED BUBBLE BODY'S LINE BREAKS ANYWHERE, so narrowing it drops only
+   the stray run and never moves the whole last word down
+   (src/feed/ellipsis-trim.ts). */
+.bubble[data-more="ellipsis"] > .bubble-scroll:not(.expanded) > .bubble-body[data-ellipsis-trimmed] {
+  line-break: anywhere;
 }
 .title-fold {
   -webkit-line-clamp: 1;

@@ -1531,15 +1531,15 @@ like an improvement still needs that conversation. Code:
       matrix reads the mocked vendor's scenarios;
     - `agent-shim/shim-lock/`: `lock`, plus `shim`, whose integration tests
       spawn the real lock helper, and `e2e`;
-    - `webapp/`: `webapp`, `webapp-rules`, `build-frontend-harness`, `e2e-kit` (whose scenario
-      matrix reads the webapp layer's areas) and `e2e`;
+    - `webapp/`: `webapp`, `webapp-rules`, `webapp-webkit`, `build-frontend-harness`,
+      `e2e-kit` (whose scenario matrix reads the webapp layer's areas) and `e2e`;
     - the module's `bin/`: every `bin/` harness;
   - a change to something several systems share fans out to its consumers and
     the end-to-end suites:
     - `proto/` (the contract and its Go helpers): every suite;
     - `agent-shim/logging/`: `logging`, `logging-density`, and every consumer
       of its Go half (`daemon`, `store`, `sidecar`, `lock`) and its TS half
-      (`shim`, `webapp`, `build-frontend-harness`), with `e2e-kit` and `e2e`;
+      (`shim`, the webapp's suites, `build-frontend-harness`), with `e2e-kit` and `e2e`;
     - `e2e/`: `e2e` and `e2e-kit` (whose scans read the e2e package's
       sources); `e2e/kit/`, the e2e harness's world-free code in a module of
       its own, `e2e-kit` and `e2e`;
@@ -2298,7 +2298,7 @@ manifest, and `bin/requirements.sh` is the one program that reads them.
   - A program some Linux distribution does not package names a pinned `release` instead (VictoriaMetrics, which Fedora lacks, and whose Debian package starts a system-wide copy on the same port): the publisher's archive for each machine (`linux-arm64`, `linux-amd64`), its sha256, and the `file` inside it. Install checks the archive against the pin and puts the program into the user's bin dir; an archive that differs is refused, and the fix is a new pin.
   - A program is looked for on PATH and then in the user's bin dir (`~/.local/bin`), where a release and the Linux Emacs build are installed. Whether that dir is on the user's PATH is the `command_link` entry's to report, once.
   - A Linux machine whose package manager an entry has no package for reports the entry `missing` with "add install.<manager>": the manifest is inadequate, and the fix is the missing package name.
-- **The runner names no requirement.** It knows only the kinds an entry may be (`program`, `emacs`, `env`, `freeze_apps`, `hotspot_low_data`, `group`, `app_permission`, `app_build`, `location_permission`, `sudo_grant`, `skill_link`, `command_link`, `git_hook`, `service`, `download`), and checks and installs each kind one way.
+- **The runner names no requirement.** It knows only the kinds an entry may be (`program`, `emacs`, `env`, `freeze_apps`, `hotspot_low_data`, `group`, `app_permission`, `app_build`, `location_permission`, `sudo_grant`, `skill_link`, `command_link`, `git_hook`, `service`, `download`, `playwright_browser`), and checks and installs each kind one way.
   - A new dependency is a manifest entry, never a script edit.
   - A dependency no kind can express is a new kind, added to the runner with its tests in `bin/test-requirements.sh`. It is never shell embedded in a manifest.
 - **A `service` is one entry the runner renders for the platform's service manager**: a launchd plist on macOS, a systemd user unit on Linux (`services/AGENTS.md`). No plist or unit is checked in.
