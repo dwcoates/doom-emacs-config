@@ -2287,6 +2287,7 @@ func TestTheStandDownLatchFollowsTheShimsAnswerToDetachSession(t *testing.T) {
 	}{
 		{name: "a session let go settles the stand-down", req: validDetach(), resp: let, wantAsked: true, wantOrdered: true},
 		{name: "an answer never read settles the stand-down", req: validDetach(), callErr: connect.NewError(connect.CodeDeadlineExceeded, errors.New("the call bound expired")), wantAsked: true, wantOrdered: true},
+		{name: "a shim whose build has no such verb serves on", req: validDetach(), callErr: connect.NewError(connect.CodeUnimplemented, errors.New("no such verb")), wantAsked: true},
 		{name: "a refusal leaves the shim serving", req: validDetach(), resp: kept, wantAsked: true, wantRefusal: true},
 		{name: "a malformed request never reaches the shim", req: &shimv1.DetachSessionRequest{}},
 	}

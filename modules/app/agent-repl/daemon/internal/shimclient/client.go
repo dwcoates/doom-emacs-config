@@ -1817,7 +1817,8 @@ func (c *client) DescribeCarry(ctx context.Context, req *shimv1.DescribeCarryReq
 // hang up: the caller tells the session's watcher first, then calls HangUp.
 //
 // A CALL THAT FAILED LATCHES TOO. Its answer was never read, so the shim may
-// have let go, and the caller hangs up and waits for it either way.
+// have let go, and the caller hangs up and waits for it either way. A shim that
+// answers it has no such verb is the exception: it let go of nothing.
 func (c *client) DetachSession(ctx context.Context, req *shimv1.DetachSessionRequest) (*shimv1.DetachSessionResponse, error) {
 	c.departuresInFlight.Add(1)
 	defer c.departuresInFlight.Add(-1)
@@ -1825,6 +1826,11 @@ func (c *client) DetachSession(ctx context.Context, req *shimv1.DetachSessionReq
 	var malformed *InvalidRequestError
 	if errors.As(err, &malformed) {
 		return nil, err // the shim was never asked, so it serves on
+	}
+	if connect.CodeOf(err) == connect.CodeUnimplemented {
+		c.log.Info("daemon.shimclient.detach_session", "the shim's build has no such verb; it kept its session and serves on", dlog.Context{
+			"workspace_id": string(c.ws), "ordered": c.standDown.Load()})
+		return nil, err
 	}
 	if err == nil && resp.GetSuccess() == nil {
 		c.log.Info("daemon.shimclient.detach_session", "the shim kept its session; it serves on, and its watches open again", dlog.Context{
