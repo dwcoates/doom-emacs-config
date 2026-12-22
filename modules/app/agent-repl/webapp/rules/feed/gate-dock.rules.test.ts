@@ -2,7 +2,7 @@
 /**
  * THE GATE DOCK'S RULES OVER THE STYLESHEET'S TEXT: the rule that hides a
  * docked row matches a row inside the feed's body, the dock's own rule places
- * and sizes it, and the gate's background is the feed's own ground.
+ * and sizes it, and the gate's background is the composer's fill.
  */
 import { afterEach, describe, expect, it } from "vitest";
 import { DOCKED_ROW_CLASS, installGateDock, type GateDock } from "../../src/feed/gate-dock.js";
@@ -93,17 +93,17 @@ describe("installGateDock", () => {
   });
 });
 
-describe("the gate's background (owner request, 2026-11-25, superseding 2026-10-28)", () => {
+describe("the gate's background (owner request, 2026-12-21, superseding 2026-11-25)", () => {
   it.each([
     ["the docked card", /#gate-dock > \.cold-gate\.cold-gate-docked[^{]*\{[^}]*\}/],
     ["the webhost's card", /#webhost-gate > \.cold-gate\.cold-gate-docked[^{]*\{[^}]*\}/],
     ["the undocked card", /\n\.cold-gate\s*\{[^}]*\}/],
-  ])("paints %s the composer's ground, never a told color or the revival yellow", (_name, selector) => {
+  ])("paints %s the composer's fill, never a told color or the revival yellow", (_name, selector) => {
     // Arrange
     // Act
     const rule = selector.exec(css)?.[0] ?? "";
     // Assert
-    expect([rule.includes("background: var(--sidebar-ground);"), rule.includes("--input-bg"), rule.includes("revival-gate-bg")]).toEqual([true, false, false]);
+    expect([rule.includes("background: var(--composer-fill);"), rule.includes("--input-bg"), rule.includes("revival-gate-bg")]).toEqual([true, false, false]);
   });
 
   it.each([
