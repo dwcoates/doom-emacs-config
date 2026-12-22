@@ -1531,15 +1531,15 @@ like an improvement still needs that conversation. Code:
       matrix reads the mocked vendor's scenarios;
     - `agent-shim/shim-lock/`: `lock`, plus `shim`, whose integration tests
       spawn the real lock helper, and `e2e`;
-    - `webapp/`: `webapp`, `webapp-rules`, `build-frontend-harness`, `e2e-kit` (whose scenario
-      matrix reads the webapp layer's areas) and `e2e`;
+    - `webapp/`: `webapp`, `webapp-rules`, `webapp-webkit`, `build-frontend-harness`,
+      `e2e-kit` (whose scenario matrix reads the webapp layer's areas) and `e2e`;
     - the module's `bin/`: every `bin/` harness;
   - a change to something several systems share fans out to its consumers and
     the end-to-end suites:
     - `proto/` (the contract and its Go helpers): every suite;
     - `agent-shim/logging/`: `logging`, `logging-density`, and every consumer
       of its Go half (`daemon`, `store`, `sidecar`, `lock`) and its TS half
-      (`shim`, `webapp`, `build-frontend-harness`), with `e2e-kit` and `e2e`;
+      (`shim`, the webapp's suites, `build-frontend-harness`), with `e2e-kit` and `e2e`;
     - `e2e/`: `e2e` and `e2e-kit` (whose scans read the e2e package's
       sources); `e2e/kit/`, the e2e harness's world-free code in a module of
       its own, `e2e-kit` and `e2e`;
