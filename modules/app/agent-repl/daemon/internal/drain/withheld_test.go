@@ -797,3 +797,44 @@ func TestAWithheldStandDownReadsNoArrangementAndTheQueuesOnce(t *testing.T) {
 		})
 	}
 }
+
+func TestAWithheldStandDownsReadIsLevelledByItsCause(t *testing.T) {
+	cut := fmt.Errorf("wsm: read: %w", context.Canceled)
+	tests := []struct {
+		name    string
+		read    string
+		err     error
+		level   string
+		message string
+	}{
+		{name: "the record fails", read: "workspace", err: errFake, level: dlog.LevelError,
+			message: "could not read a withheld workspace's record; its stand-down is dropped"},
+		{name: "the record is cut", read: "workspace", err: cut, level: dlog.LevelDebug,
+			message: "the read of a withheld workspace's record was cut; its stand-down is dropped"},
+		{name: "the merge queued read fails", read: "queues", err: errFake, level: dlog.LevelError,
+			message: "could not read whether the workspace has a merge queued; its stand-down is dropped"},
+		{name: "the merge queued read is cut", read: "queues", err: cut, level: dlog.LevelDebug,
+			message: "the read of whether the workspace has a merge queued was cut; its stand-down is dropped"},
+		{name: "the session fails", read: "session", err: errFake, level: dlog.LevelError,
+			message: "could not read a withheld workspace's session; its stand-down is dropped"},
+		{name: "the session is cut", read: "session", err: cut, level: dlog.LevelDebug,
+			message: "the read of a withheld workspace's session was cut; its stand-down is dropped"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			h := newHarness(t)
+			ws := h.backlogged(t)
+			h.c.deps.DB = sweepReadErrDB{DB: h.c.deps.DB, read: tt.read, err: tt.err}
+
+			// Act
+			h.c.StandDownWithheld(ws, WithheldCacheLapse)
+
+			// Assert
+			assertReadRecord(t, h, ws, opWithheld, tt.level, tt.message, tt.err)
+			if len(h.stand.Killed()) != 0 || h.pending(ws) {
+				t.Fatalf("kills = %+v, pending = %v; want the stand-down dropped", h.stand.Killed(), h.pending(ws))
+			}
+		})
+	}
+}

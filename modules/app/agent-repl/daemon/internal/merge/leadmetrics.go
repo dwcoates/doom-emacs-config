@@ -7,6 +7,7 @@ import (
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/resolve/footer"
 	"agent-repld/internal/wsm"
+	"agentrepl/logging/logsite"
 )
 
 // THE DEPLOY MEDIATOR'S METRICS (owner request, 2026-11-20). A RUN of the
@@ -200,13 +201,15 @@ func finishRunEnd(f wsm.RemediationFinish) string {
 
 // LeadTurnSpent implements Orchestrator: meters the tokens a turn of WS
 // spent, by the phase of its run the turn ended in, when WS is a deploy
-// lead. Any other workspace's turn is no lead's. A phase that cannot
-// be read is recorded at ERROR, and the turn goes unmetered.
+// lead. Any other workspace's turn is no lead's. A read that fails leaves
+// the turn unmetered, recorded at the level its cause earns (recordFailed).
 func (o *orchestrator) LeadTurnSpent(ctx context.Context, ws wsm.WorkspaceID, spend footer.TurnSpent) {
 	fields := dlog.Context{"workspace": string(ws), "turn": string(spend.Turn)}
 	repo, isLead, err := o.queueOfLead(ctx, wsm.SpaceMergeQueue, ws)
 	if err != nil {
-		o.deps.Log.Global().Error(opDeployCheck, "could not read whether the workspace whose turn ended is a merge queue lead; its turn's tokens are not metered", withField(fields, "error", err.Error()))
+		recordFailed(o.deps.Log.Global(), opDeployCheck,
+			logsite.Msg("could not read whether the workspace whose turn ended is a merge queue lead; its turn's tokens are not metered"),
+			logsite.Msg("the read of whether the workspace whose turn ended is a merge queue lead was cut; its turn's tokens are not metered"), fields, err)
 		return
 	}
 	if !isLead {
@@ -215,7 +218,9 @@ func (o *orchestrator) LeadTurnSpent(ctx context.Context, ws wsm.WorkspaceID, sp
 	fields["repo"] = string(repo)
 	phase, err := o.leadPhase(ctx, repo, spend.StartedAt)
 	if err != nil {
-		o.deps.Log.Global().Error(opDeployCheck, "could not read the phase the merge queue lead's turn ended in; its tokens are not metered", withField(fields, "error", err.Error()))
+		recordFailed(o.deps.Log.Global(), opDeployCheck,
+			logsite.Msg("could not read the phase the merge queue lead's turn ended in; its tokens are not metered"),
+			logsite.Msg("the read of the phase the merge queue lead's turn ended in was cut; its tokens are not metered"), fields, err)
 		return
 	}
 	for _, kind := range LeadTokenKinds {

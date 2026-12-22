@@ -3,6 +3,7 @@ package merge
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -142,20 +143,30 @@ func TestATurnOfAnyOtherWorkspaceIsNotMetered(t *testing.T) {
 }
 
 func TestALeadsTurnWhoseReadsFailIsRecordedAndUnmetered(t *testing.T) {
+	const (
+		leadFailed  = "could not read whether the workspace whose turn ended is a merge queue lead; its turn's tokens are not metered"
+		leadCut     = "the read of whether the workspace whose turn ended is a merge queue lead was cut; its turn's tokens are not metered"
+		phaseFailed = "could not read the phase the merge queue lead's turn ended in; its tokens are not metered"
+		phaseCut    = "the read of the phase the merge queue lead's turn ended in was cut; its tokens are not metered"
+	)
+	locked := errors.New("database is locked")
+	cut := fmt.Errorf("wsm: read: %w", context.Canceled)
+	leadRead := func(h *harness, err error) { h.db.leadRepoErr = err }
+	checkRead := func(h *harness, err error) { h.db.deployCheckErr = err }
+	finishRead := func(h *harness, err error) { h.db.remediationFinishesErr = err }
 	tests := []struct {
 		name    string
-		arrange func(h *harness)
+		fail    func(h *harness, err error)
+		err     error
+		level   string
 		message string
 	}{
-		{name: "whether it is a lead cannot be read",
-			arrange: func(h *harness) { h.db.leadRepoErr = errors.New("database is locked") },
-			message: "could not read whether the workspace whose turn ended is a merge queue lead; its turn's tokens are not metered"},
-		{name: "its check cannot be read",
-			arrange: func(h *harness) { h.db.deployCheckErr = errors.New("database is locked") },
-			message: "could not read the phase the merge queue lead's turn ended in; its tokens are not metered"},
-		{name: "its finishes cannot be read",
-			arrange: func(h *harness) { h.db.remediationFinishesErr = errors.New("database is locked") },
-			message: "could not read the phase the merge queue lead's turn ended in; its tokens are not metered"},
+		{name: "whether it is a lead cannot be read", fail: leadRead, err: locked, level: "error", message: leadFailed},
+		{name: "the read of whether it is a lead is cut", fail: leadRead, err: cut, level: "info", message: leadCut},
+		{name: "its check cannot be read", fail: checkRead, err: locked, level: "error", message: phaseFailed},
+		{name: "the read of its check is cut", fail: checkRead, err: cut, level: "info", message: phaseCut},
+		{name: "its finishes cannot be read", fail: finishRead, err: locked, level: "error", message: phaseFailed},
+		{name: "the read of its finishes is cut", fail: finishRead, err: cut, level: "info", message: phaseCut},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -164,7 +175,7 @@ func TestALeadsTurnWhoseReadsFailIsRecordedAndUnmetered(t *testing.T) {
 			withLead(t, h)
 			owe(t, h)
 			h.db.mu.Lock()
-			tt.arrange(h)
+			tt.fail(h, tt.err)
 			h.db.mu.Unlock()
 
 			// Act
@@ -174,8 +185,12 @@ func TestALeadsTurnWhoseReadsFailIsRecordedAndUnmetered(t *testing.T) {
 			if got := leadTokens(h); len(got) != 0 {
 				t.Fatalf("metered %v, want nothing", got)
 			}
-			if _, ok := dlog.FindRecord(h.logs.Records(), dlog.RecordQuery{Level: "error", Operation: opDeployCheck, Message: tt.message}); !ok {
-				t.Fatalf("records = %v, want %q at ERROR", h.logs.Records(), tt.message)
+			rec, ok := dlog.FindRecord(h.logs.Records(), dlog.RecordQuery{Level: tt.level, Operation: opDeployCheck, Message: tt.message})
+			if !ok || rec.Context["workspace"] != "ws-fixer" || rec.Context["turn"] != string(aTurnSpend.Turn) || rec.Context["error"] != tt.err.Error() {
+				t.Fatalf("record = %+v, %v; want %q at %s with its context", rec, ok, tt.message, tt.level)
+			}
+			if errs := dlog.FilterRecords(h.logs.Records(), dlog.RecordQuery{Level: "error"}); tt.level != "error" && len(errs) != 0 {
+				t.Fatalf("error records = %+v, want none for a cut read", errs)
 			}
 		})
 	}

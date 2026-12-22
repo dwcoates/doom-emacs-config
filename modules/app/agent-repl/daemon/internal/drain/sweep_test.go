@@ -1593,6 +1593,27 @@ func (d sweepReadErrDB) AllMergeQueues(ctx context.Context) (map[wsm.RepoKey][]w
 	return d.DB.AllMergeQueues(ctx)
 }
 
+func (d sweepReadErrDB) Workspace(ctx context.Context, ws ids.WorkspaceID) (wsm.Workspace, error) {
+	if d.read == "workspace" {
+		return wsm.Workspace{}, d.err
+	}
+	return d.DB.Workspace(ctx, ws)
+}
+
+func (d sweepReadErrDB) Session(ctx context.Context, ws ids.WorkspaceID) (wsm.Session, bool, error) {
+	if d.read == "session" {
+		return wsm.Session{}, false, d.err
+	}
+	return d.DB.Session(ctx, ws)
+}
+
+func (d sweepReadErrDB) MergeQueue(ctx context.Context, repo wsm.RepoKey) ([]wsm.MergeQueueEntry, error) {
+	if d.read == "queue" {
+		return nil, d.err
+	}
+	return d.DB.MergeQueue(ctx, repo)
+}
+
 func (d sweepReadErrDB) Sessions(ctx context.Context) ([]wsm.Session, error) {
 	if d.read == "sessions" {
 		return nil, d.err
@@ -2403,5 +2424,25 @@ func TestAWorkspaceForgottenDuringItsParkRecordsNoError(t *testing.T) {
 		if rec, ok := dlog.FindRecord(h.log.Records(), dlog.RecordQuery{Level: level}); ok {
 			t.Fatalf("%s record %+v, want none for a forgotten workspace", level, rec)
 		}
+	}
+}
+
+// assertReadRecord asserts the ONE record a failed or cut read of ws left
+// under op: its level, message, workspace and cause, and, for a cut, that no
+// error was recorded at all.
+func assertReadRecord(t *testing.T, h *harness, ws ids.WorkspaceID, op, level, message string, err error) {
+	t.Helper()
+	rec, ok := dlog.FindRecord(h.log.Records(), dlog.RecordQuery{Level: level, Operation: op, Message: message})
+	if !ok {
+		t.Fatalf("records = %+v, want %q at %s", records(h.log, op), message, level)
+	}
+	if rec.Context["workspace"] != string(ws) || !strings.Contains(fmt.Sprint(rec.Context["cause"]), err.Error()) {
+		t.Fatalf("record context = %v, want the workspace and the cause", rec.Context)
+	}
+	if level == dlog.LevelError {
+		return
+	}
+	if errs := dlog.FilterRecords(h.log.Records(), dlog.RecordQuery{Level: dlog.LevelError}); len(errs) != 0 {
+		t.Fatalf("error records = %+v, want none for a cut read", errs)
 	}
 }
