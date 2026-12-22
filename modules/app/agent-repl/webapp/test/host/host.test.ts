@@ -183,18 +183,47 @@ describe("the gates' height", () => {
 });
 
 describe("gate admissions", () => {
-  it("answers admitted", () => {
-    expect(parsed(host.admitGate("a"))).toMatchObject({ op: "admitGate", id: "a", outcome: "admitted" });
+  it.each([
+    [true, "admitted"],
+    [false, "withdrawn"],
+    ["yes", "refused"],
+  ])("answers %s with %s", (admitted, outcome) => {
+    expect(parsed(host.setGateAdmitted("a", admitted))).toMatchObject({ op: "setGateAdmitted", id: "a", outcome });
+  });
+
+  it("hands a new listener no workspace whose gate was withdrawn", () => {
+    // Arrange
+    host.setGateAdmitted("a", true);
+    host.setGateAdmitted("a", false);
+    const told: Array<[string, boolean]> = [];
+
+    // Act
+    host.onGateAdmission((id, admitted) => told.push([id, admitted]));
+
+    // Assert
+    expect(told).toEqual([]);
+  });
+
+  it("tells a listener a withdrawal", () => {
+    // Arrange
+    const told: Array<[string, boolean]> = [];
+    host.onGateAdmission((id, admitted) => told.push([id, admitted]));
+
+    // Act
+    host.setGateAdmitted("a", false);
+
+    // Assert
+    expect(told).toEqual([["a", false]]);
   });
 
   it("hands a new listener every workspace admitted, then each as it is", () => {
     // Arrange
-    host.admitGate("a");
+    host.setGateAdmitted("a", true);
     const admitted: string[] = [];
 
     // Act
-    host.onGateAdmitted((id) => admitted.push(id));
-    host.admitGate("b");
+    host.onGateAdmission((id) => admitted.push(id));
+    host.setGateAdmitted("b", true);
 
     // Assert
     expect(admitted).toEqual(["a", "b"]);

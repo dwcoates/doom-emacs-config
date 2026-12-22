@@ -165,11 +165,12 @@ ONE HEIGHT FOR EVERY WORKSPACE, the composer's own
 \(`agent-repl-window-sync-gate-height').  Replayed to the chrome view when it
 loads, and to a page when it says hello.")
 
-(defvar agent-repl--webhost-gate-docks (make-hash-table :test #'equal)
-  "The id of each workspace whose gate took its input window's place -> t.
-Kept while the workspace\='s page is unloaded: the chrome view draws the
-gate of a workspace with no page (webapp/src/host/gate.ts) once its input
-window gives way, and every id is replayed to it when it loads.")
+(defvar agent-repl--webhost-gates-admitted (make-hash-table :test #'equal)
+  "The id of each workspace whose gate may be drawn -> t.
+Written only by `agent-repl-webhost-set-gate-admitted'.  Kept while the
+workspace\='s page is unloaded: the chrome view draws the gate of a
+workspace with no page (webapp/src/host/gate.ts).  Every id is replayed to
+the chrome view when it loads, and to its page when it says hello.")
 
 (defvar agent-repl--webhost-daemon-origin nil
   "The daemon origin the host's own calls were last pointed at, or nil.
@@ -1106,6 +1107,8 @@ it and the daemon change before it are forgotten once handed."
     (when agent-repl--webhost-gate-height
       (agent-repl--webhost-post view (agent-repl--webhost-message
                                       "gateDock" :pixels agent-repl--webhost-gate-height)))
+    (when (gethash id agent-repl--webhost-gates-admitted)
+      (agent-repl--webhost-post view (agent-repl--webhost-gate-admitted-message t)))
     (unless (zerop agent-repl--webhost-sidebar-offset)
       (agent-repl--webhost-post view (agent-repl--webhost-message
                                       "sidebarOffset" :pixels agent-repl--webhost-sidebar-offset)))))
@@ -1462,7 +1465,7 @@ recorded at DEBUG with its cause, so the teardown that asked stays visible."
     (let ((page (gethash id agent-repl--webhost-pages))
           (held-back (gethash id agent-repl--webhost-held-back))
           (dock (and (not unloading)
-                     (gethash id agent-repl--webhost-gate-docks)))
+                     (gethash id agent-repl--webhost-gates-admitted)))
           (ingress (gethash id agent-repl--webhost-held-ingress))
           (shown (equal id agent-repl--webhost-shown)))
       (if (not (or page held-back dock ingress shown))
@@ -1471,7 +1474,7 @@ recorded at DEBUG with its cause, so the teardown that asked stays visible."
             nil)
         (remhash id agent-repl--webhost-pages)
         (remhash id agent-repl--webhost-held-back)
-        (unless unloading (remhash id agent-repl--webhost-gate-docks))
+        (when dock (agent-repl-webhost-set-gate-admitted ws nil))
         (remhash id agent-repl--webhost-held-ingress)
         (when shown
           (setq agent-repl--webhost-shown nil))
@@ -1613,12 +1616,29 @@ each one\='s load.  Nothing is sent when PIXELS is the height already told."
     (agent-repl--webhost-broadcast (agent-repl--webhost-message "gateDock" :pixels pixels))
     (agent-repl--webhost-call "setGateHeight" pixels)))
 
-(defun agent-repl-webhost-admit-gate (ws)
-  "Tell the chrome view WS\='s gate takes its input window\='s place.
-Kept for its reloads.  Non-nil when it was told."
+(defun agent-repl-webhost-set-gate-admitted (ws admitted)
+  "Say whether WS\='s gate may be drawn: ADMITTED, or withdrawn when nil.
+The one caller is `agent-repl-window-sync-gate-admission', which reads it
+off WS\='s input window.  Both surfaces that draw a gate are told, WS\='s page
+and the chrome view (which draws the gate of a workspace with no page), and
+it is kept for their reloads.  Non-nil when it changed; an admission
+already told is not told again."
   (when-let ((id (agent-repl--webhost-id ws)))
-    (puthash id t agent-repl--webhost-gate-docks)
-    (agent-repl--webhost-call "admitGate" id)))
+    (let ((admitted (and admitted t))
+          (told (gethash id agent-repl--webhost-gates-admitted)))
+      (unless (eq admitted told)
+        (if admitted
+            (puthash id t agent-repl--webhost-gates-admitted)
+          (remhash id agent-repl--webhost-gates-admitted))
+        (agent-repl--info ws "elisp.webhost.gate-admission ws={ws} id={id} admitted={admitted}"
+                          :ws ws :id id :admitted admitted)
+        (agent-repl--webhost-post-id id (agent-repl--webhost-gate-admitted-message admitted))
+        (agent-repl--webhost-call "setGateAdmitted" id (if admitted t :json-false))
+        t))))
+
+(defun agent-repl--webhost-gate-admitted-message (admitted)
+  "The page message saying whether its gate may be drawn: ADMITTED or not."
+  (agent-repl--webhost-message "gateAdmitted" :admitted (if admitted t :json-false)))
 
 (defun agent-repl-webhost-set-sidebar-offset (pixels)
   "Tell every page the sidebar's window starts PIXELS below its own.
@@ -1780,8 +1800,8 @@ The gates' height, the gates admitted, its held-back pages, the workspace
 shown, and the log level and quiet state standing."
   (when agent-repl--webhost-gate-height
     (agent-repl--webhost-call "setGateHeight" agent-repl--webhost-gate-height))
-  (maphash (lambda (id _) (agent-repl--webhost-call "admitGate" id))
-           agent-repl--webhost-gate-docks)
+  (maphash (lambda (id _) (agent-repl--webhost-call "setGateAdmitted" id t))
+           agent-repl--webhost-gates-admitted)
   (maphash (lambda (id dir) (agent-repl--webhost-call "holdBack" id dir))
            agent-repl--webhost-held-back)
   (when agent-repl--webhost-shown

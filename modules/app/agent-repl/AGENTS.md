@@ -3176,6 +3176,18 @@ hover tooltip. Answering
 or retracting the gate restores both. Never gate either side on a signal the
 other cannot see.
 
+**A gate and a composer are never on screen together** (owner, 2026-12-22).
+Emacs lays the composer out, so it alone admits a gate:
+`agent-repl-window-sync-gate-admission` (`lisp/window.el`) admits a
+workspace's gate only while the gate stands and no window shows its composer,
+withdraws it before the composer is back, and runs again inside every
+redisplay that changes a window's buffer. The page (`gateAdmitted`,
+`setGateDockAdmitted`) and the chrome view (`Host.setGateAdmitted`) start
+withdrawn and draw no gate they are not admitted for. In the daemon a park
+keeps the gate standing (`shimlife.StandDownReason.KeepsColdGate`), and any
+other drop retires every view of it, its feed row included
+(`retireGateViews`).
+
 A prompt never answers the gate (judgement call 11; owner, re-affirmed
 2026-10-10). A NEW prompt is refused `cold_gate`. One already held when a
 revival parks at the gate waits in the held tray under the `cold_gate` hold,

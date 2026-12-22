@@ -629,7 +629,7 @@ show-panels — hiding first sidesteps the whole class."
         (kill-buffer input-buf)))))
 
 (defvar agent-repl-test-frontend--told nil
-  "Workspaces whose page was told its docked gate's height, newest first.")
+  "(WS COMPOSER-ON-SCREEN) at each settling of a gate's admission, newest first.")
 
 (defun agent-repl-test-frontend--display-under (gated ws)
   "Mount WS's webview with GATED naming the workspaces a gate stands on.
@@ -642,8 +642,10 @@ Answers (VIEW-SHOWN INPUT-SHOWN SELECTED-IS-VIEW)."
                   ((symbol-function 'agent-repl-window--harden) (lambda (&rest _) nil))
                   ((symbol-function 'agent-repl-host-state)
                    (lambda (w) (and (member w gated) '(:gate (:arm :cold-gate :value nil)))))
-                  ((symbol-function 'agent-repl-window-tell-gate-dock)
-                   (lambda (w) (push w agent-repl-test-frontend--told) 100)))
+                  ((symbol-function 'agent-repl-window-sync-gate-admission)
+                   (lambda (w)
+                     (push (list w (and (get-buffer-window input-buf t) t))
+                           agent-repl-test-frontend--told))))
           (agent-repl--frontend-display-webview ws buf)
           (list (and (get-buffer-window buf) t)
                 (and (get-buffer-window input-buf) t)
@@ -660,14 +662,15 @@ and is where focus lands, so the docked banner is the landing."
     (should (equal (agent-repl-test-frontend--display-under '("ws1") "ws1")
                    '(t nil t)))))
 
-(ert-deftest agent-repl-test-frontend-display-under-a-gate-tells-the-page-the-input-height ()
-  "Mounting under a gate tells the page the input's height for its dock."
+(ert-deftest agent-repl-test-frontend-display-settles-the-gate-with-no-composer-on-screen ()
+  "A mount settles the gate's admission before any composer is laid out, gated or not."
   (agent-repl-test--with-frontend-ws "ws1" '(:project-dir "/w")
     (let ((agent-repl-test-frontend--told nil))
       ;; Act
       (agent-repl-test-frontend--display-under '("ws1") "ws1")
+      (agent-repl-test-frontend--display-under nil "ws1")
       ;; Assert
-      (should (equal agent-repl-test-frontend--told '("ws1"))))))
+      (should (equal agent-repl-test-frontend--told '(("ws1" nil) ("ws1" nil)))))))
 
 (ert-deftest agent-repl-test-frontend-switching-keeps-each-workspaces-own-layout ()
   "Switching while a gate stands on one workspace: the gated one mounts

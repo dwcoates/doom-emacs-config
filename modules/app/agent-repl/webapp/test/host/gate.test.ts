@@ -84,8 +84,8 @@ beforeEach(() => {
   // Emacs tells the one height, and admits each gated workspace as it hides
   // its input window.
   gate.setHeight(120);
-  gate.admit("a");
-  gate.admit("b");
+  gate.setAdmitted("a", true);
+  gate.setAdmitted("b", true);
 });
 
 afterEach(() => {
@@ -235,10 +235,22 @@ describe("the webhost's gate", () => {
     gate.setShown("c");
 
     // Act
-    gate.admit("c");
+    gate.setAdmitted("c", true);
 
     // Assert
     expect([el.hidden, drawn() !== null, el.style.getPropertyValue(DOCK_HEIGHT_PROPERTY)]).toEqual([false, true, "120px"]);
+  });
+
+  it("takes its drawn gate off screen the moment Emacs withdraws it", () => {
+    // Arrange
+    gate.setGates([rosterGate("a")]);
+    gate.setShown("a");
+
+    // Act
+    gate.setAdmitted("a", false);
+
+    // Assert
+    expect([el.hidden, drawn()]).toEqual([true, null]);
   });
 
   it("records a gate's wait for its slot once, however often the roster moves", async () => {

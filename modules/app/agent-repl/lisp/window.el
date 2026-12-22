@@ -50,7 +50,7 @@
 (declare-function agent-repl--ws-get "workspace")
 (declare-function agent-repl--ws-log-scope "workspace" (ws))
 (declare-function agent-repl-host-state "host")
-(declare-function agent-repl-webhost-admit-gate "webhost" (ws))
+(declare-function agent-repl-webhost-set-gate-admitted "webhost" (ws admitted))
 (declare-function agent-repl-webhost-set-gate-height "webhost" (pixels))
 (declare-function agent-repl-sidebar-view-show "sidebar-view" ())
 (declare-function agent-repl-sidebar-view-window "sidebar-view" (&optional frame))
@@ -841,9 +841,9 @@ eligibility checks cannot drift."
 The daemon's host view states the gate (`HostWorkspace.gate'); while it
 stands the gate's answer replaces the composer, so the input window is
 not laid out and the webview, grown into its space, docks the gate's
-banner at the bottom.  The webapp docks from the same daemon state, so
-the two move together.  An unnamed gate (set, no arm this build knows)
-hides the input too."
+banner at the bottom, once Emacs admits it there
+\(`agent-repl-window-sync-gate-admission').  An unnamed gate
+\(set, no arm this build knows) hides the input too."
   (and ws (plist-get (agent-repl-host-state ws) :gate) t))
 
 (defun agent-repl-window-sync-gate-height (&optional frame ws)
@@ -874,17 +874,30 @@ close changes their sizes again."
       (when input-win (agent-repl-window--ensure-input-height ws input-win))
       (agent-repl-window-sync-gate-height frame ws))))
 
-(defun agent-repl-window-tell-gate-dock (ws)
-  "Tell the host WS's gate takes the composer's place; answer its pixels.
-Sent before the input window hides, so the gate fills the slot the input
-had.  The height is every gate's (`agent-repl-window-sync-gate-height');
-what is told for WS alone is that its input window gives way, which the
-chrome view waits for before it draws the gate (webapp/src/host/gate.ts)."
-  (let ((pixels (agent-repl-window-sync-gate-height nil ws)))
-    (if (agent-repl-webhost-admit-gate ws)
-        (agent-repl--info ws "elisp.gate.dock-slot ws={ws} pixels={pixels}" :ws ws :pixels pixels)
-      (agent-repl--info ws "elisp.gate.dock-slot-held ws={ws} reason=no-host" :ws ws))
-    pixels))
+(defun agent-repl-window-sync-gate-admission (ws)
+  "Admit WS's gate while its composer is off screen for it; withdraw it else.
+A GATE AND A COMPOSER ARE NEVER ON SCREEN TOGETHER (owner, 2026-12-22).
+Emacs lays the composer out, so this is the one judgment of whether a gate
+may be drawn, and it reads the window itself: WS's gate is admitted only
+while a gate stands on it (`agent-repl-input-hidden-p') AND no window
+shows its composer.  Whatever draws a gate (WS's page, or the chrome view
+for a workspace with no page) draws none it is not admitted for, so a gate
+left on a page by any fault stays undrawn.
+
+An admitted gate fills the composer's slot, so its height is told first
+\(`agent-repl-window-sync-gate-height').  Non-nil when the admission changed."
+  (when ws
+    (let ((admitted (and (agent-repl-input-hidden-p ws)
+                         (not (agent-repl-window--panel-window :input ws t)))))
+      (when admitted (agent-repl-window-sync-gate-height nil ws))
+      (agent-repl-webhost-set-gate-admitted ws admitted))))
+
+(defun agent-repl-window-sync-shown-gate (&optional _frame)
+  "Settle the admission of the gate of the workspace on screen.
+Registered on `window-buffer-change-functions' (frontend.el), which runs inside
+redisplay before the frame is drawn: whatever put a composer on screen, or
+took it off, the gate is told before that frame is."
+  (agent-repl-window-sync-gate-admission (agent-repl--ws-current-name)))
 
 (defvar agent-repl-window--gates-applied (make-hash-table :test 'equal)
   "Workspace name -> the gate whose layout was last applied, absent for none.
@@ -900,16 +913,18 @@ other workspace takes the right layout when it is next shown."
   (let ((gate (plist-get host :gate))
         (applied (gethash ws agent-repl-window--gates-applied)))
     (unless (equal gate applied)
-      ;; THE PAGE LEARNS THE INPUT'S SLOT BEFORE THE INPUT HIDES.
-      (when gate (agent-repl-window-tell-gate-dock ws))
       (if gate
           (puthash ws gate agent-repl-window--gates-applied)
         (remhash ws agent-repl-window--gates-applied))
       (agent-repl--info ws "elisp.gate.{state} ws={ws} kind={kind}"
                         :state (if gate "standing" "cleared") :ws ws
                         :kind (prin1-to-string (plist-get (or gate applied) :arm)))
+      ;; A CLEARED GATE IS WITHDRAWN BEFORE THE COMPOSER IS BACK, and a
+      ;; standing one admitted only after the composer left.
+      (unless gate (agent-repl-window-sync-gate-admission ws))
       (when (equal ws (agent-repl--ws-current-name))
-        (agent-repl-window--ensure-layout)))))
+        (agent-repl-window--ensure-layout))
+      (when gate (agent-repl-window-sync-gate-admission ws)))))
 
 (defvar agent-repl-fullscreen-mode)
 

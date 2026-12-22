@@ -14,8 +14,9 @@
  * THE GATE IS THE COMPOSER'S EXACT HEIGHT, BORDER INCLUDED (owner, 2026-10-29
  * and 2026-12-21), ONE HEIGHT FOR EVERY WORKSPACE. Emacs tells it whenever the
  * composer's changes (`Host.setGateHeight`), and tells each workspace whose
- * input window it hides for a gate (`Host.admitGate`). The gate grows only to
- * fit a selection (the compact submenu) and shrinks back, and never scrolls.
+ * input window it hides for a gate (`Host.setGateAdmitted`), withdrawing it
+ * before the window is back. The gate grows only to fit a selection (the
+ * compact submenu) and shrinks back, and never scrolls.
  * The load button ends above the band it measures.
  */
 import { create, equals } from "@bufbuild/protobuf";
@@ -64,8 +65,8 @@ export interface WebhostGate {
   setShown(id: string | null): void;
   /** The height every gate takes, PIXELS, border included: the composer's. */
   setHeight(pixels: number): void;
-  /** Workspace ID's input window gives way to its gate. */
-  admit(id: string): void;
+  /** Whether workspace ID's input window gave way to its gate: ADMITTED, or withdrawn as the window comes back. */
+  setAdmitted(id: string, admitted: boolean): void;
   /** Stop, and draw nothing. */
   dispose(): void;
 }
@@ -146,8 +147,9 @@ export function createWebhostGate(env: WebhostGateEnv): WebhostGate {
   /** Draw the shown page's gate, keeping the card drawn while its row and facts are unchanged. */
   const render = (): void => {
     const wanted = shown === null ? undefined : gates.get(shown);
-    // THE BAND WAITS TO BE ADMITTED. Emacs admits a workspace's gate as it
-    // hides that workspace's input window (lisp/window.el), so a gate not yet
+    // THE BAND STANDS ONLY WHILE ADMITTED. Emacs admits a workspace's gate
+    // once that workspace's input window is off screen, and withdraws it
+    // before the window is back (lisp/window.el), so a gate not
     // admitted stands where the input is still on screen: drawn now, the band
     // would double the composer.
     const slot = shown !== null && admitted.has(shown) ? height : null;
@@ -235,8 +237,9 @@ export function createWebhostGate(env: WebhostGateEnv): WebhostGate {
       height = pixels;
       render();
     },
-    admit(id) {
-      admitted.add(id);
+    setAdmitted(id, isAdmitted) {
+      if (isAdmitted) admitted.add(id);
+      else admitted.delete(id);
       if (id === shown) render();
     },
     dispose() {

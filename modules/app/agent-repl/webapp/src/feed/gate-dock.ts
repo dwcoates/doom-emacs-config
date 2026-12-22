@@ -13,6 +13,11 @@
  * gate, and the card keeps every control and listener it was drawn with. The
  * row is retired when the gate is answered or retracted, and the dock hides.
  *
+ * NEVER BESIDE EMACS'S COMPOSER (owner, 2026-12-22). In Emacs the dock is
+ * withheld until Emacs says its input window gave way to the gate, and again
+ * before that window is back (`setGateDockAdmitted`): a gate row left standing
+ * by any fault is then undrawn, never drawn above the composer.
+ *
  * Only a ROOT-feed gate docks: a sub-feed's rows belong to their bubble.
  */
 import { createLogger } from "../log.js";
@@ -48,6 +53,21 @@ export function setDockHeight(dock: HTMLElement, pixels: number): void {
 export function clearDockHeight(dock: HTMLElement): void {
   dock.style.removeProperty(DOCK_HEIGHT_PROPERTY);
   dock.removeAttribute(DOCK_FIT_ATTRIBUTE);
+}
+
+/** Stands on a dock that may not be drawn, Emacs's composer being on screen (styles.css hides it). */
+export const DOCK_WITHHELD_ATTRIBUTE = "data-gate-withheld";
+
+/** Draw DOCK's standing gate while ADMITTED, and never while not. */
+export function setGateDockAdmitted(dock: HTMLElement, admitted: boolean): void {
+  if (dock.hasAttribute(DOCK_WITHHELD_ATTRIBUTE) === !admitted) return;
+  dock.toggleAttribute(DOCK_WITHHELD_ATTRIBUTE, !admitted);
+  log.info(
+    admitted
+      ? "Emacs's composer gave way to the gate; the dock may draw it"
+      : "Emacs's composer is on screen; the dock draws no gate",
+    { operation: "feed.gate-dock.admission", context: { admitted, standing: !dock.hidden } },
+  );
 }
 
 /** What `installGateDock` hands back. */

@@ -604,7 +604,7 @@ func (f *Fleet) Install(ctx context.Context, ws ids.WorkspaceID, c shimclient.Cl
 	f.logTransition(ws, "session_live", previous != nil, true,
 		dlog.Context{"shim_pid": c.PID(), "retired": previous != nil, "gate_answer_in_flight": answering})
 	if gateStood && !answering {
-		f.retireGateViews(ws, "replacement_shim_installed")
+		f.retireGateViews(ws, gate, "replacement_shim_installed")
 	}
 
 	if previous != nil && previous.watcher != nil {

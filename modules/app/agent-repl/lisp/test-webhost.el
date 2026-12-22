@@ -1025,12 +1025,12 @@ A running Emacs hot-loads the code over its own pages; no ERROR is recorded."
   ;; Arrange
   (agent-repl-test-wh--with-host
     (agent-repl-webhost-ensure-page "alpha" 'shown)
-    (agent-repl-webhost-admit-gate "alpha")
+    (agent-repl-webhost-set-gate-admitted "alpha" t)
     ;; Act
     (agent-repl-webhost-remove "alpha")
     ;; Assert
     (should-not (gethash "id-alpha" agent-repl--webhost-pages))
-    (should-not (gethash "id-alpha" agent-repl--webhost-gate-docks))))
+    (should-not (gethash "id-alpha" agent-repl--webhost-gates-admitted))))
 
 (ert-deftest agent-repl-test-wh-removing-a-held-page-runs-the-page-removed-hook ()
   "A removal that drops a held page tells every page-removed function which workspace's."
@@ -1052,7 +1052,7 @@ A running Emacs hot-loads the code over its own pages; no ERROR is recorded."
     (let (heard
           (agent-repl-webhost-page-removed-functions nil))
       (add-hook 'agent-repl-webhost-page-removed-functions (lambda (ws) (push ws heard)))
-      (agent-repl-webhost-admit-gate "alpha")
+      (agent-repl-webhost-set-gate-admitted "alpha" t)
       ;; Act
       (agent-repl-webhost-remove "alpha")
       ;; Assert
@@ -1078,12 +1078,12 @@ A running Emacs hot-loads the code over its own pages; no ERROR is recorded."
   ;; Arrange
   (agent-repl-test-wh--with-host
     (agent-repl-webhost-ensure-page "alpha" 'shown)
-    (agent-repl-webhost-admit-gate "alpha")
+    (agent-repl-webhost-set-gate-admitted "alpha" t)
     ;; Act
     (agent-repl-webhost-remove "alpha" 'unloading)
     ;; Assert
     (should-not (gethash "id-alpha" agent-repl--webhost-pages))
-    (should (gethash "id-alpha" agent-repl--webhost-gate-docks))))
+    (should (gethash "id-alpha" agent-repl--webhost-gates-admitted))))
 
 (ert-deftest agent-repl-test-wh-removing-the-shown-page-shows-none ()
   "The host shows nothing it no longer holds."
@@ -1237,19 +1237,66 @@ A running Emacs hot-loads the code over its own pages; no ERROR is recorded."
   "The admission is recorded, so a reloaded host gets it again."
   (agent-repl-test-wh--with-host
     ;; Act
-    (agent-repl-webhost-admit-gate "alpha")
+    (agent-repl-webhost-set-gate-admitted "alpha" t)
     ;; Assert
-    (should (gethash "id-alpha" agent-repl--webhost-gate-docks))))
+    (should (gethash "id-alpha" agent-repl--webhost-gates-admitted))))
 
 (ert-deftest agent-repl-test-wh-admitting-a-gate-names-its-workspace-alone ()
   "The chrome view is told which workspace, never a height of its own."
   (agent-repl-test-wh--with-host
     (setq agent-repl-test-wh--calls nil)
     ;; Act
-    (agent-repl-webhost-admit-gate "alpha")
+    (agent-repl-webhost-set-gate-admitted "alpha" t)
     ;; Assert
-    (should (equal (agent-repl-test-wh--sent "admitGate")
-                   (list (agent-repl--webhost-script "admitGate" "id-alpha"))))))
+    (should (equal (agent-repl-test-wh--sent "setGateAdmitted")
+                   (list (agent-repl--webhost-script "setGateAdmitted" "id-alpha" t))))))
+
+(ert-deftest agent-repl-test-wh-a-gate-admission-reaches-its-page-alone ()
+  "Only the workspace's own page is told its gate may be drawn."
+  (agent-repl-test-wh--with-host
+    (agent-repl-webhost-ensure-page "alpha" 'shown)
+    (agent-repl-webhost-ensure-page "beta" 'slot)
+    ;; Act
+    (agent-repl-webhost-set-gate-admitted "alpha" t)
+    ;; Assert
+    (should (member '(:channel "agent-repl-host" :kind "gateAdmitted" :admitted t)
+                    (agent-repl-test-wh--posts "alpha")))
+    (should-not (member "gateAdmitted" (agent-repl-test-wh--kinds "beta")))))
+
+(ert-deftest agent-repl-test-wh-withdrawing-a-gate-tells-its-page-and-the-chrome-view ()
+  "A withdrawal reaches both surfaces that draw a gate, and is forgotten for reloads."
+  (agent-repl-test-wh--with-host
+    (agent-repl-webhost-ensure-page "alpha" 'shown)
+    (agent-repl-webhost-set-gate-admitted "alpha" t)
+    (setq agent-repl-test-wh--calls nil)
+    ;; Act
+    (agent-repl-webhost-set-gate-admitted "alpha" nil)
+    ;; Assert
+    (should (equal (agent-repl-test-wh--posts "alpha")
+                   '((:channel "agent-repl-host" :kind "gateAdmitted" :admitted nil))))
+    (should (equal (agent-repl-test-wh--sent "setGateAdmitted")
+                   (list (agent-repl--webhost-script "setGateAdmitted" "id-alpha" :json-false))))
+    (should-not (gethash "id-alpha" agent-repl--webhost-gates-admitted))))
+
+(ert-deftest agent-repl-test-wh-an-admission-already-told-is-not-told-again ()
+  "Every redisplay may ask; only a change is sent."
+  (agent-repl-test-wh--with-host
+    (agent-repl-webhost-set-gate-admitted "alpha" t)
+    (setq agent-repl-test-wh--calls nil)
+    ;; Act / Assert
+    (should-not (agent-repl-webhost-set-gate-admitted "alpha" t))
+    (should-not agent-repl-test-wh--calls)))
+
+(ert-deftest agent-repl-test-wh-a-hello-hands-a-page-its-standing-admission ()
+  "A page that loads while its composer is off screen for the gate may draw it."
+  (agent-repl-test-wh--with-host
+    (agent-repl-webhost-ensure-page "alpha" 'shown)
+    (agent-repl-webhost-set-gate-admitted "alpha" t)
+    (setq agent-repl-test-wh--calls nil)
+    ;; Act
+    (agent-repl-test-wh--hello "alpha")
+    ;; Assert
+    (should (member "gateAdmitted" (agent-repl-test-wh--kinds "alpha")))))
 
 (ert-deftest agent-repl-test-wh-an-unchanged-gate-height-is-not-sent-again ()
   "The height already told sends nothing."
@@ -1663,13 +1710,13 @@ The calls sent before BODY are forgotten, so BODY reads only its own."
   ;; Arrange
   (agent-repl-test-wh--with-host
     (agent-repl-webhost-ensure-page "alpha" 'shown)
-    (agent-repl-webhost-admit-gate "alpha")
+    (agent-repl-webhost-set-gate-admitted "alpha" t)
     (agent-repl-webhost-remove "alpha" 'unloading)
     (setq agent-repl-test-wh--calls nil)
     ;; Act
     (agent-repl-test-wh--load "load-committed")
     ;; Assert
-    (should (= 1 (length (agent-repl-test-wh--sent "admitGate"))))))
+    (should (= 1 (length (agent-repl-test-wh--sent "setGateAdmitted"))))))
 
 (ert-deftest agent-repl-test-wh-another-event-replays-nothing ()
   "Only a load replays."
@@ -2364,7 +2411,7 @@ The calls sent before BODY are forgotten, so BODY reads only its own."
 (ert-deftest agent-repl-test-wh-removing-a-gate-slot-alone-answers-no-page ()
   "A removal that drops only a gate slot answers that no page was held."
   (agent-repl-test-wh--with-host
-    (agent-repl-webhost-admit-gate "alpha")
+    (agent-repl-webhost-set-gate-admitted "alpha" t)
     ;; Act / Assert
     (should-not (agent-repl-webhost-remove "alpha"))))
 
@@ -3411,7 +3458,7 @@ held with no page view standing (daemon.pageheld.views cause=emacs_only)."
               ((symbol-function 'agent-repl--now-unix-ms) (lambda () 1000)))
       (setq agent-repl--webhost-url "http://host.localhost:1/?host=1")
       (setq agent-repl--webhost-gate-height 90)
-      (puthash "id-alpha" t agent-repl--webhost-gate-docks)
+      (puthash "id-alpha" t agent-repl--webhost-gates-admitted)
       (puthash "id-beta" "/tmp/beta" agent-repl--webhost-held-back)
       (let ((agent-repl--webhost-shown "id-beta")
             (agent-repl--webhost-log-level '(debug . 2000)))
@@ -3420,7 +3467,7 @@ held with no page view standing (daemon.pageheld.views cause=emacs_only)."
         ;; Assert
         (should (equal (mapcar (lambda (call) (car (split-string (cadr (split-string (car call) "h\\.")) "(")))
                                (reverse agent-repl-test-wh--calls))
-                       '("setGateHeight" "admitGate" "holdBack" "show" "setLogLevel" "setQuiet")))))))
+                       '("setGateHeight" "setGateAdmitted" "holdBack" "show" "setLogLevel" "setQuiet")))))))
 
 (ert-deftest agent-repl-test-wh-ensuring-a-held-back-page-releases-its-hold ()
   "A held-back page that is loaded tells the chrome view to drop its load button."

@@ -27,6 +27,7 @@ let editorIngress: EditorIngressView;
 let editorNotices: EditorNotices;
 let focusLeft: FocusLeftSource;
 let slots: number[];
+let admissions: boolean[] = [];
 let sidebarOffset: SidebarOffsetSource;
 let webhostPresses: WebhostPressSource;
 let presses: number;
@@ -82,6 +83,7 @@ function connect(win: Window): HostLink | null {
     focusLeft,
     webhostPresses,
     gateSlot: (pixels) => slots.push(pixels),
+    gateAdmitted: (admitted) => admissions.push(admitted),
     sidebarOffset,
   });
 }
@@ -103,6 +105,7 @@ beforeEach(() => {
   editorNotices = createEditorNotices();
   focusLeft = createFocusLeft(pageWin, presence);
   slots = [];
+  admissions = [];
   sidebarOffset = createSidebarOffset();
   webhostPresses = createWebhostPresses();
   presses = 0;
@@ -339,6 +342,23 @@ describe("its gate band's slot", () => {
 
     // Assert
     expect(slots).toEqual([120]);
+  });
+});
+
+describe("its gate's admission", () => {
+  it("starts withdrawn, Emacs's composer being on screen until it says otherwise", () => {
+    expect(admissions).toEqual([false]);
+  });
+
+  it.each([true, false])("hands %s from Emacs to the page's gate dock", (admitted) => {
+    // Arrange
+    admissions = [];
+
+    // Act
+    fromHost({ channel: HOST_CHANNEL, kind: "gateAdmitted", admitted });
+
+    // Assert
+    expect(admissions).toEqual([admitted]);
   });
 });
 

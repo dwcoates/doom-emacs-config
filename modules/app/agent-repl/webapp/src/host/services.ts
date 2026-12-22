@@ -123,7 +123,7 @@ export function startWebhostServices(
           });
     const coldGates = gate === null ? null : (deps.watchColdGates ?? watchColdGates)(ctx, (gates) => gate.setGates(gates));
     const stopHeight = gate === null ? () => undefined : host.onGateHeight((pixels) => gate.setHeight(pixels));
-    const stopAdmitted = gate === null ? () => undefined : host.onGateAdmitted((id) => gate.admit(id));
+    const stopAdmitted = gate === null ? () => undefined : host.onGateAdmission((id, admitted) => gate.setAdmitted(id, admitted));
     const stopShown = gate === null ? () => undefined : host.onShown((id) => gate.setShown(id));
     // THE SHOWN HELD-BACK PAGE'S LOAD BUTTON follows the host's holds.
     const loadEl = deps.load;
