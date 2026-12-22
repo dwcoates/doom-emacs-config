@@ -826,6 +826,11 @@ func (v *verbs) BindViews(ctx context.Context) error {
 			global.Debug(opRegister, "the workspace's directory is gone; its views are not bound", dlog.Context{
 				"workspace": string(ws.ID), "dir": ws.Dir,
 			})
+			// ITS ROW IS STILL DRAWN (a finished workspace, its worktree
+			// removed), and the row's detail states its summary.
+			if err := v.deps.Summaries.Restore(ctx, ws.ID); err != nil {
+				return fmt.Errorf("bind the views: restore the summary of %q: %w", ws.ID, err)
+			}
 			continue
 		}
 		if err := v.bindResolvers(ctx, global, ws); err != nil {

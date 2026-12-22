@@ -13922,8 +13922,8 @@ func (x *RosterRowDetailParentBranch) GetName() string {
 	return ""
 }
 
-// A short human summary of what the workspace is doing — the workspace's
-// last prompt summary.
+// The workspace's short summary: the very text its topbar draws as its title
+// (frontend.v1.TopbarTitle.text), verbatim, drawn in that title's purple.
 type RosterRowDetailSummary struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Text          string                 `protobuf:"bytes,1,opt,name=text,proto3" json:"text,omitempty"`

@@ -1047,7 +1047,7 @@ export function drawRosterRowDetailCommits(u: RosterRowDetailCommits, path: stri
   return u.count;
 }
 
-/** The workspace's last prompt summary, in its own voice. */
+/** The workspace's short summary, the text its topbar draws as its title. */
 export function drawRosterRowDetailSummary(u: RosterRowDetailSummary, path: string): string {
   void path;
   return u.text;

@@ -173,7 +173,7 @@ func TestRosterRepublishesWhenAFactChanges(t *testing.T) {
 	<-ch
 
 	// Act.
-	r.SetSummary(theWS, "a new prompt")
+	r.SetTitle(theWS, "a new prompt")
 
 	// Assert.
 	got := rowFor(repoRows(t, (<-ch).GetWorkspaces()), "w1").GetDetail().GetSummary().GetText()
@@ -192,7 +192,7 @@ func TestRosterDoesNotRepublishAnIdenticalRender(t *testing.T) {
 
 	// Act: the same registry again, then a change that must still arrive.
 	r.SetRegistry(reg)
-	r.SetSummary(theWS, "a change")
+	r.SetTitle(theWS, "a change")
 
 	// Assert: the duplicate never reached the wire.
 	got := rowFor(repoRows(t, (<-ch).GetWorkspaces()), "w1").GetDetail().GetSummary().GetText()
@@ -1149,8 +1149,8 @@ func TestAnUnchangedStreamKeepsTheLastPushsMessage(t *testing.T) {
 		// changed are the streams the act changes.
 		changed []int
 	}{
-		{name: "an open row's change resends the workspaces stream alone", act: func(r sidebar.Resolver) { r.SetSummary("o", "a prompt") }, changed: []int{workspaces}},
-		{name: "a closed row's change resends the closed stream alone", act: func(r sidebar.Resolver) { r.SetSummary("c", "a prompt") }, changed: []int{closedRows}},
+		{name: "an open row's change resends the workspaces stream alone", act: func(r sidebar.Resolver) { r.SetTitle("o", "a prompt") }, changed: []int{workspaces}},
+		{name: "a closed row's change resends the closed stream alone", act: func(r sidebar.Resolver) { r.SetTitle("c", "a prompt") }, changed: []int{closedRows}},
 		// THE QUEUE'S STANDINGS ARE ON THE ROWS (RosterRow.queue), so a queue's
 		// change resends the workspaces stream.
 		{name: "a queue's change resends the workspaces", act: func(r sidebar.Resolver) {
@@ -1219,7 +1219,7 @@ func TestAMergeQueueReStampThatChangesNothingPublishesNothing(t *testing.T) {
 	// a sentinel change.
 	r.SetMerge("w2", mergeStates["queued"])
 	r.SetMergeQueue(theRepo, queue)
-	r.SetSummary("w1", "a sentinel")
+	r.SetTitle("w1", "a sentinel")
 
 	// Assert: the next push is the sentinel's, one revision on.
 	next := <-ch
@@ -1428,7 +1428,7 @@ func TestTheMarkSinkIsToldNothingWhenNoMarkMoves(t *testing.T) {
 	r, reports := markSinkResolver(t)
 
 	// Act: a change that moves no mark.
-	r.SetSummary(theWS, "a summary line")
+	r.SetTitle(theWS, "a summary line")
 
 	// Assert
 	if got := reports(); len(got) != 0 {

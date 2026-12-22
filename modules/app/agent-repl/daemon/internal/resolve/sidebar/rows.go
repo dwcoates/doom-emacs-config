@@ -179,7 +179,7 @@ func (r *resolver) row(rec wsm.Workspace, rc rowContext, log dlog.Logger) *front
 		Name:     &frontendv1.RosterRowName{Text: rec.Name, Prefix: nameprefix.Of(rec)},
 		Current:  &frontendv1.RosterRowCurrent{Current: current},
 		When:     when(rec, mergeStartedAt, clock),
-		Detail:   detail(rec, s.summary, rc),
+		Detail:   detail(rec, s.title, rc),
 		Finished: &frontendv1.RosterRowFinished{Finished: finished},
 		// ALWAYS SET: an editor opens the workspace only once this leaves
 		// `pending`, so a row without it would never be opened.
@@ -566,7 +566,7 @@ func when(rec wsm.Workspace, mergeStartedAt *int64, clock *frontendv1.FooterCloc
 // rather than a string on the panel. The commit count is the record's as the
 // last turn close (or, merged, the landing) left it; a workspace never counted
 // carries no count line.
-func detail(rec wsm.Workspace, summary string, rc rowContext) *frontendv1.RosterRowDetail {
+func detail(rec wsm.Workspace, title string, rc rowContext) *frontendv1.RosterRowDetail {
 	out := &frontendv1.RosterRowDetail{}
 	if rec.Branch != "" {
 		out.Branch = &frontendv1.RosterRowDetailBranch{Name: rec.Branch}
@@ -574,8 +574,8 @@ func detail(rec wsm.Workspace, summary string, rc rowContext) *frontendv1.Roster
 	if rec.ParentBranch != "" {
 		out.ParentBranch = &frontendv1.RosterRowDetailParentBranch{Name: rec.ParentBranch}
 	}
-	if summary != "" {
-		out.Summary = &frontendv1.RosterRowDetailSummary{Text: summary}
+	if title != "" {
+		out.Summary = &frontendv1.RosterRowDetailSummary{Text: title}
 	}
 	if rec.CommitCount != nil {
 		out.Commits = &frontendv1.RosterRowDetailCommits{Count: *rec.CommitCount}
@@ -610,8 +610,8 @@ func childrenOf(in []wsm.Workspace) map[ids.WorkspaceID][]wsm.Workspace {
 	return out
 }
 
-// firstLine is the summary's whole rule: the last prompt's FIRST LINE. A
-// prompt is often a paragraph and the row has one line to give it.
+// firstLine is a thread row's summary rule: its FIRST LINE, the row having
+// one line to give it.
 func firstLine(text string) string {
 	for i, c := range text {
 		if c == '\n' {

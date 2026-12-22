@@ -281,10 +281,16 @@ type Resolver interface {
 	// a last turn that failed on an account cause a sign-in cures is answered,
 	// and the row draws `ready` until the next turn.
 	OnSignedIn(ws ids.WorkspaceID)
-	// SetSummary installs the row detail's summary line — the workspace's last
-	// prompt, first line only. Empty omits the line rather than drawing it
-	// blank.
+	// SetSummary installs a thread row's summary line
+	// (frontend.v1.RosterThreadRow.summary), first line only. Empty omits the
+	// line rather than drawing it blank.
 	SetSummary(ws ids.WorkspaceID, text string)
+	// SetTitle installs the workspace's topbar title
+	// (frontend.v1.TopbarTitle.text), the row detail's summary line
+	// (frontend.v1.RosterRowDetail.summary), verbatim. Empty omits the line.
+	// Its producer is the topbar's shared columns
+	// (topbar.SharedColumnsSink), so the two surfaces cannot disagree.
+	SetTitle(ws ids.WorkspaceID, title string)
 	// SetOpenOwnedPullRequest installs whether the workspace owns a pull
 	// request that is still open (wsm.OwnedPullRequestOpen), which the row's
 	// open-owned-pull-request marker states. Its sole producer is the

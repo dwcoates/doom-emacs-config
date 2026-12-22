@@ -126,6 +126,20 @@ func TestAThreadRowCarriesItsSummaryAndCurrent(t *testing.T) {
 	}
 }
 
+func TestAThreadRowsSummaryIsItsFirstLineOnly(t *testing.T) {
+	// Arrange
+	r, _ := newResolver(t)
+	r.SetRegistry(withThreads(thread("t-1", "why", nil)))
+
+	// Act
+	r.SetSummary("t-1", "Rayleigh scattering\nand the sunset")
+
+	// Assert
+	if got := latest(t, r).GetThreads().GetRows()[0].GetSummary().GetText(); got != "Rayleigh scattering" {
+		t.Fatalf("summary = %q, want the first line only", got)
+	}
+}
+
 func TestTheAppSwitcherShowsTheSelectedWorkspacesApp(t *testing.T) {
 	cases := []struct {
 		name     string

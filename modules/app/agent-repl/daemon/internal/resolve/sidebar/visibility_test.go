@@ -752,9 +752,9 @@ func TestTheNextPublicationIsToldItsRevisionOnce(t *testing.T) {
 	r.NotifyNextPublication(func(revision uint64) { told = append(told, revision) })
 
 	// Act
-	r.SetSummary(theWS, "a first summary")
+	r.SetTitle(theWS, "a first summary")
 	first := latestPush(t, r).GetRevision()
-	r.SetSummary(theWS, "a second summary")
+	r.SetTitle(theWS, "a second summary")
 
 	// Assert
 	if len(told) != 1 || told[0] != first {
@@ -770,7 +770,7 @@ func TestACommitThatPublishesNothingTellsNoNextPublication(t *testing.T) {
 	gate.Set(true)
 
 	// Act
-	r.SetSummary(theWS, "a summary while the lid is closed")
+	r.SetTitle(theWS, "a summary while the lid is closed")
 
 	// Assert
 	if len(told) != 0 {

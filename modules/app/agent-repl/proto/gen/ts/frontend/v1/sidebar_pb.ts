@@ -7307,8 +7307,8 @@ export const RosterRowDetailParentBranchSchema: GenMessage<RosterRowDetailParent
   messageDesc(file_frontend_v1_sidebar, 207);
 
 /**
- * A short human summary of what the workspace is doing — the workspace's
- * last prompt summary.
+ * The workspace's short summary: the very text its topbar draws as its title
+ * (frontend.v1.TopbarTitle.text), verbatim, drawn in that title's purple.
  *
  * @generated from message frontend.v1.RosterRowDetailSummary
  */
