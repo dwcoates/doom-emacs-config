@@ -58,9 +58,8 @@ func TestTheReaderReadsWhatWsmWrites(t *testing.T) {
 	if len(gotRepos) != len(wantRepos) {
 		t.Fatalf("read %d repositories, wsm %d", len(gotRepos), len(wantRepos))
 	}
-	// THE READER READS EVERY ROW, so it holds the subsection and one-shots leads
-	// wsm's listing leaves out: each workspace wsm lists is read, and the
-	// reader's extra rows are those leads alone.
+	// THE READER AND WSM'S LISTING BOTH HOLD EVERY ROW, the subsection and
+	// one-shots leads among them, so the two hold the same workspaces.
 	read := map[string]bool{}
 	for _, listed := range gotWorkspaces {
 		read[string(listed.ID)] = true
@@ -70,10 +69,10 @@ func TestTheReaderReadsWhatWsmWrites(t *testing.T) {
 			t.Fatalf("wsm lists workspace %s, the reader did not read it", listed.ID)
 		}
 	}
-	if len(gotWorkspaces) <= len(wantWorkspaces) {
-		t.Fatalf("read %d workspaces, wsm lists %d: the reader must also hold the space leads wsm leaves out", len(gotWorkspaces), len(wantWorkspaces))
+	if len(gotWorkspaces) != len(wantWorkspaces) {
+		t.Fatalf("read %d workspaces, wsm lists %d: the reader and wsm must hold the same rows", len(gotWorkspaces), len(wantWorkspaces))
 	}
-	// THE LISTING ALSO HOLDS THE REPOSITORY'S MERGE QUEUE LEAD, so the closed
+	// THE LISTING ALSO HOLDS THE REPOSITORY'S SPACE LEADS, so the closed
 	// workspace is found by its id in each.
 	var got wsrecord.Workspace
 	var want wsm.Workspace
