@@ -603,6 +603,7 @@ func TestReconsideringCarriesOutAnAbandonedRequestOverUncommittedChanges(t *test
 
 	// Act.
 	err := f.verbs.ReconsiderFinishRequest(context.Background(), "w1")
+	awaitTreeRemovals(f)
 
 	// Assert.
 	if err != nil {

@@ -295,7 +295,6 @@ const CAUSE_FILL: Readonly<Record<string, Record<string, unknown>>> = {
     failure: { binary: "/b/shim-lock", how: { case: "exited", value: { code: 1, stderr: "EACCES" } } },
   },
   uncommittedChanges: { dir: "/w/seven", detail: "M a.go" },
-  worktreeRemovalFailed: { dir: "/w/seven", detail: "git worktree remove failed" },
   noDeployConfig: { path: "/r/.agent-repl/deploy.yaml" },
   deployConfigInvalid: { path: "/r/.agent-repl/deploy.yaml", detail: "pre_deploy is required" },
   briefMissing: { detail: "the workspace-merge-revert brief is unreadable" },
@@ -738,11 +737,6 @@ describe("the per-rpc causes, worded at their own site", () => {
   it("names the directory whose uncommitted changes refuse a delivered finish", async () => {
     const refusal = await refuseWith(verbNamed("FinishWorkspace (delivered)"), "uncommittedChanges");
     expect(refusal?.textContent).toBe("finish refused: /w/seven has uncommitted changes (M a.go); commit them, or finish it as abandoned");
-  });
-
-  it("carries the detail of a worktree that could not be removed", async () => {
-    const refusal = await refuseWith(verbNamed("FinishWorkspace (delivered)"), "worktreeRemovalFailed");
-    expect(refusal?.textContent).toBe("the worktree /w/seven could not be removed: git worktree remove failed");
   });
 
   it("names a delivered finish's open children as the finish's own refusal", async () => {

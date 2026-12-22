@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	conversationv1 "agentrepl/proto/conversation/v1"
@@ -483,6 +484,7 @@ func TestFinishEvictsTheWorkspaceLogSink(t *testing.T) {
 	if err := f.verbs.Finish(context.Background(), "w1", wsm.FinishByUser, wsm.OutcomeDelivered, wsm.ChildrenHold); err != nil {
 		t.Fatalf("Close: %v", err)
 	}
+	awaitTreeRemovals(f)
 
 	// Assert.
 	if len(f.log.evicted) != 1 || f.log.evicted[0] != ws.Dir {
@@ -970,7 +972,11 @@ func refusalRecord(f *fixture, arm string) (dlog.Record, bool) {
 	return dlog.Record{}, false
 }
 
-// TestFinishLeavesTheTreeAsItsOutcomeSays covers leaveTree's success arms: a
+// awaitTreeRemovals waits for every finished workspace's worktree removal F's
+// verbs still run in the background (leaveTreeBehind).
+func awaitTreeRemovals(f *fixture) { f.verbs.(*verbs).treeRemovals.Wait() }
+
+// TestFinishLeavesTheTreeAsItsOutcomeSays covers a finish's success arms: a
 // finish ends the session and removes the linked worktree, a delivered one
 // only when it is clean and an abandoned one forced, and records the outcome
 // with the footer's finish state retired.
@@ -997,6 +1003,7 @@ func TestFinishLeavesTheTreeAsItsOutcomeSays(t *testing.T) {
 
 			// Act.
 			err := f.verbs.Finish(context.Background(), "w1", wsm.FinishByUser, tt.outcome, wsm.ChildrenHold)
+			awaitTreeRemovals(f)
 
 			// Assert.
 			if err != nil {
@@ -1058,6 +1065,7 @@ func TestFinishRemovesNoTreeItDoesNotHave(t *testing.T) {
 
 			// Act.
 			err := f.verbs.Finish(context.Background(), "w1", wsm.FinishByUser, wsm.OutcomeDelivered, wsm.ChildrenHold)
+			awaitTreeRemovals(f)
 
 			// Assert.
 			if err != nil {
@@ -1128,28 +1136,25 @@ func TestFinishRefusesBeforeAnythingEnds(t *testing.T) {
 	}
 }
 
-// TestFinishFailsLoudlyAndRecordsNothing covers the failures of leaveTree:
-// each is returned, recorded, and leaves the workspace open with no finish
-// record.
-func TestFinishFailsLoudlyAndRecordsNothing(t *testing.T) {
+// TestFinishThatCannotJudgeItsTreeChangesNothing covers the failures read
+// before the session is ended: each is returned and recorded, and leaves the
+// session running and the workspace open with no finish record.
+func TestFinishThatCannotJudgeItsTreeChangesNothing(t *testing.T) {
 	tests := []struct {
 		name       string
 		arrange    func(f *fixture)
-		wantEnded  bool
-		wantArm    string
-		wantRecord dlog.RecordQuery
+		wantRecord string
 	}{
 		{name: "the tree's cleanliness cannot be read", arrange: func(f *fixture) { f.git.isCleanErr = errors.New("git status failed") },
-			wantRecord: dlog.RecordQuery{Level: dlog.LevelError, Operation: opFinish, Message: "could not tell whether the worktree is clean; nothing was changed"}},
-		{name: "the repository cannot be resolved", arrange: func(f *fixture) { f.db.repositories = nil }, wantEnded: true,
-			wantRecord: dlog.RecordQuery{Level: dlog.LevelError, Operation: opFinish, Message: "could not resolve the repository to remove the worktree from; the session is ended and the workspace stays open"}},
-		{name: "the removal fails", arrange: func(f *fixture) { f.git.removeCleanErr = errors.New("fatal: the tree is locked") }, wantEnded: true, wantArm: ArmWorktreeRemovalFailed},
+			wantRecord: "could not tell whether the worktree is clean; nothing was changed"},
+		{name: "the repository cannot be resolved", arrange: func(f *fixture) { f.db.repositories = nil },
+			wantRecord: "could not resolve the repository to remove the worktree from; nothing was changed"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			// Arrange.
 			f := newFixture(t)
-			ws := f.workspace("w1", t.TempDir())
+			f.workspace("w1", t.TempDir())
 			tt.arrange(f)
 
 			// Act.
@@ -1159,101 +1164,218 @@ func TestFinishFailsLoudlyAndRecordsNothing(t *testing.T) {
 			if err == nil {
 				t.Fatal("Finish = nil, want the failure")
 			}
-			if tt.wantArm != "" {
-				refusal := asRefusal(t, err, tt.wantArm)
-				if refusal.Fields["dir"] != ws.Dir || !strings.Contains(refusal.Fields["detail"].(string), "the tree is locked") {
-					t.Fatalf("refusal fields = %+v, want the worktree and git's own account", refusal.Fields)
-				}
-				if _, ok := refusalRecord(f, tt.wantArm); !ok {
-					t.Fatalf("records = %+v, want the refusal recorded", f.log.logger.Records())
-				}
-			} else if _, ok := dlog.FindRecord(f.log.logger.Records(), tt.wantRecord); !ok {
-				t.Fatalf("records = %+v, want %+v", f.log.logger.Records(), tt.wantRecord)
+			if _, ok := dlog.FindRecord(f.log.logger.Records(), dlog.RecordQuery{Level: dlog.LevelError, Operation: opFinish, Message: tt.wantRecord}); !ok {
+				t.Fatalf("records = %+v, want %q at error", f.log.logger.Records(), tt.wantRecord)
 			}
-			if ended := len(f.fleet.stopped) == 1; ended != tt.wantEnded {
-				t.Fatalf("stops %+v, want the session ended %v", f.fleet.stopped, tt.wantEnded)
-			}
-			if f.db.closedFlags["w1"] || len(f.db.closures["w1"]) != 0 || len(f.sidebar.registries) != 0 {
-				t.Fatalf("finished %v, records %+v, republishes %d; want the workspace left open", f.db.closedFlags["w1"], f.db.closures["w1"], len(f.sidebar.registries))
+			if len(f.fleet.stopped) != 0 || f.db.closedFlags["w1"] || len(f.db.closures["w1"]) != 0 || len(f.sidebar.registries) != 0 {
+				t.Fatalf("stops %+v, finished %v, records %+v, republishes %d; want nothing changed", f.fleet.stopped, f.db.closedFlags["w1"], f.db.closures["w1"], len(f.sidebar.registries))
 			}
 		})
 	}
 }
 
-// TestFinishHoldsItsGateFromTheRemovalUntilTheRecord covers the finish gate
-// (verbs.finishGates): held while the worktree is removed, before the finish
-// is recorded, and released however the finish ends.
-func TestFinishHoldsItsGateFromTheRemovalUntilTheRecord(t *testing.T) {
-	tests := []struct {
-		name         string
-		outcome      wsm.FinishOutcome
-		arrange      func(f *fixture)
-		wantErr      bool
-		wantRecorded bool
-	}{
-		{name: "a delivered finish", outcome: wsm.OutcomeDelivered, wantRecorded: true},
-		{name: "an abandoned finish", outcome: wsm.OutcomeAbandoned, wantRecorded: true},
-		{name: "a removal that fails", outcome: wsm.OutcomeAbandoned, arrange: func(f *fixture) { f.git.removeErr = errors.New("fatal: the tree is locked") }, wantErr: true},
-		{name: "a record that fails", outcome: wsm.OutcomeAbandoned, arrange: func(f *fixture) { f.db.setClosedErr = errors.New("store down") }, wantErr: true},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			// Arrange.
+// TestFinishAnswersBeforeItsWorktreeIsRemoved covers the order a finish keeps:
+// it is recorded, published and answered while the worktree's removal still
+// runs, and the workspace's directory gate is held until that removal ends.
+func TestFinishAnswersBeforeItsWorktreeIsRemoved(t *testing.T) {
+	for _, outcome := range []wsm.FinishOutcome{wsm.OutcomeDelivered, wsm.OutcomeAbandoned} {
+		t.Run(outcome.String(), func(t *testing.T) {
+			// Arrange: the removal is held until the test lets it go.
 			f := newFixture(t)
 			f.workspace("w1", t.TempDir())
-			if tt.arrange != nil {
-				tt.arrange(f)
-			}
-			gate := f.verbs.(*verbs).finishGates.For("w1")
-			var heldWhileRemoving, recordedWhileRemoving bool
-			f.git.onRemove = func() {
-				if gate.TryLock() {
-					gate.Unlock()
-				} else {
-					heldWhileRemoving = true
-				}
-				recordedWhileRemoving = len(f.db.closures["w1"]) != 0
-			}
+			finishRemoval := make(chan struct{})
+			f.git.onRemove = func() { <-finishRemoval }
+			gate := f.verbs.(*verbs).dirGates.For("w1")
 
-			// Act.
-			err := f.verbs.Finish(context.Background(), "w1", wsm.FinishByUser, tt.outcome, wsm.ChildrenHold)
+			// Act: Finish returns although the removal cannot end yet.
+			err := f.verbs.Finish(context.Background(), "w1", wsm.FinishByUser, outcome, wsm.ChildrenHold)
 
 			// Assert.
-			if (err != nil) != tt.wantErr {
-				t.Fatalf("Finish = %v, want an error %v", err, tt.wantErr)
+			if err != nil {
+				t.Errorf("Finish: %v", err)
 			}
-			if !heldWhileRemoving || recordedWhileRemoving {
-				t.Fatalf("gate held while removing %v, finish recorded while removing %v; want the gate held before the record", heldWhileRemoving, recordedWhileRemoving)
+			if len(f.db.closures["w1"]) != 1 || len(f.sidebar.registries) == 0 {
+				t.Errorf("finish records %+v, republishes %d; want the finish recorded and published", f.db.closures["w1"], len(f.sidebar.registries))
 			}
-			if recorded := len(f.db.closures["w1"]) == 1; recorded != tt.wantRecorded {
-				t.Fatalf("finish records = %+v, want recorded %v", f.db.closures["w1"], tt.wantRecorded)
+			if gate.TryLock() {
+				gate.Unlock()
+				t.Error("the directory gate is free while the worktree is being removed")
+			}
+			close(finishRemoval)
+			awaitTreeRemovals(f)
+			if removed := len(f.git.removed) + len(f.git.removedClean); removed != 1 {
+				t.Errorf("removals = %d, want the worktree removed once", removed)
 			}
 			if !gate.TryLock() {
-				t.Fatal("the finish gate is still held after the finish returned")
+				t.Fatal("the directory gate is still held after the removal ended")
 			}
 			gate.Unlock()
 		})
 	}
 }
 
-// TestFinishRefusedBeforeItsSessionEndsNeverTakesItsGate covers a finish
-// refused before anything ends: the gate is never taken, so a status read is
-// never held up by a finish that did nothing.
-func TestFinishRefusedBeforeItsSessionEndsNeverTakesItsGate(t *testing.T) {
+// TestFinishStandsWhenItsWorktreeCannotBeRemoved covers a removal that fails
+// after the finish was answered: the workspace stays finished, the failure is
+// recorded at ERROR with its evidence, and the directory gate is given back.
+func TestFinishStandsWhenItsWorktreeCannotBeRemoved(t *testing.T) {
+	tests := []struct {
+		name    string
+		outcome wsm.FinishOutcome
+		arrange func(f *fixture, err error)
+	}{
+		{name: "a delivered finish", outcome: wsm.OutcomeDelivered, arrange: func(f *fixture, err error) { f.git.removeCleanErr = err }},
+		{name: "an abandoned finish", outcome: wsm.OutcomeAbandoned, arrange: func(f *fixture, err error) { f.git.removeErr = err }},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange.
+			f := newFixture(t)
+			ws := f.workspace("w1", t.TempDir())
+			tt.arrange(f, errors.New("fatal: the tree is locked"))
+
+			// Act.
+			err := f.verbs.Finish(context.Background(), "w1", wsm.FinishByUser, tt.outcome, wsm.ChildrenHold)
+			awaitTreeRemovals(f)
+
+			// Assert.
+			if err != nil || len(f.db.closures["w1"]) != 1 {
+				t.Fatalf("Finish = %v, finish records %+v; want the finish to stand", err, f.db.closures["w1"])
+			}
+			r, ok := dlog.FindRecord(f.log.logger.Records(), dlog.RecordQuery{Level: dlog.LevelError, Operation: opFinish, Message: "could not remove the finished workspace's worktree; it stays on disk until the workspace is purged"})
+			if !ok || r.Context["dir"] != ws.Dir || r.Context["cause"] != "fatal: the tree is locked" {
+				t.Fatalf("record = %+v (%v), want the failure at error with the worktree and git's account", r, ok)
+			}
+			gate := f.verbs.(*verbs).dirGates.For("w1")
+			if !gate.TryLock() {
+				t.Fatal("the directory gate is still held after the removal failed")
+			}
+			gate.Unlock()
+		})
+	}
+}
+
+// TestFinishThatCannotBeRecordedKeepsItsWorktree covers a store that refuses
+// the finish: the failure is returned and recorded, the worktree is kept, and
+// the directory gate is given back.
+func TestFinishThatCannotBeRecordedKeepsItsWorktree(t *testing.T) {
 	// Arrange.
 	f := newFixture(t)
 	f.workspace("w1", t.TempDir())
-	f.git.dirty = true
-	gate := f.verbs.(*verbs).finishGates.For("w1")
-	gate.Lock()
-	defer gate.Unlock()
+	f.db.setClosedErr = errors.New("store down")
 
-	// Act: the gate is held by the test, so a finish that took it would never
-	// return.
-	err := f.verbs.Finish(context.Background(), "w1", wsm.FinishByUser, wsm.OutcomeDelivered, wsm.ChildrenHold)
+	// Act.
+	err := f.verbs.Finish(context.Background(), "w1", wsm.FinishByUser, wsm.OutcomeAbandoned, wsm.ChildrenHold)
+	awaitTreeRemovals(f)
 
 	// Assert.
-	asRefusal(t, err, ArmUncommittedChanges)
+	if err == nil || !strings.Contains(err.Error(), "store down") {
+		t.Fatalf("Finish = %v, want the store's failure", err)
+	}
+	if len(f.git.removed) != 0 {
+		t.Fatalf("removed %+v, want the worktree of a workspace still open kept", f.git.removed)
+	}
+	if _, ok := dlog.FindRecord(f.log.logger.Records(), dlog.RecordQuery{Level: dlog.LevelError, Operation: opFinish, Message: "could not record the finish; the session is ended, and the workspace stays open with its worktree"}); !ok {
+		t.Fatalf("records = %+v, want the failure at error", f.log.logger.Records())
+	}
+	gate := f.verbs.(*verbs).dirGates.For("w1")
+	if !gate.TryLock() {
+		t.Fatal("the directory gate is still held after the finish failed")
+	}
+	gate.Unlock()
+}
+
+// TestFinishRemovesOneWorktreeOfARepositoryAtATime covers two finishes of one
+// repository's workspaces: the second is answered at once, and its removal
+// waits for the first's.
+func TestFinishRemovesOneWorktreeOfARepositoryAtATime(t *testing.T) {
+	// Arrange: two worktrees side by side, so they share a repository, with
+	// the test holding the repository's removals. The turn is taken under the
+	// registered directory, whose symlinks are resolved, as production's is.
+	f := newFixture(t)
+	parent, repo := t.TempDir(), ""
+	for _, id := range []ids.WorkspaceID{"w1", "w2"} {
+		dir := filepath.Join(parent, string(id))
+		if err := os.Mkdir(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		repo = filepath.Dir(f.workspace(id, dir).Dir)
+	}
+	var running atomic.Int32
+	var overlapped atomic.Bool
+	f.git.onRemove = func() {
+		if running.Add(1) > 1 {
+			overlapped.Store(true)
+		}
+	}
+	f.git.afterRemove = func() { running.Add(-1) }
+	release := f.verbs.(*verbs).repoTreeRemovals.Lock(repo)
+
+	// Act: both finishes are answered while no removal may run.
+	first := f.verbs.Finish(context.Background(), "w1", wsm.FinishByUser, wsm.OutcomeAbandoned, wsm.ChildrenHold)
+	second := f.verbs.Finish(context.Background(), "w2", wsm.FinishByUser, wsm.OutcomeAbandoned, wsm.ChildrenHold)
+	began := running.Load()
+	release()
+	awaitTreeRemovals(f)
+
+	// Assert.
+	if first != nil || second != nil || began != 0 {
+		t.Fatalf("finishes = %v, %v with %d removals begun; want both answered and none begun", first, second, began)
+	}
+	if overlapped.Load() || len(f.git.removed) != 2 {
+		t.Fatalf("overlapped %v, removed %+v; want both removed, one at a time", overlapped.Load(), f.git.removed)
+	}
+}
+
+// TestAReopenWaitsForAFinishStillRemovingTheWorktree covers the two ways a
+// finished workspace is reopened while its finish's removal still runs: each
+// returns only once the removal has ended.
+func TestAReopenWaitsForAFinishStillRemovingTheWorktree(t *testing.T) {
+	tests := []struct {
+		name   string
+		reopen func(f *fixture, dir string) error
+	}{
+		{name: "an open", reopen: func(f *fixture, _ string) error {
+			return f.verbs.Open(context.Background(), "w1", nil)
+		}},
+		{name: "a registration of its directory", reopen: func(f *fixture, dir string) error {
+			_, err := f.verbs.Register(context.Background(), dir, wsm.RegisterFacts{})
+			return err
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange.
+			f := newFixture(t)
+			ws := f.workspace("w1", worktreeDir(t))
+			finishRemoval := make(chan struct{})
+			f.git.onRemove = func() { <-finishRemoval }
+			if err := f.verbs.Finish(context.Background(), "w1", wsm.FinishByUser, wsm.OutcomeAbandoned, wsm.ChildrenHold); err != nil {
+				t.Fatalf("Finish: %v", err)
+			}
+			type outcome struct {
+				removed int
+				err     error
+			}
+			reopened := make(chan outcome, 1)
+
+			// Act.
+			go func() {
+				err := tt.reopen(f, ws.Dir)
+				reopened <- outcome{len(f.git.removed), err}
+			}()
+			close(finishRemoval)
+			got := <-reopened
+			awaitTreeRemovals(f)
+
+			// Assert.
+			if got.err != nil || got.removed != 1 {
+				t.Fatalf("reopen = %v with %d removals ended, want it to wait for the finish's one removal", got.err, got.removed)
+			}
+			if f.db.workspaces["w1"].Finished {
+				t.Fatal("the workspace is still finished after its reopen")
+			}
+		})
+	}
 }
 
 func TestFinishFailsWhenTheTreeCannotBeStatted(t *testing.T) {
@@ -1358,6 +1480,7 @@ func TestFinishSelfAndFinishStandingAbandonADirtyTree(t *testing.T) {
 
 			// Act.
 			err := tt.finish(f)
+			awaitTreeRemovals(f)
 
 			// Assert.
 			if err != nil {

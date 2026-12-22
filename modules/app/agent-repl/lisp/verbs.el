@@ -683,7 +683,7 @@ workspaces landing into WS.  CHILDREN, when `:all', answers in advance
 `agent-repl-verbs--finish-children-prompt' with one key:
 - x sends nothing, and the family stays as it is.
 - a takes every member through VERB (called with the member\='s
-  directory, `:all' and a continuation), one after another, the last
+  `WorkspaceRef', `:all' and a continuation), one after another, the last
   listed first so a child goes before its parent, and RESEND then asks for
   WS\='s own finish again.
 - c calls DEPARENT, which asks for WS\='s finish alone, its open children
@@ -704,7 +704,7 @@ The answer is recorded at INFO with its key and the children it concerns."
       (:all
        (letrec ((next (lambda (rest)
                         (if rest
-                            (funcall verb (plist-get (car rest) :dir) :all
+                            (funcall verb (car rest) :all
                                      (lambda () (funcall next (cdr rest))))
                           (funcall resend)))))
          (funcall next open)))
@@ -720,9 +720,10 @@ own verb (`agent-repl-verb-land').")
 
 (defun agent-repl-verb-finish (ws outcome &optional children done)
   "Finish WS now with OUTCOME, `:delivered' or `:abandoned'.
-The daemon stops WS\='s session, removes its worktree (the branch stays)
-and records the finish; the tab goes on its `finished\=' answer.  The
-finish never asks to stand, so a blocked one is answered at once.
+The daemon stops WS\='s session and records the finish, and the tab goes on
+its `finished\=' answer; the worktree is removed in the background after it
+\(the branch stays).  The finish never asks to stand, so a blocked one is
+answered at once.
 A workspace with open children asks what to do with them
 \(`agent-repl-verbs--offer-finish-children-choice') rather than refusing:
 cancel, close them all with the same outcome, or close WS alone and
@@ -735,12 +736,20 @@ reasons are composed by the daemon onto the workspace footer, which is
 where the user reads them; the refusal also carries the daemon\='s own
 `summary\=' sentence, echoed to the echo area so a caller with no footer in
 front of it can still say why."
-  (let ((ref (agent-repl-verbs--ref ws)))
-    ;; The worktree goes as soon as the daemon finishes WS, which is BEFORE
-    ;; the answer arrives and before the tab teardown; records written in
-    ;; between are attributed to a workspace whose registered directory has
-    ;; already gone.  The order is what explains that, so it is declared at
-    ;; the moment it is given rather than when it completes.
+  (agent-repl-verbs--finish-ref (agent-repl-verbs--ref ws) ws outcome children done))
+
+(defun agent-repl-verbs--finish-ref (ref ws outcome children done)
+  "Finish the workspace REF names, whose tab is WS, as `agent-repl-verb-finish'.
+WS is nil for a workspace with no tab here (a child folded away in the
+sidebar), which has nothing to tear down.  OUTCOME, CHILDREN and DONE are
+`agent-repl-verb-finish'\='s."
+  (let ((name (or ws (agent-repl-verbs--ref-label ref))))
+    ;; The worktree can go before the answer arrives and before the tab
+    ;; teardown; records written in between are attributed to a workspace
+    ;; whose registered directory has already gone.  The order is what
+    ;; explains that, so it is declared at the moment it is given rather than
+    ;; when it completes.  It also keeps the page of a workspace on its way
+    ;; out from being loaded (`agent-repl-page-unload--load-ungated').
     (agent-repl--log-note-workspace-departing ws)
     (agent-repl-verbs--send
      #'agent-repl-rpc-finish-workspace (agent-repl-verbs--conn ws)
@@ -755,14 +764,14 @@ front of it can still say why."
        (let ((arm (plist-get (plist-get value :outcome) :arm)))
          (if (eq arm :finished)
              (progn
-               (agent-repl-verbs--teardown-tab ws "finish")
+               (when ws (agent-repl-verbs--teardown-tab ws "finish"))
                (when done (funcall done)))
            ;; A delivered or abandoned finish is answered `finished' and
            ;; nothing else: a landing\='s arm here is a breach.
            (agent-repl--log-forget-workspace-departure ws)
            (agent-repl--error ws "elisp.verbs.finish-unexpected-outcome ws={ws} outcome={outcome} arm={arm}"
-                              :ws ws :outcome (prin1-to-string outcome) :arm (prin1-to-string arm))
-           (message "agent-repl: finish of %s answered %s, not finished; its tab stays" ws arm))))
+                              :ws name :outcome (prin1-to-string outcome) :arm (prin1-to-string arm))
+           (message "agent-repl: finish of %s answered %s, not finished; its tab stays" name arm))))
      :on-error
      (lambda (value)
        ;; A REFUSED finish removed nothing, so the order above is withdrawn.
@@ -782,21 +791,23 @@ front of it can still say why."
                 (let ((landing (agent-repl-verbs--ref-labels
                                 (plist-get (plist-get refusal :value) :landing-into))))
                   (agent-repl--info ws "elisp.verbs.finish-deparent-refused ws={ws} landing={landing}"
-                                    :ws ws :landing landing)
+                                    :ws name :landing landing)
                   (message "finish refused: workspaces landing into %s have merges in the queue (%s); land or discard them first"
-                           ws landing)
+                           name landing)
                   t)
               (agent-repl-verbs--offer-finish-children-choice
                ws (plist-get refusal :value) children
-               (lambda (member children next) (agent-repl-verb-finish member outcome children next))
-               (lambda () (agent-repl-verb-finish ws outcome children done))
-               (lambda () (agent-repl-verb-finish ws outcome :deparent done)))))
+               (lambda (member children next)
+                 (agent-repl-verbs--finish-ref member (agent-repl--ws-by-ref-id (plist-get member :id))
+                                               outcome children next))
+               (lambda () (agent-repl-verbs--finish-ref ref ws outcome children done))
+               (lambda () (agent-repl-verbs--finish-ref ref ws outcome :deparent done)))))
            (:blocked
             (let* ((blocked (plist-get refusal :value))
                    (summary (plist-get blocked :summary)))
               (agent-repl--info
                ws "elisp.verbs.finish-blocked ws={ws} turn={turn} live={live} merge={merge}"
-               :ws ws :turn (prin1-to-string (plist-get blocked :turn-in-flight)) :live (prin1-to-string (plist-get blocked :live-work))
+               :ws name :turn (prin1-to-string (plist-get blocked :turn-in-flight)) :live (prin1-to-string (plist-get blocked :live-work))
                :merge (prin1-to-string (plist-get blocked :merge-queued)))
               ;; The daemon composes the sentence; when it sent one it is
               ;; echoed verbatim, so a user with no footer in front of them
@@ -809,7 +820,7 @@ front of it can still say why."
            (:uncommitted-changes
             (let ((fields (plist-get refusal :value)))
               (agent-repl--info ws "elisp.verbs.finish-uncommitted ws={ws} dir={dir}"
-                                :ws ws :dir (prin1-to-string (plist-get fields :dir)))
+                                :ws name :dir (prin1-to-string (plist-get fields :dir)))
               (message "finish refused: %s has uncommitted changes (%s); commit them, or finish it as abandoned"
                        (plist-get fields :dir) (plist-get fields :detail)))
             t)))))))

@@ -14,8 +14,11 @@
 //   - ABANDONED: the work was given up. The workspace finishes once it is
 //     quiet.
 //
-// WHAT A FINISH LEAVES. The workspace's session is stopped and its linked
-// worktree is removed; its branch, its transcripts and its record stay, so
+// WHAT A FINISH LEAVES. The workspace's session is stopped, the finish is
+// recorded and the roster republished, and the finish is answered; its linked
+// worktree is then removed in the background, so no finish waits for it. A
+// removal that fails is the daemon's own record, and the purge below removes
+// the tree. Its branch, its transcripts and its record stay, so
 // OpenWorkspace brings it back by checking the branch out again. A zettel chat
 // thread has no worktree, so its finish removes nothing. THREE DAYS after it
 // finishes the daemon PURGES the workspace on its own: its transcripts, a
@@ -110,7 +113,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file agentrepl/v1/endpoint_finish_workspace.proto.
  */
 export const file_agentrepl_v1_endpoint_finish_workspace: GenFile = /*@__PURE__*/
-  fileDesc("CixhZ2VudHJlcGwvdjEvZW5kcG9pbnRfZmluaXNoX3dvcmtzcGFjZS5wcm90bxIMYWdlbnRyZXBsLnYxIvICChZGaW5pc2hXb3Jrc3BhY2VSZXF1ZXN0Ei0KCXdvcmtzcGFjZRgBIAEoCzIaLndvcmtzcGFjZS52MS5Xb3Jrc3BhY2VSZWYSMwoJcmVxdWVzdGVyGAIgASgLMiAuYWdlbnRyZXBsLnYxLldvcmtzcGFjZVJlcXVlc3RlchIxCgRsYW5kGAYgASgLMiEuYWdlbnRyZXBsLnYxLkZpbmlzaFdvcmtzcGFjZUxhbmRIABI7CglkZWxpdmVyZWQYByABKAsyJi5hZ2VudHJlcGwudjEuRmluaXNoV29ya3NwYWNlRGVsaXZlcmVkSAASOwoJYWJhbmRvbmVkGAggASgLMiYuYWdlbnRyZXBsLnYxLkZpbmlzaFdvcmtzcGFjZUFiYW5kb25lZEgAQgkKB291dGNvbWVKBAgDEARKBAgEEAVKBAgFEAZSEXZlcnNpb25faW5jcmVtZW50UglwbGFjZW1lbnRSDHByb2ZpbGVfZ2F0ZSLYAQoTRmluaXNoV29ya3NwYWNlTGFuZBJMChF2ZXJzaW9uX2luY3JlbWVudBgBIAEoCzIsLmFnZW50cmVwbC52MS5NZXJnZVdvcmtzcGFjZVZlcnNpb25JbmNyZW1lbnRIAIgBARI5CglwbGFjZW1lbnQYAiABKAsyIS5hZ2VudHJlcGwudjEuTWVyZ2VRdWV1ZVBsYWNlbWVudEgBiAEBEhQKDHByb2ZpbGVfZ2F0ZRgDIAEoCEIUChJfdmVyc2lvbl9pbmNyZW1lbnRCDAoKX3BsYWNlbWVudCJEChhGaW5pc2hXb3Jrc3BhY2VEZWxpdmVyZWQSDQoFc3RhbmQYASABKAgSGQoRZGVwYXJlbnRfY2hpbGRyZW4YAiABKAgiRAoYRmluaXNoV29ya3NwYWNlQWJhbmRvbmVkEg0KBXN0YW5kGAEgASgIEhkKEWRlcGFyZW50X2NoaWxkcmVuGAIgASgIIpEBChdGaW5pc2hXb3Jrc3BhY2VSZXNwb25zZRI3CgdzdWNjZXNzGAEgASgLMiQuYWdlbnRyZXBsLnYxLkZpbmlzaFdvcmtzcGFjZVN1Y2Nlc3NIABIzCgVlcnJvchgCIAEoCzIiLmFnZW50cmVwbC52MS5GaW5pc2hXb3Jrc3BhY2VFcnJvckgAQggKBnJlc3VsdCKPAwoWRmluaXNoV29ya3NwYWNlU3VjY2VzcxI8CgZxdWV1ZWQYASABKAsyKi5hZ2VudHJlcGwudjEuRmluaXNoV29ya3NwYWNlU3VjY2Vzc1F1ZXVlZEgAEk8KEGxhbmRpbmdfZGlyZWN0bHkYAiABKAsyMy5hZ2VudHJlcGwudjEuRmluaXNoV29ya3NwYWNlU3VjY2Vzc0xhbmRpbmdEaXJlY3RseUgAEkAKCGZpbmlzaGVkGAMgASgLMiwuYWdlbnRyZXBsLnYxLkZpbmlzaFdvcmtzcGFjZVN1Y2Nlc3NGaW5pc2hlZEgAElsKF2ZpbmlzaGVzX3doZW5fdHVybl9lbmRzGAQgASgLMjguYWdlbnRyZXBsLnYxLkZpbmlzaFdvcmtzcGFjZVN1Y2Nlc3NGaW5pc2hlc1doZW5UdXJuRW5kc0gAEjwKBnN0YW5kcxgFIAEoCzIqLmFnZW50cmVwbC52MS5GaW5pc2hXb3Jrc3BhY2VTdWNjZXNzU3RhbmRzSABCCQoHb3V0Y29tZSIeChxGaW5pc2hXb3Jrc3BhY2VTdWNjZXNzUXVldWVkIicKJUZpbmlzaFdvcmtzcGFjZVN1Y2Nlc3NMYW5kaW5nRGlyZWN0bHkiIAoeRmluaXNoV29ya3NwYWNlU3VjY2Vzc0ZpbmlzaGVkIiwKKkZpbmlzaFdvcmtzcGFjZVN1Y2Nlc3NGaW5pc2hlc1doZW5UdXJuRW5kcyJRChxGaW5pc2hXb3Jrc3BhY2VTdWNjZXNzU3RhbmRzEjEKBXdhaXRzGAEgASgLMiIuYWdlbnRyZXBsLnYxLldvcmtzcGFjZUZpbmlzaFdhaXRzIrwOChRGaW5pc2hXb3Jrc3BhY2VFcnJvchJKChF1bmtub3duX3dvcmtzcGFjZRgBIAEoCzItLmFnZW50cmVwbC52MS5GaW5pc2hXb3Jrc3BhY2VVbmtub3duV29ya3NwYWNlSAASUwoWd29ya3NwYWNlX3JlZl9taXNtYXRjaBgCIAEoCzIxLmFnZW50cmVwbC52MS5GaW5pc2hXb3Jrc3BhY2VXb3Jrc3BhY2VSZWZNaXNtYXRjaEgAEkoKEXRyYW5zZmVycmluZ19hd2F5GAMgASgLMi0uYWdlbnRyZXBsLnYxLkZpbmlzaFdvcmtzcGFjZVRyYW5zZmVycmluZ0F3YXlIABJFCg9ub3RfeWV0X2Fkb3B0ZWQYBCABKAsyKi5hZ2VudHJlcGwudjEuRmluaXNoV29ya3NwYWNlTm90WWV0QWRvcHRlZEgAEkUKD25vX2xheW91dF9mYWN0cxgFIAEoCzIqLmFnZW50cmVwbC52MS5GaW5pc2hXb3Jrc3BhY2VOb0xheW91dEZhY3RzSAASRgoPc2Vzc2lvbl9kZWxldGVkGAYgASgLMisuYWdlbnRyZXBsLnYxLkZpbmlzaFdvcmtzcGFjZVNlc3Npb25EZWxldGVkSAASRAoOYWxyZWFkeV9xdWV1ZWQYByABKAsyKi5hZ2VudHJlcGwudjEuRmluaXNoV29ya3NwYWNlQWxyZWFkeVF1ZXVlZEgAEkoKEWFscmVhZHlfZGVwbG95aW5nGAggASgLMi0uYWdlbnRyZXBsLnYxLkZpbmlzaFdvcmtzcGFjZUFscmVhZHlEZXBsb3lpbmdIABJaChp2ZXJzaW9uX2luY3JlbWVudF9yZXF1aXJlZBgJIAEoCzI0LmFnZW50cmVwbC52MS5NZXJnZVdvcmtzcGFjZVZlcnNpb25JbmNyZW1lbnRSZXF1aXJlZEgAEl4KHHZlcnNpb25faW5jcmVtZW50X3VuZXhwZWN0ZWQYCiABKAsyNi5hZ2VudHJlcGwudjEuTWVyZ2VXb3Jrc3BhY2VWZXJzaW9uSW5jcmVtZW50VW5leHBlY3RlZEgAEkMKEWhhc19vcGVuX2NoaWxkcmVuGAsgASgLMiYuYWdlbnRyZXBsLnYxLldvcmtzcGFjZUhhc09wZW5DaGlsZHJlbkgAElIKFnJlcXVlc3Rlcl9tYXlfbm90X2xhbmQYDSABKAsyMC5hZ2VudHJlcGwudjEuRmluaXNoV29ya3NwYWNlUmVxdWVzdGVyTWF5Tm90TGFuZEgAElAKFW5vX2JyYW5jaF9jaGVja2VkX291dBgOIAEoCzIvLmFnZW50cmVwbC52MS5GaW5pc2hXb3Jrc3BhY2VOb0JyYW5jaENoZWNrZWRPdXRIABJAChBub19kZXBsb3lfY29uZmlnGA8gASgLMiQuYWdlbnRyZXBsLnYxLkxpZmVjeWNsZUNvbmZpZ01pc3NpbmdIABJFChVkZXBsb3lfY29uZmlnX2ludmFsaWQYECABKAsyJC5hZ2VudHJlcGwudjEuTGlmZWN5Y2xlQ29uZmlnSW52YWxpZEgAElgKHHBsYWNlbWVudF9iZWhpbmRfbm90X2luX2xpbmUYESABKAsyMC5hZ2VudHJlcGwudjEuTWVyZ2VRdWV1ZVBsYWNlbWVudEJlaGluZE5vdEluTGluZUgAEkUKD21lcmdlX29mZl9xdWV1ZRgSIAEoCzIqLmFnZW50cmVwbC52MS5GaW5pc2hXb3Jrc3BhY2VNZXJnZU9mZlF1ZXVlSAASZAofcGxhY2VtZW50X2NvbmZsaWN0c193aXRoX3N0b3JlZBgTIAEoCzI5LmFnZW50cmVwbC52MS5GaW5pc2hXb3Jrc3BhY2VQbGFjZW1lbnRDb25mbGljdHNXaXRoU3RvcmVkSAASNwoHYmxvY2tlZBgVIAEoCzIkLmFnZW50cmVwbC52MS5Xb3Jrc3BhY2VGaW5pc2hCbG9ja2VkSAASQQoPcmVwb3NpdG9yeV9sZWFkGBYgASgLMiYuYWdlbnRyZXBsLnYxLldvcmtzcGFjZUxlYWRzUmVwb3NpdG9yeUgAEk4KE3VuY29tbWl0dGVkX2NoYW5nZXMYFyABKAsyLy5hZ2VudHJlcGwudjEuRmluaXNoV29ya3NwYWNlVW5jb21taXR0ZWRDaGFuZ2VzSAASVQoXd29ya3RyZWVfcmVtb3ZhbF9mYWlsZWQYGCABKAsyMi5hZ2VudHJlcGwudjEuRmluaXNoV29ya3NwYWNlV29ya3RyZWVSZW1vdmFsRmFpbGVkSAASPwoPcGFyZW50X25vdF9vcGVuGBkgASgLMiQuYWdlbnRyZXBsLnYxLldvcmtzcGFjZVBhcmVudE5vdE9wZW5IAEIHCgVjYXVzZUoECAwQDUoECBQQFVILb3duZXJfbGFuZHNSEnJ1bGVfY2hlY2tzX2ZhaWxlZCJACiFGaW5pc2hXb3Jrc3BhY2VVbmNvbW1pdHRlZENoYW5nZXMSCwoDZGlyGAEgASgJEg4KBmRldGFpbBgCIAEoCSJDCiRGaW5pc2hXb3Jrc3BhY2VXb3JrdHJlZVJlbW92YWxGYWlsZWQSCwoDZGlyGAEgASgJEg4KBmRldGFpbBgCIAEoCSKWAQorRmluaXNoV29ya3NwYWNlUGxhY2VtZW50Q29uZmxpY3RzV2l0aFN0b3JlZBIxCgZzdG9yZWQYASABKAsyIS5hZ2VudHJlcGwudjEuTWVyZ2VRdWV1ZVBsYWNlbWVudBI0CglyZXF1ZXN0ZWQYAiABKAsyIS5hZ2VudHJlcGwudjEuTWVyZ2VRdWV1ZVBsYWNlbWVudCIhCh9GaW5pc2hXb3Jrc3BhY2VVbmtub3duV29ya3NwYWNlIjsKI0ZpbmlzaFdvcmtzcGFjZVdvcmtzcGFjZVJlZk1pc21hdGNoEhQKDHJlZ2lzdHJ5X2RpchgBIAEoCSIyCh9GaW5pc2hXb3Jrc3BhY2VUcmFuc2ZlcnJpbmdBd2F5Eg8KB2FkZHJlc3MYASABKAkiQAocRmluaXNoV29ya3NwYWNlTm90WWV0QWRvcHRlZBIUCgdhZGRyZXNzGAEgASgJSACIAQFCCgoIX2FkZHJlc3MiHgocRmluaXNoV29ya3NwYWNlTm9MYXlvdXRGYWN0cyIfCh1GaW5pc2hXb3Jrc3BhY2VTZXNzaW9uRGVsZXRlZCIeChxGaW5pc2hXb3Jrc3BhY2VBbHJlYWR5UXVldWVkIiEKH0ZpbmlzaFdvcmtzcGFjZUFscmVhZHlEZXBsb3lpbmciJAoiRmluaXNoV29ya3NwYWNlUmVxdWVzdGVyTWF5Tm90TGFuZCJaChxGaW5pc2hXb3Jrc3BhY2VNZXJnZU9mZlF1ZXVlEjoKBWNhdXNlGAEgASgLMisuYWdlbnRyZXBsLnYxLk1lcmdlUXVldWVTdGF0dXNPZmZRdWV1ZUNhdXNlIjAKIUZpbmlzaFdvcmtzcGFjZU5vQnJhbmNoQ2hlY2tlZE91dBILCgNkaXIYASABKAlCKlooYWdlbnRyZXBsL3Byb3RvL2FnZW50cmVwbC92MTthZ2VudHJlcGx2MWIGcHJvdG8z", [file_agentrepl_v1_lifecycle_config_refusal, file_agentrepl_v1_family, file_agentrepl_v1_merge_queue_status, file_agentrepl_v1_merge_version_increment, file_agentrepl_v1_workspace_finish, file_agentrepl_v1_workspace_topology, file_workspace_v1_workspace]);
+  fileDesc("CixhZ2VudHJlcGwvdjEvZW5kcG9pbnRfZmluaXNoX3dvcmtzcGFjZS5wcm90bxIMYWdlbnRyZXBsLnYxIvICChZGaW5pc2hXb3Jrc3BhY2VSZXF1ZXN0Ei0KCXdvcmtzcGFjZRgBIAEoCzIaLndvcmtzcGFjZS52MS5Xb3Jrc3BhY2VSZWYSMwoJcmVxdWVzdGVyGAIgASgLMiAuYWdlbnRyZXBsLnYxLldvcmtzcGFjZVJlcXVlc3RlchIxCgRsYW5kGAYgASgLMiEuYWdlbnRyZXBsLnYxLkZpbmlzaFdvcmtzcGFjZUxhbmRIABI7CglkZWxpdmVyZWQYByABKAsyJi5hZ2VudHJlcGwudjEuRmluaXNoV29ya3NwYWNlRGVsaXZlcmVkSAASOwoJYWJhbmRvbmVkGAggASgLMiYuYWdlbnRyZXBsLnYxLkZpbmlzaFdvcmtzcGFjZUFiYW5kb25lZEgAQgkKB291dGNvbWVKBAgDEARKBAgEEAVKBAgFEAZSEXZlcnNpb25faW5jcmVtZW50UglwbGFjZW1lbnRSDHByb2ZpbGVfZ2F0ZSLYAQoTRmluaXNoV29ya3NwYWNlTGFuZBJMChF2ZXJzaW9uX2luY3JlbWVudBgBIAEoCzIsLmFnZW50cmVwbC52MS5NZXJnZVdvcmtzcGFjZVZlcnNpb25JbmNyZW1lbnRIAIgBARI5CglwbGFjZW1lbnQYAiABKAsyIS5hZ2VudHJlcGwudjEuTWVyZ2VRdWV1ZVBsYWNlbWVudEgBiAEBEhQKDHByb2ZpbGVfZ2F0ZRgDIAEoCEIUChJfdmVyc2lvbl9pbmNyZW1lbnRCDAoKX3BsYWNlbWVudCJEChhGaW5pc2hXb3Jrc3BhY2VEZWxpdmVyZWQSDQoFc3RhbmQYASABKAgSGQoRZGVwYXJlbnRfY2hpbGRyZW4YAiABKAgiRAoYRmluaXNoV29ya3NwYWNlQWJhbmRvbmVkEg0KBXN0YW5kGAEgASgIEhkKEWRlcGFyZW50X2NoaWxkcmVuGAIgASgIIpEBChdGaW5pc2hXb3Jrc3BhY2VSZXNwb25zZRI3CgdzdWNjZXNzGAEgASgLMiQuYWdlbnRyZXBsLnYxLkZpbmlzaFdvcmtzcGFjZVN1Y2Nlc3NIABIzCgVlcnJvchgCIAEoCzIiLmFnZW50cmVwbC52MS5GaW5pc2hXb3Jrc3BhY2VFcnJvckgAQggKBnJlc3VsdCKPAwoWRmluaXNoV29ya3NwYWNlU3VjY2VzcxI8CgZxdWV1ZWQYASABKAsyKi5hZ2VudHJlcGwudjEuRmluaXNoV29ya3NwYWNlU3VjY2Vzc1F1ZXVlZEgAEk8KEGxhbmRpbmdfZGlyZWN0bHkYAiABKAsyMy5hZ2VudHJlcGwudjEuRmluaXNoV29ya3NwYWNlU3VjY2Vzc0xhbmRpbmdEaXJlY3RseUgAEkAKCGZpbmlzaGVkGAMgASgLMiwuYWdlbnRyZXBsLnYxLkZpbmlzaFdvcmtzcGFjZVN1Y2Nlc3NGaW5pc2hlZEgAElsKF2ZpbmlzaGVzX3doZW5fdHVybl9lbmRzGAQgASgLMjguYWdlbnRyZXBsLnYxLkZpbmlzaFdvcmtzcGFjZVN1Y2Nlc3NGaW5pc2hlc1doZW5UdXJuRW5kc0gAEjwKBnN0YW5kcxgFIAEoCzIqLmFnZW50cmVwbC52MS5GaW5pc2hXb3Jrc3BhY2VTdWNjZXNzU3RhbmRzSABCCQoHb3V0Y29tZSIeChxGaW5pc2hXb3Jrc3BhY2VTdWNjZXNzUXVldWVkIicKJUZpbmlzaFdvcmtzcGFjZVN1Y2Nlc3NMYW5kaW5nRGlyZWN0bHkiIAoeRmluaXNoV29ya3NwYWNlU3VjY2Vzc0ZpbmlzaGVkIiwKKkZpbmlzaFdvcmtzcGFjZVN1Y2Nlc3NGaW5pc2hlc1doZW5UdXJuRW5kcyJRChxGaW5pc2hXb3Jrc3BhY2VTdWNjZXNzU3RhbmRzEjEKBXdhaXRzGAEgASgLMiIuYWdlbnRyZXBsLnYxLldvcmtzcGFjZUZpbmlzaFdhaXRzIoQOChRGaW5pc2hXb3Jrc3BhY2VFcnJvchJKChF1bmtub3duX3dvcmtzcGFjZRgBIAEoCzItLmFnZW50cmVwbC52MS5GaW5pc2hXb3Jrc3BhY2VVbmtub3duV29ya3NwYWNlSAASUwoWd29ya3NwYWNlX3JlZl9taXNtYXRjaBgCIAEoCzIxLmFnZW50cmVwbC52MS5GaW5pc2hXb3Jrc3BhY2VXb3Jrc3BhY2VSZWZNaXNtYXRjaEgAEkoKEXRyYW5zZmVycmluZ19hd2F5GAMgASgLMi0uYWdlbnRyZXBsLnYxLkZpbmlzaFdvcmtzcGFjZVRyYW5zZmVycmluZ0F3YXlIABJFCg9ub3RfeWV0X2Fkb3B0ZWQYBCABKAsyKi5hZ2VudHJlcGwudjEuRmluaXNoV29ya3NwYWNlTm90WWV0QWRvcHRlZEgAEkUKD25vX2xheW91dF9mYWN0cxgFIAEoCzIqLmFnZW50cmVwbC52MS5GaW5pc2hXb3Jrc3BhY2VOb0xheW91dEZhY3RzSAASRgoPc2Vzc2lvbl9kZWxldGVkGAYgASgLMisuYWdlbnRyZXBsLnYxLkZpbmlzaFdvcmtzcGFjZVNlc3Npb25EZWxldGVkSAASRAoOYWxyZWFkeV9xdWV1ZWQYByABKAsyKi5hZ2VudHJlcGwudjEuRmluaXNoV29ya3NwYWNlQWxyZWFkeVF1ZXVlZEgAEkoKEWFscmVhZHlfZGVwbG95aW5nGAggASgLMi0uYWdlbnRyZXBsLnYxLkZpbmlzaFdvcmtzcGFjZUFscmVhZHlEZXBsb3lpbmdIABJaChp2ZXJzaW9uX2luY3JlbWVudF9yZXF1aXJlZBgJIAEoCzI0LmFnZW50cmVwbC52MS5NZXJnZVdvcmtzcGFjZVZlcnNpb25JbmNyZW1lbnRSZXF1aXJlZEgAEl4KHHZlcnNpb25faW5jcmVtZW50X3VuZXhwZWN0ZWQYCiABKAsyNi5hZ2VudHJlcGwudjEuTWVyZ2VXb3Jrc3BhY2VWZXJzaW9uSW5jcmVtZW50VW5leHBlY3RlZEgAEkMKEWhhc19vcGVuX2NoaWxkcmVuGAsgASgLMiYuYWdlbnRyZXBsLnYxLldvcmtzcGFjZUhhc09wZW5DaGlsZHJlbkgAElIKFnJlcXVlc3Rlcl9tYXlfbm90X2xhbmQYDSABKAsyMC5hZ2VudHJlcGwudjEuRmluaXNoV29ya3NwYWNlUmVxdWVzdGVyTWF5Tm90TGFuZEgAElAKFW5vX2JyYW5jaF9jaGVja2VkX291dBgOIAEoCzIvLmFnZW50cmVwbC52MS5GaW5pc2hXb3Jrc3BhY2VOb0JyYW5jaENoZWNrZWRPdXRIABJAChBub19kZXBsb3lfY29uZmlnGA8gASgLMiQuYWdlbnRyZXBsLnYxLkxpZmVjeWNsZUNvbmZpZ01pc3NpbmdIABJFChVkZXBsb3lfY29uZmlnX2ludmFsaWQYECABKAsyJC5hZ2VudHJlcGwudjEuTGlmZWN5Y2xlQ29uZmlnSW52YWxpZEgAElgKHHBsYWNlbWVudF9iZWhpbmRfbm90X2luX2xpbmUYESABKAsyMC5hZ2VudHJlcGwudjEuTWVyZ2VRdWV1ZVBsYWNlbWVudEJlaGluZE5vdEluTGluZUgAEkUKD21lcmdlX29mZl9xdWV1ZRgSIAEoCzIqLmFnZW50cmVwbC52MS5GaW5pc2hXb3Jrc3BhY2VNZXJnZU9mZlF1ZXVlSAASZAofcGxhY2VtZW50X2NvbmZsaWN0c193aXRoX3N0b3JlZBgTIAEoCzI5LmFnZW50cmVwbC52MS5GaW5pc2hXb3Jrc3BhY2VQbGFjZW1lbnRDb25mbGljdHNXaXRoU3RvcmVkSAASNwoHYmxvY2tlZBgVIAEoCzIkLmFnZW50cmVwbC52MS5Xb3Jrc3BhY2VGaW5pc2hCbG9ja2VkSAASQQoPcmVwb3NpdG9yeV9sZWFkGBYgASgLMiYuYWdlbnRyZXBsLnYxLldvcmtzcGFjZUxlYWRzUmVwb3NpdG9yeUgAEk4KE3VuY29tbWl0dGVkX2NoYW5nZXMYFyABKAsyLy5hZ2VudHJlcGwudjEuRmluaXNoV29ya3NwYWNlVW5jb21taXR0ZWRDaGFuZ2VzSAASPwoPcGFyZW50X25vdF9vcGVuGBkgASgLMiQuYWdlbnRyZXBsLnYxLldvcmtzcGFjZVBhcmVudE5vdE9wZW5IAEIHCgVjYXVzZUoECAwQDUoECBQQFUoECBgQGVILb3duZXJfbGFuZHNSEnJ1bGVfY2hlY2tzX2ZhaWxlZFIXd29ya3RyZWVfcmVtb3ZhbF9mYWlsZWQiQAohRmluaXNoV29ya3NwYWNlVW5jb21taXR0ZWRDaGFuZ2VzEgsKA2RpchgBIAEoCRIOCgZkZXRhaWwYAiABKAkilgEKK0ZpbmlzaFdvcmtzcGFjZVBsYWNlbWVudENvbmZsaWN0c1dpdGhTdG9yZWQSMQoGc3RvcmVkGAEgASgLMiEuYWdlbnRyZXBsLnYxLk1lcmdlUXVldWVQbGFjZW1lbnQSNAoJcmVxdWVzdGVkGAIgASgLMiEuYWdlbnRyZXBsLnYxLk1lcmdlUXVldWVQbGFjZW1lbnQiIQofRmluaXNoV29ya3NwYWNlVW5rbm93bldvcmtzcGFjZSI7CiNGaW5pc2hXb3Jrc3BhY2VXb3Jrc3BhY2VSZWZNaXNtYXRjaBIUCgxyZWdpc3RyeV9kaXIYASABKAkiMgofRmluaXNoV29ya3NwYWNlVHJhbnNmZXJyaW5nQXdheRIPCgdhZGRyZXNzGAEgASgJIkAKHEZpbmlzaFdvcmtzcGFjZU5vdFlldEFkb3B0ZWQSFAoHYWRkcmVzcxgBIAEoCUgAiAEBQgoKCF9hZGRyZXNzIh4KHEZpbmlzaFdvcmtzcGFjZU5vTGF5b3V0RmFjdHMiHwodRmluaXNoV29ya3NwYWNlU2Vzc2lvbkRlbGV0ZWQiHgocRmluaXNoV29ya3NwYWNlQWxyZWFkeVF1ZXVlZCIhCh9GaW5pc2hXb3Jrc3BhY2VBbHJlYWR5RGVwbG95aW5nIiQKIkZpbmlzaFdvcmtzcGFjZVJlcXVlc3Rlck1heU5vdExhbmQiWgocRmluaXNoV29ya3NwYWNlTWVyZ2VPZmZRdWV1ZRI6CgVjYXVzZRgBIAEoCzIrLmFnZW50cmVwbC52MS5NZXJnZVF1ZXVlU3RhdHVzT2ZmUXVldWVDYXVzZSIwCiFGaW5pc2hXb3Jrc3BhY2VOb0JyYW5jaENoZWNrZWRPdXQSCwoDZGlyGAEgASgJQipaKGFnZW50cmVwbC9wcm90by9hZ2VudHJlcGwvdjE7YWdlbnRyZXBsdjFiBnByb3RvMw", [file_agentrepl_v1_lifecycle_config_refusal, file_agentrepl_v1_family, file_agentrepl_v1_merge_queue_status, file_agentrepl_v1_merge_version_increment, file_agentrepl_v1_workspace_finish, file_agentrepl_v1_workspace_topology, file_workspace_v1_workspace]);
 
 /**
  * A request to end a workspace, saying how its work ended.
@@ -699,15 +702,6 @@ export type FinishWorkspaceError = Message<"agentrepl.v1.FinishWorkspaceError"> 
     case: "uncommittedChanges";
   } | {
     /**
-     * The worktree could not be removed. The session is stopped and the
-     * workspace stays open; nothing of the finish was recorded.
-     *
-     * @generated from field: agentrepl.v1.FinishWorkspaceWorktreeRemovalFailed worktree_removal_failed = 24;
-     */
-    value: FinishWorkspaceWorktreeRemovalFailed;
-    case: "worktreeRemovalFailed";
-  } | {
-    /**
      * A landing whose target -- the workspace it lands into
      * (WorkspaceLandingTarget.workspace) -- is finished: `parent` names that
      * target and the `finished` arm is set. A finish that de-parented its
@@ -760,35 +754,6 @@ export const FinishWorkspaceUncommittedChangesSchema: GenMessage<FinishWorkspace
   messageDesc(file_agentrepl_v1_endpoint_finish_workspace, 12);
 
 /**
- * The worktree a finish would have removed could not be.
- *
- * @generated from message agentrepl.v1.FinishWorkspaceWorktreeRemovalFailed
- */
-export type FinishWorkspaceWorktreeRemovalFailed = Message<"agentrepl.v1.FinishWorkspaceWorktreeRemovalFailed"> & {
-  /**
-   * The worktree that is still on disk.
-   *
-   * @generated from field: string dir = 1;
-   */
-  dir: string;
-
-  /**
-   * Git's or the file system's own account of the failure, for a human and
-   * for logs; never switched on.
-   *
-   * @generated from field: string detail = 2;
-   */
-  detail: string;
-};
-
-/**
- * Describes the message agentrepl.v1.FinishWorkspaceWorktreeRemovalFailed.
- * Use `create(FinishWorkspaceWorktreeRemovalFailedSchema)` to create a new message.
- */
-export const FinishWorkspaceWorktreeRemovalFailedSchema: GenMessage<FinishWorkspaceWorktreeRemovalFailed> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_finish_workspace, 13);
-
-/**
  * A finish whose placement differs from its one-shot's stored placement.
  *
  * @generated from message agentrepl.v1.FinishWorkspacePlacementConflictsWithStored
@@ -815,7 +780,7 @@ export type FinishWorkspacePlacementConflictsWithStored = Message<"agentrepl.v1.
  * Use `create(FinishWorkspacePlacementConflictsWithStoredSchema)` to create a new message.
  */
 export const FinishWorkspacePlacementConflictsWithStoredSchema: GenMessage<FinishWorkspacePlacementConflictsWithStored> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_finish_workspace, 14);
+  messageDesc(file_agentrepl_v1_endpoint_finish_workspace, 13);
 
 /**
  * The id names no workspace the daemon holds.
@@ -830,7 +795,7 @@ export type FinishWorkspaceUnknownWorkspace = Message<"agentrepl.v1.FinishWorksp
  * Use `create(FinishWorkspaceUnknownWorkspaceSchema)` to create a new message.
  */
 export const FinishWorkspaceUnknownWorkspaceSchema: GenMessage<FinishWorkspaceUnknownWorkspace> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_finish_workspace, 15);
+  messageDesc(file_agentrepl_v1_endpoint_finish_workspace, 14);
 
 /**
  * The request's ref disagrees with the registry.
@@ -851,7 +816,7 @@ export type FinishWorkspaceWorkspaceRefMismatch = Message<"agentrepl.v1.FinishWo
  * Use `create(FinishWorkspaceWorkspaceRefMismatchSchema)` to create a new message.
  */
 export const FinishWorkspaceWorkspaceRefMismatchSchema: GenMessage<FinishWorkspaceWorkspaceRefMismatch> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_finish_workspace, 16);
+  messageDesc(file_agentrepl_v1_endpoint_finish_workspace, 15);
 
 /**
  * The workspace moved to a successor daemon.
@@ -872,7 +837,7 @@ export type FinishWorkspaceTransferringAway = Message<"agentrepl.v1.FinishWorksp
  * Use `create(FinishWorkspaceTransferringAwaySchema)` to create a new message.
  */
 export const FinishWorkspaceTransferringAwaySchema: GenMessage<FinishWorkspaceTransferringAway> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_finish_workspace, 17);
+  messageDesc(file_agentrepl_v1_endpoint_finish_workspace, 16);
 
 /**
  * The workspace is still being adopted. Empty: retry once adopted.
@@ -898,7 +863,7 @@ export type FinishWorkspaceNotYetAdopted = Message<"agentrepl.v1.FinishWorkspace
  * Use `create(FinishWorkspaceNotYetAdoptedSchema)` to create a new message.
  */
 export const FinishWorkspaceNotYetAdoptedSchema: GenMessage<FinishWorkspaceNotYetAdopted> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_finish_workspace, 18);
+  messageDesc(file_agentrepl_v1_endpoint_finish_workspace, 17);
 
 /**
  * No layout facts are recorded for the workspace. Empty.
@@ -913,7 +878,7 @@ export type FinishWorkspaceNoLayoutFacts = Message<"agentrepl.v1.FinishWorkspace
  * Use `create(FinishWorkspaceNoLayoutFactsSchema)` to create a new message.
  */
 export const FinishWorkspaceNoLayoutFactsSchema: GenMessage<FinishWorkspaceNoLayoutFacts> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_finish_workspace, 19);
+  messageDesc(file_agentrepl_v1_endpoint_finish_workspace, 18);
 
 /**
  * The workspace's session is deleted. Empty.
@@ -928,7 +893,7 @@ export type FinishWorkspaceSessionDeleted = Message<"agentrepl.v1.FinishWorkspac
  * Use `create(FinishWorkspaceSessionDeletedSchema)` to create a new message.
  */
 export const FinishWorkspaceSessionDeletedSchema: GenMessage<FinishWorkspaceSessionDeleted> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_finish_workspace, 20);
+  messageDesc(file_agentrepl_v1_endpoint_finish_workspace, 19);
 
 /**
  * A deploy of this workspace is already waiting in the queue. Empty.
@@ -943,7 +908,7 @@ export type FinishWorkspaceAlreadyQueued = Message<"agentrepl.v1.FinishWorkspace
  * Use `create(FinishWorkspaceAlreadyQueuedSchema)` to create a new message.
  */
 export const FinishWorkspaceAlreadyQueuedSchema: GenMessage<FinishWorkspaceAlreadyQueued> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_finish_workspace, 21);
+  messageDesc(file_agentrepl_v1_endpoint_finish_workspace, 20);
 
 /**
  * A deploy of this workspace is already running. Empty.
@@ -958,7 +923,7 @@ export type FinishWorkspaceAlreadyDeploying = Message<"agentrepl.v1.FinishWorksp
  * Use `create(FinishWorkspaceAlreadyDeployingSchema)` to create a new message.
  */
 export const FinishWorkspaceAlreadyDeployingSchema: GenMessage<FinishWorkspaceAlreadyDeploying> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_finish_workspace, 22);
+  messageDesc(file_agentrepl_v1_endpoint_finish_workspace, 21);
 
 /**
  * The requester may not finish this workspace. Empty: the request's own refs
@@ -974,7 +939,7 @@ export type FinishWorkspaceRequesterMayNotLand = Message<"agentrepl.v1.FinishWor
  * Use `create(FinishWorkspaceRequesterMayNotLandSchema)` to create a new message.
  */
 export const FinishWorkspaceRequesterMayNotLandSchema: GenMessage<FinishWorkspaceRequesterMayNotLand> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_finish_workspace, 23);
+  messageDesc(file_agentrepl_v1_endpoint_finish_workspace, 22);
 
 /**
  * The workspace's merge stands off its queue.
@@ -995,7 +960,7 @@ export type FinishWorkspaceMergeOffQueue = Message<"agentrepl.v1.FinishWorkspace
  * Use `create(FinishWorkspaceMergeOffQueueSchema)` to create a new message.
  */
 export const FinishWorkspaceMergeOffQueueSchema: GenMessage<FinishWorkspaceMergeOffQueue> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_finish_workspace, 24);
+  messageDesc(file_agentrepl_v1_endpoint_finish_workspace, 23);
 
 /**
  * The worktree's HEAD is detached.
@@ -1016,5 +981,5 @@ export type FinishWorkspaceNoBranchCheckedOut = Message<"agentrepl.v1.FinishWork
  * Use `create(FinishWorkspaceNoBranchCheckedOutSchema)` to create a new message.
  */
 export const FinishWorkspaceNoBranchCheckedOutSchema: GenMessage<FinishWorkspaceNoBranchCheckedOut> = /*@__PURE__*/
-  messageDesc(file_agentrepl_v1_endpoint_finish_workspace, 25);
+  messageDesc(file_agentrepl_v1_endpoint_finish_workspace, 24);
 

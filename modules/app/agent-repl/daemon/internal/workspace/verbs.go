@@ -109,13 +109,17 @@ type verbs struct {
 	// (SettleMissingDirectory). Each is held across the whole step, so a
 	// second step never finds a directory the first is still restoring, and
 	// never answers before the first has bound the restored workspace's
-	// views (open.go).
+	// views (open.go). A finish holds it from just before its record until
+	// its worktree is gone (finish.go leaveTreeBehind), so no step acts on a
+	// tree that is being removed.
 	dirGates keyedmutex.Set[ids.WorkspaceID]
-	// finishGates hold, per workspace, a finish from the end of its session
-	// until its finish is recorded (finish.go), and every status read passes
-	// through the workspace's gate first (status.go). So no status read ever
-	// answers "open" for a workspace whose worktree its finish is removing.
-	finishGates keyedmutex.Set[ids.WorkspaceID]
+	// repoTreeRemovals serialize, per repository directory, the removals of
+	// finished workspaces' worktrees (linkedtree.go removeLinkedTree).
+	repoTreeRemovals keyedmutex.Set[string]
+	// treeRemovals counts the finished workspaces whose worktree is still
+	// being removed (finish.go leaveTreeBehind), so whoever must know a
+	// removal is done waits for it.
+	treeRemovals sync.WaitGroup
 	// intakeHandoffs makes a card's question handed to its open intake
 	// workspace and that intake's retirement one after the other (intake.go
 	// AskAboutCard, retireIntake).

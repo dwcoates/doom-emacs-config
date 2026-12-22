@@ -351,10 +351,6 @@ const (
 	// ArmPurging is an OpenWorkspace of a workspace whose purge has begun
 	// (purge.go): its transcripts and record are being deleted.
 	ArmPurging = "purging"
-	// ArmWorktreeRemovalFailed is a FinishWorkspace whose worktree could not
-	// be removed. It carries the worktree as `dir` and git's or the file
-	// system's own account as `detail`.
-	ArmWorktreeRemovalFailed = "worktree_removal_failed"
 	// ArmUnreadable is a ListWorkspaceTranscripts whose shim could not read the
 	// vendor project directory. It carries the path and the read's own account.
 	ArmUnreadable = "unreadable"

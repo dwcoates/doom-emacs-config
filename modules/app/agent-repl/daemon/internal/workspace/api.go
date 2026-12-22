@@ -506,8 +506,9 @@ type Verbs interface {
 	// opened.
 	OpenToRevertMerge(ctx context.Context, ws ids.WorkspaceID, progress OpenProgress) error
 	// Finish ends a workspace whose work was delivered or abandoned
-	// (finish.go): its session ends, its worktree is removed, and the finish
-	// is recorded with BY and OUTCOME. It REQUIRES QUIET: no turn in flight,
+	// (finish.go): its session ends, the finish is recorded with BY and
+	// OUTCOME, and its worktree is removed in the background after the
+	// answer. It REQUIRES QUIET: no turn in flight,
 	// no live work, no queued merge. The refusal manifests in
 	// the footer, not only in the answer. CHILDREN is the family rule it
 	// applies: wsm.ChildrenHold refuses it over open children, and

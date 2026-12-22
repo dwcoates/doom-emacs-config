@@ -11,8 +11,11 @@ import (
 
 	conversationv1 "agentrepl/proto/conversation/v1"
 
+	"agentrepl/logging/logsite"
+
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/ids"
+	"agent-repld/internal/inflight"
 	"agent-repld/internal/resolve/footer"
 	"agent-repld/internal/wsm"
 )
@@ -29,10 +32,14 @@ import (
 // A WORKSPACE WITH OPEN CHILDREN IS NOT FINISHED: the finish is refused with
 // the children named (wsm.HasOpenChildrenError, has_open_children).
 //
-// WHAT A FINISH LEAVES (leaveTree): the session is ended and the linked
-// worktree removed; the branch, the transcripts and the record stay, so a
-// reopen checks the branch out again and resumes the conversation. The daemon
-// purges the workspace three days later (purge.go).
+// WHAT A FINISH LEAVES: the session is ended and the linked worktree removed;
+// the branch, the transcripts and the record stay, so a reopen checks the
+// branch out again and resumes the conversation. The daemon purges the
+// workspace three days later (purge.go).
+//
+// IT ANSWERS ONCE THE FINISH IS RECORDED AND PUBLISHED, so the workspace
+// leaves every view at once; the worktree is removed in the background
+// (leaveTreeBehind).
 func (v *verbs) Finish(ctx context.Context, ws ids.WorkspaceID, by wsm.FinishCause, outcome wsm.FinishOutcome, children wsm.ChildrenPolicy) error {
 	return v.finish(ctx, ws, by, outcome, children, true)
 }
@@ -102,13 +109,29 @@ func (v *verbs) finish(ctx context.Context, ws ids.WorkspaceID, by wsm.FinishCau
 	if err := v.refuseFinish(ctx, log, record, by, children, interrupted); err != nil {
 		return err
 	}
-	releaseGate, err := v.leaveTree(ctx, log, record, outcome)
-	if err != nil {
+	// A DELIVERED FINISH REMOVES ONLY A CLEAN TREE: uncommitted or untracked
+	// content is refused BEFORE the session is ended, so a refused finish
+	// changes nothing. An ABANDONED finish removes the tree with whatever it
+	// holds: abandoning is the intent to throw it away, and its committed work
+	// survives on the branch.
+	if err := v.refuseUncommitted(ctx, log, record, outcome); err != nil {
 		return err
 	}
-	err = v.markFinished(ctx, ws, wsm.Finish{At: v.now(), By: by, Outcome: outcome}, children)
-	releaseGate()
+	tree, err := v.linkedTreeOf(ctx, log, opFinish, record,
+		logsite.Msg("could not tell whether the worktree is present; nothing was changed"),
+		logsite.Msg("could not resolve the repository to remove the worktree from; nothing was changed"))
 	if err != nil {
+		return fmt.Errorf("finish %q: %w", ws, err)
+	}
+	if _, err := v.endSession(ctx, log, ws, "FinishWorkspace"); err != nil {
+		return fmt.Errorf("finish %q: %w", ws, err)
+	}
+	// THE DIRECTORY GATE IS TAKEN BEFORE THE RECORD, and given back once the
+	// tree is gone (leaveTreeBehind), so no reopen of the finished workspace
+	// falls between the two.
+	releaseDir := v.dirGates.Lock(ws)
+	if err := v.markFinished(ctx, ws, wsm.Finish{At: v.now(), By: by, Outcome: outcome}, children); err != nil {
+		releaseDir()
 		// A PARENT WITH OPEN CHILDREN STAYS OPEN (wsm/family.go): the refusal
 		// is the answer, mapped onto has_open_children. refuseFinish read the
 		// rule ahead of the write; the write's own transaction is the
@@ -116,11 +139,12 @@ func (v *verbs) finish(ctx context.Context, ws ids.WorkspaceID, by wsm.FinishCau
 		if refusedByFamily(log, opFinish, err) {
 			return err
 		}
-		log.Error(opFinish, "could not record the finish; the session is ended and the worktree removed, and the workspace stays open", dlog.Context{"outcome": outcome.String(), "children": children.String(), "cause": err.Error()})
+		log.Error(opFinish, "could not record the finish; the session is ended, and the workspace stays open with its worktree", dlog.Context{"outcome": outcome.String(), "children": children.String(), "cause": err.Error()})
 		return fmt.Errorf("finish %q: %w", ws, err)
 	}
 	release()
 	v.recordFinished(ctx, log, record, outcome)
+	v.leaveTreeBehind(ctx, log, record, outcome, tree, releaseDir)
 	return nil
 }
 
@@ -186,102 +210,68 @@ func (v *verbs) releaseFinishLease(ctx context.Context, log dlog.Logger, ws ids.
 }
 
 // recordFinished is every finish's tail once the record is written: the
-// footer's finish-blocked state is retired, the finish is recorded, the
-// workspace's log sinks are evicted, and the roster is republished.
+// footer's finish-blocked state is retired, the finish is recorded, and the
+// roster is republished.
 func (v *verbs) recordFinished(ctx context.Context, log dlog.Logger, record wsm.Workspace, outcome wsm.FinishOutcome) {
 	v.deps.Footer.SetFinishing(record.ID, nil)
 
-	// THE FINISH IS RECORDED BEFORE THE SINKS ARE EVICTED. This logger writes
-	// through the workspace's own durable sink, and eviction releases exactly
-	// that: recorded afterwards, the one record explaining why the workspace's
-	// log ends here would be written into a sink nobody holds any more.
 	log.Info(opFinish, "finished the workspace", dlog.Context{"dir": record.Dir, "outcome": outcome.String()})
-
-	// A failed eviction is a LEAK rather than a correctness failure, so it
-	// warns instead of refusing a finish the record already says happened.
-	if err := v.deps.Log.Evict(record.Dir); err != nil {
-		log.Warn(opFinish, "could not evict the workspace log sinks", dlog.Context{
-			"dir": record.Dir, "cause": err.Error(),
-		})
-	}
 	v.deps.Merge.OnWorkspaceFinished(ctx, record.ID)
 	v.republishRegistry(ctx, log, opFinish)
 }
 
-// leaveTree is what a finish of RECORD as OUTCOME leaves behind: its session is
-// ended and, for a repository workspace, its linked worktree is removed. The
-// branch and the transcripts stay.
+// leaveTreeBehind is the SLOW HALF of a finish, run in the background once the
+// finish is recorded and published (owner request, 2026-12-21): TREE, when the
+// workspace had one, is removed, and the workspace's log sinks are evicted.
+// Removing a worktree took about 0.9s of a 1.1s finish, and nothing the user
+// sees waits for it: the row is finished already.
 //
-// A DELIVERED FINISH REMOVES ONLY A CLEAN TREE: uncommitted or untracked
-// content is refused (`uncommitted_changes`) BEFORE the session is ended, so a
-// refused finish changes nothing. An ABANDONED finish removes the tree with
-// whatever it holds: abandoning is the intent to throw it away, and its
-// committed work survives on the branch.
+// RELEASE GIVES BACK THE WORKSPACE'S DIRECTORY GATE (dirGates), which the
+// finish took BEFORE it recorded itself. So a reopen asked meanwhile waits for
+// the removal and then restores the tree from its branch, and never finds a
+// tree that is being removed.
 //
-// A TREE ALREADY GONE (the user deleted it, or the daemon is finishing the
-// workspace because it was) is nothing to remove. A repository's lead never
-// finishes, so its main worktree never reaches here; a zettel chat thread has
-// no tree.
-//
-// THE WORKSPACE'S FINISH GATE IS HELD FROM THE END OF ITS SESSION, and leaveTree
-// answers its release, which the caller calls once the finish is recorded or
-// failed to be. The worktree goes before the record says finished, and a
-// client that sees the directory vanish asks the workspace's status
-// (GetWorkspaceStatus): read in between, it answered "open", and Emacs warned
-// that an open workspace had lost its directory (2026-12-14 22:27:28,
-// landed-record-gone-compaction, 0.5s before its abandoned finish was
-// recorded). Status passes through the gate, so it answers after the record.
-// A failure returned here has released the gate already.
-func (v *verbs) leaveTree(ctx context.Context, log dlog.Logger, record wsm.Workspace, outcome wsm.FinishOutcome) (func(), error) {
-	ws := record.ID
-	hasTree := false
-	if record.Kind == wsm.WorkspaceKindRepository {
-		present, err := dirPresent(record.Dir)
-		if err != nil {
-			log.Error(opFinish, "could not tell whether the worktree is present; nothing was changed", dlog.Context{"dir": record.Dir, "cause": err.Error()})
-			return nil, fmt.Errorf("finish %q: stat the worktree: %w", ws, err)
+// A REMOVAL THAT FAILS, or that a daemon's exit cuts short, leaves the
+// workspace finished with its tree on disk, recorded at ERROR; the workspace's
+// purge removes it (removeLeftTree).
+func (v *verbs) leaveTreeBehind(ctx context.Context, log dlog.Logger, record wsm.Workspace, outcome wsm.FinishOutcome, tree *linkedTree, release func()) {
+	// The request that asked for the finish is answered, and ends its context.
+	ctx = context.WithoutCancel(ctx)
+	v.treeRemovals.Add(1)
+	inflight.Go(func() {
+		defer v.treeRemovals.Done()
+		defer release()
+		v.removeFinishedTree(ctx, log, record, outcome, tree)
+		// THE SINKS ARE EVICTED LAST: this logger writes through the
+		// workspace's own durable sink, which the eviction releases. A
+		// failed eviction is a LEAK, so it warns.
+		if err := v.deps.Log.Evict(record.Dir); err != nil {
+			log.Warn(opFinish, "could not evict the workspace log sinks", dlog.Context{
+				"dir": record.Dir, "cause": err.Error(),
+			})
 		}
-		hasTree = present
-	}
-	if hasTree {
-		if err := v.refuseUncommitted(ctx, log, record, outcome); err != nil {
-			return nil, err
-		}
-	}
-	if _, err := v.endSession(ctx, log, ws, "FinishWorkspace"); err != nil {
-		return nil, fmt.Errorf("finish %q: %w", ws, err)
-	}
-	release := v.finishGates.Lock(ws)
-	if err := v.removeTree(ctx, log, record, outcome, hasTree); err != nil {
-		release()
-		return nil, err
-	}
-	return release, nil
+	})
 }
 
-// removeTree removes RECORD's linked worktree for a finish as OUTCOME, when
-// HASTREE says it has one: leaveTree's removal, made under the finish gate.
-func (v *verbs) removeTree(ctx context.Context, log dlog.Logger, record wsm.Workspace, outcome wsm.FinishOutcome, hasTree bool) error {
-	if !hasTree {
+// removeFinishedTree removes TREE, a finished workspace's linked worktree,
+// keeping its branch. A DELIVERED finish removes only a clean tree, so content
+// written since the finish judged it clean is refused by git and kept; an
+// ABANDONED one removes the tree with whatever it holds.
+func (v *verbs) removeFinishedTree(ctx context.Context, log dlog.Logger, record wsm.Workspace, outcome wsm.FinishOutcome, tree *linkedTree) {
+	if tree == nil {
 		log.Debug(opFinish, "no worktree to remove", dlog.Context{"dir": record.Dir, "kind": string(record.Kind)})
-		return nil
-	}
-	repo, err := v.repoDirOf(ctx, record)
-	if err != nil {
-		log.Error(opFinish, "could not resolve the repository to remove the worktree from; the session is ended and the workspace stays open", dlog.Context{"cause": err.Error()})
-		return fmt.Errorf("finish %q: %w", record.ID, err)
+		return
 	}
 	remove := v.deps.Git.RemoveWorktree
 	if outcome == wsm.OutcomeDelivered {
 		remove = v.deps.Git.RemoveCleanWorktree
 	}
-	if err := remove(ctx, repo, record.Dir); err != nil {
-		return refuseWith(log, "FinishWorkspace", ArmWorktreeRemovalFailed,
-			fmt.Sprintf("removing the worktree %s: %v", record.Dir, err),
-			false, map[string]any{"dir": record.Dir, "detail": err.Error()})
+	fields := dlog.Context{"dir": tree.dir, "branch": tree.branch, "outcome": outcome.String()}
+	if err := v.removeLinkedTree(ctx, *tree, remove); err != nil {
+		log.Error(opFinish, "could not remove the finished workspace's worktree; it stays on disk until the workspace is purged", dlog.WithCause(fields, err))
+		return
 	}
-	log.Info(opFinish, "removed the worktree; its branch is kept", dlog.Context{"dir": record.Dir, "branch": record.Branch, "outcome": outcome.String()})
-	return nil
+	log.Info(opFinish, "removed the worktree; its branch is kept", fields)
 }
 
 // refuseUncommitted refuses a DELIVERED finish of RECORD whose worktree holds

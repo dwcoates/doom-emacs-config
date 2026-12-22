@@ -237,6 +237,8 @@ Two marks an agent sets on its own workspace show on every surface:
   - A delivered finish is refused while the worktree holds uncommitted changes; commit them, or finish it as abandoned.
   - A workspace that is still busy (a turn running, detached work, a merge in line) is not finished, and the footer says why.
   - A prompt still held never stops the finish: it stays held, and reopening the workspace delivers it.
+  - The workspace leaves the sidebar and the tab bar at once; its worktree is removed in the background.
+    - Reopening it while the worktree is still being removed waits for the removal, then checks the branch out again.
   - A workspace with open children asks one key: `This workspace has children. Cancel (x), Close all (a), Close and de-parent children (c)`.
     - `x` cancels: nothing changes.
     - `a` finishes every open child, and every workspace landing into it, with the same outcome, then the workspace.

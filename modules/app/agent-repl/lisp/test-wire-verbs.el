@@ -3050,14 +3050,6 @@ the frozen schema declares."
                      "{\"uncommittedChanges\":{\"dir\":\"/w/one\",\"detail\":\"M a.el\"}}"))
                    '(:cause (:arm :uncommitted-changes :value (:dir "/w/one" :detail "M a.el")))))))
 
-(ert-deftest agent-repl-test-wire-verbs-finish-error-worktree-removal-failed-arm ()
-  "FinishWorkspaceError's `worktree_removal_failed' arm decodes its dir and detail."
-  (agent-repl-test-wire-verbs--with-common
-    (should (equal (agent-repl-wire-decode-finish-workspace-error
-                    (agent-repl-test-wire-verbs--parse
-                     "{\"worktreeRemovalFailed\":{\"dir\":\"/w/one\",\"detail\":\"busy\"}}"))
-                   '(:cause (:arm :worktree-removal-failed :value (:dir "/w/one" :detail "busy")))))))
-
 (ert-deftest agent-repl-test-wire-verbs-finish-error-dir-detail-refuses-an-unknown-field ()
   "A (dir, detail) finish refusal carrying anything else is refused."
   (agent-repl-test-wire-verbs--with-common
@@ -3086,7 +3078,7 @@ at."
   (should (equal (sort (agent-repl-test--generated-oneof-arms
                         "agentrepl/v1/endpoint_finish_workspace.pb.go" "FinishWorkspaceError")
                        #'string<)
-                 (sort (list "unknownWorkspace" "workspaceRefMismatch" "transferringAway" "notYetAdopted" "noLayoutFacts" "sessionDeleted" "alreadyQueued" "alreadyDeploying" "versionIncrementRequired" "versionIncrementUnexpected" "requesterMayNotLand" "noBranchCheckedOut" "hasOpenChildren" "noDeployConfig" "deployConfigInvalid" "placementBehindNotInLine" "mergeOffQueue" "placementConflictsWithStored" "blocked" "repositoryLead" "uncommittedChanges" "worktreeRemovalFailed" "parentNotOpen")
+                 (sort (list "unknownWorkspace" "workspaceRefMismatch" "transferringAway" "notYetAdopted" "noLayoutFacts" "sessionDeleted" "alreadyQueued" "alreadyDeploying" "versionIncrementRequired" "versionIncrementUnexpected" "requesterMayNotLand" "noBranchCheckedOut" "hasOpenChildren" "noDeployConfig" "deployConfigInvalid" "placementBehindNotInLine" "mergeOffQueue" "placementConflictsWithStored" "blocked" "repositoryLead" "uncommittedChanges" "parentNotOpen")
                        #'string<))))
 
 (ert-deftest agent-repl-test-wire-verbs-finish-error-placement-conflicts-with-stored-arm ()

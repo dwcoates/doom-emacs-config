@@ -14,8 +14,11 @@
 //   - ABANDONED: the work was given up. The workspace finishes once it is
 //     quiet.
 //
-// WHAT A FINISH LEAVES. The workspace's session is stopped and its linked
-// worktree is removed; its branch, its transcripts and its record stay, so
+// WHAT A FINISH LEAVES. The workspace's session is stopped, the finish is
+// recorded and the roster republished, and the finish is answered; its linked
+// worktree is then removed in the background, so no finish waits for it. A
+// removal that fails is the daemon's own record, and the purge below removes
+// the tree. Its branch, its transcripts and its record stay, so
 // OpenWorkspace brings it back by checking the branch out again. A zettel chat
 // thread has no worktree, so its finish removes nothing. THREE DAYS after it
 // finishes the daemon PURGES the workspace on its own: its transcripts, a
@@ -907,7 +910,6 @@ type FinishWorkspaceError struct {
 	//	*FinishWorkspaceError_Blocked
 	//	*FinishWorkspaceError_RepositoryLead
 	//	*FinishWorkspaceError_UncommittedChanges
-	//	*FinishWorkspaceError_WorktreeRemovalFailed
 	//	*FinishWorkspaceError_ParentNotOpen
 	Cause         isFinishWorkspaceError_Cause `protobuf_oneof:"cause"`
 	unknownFields protoimpl.UnknownFields
@@ -1140,15 +1142,6 @@ func (x *FinishWorkspaceError) GetUncommittedChanges() *FinishWorkspaceUncommitt
 	return nil
 }
 
-func (x *FinishWorkspaceError) GetWorktreeRemovalFailed() *FinishWorkspaceWorktreeRemovalFailed {
-	if x != nil {
-		if x, ok := x.Cause.(*FinishWorkspaceError_WorktreeRemovalFailed); ok {
-			return x.WorktreeRemovalFailed
-		}
-	}
-	return nil
-}
-
 func (x *FinishWorkspaceError) GetParentNotOpen() *WorkspaceParentNotOpen {
 	if x != nil {
 		if x, ok := x.Cause.(*FinishWorkspaceError_ParentNotOpen); ok {
@@ -1291,12 +1284,6 @@ type FinishWorkspaceError_UncommittedChanges struct {
 	UncommittedChanges *FinishWorkspaceUncommittedChanges `protobuf:"bytes,23,opt,name=uncommitted_changes,json=uncommittedChanges,proto3,oneof"`
 }
 
-type FinishWorkspaceError_WorktreeRemovalFailed struct {
-	// The worktree could not be removed. The session is stopped and the
-	// workspace stays open; nothing of the finish was recorded.
-	WorktreeRemovalFailed *FinishWorkspaceWorktreeRemovalFailed `protobuf:"bytes,24,opt,name=worktree_removal_failed,json=worktreeRemovalFailed,proto3,oneof"`
-}
-
 type FinishWorkspaceError_ParentNotOpen struct {
 	// A landing whose target -- the workspace it lands into
 	// (WorkspaceLandingTarget.workspace) -- is finished: `parent` names that
@@ -1349,8 +1336,6 @@ func (*FinishWorkspaceError_Blocked) isFinishWorkspaceError_Cause() {}
 func (*FinishWorkspaceError_RepositoryLead) isFinishWorkspaceError_Cause() {}
 
 func (*FinishWorkspaceError_UncommittedChanges) isFinishWorkspaceError_Cause() {}
-
-func (*FinishWorkspaceError_WorktreeRemovalFailed) isFinishWorkspaceError_Cause() {}
 
 func (*FinishWorkspaceError_ParentNotOpen) isFinishWorkspaceError_Cause() {}
 
@@ -1410,62 +1395,6 @@ func (x *FinishWorkspaceUncommittedChanges) GetDetail() string {
 	return ""
 }
 
-// The worktree a finish would have removed could not be.
-type FinishWorkspaceWorktreeRemovalFailed struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// The worktree that is still on disk.
-	Dir string `protobuf:"bytes,1,opt,name=dir,proto3" json:"dir,omitempty"`
-	// Git's or the file system's own account of the failure, for a human and
-	// for logs; never switched on.
-	Detail        string `protobuf:"bytes,2,opt,name=detail,proto3" json:"detail,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *FinishWorkspaceWorktreeRemovalFailed) Reset() {
-	*x = FinishWorkspaceWorktreeRemovalFailed{}
-	mi := &file_agentrepl_v1_endpoint_finish_workspace_proto_msgTypes[13]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *FinishWorkspaceWorktreeRemovalFailed) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*FinishWorkspaceWorktreeRemovalFailed) ProtoMessage() {}
-
-func (x *FinishWorkspaceWorktreeRemovalFailed) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_finish_workspace_proto_msgTypes[13]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use FinishWorkspaceWorktreeRemovalFailed.ProtoReflect.Descriptor instead.
-func (*FinishWorkspaceWorktreeRemovalFailed) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_finish_workspace_proto_rawDescGZIP(), []int{13}
-}
-
-func (x *FinishWorkspaceWorktreeRemovalFailed) GetDir() string {
-	if x != nil {
-		return x.Dir
-	}
-	return ""
-}
-
-func (x *FinishWorkspaceWorktreeRemovalFailed) GetDetail() string {
-	if x != nil {
-		return x.Detail
-	}
-	return ""
-}
-
 // A finish whose placement differs from its one-shot's stored placement.
 type FinishWorkspacePlacementConflictsWithStored struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -1480,7 +1409,7 @@ type FinishWorkspacePlacementConflictsWithStored struct {
 
 func (x *FinishWorkspacePlacementConflictsWithStored) Reset() {
 	*x = FinishWorkspacePlacementConflictsWithStored{}
-	mi := &file_agentrepl_v1_endpoint_finish_workspace_proto_msgTypes[14]
+	mi := &file_agentrepl_v1_endpoint_finish_workspace_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1492,7 +1421,7 @@ func (x *FinishWorkspacePlacementConflictsWithStored) String() string {
 func (*FinishWorkspacePlacementConflictsWithStored) ProtoMessage() {}
 
 func (x *FinishWorkspacePlacementConflictsWithStored) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_finish_workspace_proto_msgTypes[14]
+	mi := &file_agentrepl_v1_endpoint_finish_workspace_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1505,7 +1434,7 @@ func (x *FinishWorkspacePlacementConflictsWithStored) ProtoReflect() protoreflec
 
 // Deprecated: Use FinishWorkspacePlacementConflictsWithStored.ProtoReflect.Descriptor instead.
 func (*FinishWorkspacePlacementConflictsWithStored) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_finish_workspace_proto_rawDescGZIP(), []int{14}
+	return file_agentrepl_v1_endpoint_finish_workspace_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *FinishWorkspacePlacementConflictsWithStored) GetStored() *MergeQueuePlacement {
@@ -1531,7 +1460,7 @@ type FinishWorkspaceUnknownWorkspace struct {
 
 func (x *FinishWorkspaceUnknownWorkspace) Reset() {
 	*x = FinishWorkspaceUnknownWorkspace{}
-	mi := &file_agentrepl_v1_endpoint_finish_workspace_proto_msgTypes[15]
+	mi := &file_agentrepl_v1_endpoint_finish_workspace_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1543,7 +1472,7 @@ func (x *FinishWorkspaceUnknownWorkspace) String() string {
 func (*FinishWorkspaceUnknownWorkspace) ProtoMessage() {}
 
 func (x *FinishWorkspaceUnknownWorkspace) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_finish_workspace_proto_msgTypes[15]
+	mi := &file_agentrepl_v1_endpoint_finish_workspace_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1556,7 +1485,7 @@ func (x *FinishWorkspaceUnknownWorkspace) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FinishWorkspaceUnknownWorkspace.ProtoReflect.Descriptor instead.
 func (*FinishWorkspaceUnknownWorkspace) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_finish_workspace_proto_rawDescGZIP(), []int{15}
+	return file_agentrepl_v1_endpoint_finish_workspace_proto_rawDescGZIP(), []int{14}
 }
 
 // The request's ref disagrees with the registry.
@@ -1570,7 +1499,7 @@ type FinishWorkspaceWorkspaceRefMismatch struct {
 
 func (x *FinishWorkspaceWorkspaceRefMismatch) Reset() {
 	*x = FinishWorkspaceWorkspaceRefMismatch{}
-	mi := &file_agentrepl_v1_endpoint_finish_workspace_proto_msgTypes[16]
+	mi := &file_agentrepl_v1_endpoint_finish_workspace_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1582,7 +1511,7 @@ func (x *FinishWorkspaceWorkspaceRefMismatch) String() string {
 func (*FinishWorkspaceWorkspaceRefMismatch) ProtoMessage() {}
 
 func (x *FinishWorkspaceWorkspaceRefMismatch) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_finish_workspace_proto_msgTypes[16]
+	mi := &file_agentrepl_v1_endpoint_finish_workspace_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1595,7 +1524,7 @@ func (x *FinishWorkspaceWorkspaceRefMismatch) ProtoReflect() protoreflect.Messag
 
 // Deprecated: Use FinishWorkspaceWorkspaceRefMismatch.ProtoReflect.Descriptor instead.
 func (*FinishWorkspaceWorkspaceRefMismatch) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_finish_workspace_proto_rawDescGZIP(), []int{16}
+	return file_agentrepl_v1_endpoint_finish_workspace_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *FinishWorkspaceWorkspaceRefMismatch) GetRegistryDir() string {
@@ -1616,7 +1545,7 @@ type FinishWorkspaceTransferringAway struct {
 
 func (x *FinishWorkspaceTransferringAway) Reset() {
 	*x = FinishWorkspaceTransferringAway{}
-	mi := &file_agentrepl_v1_endpoint_finish_workspace_proto_msgTypes[17]
+	mi := &file_agentrepl_v1_endpoint_finish_workspace_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1628,7 +1557,7 @@ func (x *FinishWorkspaceTransferringAway) String() string {
 func (*FinishWorkspaceTransferringAway) ProtoMessage() {}
 
 func (x *FinishWorkspaceTransferringAway) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_finish_workspace_proto_msgTypes[17]
+	mi := &file_agentrepl_v1_endpoint_finish_workspace_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1641,7 +1570,7 @@ func (x *FinishWorkspaceTransferringAway) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FinishWorkspaceTransferringAway.ProtoReflect.Descriptor instead.
 func (*FinishWorkspaceTransferringAway) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_finish_workspace_proto_rawDescGZIP(), []int{17}
+	return file_agentrepl_v1_endpoint_finish_workspace_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *FinishWorkspaceTransferringAway) GetAddress() string {
@@ -1667,7 +1596,7 @@ type FinishWorkspaceNotYetAdopted struct {
 
 func (x *FinishWorkspaceNotYetAdopted) Reset() {
 	*x = FinishWorkspaceNotYetAdopted{}
-	mi := &file_agentrepl_v1_endpoint_finish_workspace_proto_msgTypes[18]
+	mi := &file_agentrepl_v1_endpoint_finish_workspace_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1679,7 +1608,7 @@ func (x *FinishWorkspaceNotYetAdopted) String() string {
 func (*FinishWorkspaceNotYetAdopted) ProtoMessage() {}
 
 func (x *FinishWorkspaceNotYetAdopted) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_finish_workspace_proto_msgTypes[18]
+	mi := &file_agentrepl_v1_endpoint_finish_workspace_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1692,7 +1621,7 @@ func (x *FinishWorkspaceNotYetAdopted) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FinishWorkspaceNotYetAdopted.ProtoReflect.Descriptor instead.
 func (*FinishWorkspaceNotYetAdopted) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_finish_workspace_proto_rawDescGZIP(), []int{18}
+	return file_agentrepl_v1_endpoint_finish_workspace_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *FinishWorkspaceNotYetAdopted) GetAddress() string {
@@ -1711,7 +1640,7 @@ type FinishWorkspaceNoLayoutFacts struct {
 
 func (x *FinishWorkspaceNoLayoutFacts) Reset() {
 	*x = FinishWorkspaceNoLayoutFacts{}
-	mi := &file_agentrepl_v1_endpoint_finish_workspace_proto_msgTypes[19]
+	mi := &file_agentrepl_v1_endpoint_finish_workspace_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1723,7 +1652,7 @@ func (x *FinishWorkspaceNoLayoutFacts) String() string {
 func (*FinishWorkspaceNoLayoutFacts) ProtoMessage() {}
 
 func (x *FinishWorkspaceNoLayoutFacts) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_finish_workspace_proto_msgTypes[19]
+	mi := &file_agentrepl_v1_endpoint_finish_workspace_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1736,7 +1665,7 @@ func (x *FinishWorkspaceNoLayoutFacts) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FinishWorkspaceNoLayoutFacts.ProtoReflect.Descriptor instead.
 func (*FinishWorkspaceNoLayoutFacts) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_finish_workspace_proto_rawDescGZIP(), []int{19}
+	return file_agentrepl_v1_endpoint_finish_workspace_proto_rawDescGZIP(), []int{18}
 }
 
 // The workspace's session is deleted. Empty.
@@ -1748,7 +1677,7 @@ type FinishWorkspaceSessionDeleted struct {
 
 func (x *FinishWorkspaceSessionDeleted) Reset() {
 	*x = FinishWorkspaceSessionDeleted{}
-	mi := &file_agentrepl_v1_endpoint_finish_workspace_proto_msgTypes[20]
+	mi := &file_agentrepl_v1_endpoint_finish_workspace_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1760,7 +1689,7 @@ func (x *FinishWorkspaceSessionDeleted) String() string {
 func (*FinishWorkspaceSessionDeleted) ProtoMessage() {}
 
 func (x *FinishWorkspaceSessionDeleted) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_finish_workspace_proto_msgTypes[20]
+	mi := &file_agentrepl_v1_endpoint_finish_workspace_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1773,7 +1702,7 @@ func (x *FinishWorkspaceSessionDeleted) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FinishWorkspaceSessionDeleted.ProtoReflect.Descriptor instead.
 func (*FinishWorkspaceSessionDeleted) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_finish_workspace_proto_rawDescGZIP(), []int{20}
+	return file_agentrepl_v1_endpoint_finish_workspace_proto_rawDescGZIP(), []int{19}
 }
 
 // A deploy of this workspace is already waiting in the queue. Empty.
@@ -1785,7 +1714,7 @@ type FinishWorkspaceAlreadyQueued struct {
 
 func (x *FinishWorkspaceAlreadyQueued) Reset() {
 	*x = FinishWorkspaceAlreadyQueued{}
-	mi := &file_agentrepl_v1_endpoint_finish_workspace_proto_msgTypes[21]
+	mi := &file_agentrepl_v1_endpoint_finish_workspace_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1797,7 +1726,7 @@ func (x *FinishWorkspaceAlreadyQueued) String() string {
 func (*FinishWorkspaceAlreadyQueued) ProtoMessage() {}
 
 func (x *FinishWorkspaceAlreadyQueued) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_finish_workspace_proto_msgTypes[21]
+	mi := &file_agentrepl_v1_endpoint_finish_workspace_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1810,7 +1739,7 @@ func (x *FinishWorkspaceAlreadyQueued) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FinishWorkspaceAlreadyQueued.ProtoReflect.Descriptor instead.
 func (*FinishWorkspaceAlreadyQueued) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_finish_workspace_proto_rawDescGZIP(), []int{21}
+	return file_agentrepl_v1_endpoint_finish_workspace_proto_rawDescGZIP(), []int{20}
 }
 
 // A deploy of this workspace is already running. Empty.
@@ -1822,7 +1751,7 @@ type FinishWorkspaceAlreadyDeploying struct {
 
 func (x *FinishWorkspaceAlreadyDeploying) Reset() {
 	*x = FinishWorkspaceAlreadyDeploying{}
-	mi := &file_agentrepl_v1_endpoint_finish_workspace_proto_msgTypes[22]
+	mi := &file_agentrepl_v1_endpoint_finish_workspace_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1834,7 +1763,7 @@ func (x *FinishWorkspaceAlreadyDeploying) String() string {
 func (*FinishWorkspaceAlreadyDeploying) ProtoMessage() {}
 
 func (x *FinishWorkspaceAlreadyDeploying) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_finish_workspace_proto_msgTypes[22]
+	mi := &file_agentrepl_v1_endpoint_finish_workspace_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1847,7 +1776,7 @@ func (x *FinishWorkspaceAlreadyDeploying) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FinishWorkspaceAlreadyDeploying.ProtoReflect.Descriptor instead.
 func (*FinishWorkspaceAlreadyDeploying) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_finish_workspace_proto_rawDescGZIP(), []int{22}
+	return file_agentrepl_v1_endpoint_finish_workspace_proto_rawDescGZIP(), []int{21}
 }
 
 // The requester may not finish this workspace. Empty: the request's own refs
@@ -1860,7 +1789,7 @@ type FinishWorkspaceRequesterMayNotLand struct {
 
 func (x *FinishWorkspaceRequesterMayNotLand) Reset() {
 	*x = FinishWorkspaceRequesterMayNotLand{}
-	mi := &file_agentrepl_v1_endpoint_finish_workspace_proto_msgTypes[23]
+	mi := &file_agentrepl_v1_endpoint_finish_workspace_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1872,7 +1801,7 @@ func (x *FinishWorkspaceRequesterMayNotLand) String() string {
 func (*FinishWorkspaceRequesterMayNotLand) ProtoMessage() {}
 
 func (x *FinishWorkspaceRequesterMayNotLand) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_finish_workspace_proto_msgTypes[23]
+	mi := &file_agentrepl_v1_endpoint_finish_workspace_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1885,7 +1814,7 @@ func (x *FinishWorkspaceRequesterMayNotLand) ProtoReflect() protoreflect.Message
 
 // Deprecated: Use FinishWorkspaceRequesterMayNotLand.ProtoReflect.Descriptor instead.
 func (*FinishWorkspaceRequesterMayNotLand) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_finish_workspace_proto_rawDescGZIP(), []int{23}
+	return file_agentrepl_v1_endpoint_finish_workspace_proto_rawDescGZIP(), []int{22}
 }
 
 // The workspace's merge stands off its queue.
@@ -1899,7 +1828,7 @@ type FinishWorkspaceMergeOffQueue struct {
 
 func (x *FinishWorkspaceMergeOffQueue) Reset() {
 	*x = FinishWorkspaceMergeOffQueue{}
-	mi := &file_agentrepl_v1_endpoint_finish_workspace_proto_msgTypes[24]
+	mi := &file_agentrepl_v1_endpoint_finish_workspace_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1911,7 +1840,7 @@ func (x *FinishWorkspaceMergeOffQueue) String() string {
 func (*FinishWorkspaceMergeOffQueue) ProtoMessage() {}
 
 func (x *FinishWorkspaceMergeOffQueue) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_finish_workspace_proto_msgTypes[24]
+	mi := &file_agentrepl_v1_endpoint_finish_workspace_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1924,7 +1853,7 @@ func (x *FinishWorkspaceMergeOffQueue) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FinishWorkspaceMergeOffQueue.ProtoReflect.Descriptor instead.
 func (*FinishWorkspaceMergeOffQueue) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_finish_workspace_proto_rawDescGZIP(), []int{24}
+	return file_agentrepl_v1_endpoint_finish_workspace_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *FinishWorkspaceMergeOffQueue) GetCause() *MergeQueueStatusOffQueueCause {
@@ -1945,7 +1874,7 @@ type FinishWorkspaceNoBranchCheckedOut struct {
 
 func (x *FinishWorkspaceNoBranchCheckedOut) Reset() {
 	*x = FinishWorkspaceNoBranchCheckedOut{}
-	mi := &file_agentrepl_v1_endpoint_finish_workspace_proto_msgTypes[25]
+	mi := &file_agentrepl_v1_endpoint_finish_workspace_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1957,7 +1886,7 @@ func (x *FinishWorkspaceNoBranchCheckedOut) String() string {
 func (*FinishWorkspaceNoBranchCheckedOut) ProtoMessage() {}
 
 func (x *FinishWorkspaceNoBranchCheckedOut) ProtoReflect() protoreflect.Message {
-	mi := &file_agentrepl_v1_endpoint_finish_workspace_proto_msgTypes[25]
+	mi := &file_agentrepl_v1_endpoint_finish_workspace_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1970,7 +1899,7 @@ func (x *FinishWorkspaceNoBranchCheckedOut) ProtoReflect() protoreflect.Message 
 
 // Deprecated: Use FinishWorkspaceNoBranchCheckedOut.ProtoReflect.Descriptor instead.
 func (*FinishWorkspaceNoBranchCheckedOut) Descriptor() ([]byte, []int) {
-	return file_agentrepl_v1_endpoint_finish_workspace_proto_rawDescGZIP(), []int{25}
+	return file_agentrepl_v1_endpoint_finish_workspace_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *FinishWorkspaceNoBranchCheckedOut) GetDir() string {
@@ -2021,7 +1950,7 @@ const file_agentrepl_v1_endpoint_finish_workspace_proto_rawDesc = "" +
 	"\x1eFinishWorkspaceSuccessFinished\",\n" +
 	"*FinishWorkspaceSuccessFinishesWhenTurnEnds\"X\n" +
 	"\x1cFinishWorkspaceSuccessStands\x128\n" +
-	"\x05waits\x18\x01 \x01(\v2\".agentrepl.v1.WorkspaceFinishWaitsR\x05waits\"\xf5\x11\n" +
+	"\x05waits\x18\x01 \x01(\v2\".agentrepl.v1.WorkspaceFinishWaitsR\x05waits\"\xa6\x11\n" +
 	"\x14FinishWorkspaceError\x12\\\n" +
 	"\x11unknown_workspace\x18\x01 \x01(\v2-.agentrepl.v1.FinishWorkspaceUnknownWorkspaceH\x00R\x10unknownWorkspace\x12i\n" +
 	"\x16workspace_ref_mismatch\x18\x02 \x01(\v21.agentrepl.v1.FinishWorkspaceWorkspaceRefMismatchH\x00R\x14workspaceRefMismatch\x12\\\n" +
@@ -2044,14 +1973,10 @@ const file_agentrepl_v1_endpoint_finish_workspace_proto_rawDesc = "" +
 	"\x1fplacement_conflicts_with_stored\x18\x13 \x01(\v29.agentrepl.v1.FinishWorkspacePlacementConflictsWithStoredH\x00R\x1cplacementConflictsWithStored\x12@\n" +
 	"\ablocked\x18\x15 \x01(\v2$.agentrepl.v1.WorkspaceFinishBlockedH\x00R\ablocked\x12Q\n" +
 	"\x0frepository_lead\x18\x16 \x01(\v2&.agentrepl.v1.WorkspaceLeadsRepositoryH\x00R\x0erepositoryLead\x12b\n" +
-	"\x13uncommitted_changes\x18\x17 \x01(\v2/.agentrepl.v1.FinishWorkspaceUncommittedChangesH\x00R\x12uncommittedChanges\x12l\n" +
-	"\x17worktree_removal_failed\x18\x18 \x01(\v22.agentrepl.v1.FinishWorkspaceWorktreeRemovalFailedH\x00R\x15worktreeRemovalFailed\x12N\n" +
+	"\x13uncommitted_changes\x18\x17 \x01(\v2/.agentrepl.v1.FinishWorkspaceUncommittedChangesH\x00R\x12uncommittedChanges\x12N\n" +
 	"\x0fparent_not_open\x18\x19 \x01(\v2$.agentrepl.v1.WorkspaceParentNotOpenH\x00R\rparentNotOpenB\a\n" +
-	"\x05causeJ\x04\b\f\x10\rJ\x04\b\x14\x10\x15R\vowner_landsR\x12rule_checks_failed\"M\n" +
+	"\x05causeJ\x04\b\f\x10\rJ\x04\b\x14\x10\x15J\x04\b\x18\x10\x19R\vowner_landsR\x12rule_checks_failedR\x17worktree_removal_failed\"M\n" +
 	"!FinishWorkspaceUncommittedChanges\x12\x10\n" +
-	"\x03dir\x18\x01 \x01(\tR\x03dir\x12\x16\n" +
-	"\x06detail\x18\x02 \x01(\tR\x06detail\"P\n" +
-	"$FinishWorkspaceWorktreeRemovalFailed\x12\x10\n" +
 	"\x03dir\x18\x01 \x01(\tR\x03dir\x12\x16\n" +
 	"\x06detail\x18\x02 \x01(\tR\x06detail\"\xa9\x01\n" +
 	"+FinishWorkspacePlacementConflictsWithStored\x129\n" +
@@ -2088,7 +2013,7 @@ func file_agentrepl_v1_endpoint_finish_workspace_proto_rawDescGZIP() []byte {
 	return file_agentrepl_v1_endpoint_finish_workspace_proto_rawDescData
 }
 
-var file_agentrepl_v1_endpoint_finish_workspace_proto_msgTypes = make([]protoimpl.MessageInfo, 26)
+var file_agentrepl_v1_endpoint_finish_workspace_proto_msgTypes = make([]protoimpl.MessageInfo, 25)
 var file_agentrepl_v1_endpoint_finish_workspace_proto_goTypes = []any{
 	(*FinishWorkspaceRequest)(nil),                      // 0: agentrepl.v1.FinishWorkspaceRequest
 	(*FinishWorkspaceLand)(nil),                         // 1: agentrepl.v1.FinishWorkspaceLand
@@ -2103,43 +2028,42 @@ var file_agentrepl_v1_endpoint_finish_workspace_proto_goTypes = []any{
 	(*FinishWorkspaceSuccessStands)(nil),                // 10: agentrepl.v1.FinishWorkspaceSuccessStands
 	(*FinishWorkspaceError)(nil),                        // 11: agentrepl.v1.FinishWorkspaceError
 	(*FinishWorkspaceUncommittedChanges)(nil),           // 12: agentrepl.v1.FinishWorkspaceUncommittedChanges
-	(*FinishWorkspaceWorktreeRemovalFailed)(nil),        // 13: agentrepl.v1.FinishWorkspaceWorktreeRemovalFailed
-	(*FinishWorkspacePlacementConflictsWithStored)(nil), // 14: agentrepl.v1.FinishWorkspacePlacementConflictsWithStored
-	(*FinishWorkspaceUnknownWorkspace)(nil),             // 15: agentrepl.v1.FinishWorkspaceUnknownWorkspace
-	(*FinishWorkspaceWorkspaceRefMismatch)(nil),         // 16: agentrepl.v1.FinishWorkspaceWorkspaceRefMismatch
-	(*FinishWorkspaceTransferringAway)(nil),             // 17: agentrepl.v1.FinishWorkspaceTransferringAway
-	(*FinishWorkspaceNotYetAdopted)(nil),                // 18: agentrepl.v1.FinishWorkspaceNotYetAdopted
-	(*FinishWorkspaceNoLayoutFacts)(nil),                // 19: agentrepl.v1.FinishWorkspaceNoLayoutFacts
-	(*FinishWorkspaceSessionDeleted)(nil),               // 20: agentrepl.v1.FinishWorkspaceSessionDeleted
-	(*FinishWorkspaceAlreadyQueued)(nil),                // 21: agentrepl.v1.FinishWorkspaceAlreadyQueued
-	(*FinishWorkspaceAlreadyDeploying)(nil),             // 22: agentrepl.v1.FinishWorkspaceAlreadyDeploying
-	(*FinishWorkspaceRequesterMayNotLand)(nil),          // 23: agentrepl.v1.FinishWorkspaceRequesterMayNotLand
-	(*FinishWorkspaceMergeOffQueue)(nil),                // 24: agentrepl.v1.FinishWorkspaceMergeOffQueue
-	(*FinishWorkspaceNoBranchCheckedOut)(nil),           // 25: agentrepl.v1.FinishWorkspaceNoBranchCheckedOut
-	(*v1.WorkspaceRef)(nil),                             // 26: workspace.v1.WorkspaceRef
-	(*WorkspaceRequester)(nil),                          // 27: agentrepl.v1.WorkspaceRequester
-	(*MergeWorkspaceVersionIncrement)(nil),              // 28: agentrepl.v1.MergeWorkspaceVersionIncrement
-	(*MergeQueuePlacement)(nil),                         // 29: agentrepl.v1.MergeQueuePlacement
-	(*WorkspaceFinishWaits)(nil),                        // 30: agentrepl.v1.WorkspaceFinishWaits
-	(*MergeWorkspaceVersionIncrementRequired)(nil),      // 31: agentrepl.v1.MergeWorkspaceVersionIncrementRequired
-	(*MergeWorkspaceVersionIncrementUnexpected)(nil),    // 32: agentrepl.v1.MergeWorkspaceVersionIncrementUnexpected
-	(*WorkspaceHasOpenChildren)(nil),                    // 33: agentrepl.v1.WorkspaceHasOpenChildren
-	(*LifecycleConfigMissing)(nil),                      // 34: agentrepl.v1.LifecycleConfigMissing
-	(*LifecycleConfigInvalid)(nil),                      // 35: agentrepl.v1.LifecycleConfigInvalid
-	(*MergeQueuePlacementBehindNotInLine)(nil),          // 36: agentrepl.v1.MergeQueuePlacementBehindNotInLine
-	(*WorkspaceFinishBlocked)(nil),                      // 37: agentrepl.v1.WorkspaceFinishBlocked
-	(*WorkspaceLeadsRepository)(nil),                    // 38: agentrepl.v1.WorkspaceLeadsRepository
-	(*WorkspaceParentNotOpen)(nil),                      // 39: agentrepl.v1.WorkspaceParentNotOpen
-	(*MergeQueueStatusOffQueueCause)(nil),               // 40: agentrepl.v1.MergeQueueStatusOffQueueCause
+	(*FinishWorkspacePlacementConflictsWithStored)(nil), // 13: agentrepl.v1.FinishWorkspacePlacementConflictsWithStored
+	(*FinishWorkspaceUnknownWorkspace)(nil),             // 14: agentrepl.v1.FinishWorkspaceUnknownWorkspace
+	(*FinishWorkspaceWorkspaceRefMismatch)(nil),         // 15: agentrepl.v1.FinishWorkspaceWorkspaceRefMismatch
+	(*FinishWorkspaceTransferringAway)(nil),             // 16: agentrepl.v1.FinishWorkspaceTransferringAway
+	(*FinishWorkspaceNotYetAdopted)(nil),                // 17: agentrepl.v1.FinishWorkspaceNotYetAdopted
+	(*FinishWorkspaceNoLayoutFacts)(nil),                // 18: agentrepl.v1.FinishWorkspaceNoLayoutFacts
+	(*FinishWorkspaceSessionDeleted)(nil),               // 19: agentrepl.v1.FinishWorkspaceSessionDeleted
+	(*FinishWorkspaceAlreadyQueued)(nil),                // 20: agentrepl.v1.FinishWorkspaceAlreadyQueued
+	(*FinishWorkspaceAlreadyDeploying)(nil),             // 21: agentrepl.v1.FinishWorkspaceAlreadyDeploying
+	(*FinishWorkspaceRequesterMayNotLand)(nil),          // 22: agentrepl.v1.FinishWorkspaceRequesterMayNotLand
+	(*FinishWorkspaceMergeOffQueue)(nil),                // 23: agentrepl.v1.FinishWorkspaceMergeOffQueue
+	(*FinishWorkspaceNoBranchCheckedOut)(nil),           // 24: agentrepl.v1.FinishWorkspaceNoBranchCheckedOut
+	(*v1.WorkspaceRef)(nil),                             // 25: workspace.v1.WorkspaceRef
+	(*WorkspaceRequester)(nil),                          // 26: agentrepl.v1.WorkspaceRequester
+	(*MergeWorkspaceVersionIncrement)(nil),              // 27: agentrepl.v1.MergeWorkspaceVersionIncrement
+	(*MergeQueuePlacement)(nil),                         // 28: agentrepl.v1.MergeQueuePlacement
+	(*WorkspaceFinishWaits)(nil),                        // 29: agentrepl.v1.WorkspaceFinishWaits
+	(*MergeWorkspaceVersionIncrementRequired)(nil),      // 30: agentrepl.v1.MergeWorkspaceVersionIncrementRequired
+	(*MergeWorkspaceVersionIncrementUnexpected)(nil),    // 31: agentrepl.v1.MergeWorkspaceVersionIncrementUnexpected
+	(*WorkspaceHasOpenChildren)(nil),                    // 32: agentrepl.v1.WorkspaceHasOpenChildren
+	(*LifecycleConfigMissing)(nil),                      // 33: agentrepl.v1.LifecycleConfigMissing
+	(*LifecycleConfigInvalid)(nil),                      // 34: agentrepl.v1.LifecycleConfigInvalid
+	(*MergeQueuePlacementBehindNotInLine)(nil),          // 35: agentrepl.v1.MergeQueuePlacementBehindNotInLine
+	(*WorkspaceFinishBlocked)(nil),                      // 36: agentrepl.v1.WorkspaceFinishBlocked
+	(*WorkspaceLeadsRepository)(nil),                    // 37: agentrepl.v1.WorkspaceLeadsRepository
+	(*WorkspaceParentNotOpen)(nil),                      // 38: agentrepl.v1.WorkspaceParentNotOpen
+	(*MergeQueueStatusOffQueueCause)(nil),               // 39: agentrepl.v1.MergeQueueStatusOffQueueCause
 }
 var file_agentrepl_v1_endpoint_finish_workspace_proto_depIdxs = []int32{
-	26, // 0: agentrepl.v1.FinishWorkspaceRequest.workspace:type_name -> workspace.v1.WorkspaceRef
-	27, // 1: agentrepl.v1.FinishWorkspaceRequest.requester:type_name -> agentrepl.v1.WorkspaceRequester
+	25, // 0: agentrepl.v1.FinishWorkspaceRequest.workspace:type_name -> workspace.v1.WorkspaceRef
+	26, // 1: agentrepl.v1.FinishWorkspaceRequest.requester:type_name -> agentrepl.v1.WorkspaceRequester
 	1,  // 2: agentrepl.v1.FinishWorkspaceRequest.land:type_name -> agentrepl.v1.FinishWorkspaceLand
 	2,  // 3: agentrepl.v1.FinishWorkspaceRequest.delivered:type_name -> agentrepl.v1.FinishWorkspaceDelivered
 	3,  // 4: agentrepl.v1.FinishWorkspaceRequest.abandoned:type_name -> agentrepl.v1.FinishWorkspaceAbandoned
-	28, // 5: agentrepl.v1.FinishWorkspaceLand.version_increment:type_name -> agentrepl.v1.MergeWorkspaceVersionIncrement
-	29, // 6: agentrepl.v1.FinishWorkspaceLand.placement:type_name -> agentrepl.v1.MergeQueuePlacement
+	27, // 5: agentrepl.v1.FinishWorkspaceLand.version_increment:type_name -> agentrepl.v1.MergeWorkspaceVersionIncrement
+	28, // 6: agentrepl.v1.FinishWorkspaceLand.placement:type_name -> agentrepl.v1.MergeQueuePlacement
 	5,  // 7: agentrepl.v1.FinishWorkspaceResponse.success:type_name -> agentrepl.v1.FinishWorkspaceSuccess
 	11, // 8: agentrepl.v1.FinishWorkspaceResponse.error:type_name -> agentrepl.v1.FinishWorkspaceError
 	6,  // 9: agentrepl.v1.FinishWorkspaceSuccess.queued:type_name -> agentrepl.v1.FinishWorkspaceSuccessQueued
@@ -2147,38 +2071,37 @@ var file_agentrepl_v1_endpoint_finish_workspace_proto_depIdxs = []int32{
 	8,  // 11: agentrepl.v1.FinishWorkspaceSuccess.finished:type_name -> agentrepl.v1.FinishWorkspaceSuccessFinished
 	9,  // 12: agentrepl.v1.FinishWorkspaceSuccess.finishes_when_turn_ends:type_name -> agentrepl.v1.FinishWorkspaceSuccessFinishesWhenTurnEnds
 	10, // 13: agentrepl.v1.FinishWorkspaceSuccess.stands:type_name -> agentrepl.v1.FinishWorkspaceSuccessStands
-	30, // 14: agentrepl.v1.FinishWorkspaceSuccessStands.waits:type_name -> agentrepl.v1.WorkspaceFinishWaits
-	15, // 15: agentrepl.v1.FinishWorkspaceError.unknown_workspace:type_name -> agentrepl.v1.FinishWorkspaceUnknownWorkspace
-	16, // 16: agentrepl.v1.FinishWorkspaceError.workspace_ref_mismatch:type_name -> agentrepl.v1.FinishWorkspaceWorkspaceRefMismatch
-	17, // 17: agentrepl.v1.FinishWorkspaceError.transferring_away:type_name -> agentrepl.v1.FinishWorkspaceTransferringAway
-	18, // 18: agentrepl.v1.FinishWorkspaceError.not_yet_adopted:type_name -> agentrepl.v1.FinishWorkspaceNotYetAdopted
-	19, // 19: agentrepl.v1.FinishWorkspaceError.no_layout_facts:type_name -> agentrepl.v1.FinishWorkspaceNoLayoutFacts
-	20, // 20: agentrepl.v1.FinishWorkspaceError.session_deleted:type_name -> agentrepl.v1.FinishWorkspaceSessionDeleted
-	21, // 21: agentrepl.v1.FinishWorkspaceError.already_queued:type_name -> agentrepl.v1.FinishWorkspaceAlreadyQueued
-	22, // 22: agentrepl.v1.FinishWorkspaceError.already_deploying:type_name -> agentrepl.v1.FinishWorkspaceAlreadyDeploying
-	31, // 23: agentrepl.v1.FinishWorkspaceError.version_increment_required:type_name -> agentrepl.v1.MergeWorkspaceVersionIncrementRequired
-	32, // 24: agentrepl.v1.FinishWorkspaceError.version_increment_unexpected:type_name -> agentrepl.v1.MergeWorkspaceVersionIncrementUnexpected
-	33, // 25: agentrepl.v1.FinishWorkspaceError.has_open_children:type_name -> agentrepl.v1.WorkspaceHasOpenChildren
-	23, // 26: agentrepl.v1.FinishWorkspaceError.requester_may_not_land:type_name -> agentrepl.v1.FinishWorkspaceRequesterMayNotLand
-	25, // 27: agentrepl.v1.FinishWorkspaceError.no_branch_checked_out:type_name -> agentrepl.v1.FinishWorkspaceNoBranchCheckedOut
-	34, // 28: agentrepl.v1.FinishWorkspaceError.no_deploy_config:type_name -> agentrepl.v1.LifecycleConfigMissing
-	35, // 29: agentrepl.v1.FinishWorkspaceError.deploy_config_invalid:type_name -> agentrepl.v1.LifecycleConfigInvalid
-	36, // 30: agentrepl.v1.FinishWorkspaceError.placement_behind_not_in_line:type_name -> agentrepl.v1.MergeQueuePlacementBehindNotInLine
-	24, // 31: agentrepl.v1.FinishWorkspaceError.merge_off_queue:type_name -> agentrepl.v1.FinishWorkspaceMergeOffQueue
-	14, // 32: agentrepl.v1.FinishWorkspaceError.placement_conflicts_with_stored:type_name -> agentrepl.v1.FinishWorkspacePlacementConflictsWithStored
-	37, // 33: agentrepl.v1.FinishWorkspaceError.blocked:type_name -> agentrepl.v1.WorkspaceFinishBlocked
-	38, // 34: agentrepl.v1.FinishWorkspaceError.repository_lead:type_name -> agentrepl.v1.WorkspaceLeadsRepository
+	29, // 14: agentrepl.v1.FinishWorkspaceSuccessStands.waits:type_name -> agentrepl.v1.WorkspaceFinishWaits
+	14, // 15: agentrepl.v1.FinishWorkspaceError.unknown_workspace:type_name -> agentrepl.v1.FinishWorkspaceUnknownWorkspace
+	15, // 16: agentrepl.v1.FinishWorkspaceError.workspace_ref_mismatch:type_name -> agentrepl.v1.FinishWorkspaceWorkspaceRefMismatch
+	16, // 17: agentrepl.v1.FinishWorkspaceError.transferring_away:type_name -> agentrepl.v1.FinishWorkspaceTransferringAway
+	17, // 18: agentrepl.v1.FinishWorkspaceError.not_yet_adopted:type_name -> agentrepl.v1.FinishWorkspaceNotYetAdopted
+	18, // 19: agentrepl.v1.FinishWorkspaceError.no_layout_facts:type_name -> agentrepl.v1.FinishWorkspaceNoLayoutFacts
+	19, // 20: agentrepl.v1.FinishWorkspaceError.session_deleted:type_name -> agentrepl.v1.FinishWorkspaceSessionDeleted
+	20, // 21: agentrepl.v1.FinishWorkspaceError.already_queued:type_name -> agentrepl.v1.FinishWorkspaceAlreadyQueued
+	21, // 22: agentrepl.v1.FinishWorkspaceError.already_deploying:type_name -> agentrepl.v1.FinishWorkspaceAlreadyDeploying
+	30, // 23: agentrepl.v1.FinishWorkspaceError.version_increment_required:type_name -> agentrepl.v1.MergeWorkspaceVersionIncrementRequired
+	31, // 24: agentrepl.v1.FinishWorkspaceError.version_increment_unexpected:type_name -> agentrepl.v1.MergeWorkspaceVersionIncrementUnexpected
+	32, // 25: agentrepl.v1.FinishWorkspaceError.has_open_children:type_name -> agentrepl.v1.WorkspaceHasOpenChildren
+	22, // 26: agentrepl.v1.FinishWorkspaceError.requester_may_not_land:type_name -> agentrepl.v1.FinishWorkspaceRequesterMayNotLand
+	24, // 27: agentrepl.v1.FinishWorkspaceError.no_branch_checked_out:type_name -> agentrepl.v1.FinishWorkspaceNoBranchCheckedOut
+	33, // 28: agentrepl.v1.FinishWorkspaceError.no_deploy_config:type_name -> agentrepl.v1.LifecycleConfigMissing
+	34, // 29: agentrepl.v1.FinishWorkspaceError.deploy_config_invalid:type_name -> agentrepl.v1.LifecycleConfigInvalid
+	35, // 30: agentrepl.v1.FinishWorkspaceError.placement_behind_not_in_line:type_name -> agentrepl.v1.MergeQueuePlacementBehindNotInLine
+	23, // 31: agentrepl.v1.FinishWorkspaceError.merge_off_queue:type_name -> agentrepl.v1.FinishWorkspaceMergeOffQueue
+	13, // 32: agentrepl.v1.FinishWorkspaceError.placement_conflicts_with_stored:type_name -> agentrepl.v1.FinishWorkspacePlacementConflictsWithStored
+	36, // 33: agentrepl.v1.FinishWorkspaceError.blocked:type_name -> agentrepl.v1.WorkspaceFinishBlocked
+	37, // 34: agentrepl.v1.FinishWorkspaceError.repository_lead:type_name -> agentrepl.v1.WorkspaceLeadsRepository
 	12, // 35: agentrepl.v1.FinishWorkspaceError.uncommitted_changes:type_name -> agentrepl.v1.FinishWorkspaceUncommittedChanges
-	13, // 36: agentrepl.v1.FinishWorkspaceError.worktree_removal_failed:type_name -> agentrepl.v1.FinishWorkspaceWorktreeRemovalFailed
-	39, // 37: agentrepl.v1.FinishWorkspaceError.parent_not_open:type_name -> agentrepl.v1.WorkspaceParentNotOpen
-	29, // 38: agentrepl.v1.FinishWorkspacePlacementConflictsWithStored.stored:type_name -> agentrepl.v1.MergeQueuePlacement
-	29, // 39: agentrepl.v1.FinishWorkspacePlacementConflictsWithStored.requested:type_name -> agentrepl.v1.MergeQueuePlacement
-	40, // 40: agentrepl.v1.FinishWorkspaceMergeOffQueue.cause:type_name -> agentrepl.v1.MergeQueueStatusOffQueueCause
-	41, // [41:41] is the sub-list for method output_type
-	41, // [41:41] is the sub-list for method input_type
-	41, // [41:41] is the sub-list for extension type_name
-	41, // [41:41] is the sub-list for extension extendee
-	0,  // [0:41] is the sub-list for field type_name
+	38, // 36: agentrepl.v1.FinishWorkspaceError.parent_not_open:type_name -> agentrepl.v1.WorkspaceParentNotOpen
+	28, // 37: agentrepl.v1.FinishWorkspacePlacementConflictsWithStored.stored:type_name -> agentrepl.v1.MergeQueuePlacement
+	28, // 38: agentrepl.v1.FinishWorkspacePlacementConflictsWithStored.requested:type_name -> agentrepl.v1.MergeQueuePlacement
+	39, // 39: agentrepl.v1.FinishWorkspaceMergeOffQueue.cause:type_name -> agentrepl.v1.MergeQueueStatusOffQueueCause
+	40, // [40:40] is the sub-list for method output_type
+	40, // [40:40] is the sub-list for method input_type
+	40, // [40:40] is the sub-list for extension type_name
+	40, // [40:40] is the sub-list for extension extendee
+	0,  // [0:40] is the sub-list for field type_name
 }
 
 func init() { file_agentrepl_v1_endpoint_finish_workspace_proto_init() }
@@ -2231,17 +2154,16 @@ func file_agentrepl_v1_endpoint_finish_workspace_proto_init() {
 		(*FinishWorkspaceError_Blocked)(nil),
 		(*FinishWorkspaceError_RepositoryLead)(nil),
 		(*FinishWorkspaceError_UncommittedChanges)(nil),
-		(*FinishWorkspaceError_WorktreeRemovalFailed)(nil),
 		(*FinishWorkspaceError_ParentNotOpen)(nil),
 	}
-	file_agentrepl_v1_endpoint_finish_workspace_proto_msgTypes[18].OneofWrappers = []any{}
+	file_agentrepl_v1_endpoint_finish_workspace_proto_msgTypes[17].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_agentrepl_v1_endpoint_finish_workspace_proto_rawDesc), len(file_agentrepl_v1_endpoint_finish_workspace_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   26,
+			NumMessages:   25,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

@@ -87,8 +87,6 @@ func describeFinishRefusal(ws string, e *agentreplv1.FinishWorkspaceError) (stri
 		return sayRepositoryLead(ws, "finished"), nil
 	case *agentreplv1.FinishWorkspaceError_UncommittedChanges:
 		return fmt.Sprintf("%s's worktree %s holds uncommitted or untracked changes, which a delivered finish would remove; commit them, or finish it with -outcome abandoned", ws, r.UncommittedChanges.GetDir()), nil
-	case *agentreplv1.FinishWorkspaceError_WorktreeRemovalFailed:
-		return fmt.Sprintf("%s's worktree %s could not be removed (%s); its session is ended and it stays open", ws, r.WorktreeRemovalFailed.GetDir(), r.WorktreeRemovalFailed.GetDetail()), nil
 	}
 	return "", fmt.Errorf("%w: finishing %s: %v", errUndescribedWorkspaceRefusal, ws, e)
 }
