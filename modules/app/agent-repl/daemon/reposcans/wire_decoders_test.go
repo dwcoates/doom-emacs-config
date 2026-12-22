@@ -39,7 +39,10 @@ var anyCheck = regexp.MustCompile(`\(agent-repl-wire--check-keys\b`)
 // the test until it is counted here and its decoder is checked by hand (or,
 // better, written with a literal list).
 var computed = map[string]int{
-	"wire-common.el": 4,
+	// 5: the 4 before, plus the shared roster-revision success decoder, whose
+	// message name is its argument; TestEveryRosterRevisionSuccessHoldsThatFieldAlone
+	// compares its list with every message decoded through it.
+	"wire-common.el": 5,
 	// 14: the 13 before, plus DaemonWorkspaceSelectRequested, whose message
 	// name sits in a let binding; its keys (workspace narrowKeys) match the proto.
 	"wire-host.el": 14,
@@ -254,6 +257,66 @@ func TestRosterRowKeysReadsTheOwnFieldsAndEveryStatusArm(t *testing.T) {
 			// Assert
 			if !slices.Equal(got, tc.want) {
 				t.Fatalf("rosterRowKeys = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
+
+// revisionSuccessKeys matches the literal key list of the shared decoder of a
+// success holding a roster revision alone (wire-common.el), and
+// revisionSuccessCall each call of it with the message it decodes.
+var (
+	revisionSuccessKeys = regexp.MustCompile(`(?s)\(defun agent-repl-wire--decode-roster-revision-success .*?\(agent-repl-wire--check-keys message-name object '\(([^)]*)\)\)`)
+	revisionSuccessCall = regexp.MustCompile(`\(agent-repl-wire--decode-roster-revision-success\s+"([^"]+)"`)
+)
+
+// TestEveryRosterRevisionSuccessHoldsThatFieldAlone compares the shared
+// decoder's one key list with every message decoded through it: the literal
+// scan above passes the helper over, since its message name is an argument.
+func TestEveryRosterRevisionSuccessHoldsThatFieldAlone(t *testing.T) {
+	// Arrange
+	lispDir := filepath.Join(moduleRootDir(t), "lisp")
+	common, err := os.ReadFile(filepath.Join(lispDir, "wire-common.el"))
+	if err != nil {
+		t.Fatalf("read wire-common.el: %v", err)
+	}
+	list := revisionSuccessKeys.FindSubmatch(common)
+	if list == nil {
+		t.Fatalf("wire-common.el's roster-revision success decoder no longer checks a literal key list; teach this test its new shape")
+	}
+	keys := strings.Fields(string(list[1]))
+	files, err := filepath.Glob(filepath.Join(lispDir, "wire*.el"))
+	if err != nil {
+		t.Fatalf("list the wire files under %s: %v", lispDir, err)
+	}
+	var decoded []string
+	for _, path := range files {
+		text, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatalf("read %s: %v", path, err)
+		}
+		for _, m := range revisionSuccessCall.FindAllSubmatch(text, -1) {
+			decoded = append(decoded, string(m[1]))
+		}
+	}
+	if len(decoded) == 0 {
+		t.Fatalf("no wire file under %s decodes a message through the roster-revision success decoder", lispDir)
+	}
+	messages := schema()
+
+	for _, name := range decoded {
+		t.Run(name, func(t *testing.T) {
+			// Act
+			found := messages[name]
+
+			// Assert
+			if len(found) == 0 {
+				t.Fatalf("the schema has no message named %q", name)
+			}
+			for _, m := range found {
+				if want := jsonNames(m); !slices.Equal(keys, want) {
+					t.Errorf("%s holds %v, but its shared decoder lists %v", m.FullName(), want, keys)
+				}
 			}
 		})
 	}
