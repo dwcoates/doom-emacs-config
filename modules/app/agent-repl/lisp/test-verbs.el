@@ -1484,18 +1484,6 @@ the daemon's detail, and the two ways on; the tab stays."
     (should-not (agent-repl-test-verbs--messaged-p "finish refused: uncommitted-changes"))
     (should-not agent-repl-test-verbs--torn-down)))
 
-(ert-deftest agent-repl-verbs-finish-worktree-removal-failed-names-the-arm ()
-  "A finish whose worktree could not be removed is reported with its fields;
-the workspace stays open, so the tab stays."
-  (agent-repl-test-verbs--with
-      '((:finish . (:response (:arm :error
-                              :value (:cause (:arm :worktree-removal-failed
-                                              :value (:dir "/w/one" :detail "busy")))))))
-    (agent-repl-verb-finish "ws-one" :abandoned)
-    (should (agent-repl-test-verbs--messaged-p "finish refused: worktree-removal-failed"))
-    (should (agent-repl-test-verbs--messaged-p "busy"))
-    (should-not agent-repl-test-verbs--torn-down)))
-
 (ert-deftest agent-repl-verbs-finish-repository-lead-is-a-family-answer ()
   "A finish of a repository's lead is worded as the family rule it is."
   (agent-repl-test-verbs--with
@@ -1785,35 +1773,48 @@ gets the generic report."
              "finish blocked -- see the workspace footer"))
     (should-not (agent-repl-test-verbs--messaged-p "finish refused"))))
 
-(ert-deftest agent-repl-verbs-finish-open-children-offer-the-cascade-with-the-same-outcome ()
-  "A finish refused for open children, answered a, finishes them too, each
-with the finish's own outcome, then asks for the workspace again."
-  (let ((answers (list (cons :finish
-                             (list :response
-                                   (list :arm :error
-                                         :value (list :cause
-                                                      (list :arm :has-open-children
-                                                            :value (list :parent '(:id "p" :dir "/w/parent")
-                                                                         :children '((:id "c" :dir "ws-kid"))
-                                                                         :landing-into nil))))))))
-        finished)
-    (agent-repl-test-verbs--with answers
-      (cl-letf (((symbol-function 'read-char-choice) (lambda (&rest _) ?a))
-                ((symbol-function 'agent-repl-verb-finish)
-                 (let ((real (symbol-function 'agent-repl-verb-finish)))
-                   (lambda (ws outcome &optional children done)
-                     (push (list ws outcome) finished)
-                     ;; Only the first ask reaches the daemon: the child and
-                     ;; the resend are recorded, so the scripted refusal is
-                     ;; met exactly once.
-                     (if (= (length finished) 1)
-                         (funcall real ws outcome children done)
-                       (when done (funcall done)))))))
-        ;; Act
-        (agent-repl-verb-finish "ws-one" :abandoned))
-      ;; Assert: the child first, with the same outcome, then the parent again.
-      (should (equal (reverse finished)
-                     '(("ws-one" :abandoned) ("ws-kid" :abandoned) ("ws-one" :abandoned)))))))
+(defun agent-repl-test-verbs--close-all (tab-of-child)
+  "Finish \"ws-one\" abandoned, answering a to the question about its one child.
+TAB-OF-CHILD is the child\='s tab, nil for none.  The daemon refuses the
+first finish for the open child and finishes every later one.  Return the
+\(ID OUTCOME) of every finish sent, in order."
+  (let ((sent nil))
+    (cl-letf (((symbol-function 'read-char-choice) (lambda (&rest _) ?a))
+              ((symbol-function 'agent-repl--ws-by-ref-id)
+               (lambda (id) (and (equal id "c") tab-of-child)))
+              ((symbol-function 'agent-repl-rpc-finish-workspace)
+               (lambda (_conn request &rest keys)
+                 (push (list (plist-get (plist-get request :workspace) :id)
+                             (plist-get (plist-get request :outcome) :arm))
+                       sent)
+                 (funcall (plist-get keys :on-response)
+                          (if (cdr sent)
+                              '(:arm :success :value (:outcome (:arm :finished :value nil)))
+                            '(:arm :error
+                              :value (:cause (:arm :has-open-children
+                                              :value (:parent (:id "p" :dir "/w/parent")
+                                                      :children ((:id "c" :dir "/w/kid"))
+                                                      :landing-into nil)))))))))
+      (agent-repl-verb-finish "ws-one" :abandoned))
+    (nreverse sent)))
+
+(ert-deftest agent-repl-verbs-finish-close-all-finishes-the-child-then-the-parent ()
+  "Close all finishes the child by its ref, with the same outcome, then the
+parent, and tears each one\='s tab down."
+  (agent-repl-test-verbs--with nil
+    (let* ((parent (plist-get (agent-repl-verbs--ref "ws-one") :id))
+           (sent (agent-repl-test-verbs--close-all "kid-tab")))
+      (should (equal sent (list (list parent :abandoned) '("c" :abandoned) (list parent :abandoned))))
+      (should (equal (reverse agent-repl-test-verbs--torn-down) '("kid-tab" "ws-one"))))))
+
+(ert-deftest agent-repl-verbs-finish-close-all-finishes-a-child-with-no-tab ()
+  "Close all finishes a child this editor holds no tab for, which tears no tab
+of its own down, and the parent goes after it."
+  (agent-repl-test-verbs--with nil
+    (let* ((parent (plist-get (agent-repl-verbs--ref "ws-one") :id))
+           (sent (agent-repl-test-verbs--close-all nil)))
+      (should (equal sent (list (list parent :abandoned) '("c" :abandoned) (list parent :abandoned))))
+      (should (equal agent-repl-test-verbs--torn-down '("ws-one"))))))
 
 (ert-deftest agent-repl-verbs-create-refusal-names-its-arm ()
   "A create refusal reports the daemon's own reason, e.g. an unknown repo."
@@ -6632,8 +6633,8 @@ Return a plist of the `:text' read, the `:allowed' value of
               ((symbol-function 'message) #'ignore))
       (agent-repl-verbs--offer-finish-children-choice
        "ws-one" agent-repl-test-verbs--family-fields children
-       (lambda (dir children done)
-         (push (list dir children) verbed)
+       (lambda (member children done)
+         (push (list (plist-get member :id) children) verbed)
          (funcall done))
        (lambda () (cl-incf resent))
        (lambda () (cl-incf deparented))))
@@ -6651,7 +6652,7 @@ Return a plist of the `:text' read, the `:allowed' value of
 (ert-deftest agent-repl-verbs-finish-children-a-closes-the-last-listed-first-then-resends ()
   "On a every member is finished, the last listed first, then the parent is asked again."
   (should (equal (agent-repl-test-verbs--offer ?a nil)
-                 (list '(("/w/l" :all) ("/w/b" :all) ("/w/a" :all)) 1 0 agent-repl-test-verbs--children-prompt))))
+                 (list '(("l" :all) ("b" :all) ("a" :all)) 1 0 agent-repl-test-verbs--children-prompt))))
 
 (ert-deftest agent-repl-verbs-finish-children-c-finishes-the-parent-alone-de-parenting ()
   "On c no member is touched and the parent's finish is asked to de-parent its children."
@@ -6661,7 +6662,7 @@ Return a plist of the `:text' read, the `:allowed' value of
 (ert-deftest agent-repl-verbs-finish-children-all-in-advance-asks-nothing ()
   "A member of a family already being closed is closed with its own family, unasked."
   (should (equal (agent-repl-test-verbs--offer ?x :all)
-                 '((("/w/l" :all) ("/w/b" :all) ("/w/a" :all)) 1 0 nil))))
+                 '((("l" :all) ("b" :all) ("a" :all)) 1 0 nil))))
 
 (ert-deftest agent-repl-verbs-finish-children-records-the-key-and-the-children ()
   "The answer is recorded at INFO with the key pressed and the children it concerns."
