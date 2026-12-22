@@ -27,6 +27,7 @@
  * an attachment record is `attachment/<type>`, a system record is
  * `system/<subtype>`, and any other record kind is `<type>` verbatim.
  */
+import { randomUUID } from "node:crypto";
 import { create } from "@bufbuild/protobuf";
 import type { JsonObject } from "@bufbuild/protobuf";
 import { bindLog } from "../log.js";
@@ -157,20 +158,6 @@ export function residueKind(record: { type?: string; subtype?: string }): string
 }
 
 /**
- * The per-process sequence behind a uuid-less record's residue key.
- *
- * MONOTONIC AND PROCESS-LOCAL: it names an occurrence, because a record with no
- * identity has nothing else to be named by, and a shared counter would make two
- * different unidentified records upsert over each other.
- */
-let streamResidueSequence = 0;
-
-function nextStreamResidue(): number {
-  streamResidueSequence += 1;
-  return streamResidueSequence;
-}
-
-/**
  * Wrap one residue as a row.
  *
  * Residue has NO BOOK — that is what makes it unserved — so `agentId` here is
@@ -188,11 +175,11 @@ export function residueEntry(
   // only when the key bytes match.
   const vendorUuid = record.uuid ?? "";
   const upsertKey =
-    vendorUuid === "" ? streamResidueUpsertKey(nextStreamResidue()) : residueUpsertKey(vendorUuid);
+    vendorUuid === "" ? streamResidueUpsertKey(randomUUID()) : residueUpsertKey(vendorUuid);
   if (vendorUuid === "") {
     LOGGER.debug(
       { kind: residueKind(record), upsert_key: upsertKey },
-      "the vendor stated no uuid for this record; its residue is keyed by this process's own stream sequence",
+      "the vendor stated no uuid for this record; its residue is keyed by an id of its own",
     );
   }
   return {

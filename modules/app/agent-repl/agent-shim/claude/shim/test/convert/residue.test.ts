@@ -133,7 +133,7 @@ describe("residueEntry", () => {
     expect(entry.keepalive).toBe(false);
   });
 
-  it("keys a record with NO uuid by this process's own stream sequence", () => {
+  it("keys a record with NO uuid by an id of its own", () => {
     // A record with no identity has nothing to be named by, so it is named by
     // its occurrence — in a space disjoint from the sidecar's
     // `residue:file:<path>:<offset>`.

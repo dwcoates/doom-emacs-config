@@ -295,13 +295,14 @@ export function residueUpsertKey(vendorRecordUuid: string): string {
 /**
  * The residue key for a stream record the vendor gave NO uuid.
  *
- * A PER-PROCESS MONOTONIC SEQUENCE, so it can never collide with the sidecar's
- * own `residue:file:<path>:<offset>`: the two planes name their unidentified
- * residue in disjoint spaces, because there is nothing about a record with no
- * identity for the two to agree on.
+ * NAMED BY AN ID MINTED FOR THIS ONE OCCURRENCE, because the record has nothing
+ * to be named by. A count of this process's would start again in the next shim
+ * and overwrite the rows of the last one. The `stream` segment keeps it apart
+ * from the sidecar's own `residue:file:<path>:<offset>`: there is nothing about
+ * a record with no identity for the two planes to agree on.
  */
-export function streamResidueUpsertKey(sequence: number): string {
-  return `residue:stream:${String(sequence)}`;
+export function streamResidueUpsertKey(occurrence: string): string {
+  return `residue:stream:${requireValue(occurrence, "the occurrence's id")}`;
 }
 
 // ---------------------------------------------------------------------------

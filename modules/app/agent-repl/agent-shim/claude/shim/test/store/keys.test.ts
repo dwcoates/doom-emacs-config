@@ -352,8 +352,12 @@ describe("the cross-plane key spellings", () => {
     );
   });
 
-  it("spells a uuid-less stream record's residue as residue:stream:<sequence>", () => {
-    expect(keys.streamResidueUpsertKey(7)).toBe("residue:stream:7");
+  it("spells a uuid-less stream record's residue as residue:stream:<occurrence>", () => {
+    expect(keys.streamResidueUpsertKey("occurrence-7")).toBe("residue:stream:occurrence-7");
+  });
+
+  it("refuses a uuid-less record's residue with no occurrence id", () => {
+    expect(() => keys.streamResidueUpsertKey("")).toThrow();
   });
 
   it("refuses residue with no vendor record uuid", () => {
