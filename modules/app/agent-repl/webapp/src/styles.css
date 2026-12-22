@@ -1167,9 +1167,11 @@ body {
 /* THE LAST MERGE'S AGE wears the header name's own ink, folded, empty, open or
    paused, in a regular weight and a smaller size than the name. */
 #ws-sidebar .sb-subsection-head > .sb-mq-last-merge {
-  margin-left: 0.5em; letter-spacing: normal; font-weight: 400; text-transform: none; font-size: 0.85em; white-space: nowrap; cursor: pointer;
+  margin-left: 0.5em; letter-spacing: normal; font-weight: 400; text-transform: none; font-size: 0.85em; white-space: nowrap;
   color: var(--repo-head-expanded);
 }
+/* ONLY THE DURATION SWITCHES WORKSPACE, so it alone offers the pointer. */
+#ws-sidebar .sb-mq-last-merge-age { cursor: pointer; }
 #ws-sidebar .sb-subsection.folded > .sb-subsection-head > .sb-mq-last-merge,
 #ws-sidebar .sb-subsection[data-empty] > .sb-subsection-head > .sb-mq-last-merge { color: var(--repo-head-collapsed); }
 #ws-sidebar .sb-subsection-head > .sb-mq-head-word { margin-left: 0.5em; letter-spacing: normal; font-weight: 400; text-transform: none; }

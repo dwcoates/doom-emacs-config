@@ -1982,7 +1982,8 @@ export type RosterOpenRowSpaceMergeQueueLastMerge = Message<"frontend.v1.RosterO
 
   /**
    * THE WORKSPACE WHOSE MERGE LANDED, the one the header's "last merge D ago"
-   * names: a click on it switches to this workspace. Always set.
+   * names: a click on its duration D alone switches to this workspace. Always
+   * set.
    *
    * @generated from field: workspace.v1.WorkspaceRef workspace = 2;
    */

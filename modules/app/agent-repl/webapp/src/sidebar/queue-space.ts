@@ -71,6 +71,9 @@ export const QUEUE_GLYPH_CLASS = "sb-mq-glyph";
 /** The class of the "last merge D ago" on the queue's header. */
 export const QUEUE_LAST_MERGE_CLASS = "sb-mq-last-merge";
 
+/** The class of its duration, the "D" alone, which a click switches from. */
+export const QUEUE_LAST_MERGE_AGE_CLASS = "sb-mq-last-merge-age";
+
 /** The requeue control's hover while its merge's workspace stands at its cold gate. */
 export const COLD_GATED_REQUEUE_TITLE = "open this workspace to answer its cold gate";
 
@@ -249,11 +252,6 @@ function pauserWords(by: RosterMergeQueuePauser | undefined, path: string): stri
   }
 }
 
-/** The header's words for a last merge that landed at LANDED_MS, at NOW_MS, the Nth of TODAY: "last merge 5m 30s ago - 3 today". */
-export function lastMergeText(landedMs: number, nowMs: number, today: number): string {
-  return `last merge ${formatAge(nowMs - landedMs)} ago - ${today} today`;
-}
-
 /** The glyph's hover on the queue U at NOW_MS: whether it runs, or how and by whom it was paused, and what a click does. */
 export function queueGlyphTitle(u: RosterOpenRowSpaceMergeQueue, nowMs: number, path: string): string {
   const run = requireCase(u.run, `${path}.run`);
@@ -314,10 +312,14 @@ export function decorateQueueHeader(box: HTMLElement, label: HTMLElement, u: Ros
   if (u.lastMerge !== undefined) {
     const landedMs = msOf(u.lastMerge.mergedAtMs, `${path}.last_merge.merged_at_ms`);
     const mergesToday = u.lastMerge.mergesToday;
+    // The header reads "last merge 5m 30s ago - 3 today".
+    const words = document.createElement("span");
+    words.className = QUEUE_LAST_MERGE_CLASS;
     const age = document.createElement("span");
-    age.className = QUEUE_LAST_MERGE_CLASS;
-    // A CLICK SWITCHES TO THE WORKSPACE WHOSE MERGE LANDED, and never reaches
-    // the header's own click (which folds the space).
+    age.className = QUEUE_LAST_MERGE_AGE_CLASS;
+    // A CLICK ON THE DURATION ALONE SWITCHES TO THE WORKSPACE WHOSE MERGE
+    // LANDED (owner request, 2026-12-22), and never reaches the header's own
+    // click (which folds the space). The words around it are the header's.
     const workspace = requireMessage(u.lastMerge.workspace, `${path}.last_merge.workspace`);
     age.addEventListener("click", (event) => {
       event.preventDefault();
@@ -325,10 +327,11 @@ export function decorateQueueHeader(box: HTMLElement, label: HTMLElement, u: Ros
       void selectWorkspace(age, sc, workspace);
     });
     tickPaint(sc, (nowMs) => {
-      age.textContent = lastMergeText(landedMs, nowMs, mergesToday);
+      age.textContent = formatAge(nowMs - landedMs);
     });
-    last.after(age);
-    last = age;
+    words.append("last merge ", age, ` ago - ${mergesToday} today`);
+    last.after(words);
+    last = words;
   }
   // AN ESCALATED DEPLOY CHECK IS RELEASED FROM THE HEADER, as an evicted
   // member is put back in line from its row.

@@ -869,7 +869,8 @@ message RosterOpenRowSpaceMergeQueueLastMerge {
   // When it landed, epoch MILLISECONDS on the daemon's clock. Never zero.
   int64 merged_at_ms = 1;
   // THE WORKSPACE WHOSE MERGE LANDED, the one the header's "last merge D ago"
-  // names: a click on it switches to this workspace. Always set.
+  // names: a click on its duration D alone switches to this workspace. Always
+  // set.
   workspace.v1.WorkspaceRef workspace = 2;
   // How many of the repository's merges landed today, on the daemon's local
   // calendar day, counting the last one: drawn as "N today". 0 when the last merge landed before today.

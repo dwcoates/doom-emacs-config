@@ -3641,7 +3641,8 @@ type RosterOpenRowSpaceMergeQueueLastMerge struct {
 	// When it landed, epoch MILLISECONDS on the daemon's clock. Never zero.
 	MergedAtMs int64 `protobuf:"varint,1,opt,name=merged_at_ms,json=mergedAtMs,proto3" json:"merged_at_ms,omitempty"`
 	// THE WORKSPACE WHOSE MERGE LANDED, the one the header's "last merge D ago"
-	// names: a click on it switches to this workspace. Always set.
+	// names: a click on its duration D alone switches to this workspace. Always
+	// set.
 	Workspace *v1.WorkspaceRef `protobuf:"bytes,2,opt,name=workspace,proto3" json:"workspace,omitempty"`
 	// How many of the repository's merges landed today, on the daemon's local
 	// calendar day, counting the last one: drawn as "N today". 0 when the last merge landed before today.
