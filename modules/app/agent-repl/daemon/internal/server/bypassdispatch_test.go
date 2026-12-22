@@ -44,11 +44,10 @@ func bypassStandardCreate(h *harness, relationship *agentreplv1.WorkspaceRelatio
 	return req
 }
 
-// TestEveryCreateAskedWhileHoldingTheBypassModeIsMade covers the owner's
-// ruling (2026-11-14): a workspace in queue bypass mode creates its peers,
-// children and one-shots as any workspace does, since the queue they land
-// through keeps running while the mode is held.
-func TestEveryCreateAskedWhileHoldingTheBypassModeIsMade(t *testing.T) {
+// TestEveryCreateAskedWhileHoldingTheBypassModeIsRefused covers the owner's
+// ruling (2026-12-21, reversing 2026-11-14's): a workspace in queue bypass
+// mode does its own work, so no form of create it asks for is made.
+func TestEveryCreateAskedWhileHoldingTheBypassModeIsRefused(t *testing.T) {
 	tests := []struct {
 		name string
 		req  func(h *harness) *agentreplv1.CreateWorkspaceRequest
@@ -72,8 +71,8 @@ func TestEveryCreateAskedWhileHoldingTheBypassModeIsMade(t *testing.T) {
 			resp, err := h.Client.CreateWorkspace(context.Background(), connect.NewRequest(tt.req(h)))
 
 			// Assert
-			if err != nil || resp.Msg.GetSuccess() == nil || len(h.Verbs.createSpecs) != 1 {
-				t.Fatalf("CreateWorkspace = %v, %v (creates %d); want it made", resp, err, len(h.Verbs.createSpecs))
+			if err != nil || resp.Msg.GetError().GetRequestedWhileBypassingQueue() == nil || len(h.Verbs.createSpecs) != 0 {
+				t.Fatalf("CreateWorkspace = %v, %v (creates %d); want requested_while_bypassing_queue and no create", resp, err, len(h.Verbs.createSpecs))
 			}
 		})
 	}
