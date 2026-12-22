@@ -1,8 +1,10 @@
 package command
 
 import (
+	"bufio"
 	"context"
 	"errors"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -41,6 +43,44 @@ func TestBoundedKillsTheCommandAtItsBound(t *testing.T) {
 	// Assert.
 	if got := Outcome(ctx, 50*time.Millisecond, "sleep 300", "", nil, err); got == nil || got.Error() != "sleep 300 did not answer within 50ms: context deadline exceeded" {
 		t.Fatalf("Outcome() = %v, want the bound's failure", got)
+	}
+}
+
+// The command's own child holds fd 3, so the read ends only once every
+// process of the group is gone.
+func TestBoundedKillsWhatTheCommandSpawned(t *testing.T) {
+	// Arrange.
+	r, w, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer r.Close()
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	cmd := Bounded(ctx, "/bin/sh", "-c", "/bin/sleep 300 & echo spawned >&3; wait")
+	cmd.ExtraFiles = []*os.File{w}
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	w.Close()
+	// The backstop of a grandchild that outlived the kill.
+	if err := r.SetReadDeadline(time.Now().Add(5 * time.Second)); err != nil {
+		t.Fatal(err)
+	}
+	out := bufio.NewReader(r)
+	if line, err := out.ReadString('\n'); err != nil || line != "spawned\n" {
+		t.Fatalf("read %q, %v; want the spawn's report", line, err)
+	}
+
+	// Act.
+	cancel()
+
+	// Assert.
+	if _, err := out.ReadString('\n'); !errors.Is(err, io.EOF) {
+		t.Fatalf("read = %v, want EOF once the whole group is dead", err)
+	}
+	if err := cmd.Wait(); err == nil {
+		t.Fatal("Wait = nil, want the kill")
 	}
 }
 

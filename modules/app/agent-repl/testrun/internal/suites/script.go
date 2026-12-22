@@ -5,7 +5,6 @@ import (
 	"bytes"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 
@@ -31,12 +30,12 @@ func listHarness(l Layout, s roster.Suite) (string, []string, error) {
 	if err != nil {
 		return "", nil, err
 	}
-	cmd := exec.Command(path, "--list")
-	cmd.Dir = filepath.Dir(path)
-	cmd.Env = append(os.Environ(), PinnedEnv()...)
-	out, err := command.Output(cmd)
+	out, err := command.Output(command.Call{
+		What: fmt.Sprintf("list %s's harness items", s.Name), Limit: harnessListLimit,
+		Dir: filepath.Dir(path), Env: append(os.Environ(), PinnedEnv()...), Name: path, Args: []string{"--list"},
+	})
 	if err != nil {
-		return "", nil, fmt.Errorf("suites: list %s's harness items: %w", s.Name, err)
+		return "", nil, fmt.Errorf("suites: %w", err)
 	}
 	items, err := parseScriptList(out)
 	if err != nil {

@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -30,12 +29,12 @@ func vitestFilesUnder(module, dir, config string) ([]string, error) {
 	if config != "" {
 		args = append(args, "--config", config)
 	}
-	list := exec.Command("npx", args...)
-	list.Dir = dir
-	list.Env = os.Environ()
-	out, err := command.Output(list)
+	out, err := command.Output(command.Call{
+		What: "list the vitest files of " + dir, Limit: vitestFilesLimit,
+		Dir: dir, Env: os.Environ(), Name: "npx", Args: args,
+	})
 	if err != nil {
-		return nil, fmt.Errorf("suites: list the vitest files: %w", err)
+		return nil, fmt.Errorf("suites: %w", err)
 	}
 	return parseVitestList(dir, out)
 }

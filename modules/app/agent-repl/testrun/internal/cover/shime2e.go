@@ -20,11 +20,11 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 
 	"agentrepl/testrun/internal/command"
 )
@@ -36,11 +36,16 @@ const ShimReachDir = "shim"
 // Exec runs name with args in dir and returns its stdout.
 type Exec func(dir, name string, args ...string) ([]byte, error)
 
-// Command is the real Exec.
+// c8Limit bounds one c8 report. MEASURED (2026-12-22, background priority,
+// load 12): 200 v8 profiles of the source-mapped shim bundle took 5.8s.
+var c8Limit = command.Limit{Expected: 6 * time.Second, Bound: 18 * time.Second}
+
+// Command is the real Exec, its one command c8.
 func Command(dir, name string, args ...string) ([]byte, error) {
-	cmd := exec.Command(name, args...)
-	cmd.Dir = dir
-	return command.Output(cmd)
+	return command.Output(command.Call{
+		What: "render the shim's e2e reach with c8", Limit: c8Limit,
+		Dir: dir, Name: name, Args: args,
+	})
 }
 
 // ShimE2EReach renders every shim profile directory under coverRoot with c8

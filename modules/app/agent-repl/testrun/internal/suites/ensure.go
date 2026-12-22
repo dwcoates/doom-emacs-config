@@ -3,17 +3,18 @@ package suites
 import (
 	"fmt"
 	"os"
-	"os/exec"
+
+	"agentrepl/testrun/internal/command"
 )
 
 // runEnsure runs a module script that makes something ready before units are
-// planned or run (npm deps, the webapp dist), with the caller's environment.
-// A failure is WHAT failing, carrying the script's whole combined output.
+// planned or run (npm deps, the webapp dist), with the caller's environment,
+// held to ensureLimit. A failure is WHAT failing, carrying the script's whole
+// combined output.
 func runEnsure(what, path string, args ...string) error {
-	cmd := exec.Command(path, args...)
-	cmd.Env = os.Environ()
-	if out, err := cmd.CombinedOutput(); err != nil {
-		return fmt.Errorf("suites: %s: %w\n%s", what, err, out)
+	_, err := command.Combined(command.Call{What: what, Limit: ensureLimit, Env: os.Environ(), Name: path, Args: args})
+	if err != nil {
+		return fmt.Errorf("suites: %w", err)
 	}
 	return nil
 }
