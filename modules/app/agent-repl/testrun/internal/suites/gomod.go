@@ -3,7 +3,6 @@ package suites
 import (
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -35,12 +34,12 @@ func goPackagesTagged(dir, tags, pattern string) (goPackages, error) {
 		args = append(args, "-tags", tags)
 	}
 	args = append(args, "-f", "{{.Dir}}{{if or .TestGoFiles .XTestGoFiles}}"+goListTested+"{{end}}", pattern)
-	cmd := exec.Command("go", args...)
-	cmd.Dir = dir
-	cmd.Env = append(os.Environ(), PinnedEnv()...)
-	out, err := command.Output(cmd)
+	out, err := command.Output(command.Call{
+		What: fmt.Sprintf("list the packages of %s in %s", pattern, dir), Limit: goListLimit,
+		Dir: dir, Env: append(os.Environ(), PinnedEnv()...), Name: "go", Args: args,
+	})
 	if err != nil {
-		return goPackages{}, fmt.Errorf("suites: list the packages: %w", err)
+		return goPackages{}, fmt.Errorf("suites: %w", err)
 	}
 	return parseGoList(dir, out)
 }

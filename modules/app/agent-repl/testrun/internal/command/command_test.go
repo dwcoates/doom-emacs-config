@@ -1,11 +1,14 @@
 package command
 
 import (
+	"context"
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 // The commands are this test binary re-executed in a helper mode, so no
@@ -34,34 +37,74 @@ func helper(mode string) *exec.Cmd {
 	return cmd
 }
 
-func TestOutput(t *testing.T) {
+// ample is a Limit no healthy helper nears; short one a hanging helper meets.
+var (
+	ample = Limit{Expected: 20 * time.Second, Bound: 50 * time.Second}
+	short = Limit{Expected: 40 * time.Millisecond, Bound: 100 * time.Millisecond}
+)
+
+// helperCall is the Call of this test binary playing mode.
+func helperCall(mode string) Call {
+	cmd := helper(mode)
+	return Call{What: "list the things", Limit: ample, Dir: cmd.Dir, Env: cmd.Env, Name: cmd.Path}
+}
+
+func TestOutputAndCombined(t *testing.T) {
 	tests := []struct {
 		name    string
-		cmd     func(t *testing.T) *exec.Cmd
+		run     func(Call) ([]byte, error)
+		call    func(t *testing.T) Call
 		want    string
 		wantErr []string
 	}{
-		{name: "stdout of a passing command", cmd: func(*testing.T) *exec.Cmd { return helper("pass") }, want: "listed\n"},
+		{name: "stdout of a passing command", run: Output, call: func(*testing.T) Call { return helperCall("pass") }, want: "listed\n"},
+		{name: "both streams of a passing command", run: Combined, call: func(*testing.T) Call { return helperCall("pass") }, want: "listed\n"},
 		{
-			name:    "a failing command names itself, its directory, its status and its stderr",
-			cmd:     func(*testing.T) *exec.Cmd { return helper("fail") },
-			wantErr: []string{os.Args[0], "(in " + os.TempDir() + ")", "exit status 4", "the reason it failed"},
+			name:    "a failing command names its operation, itself, its directory, its status and its stderr",
+			run:     Output,
+			call:    func(*testing.T) Call { return helperCall("fail") },
+			wantErr: []string{"list the things", os.Args[0], "(in " + os.TempDir() + ")", "exit status 4", "the reason it failed"},
 		},
 		{
-			name:    "a missing program is an error naming it",
-			cmd:     func(t *testing.T) *exec.Cmd { return exec.Command(filepath.Join(t.TempDir(), "absent")) },
+			name:    "a failing command's combined output carries both streams",
+			run:     Combined,
+			call:    func(*testing.T) Call { return helperCall("fail") },
+			wantErr: []string{"partial\n", "the reason it failed"},
+		},
+		{
+			name: "a missing program is an error naming it",
+			run:  Output,
+			call: func(t *testing.T) Call {
+				return Call{What: "list the things", Limit: ample, Name: filepath.Join(t.TempDir(), "absent")}
+			},
 			wantErr: []string{"absent"},
+		},
+		{
+			name: "a command still running at its bound is killed and names the operation, the bound and the expected time",
+			run:  Output,
+			call: func(*testing.T) Call {
+				return Call{What: "list the things", Limit: short, Name: "/bin/sh", Args: []string{"-c", "echo printed >&2; exec /bin/sleep 300"}}
+			},
+			wantErr: []string{"list the things did not answer within 100ms", "it is expected within 40ms", "/bin/sh -c", "printed"},
+		},
+		{
+			name: "a combined command still running at its bound is killed",
+			run:  Combined,
+			call: func(*testing.T) Call {
+				return Call{What: "make it ready", Limit: short, Name: "/bin/sleep", Args: []string{"300"}}
+			},
+			wantErr: []string{"make it ready did not answer within 100ms"},
 		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			// Act
-			out, err := Output(tt.cmd(t))
+			out, err := tt.run(tt.call(t))
 
 			// Assert
 			if tt.wantErr != nil {
 				if err == nil || out != nil {
-					t.Fatalf("Output = %q, %v; want an error and no output", out, err)
+					t.Fatalf("= %q, %v; want an error and no output", out, err)
 				}
 				for _, w := range tt.wantErr {
 					if !strings.Contains(err.Error(), w) {
@@ -71,24 +114,44 @@ func TestOutput(t *testing.T) {
 				return
 			}
 			if err != nil || string(out) != tt.want {
-				t.Fatalf("Output = %q, %v; want %q", out, err, tt.want)
+				t.Fatalf("= %q, %v; want %q", out, err, tt.want)
 			}
 		})
 	}
 }
 
-func TestOutputRefusesACommandWhoseStderrIsTaken(t *testing.T) {
-	// Arrange
-	cmd := helper("pass")
-	cmd.Stderr = os.Stderr
+func TestOutputsTimeoutIsAnUnanswered(t *testing.T) {
+	// Act
+	_, err := Output(Call{What: "list the things", Limit: short, Name: "/bin/sleep", Args: []string{"300"}})
 
-	// Act / Assert
-	defer func() {
-		if recover() == nil {
-			t.Fatal("Output ran a command whose stderr it could not capture")
-		}
-	}()
-	Output(cmd)
+	// Assert
+	var u *Unanswered
+	if !errors.As(err, &u) || u.Bound != short.Bound || !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("err = %v, want an *Unanswered at %s", err, short.Bound)
+	}
+}
+
+func TestOutputRefusesACallWithoutItsLimit(t *testing.T) {
+	tests := []struct {
+		name string
+		call Call
+	}{
+		{name: "no operation", call: Call{Limit: ample, Name: "/usr/bin/true"}},
+		{name: "no limit", call: Call{What: "x", Name: "/usr/bin/true"}},
+		{name: "a bound under twice the expected time", call: Call{What: "x", Limit: Limit{Expected: time.Second, Bound: time.Second}, Name: "/usr/bin/true"}},
+		{name: "a bound over three times the expected time", call: Call{What: "x", Limit: Limit{Expected: time.Second, Bound: 4 * time.Second}, Name: "/usr/bin/true"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Act / Assert
+			defer func() {
+				if recover() == nil {
+					t.Fatal("Output ran a call with no sound bound")
+				}
+			}()
+			Output(tt.call)
+		})
+	}
 }
 
 func TestVerdict(t *testing.T) {

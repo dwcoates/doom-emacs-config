@@ -7,10 +7,10 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"sort"
 	"strings"
+	"time"
 
 	"agentrepl/testrun/internal/command"
 )
@@ -18,11 +18,17 @@ import (
 // Runner runs one go tool command in dir and returns its stdout.
 type Runner func(dir string, args ...string) ([]byte, error)
 
+// goToolLimit bounds one `go tool` report command. MEASURED (2026-12-22,
+// background priority, load 10-13): `covdata textfmt` over 3000 counter
+// directories of the daemon took 0.21s, `cover -func` of its profile 0.36s.
+var goToolLimit = command.Limit{Expected: 400 * time.Millisecond, Bound: 1200 * time.Millisecond}
+
 // GoTool is the real Runner.
 func GoTool(dir string, args ...string) ([]byte, error) {
-	cmd := exec.Command("go", args...)
-	cmd.Dir = dir
-	return command.Output(cmd)
+	return command.Output(command.Call{
+		What: "go " + strings.Join(args[:min(2, len(args))], " "), Limit: goToolLimit,
+		Dir: dir, Name: "go", Args: args,
+	})
 }
 
 // Report merges every coverage directory under covRoot and writes the

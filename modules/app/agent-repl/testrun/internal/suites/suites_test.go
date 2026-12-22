@@ -20,6 +20,19 @@ import (
 	"agentrepl/testrun/testenv"
 )
 
+// assertMentions fails unless err is an error naming every one of want.
+func assertMentions(t *testing.T, err error, want ...string) {
+	t.Helper()
+	if err == nil {
+		t.Fatalf("err = nil, want one mentioning %q", want)
+	}
+	for _, w := range want {
+		if !strings.Contains(err.Error(), w) {
+			t.Errorf("err = %v, want it to mention %q", err, w)
+		}
+	}
+}
+
 func write(t *testing.T, path, body string, mode os.FileMode) {
 	t.Helper()
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {

@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -60,12 +59,12 @@ func (Lister) VitestNames(module, dir, config string, files []string) (map[strin
 	if config != "" {
 		args = append(args, "--config", config)
 	}
-	list := exec.Command("npx", append(args, files...)...)
-	list.Dir = dir
-	list.Env = os.Environ()
-	out, err := command.Output(list)
+	out, err := command.Output(command.Call{
+		What: "list the vitest tests of " + strings.Join(files, ", "), Limit: vitestNamesLimit,
+		Dir: dir, Env: os.Environ(), Name: "npx", Args: append(args, files...),
+	})
 	if err != nil {
-		return nil, fmt.Errorf("suites: list the vitest tests of %s: %w", strings.Join(files, ", "), err)
+		return nil, fmt.Errorf("suites: %w", err)
 	}
 	return parseVitestNames(dir, out)
 }
@@ -133,12 +132,12 @@ const ertNameLine = "TESTRUN-NAME "
 func (Lister) ERTNames(module, lispDir string, files []string) (map[string][]string, error) {
 	driver := filepath.Join(module, "testrun", "ert", "driver.el")
 	form := fmt.Sprintf("(agent-repl-testrun-ert-list %q %s)", lispDir+"/", lispList(files))
-	list := exec.Command("emacs", "-batch", "-Q", "-l", "ert", "-l", driver, "--eval", form)
-	list.Dir = lispDir
-	list.Env = os.Environ()
-	out, err := command.Output(list)
+	out, err := command.Output(command.Call{
+		What: "list the ERT tests of " + strings.Join(files, ", "), Limit: ertNamesLimit,
+		Dir: lispDir, Env: os.Environ(), Name: "emacs", Args: []string{"-batch", "-Q", "-l", "ert", "-l", driver, "--eval", form},
+	})
 	if err != nil {
-		return nil, fmt.Errorf("suites: list the ERT tests of %s: %w", strings.Join(files, ", "), err)
+		return nil, fmt.Errorf("suites: %w", err)
 	}
 	return parseERTNames(out, files)
 }

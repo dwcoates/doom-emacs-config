@@ -11,10 +11,10 @@ func TestRunEnsure(t *testing.T) {
 	tests := []struct {
 		name    string
 		script  string
-		wantErr string
+		wantErr []string
 	}{
 		{name: "a script that succeeds is run with its arguments and the caller's env", script: "#!/bin/sh\necho \"$1 $RUN_ENSURE_PROBE\" > \"$(dirname \"$0\")/called\"\n"},
-		{name: "a failure names what failed and carries the whole output", script: "#!/bin/sh\necho on stdout\necho on stderr >&2\nexit 3\n", wantErr: "suites: make it ready: exit status 3\non stdout\non stderr\n"},
+		{name: "a failure names what failed and carries the whole output", script: "#!/bin/sh\necho on stdout\necho on stderr >&2\nexit 3\n", wantErr: []string{"suites: make it ready: ", "exit status 3\non stdout\non stderr\n"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -28,10 +28,8 @@ func TestRunEnsure(t *testing.T) {
 			err := runEnsure("make it ready", path, "arg")
 
 			// Assert
-			if tt.wantErr != "" {
-				if err == nil || err.Error() != tt.wantErr {
-					t.Fatalf("err = %q, want %q", err, tt.wantErr)
-				}
+			if tt.wantErr != nil {
+				assertMentions(t, err, tt.wantErr...)
 				return
 			}
 			if err != nil {
@@ -60,7 +58,7 @@ func TestEveryEnsureScriptRunsThroughRunEnsure(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if strings.Contains(string(src), "CombinedOutput(") {
+		if strings.Contains(string(src), "CombinedOutput(") || strings.Contains(string(src), "command.Combined(") {
 			t.Errorf("%s collects a command's combined output itself; run it through runEnsure", f)
 		}
 	}
