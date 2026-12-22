@@ -4198,6 +4198,8 @@ type harness struct {
 
 	o  *orchestrator
 	db *fakeDB
+	// admitted owns the goroutines admitAsync admits merges on.
+	admitted *admissions
 	// events records every queue change the orchestrator reports.
 	events  *fakeQueueEvents
 	judged  *fakeJudgments
@@ -4681,6 +4683,7 @@ func newHarness(t *testing.T) *harness {
 		meter:    &fakeMeter{},
 	}
 	h.tests = newFakeTestService(t, h.runner)
+	h.admitted = newAdmissions()
 	h.handBacks = &fakeHandBacks{}
 	h.hooks = &fakeHookRunner{h: h, exits: map[string]int{}, timeouts: map[string]bool{}, lines: map[string][]string{}, outputs: map[string]string{}}
 	h.events = &fakeQueueEvents{}
@@ -4718,11 +4721,24 @@ func newHarness(t *testing.T) *harness {
 	h.o = o
 	h.timers = &fakeTimers{}
 	o.afterFunc = h.timers.afterFunc
-	// NOTHING THE ORCHESTRATOR STARTED OUTLIVES ITS TEST; this waits, bounded,
-	// for every goroutine it counted to be gone.
+	// NOTHING THE TEST OR ITS ORCHESTRATOR STARTED OUTLIVES IT: this ends
+	// every merge admitAsync still runs, then waits, bounded, for it and for
+	// every goroutine the orchestrator counted. Cleanups run last registered
+	// first, so this runs while the test service still stands and before the
+	// temp directories are removed.
 	t.Cleanup(func() {
+		gone := make(chan struct{})
+		go func() {
+			defer close(gone)
+			// The admissions first: a merge one of them ends can start
+			// counted goroutines.
+			h.admitted.end()
+			o.live.Wait()
+			// A test may have put a successor in o's place.
+			h.o.live.Wait()
+		}()
 		select {
-		case <-liveGone(o):
+		case <-gone:
 		case <-time.After(waitBound):
 			// THE STACKS ARE THE EVIDENCE: which run, parked where.
 			var stacks strings.Builder
@@ -5126,11 +5142,14 @@ func enqueue(t *testing.T, h *harness) {
 }
 
 // admitAsync admits the harness's merge on its own goroutine, for the tests whose
-// merge parks and therefore never returns on its own.
+// merge parks and therefore never returns on its own. The harness owns the
+// goroutine: a merge still running when the test ends is ended and waited for.
 func admitAsync(h *harness, ctx context.Context) <-chan error {
-	done := make(chan error, 1)
-	go func() { _, err := h.o.pumpOnce(ctx, h.repoKey()); done <- err }()
-	return done
+	o, repo := h.o, h.repoKey()
+	return h.admitted.run(ctx, func(ctx context.Context) error {
+		_, err := o.pumpOnce(ctx, repo)
+		return err
+	})
 }
 
 // equal reports whether two string slices match.
