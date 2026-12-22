@@ -4855,9 +4855,43 @@ describe("the tool card's command grey", () => {
     expect(got).toEqual([0x14, 0x11, 0x0e]);
   });
 
+  // The cold gate's card wears the composer's fill (owner request,
+  // 2026-12-21), inline and docked alike. Emacs's composer lifts the shared
+  // ground (`agent-repl--input-fill-color'), and lisp/test-input.el pins the
+  // same hex.
+  it("defines the dark theme's composer fill as Emacs's composer text area, #211e1a", () => {
+    // Arrange / Act
+    const got = themeValueOf(darkThemeBlock(), "--composer-fill");
+
+    // Assert
+    expect(got).toBe("#211e1a");
+  });
+
+  it("defines the light theme's composer fill as the shared ground its own composer wears", () => {
+    // Arrange / Act
+    const got = themeValueOf(declarationsOf(":root") ?? "", "--composer-fill");
+
+    // Assert
+    expect(got).toBe("var(--sidebar-ground)");
+  });
+
+  it.each([
+    ["the cold gate's card", ".cold-gate"],
+    ["the docked cold gate's card", "#gate-dock > .cold-gate.cold-gate-docked"],
+    ["the webhost's cold gate card", "#webhost-gate > .cold-gate.cold-gate-docked"],
+  ])("paints %s with var(--composer-fill)", (_surface, selector) => {
+    // Arrange
+    const painting = rulesOf(stylesheet).filter((r) => r.selectors.includes(selector) && /(^|;)\s*background(?:-color)?\s*:/.test(r.declarations));
+
+    // Act
+    const grounds = painting.map((r) => /background(?:-color)?\s*:\s*([^;]+);/.exec(withoutBlockComments(r.declarations))?.[1]?.trim());
+
+    // Assert — the docked cards have no fill of their own, so `.cold-gate` paints them.
+    expect(grounds).toEqual(["var(--composer-fill)"]);
+  });
+
   // THE ONE SHARED GROUND (owner request, 2026-11-02): every visible surface of
-  // the sidebar, the footer, both composers and the cold gate's card paint
-  // --sidebar-ground, so none of them can differ from the composer.
+  // the sidebar, the footer and this page's composers paint --sidebar-ground.
   it.each([
     ["the sidebar page", sidebarPageStylesheet, "html.agent-repl-sidebar body"],
     ["the rail", stylesheet, "#ws-sidebar"],
@@ -4865,11 +4899,6 @@ describe("the tool card's command grey", () => {
     ["the footer", stylesheet, ".pfooter"],
     ["the shell composer", stylesheet, "#composer-input"],
     ["a bubble's composer", stylesheet, ".composer-input"],
-    // The area inside the gate's colored frame matches the composer (owner
-    // request, 2026-11-25), inline and docked alike.
-    ["the cold gate's card", stylesheet, ".cold-gate"],
-    ["the docked cold gate's card", stylesheet, "#gate-dock > .cold-gate.cold-gate-docked"],
-    ["the webhost's cold gate card", stylesheet, "#webhost-gate > .cold-gate.cold-gate-docked"],
     // One shell, one header: a workspace's page and a zettel chat's page both
     // draw index.html's #topbar (owner request, 2026-11-02).
     ["the topbar, on a workspace's page and a zettel chat's", stylesheet, "#topbar"],
