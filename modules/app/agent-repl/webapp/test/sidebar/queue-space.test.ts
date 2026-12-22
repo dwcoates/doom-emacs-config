@@ -30,13 +30,13 @@ import { MalformedView } from "../../src/rpc/malformed.js";
 import {
   decorateQueueHeader,
   installQueueDrag,
-  lastMergeText,
   drawMergeStages,
   drawRosterRowQueue,
   queueGlyphTitle,
   queueMemberMarkOf,
   queuePausedValue,
   queueSwitchOf,
+  QUEUE_LAST_MERGE_AGE_CLASS,
   QUEUE_LAST_MERGE_CLASS,
   QUEUE_PAUSED_ATTRIBUTE,
   QUEUE_WAITING_ATTRIBUTE,
@@ -312,8 +312,18 @@ describe("the merge queue's header", () => {
     ]);
   });
 
-  it("words a last merge's age and the day's count as last merge D ago - N today", () => {
-    expect(lastMergeText(0, 330_000, 7)).toBe("last merge 5m 30s ago - 7 today");
+  it("draws the duration alone as the age within the last merge's words", () => {
+    // Arrange
+    const sc = sidebarContext(appContext({}, fakeTicker(331_000)));
+    const box = document.createElement("div");
+    const label = document.createElement("span");
+    box.appendChild(label);
+
+    // Act
+    decorateQueueHeader(box, label, header({ case: "running", value: {} }, 1_000n), sc, "h");
+
+    // Assert
+    expect(box.querySelector(`.${QUEUE_LAST_MERGE_AGE_CLASS}`)?.textContent).toBe("5m 30s");
   });
 
   it.each([
@@ -358,7 +368,26 @@ describe("the merge queue's header", () => {
     // Assert
     expect(calls).toEqual(["queue pause"]);
   });
-  it("switches to the workspace whose merge landed on a click of the last merge's age", async () => {
+  it("switches to the workspace whose merge landed on a click of the last merge's duration", async () => {
+    // Arrange
+    const { calls, sc } = recording();
+    const box = document.createElement("div");
+    const label = document.createElement("span");
+    box.appendChild(label);
+    document.body.appendChild(box);
+    let headerClicks = 0;
+    box.addEventListener("click", () => headerClicks++);
+    decorateQueueHeader(box, label, header({ case: "running", value: {} }, 0n), sc, "h");
+
+    // Act
+    box.querySelector<HTMLElement>(`.${QUEUE_LAST_MERGE_AGE_CLASS}`)?.click();
+    await settle();
+
+    // Assert
+    expect([calls, headerClicks]).toEqual([["select w-merged"], 0]);
+  });
+
+  it("leaves a click on the last merge's other words to the header", async () => {
     // Arrange
     const { calls, sc } = recording();
     const box = document.createElement("div");
@@ -374,7 +403,7 @@ describe("the merge queue's header", () => {
     await settle();
 
     // Assert
-    expect([calls, headerClicks]).toEqual([["select w-merged"], 0]);
+    expect([calls, headerClicks]).toEqual([[], 1]);
   });
 
   it("refuses a last merge that names no workspace", () => {
