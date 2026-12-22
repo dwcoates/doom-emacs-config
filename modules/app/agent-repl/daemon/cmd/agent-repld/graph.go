@@ -617,7 +617,7 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 	}
 	// THE LID-CLOSED QUIET STATE STOPS EVERY VIEW NOBODY CAN SEE (viewquiet):
 	// one gate, moved by the persistent-wifi controller, followed by the four
-	// view resolvers.
+	// view resolvers and the held-page table.
 	viewGate := viewquiet.New(p.Metrics)
 	// THE PHONE HOTSPOT SLOWS THE DAEMON'S OWN BACKGROUND NETWORK WORK
 	// (hotspotpace): one pace, moved by the persistent-wifi standing,
@@ -700,7 +700,7 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 	// they allocate anything (wsm.Workspace.Visibility).
 	// THE PAGES EMACS'S WEB VIEW HOLDS, as it reports them (ReportPageState):
 	// the loaded-pages gauge and the sidebar's count both read this table.
-	heldPages := pageheld.New(p.Metrics, log)
+	heldPages := pageheld.New(p.Metrics, log, pageheld.WithQuiet(viewGate))
 	rosterDurable := newRosterWrites(rosterResults(p.DB, p.Surfaces.Global()), rosterViewed(p.DB, p.Surfaces.Global()),
 		rosterStatusChanges(p.DB, p.Surfaces.Global()),
 		rosterVisibility(p.DB, p.Surfaces.Global()))

@@ -35,6 +35,15 @@
 // out). Matched by workspace, such a page agrees with its editor's report the
 // moment the deploy lands, as it did before pages named their editor.
 //
+// WHILE THE LID-CLOSED QUIET STATE STANDS, EMACS'S REPORT IS THE COUNT AND
+// NOTHING IS COMPARED (WithQuiet). The display is asleep, so the page
+// documents stop running: one whose stream a daemon handover ended opens none
+// on the successor until the lid opens, though its view and its process still
+// stand (2026-12-15 19:41:46 and 19:47:27, cause=emacs_only with no page view
+// standing). Emacs keeps running, so its report still holds. When the state
+// ends the views are the count again, and a disagreement has two whole ticks
+// from then to clear before it is recorded.
+//
 // EACH PAGE VIEW'S PROCESS stands with Emacs's report of the page (Processes):
 // the Resource Manager's footprint records and the stall beat name the page
 // each web content process holds from it.
@@ -58,6 +67,7 @@ import (
 	"agent-repld/internal/clock"
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/ids"
+	"agent-repld/internal/viewquiet"
 )
 
 // LoadReason is why a page was loaded: the moment Emacs's one load path took.
@@ -197,19 +207,31 @@ type Table struct {
 	pending map[Page]Cause
 	// standing is every cause recorded and not yet cleared.
 	standing map[Cause]bool
+	// quiet is whether the lid-closed quiet state stands (WithQuiet).
+	quiet bool
+}
+
+// Option adjusts a table at construction.
+type Option func(*Table)
+
+// WithQuiet makes the table follow G, the lid-closed quiet state: while it
+// stands Snapshot answers Emacs's report and Tick compares nothing. Without it
+// the table is never quiet.
+func WithQuiet(g *viewquiet.Gate) Option {
+	return func(t *Table) { g.Follow("page_views", t.followQuiet) }
 }
 
 // New answers an empty table that counts its changes through TELEMETRY and
 // records its disagreements on LOG, both required: pass the off metrics
 // surface to count nothing.
-func New(telemetry Telemetry, log dlog.Logger) *Table {
+func New(telemetry Telemetry, log dlog.Logger, opts ...Option) *Table {
 	if telemetry == nil {
 		panic("pageheld: a table counts its changes; pass the off metrics surface to count nothing")
 	}
 	if log == nil {
 		panic("pageheld: a table records its disagreements; a logger is required")
 	}
-	return &Table{
+	t := &Table{
 		telemetry:    telemetry,
 		log:          log,
 		held:         map[Page]held{},
@@ -219,6 +241,27 @@ func New(telemetry Telemetry, log dlog.Logger) *Table {
 		pending:      map[Page]Cause{},
 		standing:     map[Cause]bool{},
 	}
+	for _, opt := range opts {
+		opt(t)
+	}
+	return t
+}
+
+// followQuiet is the quiet gate's follower. Each move drops what the last tick
+// found, so a disagreement is confirmed only by two ticks of one waking span.
+func (t *Table) followQuiet(quiet bool) {
+	t.mu.Lock()
+	t.quiet = quiet
+	t.pending = map[Page]Cause{}
+	t.emacsChanged = map[Page]struct{}{}
+	views, reported := len(t.views), len(t.held)
+	t.mu.Unlock()
+	fields := dlog.Context{"page_views": views, "emacs_pages": reported}
+	if quiet {
+		t.log.Info(op, "the lid-closed quiet state began; the count follows Emacs's report and nothing is compared", fields)
+		return
+	}
+	t.log.Info(op, "the lid-closed quiet state ended; the count follows the page views and they are compared again", fields)
 }
 
 // Loaded records PAGE just loaded for REASON in PROCESS, and counts the load.
@@ -262,10 +305,14 @@ func (t *Table) set(page Page, reason LoadReason, process Process) {
 // Snapshot answers every workspace a page view of stands, labelled with the
 // reason its editor gave for the load or LoadUnreported, by workspace: a copy.
 // A workspace two editors each hold a view of is answered once, with a reason
-// any of them reported, the first by editor.
+// any of them reported, the first by editor. While the quiet state stands it
+// is Emacs's report (Reported) instead.
 func (t *Table) Snapshot() map[ids.WorkspaceID]LoadReason {
 	t.mu.Lock()
 	defer t.mu.Unlock()
+	if t.quiet {
+		return t.reportedLocked()
+	}
 	out := make(map[ids.WorkspaceID]LoadReason, len(t.views))
 	for _, page := range slices.SortedFunc(maps.Keys(t.views), comparePages) {
 		h, reported := counterpart(page, t.held)
@@ -287,6 +334,11 @@ func (t *Table) Snapshot() map[ids.WorkspaceID]LoadReason {
 func (t *Table) Reported() map[ids.WorkspaceID]LoadReason {
 	t.mu.Lock()
 	defer t.mu.Unlock()
+	return t.reportedLocked()
+}
+
+// reportedLocked is Reported. The caller holds t.mu.
+func (t *Table) reportedLocked() map[ids.WorkspaceID]LoadReason {
 	out := make(map[ids.WorkspaceID]LoadReason, len(t.held))
 	for _, page := range slices.SortedFunc(maps.Keys(t.held), comparePages) {
 		if _, answered := out[page.Workspace]; !answered {
@@ -431,9 +483,15 @@ func (t *Table) record(check Check) {
 //
 // Each cause begins once, while any of its workspaces stands, and clears once
 // no workspace disagrees that way.
+//
+// While the quiet state stands a tick settles nothing: no cause begins, and
+// one already standing stays until a waking tick.
 func (t *Table) Tick() Check {
 	t.mu.Lock()
 	defer t.mu.Unlock()
+	if t.quiet {
+		return Check{}
+	}
 	now := t.disagreementsLocked()
 	confirmed := map[Cause][]Page{}
 	for page, cause := range now {
