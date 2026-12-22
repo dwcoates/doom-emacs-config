@@ -234,4 +234,18 @@ describe("the selection fade", () => {
     const record = await forwardedRecord(capture, "sidebar.selection-fade");
     expect(record.context).toMatchObject({ workspace: "ws-2", previous: "ws-1" });
   });
+
+  it("rises the number of a space's header when the highlight moves to its lead", () => {
+    // Arrange
+    const head = document.createElement("div");
+    head.setAttribute("data-space-lead", "ws-2");
+    root.appendChild(head);
+    fade.highlight("ws-1");
+
+    // Act
+    fade.highlight("ws-2");
+
+    // Assert
+    expect(runningOn(head)[0]).toBe(SELECTION_NUMBER_RISE.className);
+  });
 });

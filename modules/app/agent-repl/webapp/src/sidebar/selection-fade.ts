@@ -1,6 +1,10 @@
 /**
  * selection-fade — the tab number of the rail's highlighted row is white.
  *
+ * A SPACE'S HEADER IS ITS LEAD'S ROW here too: "row" below names either, and a
+ * highlighted header's number rises as a row's does (owner request,
+ * 2026-12-22).
+ *
  * THE NUMBER RISES AND STAYS (owner request, 2026-10-18): when the highlight
  * moves to a row, its tab number fades from its own grey into white over half
  * a second (owner request, 2026-10-20: twice as fast as the second it first
@@ -31,7 +35,7 @@
  * EACH LENGTH LIVES HERE, ONCE: a row is handed its animation's length in
  * the animation's duration property, which the stylesheet's animation reads.
  */
-import { drawnRowsOf } from "./drawn-rows.js";
+import { drawnIdOf, drawnSelectables } from "./row-slots.js";
 import { createLogger } from "../log.js";
 import { placeOneShot } from "../animation-delays.js";
 
@@ -112,9 +116,9 @@ export function createSelectionFade(root: ParentNode, now: () => number = () => 
     row.classList.add(animation.className);
   };
 
-  /** Paint every drawn copy of workspace ID's row. */
+  /** Paint every drawn copy of workspace ID's row, a space's header it leads included. */
   const paintDrawn = (id: string): void => {
-    for (const row of drawnRowsOf(root, id)) paint(id, row);
+    for (const row of drawnSelectables(root)) if (drawnIdOf(row) === id) paint(id, row);
   };
 
   /** Move the highlight from wherever it is to NEXT (null: no row): the left row's number turns grey at once, NEXT's rises. */

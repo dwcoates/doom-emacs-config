@@ -198,6 +198,13 @@ describe("drawRepositorySpace", () => {
     expect(drawRepositorySpace(repository().lead, repository().space, sc, "R").head.classList.contains("current")).toBe(true);
   });
 
+  it("rises the header's number when the highlight moved to its lead", () => {
+    const sc = sidebarContext();
+    sc.selectionFade.highlight("ws-elsewhere");
+    const { lead, space } = repository({ id: "repo-1", lead: { current: true } });
+    expect(drawRepositorySpace(lead, space, sc, "R").head.classList.contains("selection-number-rise")).toBe(true);
+  });
+
   it.each([true, false])("folds the box as the wire says (%s)", (collapsed) => {
     const { lead, space } = repository({ id: "repo-1", collapsed, rows: [row({ id: "ws-1" })] });
     expect(drawRepositorySpace(lead, space, sidebarContext(), "R").element.classList.contains("folded")).toBe(collapsed);
@@ -416,6 +423,18 @@ describe("repaintSpaceHeader", () => {
     const repainted = repaintSpaceHeader(drawn.element, lead, space, sidebarContext(), "R");
     // Assert
     expect([repainted, drawn.head.classList.contains("current")]).toEqual([1, true]);
+  });
+
+  it("rises the header's number when a repaint moves the highlight to its lead", () => {
+    // Arrange
+    const sc = sidebarContext();
+    sc.selectionFade.highlight("ws-elsewhere");
+    const drawn = drawRepositorySpace(repository().lead, repository().space, sc, "R");
+    const { lead, space } = repository({ id: "repo-1", lead: { current: true } });
+    // Act
+    repaintSpaceHeader(drawn.element, lead, space, sc, "R");
+    // Assert
+    expect(drawn.head.classList.contains("selection-number-rise")).toBe(true);
   });
 
   it("repaints the fold indicator, in place", () => {

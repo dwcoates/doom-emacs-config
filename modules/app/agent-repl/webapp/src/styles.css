@@ -1464,12 +1464,13 @@ html.dragging * { -webkit-user-select: none; user-select: none; }
 #ws-sidebar { --row-gap: 0.45rem; }
 /* A ROW'S FILL IS SUBTLY ROUNDED (owner request, 2026-10-25), the selected
    row's and a hovered row's alike. */
+#ws-sidebar { --row-fill-radius: 5px; }
 #ws-sidebar .row {
   display: flex;
   align-items: center;
   gap: var(--row-gap);
   padding: var(--row-pad-y) var(--row-pad-right) var(--row-pad-y) calc(0.9rem + var(--row-indent));
-  border-radius: 5px;
+  border-radius: var(--row-fill-radius);
   cursor: pointer;
   min-width: 0;
 }
@@ -1971,14 +1972,20 @@ html.sb-resizing, html.sb-resizing * { cursor: row-resize !important; }
 #ws-sidebar {
   --row-highlight-tint: var(--highlight-grey);
 }
-#ws-sidebar .ws.current > .row { background-color: var(--row-highlight-tint); }
-/* A SPACE'S HEADER IS ITS LEAD'S ROW (src/sidebar/space-header.ts; owner
-   rulings B8 and B9, docs/PLAN-sidebar-spaces-and-leads.md): while its lead
-   is the selection it wears the selected row's fill, as the approved mock's
-   selected header does, and its tab number, when its lead takes one, is the
-   selected row's white. */
-#ws-sidebar :is(.repo-head, .sb-subsection-head).current { background-color: var(--row-highlight-tint); }
-#ws-sidebar :is(.repo-head, .sb-subsection-head).current > .sb-num { color: white; }
+/* THE SELECTION'S HIGHLIGHT IS ONE, A WORKSPACE ROW'S AND A SPACE HEADER'S
+   ALIKE (owner request, 2026-12-22). A space's header is its lead's row
+   (src/sidebar/space-header.ts; owner rulings B8 and B9,
+   docs/PLAN-sidebar-spaces-and-leads.md), so while its lead is the selection
+   a repository's or a subsection's header wears the selected row's rounded
+   fill, and its tab number, when its lead takes one, turns white as a row's
+   does. The fill holds under the pointer: the last selector outranks a
+   header's own hover fill. */
+#ws-sidebar .ws.current > .row,
+#ws-sidebar :is(.repo-head, .sb-subsection-head).current,
+#ws-sidebar:not(.sb-hover-suspended) :is(.repo-head, .sb-subsection-head).current:hover {
+  background-color: var(--row-highlight-tint);
+  border-radius: var(--row-fill-radius);
+}
 /* THE HIGHLIGHTED ROW'S TAB NUMBER IS WHITE (owner request, 2026-10-18): it
    rises from its own grey into white over half a second (owner request,
    2026-10-20: twice as fast as the second it first took) when the highlight
@@ -1988,8 +1995,10 @@ html.sb-resizing, html.sb-resizing * { cursor: row-resize !important; }
    src/sidebar/selection-fade.ts, which also seeks a redrawn row into the
    fade already running (a negative delay), so a roster push mid-fade
    continues it. */
-#ws-sidebar .ws.current > .row .sb-num { color: white; }
-#ws-sidebar .ws.selection-number-rise > .row .sb-num {
+#ws-sidebar .ws.current > .row .sb-num,
+#ws-sidebar :is(.repo-head, .sb-subsection-head).current > .sb-num { color: white; }
+#ws-sidebar .ws.selection-number-rise > .row .sb-num,
+#ws-sidebar :is(.repo-head, .sb-subsection-head).selection-number-rise > .sb-num {
   animation: ws-selection-number-rise var(--selection-number-rise-duration) ease-out var(--selection-number-rise-delay) 1;
 }
 @keyframes ws-selection-number-rise {
@@ -5156,7 +5165,8 @@ html[data-feed-text-live] :is(.mp-tree, .mp-prefix, .mp-content) {
     transition: none;
   }
   /* The highlighted row's tab number turns white at once. */
-  #ws-sidebar .ws.selection-number-rise > .row .sb-num {
+  #ws-sidebar .ws.selection-number-rise > .row .sb-num,
+  #ws-sidebar :is(.repo-head, .sb-subsection-head).selection-number-rise > .sb-num {
     animation: none;
   }
   /* A row a fold stops drawing stays at full ink until its fade ends. */
