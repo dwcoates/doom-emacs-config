@@ -552,6 +552,36 @@ describe("validateKillSessionRequest", () => {
   });
 });
 
+describe("validateDetachSessionRequest", () => {
+  it.each([
+    { name: "accepts a successor whose shape is named", request: requests.detachSessionRequest(), want: undefined },
+    { name: "refuses one that names no successor", request: create(shimv1.DetachSessionRequestSchema, {}), want: Code.InvalidArgument },
+    {
+      name: "refuses a successor of an empty shape",
+      request: create(shimv1.DetachSessionRequestSchema, { successor: create(shimv1.CarryShapeSchema, {}) }),
+      want: Code.InvalidArgument,
+    },
+  ])("$name", ({ request, want }) => {
+    // Act, Assert.
+    expect(codeOf(() => validate.validateDetachSessionRequest(request))).toBe(want);
+  });
+});
+
+describe("validateStartSessionRequest of an attach", () => {
+  it.each([
+    { name: "accepts one that names a carry", detached: create(shimv1.DetachedSessionSchema, { carryPath: "/state/one.carry" }), want: undefined },
+    { name: "refuses one that names no detached session", detached: undefined, want: Code.InvalidArgument },
+    { name: "refuses an empty carry path", detached: create(shimv1.DetachedSessionSchema, {}), want: Code.InvalidArgument },
+  ])("$name", ({ detached, want }) => {
+    // Arrange.
+    const request = requests.startSessionRequest();
+    request.source = { case: "attach", value: create(shimv1.StartSessionAttachSchema, detached === undefined ? {} : { detached }) };
+
+    // Act, Assert.
+    expect(codeOf(() => validate.validateStartSessionRequest(request))).toBe(want);
+  });
+});
+
 describe("validateStartTurnRequest", () => {
   it("accepts a fully stated turn", () => {
     // Arrange, Act, Assert.

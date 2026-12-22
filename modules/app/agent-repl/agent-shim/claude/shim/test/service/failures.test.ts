@@ -21,6 +21,7 @@ describe("startSessionFailure", () => {
     ["unknownSession"],
     ["alreadyStarted"],
     ["conversationOwned"],
+    ["attachFailed"],
   ] as const)("states the %s arm", (kind) => {
     // Arrange, Act.
     const failure = failures.startSessionFailure({ kind }, "why");
@@ -490,6 +491,51 @@ describe("killSessionClosed", () => {
       case: "success",
       value: containing({ closed }),
     });
+  });
+});
+
+describe("detachSessionRefused", () => {
+  it.each([["noSession"], ["busy"], ["handoffFailed"]] as const)("states the %s arm", (kind) => {
+    // Arrange, Act.
+    const response = failures.detachSessionRefused({ kind }, "why");
+
+    // Assert.
+    expect(response.result.case === "failure" ? [response.result.value.cause.case, response.result.value.detail] : undefined).toEqual([kind, "why"]);
+  });
+
+  it.each([
+    { name: "states the shape this build writes", own: "v1", want: "v1" },
+    { name: "states no shape for a build that has none", own: undefined, want: undefined },
+  ])("$name", ({ own, want }) => {
+    // Arrange, Act.
+    const failure = failures.detachSessionFailure({ kind: "shapeDiffers", own }, "why");
+
+    // Assert.
+    expect(failure.cause.case === "shapeDiffers" ? failure.cause.value.own?.value : "another arm").toBe(want);
+  });
+});
+
+describe("detachSessionDetached", () => {
+  it("answers where the state was left", () => {
+    // Arrange, Act.
+    const response = failures.detachSessionDetached("/state/one.carry");
+
+    // Assert.
+    expect(response.result.case === "success" ? response.result.value.detached?.carryPath : undefined).toBe("/state/one.carry");
+  });
+});
+
+describe("carryDescribed", () => {
+  it("answers the shape a bundled build has", () => {
+    // Arrange, Act.
+    const response = failures.carryDescribed("v1");
+
+    // Assert.
+    expect(response.result.case === "success" ? response.result.value.shape?.value : undefined).toBe("v1");
+  });
+
+  it("is a failure for a build with none", () => {
+    expect(failures.carryDescribed(undefined).result.case).toBe("failure");
   });
 });
 

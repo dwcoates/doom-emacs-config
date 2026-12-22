@@ -29,7 +29,11 @@ import {
   type InferenceSpec,
   type QuerySpec,
   type SessionEngine,
+  type SessionLeft,
 } from "../../src/engine/session.js";
+import { BARRIER_TYPE } from "../../src/sdk/held-child.js";
+import { heldChildFile } from "../../src/engine/carry.js";
+import { ScriptedHeldChild } from "./scripted-held-child.js";
 import { contextCutUpsertKey } from "../../src/store/keys.js";
 import { compactionPrompt } from "../../src/engine/compaction.js";
 import { SUMMARY_PART_CHARS } from "../../src/engine/conversation-text.js";
@@ -96,6 +100,10 @@ interface Harness {
   readonly released: string[];
   /** Every exit code the engine asked `main.ts` to end the process with. */
   readonly exits: number[];
+  /** How the session left at each of those exits, as the engine told `main.ts`. */
+  readonly left: (SessionLeft | undefined)[];
+  /** The held child each query was given, in order, under `holdVendorChild`. */
+  readonly children: ScriptedHeldChild[];
   /**
    * Every client uuid the engine sent under, in order: the keep-alive's minted
    * ones and every other send's derived prompt uuid. A scripted reply stamps
@@ -308,6 +316,10 @@ function harness(
      * comes back over the state its predecessor left.
      */
     over?: { stateDir: string; configDir: string };
+    /** Hold every vendor child outside the shim, as `main.ts` does; the shape of the state is `v1`. */
+    holdVendorChild?: boolean;
+    /** The shape of the state this build writes and reads, in place of `v1`; null states none. */
+    carryShape?: string | null;
     /** The minter of a fresh conversation's vendor session id (EngineDeps). */
     mintVendorSessionId?: () => string;
   } = {},
@@ -329,9 +341,21 @@ function harness(
   const released: string[] = [];
   const workspaceLocks: string[] = [];
   const exits: number[] = [];
+  const left: (SessionLeft | undefined)[] = [];
+  const children: ScriptedHeldChild[] = [];
+  const carryShape = options.carryShape === undefined ? "v1" : options.carryShape;
   const minted: string[] = [];
   const engine = (options.engineFactory ?? createEngine)({
-    ...(options.withoutEndProcess === true ? {} : { endProcess: (code: number) => exits.push(code) }),
+    ...(options.withoutEndProcess === true ? {} : {
+          endProcess: (code: number, how?: SessionLeft) => {
+            exits.push(code);
+            left.push(how);
+          },
+        }),
+    ...(options.holdVendorChild === true ? { holdVendorChild: true } : {}),
+    ...(carryShape === null ? {} : { carryShape }),
+    // ONE LOOK: no case waits for a blocker to pass, which is detach.test.ts's subject.
+    detachBusyBoundMs: 0,
     ...(options.onLogSinkPoisoned === undefined ? {} : { onLogSinkPoisoned: options.onLogSinkPoisoned }),
     persistence,
     fold,
@@ -366,6 +390,18 @@ function harness(
       if (options.holdLiveSignal === true) query.holdModels();
       const index = queries.length;
       queries.push({ spec, query });
+      const asksHeld = spec.heldChild;
+      if (asksHeld !== undefined) {
+        const base = path.join(stateDir, `child-${index}`);
+        const ref =
+          asksHeld.source.kind === "attach"
+            ? asksHeld.source.cut.child
+            : { socket: `${base}.sock`, exitFile: `${base}.exit`, stderrFile: `${base}.err`, stderrRead: 0, holderPid: 999_999_999 };
+        const child = new ScriptedHeldChild(ref, (token) => query.emit({ type: BARRIER_TYPE, token } as never));
+        if (asksHeld.source.kind === "spawn") asksHeld.source.record(ref);
+        children.push(child);
+        asksHeld.onHeld(child);
+      }
       options.onQueryCreated?.(query, spec, index);
       const sends = options.drainSends;
       if (sends !== undefined) {
@@ -461,6 +497,8 @@ function harness(
     workspaceLocks,
     released,
     exits,
+    left,
+    children,
     minted,
   };
 }
@@ -22665,5 +22703,369 @@ describe("a task notification whose originating call this process never learned"
 
     // Assert.
     expect(h.persistence.vendorTaskLookups).toEqual([]);
+  });
+});
+
+describe("handing the session to another shim", () => {
+  const SHAPE = create(shimv1.CarryShapeSchema, { value: "v1" });
+  const TURN = create(conversationv1.TurnIdSchema, { value: "turn-1" });
+
+  function detachRequest(successor = SHAPE): shimv1.DetachSessionRequest {
+    return create(shimv1.DetachSessionRequestSchema, { successor });
+  }
+
+  function attachRequest(carryPath: string): shimv1.StartSessionRequest {
+    return create(shimv1.StartSessionRequestSchema, {
+      workspaceName: "parser-fix",
+      profile: agentProfile(),
+      source: {
+        case: "attach",
+        value: create(shimv1.StartSessionAttachSchema, { detached: create(shimv1.DetachedSessionSchema, { carryPath }) }),
+      },
+    });
+  }
+
+  /** A session whose child is held and whose vendor takes every prompt, in the shim about to be replaced. */
+  async function holding(options: Parameters<typeof harness>[0] = {}): Promise<Harness> {
+    const h = harness({ holdVendorChild: true, drainPrompts: [], ...options });
+    await started(h);
+    return h;
+  }
+
+  /** The held child of H's one query. */
+  function childOf(h: Harness): ScriptedHeldChild {
+    const child = h.children[0];
+    if (child === undefined) throw new Error("the session's query was given no held child");
+    return child;
+  }
+
+  /** Detach H and answer where its state was left. */
+  async function letGoOf(h: Harness): Promise<string> {
+    const response = await h.engine.detachSession(detachRequest());
+    if (response.result.case !== "success") throw new Error(`the detach was refused: ${response.result.value?.detail ?? ""}`);
+    return response.result.value.detached?.carryPath ?? "";
+  }
+
+  /** Why a detach was refused, and with what words. */
+  async function refusal(h: Harness, successor = SHAPE): Promise<{ cause: string | undefined; detail: string }> {
+    const response = await h.engine.detachSession(detachRequest(successor));
+    if (response.result.case !== "failure") throw new Error("the detach was not refused");
+    return { cause: response.result.value.cause.case, detail: response.result.value.detail };
+  }
+
+  /** The shim that replaces FIRST, over the same directories. */
+  function successorOf(first: Harness, options: Parameters<typeof harness>[0] = {}): Harness {
+    return harness({ holdVendorChild: true, drainPrompts: [], over: { stateDir: first.stateDir, configDir: first.configDir }, ...options });
+  }
+
+  function startedSession(response: shimv1.StartSessionResponse): conversationv1.SessionStarted {
+    if (response.result.case !== "success" || response.result.value.session === undefined) {
+      throw new Error(`the attach was refused: ${response.result.case === "failure" ? response.result.value.detail : "no session"}`);
+    }
+    return response.result.value.session;
+  }
+
+  describe("the shim that lets go", () => {
+    it("ends without an error, as one whose session went on elsewhere", async () => {
+      const h = await holding();
+      await letGoOf(h);
+      expect([h.exits, h.left]).toEqual([[0], ["handed_over"]]);
+    });
+
+    it("gives both claims back", async () => {
+      const h = await holding();
+      await letGoOf(h);
+      expect(h.released).toEqual([...h.locks, `workspace:${h.cwd}`]);
+    });
+
+    it("concludes nothing of the turn in flight, which goes on", async () => {
+      const h = await holding();
+      await realPrompt(h, "turn-1");
+      await drainTurns();
+      const rows = [h.persistence.buffered.length, h.persistence.durable.length];
+      await letGoOf(h);
+      expect([h.persistence.buffered.length, h.persistence.durable.length]).toEqual(rows);
+    });
+
+    it("leaves an open ask unanswered, which the next shim answers", async () => {
+      const h = await holding();
+      const { spec } = await untilQuery(h, 0);
+      const ask = spec.canUseTool("Bash", {}, { signal: new AbortController().signal, toolUseID: "toolu_1", requestId: "r" });
+      await Promise.resolve();
+      childOf(h).waiting = { ours: [], asks: ["r"], theirs: [] };
+      await letGoOf(h);
+      expect(await settledSoon(ask)).toBe(false);
+    });
+
+    it("ends every WatchSession stream, so its reader opens one on the next shim", async () => {
+      const h = await holding();
+      const watch = h.engine.watchSession(create(shimv1.WatchSessionRequestSchema, {}))[Symbol.asyncIterator]();
+      await watch.next();
+      await letGoOf(h);
+      let step = await watch.next();
+      while (step.done !== true) step = await watch.next();
+      expect(step.done).toBe(true);
+    });
+
+    it("serves no verb afterward", async () => {
+      const h = await holding();
+      await letGoOf(h);
+      await expect(realPrompt(h, "turn-2")).rejects.toThrow("handed to another shim");
+    });
+
+    it("has nothing to stand down afterward", async () => {
+      const h = await holding();
+      await letGoOf(h);
+      expect(await h.engine.standDown("SIGTERM")).toBe(0);
+      expect(h.children.map((child) => child.asked)).toEqual([["hold", "cut"]]);
+    });
+
+    it("keeps a prompt that arrives while it lets go, and serves it when the detach fails", async () => {
+      const h = await holding();
+      const flushed = settleable<{ lostRows: number }>();
+      const flushing = settleable<void>();
+      h.persistence.flush = () => {
+        flushing.resolve();
+        return flushed.promise;
+      };
+      const refused = refusal(h);
+      await flushing.promise;
+      const prompt = startDuring(h, "turn-1");
+      expect(await settledSoon(prompt)).toBe(false);
+      flushed.resolve({ lostRows: 1 });
+      expect((await refused).cause).toBe("handoffFailed");
+      expect((await prompt).result.case).toBe("success");
+    });
+
+    it("forgets a child that ended by itself", async () => {
+      const h = await holding();
+      const file = heldChildFile(h.stateDir, workspaceLockKey(h.cwd));
+      expect(existsSync(file)).toBe(true);
+      h.queries[0]?.spec.onChildExit?.({ code: 0, signal: null });
+      expect(existsSync(file)).toBe(false);
+    });
+  });
+
+  describe("a detach that is refused", () => {
+    it.each([
+      {
+        name: "a call is being answered",
+        arrange: async (h: Harness) => {
+          const { query } = await untilQuery(h, 0);
+          query.setModel = () => new Promise(() => undefined);
+          void h.engine.setSessionModel(
+            create(shimv1.SetSessionModelRequestSchema, { model: create(conversationv1.AgentModelSchema, { name: "claude-opus-5" }) }),
+          );
+          await drainTurns();
+        },
+        says: "setSessionModel",
+      },
+      {
+        name: "a stopped turn waits for its result",
+        arrange: async (h: Harness) => {
+          await realPrompt(h, "turn-1");
+          await h.engine.killTurn(create(shimv1.KillTurnRequestSchema, { turn: TURN }));
+        },
+        says: "a stopped turn waits for its result",
+      },
+      {
+        name: "a keep-alive runs",
+        arrange: async (h: Harness) => {
+          keepaliveNow(h);
+          await drainTurns();
+        },
+        says: "keep",
+      },
+      {
+        name: "a hook of the shim's runs",
+        arrange: (h: Harness) => {
+          childOf(h).waiting = { ours: [], asks: [], theirs: ["hook"] };
+          return Promise.resolve();
+        },
+        says: "run in this process",
+      },
+      {
+        name: "the vendor waits on an ask the gate has not heard",
+        arrange: (h: Harness) => {
+          childOf(h).waiting = { ours: [], asks: ["r"], theirs: [] };
+          return Promise.resolve();
+        },
+        says: "the gate holds 0",
+      },
+    ])("is busy while $name", async ({ arrange, says }) => {
+      const h = await holding();
+      await arrange(h);
+      const { cause, detail } = await refusal(h);
+      expect(cause).toBe("busy");
+      expect(detail).toContain(says);
+      expect(h.exits).toEqual([]);
+    });
+
+    it("is busy while the vendor has not taken a prompt sent to it", async () => {
+      const h = harness({ holdVendorChild: true });
+      await started(h);
+      await realPrompt(h, "turn-1");
+      expect(await refusal(h)).toEqual({ cause: "busy", detail: "the vendor has not taken a prompt sent to it" });
+    });
+
+    it("is refused for good when no session was started", async () => {
+      expect((await refusal(harness({ holdVendorChild: true }))).cause).toBe("noSession");
+    });
+
+    it("is refused when the successor reads another shape", async () => {
+      const h = await holding();
+      expect((await refusal(h, create(shimv1.CarryShapeSchema, { value: "v2" }))).cause).toBe("shapeDiffers");
+      expect(childOf(h).asked).toEqual([]);
+    });
+
+    it("is refused when the vendor child is not held", async () => {
+      const h = harness({ drainPrompts: [] });
+      await started(h);
+      expect((await refusal(h)).cause).toBe("handoffFailed");
+    });
+  });
+
+  describe("the shape a build reads", () => {
+    it("is answered", async () => {
+      const { result } = await harness().engine.describeCarry(create(shimv1.DescribeCarryRequestSchema, {}));
+      expect(result.case === "success" ? result.value.shape?.value : undefined).toBe("v1");
+    });
+
+    it("is refused by a build that was given none", async () => {
+      const { result } = await harness({ carryShape: null }).engine.describeCarry(create(shimv1.DescribeCarryRequestSchema, {}));
+      expect(result.case).toBe("failure");
+    });
+  });
+
+  describe("the shim that takes over", () => {
+    it("joins the same child and opens no conversation of its own", async () => {
+      const first = await holding();
+      const next = successorOf(first);
+      startedSession(await next.engine.startSession(attachRequest(await letGoOf(first))));
+      const held = next.queries[0]?.spec.heldChild?.source;
+      expect(held?.kind === "attach" ? [held.cut.child.socket, Buffer.from(held.cut.undelivered).toString()] : undefined).toEqual([
+        childOf(first).ref.socket,
+        "left",
+      ]);
+      expect(next.persistence.producer).toBe(first.persistence.producer);
+    });
+
+    it("answers the turn in flight, and closes it when its result comes", async () => {
+      const first = await holding();
+      await realPrompt(first, "turn-1");
+      await drainTurns();
+      const next = successorOf(first);
+      const session = startedSession(await next.engine.startSession(attachRequest(await letGoOf(first))));
+      expect(session.turnInFlight?.value).toBe("turn-1");
+
+      next.queries[0]?.query.emit(answering(first, resultMessage()));
+      await drainTurns();
+      expect((await startDuring(next, "turn-2")).result.case).toBe("success");
+    });
+
+    it("names the build it is, and the child's own version", async () => {
+      const first = await holding();
+      const next = successorOf(first);
+      const session = startedSession(await next.engine.startSession(attachRequest(await letGoOf(first))));
+      expect([session.runtime?.shimBuildSha, session.runtime?.agentBinaryVersion]).toEqual(["sha", "2.1.999"]);
+    });
+
+    it.each([
+      { name: "stands the ask the vendor put to it again", again: true, want: ["toolu_1"] },
+      { name: "withdraws an ask the vendor no longer waits on", again: false, want: [] },
+    ])("$name", async ({ again, want }) => {
+      const first = await holding();
+      const ask = { toolUseID: "toolu_1", requestId: "r" };
+      void (await untilQuery(first, 0)).spec.canUseTool("Bash", {}, { signal: new AbortController().signal, ...ask });
+      await Promise.resolve();
+      childOf(first).waiting = { ours: [], asks: ["r"], theirs: [] };
+      const next = successorOf(first, {
+        onQueryCreated: (_query, spec) => {
+          if (again) void spec.canUseTool("Bash", {}, { signal: new AbortController().signal, ...ask });
+        },
+      });
+      const session = startedSession(await next.engine.startSession(attachRequest(await letGoOf(first))));
+      expect(session.openAsks.map((open) => open.ask.value?.id?.value)).toEqual(want);
+    });
+
+    it("leaves Remote Control to the child, which still has it on", async () => {
+      const first = await holding();
+      await first.engine.setSessionRemoteControl(create(shimv1.SetSessionRemoteControlRequestSchema, { enabled: true, name: "parser-fix" }));
+      const next = successorOf(first);
+      await next.engine.startSession(attachRequest(await letGoOf(first)));
+      await drainTurns();
+      expect(next.queries[0]?.query.remoteControlCalls).toEqual([]);
+    });
+
+    it("can itself be let go", async () => {
+      const first = await holding();
+      const next = successorOf(first);
+      await next.engine.startSession(attachRequest(await letGoOf(first)));
+      const third = successorOf(first);
+      startedSession(await third.engine.startSession(attachRequest(await letGoOf(next))));
+    });
+
+    it("uses a carry once", async () => {
+      const first = await holding();
+      const carryPath = await letGoOf(first);
+      await successorOf(first).engine.startSession(attachRequest(carryPath));
+      expect(existsSync(carryPath)).toBe(false);
+    });
+
+    it("hands the message loop no barrier line of an earlier shim's", async () => {
+      const first = await holding();
+      const next = successorOf(first);
+      await next.engine.startSession(attachRequest(await letGoOf(first)));
+      next.queries[0]?.query.emit({ type: BARRIER_TYPE, token: "stale" } as never);
+      await drainTurns();
+      expect(next.fold.seen).toEqual([]);
+    });
+  });
+
+  describe("an attach that fails", () => {
+    it.each([
+      { name: "the carry is missing", options: {}, carryPath: "/nowhere/x.carry" },
+      { name: "the carry is of another shape", options: { carryShape: "v2" }, carryPath: undefined },
+      { name: "the query cannot be opened", options: { createQueryRejection: new Error("no query") }, carryPath: undefined },
+      {
+        name: "the vendor never answers",
+        options: { holdLiveSignal: true, liveSignalTimeoutMs: 1 },
+        carryPath: undefined,
+      },
+    ])("ends the shim when $name", async ({ options, carryPath }) => {
+      const mark = logSinkMark();
+      const first = await holding();
+      const left = await letGoOf(first);
+      const next = successorOf(first, options);
+      const response = await next.engine.startSession(attachRequest(carryPath ?? left));
+      expect(failureCause(response)).toBe("attachFailed");
+      expect(next.left).toEqual(["attach_failed"]);
+      expect(next.released).toHaveLength(next.locks.length + next.workspaceLocks.length);
+      expect(logRecordsSince(mark).map((record) => record.message)).toContain(
+        "the running session could not be taken over; its vendor child is ended, and this shim with it",
+      );
+    });
+
+    it("closes the query it opened", async () => {
+      const first = await holding();
+      const next = successorOf(first, { holdLiveSignal: true, liveSignalTimeoutMs: 1 });
+      await next.engine.startSession(attachRequest(await letGoOf(first)));
+      expect(next.queries[0]?.query.calls).toContain("close");
+    });
+
+    it("answers conversation_owned, and stays up, when another shim holds the claim", async () => {
+      const first = await holding();
+      const next = successorOf(first, { lockThrows: true });
+      const response = await next.engine.startSession(attachRequest(await letGoOf(first)));
+      expect(failureCause(response)).toBe("conversationOwned");
+      expect([next.exits, next.queries]).toEqual([[], []]);
+    });
+  });
+
+  it("drops a carry nobody took once an ordinary start holds the workspace", async () => {
+    const first = await holding();
+    const carryPath = await letGoOf(first);
+    await started(successorOf(first));
+    expect(existsSync(carryPath)).toBe(false);
   });
 });

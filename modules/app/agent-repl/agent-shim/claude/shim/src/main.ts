@@ -110,7 +110,7 @@ import type { ReachabilityProbe } from "./engine/network-resume.js";
 import { ensureWorkspaceTrusted } from "./trust.js";
 import { randomUUID } from "node:crypto";
 import { shimRoutes } from "./service/routes.js";
-import { serve, type ShimServer } from "./service/server.js";
+import { serve, type EndingRpc, type ShimServer } from "./service/server.js";
 import { backgroundTimerWait } from "./engine/measurements.js";
 
 export {
@@ -982,6 +982,13 @@ export interface MainDeps {
   readonly shimRoutes: typeof shimRoutes;
 }
 
+/** The call whose answer the daemon must have read before the process ends, by how the session left. */
+const LAST_CALL: Record<SessionLeft, EndingRpc> = {
+  killed: "KillSession",
+  handed_over: "DetachSession",
+  attach_failed: "StartSession",
+};
+
 /** The real modules: what the program runs on. */
 export const PRODUCTION_MAIN_DEPS: MainDeps = {
   configureLog,
@@ -1128,8 +1135,9 @@ export async function main(deps: MainDeps = PRODUCTION_MAIN_DEPS): Promise<void>
 
   const server = await deps.serve(args.listen, deps.shimRoutes(engine));
 
-  // KillSession's own exit. The engine has already torn the session down and
-  // built its response; the process may only end once the daemon has READ it
+  // The exit after the call that ended this shim's hold on its session: a
+  // KillSession, a DetachSession, or a StartSession whose attach failed. The
+  // engine has already let the session go and built its response; the process may only end once the daemon has READ it
   // and hung up, which is what `hungUp` waits for (see ShimServer.hungUp for
   // the race an exit on the answer alone lost). Nothing is left to drain on a
   // connection the daemon closed, so there is no wait for the wire before it,
@@ -1141,18 +1149,17 @@ export async function main(deps: MainDeps = PRODUCTION_MAIN_DEPS): Promise<void>
     ending = true;
     void (async (): Promise<void> => {
       try {
-        await server.hungUp();
+        await server.hungUp(LAST_CALL[how]);
         await server.close();
-        if (how === "handed_over") {
-          deps.lifecycle.info({ outcome: "session_handed_over_exit", exit_code: code }, "the session went on to another shim; the process is ending");
-          process.exit(code);
+        if (how !== "killed") {
+          // WHY IT ENDS IS ALREADY LOGGED by the engine, a failed attach at error.
+          deps.lifecycle.info({ outcome: `session_${how}_exit`, exit_code: code }, "this shim no longer has a session; the process is ending");
+        } else if (code === 0) {
+          deps.lifecycle.info({ outcome: "session_killed_exit", exit_code: code }, "the session was killed over the wire; the process is ending");
+        } else {
+          const fields = { outcome: "session_killed_exit_lost_writes", exit_code: code };
+          deps.lifecycle.error({ ...fields, detail: "the session was killed with writes the store never acked; exiting nonzero" }, "the session was killed with writes the store never acked; exiting nonzero");
         }
-        const fields = {
-          outcome: code === 0 ? "session_killed_exit" : "session_killed_exit_lost_writes",
-          exit_code: code,
-        };
-        if (code === 0) deps.lifecycle.info(fields, "the session was killed over the wire; the process is ending");
-        else deps.lifecycle.error({ ...fields, detail: "the session was killed with writes the store never acked; exiting nonzero" }, "the session was killed with writes the store never acked; exiting nonzero");
       } catch (err) {
         deps.reportFatal(err);
         process.exit(1);

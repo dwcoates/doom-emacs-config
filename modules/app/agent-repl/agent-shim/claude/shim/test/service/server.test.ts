@@ -20,7 +20,7 @@ import {
   HTTP2_PREFACE,
   bindingPathOf,
   flushStreamHead,
-  isKillSessionPath,
+  endingRpc,
   isStreamingContentType,
   probeSocket,
   recordStreamReset,
@@ -467,15 +467,15 @@ describe("standing streams", () => {
   });
 });
 
-describe("isKillSessionPath", () => {
-  it("names the KillSession rpc", () => {
+describe("endingRpc", () => {
+  it.each(["KillSession", "DetachSession", "StartSession"])("names the %s rpc", (rpc) => {
     // Arrange, Act, Assert.
-    expect(isKillSessionPath("/shim.v1.Shim/KillSession")).toBe(true);
+    expect(endingRpc(`/shim.v1.Shim/${rpc}`)).toBe(rpc);
   });
 
   it("does not name another rpc", () => {
     // Arrange, Act, Assert.
-    expect(isKillSessionPath("/shim.v1.Shim/KillTurn")).toBe(false);
+    expect(endingRpc("/shim.v1.Shim/KillTurn")).toBeUndefined();
   });
 });
 
@@ -496,7 +496,7 @@ describe("waiting for the daemon to hang up", () => {
     const daemon = client(sock, "2");
     await daemon.killSession(create(shimv1.KillSessionRequestSchema, {}));
     let resolved = false;
-    void server.hungUp().then(() => {
+    void server.hungUp("KillSession").then(() => {
       resolved = true;
     });
 
@@ -514,7 +514,7 @@ describe("waiting for the daemon to hang up", () => {
     const server = await serve(sock, shimRoutes(killingEngine()));
     started.push(server);
     await client(sock, "2").killSession(create(shimv1.KillSessionRequestSchema, {}));
-    const hungUp = server.hungUp();
+    const hungUp = server.hungUp("KillSession");
 
     // Act.
     for (const socket of dialed) socket.destroy();
@@ -531,10 +531,10 @@ describe("waiting for the daemon to hang up", () => {
     started.push(server);
     await client(sock, "2").killSession(create(shimv1.KillSessionRequestSchema, {}));
     for (const socket of dialed) socket.destroy();
-    await server.hungUp();
+    await server.hungUp("KillSession");
 
     // Act, Assert.
-    await expect(server.hungUp()).resolves.toBeUndefined();
+    await expect(server.hungUp("KillSession")).resolves.toBeUndefined();
   });
 
   it("REJECTS when no KillSession was ever served", async () => {
@@ -542,7 +542,18 @@ describe("waiting for the daemon to hang up", () => {
     const server = await start(socketPath());
 
     // Act, Assert.
-    await expect(server.hungUp()).rejects.toThrow(/no KillSession was served/);
+    await expect(server.hungUp("KillSession")).rejects.toThrow(/no KillSession was served/);
+  });
+
+  it("REJECTS when only another ending rpc was served", async () => {
+    // Arrange: an exit waits for its own call's connection, never another's.
+    const sock = socketPath();
+    const server = await serve(sock, shimRoutes(killingEngine()));
+    started.push(server);
+    await client(sock, "2").killSession(create(shimv1.KillSessionRequestSchema, {}));
+
+    // Act, Assert.
+    await expect(server.hungUp("DetachSession")).rejects.toThrow(/no DetachSession was served/);
   });
 });
 

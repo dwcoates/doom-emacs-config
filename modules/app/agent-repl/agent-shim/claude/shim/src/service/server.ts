@@ -90,9 +90,14 @@ export function sniffProtocol(seen: Buffer): SniffedProtocol {
   return comparable === PREFACE_DECIDING_PREFIX.length ? "h2" : "need-more";
 }
 
-/** Does this request path name the KillSession rpc? */
-export function isKillSessionPath(url: string): boolean {
-  return (url.split("/").pop() ?? "") === "KillSession";
+/** The rpcs whose own answer the process may end after ({@link ShimServer.hungUp}). */
+const ENDING_RPCS = ["KillSession", "DetachSession", "StartSession"] as const;
+export type EndingRpc = (typeof ENDING_RPCS)[number];
+
+/** The rpc this request path names, when the process may end after answering it. */
+export function endingRpc(url: string): EndingRpc | undefined {
+  const name = url.split("/").pop() ?? "";
+  return ENDING_RPCS.find((rpc) => rpc === name);
 }
 
 /**
@@ -242,11 +247,10 @@ export interface ShimServer {
   /** Stop accepting, cut every open connection, and remove the socket file. */
   close(): Promise<void>;
   /**
-   * Resolve once the daemon has hung up every connection a KillSession came in
-   * on.
+   * Resolve once the daemon has hung up every connection RPC came in on.
    *
-   * THE EXIT AFTER `KillSession` WAITS FOR THIS, not only for its answer to
-   * leave. A shim that ended once its answer was on the socket still raced
+   * THE EXIT AFTER `KillSession`, `DetachSession` OR A FAILED ATTACH WAITS FOR
+   * THIS, not only for its answer to leave. A shim that ended once its answer was on the socket still raced
    * the daemon: the daemon's Go http2 transport, writing an RST_STREAM or a
    * WINDOW_UPDATE to the dead peer, hit EPIPE, closed its whole connection and
    * aborted the KillSession whose answer sat unread in its socket buffer,
@@ -258,10 +262,10 @@ export interface ShimServer {
    * the daemon dying, and the daemon's stop escalation (SIGTERM, then
    * SIGKILL) covers a shim that never sees either.
    *
-   * Asked with no KillSession ever served, it rejects: the exit it orders is
-   * only ever reached from inside a KillSession.
+   * Asked for an rpc never served, it rejects: the exit it orders is only ever
+   * reached from inside that rpc.
    */
-  hungUp(): Promise<void>;
+  hungUp(rpc: EndingRpc): Promise<void>;
 }
 
 /** What a probe of an existing socket path concluded. */
@@ -365,15 +369,16 @@ export async function serve(
   const served = withEarlyStreamHeaders(
     connectNodeAdapter({ routes, compressMinBytes: Number.MAX_SAFE_INTEGER }),
   );
-  // The connections a KillSession came in on, for {@link ShimServer.hungUp}.
-  const killCarriers = new Set<Socket>();
+  // The connections each ending rpc came in on, for {@link ShimServer.hungUp}.
+  const carriers = new Map<EndingRpc, Set<Socket>>(ENDING_RPCS.map((rpc) => [rpc, new Set()]));
   const handler: typeof served = (request, response) => {
-    if (isKillSessionPath(request.url ?? "")) {
+    const ending = endingRpc(request.url ?? "");
+    if (ending !== undefined) {
       const raw = (request.socket as TaggedSocket)[RAW_SOCKET];
       if (raw === undefined) {
-        throw new Error("shim: a KillSession arrived on a connection the listener never accepted");
+        throw new Error(`shim: a ${ending} arrived on a connection the listener never accepted`);
       }
-      killCarriers.add(raw);
+      carriers.get(ending)?.add(raw);
     }
     served(request, response);
   };
@@ -475,12 +480,13 @@ export async function serve(
 
   return {
     socketPath,
-    hungUp: async (): Promise<void> => {
-      if (killCarriers.size === 0) {
-        throw new Error("shim: waited for the daemon to hang up a KillSession's connection, but no KillSession was served");
+    hungUp: async (rpc): Promise<void> => {
+      const carried = [...(carriers.get(rpc) ?? [])];
+      if (carried.length === 0) {
+        throw new Error(`shim: waited for the daemon to hang up a ${rpc}'s connection, but no ${rpc} was served`);
       }
       await Promise.all(
-        [...killCarriers].map(
+        carried.map(
           (socket) =>
             new Promise<void>((resolve) => {
               if (socket.destroyed) {
@@ -492,8 +498,8 @@ export async function serve(
         ),
       );
       LOGGER.info(
-        { socket_path: socketPath, connections: killCarriers.size },
-        "the daemon hung up every connection a KillSession came in on",
+        { socket_path: socketPath, connections: carried.length, rpc },
+        "the daemon hung up every connection the session's last call came in on",
       );
     },
     close: async (): Promise<void> => {

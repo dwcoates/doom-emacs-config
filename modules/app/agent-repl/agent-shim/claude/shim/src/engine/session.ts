@@ -883,8 +883,8 @@ const VENDOR_EXIT_MEASURED_MS = 254;
 /** What a message loop's read answers when the shim let its query go first. */
 const LOOP_STOPPED: unique symbol = Symbol("the shim let the query go");
 
-/** How the session left the process that is ending: ended with it, or gone on to another shim. */
-export type SessionLeft = "killed" | "handed_over";
+/** How the session left the process that is ending: ended with it, gone on to another shim, or never taken over from one. */
+export type SessionLeft = "killed" | "handed_over" | "attach_failed";
 
 /** The engine, plus the hooks tests and main.ts drive it with. */
 export interface SessionEngine extends Engine {
@@ -10067,7 +10067,7 @@ export function createEngine(deps: EngineDeps): SessionEngine {
     const detail = withVendorStderr(err instanceof Error ? err.message : String(err));
     LOGGER.error({ cause: err, ...vendorDeathFields() }, "the running session could not be taken over; its vendor child is ended, and this shim with it");
     await end();
-    endProcess();
+    endProcess("attach_failed");
     return startSessionRefused({ kind: "attachFailed" }, detail);
   }
 

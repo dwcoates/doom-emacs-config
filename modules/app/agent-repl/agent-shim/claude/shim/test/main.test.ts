@@ -1537,6 +1537,39 @@ describe("main", () => {
     expect(h.close).not.toHaveBeenCalled();
   });
 
+  it.each([
+    { how: "killed", rpc: "KillSession", outcome: "session_killed_exit" },
+    { how: "handed_over", rpc: "DetachSession", outcome: "session_handed_over_exit" },
+    { how: "attach_failed", rpc: "StartSession", outcome: "session_attach_failed_exit" },
+  ])("waits for $rpc's connection when the session left as $how", async ({ how, rpc, outcome }) => {
+    // Arrange.
+    const h = await harness(SERVING);
+    h.run();
+    h.letServeReturn();
+    await h.reached("serving");
+
+    // Act.
+    (h.engineDeps()["endProcess"] as (code: number, how: string) => void)(0, how);
+    const record = await h.reached(outcome);
+
+    // Assert.
+    expect(h.hungUp).toHaveBeenCalledWith(rpc);
+    expect(record.fields["level"]).toBe("info");
+    expect(h.exits).toEqual([0]);
+  });
+
+  it("has a real vendor's child held outside the shim", async () => {
+    // Arrange.
+    const h = await harness(SERVING);
+
+    // Act.
+    h.run();
+    await h.reached("startup_arguments_validated");
+
+    // Assert.
+    expect(h.engineDeps()["holdVendorChild"]).toBe(true);
+  });
+
   it("exits nonzero and at error when the kill left writes the store never acked", async () => {
     // Arrange.
     const h = await harness(SERVING);
