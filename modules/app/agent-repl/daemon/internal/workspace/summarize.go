@@ -36,7 +36,12 @@ const opSummarize = "daemon.workspace.summarize_before_start"
 // its summaries again.
 func (f *Fleet) summarizeBeforeStart(ctx context.Context, log dlog.Logger, ws ids.WorkspaceID, client shimclient.Client, req *shimv1.StartSessionRequest, carried *wsm.OwedStartWork) (string, error) {
 	resume := req.GetResume()
-	if compact := resume.GetColdRemediation().GetCompact(); compact != nil {
+	compact := resume.GetColdRemediation().GetCompact()
+	// THE FOOTER LEARNS WHETHER THIS START COMPACTS BEFORE THE SHIM IS ASKED,
+	// so no spend phase of the compaction can reach it first, and a start
+	// that asks for none withdraws the last start's.
+	f.deps.Footer.SetStartCompacts(ws, compact != nil)
+	if compact != nil {
 		asked := &shimv1.SummarizeConversationRequest{
 			WorkspaceName: req.GetWorkspaceName(),
 			Profile:       req.GetProfile(),

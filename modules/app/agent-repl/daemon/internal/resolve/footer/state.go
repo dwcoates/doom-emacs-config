@@ -517,6 +517,9 @@ type wsState struct {
 	interrupting bool
 	// coldGate is the standing cold-context gate.
 	coldGate ColdGate
+	// startCompacts is whether the latest start asked for a compaction
+	// before it (SetStartCompacts).
+	startCompacts bool
 	// coldAnswer is the gate answer in flight, nil when none is being spent.
 	// It OUTRANKS coldGate: the gate stays standing until the re-open lands,
 	// and drawing the question over the answer is what made the answer look

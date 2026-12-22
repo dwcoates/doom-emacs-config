@@ -494,6 +494,13 @@ type Resolver interface {
 	SetFinishing(ws ids.WorkspaceID, blocked *FinishBlocked)
 	// SetColdGate installs the standing cold gate.
 	SetColdGate(ws ids.WorkspaceID, gate ColdGate)
+	// SetStartCompacts states whether the workspace's latest start asked the
+	// shim for a compaction before it (a compaction the binding owed, or the
+	// resume's own remediation). The fleet calls it at EVERY start, before it
+	// asks the shim for anything, so the fact always names the start whose
+	// session the footer hears; a summarizer's spend with no cold gate
+	// standing is that start's.
+	SetStartCompacts(ws ids.WorkspaceID, compacts bool)
 	// SetColdGateAnswer installs the gate answer in flight, nil to clear it.
 	// The verb that spends an answer calls it ONCE AT THE CLICK, before it
 	// dials the shim, again for every phase the producer relays, and once more

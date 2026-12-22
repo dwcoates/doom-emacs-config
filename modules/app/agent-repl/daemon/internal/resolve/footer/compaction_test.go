@@ -978,7 +978,8 @@ func TestASpendWithNoGateStanding(t *testing.T) {
 			assert: func(t *testing.T, h *harness) {
 				errs := recordsOf(h.log.Records(), "daemon.footer.compaction_spend_without_gate")
 				if len(errs) != 1 || errs[0].Level != dlog.LevelError ||
-					errs[0].Context["summarizer_model"] != "claude-sonnet-5" || errs[0].Context["gate_standing"] != false {
+					errs[0].Context["summarizer_model"] != "claude-sonnet-5" || errs[0].Context["gate_standing"] != false ||
+					errs[0].Context["start_compacts"] != false {
 					t.Fatalf("records = %+v, want one ERROR naming the summarizer and the absent gate", errs)
 				}
 			},
@@ -1007,6 +1008,43 @@ func TestASpendWithNoGateStanding(t *testing.T) {
 
 			// Assert
 			tt.assert(t, h)
+		})
+	}
+}
+
+func TestASpendFromAStartThatCompacts(t *testing.T) {
+	// 2026-12-22 17:57:35, deploy-mediator: the compaction a deploy check
+	// workspace's binding owed ran at its start with no cold gate raised.
+	const violation = "daemon.footer.compaction_spend_without_gate"
+	tests := []struct {
+		name       string
+		starts     []bool
+		violations int
+	}{
+		{name: "is no violation with no cold gate standing", starts: []bool{true}, violations: 0},
+		{name: "is a violation once a later start compacts nothing", starts: []bool{true, false}, violations: 1},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			h := newHarness(t)
+			connected(h)
+			for _, compacts := range tt.starts {
+				h.r.SetStartCompacts(testWS, compacts)
+			}
+
+			// Act
+			h.r.OnSessionUpdate(testWS, sessionCompactionProgress(
+				spent(conversationv1.SessionCompactionPhase_SESSION_COMPACTION_PHASE_SUMMARIZED, "claude-haiku-5-5", 87_846)))
+
+			// Assert
+			if errs := recordsOf(h.log.Records(), violation); len(errs) != tt.violations {
+				t.Fatalf("records = %+v, want %d violations", errs, tt.violations)
+			}
+			got := h.view(t).GetCompactionProgress().GetText()
+			if want := "the summary is written; the context is cut · claude-haiku-5-5 spent 87.8k tokens"; got != want {
+				t.Fatalf("line = %q, want %q", got, want)
+			}
 		})
 	}
 }
