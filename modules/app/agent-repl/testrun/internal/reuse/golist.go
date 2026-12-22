@@ -8,12 +8,12 @@ import (
 	"io"
 	"io/fs"
 	"os"
-	"os/exec"
 	"path"
 	"path/filepath"
 	"strings"
 	"sync"
 
+	"agentrepl/testrun/internal/command"
 	"agentrepl/testrun/internal/cores"
 )
 
@@ -64,14 +64,12 @@ func ExecGoList(dir, tags string, tests bool, patterns ...string) ([]GoPackage, 
 		args = append(args, "-tags", tags)
 	}
 	args = append(args, patterns...)
-	cmd := exec.Command("go", args...)
-	cmd.Dir = dir
-	cmd.Env = CanonicalOver(os.Environ())
-	var stderr bytes.Buffer
-	cmd.Stderr = &stderr
-	out, err := cmd.Output()
+	out, err := command.Output(command.Call{
+		What: "list the dependencies of " + strings.Join(patterns, " "), Limit: goListLimit,
+		Dir: dir, Env: CanonicalOver(os.Environ()), Name: "go", Args: args,
+	})
 	if err != nil {
-		return nil, fmt.Errorf("reuse: go %s in %s: %w: %s", strings.Join(args, " "), dir, err, strings.TrimSpace(stderr.String()))
+		return nil, fmt.Errorf("reuse: %w", err)
 	}
 	return DecodeGoList(out)
 }

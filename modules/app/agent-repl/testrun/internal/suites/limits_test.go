@@ -1,7 +1,6 @@
 package suites
 
 import (
-	"os"
 	"path/filepath"
 	"testing"
 
@@ -9,14 +8,6 @@ import (
 	"agentrepl/testrun/internal/command/commandtest"
 	"agentrepl/testrun/roster"
 )
-
-// onPath puts a program named name, running script, first on PATH.
-func onPath(t *testing.T, name, script string) {
-	t.Helper()
-	dir := t.TempDir()
-	write(t, filepath.Join(dir, name), script, 0o755)
-	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
-}
 
 // vitestTree is a module whose ensure script runs ensure, and a package in it
 // with a vitest installed.
@@ -49,18 +40,18 @@ func TestEveryHangingListingFailsAtItsBound(t *testing.T) {
 		}},
 		{name: "vitest list", limit: &vitestNamesLimit, want: "list the vitest tests of a.test.ts", run: func(t *testing.T) error {
 			module, dir := vitestTree(t, passing)
-			onPath(t, "npx", commandtest.Hang)
+			commandtest.OnPath(t, "npx", commandtest.Hang)
 			_, err := Lister{}.VitestNames(module, dir, "", []string{"a.test.ts"})
 			return err
 		}},
 		{name: "vitest list --filesOnly", limit: &vitestFilesLimit, want: "list the vitest files of", run: func(t *testing.T) error {
 			module, dir := vitestTree(t, passing)
-			onPath(t, "npx", commandtest.Hang)
+			commandtest.OnPath(t, "npx", commandtest.Hang)
 			_, err := vitestFilesUnder(module, dir, "")
 			return err
 		}},
 		{name: "the ERT listing", limit: &ertNamesLimit, want: "list the ERT tests of test-a.el", run: func(t *testing.T) error {
-			onPath(t, "emacs", commandtest.Hang)
+			commandtest.OnPath(t, "emacs", commandtest.Hang)
 			_, err := Lister{}.ERTNames(t.TempDir(), t.TempDir(), []string{"test-a.el"})
 			return err
 		}},
@@ -71,7 +62,7 @@ func TestEveryHangingListingFailsAtItsBound(t *testing.T) {
 			return err
 		}},
 		{name: "go list", limit: &goListLimit, want: "list the packages of ./...", run: func(t *testing.T) error {
-			onPath(t, "go", commandtest.Hang)
+			commandtest.OnPath(t, "go", commandtest.Hang)
 			_, err := goTestedPackages(t.TempDir())
 			return err
 		}},

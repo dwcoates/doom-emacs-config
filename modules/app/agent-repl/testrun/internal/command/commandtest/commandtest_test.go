@@ -3,6 +3,7 @@ package commandtest
 import (
 	"errors"
 	"os"
+	"os/exec"
 	"strings"
 	"testing"
 	"time"
@@ -64,10 +65,40 @@ func TestAssertTimedOut(t *testing.T) {
 	}
 }
 
-// TestTimeoutTestsShareTheseHelpers keeps a timeout test's hanging script in
-// one place.
+func TestOnPathPutsTheProgramFirstOnPath(t *testing.T) {
+	// Arrange.
+	own := os.Getenv("PATH")
+	var written, found, body string
+
+	// Act.
+	t.Run("installed", func(t *testing.T) {
+		written = OnPath(t, "go", Hang)
+		var err error
+		if found, err = exec.LookPath("go"); err != nil {
+			t.Fatal(err)
+		}
+		src, err := os.ReadFile(found)
+		if err != nil {
+			t.Fatal(err)
+		}
+		body = string(src)
+	})
+
+	// Assert.
+	if found != written || body != Hang || os.Getenv("PATH") != own {
+		t.Fatalf("found %q holding %q with PATH then %q; want %q holding the script, then %q", found, body, os.Getenv("PATH"), written, own)
+	}
+}
+
+// TestTimeoutTestsShareTheseHelpers keeps a timeout test's hanging script,
+// and its place on PATH, in one place.
 func TestTimeoutTestsShareTheseHelpers(t *testing.T) {
-	for _, path := range []string{"../../suites/limits_test.go", "../../cover/limits_test.go"} {
+	for path, onPath := range map[string]bool{
+		"../../suites/limits_test.go": true, "../../cover/limits_test.go": true,
+		"../../reuse/limits_test.go": true, "../../gocache/gocache_test.go": true,
+		// gitinfo's program is its own fake git, never one on PATH.
+		"../../gitinfo/gitinfo_test.go": false,
+	} {
 		// Act.
 		src, err := os.ReadFile(path)
 		if err != nil {
@@ -77,6 +108,9 @@ func TestTimeoutTestsShareTheseHelpers(t *testing.T) {
 		// Assert.
 		if body := string(src); !strings.Contains(body, "commandtest.Expire(") || !strings.Contains(body, "commandtest.AssertTimedOut(") || strings.Contains(body, "/bin/sleep") {
 			t.Errorf("%s hand-rolls a timeout test; want commandtest", path)
+		}
+		if body := string(src); onPath && (!strings.Contains(body, "commandtest.OnPath(") || strings.Contains(body, `t.Setenv("PATH"`)) {
+			t.Errorf("%s puts its program on PATH itself; want commandtest.OnPath", path)
 		}
 	}
 }

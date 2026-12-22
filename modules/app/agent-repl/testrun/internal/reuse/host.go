@@ -5,11 +5,11 @@ import (
 	"bytes"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"time"
 
+	"agentrepl/testrun/internal/command"
 	"agentrepl/testrun/internal/gitinfo"
 )
 
@@ -49,13 +49,7 @@ func HostDeps(module, self, profileDir string, seats SeatHolder, log Logger) (De
 		Toolchain: hostToolchain(), Environ: os.Environ(),
 		Self: self, ProfileDir: profileDir,
 		Probe: func() error {
-			return ProbeSandbox(func(name string, args ...string) error {
-				out, err := exec.Command(name, args...).CombinedOutput()
-				if err != nil {
-					return fmt.Errorf("%w: %s", err, strings.TrimSpace(string(out)))
-				}
-				return nil
-			})
+			return ProbeSandbox(execProbe)
 		},
 		Head: func() (string, string, bool, error) {
 			branch, commit, err := gitinfo.Head(repo)
@@ -68,6 +62,14 @@ func HostDeps(module, self, profileDir string, seats SeatHolder, log Logger) (De
 		Now: time.Now,
 		Log: log,
 	}, nil
+}
+
+// execProbe runs the sandbox probe's command within sandboxProbeLimit.
+func execProbe(name string, args ...string) error {
+	_, err := command.Combined(command.Call{
+		What: "probe the sandbox", Limit: sandboxProbeLimit, Name: name, Args: args,
+	})
+	return err
 }
 
 // checkouts is every worktree of the repository at repo, resolved through

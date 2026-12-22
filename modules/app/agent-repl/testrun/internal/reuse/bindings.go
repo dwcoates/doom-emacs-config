@@ -5,7 +5,6 @@ import (
 	"encoding/hex"
 	"fmt"
 	"os"
-	"os/exec"
 	"path"
 	"path/filepath"
 	"regexp"
@@ -15,6 +14,8 @@ import (
 
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/descriptorpb"
+
+	"agentrepl/testrun/internal/command"
 )
 
 // THE GENERATED PROTOBUF CODE IS READ BY ITS SYMBOLS, NEVER BY ITS BYTES
@@ -343,8 +344,10 @@ func ExecBindings(repo, module string) (*Bindings, error) {
 	out.Close()
 	defer os.Remove(out.Name())
 	args := append([]string{"-I", src, "--descriptor_set_out=" + out.Name()}, files...)
-	if msg, err := exec.Command("protoc", args...).CombinedOutput(); err != nil {
-		return nil, fmt.Errorf("reuse: protoc %s: %w: %s", src, err, strings.TrimSpace(string(msg)))
+	if _, err := command.Combined(command.Call{
+		What: "compile the descriptor set of " + src, Limit: protocLimit, Name: "protoc", Args: args,
+	}); err != nil {
+		return nil, fmt.Errorf("reuse: %w", err)
 	}
 	raw, err := os.ReadFile(out.Name())
 	if err != nil {

@@ -4,6 +4,8 @@
 package commandtest
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -16,6 +18,20 @@ const Hang = "#!/bin/sh\nexec /bin/sleep 300\n"
 
 // Short is a Limit a hanging command meets at once.
 var Short = command.Limit{Expected: 40 * time.Millisecond, Bound: 100 * time.Millisecond}
+
+// OnPath writes script as the program name in a directory of the test's own,
+// puts that directory first on PATH for the length of the test, and returns
+// the program's path.
+func OnPath(t testing.TB, name, script string) string {
+	t.Helper()
+	dir := t.TempDir()
+	path := filepath.Join(dir, name)
+	if err := os.WriteFile(path, []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
+	return path
+}
 
 // Expire sets *l to Short for the length of the test.
 func Expire(t testing.TB, l *command.Limit) {

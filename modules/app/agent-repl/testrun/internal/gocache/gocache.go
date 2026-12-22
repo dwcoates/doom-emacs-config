@@ -23,7 +23,6 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -168,13 +167,19 @@ func GoTrim(ctx context.Context, dir string) error {
 	return command.Outcome(ctx, TrimBound, "go build -n unsafe in "+dir, "", out, err)
 }
 
+// dirLimit bounds `go env GOCACHE`. MEASURED 2026-12-22 under a load average
+// of 11-22: 8ms at worst over 200 runs, 27ms for a go binary not yet in the
+// disk cache; a full run slows a wait-bound step about 7x. It is a variable
+// only so a test can make it expire.
+var dirLimit = command.Limit{Expected: 200 * time.Millisecond, Bound: 600 * time.Millisecond}
+
 // Dir answers the cache directory go commands started with env use.
 func Dir(env []string) (string, error) {
-	cmd := exec.Command("go", "env", "GOCACHE")
-	cmd.Env = env
-	out, err := cmd.Output()
+	out, err := command.Output(command.Call{
+		What: "go env GOCACHE", Limit: dirLimit, Env: env, Name: "go", Args: []string{"env", "GOCACHE"},
+	})
 	if err != nil {
-		return "", fmt.Errorf("gocache: go env GOCACHE: %w", err)
+		return "", fmt.Errorf("gocache: %w", err)
 	}
 	dir := strings.TrimSpace(string(out))
 	if dir == "" || dir == "off" {

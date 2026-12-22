@@ -1,6 +1,7 @@
 package gocache
 
 import (
+	"agentrepl/testrun/internal/command/commandtest"
 	"bytes"
 	"context"
 	"errors"
@@ -390,5 +391,20 @@ func TestDeadlineFailsWhenTheRecordCannotBeRetired(t *testing.T) {
 	// Assert
 	if err == nil || !strings.Contains(err.Error(), "retire the trim record") || !deadline.IsZero() || *f.trims != 0 {
 		t.Fatalf("Deadline = %v, %v with %d trims; want the retirement's failure and no trim", deadline, err, *f.trims)
+	}
+}
+
+func TestAHangingGoEnvFailsAtItsBound(t *testing.T) {
+	// Arrange
+	commandtest.Expire(t, &dirLimit)
+	commandtest.OnPath(t, "go", commandtest.Hang)
+
+	// Act
+	dir, err := Dir(os.Environ())
+
+	// Assert
+	commandtest.AssertTimedOut(t, err, "go env GOCACHE")
+	if dir != "" {
+		t.Fatalf("Dir = %q, want no directory", dir)
 	}
 }
