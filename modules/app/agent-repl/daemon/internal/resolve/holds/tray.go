@@ -44,7 +44,7 @@ func orderedHolds(held []wsm.HeldPrompt) []wsm.HeldPrompt {
 // the entry is still emitted: a prompt the daemon is really holding must be
 // visible even when its explanation is defective, and dropping it would hide
 // pending work.
-func heldPrompt(h wsm.HeldPrompt, editing bool, start ShimStart, draw DrawBody, sender SenderHeader, log dlog.Logger) *frontendv1.HeldPrompt {
+func heldPrompt(h wsm.HeldPrompt, editing bool, start ShimStart, atColdGate bool, draw DrawBody, sender SenderHeader, log dlog.Logger) *frontendv1.HeldPrompt {
 	if h.Tombstone != nil {
 		log.Debug("daemon.holds.convert", "a retired hold was skipped: the tray draws standing holds only",
 			dlog.Context{"turn_id": string(h.Turn), "tombstone": h.Tombstone.Kind})
@@ -73,7 +73,7 @@ func heldPrompt(h wsm.HeldPrompt, editing bool, start ShimStart, draw DrawBody, 
 		Sender:   sender(h),
 	}
 	setClassification(out, h, log)
-	setHold(out, h, start, log)
+	setHold(out, h, start, atColdGate, log)
 	if editing {
 		log.Debug("daemon.holds.editing", "the hold is being edited", dlog.Context{"turn_id": string(h.Turn)})
 		out.Editing = &frontendv1.HeldPromptEditing{}
@@ -218,7 +218,11 @@ func setClassification(out *frontendv1.HeldPrompt, h wsm.HeldPrompt, log dlog.Lo
 // SHIM LOADS (owner ruling, 2026-10-28): START says which start is under way.
 // A shim that died and is relaunched, and a session that is down or whose
 // vendor refuses it, keep "after reconnect".
-func setHold(out *frontendv1.HeldPrompt, h wsm.HeldPrompt, start ShimStart, log dlog.Logger) {
+//
+// A PROMPT WAITING ON THE SESSION IS "AWAITING COLD GATE" EXACTLY WHILE A GATE
+// STANDS (owner ruling, 2026-12-22): AT COLD GATE is that one fact, read when
+// the tray is published, and no stored hold says it.
+func setHold(out *frontendv1.HeldPrompt, h wsm.HeldPrompt, start ShimStart, atColdGate bool, log dlog.Logger) {
 	ctx := dlog.Context{"turn_id": string(h.Turn)}
 	if h.Hold == nil {
 		log.Debug("daemon.holds.hold", "the hold is held by the running turn alone", ctx)
@@ -238,6 +242,12 @@ func setHold(out *frontendv1.HeldPrompt, h wsm.HeldPrompt, start ShimStart, log 
 		out.Hold = &frontendv1.HeldPrompt_Shutdown{
 			Shutdown: &frontendv1.HeldPromptShutdownHold{ScheduleId: h.ScheduleID}}
 	case wsm.HoldReconnect:
+		if atColdGate {
+			ctx["hold"] = "cold_gate"
+			log.Debug("daemon.holds.hold", "the hold waits for the cold gate's answer", ctx)
+			out.Hold = &frontendv1.HeldPrompt_ColdGate{ColdGate: &frontendv1.HeldPromptColdGateHold{}}
+			return
+		}
 		ctx["shim_start"] = start.String()
 		if start == ShimStartLoading {
 			ctx["hold"] = "loading"
@@ -258,14 +268,6 @@ func setHold(out *frontendv1.HeldPrompt, h wsm.HeldPrompt, start ShimStart, log 
 		ctx["hold"] = "merge"
 		log.Debug("daemon.holds.hold", "the hold waits for the merge to end", ctx)
 		out.Hold = &frontendv1.HeldPrompt_Merge{Merge: &frontendv1.HeldPromptMergeHold{}}
-	case wsm.HoldColdGate:
-		ctx["hold"] = "cold_gate"
-		log.Debug("daemon.holds.hold", "the hold waits for the cold gate's answer", ctx)
-		out.Hold = &frontendv1.HeldPrompt_ColdGate{ColdGate: &frontendv1.HeldPromptColdGateHold{}}
-	case wsm.HoldColdGateAnswered:
-		ctx["hold"] = "cold_gate_answered"
-		log.Debug("daemon.holds.hold", "the hold waits for the user to send the prompt kept at the cold gate's answer", ctx)
-		out.Hold = &frontendv1.HeldPrompt_ColdGateAnswered{ColdGateAnswered: &frontendv1.HeldPromptColdGateAnsweredHold{}}
 	default:
 		ctx["hold"] = int(*h.Hold)
 		ctx["invariant_violation"] = "unknown wsm.HoldKind"
@@ -411,10 +413,6 @@ func holdBadge(p *frontendv1.HeldPrompt, ctx dlog.Context, log dlog.Logger) *fro
 	case *frontendv1.HeldPrompt_ColdGate:
 		return badge("awaiting cold gate", "held until the cold gate is answered; a prompt never answers it", func(b *frontendv1.HeldPromptBadge) {
 			b.StandsFor = &frontendv1.HeldPromptBadge_ColdGate{ColdGate: &frontendv1.HeldPromptBadgeColdGate{}}
-		})
-	case *frontendv1.HeldPrompt_ColdGateAnswered:
-		return badge("held for you", "kept when the cold gate was answered; only you send it", func(b *frontendv1.HeldPromptBadge) {
-			b.StandsFor = &frontendv1.HeldPromptBadge_ColdGateAnswered{ColdGateAnswered: &frontendv1.HeldPromptBadgeColdGateAnswered{}}
 		})
 	default:
 		ctx["invariant_violation"] = "HeldPrompt.hold has no badge"

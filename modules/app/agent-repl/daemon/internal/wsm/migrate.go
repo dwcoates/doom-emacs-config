@@ -565,7 +565,20 @@ var migrations = []migration{
 	// IT IS ADDITIVE: a table the previous build never names
 	// (sidebartextscale.go).
 	{To: 264, Name: "sidebar_text_scale", Kind: MigrationAdditive, DDL: sidebarTextScaleDDL},
+	// IT IS ADDITIVE: rows move from two retired hold kinds to the reconnect
+	// hold, which the previous build reads and releases as ever
+	// (heldprompts.go).
+	{To: 265, Name: "cold_gate_holds_wait_on_the_session", Kind: MigrationAdditive, DDL: coldGateHoldsDDL},
 }
+
+// coldGateHoldsDDL is the layout-265 rewrite (owner ruling, 2026-12-22): a
+// prompt is held for a cold gate only while the gate stands, so no row stores
+// that. Every row on either retired cold-gate hold waits on its session: the
+// tray draws it at the gate while one stands, and it is delivered once the
+// session is up.
+const coldGateHoldsDDL = `
+UPDATE held_prompts SET hold_kind = 1 WHERE hold_kind IN (4, 5);
+`
 
 // sessionsBroughtUpAtDDL is the layout-209 addition: when a bring-up for work
 // (a prompt, a merge step, a create, a fork, ...) last

@@ -54,7 +54,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file frontend/v1/feed_held.proto.
  */
 export const file_frontend_v1_feed_held: GenFile = /*@__PURE__*/
-  fileDesc("Chtmcm9udGVuZC92MS9mZWVkX2hlbGQucHJvdG8SC2Zyb250ZW5kLnYxIjQKCEZlZWRIZWxkEigKBWl0ZW1zGAEgAygLMhkuZnJvbnRlbmQudjEuRmVlZEhlbGRJdGVtIq8BCgxGZWVkSGVsZEl0ZW0SHwoCaWQYASABKAsyEy5mcm9udGVuZC52MS5GZWVkSWQSKQoGcHJvbXB0GAMgASgLMhcuZnJvbnRlbmQudjEuSGVsZFByb21wdEgAEjEKB2luZ3Jlc3MYBSABKAsyHi5mcm9udGVuZC52MS5IZWxkSW5ncmVzc1Byb21wdEgAQgYKBGl0ZW1KBAgCEANKBAgEEAVSBW1lcmdlUgVvZmZlciLdDAoKSGVsZFByb21wdBIlCgR0dXJuGAEgASgLMhcuY29udmVyc2F0aW9uLnYxLlR1cm5JZBInCgRzYWlkGAIgASgLMhkuY29udmVyc2F0aW9uLnYxLlVzZXJTYWlkEi0KBGJvZHkYGiABKAsyHy5mcm9udGVuZC52MS5GZWVkVXNlclByb21wdEJvZHkSMgoJcXVldWVkX2F0GAMgASgLMh8uZnJvbnRlbmQudjEuSGVsZFByb21wdFF1ZXVlZEF0EjkKC2NsYXNzaWZ5aW5nGAQgASgLMiIuZnJvbnRlbmQudjEuSGVsZFByb21wdENsYXNzaWZ5aW5nSAASNQoJaW50ZXJqZWN0GAUgASgLMiAuZnJvbnRlbmQudjEuSGVsZFByb21wdEludGVyamVjdEgAEkIKEWhvbGRfZm9yX3R1cm5fZW5kGAYgASgLMiUuZnJvbnRlbmQudjEuSGVsZFByb21wdEhvbGRGb3JUdXJuRW5kSAASPwoPYWZ0ZXJfdG9vbF9jYWxsGBEgASgLMiQuZnJvbnRlbmQudjEuSGVsZFByb21wdEFmdGVyVG9vbENhbGxIABJKChR1bmludGVycnVwdGlibGVfdHVybhgHIAEoCzIqLmZyb250ZW5kLnYxLkhlbGRQcm9tcHRVbmludGVycnVwdGlibGVUdXJuSAASSgoUY2xhc3NpZmljYXRpb25fZXJyb3IYCCABKAsyKi5mcm9udGVuZC52MS5IZWxkUHJvbXB0Q2xhc3NpZmljYXRpb25FcnJvckgAEjgKC2RhZW1vbl9oZWxkGBMgASgLMiEuZnJvbnRlbmQudjEuSGVsZFByb21wdERhZW1vbkhlbGRIABJEChFhd2FpdGluZ19kZWxpdmVyeRgXIAEoCzInLmZyb250ZW5kLnYxLkhlbGRQcm9tcHRBd2FpdGluZ0RlbGl2ZXJ5SAASNwoIc2h1dGRvd24YCSABKAsyIy5mcm9udGVuZC52MS5IZWxkUHJvbXB0U2h1dGRvd25Ib2xkSAESOQoJcmVjb25uZWN0GAsgASgLMiQuZnJvbnRlbmQudjEuSGVsZFByb21wdFJlY29ubmVjdEhvbGRIARI1Cgdsb2FkaW5nGBsgASgLMiIuZnJvbnRlbmQudjEuSGVsZFByb21wdExvYWRpbmdIb2xkSAESQAoNYnVpbGRfcmVmcmVzaBgMIAEoCzInLmZyb250ZW5kLnYxLkhlbGRQcm9tcHRCdWlsZFJlZnJlc2hIb2xkSAESMQoFbWVyZ2UYFCABKAsyIC5mcm9udGVuZC52MS5IZWxkUHJvbXB0TWVyZ2VIb2xkSAESOAoJY29sZF9nYXRlGBggASgLMiMuZnJvbnRlbmQudjEuSGVsZFByb21wdENvbGRHYXRlSG9sZEgBEkkKEmNvbGRfZ2F0ZV9hbnN3ZXJlZBgZIAEoCzIrLmZyb250ZW5kLnYxLkhlbGRQcm9tcHRDb2xkR2F0ZUFuc3dlcmVkSG9sZEgBEi8KB2VkaXRpbmcYDSABKAsyHi5mcm9udGVuZC52MS5IZWxkUHJvbXB0RWRpdGluZxIrCgViYWRnZRgVIAEoCzIcLmZyb250ZW5kLnYxLkhlbGRQcm9tcHRCYWRnZRIwCgVub3RlcxgWIAMoCzIhLmZyb250ZW5kLnYxLkhlbGRQcm9tcHRTdGF0dXNOb3RlEjMKCWNvYWxlc2NlZBgPIAEoCzIgLmZyb250ZW5kLnYxLkhlbGRQcm9tcHRDb2FsZXNjZWQSKAoDYWN0GBAgASgLMhsuZnJvbnRlbmQudjEuSGVsZFNlc3Npb25BY3QSOQoKZm9sZF9hYm92ZRgSIAEoCzIgLmZyb250ZW5kLnYxLkhlbGRQcm9tcHRGb2xkQWJvdmVIAogBARIwCghzZW50X25vdxgcIAEoCzIeLmZyb250ZW5kLnYxLkhlbGRQcm9tcHRTZW50Tm93EjgKBnNlbmRlchgdIAEoCzIjLmZyb250ZW5kLnYxLkZlZWRBZ2VudFByb21wdEFkZHJlc3NIA4gBAUIQCg5jbGFzc2lmaWNhdGlvbkIGCgRob2xkQg0KC19mb2xkX2Fib3ZlQgkKB19zZW5kZXJKBAgKEAtKBAgOEA9SCmtlZXBfYWxpdmVSBmJhZGdlcyImChFIZWxkUHJvbXB0U2VudE5vdxIRCgl3YWl0c19mb3IYASABKAkiPQoTSGVsZFByb21wdEZvbGRBYm92ZRImCgVhYm92ZRgBIAEoCzIXLmNvbnZlcnNhdGlvbi52MS5UdXJuSWQiFQoTSGVsZFByb21wdENvYWxlc2NlZCKQAQoOSGVsZFNlc3Npb25BY3QSMQoFbW9kZWwYASABKAsyIC5mcm9udGVuZC52MS5IZWxkU2Vzc2lvbkFjdE1vZGVsSAASRAoPcGVybWlzc2lvbl9tb2RlGAIgASgLMikuZnJvbnRlbmQudjEuSGVsZFNlc3Npb25BY3RQZXJtaXNzaW9uTW9kZUgAQgUKA2FjdCIkChNIZWxkU2Vzc2lvbkFjdE1vZGVsEg0KBW1vZGVsGAEgASgJIiwKHEhlbGRTZXNzaW9uQWN0UGVybWlzc2lvbk1vZGUSDAoEbW9kZRgBIAEoCSLjCAoPSGVsZFByb21wdEJhZGdlEg0KBWxhYmVsGAEgASgJEhMKBmRldGFpbBgCIAEoCUgBiAEBEj4KC2NsYXNzaWZ5aW5nGAMgASgLMicuZnJvbnRlbmQudjEuSGVsZFByb21wdEJhZGdlQ2xhc3NpZnlpbmdIABI6CglpbnRlcmplY3QYBCABKAsyJS5mcm9udGVuZC52MS5IZWxkUHJvbXB0QmFkZ2VJbnRlcmplY3RIABJECg9hZnRlcl90b29sX2NhbGwYBSABKAsyKS5mcm9udGVuZC52MS5IZWxkUHJvbXB0QmFkZ2VBZnRlclRvb2xDYWxsSAASRwoRaG9sZF9mb3JfdHVybl9lbmQYBiABKAsyKi5mcm9udGVuZC52MS5IZWxkUHJvbXB0QmFkZ2VIb2xkRm9yVHVybkVuZEgAEk8KFHVuaW50ZXJydXB0aWJsZV90dXJuGAcgASgLMi8uZnJvbnRlbmQudjEuSGVsZFByb21wdEJhZGdlVW5pbnRlcnJ1cHRpYmxlVHVybkgAEk8KFGNsYXNzaWZpY2F0aW9uX2Vycm9yGAggASgLMi8uZnJvbnRlbmQudjEuSGVsZFByb21wdEJhZGdlQ2xhc3NpZmljYXRpb25FcnJvckgAEjYKB2VkaXRpbmcYCSABKAsyIy5mcm9udGVuZC52MS5IZWxkUHJvbXB0QmFkZ2VFZGl0aW5nSAASOAoIc2h1dGRvd24YCiABKAsyJC5mcm9udGVuZC52MS5IZWxkUHJvbXB0QmFkZ2VTaHV0ZG93bkgAEkEKDWJ1aWxkX3JlZnJlc2gYCyABKAsyKC5mcm9udGVuZC52MS5IZWxkUHJvbXB0QmFkZ2VCdWlsZFJlZnJlc2hIABI6CglyZWNvbm5lY3QYDCABKAsyJS5mcm9udGVuZC52MS5IZWxkUHJvbXB0QmFkZ2VSZWNvbm5lY3RIABI2Cgdsb2FkaW5nGBEgASgLMiMuZnJvbnRlbmQudjEuSGVsZFByb21wdEJhZGdlTG9hZGluZ0gAEjIKBW1lcmdlGA0gASgLMiEuZnJvbnRlbmQudjEuSGVsZFByb21wdEJhZGdlTWVyZ2VIABI5Cgljb2xkX2dhdGUYDiABKAsyJC5mcm9udGVuZC52MS5IZWxkUHJvbXB0QmFkZ2VDb2xkR2F0ZUgAEkkKEWF3YWl0aW5nX2RlbGl2ZXJ5GA8gASgLMiwuZnJvbnRlbmQudjEuSGVsZFByb21wdEJhZGdlQXdhaXRpbmdEZWxpdmVyeUgAEkoKEmNvbGRfZ2F0ZV9hbnN3ZXJlZBgQIAEoCzIsLmZyb250ZW5kLnYxLkhlbGRQcm9tcHRCYWRnZUNvbGRHYXRlQW5zd2VyZWRIABI3CghzZW50X25vdxgSIAEoCzIjLmZyb250ZW5kLnYxLkhlbGRQcm9tcHRCYWRnZVNlbnROb3dIAEIMCgpzdGFuZHNfZm9yQgkKB19kZXRhaWwiHAoaSGVsZFByb21wdEJhZGdlQ2xhc3NpZnlpbmciGgoYSGVsZFByb21wdEJhZGdlSW50ZXJqZWN0Ih4KHEhlbGRQcm9tcHRCYWRnZUFmdGVyVG9vbENhbGwiHwodSGVsZFByb21wdEJhZGdlSG9sZEZvclR1cm5FbmQiJAoiSGVsZFByb21wdEJhZGdlVW5pbnRlcnJ1cHRpYmxlVHVybiIkCiJIZWxkUHJvbXB0QmFkZ2VDbGFzc2lmaWNhdGlvbkVycm9yIhgKFkhlbGRQcm9tcHRCYWRnZUVkaXRpbmciGQoXSGVsZFByb21wdEJhZGdlU2h1dGRvd24iHQobSGVsZFByb21wdEJhZGdlQnVpbGRSZWZyZXNoIhoKGEhlbGRQcm9tcHRCYWRnZVJlY29ubmVjdCIYChZIZWxkUHJvbXB0QmFkZ2VMb2FkaW5nIhYKFEhlbGRQcm9tcHRCYWRnZU1lcmdlIhkKF0hlbGRQcm9tcHRCYWRnZUNvbGRHYXRlIiEKH0hlbGRQcm9tcHRCYWRnZUF3YWl0aW5nRGVsaXZlcnkiIQofSGVsZFByb21wdEJhZGdlQ29sZEdhdGVBbnN3ZXJlZCIYChZIZWxkUHJvbXB0QmFkZ2VTZW50Tm93IigKFEhlbGRQcm9tcHRTdGF0dXNOb3RlEhAKCHNlbnRlbmNlGAEgASgJIhMKEUhlbGRQcm9tcHRFZGl0aW5nIiMKEkhlbGRQcm9tcHRRdWV1ZWRBdBINCgVhdF9tcxgBIAEoAyIXChVIZWxkUHJvbXB0Q2xhc3NpZnlpbmciKAoTSGVsZFByb21wdEludGVyamVjdBIRCglyYXRpb25hbGUYASABKAkiLAoXSGVsZFByb21wdEFmdGVyVG9vbENhbGwSEQoJcmF0aW9uYWxlGAEgASgJIj0KGEhlbGRQcm9tcHRIb2xkRm9yVHVybkVuZBIRCglyYXRpb25hbGUYASABKAlKBAgCEANSCGFjY2VwdGVkIlEKHUhlbGRQcm9tcHRVbmludGVycnVwdGlibGVUdXJuEjAKB2NvbW1hbmQYASABKA4yHy5jb252ZXJzYXRpb24udjEuU2Vzc2lvbkNvbW1hbmQiLwodSGVsZFByb21wdENsYXNzaWZpY2F0aW9uRXJyb3ISDgoGZGV0YWlsGAEgASgJIi0KFkhlbGRQcm9tcHRTaHV0ZG93bkhvbGQSEwoLc2NoZWR1bGVfaWQYASABKAkiGQoXSGVsZFByb21wdFJlY29ubmVjdEhvbGQiFwoVSGVsZFByb21wdExvYWRpbmdIb2xkIhUKE0hlbGRQcm9tcHRNZXJnZUhvbGQiFgoUSGVsZFByb21wdERhZW1vbkhlbGQiGAoWSGVsZFByb21wdENvbGRHYXRlSG9sZCIgCh5IZWxkUHJvbXB0Q29sZEdhdGVBbnN3ZXJlZEhvbGQiHAoaSGVsZFByb21wdEF3YWl0aW5nRGVsaXZlcnkiHAoaSGVsZFByb21wdEJ1aWxkUmVmcmVzaEhvbGQi2gEKEUhlbGRJbmdyZXNzUHJvbXB0EicKBHNhaWQYASABKAsyGS5jb252ZXJzYXRpb24udjEuVXNlclNhaWQSLQoEYm9keRgEIAEoCzIfLmZyb250ZW5kLnYxLkZlZWRVc2VyUHJvbXB0Qm9keRI5CglxdWV1ZWRfYXQYAiABKAsyJi5mcm9udGVuZC52MS5IZWxkSW5ncmVzc1Byb21wdFF1ZXVlZEF0EjIKBWJhZGdlGAMgASgLMiMuZnJvbnRlbmQudjEuSGVsZEluZ3Jlc3NQcm9tcHRCYWRnZSIqChlIZWxkSW5ncmVzc1Byb21wdFF1ZXVlZEF0Eg0KBWF0X21zGAEgASgDIucDChZIZWxkSW5ncmVzc1Byb21wdEJhZGdlEg0KBWxhYmVsGAEgASgJEhMKBmRldGFpbBgCIAEoCUgBiAEBEkwKD2F3YWl0aW5nX2ludGFrZRgDIAEoCzIxLmZyb250ZW5kLnYxLkhlbGRJbmdyZXNzUHJvbXB0QmFkZ2VBd2FpdGluZ0ludGFrZUgAEkIKCm5vX3Nlc3Npb24YBCABKAsyLC5mcm9udGVuZC52MS5IZWxkSW5ncmVzc1Byb21wdEJhZGdlTm9TZXNzaW9uSAASOQoFbWVyZ2UYBSABKAsyKC5mcm9udGVuZC52MS5IZWxkSW5ncmVzc1Byb21wdEJhZGdlTWVyZ2VIABJACgljb2xkX2dhdGUYBiABKAsyKy5mcm9udGVuZC52MS5IZWxkSW5ncmVzc1Byb21wdEJhZGdlQ29sZEdhdGVIABJCCgptb3ZlZF9hd2F5GAcgASgLMiwuZnJvbnRlbmQudjEuSGVsZEluZ3Jlc3NQcm9tcHRCYWRnZU1vdmVkQXdheUgAEj0KB3JlZnVzZWQYCCABKAsyKi5mcm9udGVuZC52MS5IZWxkSW5ncmVzc1Byb21wdEJhZGdlUmVmdXNlZEgAQgwKCnN0YW5kc19mb3JCCQoHX2RldGFpbCImCiRIZWxkSW5ncmVzc1Byb21wdEJhZGdlQXdhaXRpbmdJbnRha2UiIQofSGVsZEluZ3Jlc3NQcm9tcHRCYWRnZU5vU2Vzc2lvbiIdChtIZWxkSW5ncmVzc1Byb21wdEJhZGdlTWVyZ2UiIAoeSGVsZEluZ3Jlc3NQcm9tcHRCYWRnZUNvbGRHYXRlIiEKH0hlbGRJbmdyZXNzUHJvbXB0QmFkZ2VNb3ZlZEF3YXkiHwodSGVsZEluZ3Jlc3NQcm9tcHRCYWRnZVJlZnVzZWRCKFomYWdlbnRyZXBsL3Byb3RvL2Zyb250ZW5kL3YxO2Zyb250ZW5kdjFiBnByb3RvMw", [file_conversation_v1_slash_command, file_conversation_v1_turn, file_conversation_v1_user, file_frontend_v1_feed]);
+  fileDesc("Chtmcm9udGVuZC92MS9mZWVkX2hlbGQucHJvdG8SC2Zyb250ZW5kLnYxIjQKCEZlZWRIZWxkEigKBWl0ZW1zGAEgAygLMhkuZnJvbnRlbmQudjEuRmVlZEhlbGRJdGVtIq8BCgxGZWVkSGVsZEl0ZW0SHwoCaWQYASABKAsyEy5mcm9udGVuZC52MS5GZWVkSWQSKQoGcHJvbXB0GAMgASgLMhcuZnJvbnRlbmQudjEuSGVsZFByb21wdEgAEjEKB2luZ3Jlc3MYBSABKAsyHi5mcm9udGVuZC52MS5IZWxkSW5ncmVzc1Byb21wdEgAQgYKBGl0ZW1KBAgCEANKBAgEEAVSBW1lcmdlUgVvZmZlciKsDAoKSGVsZFByb21wdBIlCgR0dXJuGAEgASgLMhcuY29udmVyc2F0aW9uLnYxLlR1cm5JZBInCgRzYWlkGAIgASgLMhkuY29udmVyc2F0aW9uLnYxLlVzZXJTYWlkEi0KBGJvZHkYGiABKAsyHy5mcm9udGVuZC52MS5GZWVkVXNlclByb21wdEJvZHkSMgoJcXVldWVkX2F0GAMgASgLMh8uZnJvbnRlbmQudjEuSGVsZFByb21wdFF1ZXVlZEF0EjkKC2NsYXNzaWZ5aW5nGAQgASgLMiIuZnJvbnRlbmQudjEuSGVsZFByb21wdENsYXNzaWZ5aW5nSAASNQoJaW50ZXJqZWN0GAUgASgLMiAuZnJvbnRlbmQudjEuSGVsZFByb21wdEludGVyamVjdEgAEkIKEWhvbGRfZm9yX3R1cm5fZW5kGAYgASgLMiUuZnJvbnRlbmQudjEuSGVsZFByb21wdEhvbGRGb3JUdXJuRW5kSAASPwoPYWZ0ZXJfdG9vbF9jYWxsGBEgASgLMiQuZnJvbnRlbmQudjEuSGVsZFByb21wdEFmdGVyVG9vbENhbGxIABJKChR1bmludGVycnVwdGlibGVfdHVybhgHIAEoCzIqLmZyb250ZW5kLnYxLkhlbGRQcm9tcHRVbmludGVycnVwdGlibGVUdXJuSAASSgoUY2xhc3NpZmljYXRpb25fZXJyb3IYCCABKAsyKi5mcm9udGVuZC52MS5IZWxkUHJvbXB0Q2xhc3NpZmljYXRpb25FcnJvckgAEjgKC2RhZW1vbl9oZWxkGBMgASgLMiEuZnJvbnRlbmQudjEuSGVsZFByb21wdERhZW1vbkhlbGRIABJEChFhd2FpdGluZ19kZWxpdmVyeRgXIAEoCzInLmZyb250ZW5kLnYxLkhlbGRQcm9tcHRBd2FpdGluZ0RlbGl2ZXJ5SAASNwoIc2h1dGRvd24YCSABKAsyIy5mcm9udGVuZC52MS5IZWxkUHJvbXB0U2h1dGRvd25Ib2xkSAESOQoJcmVjb25uZWN0GAsgASgLMiQuZnJvbnRlbmQudjEuSGVsZFByb21wdFJlY29ubmVjdEhvbGRIARI1Cgdsb2FkaW5nGBsgASgLMiIuZnJvbnRlbmQudjEuSGVsZFByb21wdExvYWRpbmdIb2xkSAESQAoNYnVpbGRfcmVmcmVzaBgMIAEoCzInLmZyb250ZW5kLnYxLkhlbGRQcm9tcHRCdWlsZFJlZnJlc2hIb2xkSAESMQoFbWVyZ2UYFCABKAsyIC5mcm9udGVuZC52MS5IZWxkUHJvbXB0TWVyZ2VIb2xkSAESOAoJY29sZF9nYXRlGBggASgLMiMuZnJvbnRlbmQudjEuSGVsZFByb21wdENvbGRHYXRlSG9sZEgBEi8KB2VkaXRpbmcYDSABKAsyHi5mcm9udGVuZC52MS5IZWxkUHJvbXB0RWRpdGluZxIrCgViYWRnZRgVIAEoCzIcLmZyb250ZW5kLnYxLkhlbGRQcm9tcHRCYWRnZRIwCgVub3RlcxgWIAMoCzIhLmZyb250ZW5kLnYxLkhlbGRQcm9tcHRTdGF0dXNOb3RlEjMKCWNvYWxlc2NlZBgPIAEoCzIgLmZyb250ZW5kLnYxLkhlbGRQcm9tcHRDb2FsZXNjZWQSKAoDYWN0GBAgASgLMhsuZnJvbnRlbmQudjEuSGVsZFNlc3Npb25BY3QSOQoKZm9sZF9hYm92ZRgSIAEoCzIgLmZyb250ZW5kLnYxLkhlbGRQcm9tcHRGb2xkQWJvdmVIAogBARIwCghzZW50X25vdxgcIAEoCzIeLmZyb250ZW5kLnYxLkhlbGRQcm9tcHRTZW50Tm93EjgKBnNlbmRlchgdIAEoCzIjLmZyb250ZW5kLnYxLkZlZWRBZ2VudFByb21wdEFkZHJlc3NIA4gBAUIQCg5jbGFzc2lmaWNhdGlvbkIGCgRob2xkQg0KC19mb2xkX2Fib3ZlQgkKB19zZW5kZXJKBAgZEBpKBAgKEAtKBAgOEA9SEmNvbGRfZ2F0ZV9hbnN3ZXJlZFIKa2VlcF9hbGl2ZVIGYmFkZ2VzIiYKEUhlbGRQcm9tcHRTZW50Tm93EhEKCXdhaXRzX2ZvchgBIAEoCSI9ChNIZWxkUHJvbXB0Rm9sZEFib3ZlEiYKBWFib3ZlGAEgASgLMhcuY29udmVyc2F0aW9uLnYxLlR1cm5JZCIVChNIZWxkUHJvbXB0Q29hbGVzY2VkIpABCg5IZWxkU2Vzc2lvbkFjdBIxCgVtb2RlbBgBIAEoCzIgLmZyb250ZW5kLnYxLkhlbGRTZXNzaW9uQWN0TW9kZWxIABJECg9wZXJtaXNzaW9uX21vZGUYAiABKAsyKS5mcm9udGVuZC52MS5IZWxkU2Vzc2lvbkFjdFBlcm1pc3Npb25Nb2RlSABCBQoDYWN0IiQKE0hlbGRTZXNzaW9uQWN0TW9kZWwSDQoFbW9kZWwYASABKAkiLAocSGVsZFNlc3Npb25BY3RQZXJtaXNzaW9uTW9kZRIMCgRtb2RlGAEgASgJIrEICg9IZWxkUHJvbXB0QmFkZ2USDQoFbGFiZWwYASABKAkSEwoGZGV0YWlsGAIgASgJSAGIAQESPgoLY2xhc3NpZnlpbmcYAyABKAsyJy5mcm9udGVuZC52MS5IZWxkUHJvbXB0QmFkZ2VDbGFzc2lmeWluZ0gAEjoKCWludGVyamVjdBgEIAEoCzIlLmZyb250ZW5kLnYxLkhlbGRQcm9tcHRCYWRnZUludGVyamVjdEgAEkQKD2FmdGVyX3Rvb2xfY2FsbBgFIAEoCzIpLmZyb250ZW5kLnYxLkhlbGRQcm9tcHRCYWRnZUFmdGVyVG9vbENhbGxIABJHChFob2xkX2Zvcl90dXJuX2VuZBgGIAEoCzIqLmZyb250ZW5kLnYxLkhlbGRQcm9tcHRCYWRnZUhvbGRGb3JUdXJuRW5kSAASTwoUdW5pbnRlcnJ1cHRpYmxlX3R1cm4YByABKAsyLy5mcm9udGVuZC52MS5IZWxkUHJvbXB0QmFkZ2VVbmludGVycnVwdGlibGVUdXJuSAASTwoUY2xhc3NpZmljYXRpb25fZXJyb3IYCCABKAsyLy5mcm9udGVuZC52MS5IZWxkUHJvbXB0QmFkZ2VDbGFzc2lmaWNhdGlvbkVycm9ySAASNgoHZWRpdGluZxgJIAEoCzIjLmZyb250ZW5kLnYxLkhlbGRQcm9tcHRCYWRnZUVkaXRpbmdIABI4CghzaHV0ZG93bhgKIAEoCzIkLmZyb250ZW5kLnYxLkhlbGRQcm9tcHRCYWRnZVNodXRkb3duSAASQQoNYnVpbGRfcmVmcmVzaBgLIAEoCzIoLmZyb250ZW5kLnYxLkhlbGRQcm9tcHRCYWRnZUJ1aWxkUmVmcmVzaEgAEjoKCXJlY29ubmVjdBgMIAEoCzIlLmZyb250ZW5kLnYxLkhlbGRQcm9tcHRCYWRnZVJlY29ubmVjdEgAEjYKB2xvYWRpbmcYESABKAsyIy5mcm9udGVuZC52MS5IZWxkUHJvbXB0QmFkZ2VMb2FkaW5nSAASMgoFbWVyZ2UYDSABKAsyIS5mcm9udGVuZC52MS5IZWxkUHJvbXB0QmFkZ2VNZXJnZUgAEjkKCWNvbGRfZ2F0ZRgOIAEoCzIkLmZyb250ZW5kLnYxLkhlbGRQcm9tcHRCYWRnZUNvbGRHYXRlSAASSQoRYXdhaXRpbmdfZGVsaXZlcnkYDyABKAsyLC5mcm9udGVuZC52MS5IZWxkUHJvbXB0QmFkZ2VBd2FpdGluZ0RlbGl2ZXJ5SAASNwoIc2VudF9ub3cYEiABKAsyIy5mcm9udGVuZC52MS5IZWxkUHJvbXB0QmFkZ2VTZW50Tm93SABCDAoKc3RhbmRzX2ZvckIJCgdfZGV0YWlsSgQIEBARUhJjb2xkX2dhdGVfYW5zd2VyZWQiHAoaSGVsZFByb21wdEJhZGdlQ2xhc3NpZnlpbmciGgoYSGVsZFByb21wdEJhZGdlSW50ZXJqZWN0Ih4KHEhlbGRQcm9tcHRCYWRnZUFmdGVyVG9vbENhbGwiHwodSGVsZFByb21wdEJhZGdlSG9sZEZvclR1cm5FbmQiJAoiSGVsZFByb21wdEJhZGdlVW5pbnRlcnJ1cHRpYmxlVHVybiIkCiJIZWxkUHJvbXB0QmFkZ2VDbGFzc2lmaWNhdGlvbkVycm9yIhgKFkhlbGRQcm9tcHRCYWRnZUVkaXRpbmciGQoXSGVsZFByb21wdEJhZGdlU2h1dGRvd24iHQobSGVsZFByb21wdEJhZGdlQnVpbGRSZWZyZXNoIhoKGEhlbGRQcm9tcHRCYWRnZVJlY29ubmVjdCIYChZIZWxkUHJvbXB0QmFkZ2VMb2FkaW5nIhYKFEhlbGRQcm9tcHRCYWRnZU1lcmdlIhkKF0hlbGRQcm9tcHRCYWRnZUNvbGRHYXRlIiEKH0hlbGRQcm9tcHRCYWRnZUF3YWl0aW5nRGVsaXZlcnkiGAoWSGVsZFByb21wdEJhZGdlU2VudE5vdyIoChRIZWxkUHJvbXB0U3RhdHVzTm90ZRIQCghzZW50ZW5jZRgBIAEoCSITChFIZWxkUHJvbXB0RWRpdGluZyIjChJIZWxkUHJvbXB0UXVldWVkQXQSDQoFYXRfbXMYASABKAMiFwoVSGVsZFByb21wdENsYXNzaWZ5aW5nIigKE0hlbGRQcm9tcHRJbnRlcmplY3QSEQoJcmF0aW9uYWxlGAEgASgJIiwKF0hlbGRQcm9tcHRBZnRlclRvb2xDYWxsEhEKCXJhdGlvbmFsZRgBIAEoCSI9ChhIZWxkUHJvbXB0SG9sZEZvclR1cm5FbmQSEQoJcmF0aW9uYWxlGAEgASgJSgQIAhADUghhY2NlcHRlZCJRCh1IZWxkUHJvbXB0VW5pbnRlcnJ1cHRpYmxlVHVybhIwCgdjb21tYW5kGAEgASgOMh8uY29udmVyc2F0aW9uLnYxLlNlc3Npb25Db21tYW5kIi8KHUhlbGRQcm9tcHRDbGFzc2lmaWNhdGlvbkVycm9yEg4KBmRldGFpbBgBIAEoCSItChZIZWxkUHJvbXB0U2h1dGRvd25Ib2xkEhMKC3NjaGVkdWxlX2lkGAEgASgJIhkKF0hlbGRQcm9tcHRSZWNvbm5lY3RIb2xkIhcKFUhlbGRQcm9tcHRMb2FkaW5nSG9sZCIVChNIZWxkUHJvbXB0TWVyZ2VIb2xkIhYKFEhlbGRQcm9tcHREYWVtb25IZWxkIhgKFkhlbGRQcm9tcHRDb2xkR2F0ZUhvbGQiHAoaSGVsZFByb21wdEF3YWl0aW5nRGVsaXZlcnkiHAoaSGVsZFByb21wdEJ1aWxkUmVmcmVzaEhvbGQi2gEKEUhlbGRJbmdyZXNzUHJvbXB0EicKBHNhaWQYASABKAsyGS5jb252ZXJzYXRpb24udjEuVXNlclNhaWQSLQoEYm9keRgEIAEoCzIfLmZyb250ZW5kLnYxLkZlZWRVc2VyUHJvbXB0Qm9keRI5CglxdWV1ZWRfYXQYAiABKAsyJi5mcm9udGVuZC52MS5IZWxkSW5ncmVzc1Byb21wdFF1ZXVlZEF0EjIKBWJhZGdlGAMgASgLMiMuZnJvbnRlbmQudjEuSGVsZEluZ3Jlc3NQcm9tcHRCYWRnZSIqChlIZWxkSW5ncmVzc1Byb21wdFF1ZXVlZEF0Eg0KBWF0X21zGAEgASgDIucDChZIZWxkSW5ncmVzc1Byb21wdEJhZGdlEg0KBWxhYmVsGAEgASgJEhMKBmRldGFpbBgCIAEoCUgBiAEBEkwKD2F3YWl0aW5nX2ludGFrZRgDIAEoCzIxLmZyb250ZW5kLnYxLkhlbGRJbmdyZXNzUHJvbXB0QmFkZ2VBd2FpdGluZ0ludGFrZUgAEkIKCm5vX3Nlc3Npb24YBCABKAsyLC5mcm9udGVuZC52MS5IZWxkSW5ncmVzc1Byb21wdEJhZGdlTm9TZXNzaW9uSAASOQoFbWVyZ2UYBSABKAsyKC5mcm9udGVuZC52MS5IZWxkSW5ncmVzc1Byb21wdEJhZGdlTWVyZ2VIABJACgljb2xkX2dhdGUYBiABKAsyKy5mcm9udGVuZC52MS5IZWxkSW5ncmVzc1Byb21wdEJhZGdlQ29sZEdhdGVIABJCCgptb3ZlZF9hd2F5GAcgASgLMiwuZnJvbnRlbmQudjEuSGVsZEluZ3Jlc3NQcm9tcHRCYWRnZU1vdmVkQXdheUgAEj0KB3JlZnVzZWQYCCABKAsyKi5mcm9udGVuZC52MS5IZWxkSW5ncmVzc1Byb21wdEJhZGdlUmVmdXNlZEgAQgwKCnN0YW5kc19mb3JCCQoHX2RldGFpbCImCiRIZWxkSW5ncmVzc1Byb21wdEJhZGdlQXdhaXRpbmdJbnRha2UiIQofSGVsZEluZ3Jlc3NQcm9tcHRCYWRnZU5vU2Vzc2lvbiIdChtIZWxkSW5ncmVzc1Byb21wdEJhZGdlTWVyZ2UiIAoeSGVsZEluZ3Jlc3NQcm9tcHRCYWRnZUNvbGRHYXRlIiEKH0hlbGRJbmdyZXNzUHJvbXB0QmFkZ2VNb3ZlZEF3YXkiHwodSGVsZEluZ3Jlc3NQcm9tcHRCYWRnZVJlZnVzZWRCKFomYWdlbnRyZXBsL3Byb3RvL2Zyb250ZW5kL3YxO2Zyb250ZW5kdjFiBnByb3RvMw", [file_conversation_v1_slash_command, file_conversation_v1_turn, file_conversation_v1_user, file_frontend_v1_feed]);
 
 /**
  * The held section of one workspace's root feed, resolved by the daemon and
@@ -345,23 +345,13 @@ export type HeldPrompt = Message<"frontend.v1.HeldPrompt"> & {
     case: "merge";
   } | {
     /**
-     * The workspace's session is parked at its cold gate, and the prompt
-     * waits for the user's answer to the gate.
+     * The workspace's cold gate stands, and the prompt waits for it to be
+     * gone.
      *
      * @generated from field: frontend.v1.HeldPromptColdGateHold cold_gate = 24;
      */
     value: HeldPromptColdGateHold;
     case: "coldGate";
-  } | {
-    /**
-     * The workspace's cold gate was answered with pay or compact, and the
-     * prompt waits for the user to send it: no answer but compact-and-resume
-     * sends a prompt held at the gate.
-     *
-     * @generated from field: frontend.v1.HeldPromptColdGateAnsweredHold cold_gate_answered = 25;
-     */
-    value: HeldPromptColdGateAnsweredHold;
-    case: "coldGateAnswered";
   } | { case: undefined; value?: undefined };
 
   /**
@@ -767,14 +757,6 @@ export type HeldPromptBadge = Message<"frontend.v1.HeldPromptBadge"> & {
     case: "awaitingDelivery";
   } | {
     /**
-     * Held after the cold gate's answer, until the user sends it.
-     *
-     * @generated from field: frontend.v1.HeldPromptBadgeColdGateAnswered cold_gate_answered = 16;
-     */
-    value: HeldPromptBadgeColdGateAnswered;
-    case: "coldGateAnswered";
-  } | {
-    /**
      * The user pressed "Send now"; it goes once what keeps it clears.
      *
      * @generated from field: frontend.v1.HeldPromptBadgeSentNow sent_now = 18;
@@ -1002,21 +984,6 @@ export const HeldPromptBadgeAwaitingDeliverySchema: GenMessage<HeldPromptBadgeAw
   messageDesc(file_frontend_v1_feed_held, 23);
 
 /**
- * The badge shows the hold that keeps a prompt after the cold gate's answer.
- *
- * @generated from message frontend.v1.HeldPromptBadgeColdGateAnswered
- */
-export type HeldPromptBadgeColdGateAnswered = Message<"frontend.v1.HeldPromptBadgeColdGateAnswered"> & {
-};
-
-/**
- * Describes the message frontend.v1.HeldPromptBadgeColdGateAnswered.
- * Use `create(HeldPromptBadgeColdGateAnsweredSchema)` to create a new message.
- */
-export const HeldPromptBadgeColdGateAnsweredSchema: GenMessage<HeldPromptBadgeColdGateAnswered> = /*@__PURE__*/
-  messageDesc(file_frontend_v1_feed_held, 24);
-
-/**
  * The badge shows the user's "Send now" waiting.
  *
  * @generated from message frontend.v1.HeldPromptBadgeSentNow
@@ -1029,7 +996,7 @@ export type HeldPromptBadgeSentNow = Message<"frontend.v1.HeldPromptBadgeSentNow
  * Use `create(HeldPromptBadgeSentNowSchema)` to create a new message.
  */
 export const HeldPromptBadgeSentNowSchema: GenMessage<HeldPromptBadgeSentNow> = /*@__PURE__*/
-  messageDesc(file_frontend_v1_feed_held, 25);
+  messageDesc(file_frontend_v1_feed_held, 24);
 
 /**
  * One standing fact the card's badge does not show, said in full.
@@ -1051,7 +1018,7 @@ export type HeldPromptStatusNote = Message<"frontend.v1.HeldPromptStatusNote"> &
  * Use `create(HeldPromptStatusNoteSchema)` to create a new message.
  */
 export const HeldPromptStatusNoteSchema: GenMessage<HeldPromptStatusNote> = /*@__PURE__*/
-  messageDesc(file_frontend_v1_feed_held, 26);
+  messageDesc(file_frontend_v1_feed_held, 25);
 
 /**
  * The prompt is being edited in the editor's input. DELIBERATELY EMPTY: the
@@ -1067,7 +1034,7 @@ export type HeldPromptEditing = Message<"frontend.v1.HeldPromptEditing"> & {
  * Use `create(HeldPromptEditingSchema)` to create a new message.
  */
 export const HeldPromptEditingSchema: GenMessage<HeldPromptEditing> = /*@__PURE__*/
-  messageDesc(file_frontend_v1_feed_held, 27);
+  messageDesc(file_frontend_v1_feed_held, 26);
 
 /**
  * When a held prompt was queued.
@@ -1088,7 +1055,7 @@ export type HeldPromptQueuedAt = Message<"frontend.v1.HeldPromptQueuedAt"> & {
  * Use `create(HeldPromptQueuedAtSchema)` to create a new message.
  */
 export const HeldPromptQueuedAtSchema: GenMessage<HeldPromptQueuedAt> = /*@__PURE__*/
-  messageDesc(file_frontend_v1_feed_held, 28);
+  messageDesc(file_frontend_v1_feed_held, 27);
 
 /**
  * The classifier is still running: the entry is queued and undecided.
@@ -1103,7 +1070,7 @@ export type HeldPromptClassifying = Message<"frontend.v1.HeldPromptClassifying">
  * Use `create(HeldPromptClassifyingSchema)` to create a new message.
  */
 export const HeldPromptClassifyingSchema: GenMessage<HeldPromptClassifying> = /*@__PURE__*/
-  messageDesc(file_frontend_v1_feed_held, 29);
+  messageDesc(file_frontend_v1_feed_held, 28);
 
 /**
  * Deliver NOW: interrupt the running turn and submit once it has ended.
@@ -1124,7 +1091,7 @@ export type HeldPromptInterject = Message<"frontend.v1.HeldPromptInterject"> & {
  * Use `create(HeldPromptInterjectSchema)` to create a new message.
  */
 export const HeldPromptInterjectSchema: GenMessage<HeldPromptInterject> = /*@__PURE__*/
-  messageDesc(file_frontend_v1_feed_held, 30);
+  messageDesc(file_frontend_v1_feed_held, 29);
 
 /**
  * Deliver NOW into the running turn, which takes it after its current tool
@@ -1146,7 +1113,7 @@ export type HeldPromptAfterToolCall = Message<"frontend.v1.HeldPromptAfterToolCa
  * Use `create(HeldPromptAfterToolCallSchema)` to create a new message.
  */
 export const HeldPromptAfterToolCallSchema: GenMessage<HeldPromptAfterToolCall> = /*@__PURE__*/
-  messageDesc(file_frontend_v1_feed_held, 31);
+  messageDesc(file_frontend_v1_feed_held, 30);
 
 /**
  * Deliver when the turn ends on its own; do not interrupt for it.
@@ -1167,7 +1134,7 @@ export type HeldPromptHoldForTurnEnd = Message<"frontend.v1.HeldPromptHoldForTur
  * Use `create(HeldPromptHoldForTurnEndSchema)` to create a new message.
  */
 export const HeldPromptHoldForTurnEndSchema: GenMessage<HeldPromptHoldForTurnEnd> = /*@__PURE__*/
-  messageDesc(file_frontend_v1_feed_held, 32);
+  messageDesc(file_frontend_v1_feed_held, 31);
 
 /**
  * NOTHING CLASSIFIED THIS ENTRY, because the turn in front of it is a CONTEXT
@@ -1205,7 +1172,7 @@ export type HeldPromptUninterruptibleTurn = Message<"frontend.v1.HeldPromptUnint
  * Use `create(HeldPromptUninterruptibleTurnSchema)` to create a new message.
  */
 export const HeldPromptUninterruptibleTurnSchema: GenMessage<HeldPromptUninterruptibleTurn> = /*@__PURE__*/
-  messageDesc(file_frontend_v1_feed_held, 33);
+  messageDesc(file_frontend_v1_feed_held, 32);
 
 /**
  * The classifier could not be believed (it answered with neither token, or
@@ -1230,7 +1197,7 @@ export type HeldPromptClassificationError = Message<"frontend.v1.HeldPromptClass
  * Use `create(HeldPromptClassificationErrorSchema)` to create a new message.
  */
 export const HeldPromptClassificationErrorSchema: GenMessage<HeldPromptClassificationError> = /*@__PURE__*/
-  messageDesc(file_frontend_v1_feed_held, 34);
+  messageDesc(file_frontend_v1_feed_held, 33);
 
 /**
  * Held by a scheduled shutdown's drain lease. The classifier NEVER runs on
@@ -1256,7 +1223,7 @@ export type HeldPromptShutdownHold = Message<"frontend.v1.HeldPromptShutdownHold
  * Use `create(HeldPromptShutdownHoldSchema)` to create a new message.
  */
 export const HeldPromptShutdownHoldSchema: GenMessage<HeldPromptShutdownHold> = /*@__PURE__*/
-  messageDesc(file_frontend_v1_feed_held, 35);
+  messageDesc(file_frontend_v1_feed_held, 34);
 
 /**
  * Held because the workspace's session is NOT UP and the prompt waits for it to
@@ -1298,7 +1265,7 @@ export type HeldPromptReconnectHold = Message<"frontend.v1.HeldPromptReconnectHo
  * Use `create(HeldPromptReconnectHoldSchema)` to create a new message.
  */
 export const HeldPromptReconnectHoldSchema: GenMessage<HeldPromptReconnectHold> = /*@__PURE__*/
-  messageDesc(file_frontend_v1_feed_held, 36);
+  messageDesc(file_frontend_v1_feed_held, 35);
 
 /**
  * Held because the workspace's shim is loading: no session is up yet, and the
@@ -1314,7 +1281,7 @@ export type HeldPromptLoadingHold = Message<"frontend.v1.HeldPromptLoadingHold">
  * Use `create(HeldPromptLoadingHoldSchema)` to create a new message.
  */
 export const HeldPromptLoadingHoldSchema: GenMessage<HeldPromptLoadingHold> = /*@__PURE__*/
-  messageDesc(file_frontend_v1_feed_held, 37);
+  messageDesc(file_frontend_v1_feed_held, 36);
 
 /**
  * Held because a merge of this workspace is in flight: the merge drives the
@@ -1336,7 +1303,7 @@ export type HeldPromptMergeHold = Message<"frontend.v1.HeldPromptMergeHold"> & {
  * Use `create(HeldPromptMergeHoldSchema)` to create a new message.
  */
 export const HeldPromptMergeHoldSchema: GenMessage<HeldPromptMergeHold> = /*@__PURE__*/
-  messageDesc(file_frontend_v1_feed_held, 38);
+  messageDesc(file_frontend_v1_feed_held, 37);
 
 /**
  * No classifier ran and none will: a daemon condition holds the entry (the
@@ -1352,27 +1319,23 @@ export type HeldPromptDaemonHeld = Message<"frontend.v1.HeldPromptDaemonHeld"> &
  * Use `create(HeldPromptDaemonHeldSchema)` to create a new message.
  */
 export const HeldPromptDaemonHeldSchema: GenMessage<HeldPromptDaemonHeld> = /*@__PURE__*/
-  messageDesc(file_frontend_v1_feed_held, 39);
+  messageDesc(file_frontend_v1_feed_held, 38);
 
 /**
- * Held because the workspace's session is PARKED AT ITS COLD GATE: the shim
- * is up, no session is started on it, and the gate asks the user to pay,
- * clear or compact before the cold conversation is re-read.
+ * Held because the workspace's COLD GATE STANDS: the shim is up, no session is
+ * started on it, and the gate asks the user to pay, clear or compact before
+ * the cold conversation is re-read.
  *
- * A PROMPT NEVER ANSWERS THE GATE. Answering it spends the user's money, and
- * only the gate's own answer (AnswerColdGate) may do that
- * (REALTEST-JUDGEMENT-CALLS.md "The cold gate's feedback", call 11; owner
- * ruling 2, 2026-09-13, re-affirmed 2026-10-10). A prompt that was already
- * held when a revival parked at the gate waits here instead of being sent
- * into a session that does not exist.
+ * A PROMPT IS HELD HERE IF AND ONLY IF THE GATE STANDS (owner ruling,
+ * 2026-12-22). Once the gate is gone, however it went, the prompts held for it
+ * are released and sent in order. Clearing the context is the one answer that
+ * does not send them: it DISCARDS them the moment the daemon takes it, so that
+ * it spends nothing.
  *
- * THE ANSWER DECIDES THE ENTRY'S FATE, and only the compact-and-resume answer
- * sends it:
- *   - clear DISCARDS it the moment the daemon takes the answer;
- *   - pay and compact KEEP it, moving it to `cold_gate_answered`, so it is
- *     never sent until the user sends it;
- *   - compact-and-resume leaves it here, and the compacted session coming up
- *     (the same session-up edge that releases `reconnect`) delivers it.
+ * A PROMPT THE USER WRITES NEVER ANSWERS THE GATE. Answering it spends the
+ * user's money (REALTEST-JUDGEMENT-CALLS.md "The cold gate's feedback", call
+ * 11; owner ruling 2, 2026-09-13, re-affirmed 2026-10-10).
+ *
  * The user's cancel is the other exit. The classifier NEVER runs while an
  * entry is held here, and there is NO force-through. DELIBERATELY EMPTY: the
  * gate's own sentence is the feed's gate card and the footer's, never
@@ -1388,34 +1351,7 @@ export type HeldPromptColdGateHold = Message<"frontend.v1.HeldPromptColdGateHold
  * Use `create(HeldPromptColdGateHoldSchema)` to create a new message.
  */
 export const HeldPromptColdGateHoldSchema: GenMessage<HeldPromptColdGateHold> = /*@__PURE__*/
-  messageDesc(file_frontend_v1_feed_held, 40);
-
-/**
- * Held because the workspace's cold gate was ANSWERED WITH PAY OR COMPACT
- * while this prompt waited at it. Those answers re-open the session and send
- * nothing: when the held prompts go out is the user's call, never a side
- * effect of paying for the cold read or of compacting.
- *
- * The exits are the user's release (send now), which delivers it as any
- * release does once the session serves, and the user's cancel. Nothing else
- * delivers it: not the session coming up, not a turn's end, not a later
- * submission (a prompt submitted after it is neither queued behind it nor
- * folded into it). While a cold gate stands again, the release is refused, and
- * that gate counts this entry as held at it: its clear discards the entry and
- * its compact-and-resume sends it. The classifier NEVER runs while an entry is
- * held here. DELIBERATELY EMPTY: the arm's presence is the whole fact.
- *
- * @generated from message frontend.v1.HeldPromptColdGateAnsweredHold
- */
-export type HeldPromptColdGateAnsweredHold = Message<"frontend.v1.HeldPromptColdGateAnsweredHold"> & {
-};
-
-/**
- * Describes the message frontend.v1.HeldPromptColdGateAnsweredHold.
- * Use `create(HeldPromptColdGateAnsweredHoldSchema)` to create a new message.
- */
-export const HeldPromptColdGateAnsweredHoldSchema: GenMessage<HeldPromptColdGateAnsweredHold> = /*@__PURE__*/
-  messageDesc(file_frontend_v1_feed_held, 41);
+  messageDesc(file_frontend_v1_feed_held, 39);
 
 /**
  * No classifier is running on this entry and no daemon condition holds it: it
@@ -1432,7 +1368,7 @@ export type HeldPromptAwaitingDelivery = Message<"frontend.v1.HeldPromptAwaiting
  * Use `create(HeldPromptAwaitingDeliverySchema)` to create a new message.
  */
 export const HeldPromptAwaitingDeliverySchema: GenMessage<HeldPromptAwaitingDelivery> = /*@__PURE__*/
-  messageDesc(file_frontend_v1_feed_held, 42);
+  messageDesc(file_frontend_v1_feed_held, 40);
 
 /**
  * Held because the session's shim is being restarted onto the current build
@@ -1450,7 +1386,7 @@ export type HeldPromptBuildRefreshHold = Message<"frontend.v1.HeldPromptBuildRef
  * Use `create(HeldPromptBuildRefreshHoldSchema)` to create a new message.
  */
 export const HeldPromptBuildRefreshHoldSchema: GenMessage<HeldPromptBuildRefreshHold> = /*@__PURE__*/
-  messageDesc(file_frontend_v1_feed_held, 43);
+  messageDesc(file_frontend_v1_feed_held, 41);
 
 /**
  * A prompt the editor wrote to the durable held-prompt ingress
@@ -1515,7 +1451,7 @@ export type HeldIngressPrompt = Message<"frontend.v1.HeldIngressPrompt"> & {
  * Use `create(HeldIngressPromptSchema)` to create a new message.
  */
 export const HeldIngressPromptSchema: GenMessage<HeldIngressPrompt> = /*@__PURE__*/
-  messageDesc(file_frontend_v1_feed_held, 44);
+  messageDesc(file_frontend_v1_feed_held, 42);
 
 /**
  * When an ingress entry was written, as the editor stamped it.
@@ -1536,7 +1472,7 @@ export type HeldIngressPromptQueuedAt = Message<"frontend.v1.HeldIngressPromptQu
  * Use `create(HeldIngressPromptQueuedAtSchema)` to create a new message.
  */
 export const HeldIngressPromptQueuedAtSchema: GenMessage<HeldIngressPromptQueuedAt> = /*@__PURE__*/
-  messageDesc(file_frontend_v1_feed_held, 45);
+  messageDesc(file_frontend_v1_feed_held, 43);
 
 /**
  * The one status badge on an ingress prompt's card, composed daemon-side from
@@ -1626,7 +1562,7 @@ export type HeldIngressPromptBadge = Message<"frontend.v1.HeldIngressPromptBadge
  * Use `create(HeldIngressPromptBadgeSchema)` to create a new message.
  */
 export const HeldIngressPromptBadgeSchema: GenMessage<HeldIngressPromptBadge> = /*@__PURE__*/
-  messageDesc(file_frontend_v1_feed_held, 46);
+  messageDesc(file_frontend_v1_feed_held, 44);
 
 /**
  * The badge shows an entry not yet offered to the queue, or waiting its turn.
@@ -1641,7 +1577,7 @@ export type HeldIngressPromptBadgeAwaitingIntake = Message<"frontend.v1.HeldIngr
  * Use `create(HeldIngressPromptBadgeAwaitingIntakeSchema)` to create a new message.
  */
 export const HeldIngressPromptBadgeAwaitingIntakeSchema: GenMessage<HeldIngressPromptBadgeAwaitingIntake> = /*@__PURE__*/
-  messageDesc(file_frontend_v1_feed_held, 47);
+  messageDesc(file_frontend_v1_feed_held, 45);
 
 /**
  * The badge shows the workspace has no session to take the entry.
@@ -1656,7 +1592,7 @@ export type HeldIngressPromptBadgeNoSession = Message<"frontend.v1.HeldIngressPr
  * Use `create(HeldIngressPromptBadgeNoSessionSchema)` to create a new message.
  */
 export const HeldIngressPromptBadgeNoSessionSchema: GenMessage<HeldIngressPromptBadgeNoSession> = /*@__PURE__*/
-  messageDesc(file_frontend_v1_feed_held, 48);
+  messageDesc(file_frontend_v1_feed_held, 46);
 
 /**
  * The badge shows a merge of the workspace holds the entry back.
@@ -1671,7 +1607,7 @@ export type HeldIngressPromptBadgeMerge = Message<"frontend.v1.HeldIngressPrompt
  * Use `create(HeldIngressPromptBadgeMergeSchema)` to create a new message.
  */
 export const HeldIngressPromptBadgeMergeSchema: GenMessage<HeldIngressPromptBadgeMerge> = /*@__PURE__*/
-  messageDesc(file_frontend_v1_feed_held, 49);
+  messageDesc(file_frontend_v1_feed_held, 47);
 
 /**
  * The badge shows the session's cold gate holds the entry back.
@@ -1686,7 +1622,7 @@ export type HeldIngressPromptBadgeColdGate = Message<"frontend.v1.HeldIngressPro
  * Use `create(HeldIngressPromptBadgeColdGateSchema)` to create a new message.
  */
 export const HeldIngressPromptBadgeColdGateSchema: GenMessage<HeldIngressPromptBadgeColdGate> = /*@__PURE__*/
-  messageDesc(file_frontend_v1_feed_held, 50);
+  messageDesc(file_frontend_v1_feed_held, 48);
 
 /**
  * The badge shows the workspace moving to another daemon holds it back.
@@ -1701,7 +1637,7 @@ export type HeldIngressPromptBadgeMovedAway = Message<"frontend.v1.HeldIngressPr
  * Use `create(HeldIngressPromptBadgeMovedAwaySchema)` to create a new message.
  */
 export const HeldIngressPromptBadgeMovedAwaySchema: GenMessage<HeldIngressPromptBadgeMovedAway> = /*@__PURE__*/
-  messageDesc(file_frontend_v1_feed_held, 51);
+  messageDesc(file_frontend_v1_feed_held, 49);
 
 /**
  * The badge shows the queue refused the entry by a fault.
@@ -1716,5 +1652,5 @@ export type HeldIngressPromptBadgeRefused = Message<"frontend.v1.HeldIngressProm
  * Use `create(HeldIngressPromptBadgeRefusedSchema)` to create a new message.
  */
 export const HeldIngressPromptBadgeRefusedSchema: GenMessage<HeldIngressPromptBadgeRefused> = /*@__PURE__*/
-  messageDesc(file_frontend_v1_feed_held, 52);
+  messageDesc(file_frontend_v1_feed_held, 50);
 

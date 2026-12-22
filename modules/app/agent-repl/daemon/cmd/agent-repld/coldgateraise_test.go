@@ -26,6 +26,7 @@ func (q *recordingQueue) ColdGateStoodAfterFailedAnswer(ws ids.WorkspaceID) {
 type raiseRecord struct {
 	cacheJudged []bool
 	followers   []ids.WorkspaceID
+	held        []ids.WorkspaceID
 	queue       *recordingQueue
 	answered    []ids.WorkspaceID
 	log         *dlog.TestLogger
@@ -37,6 +38,7 @@ func sinksFor(answerErr error) (coldGateRaiseSinks, *raiseRecord) {
 	rec := &raiseRecord{queue: &recordingQueue{}, log: dlog.NewTestLogger()}
 	return coldGateRaiseSinks{
 		cache:     func(_ ids.WorkspaceID, judged bool) { rec.cacheJudged = append(rec.cacheJudged, judged) },
+		holds:     func(ws ids.WorkspaceID) { rec.held = append(rec.held, ws) },
 		followers: func(ws ids.WorkspaceID) { rec.followers = append(rec.followers, ws) },
 		queue:     func() coldGateQueue { return rec.queue },
 		answerDeployCheck: func(_ context.Context, ws ids.WorkspaceID) error {
@@ -80,6 +82,9 @@ func TestColdGateRaiseSinksRaised(t *testing.T) {
 			}
 			if (len(rec.followers) == 1) != tt.wantFollowers || len(rec.followers) > 1 {
 				t.Fatalf("followers told = %v, want told: %v", rec.followers, tt.wantFollowers)
+			}
+			if !slices.Equal(rec.held, []ids.WorkspaceID{ws}) {
+				t.Fatalf("prompt queue told = %v, want the gate's workspace once", rec.held)
 			}
 			if !slices.Equal(rec.queue.told, tt.wantQueue) {
 				t.Fatalf("queue told = %v, want %v", rec.queue.told, tt.wantQueue)

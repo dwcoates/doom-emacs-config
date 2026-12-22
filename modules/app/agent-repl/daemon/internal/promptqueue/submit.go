@@ -107,9 +107,9 @@ func (q *queue) submit(ctx context.Context, sub Submission) (Disposition, error)
 	// explanation on 2026-09-14. The gate is the fact; it is named as the fact.
 	//
 	// A PROMPT WHOSE ORIGIN WAITS OUT THE GATE (waitsOutColdGate) is not
-	// refused: it falls through to the session wait below, which holds it
-	// under wsm.HoldColdGate, and the gate's answer settles it as it settles
-	// every prompt held there (gatefate.go).
+	// refused: it falls through to the session wait below, which holds it, and
+	// the gate's answer settles it as it settles every prompt waiting there
+	// (gatefate.go).
 	if !waitsOutColdGate(sub.Origin) {
 		if err := q.refuseAtColdGate(ctx, sub.WS, opSubmit, "the submission", log); err != nil {
 			return Disposition{}, err
@@ -131,10 +131,10 @@ func (q *queue) submit(ctx context.Context, sub Submission) (Disposition, error)
 	// looked for: the gate runs none until it is answered (owner ruling,
 	// 2026-10-27), and the answer, not a revival, is what serves it.
 	if sub.Target == nil {
-		if kind, why, waiting := q.sessionWait(sub.WS); waiting && kind == wsm.HoldColdGate {
+		if atGate, why, waiting := q.sessionWait(sub.WS); waiting && atGate {
 			log.Log(dlog.LevelInfo, opSubmit, heldUntilServing,
-				dlog.Context{"hold": kind.String(), "why": why})
-			return q.hold(ctx, sub, "", &leaseHold{kind: kind}, log)
+				dlog.Context{"hold": wsm.HoldReconnect.String(), "why": why})
+			return q.hold(ctx, sub, "", &leaseHold{kind: wsm.HoldReconnect}, log)
 		}
 	}
 	sender, ok := q.deps.Client(sub.WS)
@@ -156,11 +156,12 @@ func (q *queue) submit(ctx context.Context, sub Submission) (Disposition, error)
 	// (2026-10-02). A started session's watcher opens after the session is
 	// marked started, and a prompt landing between the two was refused the
 	// same way (integration TestAPromptSentRightAfterABootOverADeadShimIsDelivered,
-	// 2026-10-12). It waits under the hold sessionWait names, and the session's
+	// 2026-10-12). It waits under the reconnect hold, and the session's
 	// coming up -- raised only once its watcher is installed -- delivers it
 	// (ReleaseReconnectHolds).
 	if sub.Target == nil {
-		if kind, why, waiting := q.sessionWait(sub.WS); waiting {
+		if _, why, waiting := q.sessionWait(sub.WS); waiting {
+			kind := wsm.HoldReconnect
 			log.Log(dlog.LevelInfo, opSubmit, heldUntilServing,
 				dlog.Context{"hold": kind.String(), "why": why})
 			return q.hold(ctx, sub, "", &leaseHold{kind: kind}, log)
@@ -924,10 +925,19 @@ func (q *queue) releaseReconnectHoldsLocked(ctx context.Context, d *delivery, lo
 	}
 	// A SESSION THAT DOES NOT SERVE IS HANDED NOTHING: what waits on it is
 	// held under the hold that names why, and the session coming up releases it.
-	if kind, why, waiting := q.sessionWait(ws); waiting {
+	if atGate, why, waiting := q.sessionWait(ws); waiting {
+		kind := wsm.HoldReconnect
 		moved := q.holdForSession(ctx, ws, kind, opSubmit, log)
+		// NOTHING MOVED AND THE TRAY IS REPUBLISHED ANYWAY: what it draws of
+		// these prompts follows whether the gate stands (publishTray, which
+		// also passes it for an agent's create prompt), and a gate raised or
+		// gone over prompts already waiting moves none of them. A failure is
+		// recorded where it happened.
+		if moved == 0 {
+			_ = q.pushTray(ctx, ws, log)
+		}
 		message := logsite.Msg("the session does not serve yet; the prompts waiting on it stay held until it comes up")
-		if kind == wsm.HoldColdGate {
+		if atGate {
 			message = logsite.Msg("the session is parked at its cold gate; the prompts waiting on it are held until the gate is answered")
 		}
 		log.Log(dlog.LevelInfo, opSubmit, message, dlog.Context{"hold": kind.String(), "why": why, "moved": moved})
@@ -936,7 +946,7 @@ func (q *queue) releaseReconnectHoldsLocked(ctx context.Context, d *delivery, lo
 		// gate's answer settles them, and an agent's prompt among them passes
 		// the gate in that same step (gatepass.go). Left on the session wait,
 		// the gate's answer found nothing to settle (2026-11-25).
-		if kind == wsm.HoldColdGate {
+		if atGate {
 			q.driveArrivalsLocked(ctx, d, arrivalGateRaised, log)
 		}
 		return

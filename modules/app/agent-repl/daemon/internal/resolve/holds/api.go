@@ -26,14 +26,16 @@ import (
 type Sink interface {
 	// SetHeldPrompts installs a workspace's standing holds, whole. The prompt
 	// queue is the only caller.
-	SetHeldPrompts(ws ids.WorkspaceID, held []wsm.HeldPrompt)
+	// AT COLD GATE says an unanswered cold gate stands on the workspace, so
+	// what waits on its session is drawn at the gate.
+	SetHeldPrompts(ws ids.WorkspaceID, held []wsm.HeldPrompt, atColdGate bool)
 	// FoldHeldPrompts installs a workspace's standing holds, whole, as
 	// SetHeldPrompts does, in the change that FOLD made: the section is
 	// published naming the fold (WatchFeedHeldChange.folds), so a client
 	// flashes the entry folded into and shows the folded card leaving. The
 	// prompt queue calls it after every fold, the user's and the
 	// classifier's alike, and nothing else does.
-	FoldHeldPrompts(ws ids.WorkspaceID, held []wsm.HeldPrompt, fold Fold)
+	FoldHeldPrompts(ws ids.WorkspaceID, held []wsm.HeldPrompt, atColdGate bool, fold Fold)
 	// SetEditing names the held prompt being edited (EditHeldPrompt), or
 	// clears it with the empty turn. Its card carries HeldPrompt.editing. The
 	// prompt queue is the only caller.
@@ -104,23 +106,22 @@ type SenderHeader func(h wsm.HeldPrompt) *frontendv1.FeedAgentPromptAddress
 // delivery order: oldest first, a retired hold skipped, each card's "fold
 // above" button naming the standing card drawn just before it. EDITING names
 // the hold an EditHeldPrompt claim stands on, empty when none does.
-// START is the workspace's shim start under way (StartOf). DRAW
+// START is the workspace's shim start under way (StartOf), and AT COLD GATE
+// says a cold gate stands on it. DRAW
 // resolves each card's body, and SENDER each agent-sent card's header.
 //
 // The answer pairs each card with the hold it was drawn from, because the
 // section's caller keys each item by the hold's turn.
-func Prompts(held []wsm.HeldPrompt, editing ids.TurnID, start ShimStart, draw DrawBody, sender SenderHeader, log dlog.Logger) []Card {
+func Prompts(held []wsm.HeldPrompt, editing ids.TurnID, start ShimStart, atColdGate bool, draw DrawBody, sender SenderHeader, log dlog.Logger) []Card {
 	cards := make([]Card, 0, len(held))
 	ordered := orderedHolds(held)
 	for _, h := range ordered {
-		prompt := heldPrompt(h, editing != "" && h.Turn == editing, start, draw, sender, log)
+		prompt := heldPrompt(h, editing != "" && h.Turn == editing, start, atColdGate, draw, sender, log)
 		if prompt == nil {
 			continue
 		}
 		// THE "FOLD ABOVE" TARGET IS holdfold.Ahead's, the one FoldHeldPrompt
-		// folds into, so the button stands exactly when the fold is taken: a
-		// card out of line (a prompt kept at a cold gate's answer) neither
-		// offers a fold nor takes one.
+		// folds into, so the button stands exactly when the fold is taken.
 		var ahead *wsm.HeldPrompt
 		if above, ok := holdfold.Ahead(ordered, h.Turn); ok {
 			ahead = &above

@@ -25,42 +25,37 @@ import (
 //
 //   - a STANDING COLD GATE serves nothing, and a prompt never answers the gate
 //     (REALTEST-JUDGEMENT-CALLS.md "The cold gate's feedback", call 11; owner
-//     ruling 2, 2026-09-13, re-affirmed 2026-10-10). Every entry that waits on
-//     the session is held under wsm.HoldColdGate;
+//     ruling 2, 2026-09-13, re-affirmed 2026-10-10);
 //   - a SESSION THAT IS NOT UP (no shim client, no started session, no
-//     watcher) serves nothing either. Those entries are held under
-//     wsm.HoldReconnect.
+//     watcher) serves nothing either.
 //
-// Both holds are released by the ONE edge that is guaranteed to come: the
-// session coming up (ReleaseReconnectHolds). For a gate, the entries still
-// on wsm.HoldColdGate when the answer brings the session up are the ones a
-// compact-and-resume answer sends; every other answer has already discarded
-// them or moved them to wsm.HoldColdGateAnswered (gatefate.go). For a session
-// that is not up, it is whatever brings it up: a retry, a restart, a revival,
-// an adoption.
+// Every entry that waits on either is held under the ONE hold,
+// wsm.HoldReconnect, and released by the ONE edge that is guaranteed to come:
+// the session coming up (ReleaseReconnectHolds). Which of the two it waits on
+// is not stored (gatefate.go).
 
 // sessionWait reports whether the workspace's session does not serve a
-// delivery now, the hold that names why, and the reason in words for the
-// record. waiting is false when the session serves.
-func (q *queue) sessionWait(ws ids.WorkspaceID) (kind wsm.HoldKind, why string, waiting bool) {
+// delivery now, whether a standing cold gate is why, and the reason in words
+// for the record. What waits is held under wsm.HoldReconnect either way.
+func (q *queue) sessionWait(ws ids.WorkspaceID) (atGate bool, why string, waiting bool) {
 	switch detail, gate := q.coldGate(ws); gate {
 	case GateStanding:
-		return wsm.HoldColdGate, "the session is parked at its cold gate: " + detail, true
+		return true, "the session is parked at its cold gate: " + detail, true
 	case GateAnswering:
 		if !q.deps.SessionStarted(ws) {
-			return wsm.HoldReconnect, "the cold gate's answer is bringing the session up", true
+			return false, "the cold gate's answer is bringing the session up", true
 		}
 	}
 	if _, ok := q.deps.Client(ws); !ok {
-		return wsm.HoldReconnect, "the workspace has no shim", true
+		return false, "the workspace has no shim", true
 	}
 	if !q.deps.SessionStarted(ws) {
-		return wsm.HoldReconnect, "the shim holds no started session", true
+		return false, "the shim holds no started session", true
 	}
 	if _, ok := q.deps.Watcher(ws); !ok {
-		return wsm.HoldReconnect, "the session has no watcher", true
+		return false, "the session has no watcher", true
 	}
-	return 0, "", false
+	return false, "", false
 }
 
 // holdForSession stamps KIND on every standing entry that waits on the session:

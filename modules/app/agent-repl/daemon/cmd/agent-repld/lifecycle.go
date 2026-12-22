@@ -181,9 +181,22 @@ func (s *lifecycleSink) OnLinkChanged(ws ids.WorkspaceID, attached bool) {
 	if !s.reattached(ws, attached) {
 		return
 	}
+	s.releaseHolds(ws, "a link re-attached")
+}
+
+// OnColdGateChanged tells the prompt queue WS's cold gate was raised or is
+// gone, so the tray draws the prompts waiting on the session as the gate now
+// has them, and they go once nothing keeps them.
+func (s *lifecycleSink) OnColdGateChanged(ws ids.WorkspaceID) {
+	s.releaseHolds(ws, "the cold gate changed")
+}
+
+// releaseHolds settles WS's holds that wait on the session, off the caller, at
+// EDGE. An edge before the queue is wired is a wiring defect, said at ERROR.
+func (s *lifecycleSink) releaseHolds(ws ids.WorkspaceID, edge string) {
 	if s.queue == nil {
-		s.log.Error("daemon.cmd.lifecycle", "a link re-attached before the prompt queue was wired; its reconnect holds were not released", dlog.Context{
-			"workspace": string(ws), "invariant_violation": "the queue is bound before any link attaches",
+		s.log.Error("daemon.cmd.lifecycle", "an edge arrived before the prompt queue was wired; its reconnect holds were not released", dlog.Context{
+			"workspace": string(ws), "edge": edge, "invariant_violation": "the queue is bound before any session starts",
 		})
 		return
 	}

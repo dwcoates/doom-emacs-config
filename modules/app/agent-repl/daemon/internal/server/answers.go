@@ -438,7 +438,7 @@ func (s *server) UpdateQuestionDraft(
 }
 
 // AnswerColdGate resolves the standing cold gate with the request's choice:
-// pay, clear, compact{model, scope} or compact_and_resume{model, scope}.
+// pay, clear or compact{model, scope}.
 func (s *server) AnswerColdGate(
 	ctx context.Context,
 	req *connect.Request[agentreplv1.AnswerColdGateRequest],

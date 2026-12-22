@@ -41,21 +41,24 @@ type renderer struct {
 	editing ids.TurnID
 	// loading and relaunching are the shim start facts it was told.
 	loading, relaunching bool
-	log                  dlog.Logger
-	cards                []holds.Card
+	// atColdGate is the cold gate fact it was last told.
+	atColdGate bool
+	log        dlog.Logger
+	cards      []holds.Card
 }
 
 // SetHeldPrompts records the standing holds, as the prompt queue states them,
 // and renders them at once, as the feed resolver does on every change.
-func (r *renderer) SetHeldPrompts(_ ids.WorkspaceID, held []wsm.HeldPrompt) {
+func (r *renderer) SetHeldPrompts(_ ids.WorkspaceID, held []wsm.HeldPrompt, atColdGate bool) {
+	r.atColdGate = atColdGate
 	r.held = held
 	r.render()
 }
 
 // FoldHeldPrompts records the standing holds a fold left, and renders them
 // as SetHeldPrompts does: the fold itself is the feed resolver's to publish.
-func (r *renderer) FoldHeldPrompts(ws ids.WorkspaceID, held []wsm.HeldPrompt, _ holds.Fold) {
-	r.SetHeldPrompts(ws, held)
+func (r *renderer) FoldHeldPrompts(ws ids.WorkspaceID, held []wsm.HeldPrompt, atColdGate bool, _ holds.Fold) {
+	r.SetHeldPrompts(ws, held, atColdGate)
 }
 
 // SetEditing records the hold being edited, and renders again.
@@ -80,7 +83,7 @@ func (r *renderer) SetRelaunching(_ ids.WorkspaceID, relaunching bool) {
 // render draws the cards from what the renderer was told, as the feed
 // resolver does on every change.
 func (r *renderer) render() {
-	r.cards = holds.Prompts(r.held, r.editing, holds.StartOf(r.loading, r.relaunching), textBody, noSender, r.log)
+	r.cards = holds.Prompts(r.held, r.editing, holds.StartOf(r.loading, r.relaunching), r.atColdGate, textBody, noSender, r.log)
 }
 
 // newRenderer builds a renderer plus the surfaces its records land in.

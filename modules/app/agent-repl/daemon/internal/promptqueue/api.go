@@ -353,6 +353,10 @@ type Queue interface {
 	// workspace, however it came up (a start, a retried vendor start, a
 	// relaunch's resume, a cold-gate re-open): it un-stamps every reconnect
 	// hold and delivers the next entry down the ordinary path.
+	//
+	// It is also told that the workspace's cold gate was raised or is gone,
+	// which is how the tray follows the gate: nothing is delivered into a
+	// session that does not serve.
 	ReleaseReconnectHolds(ws ids.WorkspaceID)
 	// ColdGateAnswered settles what a cold gate's answer does to the prompts
 	// held at the gate (gatefate.go): discarded, kept for the user, or sent
@@ -664,11 +668,6 @@ type Deps struct {
 	// pass-gate` makes, started by the step that records such a prompt
 	// waiting at the gate. REQUIRED.
 	GatePass GatePasser
-	// ColdGateHeld is told, on every republish of the hold tray, how many
-	// prompts are held at a cold gate (gatefate.go), so the standing gate
-	// offers its compact-and-resume answer exactly while there is something to
-	// send. nil tells nobody.
-	ColdGateHeld func(ws ids.WorkspaceID, held int)
 	// DrainRefusals records each submission the drain lease refused or held.
 	// The controller rate-limits its own record; the queue only reports.
 	DrainRefusals RefusalNoter

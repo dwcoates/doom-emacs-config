@@ -201,20 +201,14 @@ func (q *queue) decideRelease(ctx context.Context, d *delivery, held wsm.HeldPro
 	if held.Classification != nil && held.Classification.Arm == wsm.ArmUninterruptibleTurn {
 		return waits(waitsForCut(held.Classification.Command))
 	}
-	if held.Hold != nil && *held.Hold == wsm.HoldReconnect {
-		return waits(waitsForReconnect)
-	}
 	// A PROMPT NEVER ANSWERS THE COLD GATE, a forced one included: sending it
 	// would re-read the cold conversation without the user's answer, which is
 	// the one spend the gate exists to ask about (judgement call 11).
-	if held.Hold != nil && *held.Hold == wsm.HoldColdGate {
+	if q.standsAtColdGate(ws) {
 		return refused(RefusedColdGate)
 	}
-	// A PROMPT KEPT AT AN EARLIER ANSWER is sent by its release, but not into
-	// a session parked at a gate standing again: the gate's own answer decides
-	// it there, as it decides every prompt held at it.
-	if kind, _, waiting := q.sessionWait(ws); waiting && kind == wsm.HoldColdGate {
-		return refused(RefusedColdGate)
+	if held.Hold != nil && *held.Hold == wsm.HoldReconnect {
+		return waits(waitsForReconnect)
 	}
 	// A MERGE DRIVES THE SESSION: a prompt forced into it would run inside the
 	// merge's own turns. The merge's end delivers it, first.
@@ -450,15 +444,15 @@ func (q *queue) dropLocked(ctx context.Context, d *delivery, held wsm.HeldPrompt
 // caller's defect from sending an edited prompt anyway. Every call it makes
 // -- the revival, the delivery itself -- is made with the lock released and
 // claims the hold while it stands (call.go).
-// holdAtStandingGate puts TURN back on the cold-gate hold when a cold gate
-// stands on WS, answering whether one did.
+// holdAtStandingGate puts TURN back on the wait for the session when a cold
+// gate stands on WS, answering whether one did.
 func (q *queue) holdAtStandingGate(ctx context.Context, ws ids.WorkspaceID, turn ids.TurnID, log dlog.Logger) (bool, error) {
-	kind, why, waiting := q.sessionWait(ws)
-	if !waiting || kind != wsm.HoldColdGate {
+	atGate, why, waiting := q.sessionWait(ws)
+	if !waiting || !atGate {
 		return false, nil
 	}
 	log.Info(opDeliver, "the session is parked at its cold gate; the entry is held until the gate is answered", dlog.Context{"why": why})
-	if err := q.reholdForSession(ctx, ws, turn, kind, log); err != nil {
+	if err := q.reholdForSession(ctx, ws, turn, wsm.HoldReconnect, log); err != nil {
 		return true, err
 	}
 	return true, nil

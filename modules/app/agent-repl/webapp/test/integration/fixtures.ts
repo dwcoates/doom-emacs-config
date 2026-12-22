@@ -2626,7 +2626,7 @@ export const HOLD_CLASSIFICATION_ARMS = [
 ] as const;
 export type HoldClassificationArm = (typeof HOLD_CLASSIFICATION_ARMS)[number];
 
-export const HOLD_ARMS = ["shutdown", "reconnect", "loading", "buildRefresh", "merge", "coldGate", "coldGateAnswered"] as const;
+export const HOLD_ARMS = ["shutdown", "reconnect", "loading", "buildRefresh", "merge", "coldGate"] as const;
 export type HoldArm = (typeof HOLD_ARMS)[number];
 
 type HeldPromptInit = MessageInitShape<typeof HeldPromptSchema>;
@@ -2668,8 +2668,6 @@ const holdValue = (arm: HoldArm): NonNullable<HeldPromptInit["hold"]> => {
       return { case: "merge", value: {} };
     case "coldGate":
       return { case: "coldGate", value: {} };
-    case "coldGateAnswered":
-      return { case: "coldGateAnswered", value: {} };
   }
 };
 
@@ -2691,7 +2689,6 @@ export const HOLD_BADGES: Readonly<Record<string, { label: string; detail?: stri
   buildRefresh: { label: "build refresh", detail: "held for the build refresh" },
   merge: { label: "after the merge", detail: "held until the merge ends; the workspace stays open for it" },
   coldGate: { label: "awaiting cold gate", detail: "held until the cold gate is answered; a prompt never answers it" },
-  coldGateAnswered: { label: "held for you", detail: "kept when the cold gate was answered; only you send it" },
   awaitingDelivery: { label: "queued", detail: "waits its turn in the queue; nothing is classifying it" },
 };
 

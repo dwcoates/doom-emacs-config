@@ -447,7 +447,7 @@ func TestAnswerDeployCheckColdGateAwaitsTheAdoption(t *testing.T) {
 	errBound := errors.New("rollout: workspace \"w1\" was not adopted within 20s")
 	const (
 		waited   = "the gate was raised before this daemon adopted the deploy check; its answer waited for the adoption"
-		answered = "a cold gate stands on the standing deploy check; it is answered compact-and-resume at once"
+		answered = "a cold gate stands on the standing deploy check; it is answered by a compaction at once"
 		handed   = "the deploy check was handed to a successor daemon; its gate's answer is left to the daemon that serves the workspace"
 	)
 	tests := []struct {
@@ -666,7 +666,7 @@ func TestCompactRequeuedMergeColdGate(t *testing.T) {
 		wantErr     bool
 		wantResumes int
 	}{
-		{name: "a standing gate is answered by a compaction that keeps the held prompts", gate: true, wantUp: true, wantResumes: 1},
+		{name: "a standing gate is answered by a compaction", gate: true, wantUp: true, wantResumes: 1},
 		{name: "a workspace with no gate standing is left as it is"},
 		{name: "a re-open that fails answers its failure", gate: true, resumeErr: errors.New("the shim never bound its socket"), wantErr: true},
 		{name: "a re-open the daemon's stand-down cut is no failure", gate: true, resumeErr: context.Canceled, standDown: true},
@@ -705,8 +705,8 @@ func TestCompactRequeuedMergeColdGate(t *testing.T) {
 				if compact.GetModel().GetName() != headless.ModelHaiku || compact.GetScope() != conversationv1.SessionCompactScope_SESSION_COMPACT_SCOPE_ALL {
 					t.Fatalf("compact remediation = %v, want Haiku over the whole conversation", compact)
 				}
-				if len(f.queue.gateFates) != 1 || f.queue.gateFates[0] != promptqueue.GateKeep {
-					t.Fatalf("gate fates = %v, want the held prompts kept", f.queue.gateFates)
+				if len(f.queue.gateFates) != 1 || f.queue.gateFates[0] != promptqueue.GateSend {
+					t.Fatalf("gate fates = %v, want the held prompts sent", f.queue.gateFates)
 				}
 			})
 		}

@@ -163,14 +163,14 @@ var corpusSessionsAndTurns = []corpusStep{
 		}
 		now := time.Now().UTC()
 		user := conversationv1.PromptOrigin_PROMPT_ORIGIN_USER_SENT.String()
-		shutdown, reconnect, coldGate := HoldShutdown, HoldReconnect, HoldColdGate
+		shutdown, reconnect := HoldShutdown, HoldReconnect
 		withdrawn := stTurn(c, "withdrawn")
 		holds := []HeldPrompt{
 			{Turn: stTurn(c, "held-shutdown"), Origin: user, Hold: &shutdown, ScheduleID: "drain-" + c.key,
 				Classification: &Classification{Arm: ArmUninterruptibleTurn, Reason: "a compaction runs",
 					Command: conversationv1.SessionCommand_SESSION_COMMAND_COMPACT, At: now, Turn: stTurn(c, "open")}},
 			{Turn: stTurn(c, "held-act"), Origin: user, Hold: &reconnect, Delivery: DeliveryDeferred, Act: &HeldAct{Kind: ActModel, Value: "claude-opus"}},
-			{Turn: stTurn(c, "held-now"), Origin: user, Hold: &coldGate, Delivery: DeliveryNow,
+			{Turn: stTurn(c, "held-now"), Origin: user, Hold: &reconnect, Delivery: DeliveryNow,
 				SentNow: &SentNow{At: now, WaitsFor: "the cold gate's answer"},
 				Target:  &feedid.Ref{WS: ws.ID, Feed: feedid.Feed{Root: true}, Row: feedid.RowKey{Kind: feedid.KindTurnEnded, ID: string(stTurn(c, "done"))}},
 				Ask:     &ThreadAsk{Parent: stThreadQuestion().Parent}},

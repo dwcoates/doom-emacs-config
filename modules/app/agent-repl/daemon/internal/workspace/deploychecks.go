@@ -282,7 +282,7 @@ func (v *verbs) DeployCheckContextTokens(ws wsm.WorkspaceID) int64 {
 }
 
 // AnswerDeployCheckColdGate implements Verbs: answers the cold gate that
-// stands on standing deploy check WS with compact-and-resume at once, by the
+// stands on standing deploy check WS by a compaction at once, with the
 // cold gate's default summarizer (Haiku), so a held brief goes on without
 // the user (owner ruling, 2026-11-17: no deploy check waits on a cold gate).
 // A workspace that is no standing deploy check, or has no gate standing, is
@@ -324,16 +324,15 @@ func (v *verbs) AnswerDeployCheckColdGate(ctx context.Context, ws wsm.WorkspaceI
 	default:
 		return fmt.Errorf("answer the deploy check %s's cold gate: the adoption wait ended at the standing %d", ws, reached)
 	}
-	_, err = v.answerColdGateByCompaction(ctx, "AnswerDeployCheckColdGate", ws, true,
-		logsite.Msg("a cold gate stands on the standing deploy check; it is answered compact-and-resume at once"), nil)
+	_, err = v.answerColdGateByCompaction(ctx, "AnswerDeployCheckColdGate", ws,
+		logsite.Msg("a cold gate stands on the standing deploy check; it is answered by a compaction at once"), nil)
 	return err
 }
 
 // CompactRequeuedMergeColdGate implements Verbs: answers the cold gate that
 // stands on WS, whose merge waits in line at it, by a compaction that keeps
 // the prompts held at the gate (owner request, 2026-11-20: a requeue at a
-// cold gate compacts and goes in line, where it was refused). The held
-// prompts are the user's to send: the merge runs first.
+// cold gate compacts and goes in line, where it was refused).
 //
 // IT ANSWERS ONLY ONCE THE ANSWER'S RE-OPEN HAS SETTLED (owner ruling,
 // 2026-11-21), because the queue's one answer is spent by an attempt that
@@ -352,15 +351,15 @@ func (v *verbs) CompactRequeuedMergeColdGate(ctx context.Context, ws wsm.Workspa
 }
 
 // compactColdGateUntilSettled answers the cold gate standing on WS, for VERB,
-// by the compaction answerColdGateByCompaction makes, keeping the prompts held
-// at the gate and recording WHY, and answers once the answer's re-open has
+// by the compaction answerColdGateByCompaction makes, recording WHY, and
+// answers once the answer's re-open has
 // settled: true when the session came up, false with no error when no gate
 // stood or the re-open was abandoned, and the failure otherwise, the gate
 // standing again. The wait adds no deadline of its own (the re-open's steps
 // are each bounded); CTX ending stops only the wait.
 func (v *verbs) compactColdGateUntilSettled(ctx context.Context, verb string, ws wsm.WorkspaceID, why logsite.Message) (bool, error) {
 	settled := make(chan ColdGateAnswerSettled, 1)
-	answered, err := v.answerColdGateByCompaction(ctx, verb, ws, false, why,
+	answered, err := v.answerColdGateByCompaction(ctx, verb, ws, why,
 		func(outcome ColdGateAnswerSettled) { settled <- outcome })
 	if err != nil || !answered {
 		return false, err
@@ -383,12 +382,10 @@ func (v *verbs) compactColdGateUntilSettled(ctx context.Context, verb string, ws
 
 // answerColdGateByCompaction answers the cold gate standing on WS, for VERB,
 // by a compaction of the whole conversation with the gate's default
-// summarizer (Haiku, coldCompactMenu), recording WHY. RESUME sends the
-// prompts held at the gate once the session is up; otherwise they stay held.
-// SETTLED, when given, is told how the re-open ended (answerColdGate). It
+// summarizer (Haiku, coldCompactMenu), recording WHY. SETTLED, when given, is told how the re-open ended (answerColdGate). It
 // answers whether a gate stood to answer: a workspace with no gate standing
 // is left as it is.
-func (v *verbs) answerColdGateByCompaction(ctx context.Context, verb string, ws wsm.WorkspaceID, resume bool, why logsite.Message, settled func(ColdGateAnswerSettled)) (bool, error) {
+func (v *verbs) answerColdGateByCompaction(ctx context.Context, verb string, ws wsm.WorkspaceID, why logsite.Message, settled func(ColdGateAnswerSettled)) (bool, error) {
 	_, log, err := v.owned(ctx, verb, ws)
 	if err != nil {
 		return false, err
@@ -398,10 +395,7 @@ func (v *verbs) answerColdGateByCompaction(ctx context.Context, verb string, ws 
 	}
 	compact := defaultSummarizerAnswer()
 	answer := &agentreplv1.AnswerColdGateRequest{Choice: &agentreplv1.AnswerColdGateRequest_Compact{Compact: compact}}
-	if resume {
-		answer.Choice = &agentreplv1.AnswerColdGateRequest_CompactAndResume{CompactAndResume: compact}
-	}
-	log.Log(dlog.LevelInfo, opDeployChecks, why, dlog.Context{"resume": resume})
+	log.Log(dlog.LevelInfo, opDeployChecks, why, nil)
 	if err := v.answerColdGate(ctx, ws, answer, settled); err != nil {
 		return false, err
 	}

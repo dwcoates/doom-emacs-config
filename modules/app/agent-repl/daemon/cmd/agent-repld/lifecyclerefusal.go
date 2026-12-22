@@ -174,7 +174,7 @@ func describeCompactRefusal(ws string, e *agentreplv1.CompactWorkspaceError) (st
 	case *agentreplv1.CompactWorkspaceError_NoSession:
 		return fmt.Sprintf("%s has no session to compact", ws), nil
 	case *agentreplv1.CompactWorkspaceError_ColdGate:
-		return fmt.Sprintf("%s is parked at its cold gate, where compacting is the gate's compact or compact-and-resume answer, which the user must ask for or approve; nothing was submitted", ws), nil
+		return fmt.Sprintf("%s is parked at its cold gate, where compacting is the gate's compact answer, which the user must ask for or approve; nothing was submitted", ws), nil
 	}
 	return "", undescribed("compacting "+ws, e)
 }
@@ -192,7 +192,7 @@ func describeSetWorkspaceModelRefusal(ws, model string, e *agentreplv1.SetWorksp
 	case *agentreplv1.SetWorkspaceModelError_NoSession:
 		return fmt.Sprintf("%s has no session to compact or set a model on", ws), nil
 	case *agentreplv1.SetWorkspaceModelError_ColdGate:
-		return fmt.Sprintf("%s is parked at its cold gate, where compacting is the gate's compact or compact-and-resume answer, which the user must ask for or approve; nothing was compacted and the model is unchanged", ws), nil
+		return fmt.Sprintf("%s is parked at its cold gate, where compacting is the gate's compact answer, which the user must ask for or approve; nothing was compacted and the model is unchanged", ws), nil
 	case *agentreplv1.SetWorkspaceModelError_ModelNotInCatalog:
 		n := r.ModelNotInCatalog
 		return fmt.Sprintf("the model %q is not in the catalog of login %q (%s), so %s was not compacted and its model is unchanged", n.GetModel(), n.GetConfigDir(), strings.Join(n.GetOptions(), ", "), ws), nil

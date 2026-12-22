@@ -542,7 +542,7 @@ export function mountFooter(
    * Republish the compaction line this push carried, for whoever is WAITING on
    * the compaction rather than reading the strip.
    *
-   * The cold gate's "compact and resume" latches its card inert for as long as
+   * The cold gate's "compact first" latches its card inert for as long as
    * the compaction runs, and the daemon ships its phase line on this view
    * (`FooterView.compaction_progress`), which the strip never draws. Publishing
    * it is what lets that card draw the daemon's sentence instead of composing

@@ -3,7 +3,7 @@
  * signal: the daemon's own composed line, published on every footer push.
  *
  * WHY IT IS ITS OWN MODULE. The compaction line is pushed on `WatchFooter` and
- * read by a FEED row — the cold gate, whose "compact and resume" starts a
+ * read by a FEED row — the cold gate, whose "compact first" starts a
  * compaction that can run for a minute with the card's buttons latched inert.
  * The page holds ONE connection and the footer's stream is already carrying the
  * line, so the card must not open a second subscription for the same fact; it

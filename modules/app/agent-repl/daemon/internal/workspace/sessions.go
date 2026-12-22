@@ -456,11 +456,6 @@ type Fleet struct {
 	// workspace's next watcher rather than failing or reading the gap as free.
 	sessionsMoved changesignal.Signal
 	coldGates     map[ids.WorkspaceID]coldGate
-	// heldAtGate is how many prompts are held at a cold gate per workspace,
-	// as the prompt queue last reported it (SetColdGateHeld). It is kept
-	// whether or not a gate stands, so a gate raised later offers its
-	// compact-and-resume answer from the first frame. Under mu.
-	heldAtGate map[ids.WorkspaceID]int
 	// handedOver names the workspaces a handover has taken from this daemon
 	// (HandOver), until a reclaim gives one back (Reclaimed). A start that
 	// spawns after its workspace was handed over must not serve it: see hold.
@@ -745,7 +740,6 @@ func NewFleet(deps FleetDeps) (*Fleet, error) {
 
 		sessions:       map[ids.WorkspaceID]*live{},
 		coldGates:      map[ids.WorkspaceID]coldGate{},
-		heldAtGate:     map[ids.WorkspaceID]int{},
 		handedOver:     map[ids.WorkspaceID]bool{},
 		lastCold:       map[ids.WorkspaceID]*conversationv1.SessionCold{},
 		reapedAt:       map[ids.WorkspaceID]time.Time{},
@@ -906,9 +900,7 @@ type coldGate struct {
 	// configDir is the account root the parked session spends from, kept so
 	// a gate raised again serves the same menu.
 	configDir string
-	// standing is the gate row's facts as raised, without the
-	// compact-and-resume button, which publishColdGateRow adds from the held
-	// count each time the row is published.
+	// standing is the gate row's facts as raised.
 	standing *frontendv1.FeedColdGateStanding
 }
 
@@ -3428,10 +3420,8 @@ func (f *Fleet) retireGateViews(ws ids.WorkspaceID, gate coldGate, reason string
 	f.logTransition(ws, "cold_gate_standing", true, false, dlog.Context{"reason": reason})
 }
 
-// publishColdGateRow publishes the standing gate's row: its facts as raised,
-// plus the compact-and-resume button while prompts are held at the gate and
-// the gate offers compaction. A gate an answer has taken publishes nothing:
-// its row is already retired.
+// publishColdGateRow publishes the standing gate's row: its facts as raised.
+// A gate an answer has taken publishes nothing: its row is already retired.
 func (f *Fleet) publishColdGateRow(ws ids.WorkspaceID) {
 	id, card, ok := f.coldGateCard(ws)
 	if !ok {
@@ -3445,21 +3435,16 @@ func (f *Fleet) publishColdGateRow(ws ids.WorkspaceID) {
 }
 
 // coldGateCard answers WS's shown gate (ColdGateShown) as its card and row id:
-// its facts as raised, plus the compact-and-resume button while prompts are
-// held at the gate and the gate offers compaction. The feed's row and the
-// webhost's dock are drawn from this one card.
+// its facts as raised. The feed's row and the webhost's dock are drawn from
+// this one card.
 func (f *Fleet) coldGateCard(ws ids.WorkspaceID) (*frontendv1.FeedId, *frontendv1.FeedColdGate, bool) {
 	f.mu.RLock()
 	gate, ok := f.coldGates[ws]
-	held := f.heldAtGate[ws]
 	f.mu.RUnlock()
 	if !ok || gate.answering {
 		return nil, nil, false
 	}
 	standing := proto.Clone(gate.standing).(*frontendv1.FeedColdGateStanding)
-	if held > 0 && standing.GetCompact() != nil {
-		standing.CompactAndResume = &frontendv1.FeedColdGateCompactAndResume{HeldPrompts: uint32(held)}
-	}
 	return coldGateRowID(ws, gate.served.VendorSessionID),
 		&frontendv1.FeedColdGate{State: &frontendv1.FeedColdGate_Standing{Standing: standing}}, true
 }
@@ -3474,26 +3459,6 @@ func (f *Fleet) syncGateDock(ws ids.WorkspaceID) {
 	}
 	id, card, _ := f.coldGateCard(ws)
 	f.deps.GateDock(ws, id, card)
-}
-
-// SetColdGateHeld records how many prompts are held at a cold gate on WS (the
-// prompt queue's Deps.ColdGateHeld), and republishes a standing gate's row
-// when the count changes, so its compact-and-resume button stands exactly
-// while there is something to send.
-func (f *Fleet) SetColdGateHeld(ws ids.WorkspaceID, held int) {
-	f.mu.Lock()
-	was := f.heldAtGate[ws]
-	if held == 0 {
-		delete(f.heldAtGate, ws)
-	} else {
-		f.heldAtGate[ws] = held
-	}
-	f.mu.Unlock()
-	if was == held {
-		return
-	}
-	f.logTransition(ws, "cold_gate_held_prompts", was, held, nil)
-	f.publishColdGateRow(ws)
 }
 
 // coldCompactMenu is the compact menu a gate serves: Haiku then Sonnet as the

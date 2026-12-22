@@ -129,9 +129,7 @@ export type ColdGateChoice =
   | { kind: "pay" }
   | { kind: "clear" }
   /** Both values are echoed from the gate's own menu. */
-  | { kind: "compact"; model: AgentModel; scope: SessionCompactScope }
-  /** The same compaction, then the prompts held at the gate are sent. */
-  | { kind: "compactAndResume"; model: AgentModel; scope: SessionCompactScope };
+  | { kind: "compact"; model: AgentModel; scope: SessionCompactScope };
 
 /** Answer the cold-context gate. */
 export function buildAnswerColdGateRequest(
@@ -152,11 +150,6 @@ function coldGateArm(choice: ColdGateChoice): AnswerColdGateRequest["choice"] {
     case "compact":
       return {
         case: "compact",
-        value: create(AnswerColdGateCompactSchema, { model: choice.model, scope: choice.scope }),
-      };
-    case "compactAndResume":
-      return {
-        case: "compactAndResume",
         value: create(AnswerColdGateCompactSchema, { model: choice.model, scope: choice.scope }),
       };
   }

@@ -1689,6 +1689,8 @@ type fakeHolds struct {
 	// folds records the fold every push made, in push order: the zero Fold
 	// for a SetHeldPrompts push, which folded nothing.
 	folds []holds.Fold
+	// atColdGate records the cold gate fact every push stated, in push order.
+	atColdGate []bool
 	// editing records every SetEditing, in order.
 	editing []ids.TurnID
 	// relaunching records every SetRelaunching, in order.
@@ -1721,19 +1723,29 @@ func (h *fakeHolds) editingMarks() []ids.TurnID {
 	return append([]ids.TurnID(nil), h.editing...)
 }
 
-func (h *fakeHolds) SetHeldPrompts(_ ids.WorkspaceID, held []wsm.HeldPrompt) {
+func (h *fakeHolds) SetHeldPrompts(_ ids.WorkspaceID, held []wsm.HeldPrompt, atColdGate bool) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
+	h.atColdGate = append(h.atColdGate, atColdGate)
 	h.pushes = append(h.pushes, held)
 	h.folds = append(h.folds, holds.Fold{})
 }
 
 // FoldHeldPrompts records the push as SetHeldPrompts does, and the fold it made.
-func (h *fakeHolds) FoldHeldPrompts(_ ids.WorkspaceID, held []wsm.HeldPrompt, fold holds.Fold) {
+func (h *fakeHolds) FoldHeldPrompts(_ ids.WorkspaceID, held []wsm.HeldPrompt, atColdGate bool, fold holds.Fold) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
+	h.atColdGate = append(h.atColdGate, atColdGate)
 	h.pushes = append(h.pushes, held)
 	h.folds = append(h.folds, fold)
+}
+
+// lastAtColdGate answers the cold gate fact the last push stated, false
+// when nothing was pushed.
+func (h *fakeHolds) lastAtColdGate() bool {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return len(h.atColdGate) > 0 && h.atColdGate[len(h.atColdGate)-1]
 }
 
 // pushedFolds answers every fold a push named, in order, skipping the
@@ -1946,11 +1958,6 @@ type harness struct {
 	// gatePass is the cold gate's pass the queue asks for (Deps.GatePass).
 	gatePass *fakeGatePass
 
-	// gateCounts records every count of prompts held at a cold gate the queue
-	// reported (Deps.ColdGateHeld), in order.
-	gateMu     sync.Mutex
-	gateCounts []int
-
 	// hostPublishes counts the host-view republications the queue asked for.
 	hostMu        sync.Mutex
 	hostPublishes int
@@ -2045,11 +2052,6 @@ func newHarness(t *testing.T) *harness {
 				return "", GateAnswering
 			}
 			return "", GateNone
-		},
-		ColdGateHeld: func(_ ids.WorkspaceID, held int) {
-			h.gateMu.Lock()
-			defer h.gateMu.Unlock()
-			h.gateCounts = append(h.gateCounts, held)
 		},
 		GatePass:      h.gatePass,
 		DrainRefusals: h.drain,

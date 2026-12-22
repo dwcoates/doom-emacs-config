@@ -211,13 +211,12 @@ func validateQuestionEcho(log dlog.Logger, batch *conversationv1.AgentQuestionBa
 // gate again from the facts it was first raised with: the session is still
 // parked, so the choice is the user's again.
 //
-// THE PROMPTS HELD AT THE GATE ARE SETTLED BEFORE THE SESSION COMES BACK
-// (owner ruling, 2026-10-13): clear discards them, pay and compact keep them
-// for the user, and only compact-and-resume sends them
-// (promptqueue.Queue.ColdGateAnswered). The re-open starts only after the
-// queue has settled them, so the session-up release it raises cannot send a
-// prompt the answer kept or discarded. A queue that cannot settle them
-// refuses the answer, and the gate stands again.
+// THE PROMPTS HELD AT THE GATE ARE SETTLED BEFORE THE SESSION COMES BACK:
+// clear discards them and every other answer sends them once the gate is gone
+// (owner ruling, 2026-12-22; promptqueue.Queue.ColdGateAnswered). The re-open
+// starts only after the queue has settled them, so the session-up release it
+// raises cannot send a prompt a clear discarded. A queue that cannot settle
+// them refuses the answer, and the gate stands again.
 //
 // AN ANSWERED GATE MARKS ITS CACHE COLD first (cachelapse.Keeper.ColdGateAnswered),
 // so the re-opened session owes no keep-alive until its next turn ends.
@@ -316,10 +315,9 @@ func (v *verbs) answerColdGate(ctx context.Context, ws ids.WorkspaceID, answer *
 // gate standing on WS. AN AGENT PASSES A GATE ONLY BY A HAIKU COMPACTION OF ALL
 // THE CONTEXT (owner ruling, 2026-11-18): the answer is `compact` by the
 // default summarizer (answerColdGateByCompaction, the one compaction every
-// automatic pass makes), so paying and clearing stay the user's, and the
-// prompts held at the gate stay held for the user to send.
+// automatic pass makes), so paying and clearing stay the user's.
 func (v *verbs) PassColdGate(ctx context.Context, ws ids.WorkspaceID) error {
-	answered, err := v.answerColdGateByCompaction(ctx, "PassColdGate", ws, false,
+	answered, err := v.answerColdGateByCompaction(ctx, "PassColdGate", ws,
 		logsite.Msg("another workspace's agent passes the cold gate by a compaction"), nil)
 	if err != nil {
 		return err
@@ -484,9 +482,6 @@ func coldRemediation(log dlog.Logger, served ServedColdGate, answer *agentreplv1
 	case *agentreplv1.AnswerColdGateRequest_Compact:
 		log.Debug("daemon.workspace.transition_decision", "selected a workspace transition branch: compact", dlog.Context{"function": "workspace", "branch": "compact"})
 		return compactRemediation(log, served, choice.Compact)
-	case *agentreplv1.AnswerColdGateRequest_CompactAndResume:
-		log.Debug("daemon.workspace.transition_decision", "selected a workspace transition branch: compact_and_resume", dlog.Context{"function": "workspace", "branch": "compact_and_resume"})
-		return compactRemediation(log, served, choice.CompactAndResume)
 	default:
 		log.Debug("daemon.workspace.transition_decision", "selected a workspace transition branch: default", dlog.Context{"function": "workspace", "branch": "default"})
 		return nil, refuse(log, "AnswerColdGate", ArmUnservedRemediation, "the answer names no choice", false)
@@ -518,17 +513,15 @@ func compactRemediation(log dlog.Logger, served ServedColdGate, compact *agentre
 	}, nil
 }
 
-// coldGateFate is what the answer does to the prompts held at the gate: only
-// compact-and-resume sends them. The caller has validated the choice
-// (coldRemediation), so an answer naming none is an invariant violation the
-// queue refuses loudly.
+// coldGateFate is what the answer does to the prompts held at the gate: clear
+// discards them and every other answer sends them. The caller has validated
+// the choice (coldRemediation), so an answer naming none is an invariant
+// violation the queue refuses loudly.
 func coldGateFate(answer *agentreplv1.AnswerColdGateRequest) promptqueue.GateFate {
 	switch answer.GetChoice().(type) {
 	case *agentreplv1.AnswerColdGateRequest_Clear:
 		return promptqueue.GateDiscard
 	case *agentreplv1.AnswerColdGateRequest_Pay, *agentreplv1.AnswerColdGateRequest_Compact:
-		return promptqueue.GateKeep
-	case *agentreplv1.AnswerColdGateRequest_CompactAndResume:
 		return promptqueue.GateSend
 	default:
 		return 0
@@ -561,8 +554,6 @@ func coldChoiceName(answer *agentreplv1.AnswerColdGateRequest) string {
 		return footer.ChoiceClear
 	case *agentreplv1.AnswerColdGateRequest_Compact:
 		return footer.ChoiceCompact
-	case *agentreplv1.AnswerColdGateRequest_CompactAndResume:
-		return footer.ChoiceCompactAndResume
 	default:
 		return "none"
 	}

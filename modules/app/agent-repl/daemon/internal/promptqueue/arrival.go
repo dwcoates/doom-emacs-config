@@ -121,8 +121,8 @@ func (q *queue) arriveLocked(ctx context.Context, d *delivery, sub Submission, l
 		q.reviveInBackground(context.WithoutCancel(ctx), sub.WS, revivalLoad, log)
 		return disposition, nil
 	}
-	if kind, why, waiting := q.sessionWait(sub.WS); waiting {
-		if kind == wsm.HoldColdGate {
+	if atGate, why, waiting := q.sessionWait(sub.WS); waiting {
+		if atGate {
 			return q.awaitColdGateLocked(ctx, d, sub, why, log)
 		}
 		return q.awaitArrival(ctx, sub, wsm.WaitSession, why, log)
@@ -431,7 +431,9 @@ func (q *queue) driveArrivals(ctx context.Context, ws ids.WorkspaceID, edge arri
 
 // DriveArrivalWaits implements Queue: the boot's drive of every stored wait,
 // the event a wait on the daemon's exit waits on (wsm.WaitShutdown) and the
-// one that revives a workspace that has no shim for its waiting prompts.
+// one that revives a workspace that has no shim for its waiting prompts. An
+// agent's create prompt held at a cold gate is driven with them
+// (driveCreatePromptsAtGate).
 func (q *queue) DriveArrivalWaits(ctx context.Context) error {
 	global := q.deps.Log.Global()
 	all, err := q.deps.DB.AllArrivalWaits(ctx)
@@ -455,7 +457,7 @@ func (q *queue) DriveArrivalWaits(ctx context.Context) error {
 		}
 		q.driveArrivals(ctx, ws, arrivalBoot, log)
 	}
-	return nil
+	return q.driveCreatePromptsAtGate(ctx)
 }
 
 // supersedeArrival ends TURN's wait when one stands, for a notice the next one
