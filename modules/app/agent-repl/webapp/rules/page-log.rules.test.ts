@@ -5,7 +5,7 @@ describe("installPageLogger", () => {
   it("is the one logger setup: no WebKit page installs a logger of its own", () => {
     // Arrange
     // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-assertion -- eslint resolves import.meta.glob through vite/client and reads the assertion as a no-op; tsc, whose program has no vite/client, does not, and rejects the raw result as `unknown` without it.
-    const pages = import.meta.glob("../test/webkit/*-page.ts", {
+    const pages = import.meta.glob(["../test/webkit/*-page.ts", "../test/webkit/*-page.tsx"], {
       query: "?raw",
       import: "default",
       eager: true,

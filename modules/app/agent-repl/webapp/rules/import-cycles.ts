@@ -16,10 +16,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join, relative, resolve, dirname } from "node:path";
 import ts from "typescript";
 import type { ImportingModule } from "../app-layers.js";
-import { filesUnder } from "./files-under.js";
-
-/** The source suffixes a module of the graph has. */
-const SOURCE_SUFFIXES = [".ts", ".tsx"];
+import { SOURCE_SUFFIXES, filesUnder } from "./files-under.js";
 
 /**
  * Every module under ROOT (its `.ts` and `.tsx` files, declaration files
@@ -29,7 +26,7 @@ const SOURCE_SUFFIXES = [".ts", ".tsx"];
  * edge of the graph.
  */
 export function sourceImportGraph(root: string): ImportingModule[] {
-  const files = filesUnder(root, SOURCE_SUFFIXES).filter((file) => !file.endsWith(".d.ts"));
+  const files = filesUnder(root).filter((file) => !file.endsWith(".d.ts"));
   return files.map((file) => ({
     id: relative(root, file),
     imports: staticSpecifiers(file)

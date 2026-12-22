@@ -4,7 +4,7 @@
 // one DOM-facing thing in it: it subscribes a real element's scroll events and
 // a real `ResizeObserver` to the tail owner, and the subscription being wired
 // to THAT element is half of what the footer-occlusion cases assert.
-import { chatEndTop, revealChatExchange } from "../src/scroll.js";
+import { chatEndTop, keepChatPlace, revealChatExchange } from "../src/scroll.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   SCROLL_CAUSES,
@@ -5365,6 +5365,19 @@ describe("revealChatExchange", () => {
     const { box, exchange } = arrange(2300, 500);
     revealChatExchange(box, exchange);
     expect(box.scrollTop).toBe(2400);
+  });
+});
+
+describe("keepChatPlace", () => {
+  it("puts the box back where it stood before the redraw", () => {
+    // Arrange
+    const box = document.createElement("div");
+    let scrollTop = 0;
+    Object.defineProperty(box, "scrollTop", { get: () => scrollTop, set: (v: number) => (scrollTop = v) });
+    // Act
+    keepChatPlace(box, 900);
+    // Assert
+    expect(box.scrollTop).toBe(900);
   });
 });
 

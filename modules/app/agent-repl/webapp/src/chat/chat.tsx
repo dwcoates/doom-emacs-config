@@ -21,8 +21,9 @@ import { SwitchChatSiblingResponseSchema } from "../../../proto/gen/ts/agentrepl
 import { SelectChatTextResponseSchema } from "../../../proto/gen/ts/agentrepl/v1/endpoint_select_chat_text_pb.js";
 import { ReportChatSightingsResponseSchema } from "../../../proto/gen/ts/agentrepl/v1/endpoint_report_chat_sightings_pb.js";
 import type { ChatReveal, ChatView } from "../../../proto/gen/ts/frontend/v1/chat_pb.js";
+import { queryAll } from "../dom.js";
 import { createLogger } from "../log.js";
-import { chatEndTop, landChatAtEnd, revealChatExchange } from "../scroll.js";
+import { chatEndTop, keepChatPlace, landChatAtEnd, revealChatExchange } from "../scroll.js";
 import { installChatOverscroll } from "./overscroll.js";
 import type { AppContext } from "../rpc/context.js";
 import { sendGesture } from "../rpc/gesture.js";
@@ -105,7 +106,7 @@ export function pathSwapped(prev: readonly string[], next: readonly string[]): b
  */
 function revealedExchange(host: HTMLElement, reveal: ChatReveal): HTMLElement {
   const node = requireMessage(reveal.node, "ChatReveal.node").id;
-  const exchange = [...host.querySelectorAll<HTMLElement>("[data-chat-node]")].find(
+  const exchange = queryAll<HTMLElement>(host, "[data-chat-node]").find(
     (el) => el.getAttribute("data-chat-node") === node,
   );
   if (exchange === undefined) {
@@ -242,7 +243,7 @@ export function mountChat(host: HTMLElement, ctx: AppContext, deps: ChatDeps): C
     flushSync(() => root.render(<ChatStream view={view} actions={actions} />));
     if (sent) landChatAtEnd(scroll, "promptSent");
     else if (revealed !== undefined) revealChatExchange(scroll, revealedExchange(host, revealed));
-    else if (switched) scroll.scrollTop = top;
+    else if (switched) keepChatPlace(scroll, top);
     else if (atEnd) landChatAtEnd(scroll, "chatAnswerFollowed");
     // THE THREAD'S FIRST VIEW IS ITS CONVERSATION DRAWN, as the feed's opening
     // page is the feed's: the daemon opens the thread's tab (OpenTabs) only

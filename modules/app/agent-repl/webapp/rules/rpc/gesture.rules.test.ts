@@ -11,7 +11,7 @@ import { filesUnder } from "../files-under.js";
 describe("the gesture sites", () => {
   it("note a refused arm only through sendGesture, but for the chat search that reads its success", () => {
     const src = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../src");
-    const noting = filesUnder(src, [".ts", ".tsx"])
+    const noting = filesUnder(src)
       .filter((file) => /noteRefusedArm\(/.test(readFileSync(file, "utf8")))
       .map((file) => path.relative(src, file))
       .sort();

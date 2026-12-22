@@ -18,7 +18,7 @@ describe("every merge mark draws the one merge glyph", () => {
         .split("\n")
         .some((line) => !comment.test(line) && literal.test(line));
     const offenders = filesUnder(src)
-      .filter((file) => file.endsWith(".ts") && path.basename(file) !== "merge-glyph.ts")
+      .filter((file) => path.basename(file) !== "merge-glyph.ts")
       .filter(spellsIt)
       .map((file) => path.relative(src, file));
     expect(offenders).toEqual([]);

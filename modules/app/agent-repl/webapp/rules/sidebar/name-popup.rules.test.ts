@@ -2,10 +2,11 @@
  * EVERY NAME THE SIDEBAR ASKS FOR IS ASKED THROUGH `openNamePopup`: the
  * sidebar's sources read for the popup's spelling and its openers.
  */
-import { readdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { sourceNamesIn } from "../files-under.js";
 
 describe("the sidebar's name popups", () => {
   // EVERY NAME THE SIDEBAR ASKS FOR IS ASKED THROUGH openNamePopup: the
@@ -13,11 +14,10 @@ describe("the sidebar's name popups", () => {
   // hand-rolled second popup fails here rather than drifting from the first.
   it("are all drawn by openNamePopup", () => {
     const dir = path.join(path.dirname(fileURLToPath(import.meta.url)), "../../src/sidebar");
-    const spelled = readdirSync(dir)
-      .filter((file) => file.endsWith(".ts"))
+    const spelled = sourceNamesIn(dir)
       .filter((file) => /sb-subsection-popup|sb-subsection-name/.test(readFileSync(path.join(dir, file), "utf8")));
-    const openers = readdirSync(dir)
-      .filter((file) => file.endsWith(".ts") && file !== "name-popup.ts")
+    const openers = sourceNamesIn(dir)
+      .filter((file) => file !== "name-popup.ts")
       .filter((file) => /openNamePopup\(/.test(readFileSync(path.join(dir, file), "utf8")));
     expect([spelled, openers.sort()]).toEqual([["name-popup.ts"], ["new-project.ts", "rename.ts", "space-header.ts", "subsections.ts"]]);
   });

@@ -3,10 +3,10 @@
  * goes through `runSelectVerb` and is spelled once, by the row, and a page
  * selects only through the one SelectInEditor request builder.
  */
-import { readdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
-import { filesUnder } from "../files-under.js";
+import { filesUnder, sourceNamesIn } from "../files-under.js";
 import { codeOf } from "../../test/source-text.js";
 
 /** Every webapp source file under DIR, recursively, as paths relative to DIR. */
@@ -23,7 +23,7 @@ describe("the in-flight lockout", () => {
     const spellers: string[] = [];
 
     // Act
-    for (const name of readdirSync(dir).filter((file) => file.endsWith(".ts"))) {
+    for (const name of sourceNamesIn(dir)) {
       const code = codeOf(readFileSync(join(dir, name), "utf8"));
       for (const match of code.matchAll(/rpc: "Select(?:InEditor|Workspace)"/g)) {
         const before = code.slice(0, match.index);
@@ -40,8 +40,7 @@ describe("the in-flight lockout", () => {
   // the rail's one select is spelled once, in select-workspace.ts.
   it("is spelled once in the sidebar, by the row's select", () => {
     const dir = join(__dirname, "..", "..", "src", "sidebar");
-    const spelled = readdirSync(dir)
-      .filter((file) => file.endsWith(".ts"))
+    const spelled = sourceNamesIn(dir)
       .filter((name) => /rpc: "Select(?:InEditor|Workspace)"/.test(codeOf(readFileSync(join(dir, name), "utf8"))));
     expect(spelled).toEqual(["select-workspace.ts"]);
   });

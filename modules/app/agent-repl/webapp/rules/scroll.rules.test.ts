@@ -15,7 +15,7 @@ describe("tailGap", () => {
   it("is the one gap arithmetic: no other source module computes the gap below the view by hand", () => {
     // Arrange
     // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-assertion -- eslint resolves import.meta.glob through vite/client and reads the assertion as a no-op; tsc, whose program has no vite/client, does not, and rejects the raw result as `unknown` without it.
-    const sources = import.meta.glob(["../src/**/*.ts"], { query: "?raw", import: "default", eager: true }) as Record<string, string>;
+    const sources = import.meta.glob(["../src/**/*.ts", "../src/**/*.tsx"], { query: "?raw", import: "default", eager: true }) as Record<string, string>;
     const gap = /scrollHeight\s*-\s*\w+\.(scrollTop\s*-\s*\w+\.clientHeight|clientHeight\s*-\s*\w+\.scrollTop)\b/;
     // Act
     const handRolled = Object.entries(sources)
@@ -37,12 +37,13 @@ describe("tailGap", () => {
  * two primitives, the reader's own wheel redirect, the reader's own
  * collapse click, a response node's reveal inside its capped bubble, the
  * reader's own drag at the rail's edge, and the reader's own switch to a
- * workspace whose rail row is out of view. A bubble's scroll box has no other
+ * workspace whose rail row is out of view, and a chat's place kept across a
+ * sibling switch. A bubble's scroll box has no other
  * writer.
  */
 describe("no scroll write outside scroll.ts", () => {
   // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-assertion -- eslint resolves import.meta.glob through vite/client and reads the assertion as a no-op; tsc, whose program has no vite/client, does not, and rejects the raw result as `unknown` without it.
-  const sources = import.meta.glob("../src/**/*.ts", {
+  const sources = import.meta.glob(["../src/**/*.ts", "../src/**/*.tsx"], {
     query: "?raw",
     import: "default",
     eager: true,
@@ -108,6 +109,7 @@ describe("no scroll write outside scroll.ts", () => {
       "box.scrollTop += delta;",
       "box.scrollTop = chatEndTop(box);",
       "box.scrollTop = to;",
+      "box.scrollTop = top;",
     ]);
   });
 
@@ -119,7 +121,7 @@ describe("no scroll write outside scroll.ts", () => {
 
 describe("every centering jump goes through the one centering jump", () => {
   // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-assertion -- as above: tsc reads import.meta.glob's raw result as `unknown` without it.
-  const sources = import.meta.glob("../src/**/*.ts", {
+  const sources = import.meta.glob(["../src/**/*.ts", "../src/**/*.tsx"], {
     query: "?raw",
     import: "default",
     eager: true,

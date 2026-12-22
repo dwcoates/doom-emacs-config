@@ -3,15 +3,16 @@
  * chip-toggle.ts marks a chip as settling, and every toggle chip sends
  * through `sendChipToggle`.
  */
-import { readFileSync, readdirSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { sourceNamesIn } from "../files-under.js";
 
 describe("the toggle chips' one click path", () => {
   const topbarDir = join(dirname(fileURLToPath(import.meta.url)), "../../src/topbar");
-  const sources = readdirSync(topbarDir)
-    .filter((f) => f.endsWith(".ts") && f !== "chip-toggle.ts")
+  const sources = sourceNamesIn(topbarDir)
+    .filter((f) => f !== "chip-toggle.ts")
     .map((f) => ({ file: f, text: readFileSync(join(topbarDir, f), "utf8") }));
 
   it("is the only topbar code that marks a chip as settling", () => {

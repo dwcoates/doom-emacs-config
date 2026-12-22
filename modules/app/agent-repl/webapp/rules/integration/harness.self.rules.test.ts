@@ -11,7 +11,7 @@ import { describe, expect, it } from "vitest";
 function bootingFiles(): { file: string; source: string }[] {
   const dir = resolve(process.cwd(), "test/integration");
   return readdirSync(dir)
-    .filter((file) => file.endsWith(".test.ts"))
+    .filter((file) => /\.test\.tsx?$/.test(file))
     .map((file) => ({ file, source: readFileSync(resolve(dir, file), "utf8") }))
     .filter(({ source }) => source.includes("startHarness("));
 }

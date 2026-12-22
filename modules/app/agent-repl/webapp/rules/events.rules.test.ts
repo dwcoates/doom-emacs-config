@@ -11,7 +11,7 @@ describe("the webapp's tests", () => {
     const self = fileURLToPath(import.meta.url);
 
     // Act
-    const polling = testCodeFiles([".ts", ".tsx"]).filter(
+    const polling = testCodeFiles().filter(
       (file) => file !== self && readFileSync(file, "utf8").includes("vi.waitFor("),
     );
 

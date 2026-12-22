@@ -3,17 +3,17 @@
  * one awaiter of the arrangement hold, one way a held verb fires, one reader
  * of a held verb's revision.
  */
-import { readdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { codeOf } from "../../test/source-text.js";
+import { sourceNamesIn } from "../files-under.js";
 
 describe("sending a held verb", () => {
   it("is the only place the sidebar awaits its arrangement hold", () => {
     const dir = path.join(path.dirname(fileURLToPath(import.meta.url)), "../../src/sidebar");
-    const awaiting = readdirSync(dir)
-      .filter((file) => file.endsWith(".ts"))
+    const awaiting = sourceNamesIn(dir)
       .flatMap((file) => (readFileSync(path.join(dir, file), "utf8").match(/hold\.await\(\)/g) ?? []).map(() => file));
     expect(awaiting).toEqual(["arrange.ts"]);
   });

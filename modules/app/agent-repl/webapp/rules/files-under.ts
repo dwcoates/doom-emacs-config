@@ -13,6 +13,9 @@ import { codeOf } from "../test/source-text.js";
 /** The webapp package's root, the directory `src/`, `test/` and `rules/` sit in. */
 export const webappRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
+/** The suffixes a TypeScript source of the webapp has: what every source scan reads. */
+export const SOURCE_SUFFIXES: readonly string[] = [".ts", ".tsx"];
+
 /** The webapp's sources. */
 export const srcDir = join(webappRoot, "src");
 
@@ -28,7 +31,7 @@ export const rulesDir = join(webappRoot, "rules");
  * that holds the TEST code to a rule walks both, since the rule tests moved
  * out of `test/` are test code all the same.
  */
-export function testCodeFiles(suffixes: readonly string[] = [".ts"]): string[] {
+export function testCodeFiles(suffixes: readonly string[] = SOURCE_SUFFIXES): string[] {
   return [...filesUnder(testDir, suffixes), ...filesUnder(rulesDir, suffixes)];
 }
 
@@ -37,16 +40,28 @@ export function testCodeFiles(suffixes: readonly string[] = [".ts"]): string[] {
  * full paths: each directory's entries in `readdirSync` order, a
  * subdirectory's files in place of its name.
  */
-export function filesUnder(dir: string, suffixes: readonly string[] = [".ts"]): string[] {
+export function filesUnder(dir: string, suffixes: readonly string[] = SOURCE_SUFFIXES): string[] {
   return readdirSync(dir).flatMap((name) => {
     const full = join(dir, name);
     if (statSync(full).isDirectory()) return filesUnder(full, suffixes);
-    return suffixes.some((suffix) => full.endsWith(suffix)) ? [full] : [];
+    return endsWithAny(full, suffixes) ? [full] : [];
   });
 }
 
 /**
- * Every .ts file under DIR as code, keyed by its path under DIR, comments
+ * The names of the sources directly in DIR, in `readdirSync` order: what a
+ * scan of one directory alone, its subdirectories aside, lists.
+ */
+export function sourceNamesIn(dir: string): string[] {
+  return readdirSync(dir).filter((name) => endsWithAny(name, SOURCE_SUFFIXES));
+}
+
+function endsWithAny(path: string, suffixes: readonly string[]): boolean {
+  return suffixes.some((suffix) => path.endsWith(suffix));
+}
+
+/**
+ * Every source file under DIR as code, keyed by its path under DIR, comments
  * stripped (`codeOf`): what a scan reads when it asks which sources CALL
  * something, as opposed to which merely mention it.
  */

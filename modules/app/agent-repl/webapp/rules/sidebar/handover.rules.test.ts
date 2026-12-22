@@ -8,7 +8,7 @@ import { codeOf } from "../../test/source-text.js";
 
 describe("the sidebar's handover call sites", () => {
   // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-assertion -- eslint resolves import.meta.glob through vite/client and reads the assertion as a no-op; tsc, whose program has no vite/client, does not, and rejects the raw result as `unknown` without it.
-  const sources = import.meta.glob("../../src/sidebar/**/*.ts", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
+  const sources = import.meta.glob(["../../src/sidebar/**/*.ts", "../../src/sidebar/**/*.tsx"], { query: "?raw", import: "default", eager: true }) as Record<string, string>;
   const others = Object.entries(sources).filter(([path]) => !path.endsWith("/handover.ts"));
 
   it("dial another daemon only through contextAt", () => {

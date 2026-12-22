@@ -3,10 +3,11 @@
  * (src/footer/clock-span.ts): none is marked or drawn by hand elsewhere in
  * the footer.
  */
-import { readdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { sourceNamesIn } from "../files-under.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
@@ -15,8 +16,8 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 describe("the footer's clock spans share one builder", () => {
   it("marks no clock span by hand outside clock-span.ts", () => {
     const dir = path.join(here, "..", "..", "src", "footer");
-    const offenders = readdirSync(dir)
-      .filter((file) => file.endsWith(".ts") && file !== "clock-span.ts")
+    const offenders = sourceNamesIn(dir)
+      .filter((file) => file !== "clock-span.ts")
       .filter((file) => /setAttribute\("data-(countdown|age)"/.test(readFileSync(path.join(dir, file), "utf8")));
     expect(offenders).toEqual([]);
   });
@@ -27,8 +28,8 @@ describe("the footer's clock spans share one builder", () => {
 describe("the footer's activity ages share one builder", () => {
   it("draws no activity age by hand outside clock-span.ts", () => {
     const dir = path.join(here, "..", "..", "src", "footer");
-    const offenders = readdirSync(dir)
-      .filter((file) => file.endsWith(".ts") && file !== "clock-span.ts")
+    const offenders = sourceNamesIn(dir)
+      .filter((file) => file !== "clock-span.ts")
       .filter((file) => /"footer-activity-age"|\} ago`/.test(readFileSync(path.join(dir, file), "utf8")));
     expect(offenders).toEqual([]);
   });
