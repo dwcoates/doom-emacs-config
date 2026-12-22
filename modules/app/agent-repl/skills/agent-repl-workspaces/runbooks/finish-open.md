@@ -27,9 +27,8 @@ a finished one.
   - **`-outcome abandoned`** is work given up. Its uncommitted changes are
     removed with its worktree.
   - **Every finish ends the session and removes the linked worktree.** The
-    branch and the transcripts stay. A delivered or abandoned finish answers
-    before the worktree is gone: the removal runs in the background, and an
-    `open` asked meanwhile waits for it.
+    branch and the transcripts stay. Removal runs in the background; an
+    `open` waits for it.
   - **A delivered or abandoned finish needs quiet:** no turn in flight (other
     than the asking turn of a finish of `here`), no live detached work, no
     queued merge, and no open children or workspaces landing into it.
@@ -68,8 +67,8 @@ a finished one.
   - The editor's finish gesture never stands: it is refused at once in the
     footer instead.
   - Refusal arms beyond the landing's own: `blocked`, `has_open_children`,
-    `repository_lead`, `uncommitted_changes`. A
-    landing whose target workspace is finished is refused `parent_not_open`.
+    `repository_lead`, `uncommitted_changes`. A landing whose target
+    workspace is finished is refused `parent_not_open`.
   - **A repository's lead never finishes** (owner ruling, 2026-12-05): a
     finish or a standing finish of it is refused `repository_lead`, and
     nothing is interrupted. A repository is put away by folding its section;
