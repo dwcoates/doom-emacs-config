@@ -111,7 +111,7 @@ export function startWebhostServices(
   try {
     log.info("the webhost is starting its services", { operation: "webhost.services-start", context: {} });
     // THE SHOWN WORKSPACE'S COLD GATE follows the roster, the page shown and
-    // the slot Emacs told, whether or not the page is loaded.
+    // the height and admissions Emacs told, whether or not the page is loaded.
     const gateEl = deps.gate;
     const gate: WebhostGate | null =
       gateEl === undefined
@@ -122,7 +122,8 @@ export function startWebhostServices(
             ctx,
           });
     const coldGates = gate === null ? null : (deps.watchColdGates ?? watchColdGates)(ctx, (gates) => gate.setGates(gates));
-    const stopSlots = gate === null ? () => undefined : host.onGateSlot((id, pixels) => gate.setSlot(id, pixels));
+    const stopHeight = gate === null ? () => undefined : host.onGateHeight((pixels) => gate.setHeight(pixels));
+    const stopAdmitted = gate === null ? () => undefined : host.onGateAdmitted((id) => gate.admit(id));
     const stopShown = gate === null ? () => undefined : host.onShown((id) => gate.setShown(id));
     // THE SHOWN HELD-BACK PAGE'S LOAD BUTTON follows the host's holds.
     const loadEl = deps.load;
@@ -147,7 +148,8 @@ export function startWebhostServices(
       stopTopbar();
       topbar?.dispose();
       stopShown();
-      stopSlots();
+      stopHeight();
+      stopAdmitted();
       stopHeldBack();
       coldGates?.cancel();
       loadButton?.dispose();

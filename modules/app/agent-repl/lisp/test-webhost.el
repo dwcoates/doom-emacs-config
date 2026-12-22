@@ -1025,7 +1025,7 @@ A running Emacs hot-loads the code over its own pages; no ERROR is recorded."
   ;; Arrange
   (agent-repl-test-wh--with-host
     (agent-repl-webhost-ensure-page "alpha" 'shown)
-    (agent-repl-webhost-set-gate-dock "alpha" 90)
+    (agent-repl-webhost-admit-gate "alpha")
     ;; Act
     (agent-repl-webhost-remove "alpha")
     ;; Assert
@@ -1052,7 +1052,7 @@ A running Emacs hot-loads the code over its own pages; no ERROR is recorded."
     (let (heard
           (agent-repl-webhost-page-removed-functions nil))
       (add-hook 'agent-repl-webhost-page-removed-functions (lambda (ws) (push ws heard)))
-      (agent-repl-webhost-set-gate-dock "alpha" 90)
+      (agent-repl-webhost-admit-gate "alpha")
       ;; Act
       (agent-repl-webhost-remove "alpha")
       ;; Assert
@@ -1078,12 +1078,12 @@ A running Emacs hot-loads the code over its own pages; no ERROR is recorded."
   ;; Arrange
   (agent-repl-test-wh--with-host
     (agent-repl-webhost-ensure-page "alpha" 'shown)
-    (agent-repl-webhost-set-gate-dock "alpha" 90)
+    (agent-repl-webhost-admit-gate "alpha")
     ;; Act
     (agent-repl-webhost-remove "alpha" 'unloading)
     ;; Assert
     (should-not (gethash "id-alpha" agent-repl--webhost-pages))
-    (should (equal (gethash "id-alpha" agent-repl--webhost-gate-docks) 90))))
+    (should (gethash "id-alpha" agent-repl--webhost-gate-docks))))
 
 (ert-deftest agent-repl-test-wh-removing-the-shown-page-shows-none ()
   "The host shows nothing it no longer holds."
@@ -1233,26 +1233,43 @@ A running Emacs hot-loads the code over its own pages; no ERROR is recorded."
       ;; Assert
       (should (null agent-repl--webhost-url)))))
 
-(ert-deftest agent-repl-test-wh-a-gate-dock-is-kept-for-reloads ()
-  "The gate's slot is recorded, so a reloaded host gets it again."
-  ;; Arrange
+(ert-deftest agent-repl-test-wh-an-admitted-gate-is-kept-for-reloads ()
+  "The admission is recorded, so a reloaded host gets it again."
   (agent-repl-test-wh--with-host
     ;; Act
-    (agent-repl-webhost-set-gate-dock "alpha" 90)
+    (agent-repl-webhost-admit-gate "alpha")
     ;; Assert
-    (should (equal (gethash "id-alpha" agent-repl--webhost-gate-docks) 90))))
+    (should (gethash "id-alpha" agent-repl--webhost-gate-docks))))
 
-(ert-deftest agent-repl-test-wh-a-gate-dock-sends-its-height-alone ()
-  "The host is told the slot's height and nothing else (owner request, 2026-10-28)."
-  ;; Arrange
+(ert-deftest agent-repl-test-wh-admitting-a-gate-names-its-workspace-alone ()
+  "The chrome view is told which workspace, never a height of its own."
   (agent-repl-test-wh--with-host
     (setq agent-repl-test-wh--calls nil)
     ;; Act
-    (agent-repl-webhost-set-gate-dock "alpha" 90)
+    (agent-repl-webhost-admit-gate "alpha")
     ;; Assert
-    (should (equal (mapcar (lambda (script) (and (string-search "h.setGateDock(\"id-alpha\",90)" script) t))
-                           (agent-repl-test-wh--sent "setGateDock"))
-                   '(t)))))
+    (should (equal (agent-repl-test-wh--sent "admitGate")
+                   (list (agent-repl--webhost-script "admitGate" "id-alpha"))))))
+
+(ert-deftest agent-repl-test-wh-an-unchanged-gate-height-is-not-sent-again ()
+  "The height already told sends nothing."
+  (agent-repl-test-wh--with-host
+    (agent-repl-webhost-set-gate-height 90)
+    (setq agent-repl-test-wh--calls nil)
+    ;; Act
+    (agent-repl-webhost-set-gate-height 90)
+    ;; Assert
+    (should-not (agent-repl-test-wh--sent "setGateHeight"))))
+
+(ert-deftest agent-repl-test-wh-a-gate-height-is-recorded ()
+  "The height told is on an INFO record."
+  (agent-repl-test-wh--with-host
+    (let ((said nil))
+      (cl-letf (((symbol-function 'agent-repl--emit-info) (agent-repl-test--record-into said)))
+        ;; Act
+        (agent-repl-webhost-set-gate-height 90)
+        ;; Assert
+        (should (equal said '("elisp.webhost.gate-height pixels=90")))))))
 
 (ert-deftest agent-repl-test-wh-removing-a-page-forgets-its-held-ingress ()
   "A page dropped from the host takes its ingress entries with it."
@@ -1646,13 +1663,13 @@ The calls sent before BODY are forgotten, so BODY reads only its own."
   ;; Arrange
   (agent-repl-test-wh--with-host
     (agent-repl-webhost-ensure-page "alpha" 'shown)
-    (agent-repl-webhost-set-gate-dock "alpha" 90)
+    (agent-repl-webhost-admit-gate "alpha")
     (agent-repl-webhost-remove "alpha" 'unloading)
     (setq agent-repl-test-wh--calls nil)
     ;; Act
     (agent-repl-test-wh--load "load-committed")
     ;; Assert
-    (should (= 1 (length (agent-repl-test-wh--sent "setGateDock"))))))
+    (should (= 1 (length (agent-repl-test-wh--sent "admitGate"))))))
 
 (ert-deftest agent-repl-test-wh-another-event-replays-nothing ()
   "Only a load replays."
@@ -2347,7 +2364,7 @@ The calls sent before BODY are forgotten, so BODY reads only its own."
 (ert-deftest agent-repl-test-wh-removing-a-gate-slot-alone-answers-no-page ()
   "A removal that drops only a gate slot answers that no page was held."
   (agent-repl-test-wh--with-host
-    (agent-repl-webhost-set-gate-dock "alpha" 90)
+    (agent-repl-webhost-admit-gate "alpha")
     ;; Act / Assert
     (should-not (agent-repl-webhost-remove "alpha"))))
 
@@ -2572,12 +2589,12 @@ a real one does, so a web view's kill releases the slots displaying it."
       (should-not (plist-get (nth 2 presences) :reloadStartedAtMs)))))
 
 (ert-deftest agent-repl-test-wh-a-hello-hands-the-page-its-standing-state ()
-  "A hello replays the log window, held ingress, quiet state, gate slot and sidebar offset."
+  "A hello replays the log window, held ingress, quiet state, gate height and sidebar offset."
   (agent-repl-test-wh--with-host
     (cl-letf (((symbol-function 'agent-repl-persistent-wifi-quiet-p) (lambda () t))
               ((symbol-function 'agent-repl--now-unix-ms) (lambda () 1000)))
       (agent-repl-webhost-ensure-page "alpha" 'shown)
-      (agent-repl-webhost-set-gate-dock "alpha" 90)
+      (agent-repl-webhost-set-gate-height 90)
       (agent-repl-webhost-set-held-ingress "alpha" [])
       (let ((agent-repl--webhost-sidebar-offset 12)
             (agent-repl--webhost-log-level '(debug . 2000)))
@@ -2661,17 +2678,19 @@ a real one does, so a web view's kill releases the slots displaying it."
     (should (equal (agent-repl-test-wh--sent "show")
                    (list (agent-repl--webhost-script "show" "id-alpha"))))))
 
-(ert-deftest agent-repl-test-wh-a-gate-dock-reaches-the-page-and-the-chrome-view ()
-  "A gate slot is told to the page that docks it and the chrome view that draws it without one."
+(ert-deftest agent-repl-test-wh-a-gate-height-reaches-every-page-and-the-chrome-view ()
+  "One height, told to every workspace's page and to the chrome view."
   (agent-repl-test-wh--with-host
     (agent-repl-webhost-ensure-page "alpha" 'shown)
+    (agent-repl-webhost-ensure-page "beta" 'slot)
     ;; Act
-    (agent-repl-webhost-set-gate-dock "alpha" 90)
+    (agent-repl-webhost-set-gate-height 90)
     ;; Assert
-    (should (equal (agent-repl-test-wh--posts "alpha")
-                   '((:channel "agent-repl-host" :kind "gateDock" :pixels 90))))
-    (should (equal (agent-repl-test-wh--sent "setGateDock")
-                   (list (agent-repl--webhost-script "setGateDock" "id-alpha" 90))))))
+    (dolist (ws '("alpha" "beta"))
+      (should (member '(:channel "agent-repl-host" :kind "gateDock" :pixels 90)
+                      (agent-repl-test-wh--posts ws))))
+    (should (equal (agent-repl-test-wh--sent "setGateHeight")
+                   (list (agent-repl--webhost-script "setGateHeight" 90))))))
 
 (ert-deftest agent-repl-test-wh-a-sidebar-offset-reaches-every-page ()
   "The sidebar's offset is told to every page."
@@ -3386,12 +3405,13 @@ held with no page view standing (daemon.pageheld.views cause=emacs_only)."
 ;;;; ---- The chrome view's replay ----
 
 (ert-deftest agent-repl-test-wh-a-chrome-load-replays-its-state ()
-  "The chrome view's commit replays its gate slots, holds, shown workspace, log window and quiet."
+  "The chrome view's commit replays the gates' height, the admitted gates, holds, shown workspace, log window and quiet."
   (agent-repl-test-wh--with-host
     (cl-letf (((symbol-function 'agent-repl-persistent-wifi-quiet-p) (lambda () t))
               ((symbol-function 'agent-repl--now-unix-ms) (lambda () 1000)))
       (setq agent-repl--webhost-url "http://host.localhost:1/?host=1")
-      (puthash "id-alpha" 90 agent-repl--webhost-gate-docks)
+      (setq agent-repl--webhost-gate-height 90)
+      (puthash "id-alpha" t agent-repl--webhost-gate-docks)
       (puthash "id-beta" "/tmp/beta" agent-repl--webhost-held-back)
       (let ((agent-repl--webhost-shown "id-beta")
             (agent-repl--webhost-log-level '(debug . 2000)))
@@ -3400,7 +3420,7 @@ held with no page view standing (daemon.pageheld.views cause=emacs_only)."
         ;; Assert
         (should (equal (mapcar (lambda (call) (car (split-string (cadr (split-string (car call) "h\\.")) "(")))
                                (reverse agent-repl-test-wh--calls))
-                       '("setGateDock" "holdBack" "show" "setLogLevel" "setQuiet")))))))
+                       '("setGateHeight" "admitGate" "holdBack" "show" "setLogLevel" "setQuiet")))))))
 
 (ert-deftest agent-repl-test-wh-ensuring-a-held-back-page-releases-its-hold ()
   "A held-back page that is loaded tells the chrome view to drop its load button."

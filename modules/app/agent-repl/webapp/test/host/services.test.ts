@@ -29,7 +29,8 @@ afterEach(() => {
 function recordingHost() {
   const told = {
     shown: null as ((id: string) => void) | null,
-    slots: null as ((id: string, pixels: number) => void) | null,
+    height: null as ((pixels: number) => void) | null,
+    admitted: null as ((id: string) => void) | null,
   };
   const host = {
     onShown: (listener: (id: string) => void) => {
@@ -38,10 +39,16 @@ function recordingHost() {
         told.shown = null;
       };
     },
-    onGateSlot: (listener: (id: string, pixels: number) => void) => {
-      told.slots = listener;
+    onGateHeight: (listener: (pixels: number) => void) => {
+      told.height = listener;
       return () => {
-        told.slots = null;
+        told.height = null;
+      };
+    },
+    onGateAdmitted: (listener: (id: string) => void) => {
+      told.admitted = listener;
+      return () => {
+        told.admitted = null;
       };
     },
     onHeldBackShown: () => () => undefined,
@@ -87,14 +94,16 @@ function recordingGate() {
   const told = {
     gates: [] as string[][],
     shown: [] as Array<string | null>,
-    slots: [] as Array<[string, number]>,
+    heights: [] as number[],
+    admitted: [] as string[],
     disposed: false,
   };
   const createGate: WebhostServicesDeps["createGate"] = () => {
     return {
       setGates: (gates) => void told.gates.push(gates.map((g) => g.workspace?.id ?? "")),
       setShown: (id) => void told.shown.push(id),
-      setSlot: (id, pixels) => void told.slots.push([id, pixels]),
+      setHeight: (pixels) => void told.heights.push(pixels),
+      admit: (id) => void told.admitted.push(id),
       dispose: () => {
         told.disposed = true;
       },
@@ -171,20 +180,33 @@ describe("the webhost's gate", () => {
     expect(told.shown).toEqual(["ws-b"]);
   });
 
-  it("is told every slot Emacs records", () => {
+  it("is told the height Emacs records", () => {
     // Arrange
     const { host, told: hostTold } = recordingHost();
     const { createGate, told } = recordingGate();
     start(host, { gate: document.createElement("div"), createGate });
 
     // Act
-    hostTold.slots?.("ws-b", 132);
+    hostTold.height?.(132);
 
     // Assert
-    expect(told.slots).toEqual([["ws-b", 132]]);
+    expect(told.heights).toEqual([132]);
   });
 
-  it("is disposed, and stops hearing slots, when the services stop", () => {
+  it("is told every workspace Emacs admits", () => {
+    // Arrange
+    const { host, told: hostTold } = recordingHost();
+    const { createGate, told } = recordingGate();
+    start(host, { gate: document.createElement("div"), createGate });
+
+    // Act
+    hostTold.admitted?.("ws-b");
+
+    // Assert
+    expect(told.admitted).toEqual(["ws-b"]);
+  });
+
+  it("is disposed, and stops hearing Emacs, when the services stop", () => {
     // Arrange
     const { host, told: hostTold } = recordingHost();
     const { createGate, told } = recordingGate();
@@ -195,7 +217,7 @@ describe("the webhost's gate", () => {
     stop = null;
 
     // Assert
-    expect([told.disposed, hostTold.slots]).toEqual([true, null]);
+    expect([told.disposed, hostTold.height, hostTold.admitted]).toEqual([true, null, null]);
   });
 
   it("is not created without an element to draw in", () => {
@@ -351,7 +373,8 @@ describe("the webhost's topbar", () => {
     const told = { heldBack: null as ((shown: { id: string; dir: string } | null) => void) | null, stopped: false };
     const host = {
       onShown: () => () => undefined,
-      onGateSlot: () => () => undefined,
+      onGateHeight: () => () => undefined,
+      onGateAdmitted: () => () => undefined,
       onHeldBackShown: (listener: (shown: { id: string; dir: string } | null) => void) => {
         told.heldBack = listener;
         return () => {

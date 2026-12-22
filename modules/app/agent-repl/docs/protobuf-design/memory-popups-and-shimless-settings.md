@@ -110,16 +110,16 @@ and report after; every decision below was taken that way.
   screen, and the gate must be on screen the instant the workspace is; only
   the feed may load behind it. The roster is the one stream the webhost holds,
   and a gate changes rarely, so carrying it there adds little to each push.
-- HEIGHTS UNCHANGED (owner, 2026-10-29): the slot is the composer window's
-  height Emacs tells (the webhost's gate-dock pixels), grows only to fit a
+- HEIGHTS UNCHANGED (owner, 2026-10-29): the slot is the bordered composer's
+  height Emacs tells, one for every workspace (owner, 2026-12-21), grows only to fit a
   selection (the compact submenu) and shrinks back, and never scrolls; a switch
   between a gated and an ungated workspace moves the sidebar by nothing.
 - `FeedColdGate` and `FeedId` are imported from the feed component whole: the
   dock draws the card the feed's row draws, through the same renderer.
 - Consequences outside the contract: the page/webhost messages `gateDock`
   (webhost to page) and `gateBand` (page to webhost) are retired; the webhost
-  keeps each workspace's slot itself (`Host.setGateDock` answers `kept`), and
-  Emacs keeps a workspace's slot while its page is unloaded and replays every
-  slot to a webhost that loads. The pages and the sidebar end above the gate's
+  keeps the one height (`Host.setGateHeight`) and the workspaces whose gates
+  took their input window's place (`Host.admitGate`) itself, and Emacs replays
+  both to a webhost that loads. The pages and the sidebar end above the gate's
   exact measured height (`--webhost-gate-band`), never a rounded one, which
   left a seam under a gate grown to a fractional height.

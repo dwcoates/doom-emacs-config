@@ -5,7 +5,8 @@
  *
  * While a cold gate stands, its card is moved into `#gate-dock`
  * (src/feed/gate-dock.ts), the slot the hidden Emacs input window had. The
- * dock is at least the height Emacs told (--gate-dock-height) and grows to
+ * card, border included, is the bordered composer's height Emacs told
+ * (--gate-dock-height), over one pixel of lift, and grows to
  * fit a taller gate; the card fills it, its title, token and model line and button row each centered on the
  * card's middle, and the spare height split evenly above the title and below
  * the buttons while the gaps between them stay what the undocked card draws.
@@ -20,12 +21,12 @@
  */
 import { webkit, type Browser, type Page } from "playwright-core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { DOCK_HEIGHT_PROPERTY, DOCKED_CARD_CLASS } from "../../src/feed/gate-dock.js";
+import { DOCK_FIT_ATTRIBUTE, DOCK_HEIGHT_PROPERTY, DOCK_PENDING_MIN_PIXELS, DOCK_STACK_MIN_PIXELS, DOCKED_CARD_CLASS } from "../../src/feed/gate-dock.js";
 import { WEBHOST_GATE_ID } from "../../src/host/gate.js";
 import { HOST_ROOT_CLASS } from "../../src/host/main.js";
 import { pageStylesheet, webhostStylesheet } from "./stylesheets";
 
-/** The input window's height Emacs tells the page, in px. */
+/** The bordered composer's height Emacs tells, in px. */
 const TOLD_HEIGHT = 160;
 
 /** The standing card, drawn as cold-gate.ts draws it; SUBMENU opens the compact submenu. */
@@ -92,7 +93,8 @@ async function drawIn(page: Page, dockId: string, docked: boolean, submenu: bool
           return { top: r.top, bottom: r.bottom, center: (r.left + r.right) / 2, height: r.height };
         })(),
         dockTop: d.top,
-        dockInnerHeight: dock.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom),
+        // The laid-out height: `clientHeight` rounds to a whole pixel.
+        dockInnerHeight: d.height - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom),
         head: box(c.querySelector(".cold-gate-head")!),
         lead: box(c.querySelector(".cold-gate-context")!),
         buttons: box(c.querySelector(".cold-gate-buttons")!),
@@ -148,7 +150,35 @@ describe.each(DOCKS)("the docked gate in WebKit, in $name", (where) => {
 
   it("is the input window's height while the gate fits", async () => {
     const got = await draw(page, true, false);
-    expect(got.dockHeight).toBeCloseTo(TOLD_HEIGHT, 1);
+    expect(got.card.height).toBeCloseTo(TOLD_HEIGHT, 1);
+  });
+
+  // Composers of 2 to 7 lines at a 15px line, and the edge of each fit.
+  it.each(
+    [32, 47, DOCK_STACK_MIN_PIXELS, 62, 77, DOCK_PENDING_MIN_PIXELS, 92, 107].flatMap((told) => [
+      { told, pending: false },
+      { told, pending: true },
+    ]),
+  )("is exactly a $told px composer, an answer in flight: $pending", async ({ told, pending }) => {
+    await draw(page, true, false);
+    const fit = told >= DOCK_PENDING_MIN_PIXELS ? null : told < DOCK_STACK_MIN_PIXELS ? "row" : "tight";
+    const height = await page.evaluate(
+      ({ id, property, attribute, fit, told, pending }) => {
+        const dock = document.getElementById(id)!;
+        const before = dock.style.getPropertyValue(property);
+        dock.style.setProperty(property, `${told}px`);
+        if (fit !== null) dock.setAttribute(attribute, fit);
+        const line = dock.querySelector<HTMLElement>(".cold-gate-pending")!;
+        line.textContent = "compacting";
+        line.hidden = !pending;
+        const measured = dock.querySelector(".cold-gate")!.getBoundingClientRect().height;
+        dock.style.setProperty(property, before);
+        dock.removeAttribute(attribute);
+        return measured;
+      },
+      { id: where.id, property: DOCK_HEIGHT_PROPERTY, attribute: DOCK_FIT_ATTRIBUTE, fit, told, pending },
+    );
+    expect(height).toBeCloseTo(told, 1);
   });
 
   it("fills the dock with its card", async () => {
@@ -214,7 +244,7 @@ describe.each(DOCKS)("the docked gate in WebKit, in $name", (where) => {
     const height = await page.evaluate((dockId) => {
       const dock = document.getElementById(dockId)!;
       dock.querySelector<HTMLElement>(".cold-gate-submenu")!.hidden = true;
-      return dock.getBoundingClientRect().height;
+      return dock.querySelector(".cold-gate")!.getBoundingClientRect().height;
     }, where.id);
     expect(height).toBeCloseTo(TOLD_HEIGHT, 1);
   });

@@ -36,7 +36,7 @@
 ;; page loaded.  A loaded page docks its own gate (webapp/src/feed/gate-dock.ts).
 ;;
 ;; EMACS OWNS THE DESIRED STATE AND THE VIEWS.  Which pages exist (and at
-;; which URL), which one is shown, and each page's gate slot and held
+;; which URL), which one is shown, and the gates' height and each page's held
 ;; ingress are recorded here.  A page says hello when it boots and is handed
 ;; everything it should know (`agent-repl--webhost-send-state'); a call made
 ;; before its script has started is queued ON THE PAGE and run when it
@@ -159,11 +159,17 @@ As webapp/src/host/protocol.ts names it.")
 (defvar agent-repl--webhost-chrome-selection nil
   "What the chrome view last said it holds selected: (:text TEXT :focused BOOL).")
 
+(defvar agent-repl--webhost-gate-height nil
+  "The PIXELS every cold gate takes, border included, or nil before it is told.
+ONE HEIGHT FOR EVERY WORKSPACE, the composer's own
+\(`agent-repl-window-sync-gate-height').  Replayed to the chrome view when it
+loads, and to a page when it says hello.")
+
 (defvar agent-repl--webhost-gate-docks (make-hash-table :test #'equal)
-  "Workspace id -> PIXELS, the height of the slot its gate takes.
+  "The id of each workspace whose gate took its input window's place -> t.
 Kept while the workspace\='s page is unloaded: the chrome view draws the
-gate of a workspace with no page (webapp/src/host/gate.ts), and every slot
-is replayed to it when it loads, and to a page when it says hello.")
+gate of a workspace with no page (webapp/src/host/gate.ts) once its input
+window gives way, and every id is replayed to it when it loads.")
 
 (defvar agent-repl--webhost-daemon-origin nil
   "The daemon origin the host's own calls were last pointed at, or nil.
@@ -1097,8 +1103,9 @@ it and the daemon change before it are forgotten once handed."
       (agent-repl--webhost-post view (agent-repl--webhost-message "heldIngress" :entries entries)))
     (when (agent-repl-persistent-wifi-quiet-p)
       (agent-repl--webhost-post view (agent-repl--webhost-message "quiet" :quiet t)))
-    (when-let ((pixels (gethash id agent-repl--webhost-gate-docks)))
-      (agent-repl--webhost-post view (agent-repl--webhost-message "gateDock" :pixels pixels)))
+    (when agent-repl--webhost-gate-height
+      (agent-repl--webhost-post view (agent-repl--webhost-message
+                                      "gateDock" :pixels agent-repl--webhost-gate-height)))
     (unless (zerop agent-repl--webhost-sidebar-offset)
       (agent-repl--webhost-post view (agent-repl--webhost-message
                                       "sidebarOffset" :pixels agent-repl--webhost-sidebar-offset)))))
@@ -1439,7 +1446,7 @@ the show, so the page can measure it."
 
 (defun agent-repl-webhost-remove (ws &optional unloading)
   "Drop WS's page, and everything held for it.
-UNLOADING keeps WS's gate slot: the chrome view draws the gate of a
+UNLOADING keeps WS's gate admitted: the chrome view draws the gate of a
 workspace with no page, so an unloaded page's workspace still shows its
 gate at the composer's height (webapp/src/host/gate.ts).  Answers non-nil
 when a page was held and is now dropped, so the caller reports the unload
@@ -1595,15 +1602,23 @@ promotion edges, never by a page."
   (let ((parsed (url-generic-parse-url url)))
     (format "%s://%s:%d" (url-type parsed) (url-host parsed) (url-port parsed))))
 
-(defun agent-repl-webhost-set-gate-dock (ws pixels)
-  "Tell WS's view the PIXELS tall slot its gate takes; kept for its reloads.
-WS's page docks its own gate when it is loaded, and the chrome view draws
-it when it is not, so both are told.  Non-nil when either was told."
+(defun agent-repl-webhost-set-gate-height (pixels)
+  "Tell every page and the chrome view the PIXELS every cold gate takes.
+A loaded page docks its own gate and the chrome view draws a workspace\='s
+with no page, so both are told, whether or not a gate stands.  Kept for
+each one\='s load.  Nothing is sent when PIXELS is the height already told."
+  (unless (equal pixels agent-repl--webhost-gate-height)
+    (setq agent-repl--webhost-gate-height pixels)
+    (agent-repl--info agent-repl--webhost-central "elisp.webhost.gate-height pixels={pixels}" :pixels pixels)
+    (agent-repl--webhost-broadcast (agent-repl--webhost-message "gateDock" :pixels pixels))
+    (agent-repl--webhost-call "setGateHeight" pixels)))
+
+(defun agent-repl-webhost-admit-gate (ws)
+  "Tell the chrome view WS\='s gate takes its input window\='s place.
+Kept for its reloads.  Non-nil when it was told."
   (when-let ((id (agent-repl--webhost-id ws)))
-    (puthash id pixels agent-repl--webhost-gate-docks)
-    (let ((page (agent-repl--webhost-post-id id (agent-repl--webhost-message "gateDock" :pixels pixels)))
-          (chrome (agent-repl--webhost-call "setGateDock" id pixels)))
-      (or page chrome))))
+    (puthash id t agent-repl--webhost-gate-docks)
+    (agent-repl--webhost-call "admitGate" id)))
 
 (defun agent-repl-webhost-set-sidebar-offset (pixels)
   "Tell every page the sidebar's window starts PIXELS below its own.
@@ -1761,9 +1776,11 @@ Non-nil when it was loaded."
 
 (defun agent-repl--webhost-replay ()
   "Hand the chrome view everything it should hold, after a load: it starts empty.
-Its gate slots, its held-back pages, the workspace shown, and the log level
-and quiet state standing."
-  (maphash (lambda (id pixels) (agent-repl--webhost-call "setGateDock" id pixels))
+The gates' height, the gates admitted, its held-back pages, the workspace
+shown, and the log level and quiet state standing."
+  (when agent-repl--webhost-gate-height
+    (agent-repl--webhost-call "setGateHeight" agent-repl--webhost-gate-height))
+  (maphash (lambda (id _) (agent-repl--webhost-call "admitGate" id))
            agent-repl--webhost-gate-docks)
   (maphash (lambda (id dir) (agent-repl--webhost-call "holdBack" id dir))
            agent-repl--webhost-held-back)

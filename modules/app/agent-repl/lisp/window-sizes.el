@@ -16,9 +16,9 @@
 ;; (`agent-repl-window-sizes-observe') runs from `window-size-change-functions'
 ;; and compares each window's size with the one it last saw.  A change counts
 ;; as the user's only while the frame's own extent (its width for the sidebar,
-;; the root window's height for the composer) is unchanged since that sighting:
-;; a frame resize, or a tab bar line appearing, moves the windows too and is
-;; not a choice.  The program's own sizing of the composer
+;; the root window's pixel height for the composer) is unchanged since that
+;; sighting: a frame resize, or a tab bar line appearing, moves the windows too
+;; and is not a choice.  The program's own sizing of the composer
 ;; (`agent-repl-window--apply-height') tells the observer its new height
 ;; (`agent-repl-window-sizes-note') so it is never taken for one.
 ;;
@@ -36,7 +36,9 @@
 (declare-function agent-repl--global-state-file "core")
 (declare-function agent-repl--ws-current-name "core")
 (declare-function agent-repl-sidebar-view-window "sidebar-view")
+(declare-function agent-repl-window--input-body-lines "window" (win))
 (declare-function agent-repl-window--panel-window "window")
+(declare-function agent-repl-window-settle-input-height "window" (frame))
 
 (defconst agent-repl-window-sizes--central
   '(:agent-repl-central "window sizes span every workspace")
@@ -125,12 +127,25 @@ resize writes a good one."
       t)))
 
 (defun agent-repl-window-sizes--measure (kind win)
-  "KIND's (EXTENT . SIZE) for WIN: the frame's extent and the window's size."
+  "KIND's (EXTENT . SIZE) for WIN: the frame's extent and the window's size.
+The composer's are PIXELS: Emacs gives the bottom window's line count the
+frame's rounding remainder, so a drag of less than a line left the count
+as it was and went unseen."
   (let ((frame (window-frame win)))
     (pcase kind
       ('sidebar (cons (frame-width frame) (window-total-width win)))
-      ('input (cons (window-total-height (frame-root-window frame))
-                    (window-total-height win))))))
+      ('input (cons (window-pixel-height (frame-root-window frame))
+                    (window-pixel-height win))))))
+
+(defun agent-repl-window-sizes--fraction (kind win)
+  "The fraction of the frame that KIND's window WIN takes, as it is stored.
+The composer's is its whole text lines over the main area's lines, the
+unit `agent-repl-window--input-height' reads it back in."
+  (let ((frame (window-frame win)))
+    (pcase kind
+      ('sidebar (/ (float (window-total-width win)) (frame-width frame)))
+      ('input (/ (float (agent-repl-window--input-body-lines win))
+                 (window-total-height (frame-root-window frame)))))))
 
 (defun agent-repl-window-sizes-note (kind win)
   "Remember WIN's current size as one the user did not choose.
@@ -147,10 +162,12 @@ it for the user's."
     (when (and seen
                (eql (car seen) (car now))
                (/= (cdr seen) (cdr now)))
-      (agent-repl-window-sizes-record kind (/ (float (cdr now)) (car now))))))
+      (agent-repl-window-sizes-record kind (agent-repl-window-sizes--fraction kind win)))))
 
 (defun agent-repl-window-sizes-observe (&optional frame)
   "Record a user's resize of FRAME's sidebar or composer window.
+The composer is then put on the height just stored, and the cold gates told
+it (`agent-repl-window-settle-input-height').
 Registered on `window-size-change-functions'."
   (let* ((frame (if (framep frame) frame (selected-frame)))
          (sidebar (agent-repl-sidebar-view-window frame))
@@ -159,7 +176,8 @@ Registered on `window-size-change-functions'."
     (when (window-live-p sidebar)
       (agent-repl-window-sizes--observe-window 'sidebar sidebar))
     (when (window-live-p input)
-      (agent-repl-window-sizes--observe-window 'input input))))
+      (agent-repl-window-sizes--observe-window 'input input))
+    (agent-repl-window-settle-input-height frame)))
 
 (add-hook 'window-size-change-functions #'agent-repl-window-sizes-observe)
 (add-hook 'kill-emacs-hook

@@ -81,9 +81,11 @@ beforeEach(() => {
       };
     },
   });
-  // Emacs tells each gated workspace's slot as it hides its input window.
-  gate.setSlot("a", 120);
-  gate.setSlot("b", 120);
+  // Emacs tells the one height, and admits each gated workspace as it hides
+  // its input window.
+  gate.setHeight(120);
+  gate.admit("a");
+  gate.admit("b");
 });
 
 afterEach(() => {
@@ -179,9 +181,9 @@ describe("the webhost's gate", () => {
     expect([drawn() === first, el.querySelectorAll(".cold-gate").length]).toEqual([false, 1]);
   });
 
-  it("takes the slot Emacs told for the shown workspace", () => {
+  it("takes the height Emacs told", () => {
     // Arrange
-    gate.setSlot("a", 132);
+    gate.setHeight(132);
     gate.setGates([rosterGate("a")]);
 
     // Act
@@ -191,21 +193,32 @@ describe("the webhost's gate", () => {
     expect(el.style.getPropertyValue(DOCK_HEIGHT_PROPERTY)).toBe("132px");
   });
 
-  it("takes another workspace's slot on a switch to it", () => {
+  it("follows the composer's height while it stands", () => {
     // Arrange
-    gate.setSlot("a", 132);
-    gate.setSlot("b", 90);
-    gate.setGates([rosterGate("a"), rosterGate("b")]);
+    gate.setGates([rosterGate("a")]);
     gate.setShown("a");
 
     // Act
-    gate.setShown("b");
+    gate.setHeight(90);
 
     // Assert
     expect(el.style.getPropertyValue(DOCK_HEIGHT_PROPERTY)).toBe("90px");
   });
 
-  it("waits to draw a gate whose slot Emacs has not told", () => {
+  it("keeps the one height on a switch to another workspace's gate", () => {
+    // Arrange
+    gate.setGates([rosterGate("a"), rosterGate("b")]);
+    gate.setShown("a");
+    gate.setHeight(132);
+
+    // Act
+    gate.setShown("b");
+
+    // Assert
+    expect(el.style.getPropertyValue(DOCK_HEIGHT_PROPERTY)).toBe("132px");
+  });
+
+  it("waits to draw a gate Emacs has not admitted", () => {
     // Arrange
     gate.setGates([rosterGate("c")]);
 
@@ -216,16 +229,16 @@ describe("the webhost's gate", () => {
     expect([el.hidden, drawn(), el.style.getPropertyValue(DOCK_HEIGHT_PROPERTY)]).toEqual([true, null, ""]);
   });
 
-  it("draws a waiting gate the moment Emacs tells its slot", () => {
+  it("draws a waiting gate the moment Emacs admits it", () => {
     // Arrange
     gate.setGates([rosterGate("c")]);
     gate.setShown("c");
 
     // Act
-    gate.setSlot("c", 100);
+    gate.admit("c");
 
     // Assert
-    expect([el.hidden, drawn() !== null, el.style.getPropertyValue(DOCK_HEIGHT_PROPERTY)]).toEqual([false, true, "100px"]);
+    expect([el.hidden, drawn() !== null, el.style.getPropertyValue(DOCK_HEIGHT_PROPERTY)]).toEqual([false, true, "120px"]);
   });
 
   it("records a gate's wait for its slot once, however often the roster moves", async () => {

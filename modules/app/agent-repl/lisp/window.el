@@ -50,7 +50,8 @@
 (declare-function agent-repl--ws-get "workspace")
 (declare-function agent-repl--ws-log-scope "workspace" (ws))
 (declare-function agent-repl-host-state "host")
-(declare-function agent-repl-webhost-set-gate-dock "webhost" (ws pixels))
+(declare-function agent-repl-webhost-admit-gate "webhost" (ws))
+(declare-function agent-repl-webhost-set-gate-height "webhost" (pixels))
 (declare-function agent-repl-sidebar-view-show "sidebar-view" ())
 (declare-function agent-repl-sidebar-view-window "sidebar-view" (&optional frame))
 (declare-function agent-repl-sidebar-view-window-p "sidebar-view" (win))
@@ -350,9 +351,10 @@ Each keyword is independent and may be omitted:
 ;; when the mount found the frame in the state it expects.
 ;;
 ;; The height is a number of WHOLE TEXT LINES of the composer's body, and
-;; it is applied in pixels: the body is that many `window-default-line-height's
-;; tall, with the border's header and mode lines and the divider added on
-;; top (`agent-repl-window--input-chrome-pixels').  Sizing a window by
+;; it is applied in pixels: the body is that many lines of
+;; `agent-repl-window--input-line-pixels' each, with the border's header and
+;; mode lines and the divider added on top
+;; (`agent-repl-window--input-chrome-pixels').  Sizing a window by
 ;; total lines left a body of a line count with a fraction in it, and
 ;; Emacs scrolls the first line half out of view to show the cursor on the
 ;; partial last one.
@@ -413,29 +415,48 @@ window-sizes.el and replaces the derived number.  Never smaller than
                          :floor agent-repl-window--input-height-minimum :lines lines)
         lines))))
 
+(defconst agent-repl-window--input-border-rows 2
+  "Rows of the composer's border that take height: its header and mode lines.
+Every composer buffer shows both (`agent-repl--input-draw-border').")
+
+(defun agent-repl-window--input-line-pixels (&optional frame)
+  "Return the pixel height of one composer text line on FRAME.
+Read in a plain buffer rather than a workspace's composer, so every
+workspace's composer, and the gate standing in for one, share one number."
+  (with-selected-frame (or frame (selected-frame))
+    (with-temp-buffer (default-line-height))))
+
+(defun agent-repl-window--input-box-pixels (lines &optional frame)
+  "Return the pixel height of a bordered composer of LINES text lines on FRAME.
+THE ONE SIZE the composer and the cold gate standing in for it both take:
+the text lines and the border's top and bottom rows, and nothing outside
+the border.  The composer's window adds its divider below it
+\(`agent-repl-window--apply-height'), and the gate's card is told it as it
+is (`agent-repl-window-sync-gate-height')."
+  (+ (* lines (agent-repl-window--input-line-pixels frame))
+     (* agent-repl-window--input-border-rows agent-repl-input-border-width)))
+
 (defun agent-repl-window--input-chrome-pixels (win)
   "Return the pixels of WIN that are not its body text: the composer's chrome.
-The border's header and mode lines (`agent-repl--input-border-line'), each
-`agent-repl-input-border-width' tall when the buffer shows one, and the
+The border's rows, each `agent-repl-input-border-width' tall, and the
 bottom divider.  Counted from what the program draws, not measured off
 WIN, because a window's header and mode line heights read as an estimate
 until its first redisplay, and a mount sizes the composer before that."
-  (with-current-buffer (window-buffer win)
-    (+ (* agent-repl-input-border-width
-          (cl-count-if #'identity (list header-line-format mode-line-format)))
-       (window-bottom-divider-width win))))
+  (+ (agent-repl-window--input-box-pixels 0 (window-frame win))
+     (window-bottom-divider-width win)))
 
 (defun agent-repl-window--input-body-lines (win)
   "Return the whole text lines WIN's body holds, rounded to the nearest."
   (round (- (window-pixel-height win) (agent-repl-window--input-chrome-pixels win))
-         (window-default-line-height win)))
+         (agent-repl-window--input-line-pixels (window-frame win))))
 
 (defun agent-repl-window--apply-height (win lines &optional ws)
   "Make WIN's body exactly LINES whole text lines, returning the lines it ends at.
 
-The body's pixel height is LINES times `window-default-line-height', so
-the text area never ends in a partial line, which Emacs scrolls the first
-line out of view to show the cursor on.  The chrome around it
+The body's pixel height is LINES times
+`agent-repl-window--input-line-pixels', so the text area never ends in a
+partial line, which Emacs scrolls the first line out of view to show the
+cursor on.  The chrome around it
 \(`agent-repl-window--input-chrome-pixels') is added on top.
 
 The split that creates the composer already asks for about LINES, so this
@@ -450,8 +471,8 @@ and never the request."
     (unless (window-live-p win)
       (error "agent-repl-window--apply-height: window %S is not live" win))
     (let ((actual (window-pixel-height win))
-          (target (+ (* lines (window-default-line-height win))
-                     (agent-repl-window--input-chrome-pixels win))))
+          (target (+ (agent-repl-window--input-box-pixels lines (window-frame win))
+                     (window-bottom-divider-width win))))
       (if (= actual target)
           (agent-repl--log log-ws
                            "window--apply-height: outcome=already-exact window={window} lines={lines}"
@@ -480,7 +501,9 @@ and never the request."
 ;; divider.  The window is not size-locked, so the drag takes, and
 ;; window-sizes.el stores it as the user's size, which
 ;; `agent-repl-window--input-height' then derives every composer's height
-;; from, so a reconcile or a remount keeps it.
+;; from, so a reconcile or a remount keeps it.  The same observer then puts
+;; the composer itself, and the gate's height, on that number at once
+;; (`agent-repl-window-settle-input-height').
 
 (defun agent-repl-window--ensure-input-height (ws input-win)
   "Re-assert WS's composer height on INPUT-WIN, non-nil when it changed.
@@ -823,25 +846,42 @@ the two move together.  An unnamed gate (set, no arm this build knows)
 hides the input too."
   (and ws (plist-get (agent-repl-host-state ws) :gate) t))
 
-(defun agent-repl-window--gate-dock-pixels (ws)
-  "The pixel height of the space WS's input window takes, for the docked gate.
-The live input window's own pixel height when it is on screen, so the
-gate fills exactly the slot the composer had, however the owner sized it;
-otherwise the height a mount would give it, its line count on the frame
-\(`agent-repl-window--input-height') at the frame's line height."
-  (let ((win (agent-repl-window--panel-window :input ws)))
-    (if (window-live-p win)
-        (window-pixel-height win)
-      (* (agent-repl-window--input-height nil ws) (frame-char-height)))))
+(defun agent-repl-window-sync-gate-height (&optional frame ws)
+  "Tell the host the one height every cold gate takes; answer it in pixels.
+THE GATE IS THE COMPOSER'S SIZE, BORDER INCLUDED: the height is the box of
+a composer on FRAME (`agent-repl-window--input-box-pixels' of
+`agent-repl-window--input-height'), derived and never measured off a
+window, and it belongs to no workspace.  WS is for diagnostics only.  The
+host sends it on only when it changed."
+  (let* ((frame (or frame (selected-frame)))
+         (pixels (agent-repl-window--input-box-pixels
+                  (agent-repl-window--input-height frame ws) frame)))
+    (agent-repl-webhost-set-gate-height pixels)
+    pixels))
+
+(defun agent-repl-window-settle-input-height (frame)
+  "Put FRAME's composer, and the gates' height, on the one composer height.
+Run by the resize observer (`agent-repl-window-sizes-observe') after it
+stored what the user chose, so a composer dragged between two whole lines
+snaps to the nearest, and every gate follows the resize at once, standing
+or not.  A frame showing no panel is left alone, and so is every frame
+while a minibuffer is open: it takes its room from the panels, and its
+close changes their sizes again."
+  (let* ((ws (agent-repl--ws-current-name))
+         (input-win (and ws (agent-repl-window--panel-window :input ws frame)))
+         (view-win (and ws (agent-repl-window--panel-window :view ws frame))))
+    (when (and (or input-win view-win) (not (active-minibuffer-window)))
+      (when input-win (agent-repl-window--ensure-input-height ws input-win))
+      (agent-repl-window-sync-gate-height frame ws))))
 
 (defun agent-repl-window-tell-gate-dock (ws)
-  "Tell the host the slot WS's gate takes: the input window's height.
-Sent before the input window hides, so the gate fills exactly the slot
-the input had.  The host draws the gate (webapp/src/host/gate.ts) in the
-feed's own ground (owner request, 2026-10-28), so no color is told, and
-keeps the slot for its reloads, whether or not WS's page is loaded."
-  (let ((pixels (agent-repl-window--gate-dock-pixels ws)))
-    (if (agent-repl-webhost-set-gate-dock ws pixels)
+  "Tell the host WS's gate takes the composer's place; answer its pixels.
+Sent before the input window hides, so the gate fills the slot the input
+had.  The height is every gate's (`agent-repl-window-sync-gate-height');
+what is told for WS alone is that its input window gives way, which the
+chrome view waits for before it draws the gate (webapp/src/host/gate.ts)."
+  (let ((pixels (agent-repl-window-sync-gate-height nil ws)))
+    (if (agent-repl-webhost-admit-gate ws)
         (agent-repl--info ws "elisp.gate.dock-slot ws={ws} pixels={pixels}" :ws ws :pixels pixels)
       (agent-repl--info ws "elisp.gate.dock-slot-held ws={ws} reason=no-host" :ws ws))
     pixels))

@@ -14,8 +14,8 @@
  *     load button (host/load-button.ts), between the topbar and the gate.
  *
  * EMACS OWNS THE DESIRED STATE; THIS PAGE APPLIES IT. Every call states an end
- * state (this workspace is shown; this one's page is held back; this one's
- * gate takes this slot), so calling again is harmless, and a chrome view that
+ * state (this workspace is shown; this one's page is held back; every gate
+ * takes this height), so calling again is harmless, and a chrome view that
  * reloads is handed the state it lost the moment it loads.
  *
  * EVERY CALL ANSWERS. Emacs reads each answer back and records it, which is
@@ -104,12 +104,16 @@ export interface Host {
    */
   setDaemon(origin: string): string;
   /**
-   * Record the slot workspace ID's gate takes: the input window's height. The
-   * slot is kept until Emacs tells another, and answers `kept`.
+   * Every workspace's gate takes PIXELS, border included: the composer's
+   * height. Kept until Emacs tells another, and answers `kept`.
    */
-  setGateDock(id: string, pixels: number): string;
-  /** Tell LISTENER every slot recorded, at once for those kept and from now on; answers the stop. */
-  onGateSlot(listener: (id: string, pixels: number) => void): () => void;
+  setGateHeight(pixels: number): string;
+  /** Tell LISTENER the gates' height, at once when one is kept and from now on; answers the stop. */
+  onGateHeight(listener: (pixels: number) => void): () => void;
+  /** Workspace ID's input window gives way to its gate, which may be drawn now. Answers `admitted`. */
+  admitGate(id: string): string;
+  /** Tell LISTENER every workspace whose gate is admitted, at once and from now on; answers the stop. */
+  onGateAdmitted(listener: (id: string) => void): () => void;
   /**
    * Emacs moved its focus over CAUSE (`window` or `composer`): the chrome
    * view's own layers let go of what the pointer raised. A CAUSE that names
@@ -146,8 +150,10 @@ export function createHost(env: HostEnv): Host {
     heldBackShown = next;
     heldBackListeners.notify(next);
   };
-  const gateSlots = createListeners<[string, number]>();
-  const slots = new Map<string, number>();
+  const gateHeights = createListeners<[number]>();
+  let gateHeight: number | null = null;
+  const gateAdmissions = createListeners<[string]>();
+  const admittedGates = new Set<string>();
   const { note, answer } = createCallAnswers(NOTE_LIMIT);
 
   /** Tell Emacs MESSAGE, when the chrome view is in an Emacs web view. */
@@ -200,16 +206,25 @@ export function createHost(env: HostEnv): Host {
       }
       return answer("setDaemon", null, env.daemon.set(origin) ? "retargeted" : "unchanged", { origin });
     },
-    setGateDock(id, pixels) {
-      slots.set(id, pixels);
-      gateSlots.notify(id, pixels);
-      return answer("setGateDock", id, "kept");
+    // Emacs's calls run before the chrome view's gate starts (main.ts runs the
+    // queued calls first), so a new listener of either is handed what is kept.
+    setGateHeight(pixels) {
+      gateHeight = pixels;
+      gateHeights.notify(pixels);
+      return answer("setGateHeight", null, "kept", { pixels });
     },
-    onGateSlot(listener) {
-      // Emacs's calls run before the chrome view's gate starts (main.ts runs
-      // the queued calls first), so a new listener is handed every slot kept.
-      for (const [id, pixels] of slots) listener(id, pixels);
-      return gateSlots.add(listener);
+    onGateHeight(listener) {
+      if (gateHeight !== null) listener(gateHeight);
+      return gateHeights.add(listener);
+    },
+    admitGate(id) {
+      admittedGates.add(id);
+      gateAdmissions.notify(id);
+      return answer("admitGate", id, "admitted");
+    },
+    onGateAdmitted(listener) {
+      for (const id of admittedGates) listener(id);
+      return gateAdmissions.add(listener);
     },
     focusMoved(value) {
       const cause = focusMovedCause(value);

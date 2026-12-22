@@ -6,12 +6,13 @@
  * A workspace page in the host keeps no sidebar column, so its main column
  * starts at the window's left edge. The host's gate (`#webhost-gate`,
  * src/host/gate.ts, measured into `--webhost-gate-band`) lays out exactly the
- * composer's slot, and the pages end exactly at its top. This lays them out in
+ * composer's slot, and the load button's area ends exactly at its top. This lays them out in
  * real headless WebKit over the real stylesheets and compares the boxes.
  *
  * THE GATE IS THE COMPOSER'S EXACT HEIGHT (owner, 2026-10-29): the webhost's
- * gate lays out exactly the slot Emacs told, grows to fit a taller selection
- * without scrolling, and the pages end exactly at its top.
+ * gate's card lays out exactly the height Emacs told, over one pixel of lift,
+ * grows to fit a taller selection without scrolling, and the load button's
+ * area ends exactly at its top.
  */
 import { webkit, type Browser, type Page } from "playwright-core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -60,8 +61,8 @@ describe("Emacs's two web views in WebKit", () => {
   // produced (vitest.webkit.config.ts).
   let rail: Box & { shadow: string; radius: string };
   let mainColumn: Box;
-  /** The webhost's gate and the pages above it, with content SHORT or TALL. */
-  const gated = new Map<"short" | "tall", { gate: Box; scrolls: boolean; frames: Box }>();
+  /** The webhost's gate and the load button's area above it, with content SHORT or TALL. */
+  const gated = new Map<"short" | "tall", { gate: Box; scrolls: boolean; load: Box }>();
 
   beforeAll(async () => {
     browser = await webkit.launch();
@@ -78,7 +79,7 @@ describe("Emacs's two web views in WebKit", () => {
     for (const [kind, contentHeight] of [["short", 40], ["tall", BAND + 120]] as const) {
       await page.setContent(
         `<!doctype html><html class="${HOST_ROOT_CLASS}"><head></head><body>
-          <div class="webhost-frames"></div>
+          <div id="webhost-load"></div>
           <div id="webhost-gate" style="${DOCK_HEIGHT_PROPERTY}: ${BAND}px">
             <div class="cold-gate cold-gate-docked" data-state="standing"><div style="height: ${contentHeight}px"></div></div>
           </div></body></html>`,
@@ -96,7 +97,7 @@ describe("Emacs's two web views in WebKit", () => {
           return {
             gate: box(gate),
             scrolls: gate.scrollHeight > gate.clientHeight || gate.scrollWidth > gate.clientWidth,
-            frames: box(document.querySelector(".webhost-frames")!),
+            load: box(document.getElementById("webhost-load")!),
           };
         }, GATE_BAND_PROPERTY),
       );
@@ -128,8 +129,8 @@ describe("Emacs's two web views in WebKit", () => {
     expect(mainColumn.left).toBe(0);
   });
 
-  it("lays the webhost's gate out exactly the composer's told height", () => {
-    expect(gated.get("short")!.gate.height).toBeCloseTo(BAND, 1);
+  it("lays the webhost's gate out the composer's told height over its pixel of lift", () => {
+    expect(gated.get("short")!.gate.height).toBeCloseTo(BAND + 1, 1);
   });
 
   it("grows the webhost's gate to fit a taller selection", () => {
@@ -140,8 +141,8 @@ describe("Emacs's two web views in WebKit", () => {
     expect(gated.get(kind)!.scrolls).toBe(false);
   });
 
-  it.each(["short", "tall"] as const)("ends the pages exactly at the gate's top, with %s content", (kind) => {
-    const { gate, frames } = gated.get(kind)!;
-    expect(frames.top + frames.height).toBeCloseTo(gate.top, 1);
+  it.each(["short", "tall"] as const)("ends the load button's area exactly at the gate's top, with %s content", (kind) => {
+    const { gate, load } = gated.get(kind)!;
+    expect(load.top + load.height).toBeCloseTo(gate.top, 1);
   });
 });

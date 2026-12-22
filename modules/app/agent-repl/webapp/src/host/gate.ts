@@ -11,11 +11,12 @@
  * through the feed's own card renderer. A workspace whose page is loaded docks
  * its gate in its own page (feed/gate-dock.ts).
  *
- * THE SLOT IS THE COMPOSER'S EXACT HEIGHT (owner, 2026-10-29). Emacs hides the
- * input window while the gate stands and tells the slot's pixels
- * (`Host.setGateDock`); the gate takes at least that height, grows only to fit
- * a selection (the compact submenu) and shrinks back, and never scrolls. The
- * load button ends above the band it measures.
+ * THE GATE IS THE COMPOSER'S EXACT HEIGHT, BORDER INCLUDED (owner, 2026-10-29
+ * and 2026-12-21), ONE HEIGHT FOR EVERY WORKSPACE. Emacs tells it whenever the
+ * composer's changes (`Host.setGateHeight`), and tells each workspace whose
+ * input window it hides for a gate (`Host.admitGate`). The gate grows only to
+ * fit a selection (the compact submenu) and shrinks back, and never scrolls.
+ * The load button ends above the band it measures.
  */
 import { create, equals } from "@bufbuild/protobuf";
 import {
@@ -28,7 +29,7 @@ import type { RosterColdGate } from "../../../proto/gen/ts/frontend/v1/sidebar_p
 import type { WorkspaceRef } from "../../../proto/gen/ts/workspace/v1/workspace_pb";
 import { drawFeedColdGate } from "../feed/asks/cold-gate.js";
 import type { RowContext } from "../feed/cards/context.js";
-import { DOCKED_CARD_CLASS, DOCK_HEIGHT_PROPERTY } from "../feed/gate-dock.js";
+import { clearDockHeight, DOCKED_CARD_CLASS, setDockHeight } from "../feed/gate-dock.js";
 import { stopTicking } from "../feed/ticking.js";
 import { createLogger } from "../log.js";
 import type { PageSeen } from "../page-seen.js";
@@ -61,8 +62,10 @@ export interface WebhostGate {
   setGates(gates: readonly RosterColdGate[]): void;
   /** The page now shown, or null for none. */
   setShown(id: string | null): void;
-  /** The slot Emacs told page ID's gate takes: the input window's height. */
-  setSlot(id: string, pixels: number): void;
+  /** The height every gate takes, PIXELS, border included: the composer's. */
+  setHeight(pixels: number): void;
+  /** Workspace ID's input window gives way to its gate. */
+  admit(id: string): void;
   /** Stop, and draw nothing. */
   dispose(): void;
 }
@@ -101,11 +104,12 @@ export function createWebhostGate(env: WebhostGateEnv): WebhostGate {
   const { doc, el } = env;
   const measure = env.measure ?? ((e: Element) => e.getBoundingClientRect().height);
   let gates = new Map<string, RosterColdGate>();
-  const slots = new Map<string, number>();
+  let height: number | null = null;
+  const admitted = new Set<string>();
   let shown: string | null = null;
   let drawn: Drawn | null = null;
   let band = -1;
-  /** The shown workspace whose gate waits for its slot, recorded once per wait. */
+  /** The shown workspace whose gate waits for Emacs, recorded once per wait. */
   let awaiting: string | null = null;
 
   el.id = WEBHOST_GATE_ID;
@@ -139,22 +143,17 @@ export function createWebhostGate(env: WebhostGateEnv): WebhostGate {
     drawn = null;
   };
 
-  /** Size the band by the slot Emacs told for the page drawn now. */
-  const sizeSlot = (pixels: number): void => {
-    el.style.setProperty(DOCK_HEIGHT_PROPERTY, `${pixels}px`);
-  };
-
   /** Draw the shown page's gate, keeping the card drawn while its row and facts are unchanged. */
   const render = (): void => {
     const wanted = shown === null ? undefined : gates.get(shown);
-    // THE BAND WAITS FOR ITS SLOT. Emacs tells a workspace's slot as it hides
-    // that workspace's input window (lisp/window.el), so a gate whose slot was
-    // never told stands where the input is still on screen: drawn now, the
-    // band would cover the composer at a height nobody measured.
-    const slot = shown === null ? undefined : slots.get(shown);
-    const waiting = wanted !== undefined && slot === undefined ? shown : null;
+    // THE BAND WAITS TO BE ADMITTED. Emacs admits a workspace's gate as it
+    // hides that workspace's input window (lisp/window.el), so a gate not yet
+    // admitted stands where the input is still on screen: drawn now, the band
+    // would double the composer.
+    const slot = shown !== null && admitted.has(shown) ? height : null;
+    const waiting = wanted !== undefined && slot === null ? shown : null;
     if (waiting !== awaiting && waiting !== null) {
-      log.info("the shown workspace's gate stands, but Emacs has not told its slot; the band waits for it", {
+      log.info("the shown workspace's gate stands, but Emacs has not hidden its composer for it; the band waits", {
         operation: "webhost.gate.awaiting-slot",
         context: { workspace: waiting },
       });
@@ -162,7 +161,7 @@ export function createWebhostGate(env: WebhostGateEnv): WebhostGate {
     awaiting = waiting;
     if (
       wanted === undefined ||
-      slot === undefined ||
+      slot === null ||
       wanted.row === undefined ||
       wanted.gate === undefined ||
       wanted.workspace === undefined
@@ -175,7 +174,7 @@ export function createWebhostGate(env: WebhostGateEnv): WebhostGate {
       }
       clear();
       el.hidden = true;
-      el.style.removeProperty(DOCK_HEIGHT_PROPERTY);
+      clearDockHeight(el);
       placeBand();
       return;
     }
@@ -186,7 +185,7 @@ export function createWebhostGate(env: WebhostGateEnv): WebhostGate {
       drawn.row.value === row.value &&
       equals(FeedColdGateSchema, drawn.gate, gate)
     ) {
-      sizeSlot(slot);
+      setDockHeight(el, slot);
       placeBand();
       return;
     }
@@ -203,7 +202,7 @@ export function createWebhostGate(env: WebhostGateEnv): WebhostGate {
     el.append(card);
     drawn = { workspace: workspace.id, row, gate, card };
     el.hidden = false;
-    sizeSlot(slot);
+    setDockHeight(el, slot);
     log.info("the shown workspace's gate stands; the chrome view draws it in the composer's slot", {
       operation: "webhost.gate.drawn",
       context: { workspace: workspace.id, row: row.value, slot },
@@ -232,8 +231,12 @@ export function createWebhostGate(env: WebhostGateEnv): WebhostGate {
       shown = id;
       render();
     },
-    setSlot(id, pixels) {
-      slots.set(id, pixels);
+    setHeight(pixels) {
+      height = pixels;
+      render();
+    },
+    admit(id) {
+      admitted.add(id);
       if (id === shown) render();
     },
     dispose() {

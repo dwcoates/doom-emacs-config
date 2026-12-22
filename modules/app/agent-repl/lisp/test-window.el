@@ -608,6 +608,12 @@ repair is dispatched."
         (with-current-buffer popup (setq agent-repl-popup--stand-in nil))
         (kill-buffer popup)))))
 
+(defmacro agent-repl-window-test--with-line-height (height &rest body)
+  "Run BODY with the composer's text line reading HEIGHT pixels."
+  (declare (indent 1))
+  `(cl-letf (((symbol-function 'agent-repl-window--input-line-pixels) (lambda (&optional _f) ,height)))
+     ,@body))
+
 (defmacro agent-repl-window-test--with-hand-composer (&rest body)
   "Run BODY with `win' a program-sized, input-mode composer of 6 lines.
 `window-min-height' is 1 so a test may resize the composer as far down as
@@ -1614,73 +1620,95 @@ next show reads the gate (`agent-repl--frontend-display-webview')."
     ;; Assert
     (should (null told))))
 
-(ert-deftest agent-repl-window-test-the-dock-height-is-the-live-input-windows-pixels ()
-  "A live input window at its normal height sends its total pixel height."
-  (agent-repl-test--with-clean-state
-    (let ((docks nil))
-      (cl-letf (((symbol-function 'agent-repl-window--panel-window)
-                 (lambda (_kind &optional _ws _frame) (selected-window)))
-                ((symbol-function 'agent-repl-window--input-height)
-                 (lambda (&rest _) (window-total-height (selected-window))))
-                ((symbol-function 'window-pixel-height) (lambda (&optional _w) 137))
-                ((symbol-function 'agent-repl-webhost-set-gate-dock)
-                 (lambda (_ws pixels) (push pixels docks) t)))
-        ;; Act
-        (agent-repl-window-tell-gate-dock "ws")
-        ;; Assert
-        (should (equal docks '(137)))))))
+(ert-deftest agent-repl-window-test-the-composer-box-is-its-lines-and-its-border ()
+  "The bordered composer is its text lines plus the border's two rows."
+  (agent-repl-window-test--with-line-height 20
+    (should (= (+ 180 (* 2 agent-repl-input-border-width))
+               (agent-repl-window--input-box-pixels 9)))))
 
-(ert-deftest agent-repl-window-test-the-dock-height-without-an-input-window-is-its-mount-height ()
-  "With no input window on screen, the height a mount gives it is sent."
-  (agent-repl-test--with-clean-state
-    (cl-letf (((symbol-function 'agent-repl-window--panel-window)
-               (lambda (_kind &optional _ws _frame) nil))
-              ((symbol-function 'agent-repl-window--input-height) (lambda (&optional _f _ws) 9))
-              ((symbol-function 'frame-char-height) (lambda (&optional _f) 20)))
-      ;; Act / Assert
-      (should (= 180 (agent-repl-window--gate-dock-pixels "ws"))))))
+(ert-deftest agent-repl-window-test-a-composer-buffer-shows-every-counted-border-row ()
+  "The border rows counted into the height are the ones a composer draws."
+  (with-temp-buffer
+    (agent-repl-input-mode)
+    (should (= agent-repl-window--input-border-rows
+               (cl-count-if #'identity (list header-line-format mode-line-format))))))
 
-(ert-deftest agent-repl-window-test-the-dock-takes-exactly-the-composer-lines ()
-  "A live composer window and the mount height give the gate one height.
-With no mode line, every line the composer is given is a text line, so the
-dock read from the live window equals the mount height's line count at the
-frame's line height: the gate neither overlaps the feed nor leaves a gap."
-  (agent-repl-window-test--with-temp-frame
-    (agent-repl-window-test--with-fresh-height-cache
-      (agent-repl-test--with-clean-state
-        ;; Arrange
-        (let* ((lines (agent-repl-window--input-height))
-               (buffer (generate-new-buffer " *agent-repl-test-dock-composer*"))
-               (win (split-window nil (- lines) 'below)))
-          (unwind-protect
-              (progn
-                (with-current-buffer buffer (agent-repl-input-mode))
-                (set-window-buffer win buffer)
-                (cl-letf (((symbol-function 'agent-repl-window--panel-window)
-                           (lambda (_kind &optional _ws _frame) win)))
-                  ;; Act
-                  (let ((live (agent-repl-window--gate-dock-pixels "ws")))
-                    ;; Assert
-                    (should (= live (* lines (frame-char-height)))))))
-            (kill-buffer buffer)))))))
+(defmacro agent-repl-window-test--with-told-heights (&rest body)
+  "Run BODY with `told' holding every gate height handed to the host, newest first."
+  (declare (indent 0))
+  `(agent-repl-test--with-clean-state
+     (let ((told nil))
+       (cl-letf (((symbol-function 'agent-repl-webhost-set-gate-height)
+                  (lambda (pixels) (push pixels told))))
+         ,@body))))
 
-(ert-deftest agent-repl-window-test-the-dock-of-a-hand-sized-composer-is-its-own-height ()
-  "A composer the owner sized docks the gate at the height it has."
-  (agent-repl-window-test--with-temp-frame
-    (agent-repl-test--with-clean-state
-      (let ((win (split-window nil -7 'below)))
-        (cl-letf (((symbol-function 'agent-repl-window--panel-window)
-                   (lambda (_kind &optional _ws _frame) win))
-                  ((symbol-function 'agent-repl-window--input-height) (lambda (&rest _) 4)))
-          (should (= (window-pixel-height win)
-                     (agent-repl-window--gate-dock-pixels "ws"))))))))
+(ert-deftest agent-repl-window-test-the-gate-is-the-composers-bordered-box ()
+  "The gate's height is the live composer window's, without the divider below it."
+  (agent-repl-window-test--with-hand-composer
+    (agent-repl-window-test--with-told-heights
+      ;; Act
+      (agent-repl-window-sync-gate-height)
+      ;; Assert
+      (should (equal told (list (- (window-pixel-height win)
+                                   (window-bottom-divider-width win))))))))
+
+(ert-deftest agent-repl-window-test-the-gate-height-ignores-an-unsettled-composer ()
+  "A composer window off the one height never lends the gate its own."
+  (agent-repl-window-test--with-hand-composer
+    (agent-repl-window-test--with-told-heights
+      (window-resize win 3)
+      (agent-repl-window-sync-gate-height)
+      (should (equal told (list (agent-repl-window--input-box-pixels 6)))))))
+
+(defmacro agent-repl-window-test--with-settling (panels &rest body)
+  "Run BODY with `win' the hand composer and PANELS the plist of panels on screen.
+PANELS maps `:input' and `:view' to a window."
+  (declare (indent 1))
+  `(agent-repl-window-test--with-hand-composer
+     (agent-repl-window-test--with-told-heights
+       (cl-letf (((symbol-function 'agent-repl--ws-current-name) (lambda () "ws"))
+                 ((symbol-function 'agent-repl-window--panel-window)
+                  (lambda (kind &optional _ws _frame) (plist-get ,panels kind))))
+         ,@body))))
+
+(ert-deftest agent-repl-window-test-settling-snaps-the-composer-to-the-one-height ()
+  "A composer left off the one height is put back on it."
+  (agent-repl-window-test--with-settling (list :input win)
+    (window-resize win 3)
+    (agent-repl-window-settle-input-height (selected-frame))
+    (should (= 6 (agent-repl-window--input-body-lines win)))))
+
+(ert-deftest agent-repl-window-test-settling-tells-the-gates-the-height ()
+  "A settled composer's height is told to every gate."
+  (agent-repl-window-test--with-settling (list :input win)
+    (agent-repl-window-settle-input-height (selected-frame))
+    (should (equal told (list (agent-repl-window--input-box-pixels 6))))))
+
+(ert-deftest agent-repl-window-test-settling-under-a-gate-tells-the-height ()
+  "With the view alone on screen, a gate standing, a frame resize still reaches it."
+  (agent-repl-window-test--with-settling (list :view (selected-window))
+    (agent-repl-window-settle-input-height (selected-frame))
+    (should (equal told (list (agent-repl-window--input-box-pixels 6))))))
+
+(ert-deftest agent-repl-window-test-settling-a-frame-without-panels-tells-nothing ()
+  "A frame showing no panel says nothing about the composer's height."
+  (agent-repl-window-test--with-settling nil
+    (agent-repl-window-settle-input-height (selected-frame))
+    (should-not told)))
+
+(ert-deftest agent-repl-window-test-settling-waits-for-an-open-minibuffer ()
+  "An open minibuffer takes its room from the panels, so nothing is settled."
+  (agent-repl-window-test--with-settling (list :input win)
+    (cl-letf (((symbol-function 'active-minibuffer-window) (lambda () (selected-window))))
+      (agent-repl-window-settle-input-height (selected-frame))
+      (should-not told))))
 
 (ert-deftest agent-repl-window-test-the-dock-height-with-no-host-is-recorded ()
   "No host to tell is recorded, never an error; the slot is kept for it."
   (agent-repl-test--with-clean-state
     (let ((said nil))
-      (cl-letf (((symbol-function 'agent-repl-window--gate-dock-pixels) (lambda (_ws) 10))
-                ((symbol-function 'agent-repl-webhost-set-gate-dock) (lambda (&rest _) nil))
+      (cl-letf (((symbol-function 'agent-repl-window-sync-gate-height) (lambda (&rest _) 10))
+                ((symbol-function 'agent-repl-webhost-admit-gate) (lambda (&rest _) nil))
                 ((symbol-function 'agent-repl--emit-info)
                  (agent-repl-test--record-into said)))
         ;; Act
@@ -1688,24 +1716,24 @@ frame's line height: the gate neither overlaps the feed nor leaves a gap."
         ;; Assert
         (should (equal said '("elisp.gate.dock-slot-held ws=ws reason=no-host")))))))
 
-(ert-deftest agent-repl-window-test-the-dock-slot-tells-the-height-alone ()
-  "The slot is its height alone: the page paints the gate in the feed's ground."
+(ert-deftest agent-repl-window-test-the-dock-slot-admits-the-workspaces-gate ()
+  "What is told for the workspace alone is that its input window gives way."
   (agent-repl-test--with-clean-state
-    (let ((told nil))
-      (cl-letf (((symbol-function 'agent-repl-window--gate-dock-pixels) (lambda (_ws) 137))
-                ((symbol-function 'agent-repl-webhost-set-gate-dock)
-                 (lambda (ws pixels) (push (list ws pixels) told) t)))
+    (let ((admitted nil))
+      (cl-letf (((symbol-function 'agent-repl-window-sync-gate-height) (lambda (&rest _) 137))
+                ((symbol-function 'agent-repl-webhost-admit-gate)
+                 (lambda (&rest args) (push args admitted) t)))
         ;; Act
         (agent-repl-window-tell-gate-dock "ws")
         ;; Assert
-        (should (equal told '(("ws" 137))))))))
+        (should (equal admitted '(("ws"))))))))
 
 (ert-deftest agent-repl-window-test-the-dock-slot-records-its-height ()
   "The told height is on the INFO record."
   (agent-repl-test--with-clean-state
     (let ((said nil))
-      (cl-letf (((symbol-function 'agent-repl-window--gate-dock-pixels) (lambda (_ws) 137))
-                ((symbol-function 'agent-repl-webhost-set-gate-dock) (lambda (&rest _) t))
+      (cl-letf (((symbol-function 'agent-repl-window-sync-gate-height) (lambda (&rest _) 137))
+                ((symbol-function 'agent-repl-webhost-admit-gate) (lambda (&rest _) t))
                 ((symbol-function 'agent-repl--emit-info)
                  (agent-repl-test--record-into said)))
         ;; Act
@@ -1867,12 +1895,6 @@ the foreign window stood), :selected (`:input', `:view' or `:other'), and
 
 ;; THE COMPOSER'S BODY IS A WHOLE NUMBER OF TEXT LINES, so Emacs never
 ;; scrolls its first line out of view to show the cursor on a partial one.
-
-(defmacro agent-repl-window-test--with-line-height (height &rest body)
-  "Run BODY with every window's default line height reading HEIGHT pixels."
-  (declare (indent 1))
-  `(cl-letf (((symbol-function 'window-default-line-height) (lambda (&optional _w) ,height)))
-     ,@body))
 
 (ert-deftest agent-repl-window-test-derived-height-is-whole-lines ()
   "A composer given 3 lines at a 4-pixel line has a body of exactly 12 pixels."
