@@ -77,6 +77,9 @@ import { FakeSkillWatchFs } from "./skill-watch-fake.js";
 import type { SkillWatchFs } from "../../src/engine/skill-watch.js";
 import { agentProfile } from "../service/requests.js";
 
+/** Where a held child would be; the scripted one is nowhere. */
+const HELD_AT = { dir: "/nowhere/vendor", workspace: "aaaa000011112222" };
+
 interface Harness {
   readonly engine: SessionEngine;
   readonly persistence: RecordingPersistence;
@@ -352,7 +355,7 @@ function harness(
             left.push(how);
           },
         }),
-    ...(options.holdVendorChild === true ? { holdVendorChild: true } : {}),
+    ...(options.holdVendorChild === true ? { holdVendorChild: HELD_AT } : {}),
     ...(carryShape === null ? {} : { carryShape }),
     // ONE LOOK: no case waits for a blocker to pass, which is detach.test.ts's subject.
     detachBusyBoundMs: 0,

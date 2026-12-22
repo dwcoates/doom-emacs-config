@@ -892,7 +892,7 @@ describe("the options' choice between the stderr callback and the spawner", () =
     // Arrange: a command that cannot run, so no holder is spawned.
     const held: unknown[] = [];
     const options = realQueryOptions(
-      spec({ onChildExit: () => undefined, heldChild: { source: { kind: "spawn", record: () => undefined }, onHeld: (child) => held.push(child) } }),
+      spec({ onChildExit: () => undefined, heldChild: { source: { kind: "spawn", place: { dir: "/nowhere", workspace: "w" }, record: () => undefined }, onHeld: (child) => held.push(child) } }),
       NO_SERVERS,
     );
 

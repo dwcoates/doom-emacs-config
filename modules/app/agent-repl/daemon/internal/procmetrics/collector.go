@@ -32,6 +32,8 @@ type Deps struct {
 	Peer DaemonPeer
 	// SockDir is the directory the daemon's shims listen in.
 	SockDir string
+	// HolderDir is the directory the shims' vendor holders listen in.
+	HolderDir string
 	// DiskPath is a path on the volume whose free space is reported (the
 	// state root).
 	DiskPath string
@@ -151,7 +153,7 @@ type Collector struct {
 
 // New builds a collector.
 func New(deps Deps) (*Collector, error) {
-	if deps.Reader == nil || deps.Self <= 0 || deps.Peer == nil || deps.SockDir == "" || deps.DiskPath == "" || deps.OnBattery == nil || deps.Log == nil {
+	if deps.Reader == nil || deps.Self <= 0 || deps.Peer == nil || deps.SockDir == "" || deps.HolderDir == "" || deps.DiskPath == "" || deps.OnBattery == nil || deps.Log == nil {
 		return nil, errors.New("procmetrics: a reader, the service's own pid, the host, the socket directory, a disk path, a power source and a logger are required")
 	}
 	labels := []string{"process", "workspace"}
@@ -308,7 +310,7 @@ func (c *Collector) sample() (map[Group]gauges, map[Group]totals, bool) {
 	}
 	c.note("identity", identityErr)
 	host := c.deps.Peer.Processes()
-	classified := classify(c.deps.Reader.Platform(), ids, c.deps.Self, host.Daemon, host.Emacs, c.deps.SockDir, c.deps.Reader.Args)
+	classified := classify(c.deps.Reader.Platform(), ids, c.deps.Self, host.Daemon, host.Emacs, c.deps.SockDir, c.deps.HolderDir, c.deps.Reader.Args)
 	c.note("argv", errors.Join(classified.errs...))
 	c.noteUnknownWebKit(classified.unknownWebKit)
 

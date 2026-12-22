@@ -22,8 +22,13 @@
 //     that the platform's service manager runs;
 //   - a shim is a node process whose argv listens on
 //     a shim socket, and the socket's name is its workspace;
-//   - a shim's descendants are its tools (the vendor CLI, shim-lock, every
-//     command the agent runs), the daemon's other descendants are its tools,
+//   - a vendor-holder listening on a socket in the holders' directory holds
+//     one workspace's vendor CLI, and the socket's name is that workspace. It
+//     is counted by its own argv because it outlives the shim that spawned it
+//     and is then no shim's descendant;
+//   - a shim's and a vendor-holder's descendants are its workspace's tools
+//     (the vendor CLI, shim-lock, every command the agent runs), the daemon's
+//     other descendants are its tools,
 //     and the Resource Manager's are its own.
 package procmetrics
 

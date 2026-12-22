@@ -41,7 +41,7 @@ import {
 import type { LockRelease } from "../locks.js";
 import { workspaceLockKey } from "../locks.js";
 import { adoptAgentBinary, carryAgentBinary, recordAgentBinaryVersion, requireSessionRuntime } from "../build-identity.js";
-import { barrierToken, endLeftoverChild, heldChildRecord, type HeldChildControl, type HeldChildCut, type HeldChildRequest } from "../sdk/held-child.js";
+import { barrierToken, endLeftoverChild, heldChildRecord, type HeldChildControl, type HeldChildCut, type HeldChildRequest, type HolderPlace } from "../sdk/held-child.js";
 import { CarryUnreadableError, copyCarry, dropCarries, heldChildFile, takeCarry, writeCarry, type CarryFile, type SessionCarry } from "./carry.js";
 import { controlBlocker, SessionDetach } from "./detach.js";
 import { isAgentTaskType, taskKindOf } from "../convert/detached.js";
@@ -576,11 +576,11 @@ interface EngineDeps {
    */
   readonly endProcess?: (exitCode: number, how?: SessionLeft) => void;
   /**
-   * Whether the session's vendor child is held outside this shim
+   * Where the session's vendor child is held, outside this shim
    * (sdk/held-child.ts). Unset under `--fake`, whose vendor is no process, and
    * in a suite that drives a scripted query.
    */
-  readonly holdVendorChild?: boolean;
+  readonly holdVendorChild?: HolderPlace;
   /** The shape of the state this build hands over and takes (engine/carry.ts); unset when it was never bundled. */
   readonly carryShape?: string;
   /** How long a detach looks for an instant to happen at ({@link DETACH_BUSY_BOUND_MS}). */
@@ -6127,10 +6127,10 @@ export function createEngine(deps: EngineDeps): SessionEngine {
         if (child.held !== undefined) childRecord.forget(child.held.ref);
         child.ended.resolve(exit);
       },
-      ...(deps.holdVendorChild === true
+      ...(deps.holdVendorChild !== undefined
         ? {
             heldChild: {
-              source: attach === undefined ? { kind: "spawn", record: childRecord.keep } : { kind: "attach", cut: attach },
+              source: attach === undefined ? { kind: "spawn", place: deps.holdVendorChild, record: childRecord.keep } : { kind: "attach", cut: attach },
               onHeld: (held) => {
                 child.held = held;
               },

@@ -12,6 +12,7 @@ const (
 	testService = 4321
 	testEmacs   = 100
 	testSock    = "/state/sock"
+	testHolders = "/state/vendor"
 )
 
 // host builds an identity table from (pid, ppid, name, responsible) rows.
@@ -129,6 +130,32 @@ func TestClassify(t *testing.T) {
 			},
 		},
 		{
+			name: "a vendor holder and what it holds are its workspace's tools, under its shim or after it",
+			ids: baseHost(
+				Identity{PID: 30, PPID: testSelf, Name: "node"},
+				Identity{PID: 50, PPID: 30, Name: "vendor-holder"},
+				Identity{PID: 51, PPID: 50, Name: "claude"},
+				Identity{PID: 60, PPID: 1, Name: "vendor-holder"},
+				Identity{PID: 61, PPID: 60, Name: "claude"},
+				Identity{PID: 70, PPID: 1, Name: "vendor-holder"},
+				Identity{PID: 71, PPID: 70, Name: "claude"},
+			),
+			argv: map[int][]string{
+				30: {"node", "main.js", "--listen", "/state/sock/aaaa000011112222.sock"},
+				50: {"vendor-holder", "--socket", "/state/vendor/aaaa000011112222.01234567.sock", "--", "claude"},
+				60: {"vendor-holder", "--socket", "/state/vendor/bbbb000011112222.01234567.sock", "--", "claude"},
+				70: {"vendor-holder", "--socket", "/tmp/test/vendor/cccc.01234567.sock", "--", "claude"},
+			},
+			want: map[int]Group{
+				testSelf: {Process: ProcessDaemon}, testEmacs: {Process: ProcessEmacs},
+				30: {Process: ProcessShim, Workspace: "aaaa000011112222"},
+				50: {Process: ProcessShimTools, Workspace: "aaaa000011112222"},
+				51: {Process: ProcessShimTools, Workspace: "aaaa000011112222"},
+				60: {Process: ProcessShimTools, Workspace: "bbbb000011112222"},
+				61: {Process: ProcessShimTools, Workspace: "bbbb000011112222"},
+			},
+		},
+		{
 			name: "an Emacs that did not spawn the daemon is found from its stream",
 			ids: host(
 				Identity{PID: testSelf, PPID: 1, Name: "agent-repld", Responsible: 99},
@@ -149,7 +176,7 @@ func TestClassify(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			// Act
-			got := classify(Darwin, tt.ids, testService, testSelf, testEmacs, testSock, argvOf(tt.argv))
+			got := classify(Darwin, tt.ids, testService, testSelf, testEmacs, testSock, testHolders, argvOf(tt.argv))
 
 			// Assert
 			if len(got.errs) != 0 {
@@ -178,7 +205,7 @@ func TestClassifyFoldsAWebKitDevelopmentBuildIntoItsRole(t *testing.T) {
 			ids := baseHost(Identity{PID: 20, PPID: 1, Name: tt.proc, Responsible: testEmacs})
 
 			// Act
-			got := classify(Darwin, ids, testService, testSelf, testEmacs, testSock, argvOf(nil))
+			got := classify(Darwin, ids, testService, testSelf, testEmacs, testSock, testHolders, argvOf(nil))
 
 			// Assert
 			if got.groups[20] != (Group{Process: tt.want}) || len(got.unknownWebKit) != 0 {
@@ -193,7 +220,7 @@ func TestClassifyLeavesAWebKitRoleNoGroupNamesOutAndSaysWhich(t *testing.T) {
 	ids := baseHost(Identity{PID: 20, PPID: 1, Name: "com.apple.WebKit.Model", Responsible: testEmacs})
 
 	// Act
-	got := classify(Darwin, ids, testService, testSelf, testEmacs, testSock, argvOf(nil))
+	got := classify(Darwin, ids, testService, testSelf, testEmacs, testSock, testHolders, argvOf(nil))
 
 	// Assert
 	if _, ok := got.groups[20]; ok {
@@ -210,7 +237,7 @@ func TestClassifyReportsAnArgvReadThatFailedForAnotherReason(t *testing.T) {
 	denied := errors.New("procmetrics: read the argv of pid 30: operation not permitted")
 
 	// Act
-	got := classify(Darwin, ids, testService, testSelf, testEmacs, testSock, func(int) ([]string, error) { return nil, denied })
+	got := classify(Darwin, ids, testService, testSelf, testEmacs, testSock, testHolders, func(int) ([]string, error) { return nil, denied })
 
 	// Assert
 	if len(got.errs) != 1 || !errors.Is(got.errs[0], denied) {
@@ -253,7 +280,7 @@ func TestClassifyWithNoEmacsStreamHasNoEmacsAndNoWebKit(t *testing.T) {
 	ids := baseHost(Identity{PID: 20, PPID: 1, Name: "com.apple.WebKit.WebContent", Responsible: testEmacs})
 
 	// Act
-	got := classify(Darwin, ids, testService, testSelf, 0, testSock, argvOf(nil))
+	got := classify(Darwin, ids, testService, testSelf, 0, testSock, testHolders, argvOf(nil))
 
 	// Assert
 	if want := map[int]Group{testSelf: {Process: ProcessDaemon}}; !reflect.DeepEqual(got.groups, want) {

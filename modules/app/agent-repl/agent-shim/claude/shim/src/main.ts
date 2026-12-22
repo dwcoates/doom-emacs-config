@@ -94,6 +94,7 @@ import {
   denyEveryTool,
   PER_TASK_STOP_AFFORDANCE,
 } from "./sdk/real-query.js";
+import { holderPlace } from "./sdk/held-child.js";
 import type { QueryLike } from "./sdk/types.js";
 import { createFakeQuery } from "./fake/index.js";
 import { forkFakeSession } from "./fake/fork.js";
@@ -1126,7 +1127,7 @@ export async function main(deps: MainDeps = PRODUCTION_MAIN_DEPS): Promise<void>
     ...(coldGateLaterMs === undefined ? {} : { coldGateLaterMs }),
     ...(watcherConclusionBudgetMs === undefined ? {} : { watcherConclusionBudgetMs }),
     // THE MOCKED VENDOR IS NO PROCESS, so there is no child to hold.
-    ...(args.fake ? { skipMcpSettle: true } : { holdVendorChild: true }),
+    ...(args.fake ? { skipMcpSettle: true } : { holdVendorChild: holderPlace(environment.stateDir, workspaceId) }),
     ...(shape === undefined ? {} : { carryShape: shape }),
     probeApiReachable,
     ...(networkResumeIntervalMs === undefined ? {} : { networkResumeIntervalMs }),

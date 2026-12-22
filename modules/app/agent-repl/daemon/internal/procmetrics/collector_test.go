@@ -162,7 +162,7 @@ func newHarness(t *testing.T, reader *fakeReader) *harness {
 	h := &harness{reader: reader, log: dlog.NewTestLogger(), reg: prometheus.NewRegistry()}
 	h.host = &fakeHost{processes: HostProcesses{Daemon: testSelf, Emacs: testEmacs}}
 	c, err := New(Deps{
-		Reader: reader, Self: testService, Peer: h.host, SockDir: testSock, DiskPath: "/state",
+		Reader: reader, Self: testService, Peer: h.host, SockDir: testSock, HolderDir: testHolders, DiskPath: "/state",
 		OnBattery: func() (bool, error) { return h.battery, h.powErr },
 		Log:       h.log,
 	})

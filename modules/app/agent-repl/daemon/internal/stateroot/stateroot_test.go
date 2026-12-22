@@ -72,6 +72,7 @@ func TestLayoutPaths(t *testing.T) {
 		{name: "sock dir", got: l.SockDir(), want: "/state/sock"},
 		{name: "shim dir", got: l.ShimDir(), want: "/state/shim"},
 		{name: "shim socket", got: l.ShimSocket("abcdef0123456789"), want: "/state/sock/abcdef0123456789.sock"},
+		{name: "vendor holder dir", got: l.VendorHolderDir(), want: "/state/vendor"},
 		{name: "intent dir", got: l.IntentDir(), want: "/state/intent"},
 		{name: "intent manifest", got: l.IntentManifest(), want: "/state/intent/manifest.json"},
 		{name: "held prompt dir", got: l.HeldPromptDir(), want: "/state/held-prompts"},
@@ -86,35 +87,34 @@ func TestLayoutPaths(t *testing.T) {
 	}
 }
 
-func TestCheckSocketPathBudgetFits(t *testing.T) {
-	// Arrange.
-	l, err := stateroot.Root("/state", "")
-	if err != nil {
-		t.Fatalf("Root() error = %v", err)
+func TestCheckSocketPathBudget(t *testing.T) {
+	// The longest path under a root is "<root>/vendor/<30 characters>".
+	const longest = 103 - len("/vendor/") - 30
+	tests := []struct {
+		name    string
+		rootLen int
+		fits    bool
+	}{
+		{name: "a short root fits", rootLen: len("/state"), fits: true},
+		{name: "the longest root whose vendor holder sockets fit", rootLen: longest, fits: true},
+		{name: "one byte more overflows, though a shim socket would fit", rootLen: longest + 1},
 	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange.
+			l, err := stateroot.Root("/"+strings.Repeat("d", tc.rootLen-1), "")
+			if err != nil {
+				t.Fatalf("Root() error = %v", err)
+			}
 
-	// Act.
-	got := l.CheckSocketPathBudget()
+			// Act.
+			got := l.CheckSocketPathBudget()
 
-	// Assert.
-	if got != nil {
-		t.Fatalf("CheckSocketPathBudget() = %v, want nil", got)
-	}
-}
-
-func TestCheckSocketPathBudgetOverflows(t *testing.T) {
-	// Arrange.
-	l, err := stateroot.Root("/"+strings.Repeat("d", 90), "")
-	if err != nil {
-		t.Fatalf("Root() error = %v", err)
-	}
-
-	// Act.
-	got := l.CheckSocketPathBudget()
-
-	// Assert.
-	if got == nil {
-		t.Fatal("CheckSocketPathBudget() = nil, want an overflow refusal")
+			// Assert.
+			if (got == nil) != tc.fits {
+				t.Fatalf("CheckSocketPathBudget() = %v, want fits = %v", got, tc.fits)
+			}
+		})
 	}
 }
 

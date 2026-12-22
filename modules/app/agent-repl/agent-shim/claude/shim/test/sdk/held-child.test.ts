@@ -22,11 +22,11 @@ import {
   heldChildRecord,
   heldChildSpawner,
   HOLDER_BIN_ENV,
-  HOLDER_DIR_ENV,
   holderBinaryPath,
-  holderDir,
+  holderPlace,
   type HeldChildControl,
   type HeldChildRef,
+  type HolderPlace,
 } from "../../src/sdk/held-child.js";
 import { logRecordsSince, logSinkMark, untilLogged } from "../log-records.js";
 import { testTempDir } from "../temp-dir.js";
@@ -171,7 +171,6 @@ function write(child: HeldChild, line: object): Promise<void> {
 
 afterEach(() => {
   delete process.env[HOLDER_BIN_ENV];
-  delete process.env[HOLDER_DIR_ENV];
   vi.restoreAllMocks();
   vi.useRealTimers();
 });
@@ -184,13 +183,8 @@ describe("where the holder and its files are", () => {
   it("takes the installed binary when the environment names none", () => {
     expect(holderBinaryPath()).toMatch(/\.cache\/agent-repl\/bin\/vendor-holder$/);
   });
-  it("takes the directory the environment names", () => {
-    process.env[HOLDER_DIR_ENV] = "/x/run";
-    expect(holderDir()).toBe("/x/run");
-  });
-  it("takes a directory short enough for a socket path when the environment names none", () => {
-    expect(holderDir()).toMatch(/\.cache\/agent-repl\/run\/vendor$/);
-    expect(path.join(holderDir(), "12345678.sock").length).toBeLessThan(104);
+  it("names a holder's files for the workspace, under the state root", () => {
+    expect(holderPlace("/state", "aaaa000011112222")).toEqual({ dir: "/state/vendor", workspace: "aaaa000011112222" });
   });
 });
 
@@ -331,6 +325,14 @@ describe("signalling a held child", () => {
       throw Object.assign(new Error("not permitted"), { code: "EPERM" });
     });
     expect(() => child.kill("SIGTERM")).toThrow("not permitted");
+  });
+
+  it("answers false for a group of ended processes nobody reaped yet", async () => {
+    const { child } = await attached();
+    vi.spyOn(process, "kill").mockImplementation(() => {
+      throw Object.assign(new Error("kill EPERM"), { code: "EPERM" });
+    });
+    expect(child.kill("SIGKILL")).toBe(false);
   });
 
   it("ends the child when the SDK aborts", async () => {
@@ -536,13 +538,15 @@ describe("letting a child go", () => {
 });
 
 describe("starting a child", () => {
+  let place: HolderPlace;
+
   /** A holder script whose body is BODY. */
   function installHolder(body: string): void {
     const dir = testTempDir("hc-bin-");
     const file = path.join(dir, "holder");
     fs.writeFileSync(file, `#!/bin/sh\n${body}\n`, { mode: 0o755 });
     process.env[HOLDER_BIN_ENV] = file;
-    process.env[HOLDER_DIR_ENV] = path.join(dir, "run");
+    place = holderPlace(dir, "aaaa000011112222");
   }
 
   /** The error CHILD reports, as the arguments `once` gives. */
@@ -552,7 +556,7 @@ describe("starting a child", () => {
 
   function spawned(over: Partial<SpawnOptions> = {}): { child: HeldChild; recorded: HeldChildRef[] } {
     const recorded: HeldChildRef[] = [];
-    const child = HeldChild.spawn(options(over), (ref) => recorded.push(ref));
+    const child = HeldChild.spawn(options(over), place, (ref) => recorded.push(ref));
     return { child, recorded };
   }
 
@@ -601,7 +605,7 @@ describe("starting a child", () => {
     const mark = logSinkMark();
     const { child, recorded } = spawned();
     expect(await once(child, "exit")).toEqual([null, "SIGKILL"]);
-    expect(recorded).toHaveLength(1);
+    expect(recorded.map((ref) => ref.socket.replace(/[0-9a-f]{8}\.sock$/, "ID.sock"))).toEqual([path.join(place.dir, "aaaa000011112222.ID.sock")]);
     expect(kills).toEqual(["group:SIGKILL"]);
     const [failed] = await untilLogged(mark, (records) => records.some((record) => record.level === "error"));
     expect(JSON.stringify(failed)).toContain("cannot bind");
@@ -611,7 +615,7 @@ describe("starting a child", () => {
     installHolder("exit 0");
     vi.spyOn(process, "kill").mockReturnValue(true);
     let held: HeldChildControl | undefined;
-    const spawner = heldChildSpawner({ source: { kind: "spawn", record: () => undefined }, onHeld: (child) => (held = child) });
+    const spawner = heldChildSpawner({ source: { kind: "spawn", place, record: () => undefined }, onHeld: (child) => (held = child) });
     const child = spawner(options()) as HeldChild;
     expect(held).toBe(child);
     await once(child, "exit");

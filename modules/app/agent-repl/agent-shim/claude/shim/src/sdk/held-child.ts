@@ -40,21 +40,30 @@ const LOGGER = bindLog("shim.sdk.held-child", { component: "shim-held-child", op
 /** Names the holder binary, for a suite or a world that builds its own. */
 export const HOLDER_BIN_ENV = "AGENT_REPL_VENDOR_HOLDER_BIN";
 
-/** Relocates the directory the holders' sockets and files live in. */
-export const HOLDER_DIR_ENV = "AGENT_REPL_VENDOR_HOLDER_DIR";
-
-/** The `vendor-holder` binary: the override, or where `bin/build-frontend.sh holder` installs it. */
+/** The `vendor-holder` binary: the override, or where `bin/build-frontend.sh vendor-holder` installs it. */
 export function holderBinaryPath(): string {
   const override = process.env[HOLDER_BIN_ENV];
   if (override !== undefined && override !== "") return override;
   return path.join(os.homedir(), ".cache", "agent-repl", "bin", "vendor-holder");
 }
 
-/** Where the holders' sockets and files live. Short, because a socket path is bounded at 104 bytes. */
-export function holderDir(): string {
-  const override = process.env[HOLDER_DIR_ENV];
-  if (override !== undefined && override !== "") return override;
-  return path.join(os.homedir(), ".cache", "agent-repl", "run", "vendor");
+/**
+ * Where a holder's socket and files are: DIR, under names that begin with
+ * WORKSPACE.
+ *
+ * THE NAME IS WHOSE CHILD IT IS, for a reader outside this shim. A child that
+ * outlived the shim that started it is nobody's descendant, so its process tree
+ * no longer says; the socket on the holder's command line does (the daemon's
+ * internal/procmetrics counts it by that).
+ */
+export interface HolderPlace {
+  readonly dir: string;
+  readonly workspace: string;
+}
+
+/** Where the holders of WORKSPACE's children are, under the daemon's state root as its shims' sockets are. */
+export function holderPlace(stateDir: string, workspace: string): HolderPlace {
+  return { dir: path.join(stateDir, "vendor"), workspace };
 }
 
 /**
@@ -189,7 +198,12 @@ export function heldChildRecord(file: string): HeldChildRecord {
 
 /** Where a held child comes from: this shim starts it, or takes it over. */
 export type HeldChildSource =
-  | { readonly kind: "spawn"; /** Told where the child is, before anything can need to find it. */ readonly record: (ref: HeldChildRef) => void }
+  | {
+      readonly kind: "spawn";
+      readonly place: HolderPlace;
+      /** Told where the child is, before anything can need to find it. */
+      readonly record: (ref: HeldChildRef) => void;
+    }
   | { readonly kind: "attach"; readonly cut: HeldChildCut };
 
 /** How a query asks for a held child, and is handed what drives it. */
@@ -201,7 +215,7 @@ export interface HeldChildRequest {
 /** The spawner a request makes: the SDK's child, held (sdk/real-query.ts, `vendorSpawner`). */
 export function heldChildSpawner({ source, onHeld }: HeldChildRequest): (options: SpawnOptions) => SpawnedProcess {
   return (options) => {
-    const child = source.kind === "spawn" ? HeldChild.spawn(options, source.record) : HeldChild.attach(options, source.cut);
+    const child = source.kind === "spawn" ? HeldChild.spawn(options, source.place, source.record) : HeldChild.attach(options, source.cut);
     onHeld(child);
     return child;
   };
@@ -331,13 +345,21 @@ function unrunnable(command: string, env: SpawnOptions["env"]): NodeJS.ErrnoExce
   return refusal ?? Object.assign(new Error(`${command} is on no PATH`), { code: "ENOENT" });
 }
 
-/** Signal PID, answering whether there was such a process. */
-function signal(pid: number, name: NodeJS.Signals): boolean {
+/**
+ * Signal PID, or the group -PID, answering whether anything there could still
+ * be signaled.
+ *
+ * A GROUP OF UNREAPED ZOMBIES ANSWERS EPERM ON DARWIN, not ESRCH. The holder
+ * and its child are both this user's, so EPERM for their group means only that:
+ * everything in it has ended. For one process it is still a refusal.
+ */
+export function signal(pid: number, name: NodeJS.Signals): boolean {
   try {
     process.kill(pid, name);
     return true;
   } catch (err) {
-    if ((err as NodeJS.ErrnoException).code === "ESRCH") return false;
+    const code = (err as NodeJS.ErrnoException).code;
+    if (code === "ESRCH" || (code === "EPERM" && pid < 0)) return false;
     throw err;
   }
 }
@@ -397,10 +419,9 @@ export class HeldChild extends EventEmitter implements SpawnedProcess, HeldChild
   }
 
   /** Start the child the SDK asked for, under a holder of its own. */
-  static spawn(options: SpawnOptions, record: (ref: HeldChildRef) => void): HeldChild {
-    const dir = holderDir();
+  static spawn(options: SpawnOptions, { dir, workspace }: HolderPlace, record: (ref: HeldChildRef) => void): HeldChild {
     fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
-    const base = path.join(dir, randomUUID().slice(0, 8));
+    const base = path.join(dir, `${workspace}.${randomUUID().slice(0, 8)}`);
     const files = { socket: `${base}.sock`, exitFile: `${base}.exit`, stderrFile: `${base}.err` };
     const refusal = unrunnable(options.command, options.env);
     if (refusal !== undefined) {

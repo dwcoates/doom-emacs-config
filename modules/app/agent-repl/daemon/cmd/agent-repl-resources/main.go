@@ -190,7 +190,7 @@ func build(o options, surfaces dlog.Surfaces, log dlog.Logger) (built, error) {
 	peer := &resourcesrpc.HostPeer{AddrPath: o.layout.DaemonAddr(), Call: resourcesrpc.DialHost(&http.Client{}), Log: log}
 	host := &hostpower.Host{}
 	collector, err := procmetrics.New(procmetrics.Deps{
-		Reader: procmetrics.Kernel{}, Self: os.Getpid(), Peer: peer, SockDir: o.layout.SockDir(), DiskPath: o.layout.Dir(),
+		Reader: procmetrics.Kernel{}, Self: os.Getpid(), Peer: peer, SockDir: o.layout.SockDir(), HolderDir: o.layout.VendorHolderDir(), DiskPath: o.layout.Dir(),
 		OnBattery: func() (bool, error) { return hostpower.OnBattery(host) }, Log: log,
 	})
 	if err != nil {
