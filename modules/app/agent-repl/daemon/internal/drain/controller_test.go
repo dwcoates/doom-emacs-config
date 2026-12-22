@@ -230,6 +230,28 @@ func TestShutdownNowForcesEverySessionDownBeforeExiting(t *testing.T) {
 	}
 }
 
+// TestShutdownNowStandsDownASubsectionLead pins that a space's lead is walked
+// like any other workspace: it runs a session of its own, and a walk that left
+// it out would let its shim outlive the daemon.
+func TestShutdownNowStandsDownASubsectionLead(t *testing.T) {
+	// Arrange
+	h := newHarness(t)
+	lead := h.subsectionLead(t)
+
+	// Act
+	if err := h.c.ShutdownNow(context.Background(), maintenanceReason()); err != nil {
+		t.Fatalf("ShutdownNow: %v", err)
+	}
+
+	// Assert
+	for _, call := range h.stand.Killed() {
+		if call.WS == lead {
+			return
+		}
+	}
+	t.Fatalf("stand-downs = %v, want the subsection's lead %s among them", h.stand.Killed(), lead)
+}
+
 // TestShutdownNowStandsDownAWorkspaceParkedAtAPermissionGate is the defect's
 // own shape: a turn parked at a permission gate never falls free on its own,
 // so a stop that waited for freeness would never come. `now` waits for none —
@@ -762,6 +784,30 @@ func TestSchedulingTakesTheDrainHoldOnEveryWorkspace(t *testing.T) {
 	}
 	if len(told) != 1 || told[0] != ws {
 		t.Fatalf("LeaseChanged calls = %v, want the held workspace %q", told, ws)
+	}
+}
+
+// TestSchedulingTakesTheDrainHoldOnASubsectionLead pins that a space's lead,
+// which takes prompts like any other workspace, is held with the rest.
+func TestSchedulingTakesTheDrainHoldOnASubsectionLead(t *testing.T) {
+	// Arrange
+	h := newHarness(t)
+	lead := h.subsectionLead(t)
+
+	// Act
+	if err := h.c.Schedule(context.Background(), wsm.DrainSchedule{
+		Reason: deployReason(t), Deadline: instant.Add(time.Hour), SetAt: instant,
+	}); err != nil {
+		t.Fatalf("Schedule: %v", err)
+	}
+
+	// Assert
+	lease, held, err := h.db.Lease(context.Background(), lead)
+	if err != nil {
+		t.Fatalf("Lease: %v", err)
+	}
+	if !held || lease.Holder != wsm.HolderDrain || lease.Policy != wsm.PolicyHold {
+		t.Fatalf("lease = (%+v, %v), want a drain lease holding the lead's intake", lease, held)
 	}
 }
 

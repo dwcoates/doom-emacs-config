@@ -664,7 +664,7 @@ func newHarness(t *testing.T, adjust ...func(*Deps)) *harness {
 	}
 	h.stand.db, h.stand.at = db, h.clock.Now
 	deps := Deps{
-		DB:            withoutQueueLeads{db},
+		DB:            withoutBuiltInLeads{db},
 		IdleCutoff:    time.Hour,
 		SweepEvery:    5 * time.Minute,
 		RefusalWindow: time.Minute,
@@ -864,6 +864,23 @@ func (h *harness) turnCut(t *testing.T, ws ids.WorkspaceID, ended time.Time, how
 	}
 }
 
+// subsectionLead makes a subsection of a repository whose main checkout it
+// registers first, and answers its lead, session-less as the store files it.
+func (h *harness) subsectionLead(t *testing.T) ids.WorkspaceID {
+	t.Helper()
+	main, err := h.db.Workspace(context.Background(), h.bare(t))
+	if err != nil {
+		t.Fatalf("Workspace: %v", err)
+	}
+	sub, err := h.db.CreateSubsection(context.Background(), main.Repo, "later")
+	if err != nil {
+		t.Fatalf("CreateSubsection: %v", err)
+	}
+	lead := ids.WorkspaceID(sub.ID)
+	h.freeness.SetFree(lead, true)
+	return lead
+}
+
 // bare registers one workspace with no session at all.
 func (h *harness) bare(t *testing.T) ids.WorkspaceID {
 	t.Helper()
@@ -985,18 +1002,21 @@ func testLifecycles(db wsm.DB, log dlog.Logger) *lifecycle.Registry {
 		log)
 }
 
-// withoutQueueLeads is the state client the controller under test reads, whose
-// workspace listing leaves out each repository's merge queue lead: registering
-// a repository files one beside its workspaces, and these tests count the
-// workspaces they registered, each with its session. The controller treats the
-// lead as it treats any listed workspace; it is the tests' counts that it
-// would shift.
-type withoutQueueLeads struct{ wsm.DB }
+// withoutBuiltInLeads is the state client the controller under test reads,
+// whose workspace listing leaves out each repository's merge queue and
+// one-shots leads: registering a repository files both beside its workspaces,
+// and these tests count the workspaces they registered, each with its session.
+// The controller treats such a lead as it treats any listed workspace; it is
+// the tests' counts that it would shift. A subsection's lead, which a test
+// makes on purpose, stays listed.
+type withoutBuiltInLeads struct{ wsm.DB }
 
-func (d withoutQueueLeads) ListWorkspaces(ctx context.Context) ([]wsm.Workspace, error) {
+func (d withoutBuiltInLeads) ListWorkspaces(ctx context.Context) ([]wsm.Workspace, error) {
 	all, err := d.DB.ListWorkspaces(ctx)
 	if err != nil {
 		return nil, err
 	}
-	return slices.DeleteFunc(all, func(ws wsm.Workspace) bool { return ws.Leads == wsm.SpaceMergeQueue }), nil
+	return slices.DeleteFunc(all, func(ws wsm.Workspace) bool {
+		return ws.Leads == wsm.SpaceMergeQueue || ws.Leads == wsm.SpaceOneShots
+	}), nil
 }
