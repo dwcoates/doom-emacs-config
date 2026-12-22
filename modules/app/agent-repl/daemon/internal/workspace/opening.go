@@ -118,7 +118,12 @@ func (f *Fleet) startWatcher(ctx context.Context, log dlog.Logger, ws ids.Worksp
 	// watch (its re-announced SessionStarted), and from then on nothing may
 	// start a second one on it.
 	if sinks.Lifecycle != nil {
-		sinks.Lifecycle = sessionNotingLifecycle{LifecycleSink: sinks.Lifecycle, fleet: f, client: client}
+		watched := &watchedShim{}
+		watched.Store(&client)
+		f.mu.Lock()
+		f.watching[ws] = watched
+		f.mu.Unlock()
+		sinks.Lifecycle = sessionNotingLifecycle{LifecycleSink: sinks.Lifecycle, fleet: f, shim: watched}
 	}
 	watcher, err := f.watch(context.WithoutCancel(ctx), ws, client, session, sinks, log)
 	if err != nil {
@@ -137,14 +142,14 @@ func (f *Fleet) startWatcher(ctx context.Context, log dlog.Logger, ws ids.Worksp
 	return watcher, nil
 }
 
-// sessionNotingLifecycle is the lifecycle sink a watcher of CLIENT is handed:
+// sessionNotingLifecycle is the lifecycle sink the watcher of SHIM is handed:
 // the shim stating the vendor session in force (its re-announcement, or a
 // rotation) is the shim saying a session runs on it, and the fleet records
-// that on the entry holding CLIENT before the sink takes the id.
+// that on the entry holding that shim before the sink takes the id.
 type sessionNotingLifecycle struct {
 	sessionwatcher.LifecycleSink
-	fleet  *Fleet
-	client shimclient.Client
+	fleet *Fleet
+	shim  *watchedShim
 }
 
 // OnDeparted hands the departure on, then records the death of a shim that
@@ -156,11 +161,12 @@ func (s sessionNotingLifecycle) OnDeparted(ws ids.WorkspaceID, departed sessionw
 	if departure.Ordered {
 		return
 	}
-	inflight.ForWorkspace(string(ws)).Go(func() { s.fleet.recordDeath(ws, s.client) })
+	client := *s.shim.Load()
+	inflight.ForWorkspace(string(ws)).Go(func() { s.fleet.recordDeath(ws, client) })
 }
 
 // OnVendorSessionID records the session running, then hands the id on.
 func (s sessionNotingLifecycle) OnVendorSessionID(ws ids.WorkspaceID, vendorSessionID string) {
-	s.fleet.noteSessionRunningOn(ws, s.client)
+	s.fleet.noteSessionRunningOn(ws, *s.shim.Load())
 	s.LifecycleSink.OnVendorSessionID(ws, vendorSessionID)
 }

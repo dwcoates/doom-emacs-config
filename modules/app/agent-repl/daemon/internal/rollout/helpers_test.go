@@ -477,6 +477,60 @@ type fakeShim struct {
 	// killHangs makes KillSession answer only when its context ends, as a
 	// shim whose vendor is unreachable does.
 	killHangs bool
+	// describeAnswer and describeErr are what DescribeCarry answers; the zero
+	// values say it reads carriedShape.
+	describeAnswer *shimv1.DescribeCarryResponse
+	describeErr    error
+	// detachAnswer and detachErr are what DetachSession answers; the zero
+	// values let the session go. detachReq is every one asked.
+	detachAnswer *shimv1.DetachSessionResponse
+	detachErr    error
+	detachReq    []*shimv1.DetachSessionRequest
+	// onDetach, when set, runs as DetachSession is asked.
+	onDetach func()
+	// staysOnHangUp keeps the process up through a HangUp, which otherwise
+	// ends it.
+	staysOnHangUp bool
+}
+
+// carriedShape is the session-state shape every fake shim reads.
+const carriedShape = "shape-1"
+
+// carriedPath is where a fake shim that let its session go left its state.
+const carriedPath = "/carry/ws.bin"
+
+// DescribeCarry answers the scripted shape.
+func (s *fakeShim) DescribeCarry(context.Context, *shimv1.DescribeCarryRequest) (*shimv1.DescribeCarryResponse, error) {
+	s.order.record("describe_carry")
+	if s.describeAnswer != nil || s.describeErr != nil {
+		return s.describeAnswer, s.describeErr
+	}
+	return &shimv1.DescribeCarryResponse{Result: &shimv1.DescribeCarryResponse_Success{Success: &shimv1.DescribeCarrySuccess{
+		Shape: &shimv1.CarryShape{Value: carriedShape}}}}, nil
+}
+
+// DetachSession answers the scripted detach.
+func (s *fakeShim) DetachSession(_ context.Context, req *shimv1.DetachSessionRequest) (*shimv1.DetachSessionResponse, error) {
+	s.order.record("detach_session")
+	if s.onDetach != nil {
+		s.onDetach()
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.detachReq = append(s.detachReq, req)
+	if s.detachAnswer != nil || s.detachErr != nil {
+		return s.detachAnswer, s.detachErr
+	}
+	return &shimv1.DetachSessionResponse{Result: &shimv1.DetachSessionResponse_Success{Success: &shimv1.DetachSessionSuccess{
+		Detached: &shimv1.DetachedSession{CarryPath: carriedPath}}}}, nil
+}
+
+// HangUp ends the process, as the real shim that let go leaves on it.
+func (s *fakeShim) HangUp() {
+	s.order.record("hang_up")
+	if !s.staysOnHangUp {
+		s.Reap()
+	}
 }
 
 func newFakeShim(pid int, order *steps) *fakeShim {
@@ -696,6 +750,54 @@ type fakeFleet struct {
 	adoptions []ids.WorkspaceID
 	resumes   []ids.WorkspaceID
 	order     *steps
+
+	// heldBack is what CarryHeldBack answers, and heldBackErr its failure.
+	heldBack    string
+	heldBackErr error
+	// takeUpErr is what TakeUp answers; takenUp every session it was handed.
+	takeUpErr error
+	takenUp   []*shimv1.DetachedSession
+	// takeUpCtxErr is the state of each TakeUp's context as it was asked.
+	takeUpCtxErr []error
+	// lost is every reason Lost was told.
+	lost []string
+}
+
+// CarryHeldBack answers the scripted hold.
+func (f *fakeFleet) CarryHeldBack(context.Context, ids.WorkspaceID) (string, error) {
+	return f.heldBack, f.heldBackErr
+}
+
+// HoldVerbs records the hold and its release.
+func (f *fakeFleet) HoldVerbs(ids.WorkspaceID) func() {
+	f.order.record("hold_verbs")
+	return func() { f.order.record("release_verbs") }
+}
+
+// LetGo records that the watcher was told.
+func (f *fakeFleet) LetGo(ids.WorkspaceID) { f.order.record("let_go") }
+
+// Lost records that the watcher was told.
+func (f *fakeFleet) Lost(_ ids.WorkspaceID, reason string) {
+	f.order.record("lost")
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.lost = append(f.lost, reason)
+}
+
+// TakeUp makes c the workspace's client, as the fleet does, unless it is
+// scripted to fail.
+func (f *fakeFleet) TakeUp(ctx context.Context, ws ids.WorkspaceID, c shimclient.Client, detached *shimv1.DetachedSession) error {
+	f.order.record("take_up")
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.takenUp = append(f.takenUp, detached)
+	f.takeUpCtxErr = append(f.takeUpCtxErr, ctx.Err())
+	if f.takeUpErr != nil {
+		return f.takeUpErr
+	}
+	f.live[ws] = c.(*fakeShim)
+	return nil
 }
 
 func newFakeFleet(order *steps) *fakeFleet {

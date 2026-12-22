@@ -1482,6 +1482,15 @@ func liveRefusal() *shimv1.KillSessionResponse {
 	}
 }
 
+// carriesNothing has the shim prelaunched for ws answer that it cannot take a
+// running session over, so a live refusal is waited out.
+func carriesNothing(h *harness, ws ids.WorkspaceID) {
+	fresh := newFakeShim(9999, h.order)
+	fresh.describeAnswer = &shimv1.DescribeCarryResponse{Result: &shimv1.DescribeCarryResponse_Failure{Failure: &shimv1.DescribeCarryFailure{
+		Detail: "this shim holds no carry"}}}
+	h.fleet.prelaunched[ws] = fresh
+}
+
 // deferredBounce asks for an unforced bounce of a free workspace whose shim
 // refuses the stand-down as live, and joins the run that deferred it. done
 // receives the requester's outcome, which a deferral never sends.
@@ -1489,6 +1498,7 @@ func deferredBounce(t *testing.T, h *harness, ws ids.WorkspaceID, reason Relaunc
 	t.Helper()
 	old = h.fleet.live[ws]
 	old.killAnswer = liveRefusal()
+	carriesNothing(h, ws)
 	done = make(chan error, 2)
 	if _, err := h.c.BounceShim(context.Background(), ws, reason, false, nil, func(err error) { done <- err }); err != nil {
 		t.Fatalf("BounceShim: %v", err)
@@ -1774,6 +1784,7 @@ func TestADeferredStaleBounceIsNotRefusedAsAlreadyBounced(t *testing.T) {
 	ws := staleReported(t, h)
 	old := h.fleet.live[ws]
 	old.killAnswer = liveRefusal()
+	carriesNothing(h, ws)
 	if _, err := h.c.CheckStaleness(context.Background(), ws, false); err != nil {
 		t.Fatalf("CheckStaleness: %v", err)
 	}

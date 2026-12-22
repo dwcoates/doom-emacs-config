@@ -114,7 +114,7 @@ var specs = []serviceSpec{
 	{name: ServiceDaemon, reload: "hand over", built: true, current: "already running the fresh build",
 		about: "Serves every workspace. A stale daemon starts its fresh build beside itself and hands each workspace over when it is free, so no turn is cut."},
 	{name: ServiceShim, reload: "replace", built: true, counted: "replaced", current: "every shim runs the fresh build",
-		about: "Hosts each workspace's Claude session. A stale shim is replaced at once when its workspace is free, and after its turn otherwise."},
+		about: "Hosts each workspace's Claude session. A stale shim is replaced at once, and its running turn and background work carry on under the new one. When the new build cannot take them over, it waits for them to end."},
 	{name: ServiceWebapp, reload: "reload", built: true, counted: "reloaded", current: "every web view runs the fresh build",
 		about: "Draws every workspace's feed. Each web view on an older build is told to reload, and is loaded once it reconnects on the fresh build."},
 	{name: ServiceElisp, reload: "reload", counted: "", current: "every Emacs runs the fresh elisp",

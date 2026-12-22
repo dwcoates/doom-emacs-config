@@ -12,6 +12,7 @@ import (
 	"agent-repld/internal/ids"
 	"agent-repld/internal/inflight"
 	"agent-repld/internal/sessionwatcher"
+	"agent-repld/internal/shimclient"
 	"agent-repld/internal/wsm"
 )
 
@@ -293,7 +294,10 @@ func TestAShimThatDiesRecordsItsSessionsEnd(t *testing.T) {
 				t.Fatalf("Start: %v", err)
 			}
 			inner := &departedSink{}
-			sink := sessionNotingLifecycle{LifecycleSink: inner, fleet: f.fleet, client: f.client}
+			var client shimclient.Client = f.client
+			watched := &watchedShim{}
+			watched.Store(&client)
+			sink := sessionNotingLifecycle{LifecycleSink: inner, fleet: f.fleet, shim: watched}
 
 			// Act
 			sink.OnDeparted(ws.ID, nil, sessionwatcher.Departure{Ordered: tc.ordered, Cause: sessionwatcher.DepartureLinkDead})
