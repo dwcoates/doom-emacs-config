@@ -400,6 +400,23 @@ the module defines no pass, no hold and no grace."
       (should (equal (list loaded agent-repl-test-pu--events) '(1 ((ensure "alpha"))))))
     (should (agent-repl-test-pu--said-p "elisp.page-unload.loaded" "ws=alpha" "reason=ungated"))))
 
+(ert-deftest agent-repl-test-pu-a-roster-push-loads-no-page-of-a-workspace-being-finished ()
+  "A finish ends the gate before the tab goes; the held-back page is not loaded."
+  ;; Arrange
+  (agent-repl-test-pu--with '("alpha")
+    (setq agent-repl-test-pu--pages nil
+          agent-repl-test-pu--status '(("alpha" . :cold-gate)))
+    (agent-repl-page-unload-note-shown "alpha")
+    (setq agent-repl-test-pu--events nil
+          agent-repl-test-pu--status '(("alpha" . :ready)))
+    (let ((agent-repl--departed-log-workspaces (make-hash-table :test 'equal)))
+      (agent-repl--log-note-workspace-departing "alpha")
+      ;; Act
+      (let ((loaded (agent-repl-page-unload--load-ungated "alpha")))
+        ;; Assert
+        (should-not loaded)
+        (should-not agent-repl-test-pu--events)))))
+
 (ert-deftest agent-repl-test-pu-a-roster-push-keeps-a-shown-page-held-back-while-gated ()
   "A roster push loads nothing for a page held back while its gate still stands."
   ;; Arrange

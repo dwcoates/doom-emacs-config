@@ -76,6 +76,7 @@
 (declare-function agent-repl--ws-get "agent-repl-workspace" (ws key))
 (declare-function agent-repl--ws-put "agent-repl-workspace" (ws key value))
 (declare-function agent-repl--live-ws-names "agent-repl-workspace" ())
+(declare-function agent-repl--log-workspace-departing-p "agent-repl-core" (ws))
 (declare-function agent-repl-webhost-ensure-page "webhost" (ws why))
 (declare-function agent-repl-webhost-has-page-p "webhost" (ws))
 (declare-function agent-repl-webhost-hold-back "webhost" (ws))
@@ -182,8 +183,12 @@ crossed a load the gate's answer made, has nothing left to load."
   "Load WS's page when it is held back on screen but the verdict holds it now.
 The user answered the gate, or it was retracted, while the load button
 stood; the daemon's verdict, which holds no page at a gate, holds it again.
-A status flicker moves no verdict, so it loads nothing.  Non-nil if loaded."
+A status flicker moves no verdict, so it loads nothing.  A workspace this
+editor is finishing loads nothing either: its finish ends the session, and
+the gate with it, a moment before the tab goes, and loading the page then
+held the tab up about 200ms.  Non-nil if loaded."
   (when (and (agent-repl-page-unloaded-p ws)
+             (not (agent-repl--log-workspace-departing-p ws))
              (equal ws agent-repl-page-unload--shown)
              (agent-repl-webhost-held-back-p ws)
              (agent-repl-roster-page-loaded-p ws))
