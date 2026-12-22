@@ -16,7 +16,7 @@
  */
 import type { Ticker } from "../clock.js";
 import { formatElapsed } from "../duration.js";
-import { createListeners } from "../listeners.js";
+import { createStandingFact } from "../standing-fact.js";
 import { createLogger } from "../log.js";
 import { lineCell } from "./activity-cell.js";
 import { footerClockSpan } from "./clock-span.js";
@@ -47,16 +47,16 @@ export interface RestartStanding {
 
 /** No restart, until the lifecycle records one. */
 export function createRestartStanding(): RestartStanding {
-  let standing: RestartLine | null = null;
-  const listeners = createListeners();
+  const standing = createStandingFact<RestartLine | null>(null);
   return {
-    current: () => standing,
+    current: standing.current,
     stand(line) {
-      if (line === null && standing === null) return;
+      const previous = standing.current();
+      if (line === null && previous === null) return;
       if (line === null) {
         log.info("no daemon restart is in play; the footer's restart line comes down", {
           operation: "footer.restart-line.cleared",
-          context: { previous: standing?.arm },
+          context: { previous: previous?.arm },
         });
       } else {
         log.info("a daemon restart is in play; drawing it as the footer's activity line", {
@@ -64,12 +64,9 @@ export function createRestartStanding(): RestartStanding {
           context: { arm: line.arm, cause: line.cause, words: line.words, at_ms: line.atMs },
         });
       }
-      standing = line;
-      listeners.notify();
+      standing.set(line);
     },
-    subscribe(listener) {
-      return listeners.add(listener);
-    },
+    subscribe: standing.subscribe,
   };
 }
 

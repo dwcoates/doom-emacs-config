@@ -10,7 +10,7 @@
  */
 import type { UserSaid } from "../../../proto/gen/ts/conversation/v1/user_pb";
 import { createLogger } from "../log.js";
-import { createListeners } from "../listeners.js";
+import { createStandingFact } from "../standing-fact.js";
 
 const log = createLogger("webapp.held.editor-ingress");
 
@@ -36,20 +36,16 @@ export interface EditorIngressView {
 
 /** An empty list, until the editor states one. */
 export function createEditorIngressView(): EditorIngressView {
-  let standing: readonly EditorIngressEntry[] = [];
-  const listeners = createListeners();
+  const standing = createStandingFact<readonly EditorIngressEntry[]>([]);
   return {
-    entries: () => standing,
+    entries: standing.current,
     set(entries) {
       log.info("the editor's held-prompt ingress entries changed", {
         operation: "held.editor-ingress",
-        context: { from: standing.length, to: entries.length, keys: entries.map((e) => e.key) },
+        context: { from: standing.current().length, to: entries.length, keys: entries.map((e) => e.key) },
       });
-      standing = entries;
-      listeners.notify();
+      standing.set(entries);
     },
-    subscribe(listener) {
-      return listeners.add(listener);
-    },
+    subscribe: standing.subscribe,
   };
 }

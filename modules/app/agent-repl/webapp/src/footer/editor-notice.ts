@@ -14,7 +14,7 @@
  * (footer.ts, `pageLine`), because it answers what the reader just did.
  */
 import type { Ticker } from "../clock.js";
-import { createListeners } from "../listeners.js";
+import { createStandingFact } from "../standing-fact.js";
 import { createLogger } from "../log.js";
 import { lineCell } from "./activity-cell.js";
 import { textLine } from "./parts.js";
@@ -46,21 +46,17 @@ export interface EditorNotices {
 
 /** No notice, until the editor raises one. */
 export function createEditorNotices(): EditorNotices {
-  let newest: EditorNotice | null = null;
-  const listeners = createListeners();
+  const newest = createStandingFact<EditorNotice | null>(null);
   return {
-    current: () => newest,
+    current: newest.current,
     raise(text, atMs) {
       log.info("the editor raised a composer notice; drawing it over the footer's activity", {
         operation: "footer.editor-notice",
         context: { text, at_ms: atMs, expires_at_ms: atMs + EDITOR_NOTICE_WINDOW_MS },
       });
-      newest = { text, atMs };
-      listeners.notify();
+      newest.set({ text, atMs });
     },
-    subscribe(listener) {
-      return listeners.add(listener);
-    },
+    subscribe: newest.subscribe,
   };
 }
 

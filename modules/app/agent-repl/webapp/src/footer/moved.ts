@@ -18,7 +18,7 @@
  * is mounted before the footer, so the move is held here
  * (`createWorkspaceMove`) and the footer reads it on every draw.
  */
-import { createListeners } from "../listeners.js";
+import { createStandingFact } from "../standing-fact.js";
 import { createLogger } from "../log.js";
 import type { Ticker } from "../clock.js";
 import { lineCell } from "./activity-cell.js";
@@ -41,21 +41,17 @@ export interface WorkspaceMove {
 
 /** No move, until the lifecycle records one. */
 export function createWorkspaceMove(): WorkspaceMove {
-  let address: string | null = null;
-  const listeners = createListeners();
+  const address = createStandingFact<string | null>(null);
   return {
-    current: () => address,
+    current: address.current,
     moved(to) {
       log.info("the workspace moved to {address}; drawing it as the footer's activity line", {
         operation: "footer.moved",
-        context: { previous: address },
+        context: { previous: address.current() },
       }, { address: to });
-      address = to;
-      listeners.notify();
+      address.set(to);
     },
-    subscribe(listener) {
-      return listeners.add(listener);
-    },
+    subscribe: address.subscribe,
   };
 }
 
