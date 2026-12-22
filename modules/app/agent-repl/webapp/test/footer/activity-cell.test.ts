@@ -3,8 +3,10 @@
  * activity-cell — the strip's one activity cell, and the replacement every
  * line standing in for the daemon's goes through.
  */
-import { describe, expect, it } from "vitest";
-import { ACTIVITY_CELL_CLASS, activityCell, replaceActivityCell } from "../../src/footer/activity-cell.js";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createTicker } from "../../src/clock.js";
+import { footerCountdownSpan } from "../../src/footer/activity.js";
+import { ACTIVITY_CELL_CLASS, activityCell, lineCell, replaceActivityCell } from "../../src/footer/activity-cell.js";
 import { captureLogRecords, forwardedRecord } from "../log-capture.js";
 
 /** A strip holding the given cells' classes, in order. */
@@ -39,12 +41,51 @@ describe("activityCell", () => {
   });
 });
 
+describe("lineCell", () => {
+  const NOW = 1_800_000_000_000;
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(NOW);
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  /** A line reading TEXT. */
+  function lineOf(text: string): HTMLElement {
+    const line = document.createElement("span");
+    line.textContent = text;
+    return line;
+  }
+
+  it("names the kind of line on the cell", () => {
+    const cell = lineCell({ arm: "cause", line: lineOf("x"), age: null }, createTicker(1000));
+    expect(cell.getAttribute("data-arm")).toBe("cause");
+  });
+
+  it("titles the cell with the line alone, never its age", () => {
+    const cell = lineCell({ arm: "cause", line: lineOf("the line"), age: lineOf(" · 2m ago") }, createTicker(1000));
+    expect([cell.title, cell.textContent]).toEqual(["the line", "the line · 2m ago"]);
+  });
+
+  it("keeps the title on a countdown in the line", () => {
+    // Arrange
+    const ticker = createTicker(1000);
+    const line = footerCountdownSpan(ticker, undefined, "in ", NOW + 5000);
+    const cell = lineCell({ arm: "x", line, age: null }, ticker);
+    // Act
+    vi.advanceTimersByTime(1000);
+    // Assert
+    expect(cell.title).toBe("in 4s");
+  });
+});
+
 describe("replaceActivityCell", () => {
   it("puts the cell in the strip's activity cell's place", () => {
     // Arrange
     const strip = stripOf("footer-status", ACTIVITY_CELL_CLASS, "footer-clock");
     // Act
-    replaceActivityCell(strip, standIn(), "test.no-cell", {});
+    replaceActivityCell(strip, standIn());
     // Assert
     expect([...strip.children].map((c) => c.getAttribute("data-arm") ?? c.className)).toEqual([
       "footer-status",
@@ -58,17 +99,17 @@ describe("replaceActivityCell", () => {
     ["two activity cells", stripOf(ACTIVITY_CELL_CLASS, ACTIVITY_CELL_CLASS)],
   ])("refuses a strip with %s", (_name, strip) => {
     // Act / Assert
-    expect(() => replaceActivityCell(strip, standIn(), "test.no-cell", {})).toThrow(/activity cells, not one/);
+    expect(() => replaceActivityCell(strip, standIn())).toThrow(/activity cells, not one/);
   });
 
-  it("records the refusal at error under the caller's operation, with its context and the count", async () => {
+  it("records the refusal at error, with the kind of line and the count", async () => {
     // Arrange
     const capture = captureLogRecords();
     // Act
-    expect(() => replaceActivityCell(stripOf("footer-status"), standIn(), "test.no-cell", { line: "x" })).toThrow();
+    expect(() => replaceActivityCell(stripOf("footer-status"), standIn())).toThrow();
     // Assert
-    const record = await forwardedRecord(capture, "test.no-cell");
-    expect([record.level.case, record.context?.cells, record.context?.line]).toEqual(["error", 0, "x"]);
+    const record = await forwardedRecord(capture, "footer.activity-cell.not-one");
+    expect([record.level.case, record.context?.cells, record.context?.arm]).toEqual(["error", 0, "stand-in"]);
   });
 
   it("leaves the strip as it was when it refuses", () => {
@@ -76,7 +117,7 @@ describe("replaceActivityCell", () => {
     const strip = stripOf("footer-status");
     const before = strip.innerHTML;
     // Act
-    expect(() => replaceActivityCell(strip, standIn(), "test.no-cell", {})).toThrow();
+    expect(() => replaceActivityCell(strip, standIn())).toThrow();
     // Assert
     expect(strip.innerHTML).toBe(before);
   });

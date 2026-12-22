@@ -7,7 +7,6 @@ import { WatchFooterResponseSchema } from "../../../proto/gen/ts/agentrepl/v1/en
 import {
   FooterExpandedFocusSchema,
   FooterStripSchema,
-  type FooterStatus,
   type FooterView,
 } from "../../../proto/gen/ts/frontend/v1/footer_pb";
 import { TICKING_ATTRIBUTE } from "../../src/feed/ticking.js";
@@ -22,8 +21,9 @@ import {
   readSelection,
   writeSelection,
 } from "../../src/footer/footer.js";
-import { createEditorNotices, type EditorNotices } from "../../src/footer/editor-notice.js";
+import { EDITOR_NOTICE_WINDOW_MS, createEditorNotices, type EditorNotices } from "../../src/footer/editor-notice.js";
 import { createWorkspaceMove, type WorkspaceMove } from "../../src/footer/moved.js";
+import { createRestartStanding, type RestartLine, type RestartStanding } from "../../src/footer/restart-line.js";
 import {
   AGENT_ROW,
   CRON_ROW,
@@ -45,7 +45,6 @@ import {
   reportClientFailure,
 } from "../../src/rpc/link.js";
 import { cascadedValue, installStylesheet } from "../stylesheet.js";
-import { enduringLine } from "./enduring-line.js";
 import { createPresence, pagePresence, type Presence, type PresenceSource } from "../../src/presence.js";
 
 const NOW = FOOTER_TEST_NOW;
@@ -62,6 +61,8 @@ afterEach(() => {
   // ones included -- when a later test reports a failure. Production disposes
   // its one footer; the suite does the same.
   while (mounted.length > 0) mounted.pop()?.dispose();
+  // Before the real clock is back: a spy on a timer put back later puts the fake one back.
+  vi.restoreAllMocks();
   vi.useRealTimers();
 });
 
@@ -79,6 +80,7 @@ function mount(
   presence: Pick<Presence, "shown" | "onChange" | "embedded"> = pagePresence(),
   editorNotices: EditorNotices = createEditorNotices(),
   workspaceMove: WorkspaceMove = createWorkspaceMove(),
+  restart: RestartStanding = createRestartStanding(),
 ) {
   const host = document.createElement("div");
   document.body.replaceChildren(host);
@@ -87,6 +89,7 @@ function mount(
     presence,
     editorNotices,
     workspaceMove,
+    restart,
   });
   mounted.push(footer);
   return { host, h, footer };
@@ -121,25 +124,6 @@ describe("buildWatchFooterRequest", () => {
   });
 });
 
-/** A thinking status whose activity is the daemon's compaction line. */
-function compactingStatus(text: string): FooterStatus["status"] {
-  return {
-    case: "working",
-    value: {
-      substatus: { case: "compacting", value: {} },
-      activity: {
-        tier: {
-          case: "salient",
-          value: {
-            at: { atMs: BigInt(NOW) },
-            kind: { case: "compaction", value: { text } },
-          },
-        },
-      },
-    },
-  } as unknown as FooterStatus["status"];
-}
-
 // THE COMPACTION LINE IS PUBLISHED PAGE-WIDE (owner's report, 2026-09-14): the
 // cold-gate card waits on the compaction its own click started, and the daemon
 // composes the only sentence there is for it on THIS stream.
@@ -157,29 +141,17 @@ describe("mountFooter: the compaction line it publishes", () => {
     const { h } = mount();
     await settle();
     // Act
-    h.tail.push(
-      pushView(
-        footerView({
-          strip: strip({ status: compactingStatus("compacting · 412 of 900") }),
-        }),
-      ),
-    );
+    h.tail.push(pushView(footerView({ compactionProgress: "compacting · 412 of 900" })));
     await settle();
     // Assert
     expect(compactionProgress()).toBe("compacting · 412 of 900");
   });
 
-  it("publishes nothing for a push whose activity is some other arm", async () => {
+  it("drops the line on a push that carries no compaction", async () => {
     // Arrange
     const { h } = mount();
     await settle();
-    h.tail.push(
-      pushView(
-        footerView({
-          strip: strip({ status: compactingStatus("compacting · 412 of 900") }),
-        }),
-      ),
-    );
+    h.tail.push(pushView(footerView({ compactionProgress: "compacting · 412 of 900" })));
     await settle();
     // Act
     h.tail.push(pushView(footerView()));
@@ -192,13 +164,7 @@ describe("mountFooter: the compaction line it publishes", () => {
     // Arrange
     const { h, footer } = mount();
     await settle();
-    h.tail.push(
-      pushView(
-        footerView({
-          strip: strip({ status: compactingStatus("compacting · 412 of 900") }),
-        }),
-      ),
-    );
+    h.tail.push(pushView(footerView({ compactionProgress: "compacting · 412 of 900" })));
     await settle();
     // Act
     footer.dispose();
@@ -1804,166 +1770,229 @@ describe("mountFooter: the expanded section's scroll is the reader's", () => {
   });
 });
 
-// ---- the transient's expiry: the one re-render the footer schedules --------
+// ---- the page's own lines -----------------------------------------------------
 
-/** The status arms whose cell carries the unpinned tiers these tests push. */
-type TransientStatus = "idle" | "working" | "background";
-
-/** A view whose cell, under STATUS, carries a hook transient lapsing at EXPIRESATMS. */
-function transientView(
-  name: string,
-  expiresAtMs: number,
-  enduring: Record<string, unknown> = {},
-  status: TransientStatus = "idle",
-): ReturnType<typeof footerView> {
-  return footerView({
-    strip: strip({
-      status: {
-        case: status,
-        value: {
-          ...(status === "working"
-            ? { substatus: { case: "thinking", value: {} } }
-            : {}),
-          activity: {
-            tier: {
-              case: "unpinned",
-              value: {
-                transient: {
-                  at: { atMs: BigInt(NOW) },
-                  expiry: { expiresAtMs: BigInt(expiresAtMs) },
-                  kind: { case: "hook", value: { name } },
-                },
-                enduring: enduringLine(enduring),
-              },
-            },
-          },
-        },
-      } as never,
-    }),
-  });
+/** The kind of line the drawn activity cell holds. */
+function armOf(host: HTMLElement): string | null | undefined {
+  return host.querySelector(".footer-activity")?.getAttribute("data-arm");
 }
 
-/** The drawn activity cell's tier. */
-function tierOf(host: HTMLElement): string | null | undefined {
-  return host.querySelector(".footer-activity")?.getAttribute("data-tier");
+/** Mount a footer with the page's own lines on hand, one push drawn. */
+async function mountWithLines() {
+  const notices = createEditorNotices();
+  const move = createWorkspaceMove();
+  const restart = createRestartStanding();
+  const drawn = mount(harness(), async () => true, pagePresence(), notices, move, restart);
+  await settle();
+  drawn.h.tail.push(pushView(footerView()));
+  await settle();
+  return { ...drawn, notices, move, restart };
 }
 
-describe("mountFooter: the transient's expiry", () => {
-  it("draws the pushed transient while it is live", async () => {
-    const { host, h } = mount();
-    await settle();
-    h.tail.push(pushView(transientView("fmt", NOW + 10_000)));
-    await settle();
-    expect(host.querySelector(".footer-activity-hook")?.textContent).toBe(
-      "fmt",
-    );
-  });
+/** A maintenance restart scheduled a minute out. */
+const SCHEDULED: RestartLine = {
+  arm: "restartScheduled",
+  cause: "maintenance",
+  words: "maintenance",
+  atMs: NOW + 60_000,
+};
 
-  it("redraws the enduring line at the expiry instant with no push", async () => {
+describe("mountFooter: the editor's notice", () => {
+  it("is drawn over the daemon's line with no push after it", async () => {
     // Arrange
-    const { host, h } = mount();
-    await settle();
-    h.tail.push(pushView(transientView("fmt", NOW + 10_000)));
+    const { host, notices } = await mountWithLines();
+    // Act
+    notices.raise("send refused: merging", NOW);
+    // Assert
+    expect(host.querySelector(".footer-activity-editor-notice")?.textContent).toBe("send refused: merging");
+  });
+
+  it("gives the cell back to the daemon's line after five seconds with no push", async () => {
+    // Arrange
+    const { host, notices } = await mountWithLines();
+    notices.raise("n", NOW);
+    // Act
+    await vi.advanceTimersByTimeAsync(5_000);
+    // Assert
+    expect(armOf(host)).toBe("usage");
+  });
+
+  it("stays drawn until its window ends, across a push", async () => {
+    // Arrange
+    const { host, h, notices } = await mountWithLines();
+    notices.raise("n", NOW);
+    // Act
+    h.tail.push(pushView(footerView()));
+    await vi.advanceTimersByTimeAsync(4_000);
+    // Assert
+    expect(armOf(host)).toBe("editorNotice");
+  });
+
+  it("starts a new window at a newer notice", async () => {
+    // Arrange
+    const { host, notices } = await mountWithLines();
+    notices.raise("first", NOW);
+    await vi.advanceTimersByTimeAsync(3_000);
+    // Act
+    notices.raise("second", NOW + 3_000);
+    await vi.advanceTimersByTimeAsync(3_000);
+    // Assert: the first one's end passed and the newer one still stands.
+    expect(host.querySelector(".footer-activity-editor-notice")?.textContent).toBe("second");
+  });
+
+  it("covers a deploy's progress", async () => {
+    // Arrange
+    const { host, h, notices } = await mountWithLines();
+    h.tail.push(pushView(footerView({ strip: strip({ deploy: { phase: { case: "installing", value: {} } } }) })));
     await settle();
     // Act
-    await vi.advanceTimersByTimeAsync(10_000);
+    notices.raise("n", NOW);
     // Assert
-    expect(tierOf(host)).toBe("enduring");
+    expect(armOf(host)).toBe("editorNotice");
   });
 
-  // THE QUIET TIER IS RETIRED (owner ruling, 2026-10-01): under the statuses
-  // that once carried a quiet-stretch line, a lapsed transient gives way to
-  // the enduring line and nothing else.
-  it.each(["working", "background"] as const)(
-    "redraws the enduring line at the expiry instant under %s",
-    async (status) => {
-      // Arrange
-      const { host, h } = mount();
-      await settle();
-      h.tail.push(pushView(transientView("fmt", NOW + 10_000, {}, status)));
-      await settle();
-      // Act
-      await vi.advanceTimersByTimeAsync(10_000);
-      // Assert
-      expect(tierOf(host)).toBe("enduring");
-    },
-  );
-
-  it("keeps the transient drawn until the instant arrives", async () => {
-    const { host, h } = mount();
-    await settle();
-    h.tail.push(pushView(transientView("fmt", NOW + 10_000)));
-    await settle();
-    await vi.advanceTimersByTimeAsync(9_000);
-    expect(tierOf(host)).toBe("transient");
+  it("covers the hovered bubble's stamp", async () => {
+    // Arrange
+    const { host, footer, notices } = await mountWithLines();
+    footer.showHoverStamp(hoveredUsage("2.1k"));
+    // Act
+    notices.raise("n", NOW);
+    // Assert
+    expect(armOf(host)).toBe("editorNotice");
   });
 
-  it("replaces the pending re-render when a newer transient is pushed", async () => {
-    // Arrange: the first transient would lapse at +10s.
-    const { host, h } = mount();
-    await settle();
-    h.tail.push(pushView(transientView("first", NOW + 10_000)));
-    await settle();
-    // Act: a newer one, pushed at +5s, lapses at +15s.
-    await vi.advanceTimersByTimeAsync(5_000);
-    h.tail.push(pushView(transientView("second", NOW + 15_000)));
-    await settle();
-    await vi.advanceTimersByTimeAsync(5_000);
-    // Assert: the first instant passed and the newer transient still stands.
-    expect(host.querySelector(".footer-activity-hook")?.textContent).toBe(
-      "second",
-    );
+  it("covers a daemon restart", async () => {
+    // Arrange
+    const { host, notices, restart } = await mountWithLines();
+    restart.stand(SCHEDULED);
+    // Act
+    notices.raise("n", NOW);
+    // Assert
+    expect(armOf(host)).toBe("editorNotice");
   });
 
-  it("cancels the pending re-render when a push carries no transient", async () => {
-    const { h } = mount();
-    await settle();
-    h.tail.push(pushView(transientView("fmt", NOW + 10_000)));
-    await settle();
-    const before = vi.getTimerCount();
-    h.tail.push(pushView(footerView()));
-    await settle();
-    expect(vi.getTimerCount()).toBe(before - 1);
-  });
-
-  it("cancels the pending re-render on dispose", async () => {
-    const { h, footer } = mount();
-    await settle();
-    h.tail.push(pushView(transientView("fmt", NOW + 10_000)));
-    await settle();
-    const before = vi.getTimerCount();
+  it("leaves no pending re-render on dispose", async () => {
+    // Arrange
+    const { footer, notices } = await mountWithLines();
+    const set = vi.spyOn(globalThis, "setTimeout");
+    const cleared = vi.spyOn(globalThis, "clearTimeout");
+    notices.raise("n", NOW);
+    // The re-render is the one timer set for the notice's own window.
+    const pending: unknown = set.mock.results[set.mock.calls.findIndex(([, ms]) => ms === EDITOR_NOTICE_WINDOW_MS)]?.value;
+    // Act
     footer.dispose();
-    // The dispose also drops the stream's and the clocks' timers; the expiry
-    // is gone with them, so nothing is left to fire at the instant.
-    expect(vi.getTimerCount()).toBeLessThan(before);
-    await vi.advanceTimersByTimeAsync(10_000);
-    expect(vi.getTimerCount()).toBe(0);
+    // Assert
+    expect(pending).toBeDefined();
+    expect(cleared).toHaveBeenCalledWith(pending);
   });
 
-  it("files an enduring line that cannot be drawn at the expiry, rather than throwing", async () => {
-    // ARRANGE: the enduring usage's reset instant does not fit a JS number,
-    // which only the expiry's redraw reaches.
-    const { h } = mount();
-    await settle();
+  it("files a daemon line that cannot be drawn at the notice's end, rather than throwing", async () => {
+    // Arrange: the push's activity names no source, which only the redraw
+    // under no notice reaches.
+    const { h, notices } = await mountWithLines();
+    notices.raise("n", NOW);
     h.tail.push(
-      pushView(
-        transientView("fmt", NOW + 10_000, {
-          usage: {
-            overage: {
-              newsworthy: false,
-              utilization: 0.1,
-              resetsAtS: 2n ** 62n,
-            },
-          },
-        }),
-      ),
+      pushView(footerView({ strip: strip({ status: { case: "idle", value: { activity: {} } } as never }) })),
     );
     await settle();
     h.sink.reported.length = 0;
-    // ACT
-    await vi.advanceTimersByTimeAsync(10_000);
-    // ASSERT
+    // Act
+    await vi.advanceTimersByTimeAsync(5_000);
+    // Assert
     expect(h.sink.reported).toContain("frameUndecodable");
+  });
+});
+
+describe("mountFooter: a daemon restart", () => {
+  afterEach(() => {
+    clearClientFailures();
+  });
+
+  it("is drawn over the status's line with no push after it", async () => {
+    // Arrange
+    const { host, restart } = await mountWithLines();
+    // Act
+    restart.stand(SCHEDULED);
+    // Assert
+    expect(host.querySelector(".footer-activity")?.textContent).toBe(
+      "daemon restart scheduled · maintenance · in 1m",
+    );
+  });
+
+  it("stands across pushes until the restart is over", async () => {
+    // Arrange
+    const { host, h, restart } = await mountWithLines();
+    restart.stand(SCHEDULED);
+    // Act
+    h.tail.push(pushView(footerView()));
+    await vi.advanceTimersByTimeAsync(120_000);
+    // Assert
+    expect(armOf(host)).toBe("restartScheduled");
+  });
+
+  it("gives the cell back once the restart is over", async () => {
+    // Arrange
+    const { host, restart } = await mountWithLines();
+    restart.stand(SCHEDULED);
+    // Act
+    restart.stand(null);
+    // Assert
+    expect(armOf(host)).toBe("usage");
+  });
+
+  it("covers a deploy's progress", async () => {
+    // Arrange
+    const { host, h, restart } = await mountWithLines();
+    h.tail.push(pushView(footerView({ strip: strip({ deploy: { phase: { case: "installing", value: {} } } }) })));
+    await settle();
+    // Act
+    restart.stand(SCHEDULED);
+    // Assert
+    expect(armOf(host)).toBe("restartScheduled");
+  });
+
+  it("stands over the client's own verdict's line, keeping its status", async () => {
+    // Arrange
+    const { host, restart } = await mountWithLines();
+    reportClientFailure("unary_transport", "AnswerColdGate: unavailable");
+    // Act
+    restart.stand(SCHEDULED);
+    // Assert
+    expect([host.querySelector(".footer-status")?.getAttribute("data-arm"), armOf(host)]).toEqual([
+      "disconnected",
+      "restartScheduled",
+    ]);
+  });
+
+  it("gives way to the hovered bubble's stamp", async () => {
+    // Arrange
+    const { host, footer, restart } = await mountWithLines();
+    restart.stand(SCHEDULED);
+    // Act
+    footer.showHoverStamp(hoveredUsage("2.1k"));
+    // Assert
+    expect(armOf(host)).toBe("hover-stamp");
+  });
+
+  it("is drawn alone before the first push", async () => {
+    // Arrange
+    const restart = createRestartStanding();
+    const { host } = mount(harness(), async () => true, pagePresence(), createEditorNotices(), createWorkspaceMove(), restart);
+    await settle();
+    // Act
+    restart.stand(SCHEDULED);
+    // Assert
+    expect([host.querySelectorAll(".footer-strip > *").length, armOf(host)]).toEqual([1, "restartScheduled"]);
+  });
+
+  it("stops redrawing for a restart once disposed", async () => {
+    // Arrange
+    const { host, footer, restart } = await mountWithLines();
+    footer.dispose();
+    // Act
+    restart.stand(SCHEDULED);
+    // Assert
+    expect(host.childElementCount).toBe(0);
   });
 });
 
@@ -2030,7 +2059,7 @@ describe("mountFooter: the hovered bubble's stamp stands in for the activity lin
     // Act
     footer.showHoverStamp(hoveredUsage("2.1k"));
     // Assert
-    expect([tierOf(host), host.querySelector(".footer-activity")?.textContent]).toEqual(["hover", "Response 2.1k tokens, 1m 30s"]);
+    expect([armOf(host), host.querySelector(".footer-activity")?.textContent]).toEqual(["hover-stamp", "Response 2.1k tokens, 1m 30s"]);
   });
 
   it("gives the cell back to the daemon's line once the usage is withdrawn", async () => {
@@ -2039,12 +2068,12 @@ describe("mountFooter: the hovered bubble's stamp stands in for the activity lin
     await settle();
     h.tail.push(pushView(footerView()));
     await settle();
-    const daemon = tierOf(host);
+    const daemon = armOf(host);
     footer.showHoverStamp(hoveredUsage("2.1k"));
     // Act
     footer.showHoverStamp(null);
     // Assert
-    expect([daemon !== "hover", tierOf(host)]).toEqual([true, daemon]);
+    expect([daemon !== "hover-stamp", armOf(host)]).toEqual([true, daemon]);
   });
 
   it("keeps the usage across a push, until it is withdrawn", async () => {
@@ -2058,7 +2087,7 @@ describe("mountFooter: the hovered bubble's stamp stands in for the activity lin
     h.tail.push(pushView(footerView()));
     await settle();
     // Assert
-    expect(tierOf(host)).toBe("hover");
+    expect(armOf(host)).toBe("hover-stamp");
   });
 
   it("draws one activity cell, never the daemon's line beside the usage", async () => {
@@ -2083,17 +2112,17 @@ describe("mountFooter: the hovered bubble's stamp stands in for the activity lin
     // Act
     footer.showHoverStamp(hoveredUsage("2.1k"));
     // Assert
-    expect([host.querySelector(".footer-status")?.getAttribute("data-arm"), tierOf(host)]).toEqual(["disconnected", "hover"]);
+    expect([host.querySelector(".footer-status")?.getAttribute("data-arm"), armOf(host)]).toEqual(["disconnected", "hover-stamp"]);
   });
 
-  it("draws nothing before the first push", async () => {
+  it("draws the stamp alone before the first push", async () => {
     // Arrange
     const { host, footer } = mount();
     await settle();
     // Act
     footer.showHoverStamp(hoveredUsage("2.1k"));
     // Assert
-    expect(host.querySelector(".footer-activity")).toBeNull();
+    expect([host.querySelectorAll(".footer-strip > *").length, armOf(host)]).toEqual([1, "hover-stamp"]);
   });
 });
 
@@ -2117,7 +2146,7 @@ describe("mountFooter: the workspace's move stands over every activity line", ()
     // Act
     move.moved("127.0.0.1:8123");
     // Assert
-    expect([tierOf(host), host.querySelector(".footer-activity")?.textContent]).toEqual(["moved", "workspace moved to 127.0.0.1:8123"]);
+    expect([armOf(host), host.querySelector(".footer-activity")?.textContent]).toEqual(["workspace-moved", "workspace moved to 127.0.0.1:8123"]);
   });
 
   it("draws one activity cell, never the daemon's line beside the move", async () => {
@@ -2143,7 +2172,7 @@ describe("mountFooter: the workspace's move stands over every activity line", ()
     h.tail.push(pushView(footerView()));
     await settle();
     // Assert
-    expect(tierOf(host)).toBe("moved");
+    expect(armOf(host)).toBe("workspace-moved");
   });
 
   it("stands over the hovered bubble's stamp", async () => {
@@ -2156,7 +2185,18 @@ describe("mountFooter: the workspace's move stands over every activity line", ()
     // Act
     move.moved("127.0.0.1:8123");
     // Assert
-    expect(tierOf(host)).toBe("moved");
+    expect(armOf(host)).toBe("workspace-moved");
+  });
+
+  it("stands over a live editor notice and a daemon restart", async () => {
+    // Arrange
+    const { host, notices, move, restart } = await mountWithLines();
+    notices.raise("n", NOW);
+    restart.stand(SCHEDULED);
+    // Act
+    move.moved("127.0.0.1:8123");
+    // Assert
+    expect(armOf(host)).toBe("workspace-moved");
   });
 
   it("stands over the client's own verdict's line, keeping its status", async () => {
@@ -2169,7 +2209,7 @@ describe("mountFooter: the workspace's move stands over every activity line", ()
     // Act
     move.moved("127.0.0.1:8123");
     // Assert
-    expect([host.querySelector(".footer-status")?.getAttribute("data-arm"), tierOf(host)]).toEqual(["disconnected", "moved"]);
+    expect([host.querySelector(".footer-status")?.getAttribute("data-arm"), armOf(host)]).toEqual(["disconnected", "workspace-moved"]);
   });
 
   it("draws the move alone before the first push", async () => {
@@ -2179,7 +2219,7 @@ describe("mountFooter: the workspace's move stands over every activity line", ()
     // Act
     move.moved("127.0.0.1:8123");
     // Assert
-    expect([host.querySelectorAll(".footer-strip > *").length, tierOf(host)]).toEqual([1, "moved"]);
+    expect([host.querySelectorAll(".footer-strip > *").length, armOf(host)]).toEqual([1, "workspace-moved"]);
   });
 
   it("draws the move over a verdict before the first push", async () => {
@@ -2190,7 +2230,7 @@ describe("mountFooter: the workspace's move stands over every activity line", ()
     // Act
     move.moved("127.0.0.1:8123");
     // Assert
-    expect([host.querySelector(".pfooter")?.getAttribute("data-client-verdict"), tierOf(host)]).toEqual(["unary_transport", "moved"]);
+    expect([host.querySelector(".pfooter")?.getAttribute("data-client-verdict"), armOf(host)]).toEqual(["unary_transport", "workspace-moved"]);
   });
 
   it("stops redrawing for a move once disposed", async () => {

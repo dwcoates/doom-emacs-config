@@ -31,11 +31,12 @@ type fakeStore struct {
 	// titlePutErr and titleDropErr fail the vendor title's writes.
 	titlePutErr  error
 	titleDropErr error
-	// activities are the stored activities; activityPutErr and
-	// activityDropErr fail their calls.
+	// activities are the stored activities; activityPutErr, activityDropErr
+	// and activityReadErr fail their calls.
 	activities      map[ids.WorkspaceID]string
 	activityPutErr  error
 	activityDropErr error
+	activityReadErr error
 }
 
 func newFakeStore() *fakeStore {
@@ -58,6 +59,14 @@ func (s *fakeStore) DropWorkspaceActivity(_ context.Context, ws ids.WorkspaceID)
 	_, stood := s.activities[ws]
 	delete(s.activities, ws)
 	return stood, nil
+}
+
+func (s *fakeStore) WorkspaceActivityOf(_ context.Context, ws ids.WorkspaceID) (string, bool, error) {
+	if s.activityReadErr != nil {
+		return "", false, s.activityReadErr
+	}
+	activity, ok := s.activities[ws]
+	return activity, ok, nil
 }
 
 func (s *fakeStore) PutVendorTitle(_ context.Context, ws ids.WorkspaceID, title string) error {
@@ -111,11 +120,21 @@ func (t *fakeTopbar) SetSummary(_ ids.WorkspaceID, summary wsm.WorkspaceSummary)
 	t.installed = append(t.installed, summary)
 }
 
+// fakeFooter records every activity it is handed.
+type fakeFooter struct {
+	installed []string
+}
+
+func (f *fakeFooter) SetWorkspaceActivity(_ ids.WorkspaceID, activity string) {
+	f.installed = append(f.installed, activity)
+}
+
 // harness is one keeper over fakes, reading its brief from a temp corpus.
 type harness struct {
 	k      *Keeper
 	store  *fakeStore
 	topbar *fakeTopbar
+	footer *fakeFooter
 	log    *dlog.TestLogger
 	dir    string
 }
@@ -124,8 +143,8 @@ func newHarness(t *testing.T) *harness {
 	t.Helper()
 	dir := t.TempDir()
 	writeBrief(t, dir, "<!-- used by: test; placeholders: none -->\nset your summary\n")
-	h := &harness{store: newFakeStore(), topbar: &fakeTopbar{}, log: dlog.NewTestLogger(), dir: dir}
-	h.k = New(Deps{Store: h.store, Topbar: h.topbar, PromptsDir: dir, Log: h.log})
+	h := &harness{store: newFakeStore(), topbar: &fakeTopbar{}, footer: &fakeFooter{}, log: dlog.NewTestLogger(), dir: dir}
+	h.k = New(Deps{Store: h.store, Topbar: h.topbar, Footer: h.footer, PromptsDir: dir, Log: h.log})
 	return h
 }
 

@@ -21,7 +21,6 @@ import {
   chipGlyph,
   CHIP_TOOLTIPS,
   chipWaiting,
-  footerStatusActivity,
   withStatusFigure,
 } from "../../src/footer/strip.js";
 import { CHIP_PANELS, type FooterPanel } from "../../src/footer/expanded.js";
@@ -34,7 +33,6 @@ import {
   WAVING_STATUS_ARMS,
 } from "../../src/breathing.js";
 import {
-  IGNORED_EXPIRY,
   harness,
   quietActivity,
   strip,
@@ -65,7 +63,7 @@ interface Drawn {
 /** Draw a strip, recording every panel the user's clicks would open. */
 function drawStrip(init: StripInit = {}, selection: FooterPanel | null = null, h = harness()): Drawn {
   const selected: FooterPanel[] = [];
-  const row = drawFooterStrip(strip(init), { ctx: h.ctx, stops: createStopControls(h.ctx, () => undefined), expiry: IGNORED_EXPIRY, editorNotice: null,
+  const row = drawFooterStrip(strip(init), { ctx: h.ctx, stops: createStopControls(h.ctx, () => undefined),
     selection,
     onSelect: (panel) => selected.push(panel),
   });
@@ -158,7 +156,7 @@ describe("drawFooterStatus: every arm the contract declares", () => {
     });
     const h = harness();
     expect(() =>
-      drawFooterStrip(bare, { ctx: h.ctx, stops: createStopControls(h.ctx, () => undefined), expiry: IGNORED_EXPIRY, editorNotice: null, selection: null, onSelect: () => {} }),
+      drawFooterStrip(bare, { ctx: h.ctx, stops: createStopControls(h.ctx, () => undefined), selection: null, onSelect: () => {} }),
     ).toThrow(MalformedView);
   });
 });
@@ -189,15 +187,23 @@ describe("drawFooterStatus: the activity cell every arm carries", () => {
   });
 });
 
-describe("footerStatusActivity", () => {
-  it("hands over the cell the arm carries", () => {
-    const u = create(FooterStatusSchema, { status: status("background", {}) });
-    expect(footerStatusActivity(u).$typeName).toBe("frontend.v1.FooterStatusBackgroundActivity");
+describe("drawFooterStatus: a deploy's progress over the status's line", () => {
+  const deploy = { phase: { case: "installing" as const, value: {} } };
+
+  it.each(FOOTER_STATUS_CASES.map((arm) => [arm]))("draws the deploy in the %s arm's activity cell", (arm) => {
+    const { row } = drawStrip({ status: armStatus(arm), deploy });
+    const cells = [...row.querySelectorAll(".footer-activity")];
+    expect(cells.map((cell) => [cell.getAttribute("data-arm"), cell.textContent])).toEqual([["deploy", "installing"]]);
   });
 
-  it("refuses an arm with no activity", () => {
-    const u = create(FooterStatusSchema, { status: status("background", { activity: undefined }) });
-    expect(() => footerStatusActivity(u)).toThrow(MalformedView);
+  it("keeps the status word under a deploy", () => {
+    const { row } = drawStrip({ status: status("merged", {}), deploy });
+    expect(row.querySelector(".footer-status")?.textContent).toBe("merged");
+  });
+
+  it("draws the status's own line with no deploy in progress", () => {
+    const { row } = drawStrip({ status: status("merged", {}) });
+    expect(row.querySelector(".footer-activity")?.getAttribute("data-arm")).toBe("usage");
   });
 });
 
@@ -506,7 +512,7 @@ describe("drawFooterTokensCell", () => {
   it("refuses a verdict badge whose oneof sets no arm", () => {
     const h = harness();
     expect(() =>
-      drawFooterStrip(strip({ tokens: { input: { text: "x" }, verdict: {} } }), { ctx: h.ctx, stops: createStopControls(h.ctx, () => undefined), expiry: IGNORED_EXPIRY, editorNotice: null,
+      drawFooterStrip(strip({ tokens: { input: { text: "x" }, verdict: {} } }), { ctx: h.ctx, stops: createStopControls(h.ctx, () => undefined),
         selection: null,
         onSelect: () => {},
       }),
@@ -537,7 +543,7 @@ describe("drawFooterTokensCell", () => {
   it("refuses a heat outside the gradient", () => {
     const h = harness();
     expect(() =>
-      drawFooterStrip(strip({ tokens: { input: { text: "x", heat: { position: 1.5 } } } }), { ctx: h.ctx, stops: createStopControls(h.ctx, () => undefined), expiry: IGNORED_EXPIRY, editorNotice: null,
+      drawFooterStrip(strip({ tokens: { input: { text: "x", heat: { position: 1.5 } } } }), { ctx: h.ctx, stops: createStopControls(h.ctx, () => undefined),
         selection: null,
         onSelect: () => {},
       }),
@@ -834,7 +840,7 @@ describe("an arm this build has no case for", () => {
     };
     // ACT / ASSERT
     expect(() =>
-      drawFooterStrip(view, { ctx: h.ctx, stops: createStopControls(h.ctx, () => undefined), expiry: IGNORED_EXPIRY, editorNotice: null, selection: null, onSelect: () => {} }),
+      drawFooterStrip(view, { ctx: h.ctx, stops: createStopControls(h.ctx, () => undefined), selection: null, onSelect: () => {} }),
     ).toThrow(MalformedView);
   });
 
@@ -847,7 +853,7 @@ describe("an arm this build has no case for", () => {
       view.tokens as unknown as { verdict: { verdict: { case: string; value: unknown } } }
     ).verdict.verdict = { case: "unaudited", value: {} };
     expect(() =>
-      drawFooterStrip(view, { ctx: h.ctx, stops: createStopControls(h.ctx, () => undefined), expiry: IGNORED_EXPIRY, editorNotice: null, selection: null, onSelect: () => {} }),
+      drawFooterStrip(view, { ctx: h.ctx, stops: createStopControls(h.ctx, () => undefined), selection: null, onSelect: () => {} }),
     ).toThrow(MalformedView);
   });
 });
@@ -906,7 +912,7 @@ describe("drawClientDisconnectedStrip: the one strip this client composes", () =
     const h = harness();
     const row = drawClientDisconnectedStrip("daemon unreachable", "AnswerColdGate: unavailable", {
       strip: strip({}),
-      deps: { ctx: h.ctx, selection: null, onSelect: () => {}, stops: createStopControls(h.ctx, () => undefined), expiry: IGNORED_EXPIRY, editorNotice: null },
+      deps: { ctx: h.ctx, selection: null, onSelect: () => {}, stops: createStopControls(h.ctx, () => undefined) },
     });
     expect(row.querySelector(".footer-chips")).toBeNull();
   });
@@ -915,7 +921,7 @@ describe("drawClientDisconnectedStrip: the one strip this client composes", () =
     const h = harness();
     const row = drawClientDisconnectedStrip("daemon unreachable", "AnswerColdGate: unavailable", {
       strip: strip({ liveWork: { shells: { count: 1 } } }),
-      deps: { ctx: h.ctx, selection: null, onSelect: () => {}, stops: createStopControls(h.ctx, () => undefined), expiry: IGNORED_EXPIRY, editorNotice: null },
+      deps: { ctx: h.ctx, selection: null, onSelect: () => {}, stops: createStopControls(h.ctx, () => undefined) },
     });
     expect(row.querySelector('.footer-chips [data-chip="shells"]')).not.toBeNull();
   });
@@ -924,7 +930,7 @@ describe("drawClientDisconnectedStrip: the one strip this client composes", () =
     const h = harness();
     const row = drawClientDisconnectedStrip("daemon unreachable", "AnswerColdGate: unavailable", {
       strip: strip({ tokens: { input: { text: "12.3k in" } } }),
-      deps: { ctx: h.ctx, selection: null, onSelect: () => {}, stops: createStopControls(h.ctx, () => undefined), expiry: IGNORED_EXPIRY, editorNotice: null },
+      deps: { ctx: h.ctx, selection: null, onSelect: () => {}, stops: createStopControls(h.ctx, () => undefined) },
     });
     expect(row.querySelector(".footer-tokens")?.textContent).toContain("12.3k in");
   });

@@ -917,6 +917,18 @@ is owed back to the composer."
     (should (seq-some (lambda (text) (string-match-p "already accepted" text))
                       agent-repl-test-input--messages))))
 
+(ert-deftest agent-repl-input-duplicate-submission-raises-no-page-notice ()
+  "The earlier submission stands, so nothing was refused and the page is told nothing."
+  ;; Arrange.
+  (agent-repl-test-input--with
+    (setq agent-repl-test-input--answer
+          '(:response (:arm :error :value (:reason (:arm :duplicate-submission :value nil)))))
+    (agent-repl-test-input--type "hello")
+    ;; Act.
+    (agent-repl--send :user-sent)
+    ;; Assert.
+    (should (null agent-repl-test-input--notices))))
+
 (ert-deftest agent-repl-input-duplicate-submission-routes-to-no-handover ()
   "It is a refusal about identity, not a handover: host.el is not involved."
   (agent-repl-test-input--with
@@ -1674,8 +1686,8 @@ workspace from the working directory, so no source tag rides it."
 ;;;; ---- The composer notice ----------------------------------------------
 ;;
 ;; The composer has no mode line: a notice is handed to the page through the
-;; web view host (`agent-repl--input-notify'), whose footer draws it as a
-;; transient line and lets it lapse (webapp/test/footer/editor-notice.test.ts).
+;; web view host (`agent-repl--input-notify'), whose footer draws it
+;; and lets it lapse (webapp/test/footer/editor-notice.test.ts).
 
 (ert-deftest agent-repl-input-mode-draws-the-border-as-its-mode-line ()
   "The composer's mode line is its border's bottom row and shows nothing else."
@@ -1745,15 +1757,15 @@ workspace from the working directory, so no source tag rides it."
       ;; Assert.
       (should (string-match-p "outcome=no-page" (car infos))))))
 
-(ert-deftest agent-repl-input-set-waiting-notifies-a-new-line ()
-  "A new waiting line is recorded on the composer and told to the page."
+(ert-deftest agent-repl-input-set-waiting-records-a-new-line ()
+  "A new waiting line is recorded on the composer and at INFO, and the page is told nothing."
   ;; Arrange.
   (let ((buffer (generate-new-buffer " *agent-repl-test-waiting*"))
-        (sent nil))
+        (sent nil) (infos nil))
     (unwind-protect
         (cl-letf (((symbol-function 'agent-repl--input-buffer) (lambda (_ws) buffer))
-                  ((symbol-function 'agent-repl--emit-log) #'ignore)
-                  ((symbol-function 'agent-repl--emit-info) #'ignore)
+                  ((symbol-function 'agent-repl--emit-info)
+                   (agent-repl-test--record-into infos))
                   ((symbol-function 'agent-repl-webhost-show-editor-notice)
                    (lambda (_ws text) (push text sent) t)))
           ;; Act.
@@ -1761,17 +1773,18 @@ workspace from the working directory, so no source tag rides it."
           ;; Assert.
           (should (equal (buffer-local-value 'agent-repl-input-waiting buffer)
                          "2 prompts waiting for the daemon"))
-          (should (equal sent '("2 prompts waiting for the daemon"))))
+          (should (string-match-p "elisp.input.waiting" (car infos)))
+          (should (null sent)))
       (kill-buffer buffer))))
 
 (ert-deftest agent-repl-input-set-waiting-cleared-tells-the-page-nothing ()
-  "A cleared waiting line tells the page nothing: its transient lapses alone."
+  "A cleared waiting line tells the page nothing."
   ;; Arrange.
   (let ((buffer (generate-new-buffer " *agent-repl-test-waiting*"))
         (sent nil))
     (unwind-protect
         (cl-letf (((symbol-function 'agent-repl--input-buffer) (lambda (_ws) buffer))
-                  ((symbol-function 'agent-repl--emit-log) #'ignore)
+                  ((symbol-function 'agent-repl--emit-info) #'ignore)
                   ((symbol-function 'agent-repl-webhost-show-editor-notice)
                    (lambda (_ws text) (push text sent) t)))
           ;; Act.
@@ -5028,6 +5041,17 @@ holds it until the condition clears."
       ;; Assert
       (should (equal (length agent-repl-test-input--queued) 1))
       (should (eq (car agent-repl-test-input--held-deliveries) :deferred)))))
+
+(ert-deftest agent-repl-input-a-deferred-hold-raises-no-page-notice ()
+  "A deferral held for later went as asked, so the page is told nothing."
+  ;; Arrange.
+  (agent-repl-test-input--with
+    (setq agent-repl-test-input--answer
+          '(:response (:arm :error :value (:reason (:arm :merging :value nil)))))
+    ;; Act.
+    (agent-repl-test-input--submit-deferred)
+    ;; Assert.
+    (should (null agent-repl-test-input--notices))))
 
 (ert-deftest agent-repl-input-a-deferred-hold-through-a-refusal-is-info ()
   "Holding a deferral through a standing condition is an answer, never a warning."

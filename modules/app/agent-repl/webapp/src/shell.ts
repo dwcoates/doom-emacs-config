@@ -23,8 +23,6 @@ export interface ShellElements {
   sidebar: HTMLElement;
   /** The thin top strip. */
   topbar: HTMLElement;
-  /** The standing drain/restart banner under the topbar. */
-  drainBanner: HTMLElement;
   /** The scrolling region holding the feed and the hold tray. */
   feedScroll: HTMLElement;
   /** The conversation surface -- the root feed. */
@@ -60,7 +58,6 @@ export interface ShellElements {
 const SHELL_IDS: ReadonlyArray<readonly [keyof ShellElements, string]> = [
   ["sidebar", "ws-sidebar"],
   ["topbar", "topbar"],
-  ["drainBanner", "drain-banner"],
   ["feedScroll", "feed-scroll"],
   ["feed", "feed"],
   ["holdTray", "hold-tray"],

@@ -6,8 +6,9 @@
   - Write one sentence of two to fifteen words, on one line, with no
     surrounding whitespace, saying what the turn just finished did, in the past
     tense: `Moved the footer's stall detail into its own row.`
-  - No view draws it: the parent's expanded footer shows each child row's
-    name and short summary only. It is read through `workspace status WS`
+  - WS's own footer draws it as its activity line while WS is idle,
+    interrupted, merged or in the background. The parent's expanded footer
+    shows each child row's name and short summary only. It is read through `workspace status WS`
     (below), so a parent reads what each child's last turn did there.
   - When to set it is the metaprompt's rule ("Workspace activity"): before
     ending every turn whose response is a TLDR tree, never for a short

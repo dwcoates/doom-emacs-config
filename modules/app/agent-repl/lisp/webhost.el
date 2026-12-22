@@ -1642,8 +1642,8 @@ during an outage is seen as taken."
 
 (defun agent-repl-webhost-show-editor-notice (ws text)
   "Hand WS's page TEXT, a notice from its composer; non-nil when sent.
-The page's footer draws it as a transient line (webapp/src/footer/
-editor-notice.ts).  Not kept for the page's reloads: a transient is over
+The page's footer draws it for five seconds (webapp/src/footer/
+editor-notice.ts).  Not kept for the page's reloads: a notice is over
 once its window passes, so a page that loads later has nothing to draw."
   (when-let ((id (agent-repl--webhost-id ws)))
     (agent-repl--webhost-post-id id (agent-repl--webhost-message "editorNotice" :text text))))

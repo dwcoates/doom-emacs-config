@@ -59,13 +59,11 @@ func concludeFirstTurn(t *testing.T, f *fixture) {
 	})
 }
 
-// footerSettled is a strip that is serving and idle with NOTHING STANDING on
-// its activity cell: no salient line. The death's own warning may still be a
-// live transient — it announces an event and stands on nothing — so the cell
-// is judged by its tier, not by what its text mentions.
+// footerSettled is a strip that is serving and idle, its cell drawing the one
+// source an idle workspace draws: no cause of the death stands on it.
 func footerSettled(v *frontendv1.FooterView) bool {
 	idle := v.GetStrip().GetStatus().GetIdle()
-	return idle != nil && idle.GetActivity().GetSalient() == nil
+	return idle != nil && idle.GetActivity().GetUsage() != nil
 }
 
 // footerDisconnected is a strip drawing a lost link.

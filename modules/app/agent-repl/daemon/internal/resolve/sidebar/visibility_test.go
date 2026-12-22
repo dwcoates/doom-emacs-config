@@ -1262,7 +1262,7 @@ func TestAFoldedRepositorysLeadIsVisibleWhileItAwaitsTheUser(t *testing.T) {
 			edit: asking,
 			act: func(t *testing.T, r sidebarResolver, lead ids.WorkspaceID) {
 				liveSession(r, lead)
-				footerOf(t, r).SetColdGate(lead, footer.ColdGate{Standing: true, Cost: footer.FiguredLine{Lead: "cold"}})
+				footerOf(t, r).SetColdGate(lead, footer.ColdGate{Standing: true})
 				r.FooterStatusChanged(lead)
 			},
 			want: wsm.NotVisible},

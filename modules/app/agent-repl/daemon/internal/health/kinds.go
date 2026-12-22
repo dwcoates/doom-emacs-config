@@ -340,16 +340,15 @@ const (
 )
 
 // SignInCures reports whether F is a standing vendor-start rejection a
-// sign-in cures (EvidenceSignInCures): the footer offers the sign-in beside
-// its line, and a completed sign-in retries the start.
+// sign-in cures (EvidenceSignInCures): the footer's cause names the sign-in,
+// and a completed sign-in retries the start.
 func SignInCures(f wsm.Fault) bool {
 	return f.Kind == KindVendorStartRejected && f.Evidence[EvidenceSignInCures] == "true"
 }
 
-// VendorStartLine composes the ONE line the footer's `vendor_start` salient
-// draws for a standing vendor-start fault, out of the fault's own evidence
-// (footer.proto, FooterStatusActivityVendorStart). It answers "" for any other
-// kind.
+// VendorStartLine composes the ONE line the daemon's records say a standing
+// vendor-start fault with, out of the fault's own evidence. It answers "" for
+// any other kind.
 func VendorStartLine(f wsm.Fault) string {
 	switch f.Kind {
 	case KindVendorStartRetrying:
@@ -390,9 +389,8 @@ func evidenceInt64(f wsm.Fault, key string) int64 {
 // StartFailedDetail composes the ONE line a bring-up failure explains itself
 // with, out of the very evidence the `shim_start_failed` fault carries — the
 // exit code and the stderr tail a spawn death records, or the refusal text an
-// adoption records instead. The footer draws it, the fault carries it, and
-// they read it from this one site, so a start failure cannot say two different
-// things about itself on two surfaces.
+// adoption records instead. The footer records it, the fault carries it, and
+// they read it from this one site.
 //
 // The stderr tail is a RING of the shim's last output and the strip has one
 // line to draw, so its last non-empty line is what stands for it. Where there

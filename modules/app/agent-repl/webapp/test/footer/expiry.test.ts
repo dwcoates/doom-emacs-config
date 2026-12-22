@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createTicker } from "../../src/clock.js";
-import { MAX_TIMEOUT_MS, createTransientExpiry } from "../../src/footer/expiry.js";
+import { createNoticeExpiry } from "../../src/footer/expiry.js";
 
 const NOW = 1_800_000_000_000;
 
@@ -13,15 +13,15 @@ afterEach(() => {
 });
 
 /** A timer and the count of re-renders it has asked for. */
-function expiryUnderTest(): { expiry: ReturnType<typeof createTransientExpiry>; fired: () => number } {
+function expiryUnderTest(): { expiry: ReturnType<typeof createNoticeExpiry>; fired: () => number } {
   let count = 0;
-  const expiry = createTransientExpiry(createTicker(1000), () => {
+  const expiry = createNoticeExpiry(createTicker(1000), () => {
     count += 1;
   });
   return { expiry, fired: () => count };
 }
 
-describe("createTransientExpiry", () => {
+describe("createNoticeExpiry", () => {
   it("re-renders at the scheduled instant", () => {
     // Arrange
     const { expiry, fired } = expiryUnderTest();
@@ -97,22 +97,5 @@ describe("createTransientExpiry", () => {
     const { expiry } = expiryUnderTest();
     expiry.cancel();
     expect(expiry.pending()).toBe(false);
-  });
-
-  it("clamps an instant past the timer's range rather than firing at once", () => {
-    // Arrange: an unclamped delay this long overflows and fires immediately.
-    const { expiry, fired } = expiryUnderTest();
-    expiry.schedule(NOW + MAX_TIMEOUT_MS * 4);
-    // Act
-    vi.advanceTimersByTime(1_000);
-    // Assert
-    expect(fired()).toBe(0);
-  });
-
-  it("fires a clamped instant at the end of the timer's range", () => {
-    const { expiry, fired } = expiryUnderTest();
-    expiry.schedule(NOW + MAX_TIMEOUT_MS * 4);
-    vi.advanceTimersByTime(MAX_TIMEOUT_MS);
-    expect(fired()).toBe(1);
   });
 });

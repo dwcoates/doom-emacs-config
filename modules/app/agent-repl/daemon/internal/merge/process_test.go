@@ -1367,7 +1367,7 @@ func TestAWorktreeSwitchedToAnotherBranchAfterTheRequestFailsTheMerge(t *testing
 	}
 }
 
-func TestARebaseCommandThatFailsFailsTheMergeWithGitsLine(t *testing.T) {
+func TestARebaseCommandThatFailsFailsTheMerge(t *testing.T) {
 	// Arrange.
 	h := newHarness(t)
 	landing(h, 1)
@@ -1377,14 +1377,12 @@ func TestARebaseCommandThatFailsFailsTheMergeWithGitsLine(t *testing.T) {
 	admitted(t, h)
 
 	// Assert.
-	var failure string
+	drawn := false
 	for _, f := range h.footer.all() {
-		if failed := f.Line.GetRebasing().GetFailed(); failed != nil {
-			failure = failed.GetText()
-		}
+		drawn = drawn || f.Line.GetRebasing().GetFailed() != nil
 	}
-	if failure != "error: could not apply c1" {
-		t.Fatalf("rebase failure line = %q, want git's first line", failure)
+	if !drawn {
+		t.Fatal("no rebase failure line was drawn")
 	}
 	if got := h.footer.last(); got.State != StateFailed || got.FailedArea != "other" {
 		t.Fatalf("facts = %+v, want merge failed in other", got)

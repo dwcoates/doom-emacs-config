@@ -5,12 +5,10 @@ import { FinishWorkspaceResponseSchema } from "../../../proto/gen/ts/agentrepl/v
 import {
   FooterChildRowSchema,
   FooterExpandedSchema,
-  FooterStatusIdleActivitySchema,
   type FooterExpanded,
 } from "../../../proto/gen/ts/frontend/v1/footer_pb";
 import type { FeedId } from "../../../proto/gen/ts/frontend/v1/feed_pb";
 import { MalformedView } from "../../src/rpc/malformed.js";
-import type { FooterActivity } from "../../src/footer/activity.js";
 import {
   CHILD_ROW_PANELS,
   CHIP_PANELS,
@@ -106,61 +104,30 @@ function unresolvedFor(reason: "notDrawn") {
   return { target: { case: "unresolved" as const, value: { reason: { case: reason, value: {} } } } };
 }
 
-/** An unpinned cell whose enduring line carries USAGE, for the rows to expand. */
-function unpinned(usage?: Record<string, unknown>): FooterActivity {
-  return create(FooterStatusIdleActivitySchema, {
-    tier: {
-      case: "unpinned",
-      value: {
-        enduring:
-          usage === undefined
-            ? { line: { case: "unobserved", value: {} } }
-            : { line: { case: "usage", value: usage as never } },
-      },
-    },
-  });
+/** The tokens panel, drawn with the account's USAGE figures, or none observed. */
+function drawTokensPanelWith(usage?: Record<string, unknown>): HTMLElement {
+  return drawPanel("tokens", { usage }).panel;
 }
 
-/** A pinned cell: the dead-query salient line, which ships no enduring line. */
-function pinned(): FooterActivity {
-  return create(FooterStatusIdleActivitySchema, {
-    tier: {
-      case: "salient",
-      value: { at: { atMs: BigInt(NOW) }, kind: { case: "queryDied", value: { text: "x" } } },
-    },
-  });
-}
-
-/** The tokens panel, drawn with ACTIVITY standing on the strip. */
-function drawTokensPanelWith(kind: FooterActivity): HTMLElement {
-  const h = harness();
-  const panel = drawFooterExpanded(expanded(), "tokens", { ctx: h.ctx, stops: createStopControls(h.ctx, () => undefined), notices: createJumpNotices(), redraw: () => undefined,
-    selectDetachedWork: async () => true,
-    activity: kind,
-  });
-  if (panel === null) throw new Error("the panel was not drawn");
-  return panel;
-}
-
-/** The rate-limit activity the sheet photographs: the weekly window figured, and newsworthy. */
-function rateLimited(): FooterActivity {
-  return unpinned({
+/** The usage figures the sheet photographs: the weekly window figured, and newsworthy. */
+function rateLimited(): Record<string, unknown> {
+  return {
     weekly: { overall: { newsworthy: true, utilization: 0.63, resetsAtS: BigInt((NOW + 259_200_000) / 1000) } },
-  });
+  };
 }
 
-/** The same activity, with the overage window the vendor reported too. */
-function rateLimitedWithOverage(): FooterActivity {
-  return unpinned({
+/** The same figures, with the overage window the vendor reported too. */
+function rateLimitedWithOverage(): Record<string, unknown> {
+  return {
     weekly: { overall: { newsworthy: true, utilization: 0.63, resetsAtS: BigInt((NOW + 259_200_000) / 1000) } },
     overage: { newsworthy: true, utilization: 0.91, resetsAtS: BigInt((NOW + 7_200_000) / 1000) },
-  });
+  };
 }
 
-/** The same activity, with the per-model weekly windows beside the overall one. */
-function rateLimitedWithModels(): FooterActivity {
+/** The same figures, with the per-model weekly windows beside the overall one. */
+function rateLimitedWithModels(): Record<string, unknown> {
   const week = BigInt((NOW + 259_200_000) / 1000);
-  return unpinned({
+  return {
     weekly: {
       overall: { newsworthy: false, utilization: 0.63, resetsAtS: week },
       models: {
@@ -168,7 +135,7 @@ function rateLimitedWithModels(): FooterActivity {
         sonnet: { newsworthy: false, utilization: 0.3, resetsAtS: week },
       },
     },
-  });
+  };
 }
 
 describe("drawFooterUsageRows: what the strip could not fit", () => {
@@ -233,18 +200,16 @@ describe("drawFooterUsageRows: what the strip could not fit", () => {
     expect(labels(with_)).toEqual(["weekly", "overage"]);
   });
 
-  // A STANDING SALIENT LINE SHIPS NO ENDURING LINE, so there is no usage to
-  // expand, and the sheet says nothing rather than something empty.
-  it("draws no usage rows while a salient line stands", () => {
-    expect(drawTokensPanelWith(pinned()).querySelector("[data-usage]")).toBeNull();
-  });
-
   it("draws no usage rows before any usage has been read", () => {
-    expect(drawTokensPanelWith(unpinned()).querySelector("[data-usage]")).toBeNull();
+    expect(drawTokensPanelWith().querySelector("[data-usage]")).toBeNull();
   });
 
-  it("draws no usage rows when no activity stands at all", () => {
-    expect(drawPanel("tokens").panel.querySelector("[data-usage]")).toBeNull();
+  it("refuses a tokens panel whose usage is unset", () => {
+    // Arrange
+    const view = expanded();
+    if (view.tokens !== undefined) view.tokens.usage = undefined;
+    // Act / Assert
+    expect(() => drawPanel("tokens", {}, true, view)).toThrow(MalformedView);
   });
 });
 

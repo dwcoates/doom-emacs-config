@@ -14,7 +14,7 @@ import (
 
 // THE TURN FAULT (owner ruling, 2026-10-06): a failed turn's cause puts its
 // fault on the strip, raised from the turn's close, and the activity cell
-// carries the per-cause sentence the feed's row carries.
+// says why in one plain sentence.
 
 // rateLimited is a turn-ending rate limit, with the vendor's wait when wait > 0.
 func rateLimited(wait time.Duration) *conversationv1.AgentFailure {
@@ -52,19 +52,13 @@ func maxTurns() *conversationv1.AgentFailure {
 	return &conversationv1.AgentFailure{Failure: &conversationv1.AgentFailure_MaxTurns{MaxTurns: &conversationv1.AgentMaxTurnsReached{}}}
 }
 
-// vendorTurnLine is the vendor fault's turn_ended line, nil when none stands.
-func vendorTurnLine(h *harness, t *testing.T) *frontendv1.FooterStatusActivityTurnEnded {
+// vendorLine is the vendor fault's cause line, nil when none stands.
+func vendorLine(h *harness, t *testing.T) *frontendv1.FooterStatusVendorFaultCause {
 	t.Helper()
-	return h.view(t).GetStrip().GetStatus().GetVendorFault().GetActivity().GetSalient().GetTurnEnded()
+	return h.view(t).GetStrip().GetStatus().GetVendorFault().GetActivity().GetCause()
 }
 
-// agentReplTurnLine is the agent-repl fault's turn_ended line.
-func agentReplTurnLine(h *harness, t *testing.T) *frontendv1.FooterStatusActivityTurnEnded {
-	t.Helper()
-	return h.view(t).GetStrip().GetStatus().GetAgentReplFault().GetActivity().GetSalient().GetTurnEnded()
-}
-
-func TestAVendorTurnFaultCarriesTheSharedPerCauseSentence(t *testing.T) {
+func TestAVendorTurnFaultSaysItsCausePlainly(t *testing.T) {
 	// Arrange
 	h := newHarness(t)
 	connected(h)
@@ -74,9 +68,9 @@ func TestAVendorTurnFaultCarriesTheSharedPerCauseSentence(t *testing.T) {
 	failTurn(h, maxTurns())
 
 	// Assert
-	got := vendorTurnLine(h, t).GetText()
-	if want := turnfault.OfAgentFailure(maxTurns(), false).Sentence; got != want {
-		t.Fatalf("turn_ended line = %q, want the shared sentence %q", got, want)
+	got := vendorLine(h, t).GetCause().GetText()
+	if want := turnfault.OfAgentFailure(maxTurns(), false).Plainly(); got != want {
+		t.Fatalf("cause = %q, want the shared sentence %q", got, want)
 	}
 }
 
@@ -103,7 +97,7 @@ func TestAWaitedCauseCountsDownToTheVendorsStatedWait(t *testing.T) {
 			if got := statusAndStep(h.view(t).GetStrip().GetStatus()); got != tc.wantStep {
 				t.Fatalf("status = %q, want %q", got, tc.wantStep)
 			}
-			if got, want := vendorTurnLine(h, t).GetRetryAt().GetAtMs(), instant.Add(42*time.Second).UnixMilli(); got != want {
+			if got, want := vendorLine(h, t).GetRetryAt().GetAtMs(), instant.Add(42*time.Second).UnixMilli(); got != want {
 				t.Fatalf("retry_at = %d, want %d", got, want)
 			}
 		})
@@ -120,8 +114,8 @@ func TestAWaitedCauseThatStatedNoWaitCountsDownToNothing(t *testing.T) {
 	failTurn(h, overloaded(0))
 
 	// Assert
-	if line := vendorTurnLine(h, t); line == nil || line.RetryAt != nil {
-		t.Fatalf("turn_ended line = %+v, want one with no retry instant", line)
+	if line := vendorLine(h, t); line == nil || line.RetryAt != nil {
+		t.Fatalf("cause = %+v, want one with no retry instant", line)
 	}
 }
 
@@ -135,7 +129,7 @@ func TestAnUnwaitedCauseCarriesNoCountdown(t *testing.T) {
 	failTurn(h, maxTurns())
 
 	// Assert
-	if vendorTurnLine(h, t).RetryAt != nil {
+	if vendorLine(h, t).RetryAt != nil {
 		t.Fatalf("a turn limit carries a retry countdown it has no wait for")
 	}
 }
@@ -209,12 +203,8 @@ func TestACloseNoTerminalExplainedRaisesItsOwnFault(t *testing.T) {
 				t.Fatalf("status = %q, want %q", got, tc.wantStep)
 			}
 			want, _ := turnfault.OfClose(tc.how)
-			line := vendorTurnLine(h, t)
-			if status.GetAgentReplFault() != nil {
-				line = agentReplTurnLine(h, t)
-			}
-			if line.GetText() != want.Sentence {
-				t.Fatalf("turn_ended line = %q, want %q", line.GetText(), want.Sentence)
+			if got := lineNow(t, h).text; got != want.Plainly() {
+				t.Fatalf("cause = %q, want %q", got, want.Plainly())
 			}
 		})
 	}
@@ -306,8 +296,8 @@ func TestARefusedResponseWordsTheModelErrorAsTheRefusal(t *testing.T) {
 	failTurn(h, modelError)
 
 	// Assert
-	if got, want := vendorTurnLine(h, t).GetText(), turnfault.OfAgentFailure(modelError, true).Sentence; got != want {
-		t.Fatalf("turn_ended line = %q, want the refusal's %q", got, want)
+	if got, want := vendorLine(h, t).GetCause().GetText(), turnfault.OfAgentFailure(modelError, true).Plainly(); got != want {
+		t.Fatalf("cause = %q, want the refusal's %q", got, want)
 	}
 }
 
@@ -332,8 +322,8 @@ func TestARefusalDoesNotWordTheNextTurnsModelError(t *testing.T) {
 	failTurn(h, modelError)
 
 	// Assert
-	if got, want := vendorTurnLine(h, t).GetText(), turnfault.OfAgentFailure(modelError, false).Sentence; got != want {
-		t.Fatalf("turn_ended line = %q, want the plain model error's %q", got, want)
+	if got, want := vendorLine(h, t).GetCause().GetText(), turnfault.OfAgentFailure(modelError, false).Plainly(); got != want {
+		t.Fatalf("cause = %q, want the plain model error's %q", got, want)
 	}
 }
 
@@ -371,7 +361,7 @@ func TestATurnDiedFaultGivesWayToTheLinksOwnStep(t *testing.T) {
 	}
 }
 
-func TestATurnDiedFaultCarriesItsLineUnderTheLinksStep(t *testing.T) {
+func TestTheLinksStepStatesTheLinksCauseOverADeadTurns(t *testing.T) {
 	// Arrange
 	h := newHarness(t)
 	connected(h)
@@ -382,8 +372,8 @@ func TestATurnDiedFaultCarriesItsLineUnderTheLinksStep(t *testing.T) {
 	h.r.OnLink(testWS, shimclient.LinkRedialing)
 
 	// Assert
-	if agentReplTurnLine(h, t).GetText() == "" {
-		t.Fatalf("the turn's cause line is missing under the severed step")
+	if got := agentReplLine(t, h); got != "the connection to the agent process was lost" {
+		t.Fatalf("cause = %q, want the severed link's", got)
 	}
 }
 

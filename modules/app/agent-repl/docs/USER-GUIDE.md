@@ -1315,9 +1315,9 @@ The footer's `disconnected` status has three vendor substatuses for a Claude SDK
 
 | Footer shows | What it means | What to do |
 | --- | --- | --- |
-| `disconnected · vendor retry` | The Claude SDK did not start and is being retried on a backoff, for up to 10 minutes. The activity line shows the attempt and the cause. | Nothing. A transient failure usually clears by itself. |
-| `disconnected · vendor rejection` | The Claude SDK refused to start for a reason retrying cannot change, such as a rejected credential or a missing model. It will not be retried. The activity line shows why and names the restart key. | Fix the cause, then `SPC o C-c`. |
-| `disconnected · vendor failed` | Every retry failed for the whole 10 minutes, so the daemon gave up. The activity line reads "Claude SDK failed to start", with the restart key. | `SPC o C-c`. |
+| `disconnected · vendor retry` | The Claude SDK did not start and is being retried on a backoff, for up to 10 minutes. The activity line reads "Claude did not start and is being tried again". | Nothing. A transient failure usually clears by itself. |
+| `disconnected · vendor rejection` | The Claude SDK refused to start for a reason retrying cannot change, such as a rejected credential or a missing model. It will not be retried. The activity line reads "Claude refused to start", with the restart key, or asks you to sign in. The daemon's log has the raw reason. | Fix the cause, then `SPC o C-c`. |
+| `disconnected · vendor failed` | Every retry failed for the whole 10 minutes, so the daemon gave up. The activity line reads "Claude could not start", with the restart key. | `SPC o C-c`. |
 
 - **Prompts you send while the session is down are held, not lost.**
   - They wait in the tray with the badge "after reconnect".
@@ -1410,7 +1410,7 @@ An event that is not a message is drawn in the feed as an **outcome marker**: a 
 - **A turn the vendor failed is retried for you:**
   - When a turn ends on an API failure that waiting can cure (an overload, the API's own error, a lost connection), agent-repl asks the agent to continue every 30 seconds, for up to 2 hours from the first failure. The vendor makes no retries of its own.
   - When your session or weekly usage allowance is exhausted, it waits instead until that allowance resets, as the footer's usage figures report it, and then asks the agent to continue. If the vendor still refuses, it asks again every 30 seconds for 30 minutes.
-  - While a retry is due, the footer reads `vendor fault · api retrying` (or the usage limit's own step) and its activity line counts down: `attempt 2 · next try in 24s · Overloaded`. The countdown holds at `0s`; it never counts up. The moment agent-repl makes the retry, the line reads `attempt 2 · retrying now · Overloaded` until the retried turn opens.
+  - While a retry is due, the footer reads `vendor fault · api retrying` (or the usage limit's own step) and its activity line counts down: `attempt 2 · next try in 24s`. The countdown holds at `0s`; it never counts up. The moment agent-repl makes the retry, the line reads `attempt 2 · retrying now` until the retried turn opens.
   - A retry waiting on a network outage is made the moment the API is reachable again, without waiting out the countdown.
   - Press `RET` in the composer to retry now instead of waiting for the countdown:
     - With the composer empty, the retry is made at once, and nothing is sent as content.

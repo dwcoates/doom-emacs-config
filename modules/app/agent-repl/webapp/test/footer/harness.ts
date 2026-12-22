@@ -36,6 +36,7 @@ import {
   FooterChildRowSchema,
   FooterMonitorRowSchema,
   FooterShellRowSchema,
+  FooterStatusActivityUpdateSchema,
   FooterStatusIdleSchema,
   FooterSubStatusIdleReadySchema,
   FooterStripSchema,
@@ -49,12 +50,11 @@ import {
 } from "../../../proto/gen/ts/frontend/v1/footer_pb";
 import type { FailureKind } from "../../../proto/gen/ts/frontend/v1/failure_pb";
 import { createTicker } from "../../src/clock.js";
-import type { TransientExpirySchedule } from "../../src/footer/expiry.js";
 import type { ClientFailureArm, FailureSink } from "../../src/failure/sink.js";
 import { createAgentReplClient } from "../../src/rpc/client.js";
 import { type AppContext } from "../../src/rpc/context.js";
 import { testAppContext } from "../rpc/app-context.js";
-import { enduringLine } from "./enduring-line.js";
+import { USAGE_BEARING_ARMS, usageActivity, usageLine } from "./usage-line.js";
 
 export const WORKSPACE = create(WorkspaceRefSchema, { id: "ws-1", dir: "/w" });
 
@@ -227,27 +227,21 @@ export function feedId(value: string): FeedId {
   return create(FeedIdSchema, { value });
 }
 
+/** A cause line, as every fault status carries one. */
+const QUIET_CAUSE = { at: { atMs: 0n }, text: "agent-repl hit a fault" };
+
 /**
- * The quietest legal activity cell for STATUSCASE: the empty enduring line,
- * or — for the cells with no unpinned branch — the salient line that explains
- * them: an interrupt landing while waiting, the gated call under a permission
- * gate, the batch's lead under a question gate.
+ * The quietest legal activity for STATUSCASE: the account's usage, never
+ * observed, or, for a status that never shows it, that status's own cause or
+ * blockers.
  */
 export function quietActivity(statusCase: string): Record<string, unknown> {
-  if (statusCase === "waiting") {
-    return { salient: { at: { atMs: 0n }, kind: { case: "interrupting", value: { text: "stopping the current turn…" } } } };
-  }
-  if (statusCase === "permission") {
-    return { salient: { at: { atMs: 0n }, kind: { case: "gatedCall", value: { text: "Bash: ls" } } } };
-  }
-  if (statusCase === "question") {
-    return { salient: { at: { atMs: 0n }, kind: { case: "questionLead", value: { text: "1 question · Which?" } } } };
-  }
-  return { tier: { case: "unpinned", value: { enduring: enduringLine() } } };
+  if (USAGE_BEARING_ARMS.includes(statusCase)) return usageActivity(statusCase);
+  if (statusCase === "vendorFault") return { line: { case: "cause", value: { cause: QUIET_CAUSE } } };
+  if (statusCase === "networkFault") return { cause: QUIET_CAUSE };
+  if (statusCase === "finishing") return { at: { atMs: 0n }, blockers: { text: "a turn is in flight" } };
+  return QUIET_CAUSE;
 }
-
-/** An expiry schedule for draws whose re-render no test watches. */
-export const IGNORED_EXPIRY: TransientExpirySchedule = { schedule: () => {} };
 
 /** The idle status, the quietest legal one. */
 export function idleStatus(): FooterStatus["status"] {
@@ -269,6 +263,8 @@ export interface StripInit {
   turnEndedAtMs?: bigint;
   tokens?: MessageInitShape<typeof FooterTokensCellSchema>;
   liveWork?: MessageInitShape<typeof FooterLiveWorkChipsSchema>;
+  /** A deploy in progress, drawn over the status's own line. */
+  deploy?: MessageInitShape<typeof FooterStatusActivityUpdateSchema>;
 }
 
 /** A strip carrying STATUS and whatever else the test cares about. */
@@ -278,11 +274,14 @@ export function strip(init: StripInit = {}): FooterStrip {
     clock: { turnStartedAtMs: init.turnStartedAtMs, turnEndedAtMs: init.turnEndedAtMs },
     tokens: init.tokens ?? { input: { text: "0 in" } },
     liveWork: init.liveWork ?? {},
+    deploy: init.deploy,
   });
 }
 
 /** What a test varies about the expanded section. */
 export interface ExpandedInit {
+  /** The account's usage figures; absent for an account never observed. */
+  usage?: Record<string, unknown>;
   tokens?: MessageInitShape<typeof FooterExpandedTokensSchema>;
   agents?: readonly MessageInitShape<typeof FooterAgentRowSchema>[];
   tasks?: readonly MessageInitShape<typeof FooterTaskRowSchema>[];
@@ -296,19 +295,22 @@ export interface ExpandedInit {
 
 /**
  * Every panel, populated as the daemon always populates them: the token
- * lines are ALWAYS SET (with no value until the turn reports one) and every
+ * lines and the usage are ALWAYS SET (with no value until one is known) and every
  * row list exists even when it is empty.
  */
 export function expanded(init: ExpandedInit = {}): FooterExpanded {
   return create(FooterExpandedSchema, {
-    tokens: init.tokens ?? {
-      contextGrowth: {},
-      input: {},
-      cacheRead: {},
-      cacheWrite: {},
-      output: {},
-      thinking: {},
-      firstToken: {},
+    tokens: {
+      ...(init.tokens ?? {
+        contextGrowth: {},
+        input: {},
+        cacheRead: {},
+        cacheWrite: {},
+        output: {},
+        thinking: {},
+        firstToken: {},
+      }),
+      usage: usageLine({ usage: init.usage }) as never,
     },
     agents: { rows: [...(init.agents ?? [])] },
     tasks: { rows: [...(init.tasks ?? [])] },
@@ -321,10 +323,13 @@ export function expanded(init: ExpandedInit = {}): FooterExpanded {
 }
 
 /** A whole view. */
-export function footerView(init: { strip?: FooterStrip; expanded?: FooterExpanded } = {}): FooterView {
+export function footerView(
+  init: { strip?: FooterStrip; expanded?: FooterExpanded; compactionProgress?: string } = {},
+): FooterView {
   return create(FooterViewSchema, {
     strip: init.strip ?? strip(),
     expanded: init.expanded ?? expanded(),
+    compactionProgress: init.compactionProgress === undefined ? undefined : { text: init.compactionProgress },
   });
 }
 

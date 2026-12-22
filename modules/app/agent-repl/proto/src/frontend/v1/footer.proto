@@ -18,8 +18,8 @@
 //                  next status update.
 //   SubStatus      the step WITHIN the status, typed per status family, with
 //                  the small facts a step has (queue position, commit counts).
-//   StatusActivity the finest, DYNAMIC line: typed KINDS whose payload is
-//                  mostly text the daemon composed.
+//   StatusActivity the one thing the status shows, its source fixed by the
+//                  status (see "The status family").
 //   Clock          how long the current turn has been running, or how long
 //                  the most recent turn ran, until the next submission.
 //   Tokens cell    how much the in-flight turn has added to the MAIN agent's
@@ -75,6 +75,17 @@ message FooterView {
   // work has just started. Unset until the first such launch. See
   // FooterExpandedFocus.
   optional FooterExpandedFocus focus = 3;
+  // How far the standing compaction has got. The footer draws nothing of it:
+  // the cold gate's card draws it while the answer that started the compaction
+  // is being carried out (FeedColdGate). UNSET while no compaction runs.
+  optional FooterCompactionProgress compaction_progress = 4;
+}
+
+// How far a running compaction has got.
+message FooterCompactionProgress {
+  // The phase, worded by the daemon ("summarizing the conversation…"). Drawn
+  // verbatim. Never empty.
+  string text = 1;
 }
 
 // ==========================================================================
@@ -102,6 +113,10 @@ message FooterStrip {
   // The live-work chips, right-aligned. Each chip is a click target opening
   // its panel.
   FooterLiveWorkChips live_work = 6;
+  // A DEPLOY'S PROGRESS on this workspace, drawn in the activity cell over the
+  // status's own line whatever the status is. UNSET while no deploy moves this
+  // workspace.
+  optional FooterStatusActivityUpdate deploy = 7;
 }
 
 // ---- The status family — one hierarchy, legality by construction ---------
@@ -129,60 +144,35 @@ message FooterStrip {
 //   STATICALLY TYPED datum in an activity message (a count, an instant, a
 //   sha) is a strong indicator that datum deserves color in the rendered
 //   line.
-// - EVERY ACTIVITY LINE BELONGS TO ONE OF THREE TIERS, defined by WHAT ENDS
-//   the line (the owner's rulings of 2026-09-28, 2026-09-30 and 2026-10-01;
-//   agent-repl AGENTS.md "Footer activity lines are salient, transient, or
-//   enduring"). A fourth, QUIET tier (the line composed from the feed item
-//   that landed last, standing until the next one surfaced) is RETIRED
-//   (owner ruling, 2026-10-01): it was too chatty and added next to nothing.
-//     SALIENT    ends when the condition it describes stops being true, never
-//                on a timer. STATUS-BOUND: each status arm declares its own
-//                salient kinds, so a salient line illegal under a status is
-//                unrepresentable. A deploy's progress and the agent's push
-//                notification ride every arm's salient oneof. A vendor
-//                rate-limit event draws no salient line: it feeds the
-//                enduring usage figures (owner ruling, 2026-10-01). No line
-//                warns that the context is nearly full (owner ruling,
-//                2026-10-06): a failed compaction is the feed's outcome
-//                marker alone.
-//     TRANSIENT  ends when a newer transient replaces it or its expiry
-//                instant passes. STATUS-INDEPENDENT (FooterActivityTransient):
-//                an event can land under any status, and the last event may
-//                outlive the status it landed under by its display window.
-//     ENDURING   never ends: always true, so the cell is never empty
-//                (FooterActivityEnduring). ONE line, chosen by the daemon.
-//                STATUS-INDEPENDENT.
-// - PRECEDENCE IS BY TIER, ALWAYS: salient, then transient, then enduring. A standing salient line outranks every other tier, so a push
-//   carries EITHER the salient line OR the unpinned tiers beneath it, never
-//   both. Within the salient tier a kind that explains the standing substatus
-//   ranks first, then a fault, then a deploy's progress (`update`), then the
-//   push notification. Within the transient tier the NEWEST wins, so a push
-//   carries at most one transient.
-// - THE DAEMON DECIDES A TRANSIENT'S EXPIRY; THE CLIENT APPLIES IT. The
-//   transient ships with its expiry instant beside the lines beneath it, and
-//   the client draws the transient until its clock passes the expiry, then
-//   the enduring line. The
-//   daemon runs no expiry timer and pushes nothing when a transient lapses:
-//   what is drawn is a pure function of the last push and the client's clock,
-//   the same client-side ticking the turn clock does.
-// - ONE TRANSIENT KIND IS THE EDITOR'S, NOT THE DAEMON'S: `editor_notice`.
-//   The editor's composer notices (a refused or unanswered send, the
-//   held-prompt edit beginning, the count of prompts waiting for the daemon)
-//   are raised mostly WHEN THE DAEMON CANNOT BE REACHED, so the daemon can
-//   never be the one to push them. The editor hands the notice to the page
-//   over the web view host, and the page composes the transient itself: `at`
-//   is the instant it arrived, `expiry` that instant plus the one transient
-//   window (FooterTransientWindow). It joins the transient tier as any other
-//   transient does: the newest wins, and a salient line outranks it. The
-//   daemon never sets this arm.
-// - THE TRANSIENT WINDOW IS ONE NUMBER, declared once here
-//   (FooterTransientWindow), so the daemon's expiry and the page's own for an
-//   editor notice can never disagree.
+// - EACH STATUS SHOWS EXACTLY ONE SOURCE in the activity cell (owner rulings,
+//   2026-12-22). The status arm's own `activity` message names it, so a line
+//   from another source is unrepresentable and nothing is ranked:
+//     idle, interrupted, merged, background   the workspace's activity
+//                                             sentence, or the account's
+//                                             usage when none stands
+//     working                                 the account's usage, or the
+//                                             vendor's silence while the turn
+//                                             waits on it
+//     permission, question, starting,         the account's usage
+//     loading, updating
+//     waiting                                 the standing step's line
+//     merging, finishing                      the current step or blocker
+//     every fault, degraded, merge_failed     one plain English cause
+// - NOTHING FLASHES THROUGH THE CELL. An event the session went through (a
+//   task moved, a hook ran, a setting changed, a compaction concluded, a
+//   fault the session serves through, a warning the daemon recorded) is in
+//   the daemon's log, never in this contract.
+// - THREE LINES STAND OVER THE STATUS'S OWN, whatever the status, in this
+//   order. The first two are the page's own and never on this wire:
+//     1. an editor notice: a refusal, a rejection or a failure the editor's
+//        composer raised, drawn for five seconds;
+//     2. the daemon's restart, from its announcement until the daemon answers
+//        again, drawn from agentrepl.v1.WatchDaemon;
+//     3. a deploy's progress on this workspace (FooterStrip.deploy).
 //
 // THE FAULT PARTITION — where every daemon fault kind lands on the strip.
 //
-// The owner's ruling of 2026-09-13: EVERY daemon fault kind reaches the
-// footer. Three rules shape the mapping and are worked out here once.
+// Three rules shape the mapping and are worked out here once.
 //
 //  1. STATUS IS THE FAULT'S DOMAIN. `agent_repl_fault` (BLUE, composer
 //     closed) carries the faults that mean one of agent-repl's own services
@@ -194,10 +184,10 @@ message FooterStrip {
 //  2. SUBSTATUS IS A BUCKET, onto the activity values: several fault kinds
 //     land in one substatus, and no substatus was minted to match a kind
 //     one-for-one.
-//  3. ACTIVITY IS THE LEAST GENERAL: the kind's own name and its detail line,
-//     carried by FooterStatusActivityFault (or, for `shim_start_failed`
-//     alone, by the richer FooterStatusActivityStartFailed, and for the three
-//     vendor-start kinds by FooterStatusActivityVendorStart).
+//  3. ACTIVITY IS THE CAUSE: one fixed plain English sentence per fault kind
+//     (FooterActivityCause). The fault's kind name and its evidence (an exit
+//     code, a stderr line, an error's own text) are in the daemon's log and
+//     never on this wire.
 //
 // ESCALATING FAULTS — the fault DECIDES the status, because the session
 // cannot serve while it stands:
@@ -221,15 +211,9 @@ message FooterStrip {
 //   | vendor_fault     | vendor_rejection | vendor_start_rejected              |
 //   | vendor_fault     | vendor_failed    | vendor_start_failed                |
 //
-// ESCALATING FAULTS ARE SALIENT: their line is the `fault` kind of the
-// fault arms' salient oneofs, standing until the fault is
-// retracted.
-//
 // NON-ESCALATING FAULTS — the session IS serving, so the status is left
-// exactly as it was and the fault is announced as a TRANSIENT line (the
-// transient tier's `fault` kind): a condition that blocks neither the turn
-// nor the user is transient by definition, and pinning it would hide the
-// session's live feedback for as long as the fault stands:
+// exactly as it was and the cell says nothing of the fault: the daemon's log
+// and its fault record carry it:
 //
 //   | status     | substatus | fault kinds                                  |
 //   |------------|-----------|----------------------------------------------|
@@ -249,8 +233,7 @@ message FooterStrip {
 // bring-up left behind. Saying `agent_repl_fault` of any of them would be false,
 // and it is not only a wording question: `agent_repl_fault` CLOSES THE COMPOSER
 // (webapp/src/main.ts), so escalating them would lock the user out of a
-// session that is serving perfectly. The fault still reaches the footer —
-// which is what the ruling asked for — as a transient activity line.
+// session that is serving perfectly.
 //
 // `final_answer_unresolved` joins them for the same reason and one more. It is
 // the turn that concluded with no green answer standing (the terminal named
@@ -266,7 +249,7 @@ message FooterStrip {
 // installed nothing, an install that failed restarted nothing, and a service
 // that did not come back has its own faults. `agent_repl_fault` would close no
 // composer, but it would still say the daemon cannot serve a session it is
-// serving. The fault line names the step and its last line of output.
+// serving. The fault's record names the step and its last line of output.
 //
 // `bounce_disposition` is the one recorded kind with no footer cell, for the
 // same reason it has no wire arm: it is opened and closed in one breath as
@@ -288,8 +271,7 @@ message FooterStrip {
 //   | an interrupt, a Stop hook that ended    | no fault                     |
 //   |  the run, a deferred tool               |                              |
 //
-// The activity cell carries the daemon's per-cause sentence, the same one
-// the feed's turn-end row carries as its headline (`turn_ended`), with the
+// The activity cell carries the daemon's per-cause sentence, with the
 // vendor's wait counted down for a rate limit or an overload. A turn fault
 // stands until the next turn starts.
 message FooterStatus {
@@ -420,58 +402,12 @@ message FooterStatusIdle {
     // green). Kept so an older frame still decodes.
     FooterSubStatusIdleTurnFailed turn_failed = 4;
   }
-  // The activity cell. ALWAYS SET: the enduring tier guarantees the cell has
-  // something to draw under every status.
-  FooterStatusIdleActivity activity = 3;
-}
-// The activity cell while idle: the salient line, or the transient over the
-// enduring line.
-message FooterStatusIdleActivity {
-  // WHICH TIER the daemon resolved. A salient line outranks every transient,
-  // so the two branches are exclusive; exactly one is set, and a push with
-  // neither is malformed.
-  oneof tier {
-    // A condition that blocks the turn or the user stands.
-    FooterStatusIdleSalient salient = 1;
-    // Nothing salient stands: the newest transient (if any) over the
-    // enduring line.
-    FooterActivityTransientOverEnduring unpinned = 2;
-  }
-}
-// The salient kinds legal while idle, and under the `turn_failed` and
-// `degraded` statuses, which share this cell. The dead-query line ranks
-// first, because it explains a `turn_failed` status; then a deploy's
-// progress; then the push notification, in that order.
-message FooterStatusIdleSalient {
-  // When this line began standing; the client ticks the relative age per the
-  // clock convention. A push without it is a loud daemon fault.
-  FooterStatusActivityAt at = 1;
-  // The one salient line.
-  oneof kind {
-    // A DEPLOY'S PROGRESS, standing until the deploy is done for this
-    // workspace. STATUS-INDEPENDENT: every status arm's salient oneof carries
-    // it, because a deploy moves what serves every workspace. See
-    // FooterStatusActivityUpdate.
-    FooterStatusActivityUpdate update = 2;
-    // The dead-query line ("vendor query died — the next prompt restarts
-    // it"), standing under `turn_failed` until the next turn opens. SALIENT:
-    // the prompt the failed turn carried was never answered, which blocks the
-    // user until they prompt again.
-    FooterStatusActivityQueryDied query_died = 3;
-    // THE AGENT'S PUSH NOTIFICATION, standing until the next prompt is
-    // submitted. STATUS-INDEPENDENT: every status arm's salient oneof carries
-    // it.
-    FooterStatusActivityNotification notification = 5;
-  }
-  // Tag 6 (`context_budget`) is RETIRED: no footer line warns that the
-  // context is nearly full (owner ruling, 2026-10-06). A failed compaction
-  // is the feed's outcome marker alone.
-  reserved 6;
-  reserved "context_budget";
-  // Tag 4 (`rate_limit`) is RETIRED: the enduring usage line carries
-  // the vendor's allowance figures (owner ruling, 2026-10-01).
-  reserved 4;
-  reserved "rate_limit";
+  // THE ACTIVITY CELL. ALWAYS SET. The workspace's activity sentence, or the
+  // account's usage when none stands.
+  FooterActivitySettled activity = 5;
+  // Tag 3 is RETIRED: the activity cell held three tiers of lines there
+  // (a standing line, or an event over the usage line).
+  reserved 3;
 }
 
 // Never ran a turn this session.
@@ -485,11 +421,12 @@ message FooterSubStatusIdleTurnFailed {}
 // the fault its cause names, and the footer carries the cause. Kept so an
 // older frame still decodes.
 message FooterStatusTurnFailed {
-  // No substatus: the status cell draws the arm's own word.
-  // The activity cell. ALWAYS SET, the same cell an idle session carries.
-  // When the turn failed because the vendor query died, the cell is the
-  // salient dead-query line.
-  FooterStatusIdleActivity activity = 1;
+  // THE ACTIVITY CELL. ALWAYS SET. The workspace's activity sentence, or the
+  // account's usage when none stands.
+  FooterActivitySettled activity = 2;
+  // Tag 1 is RETIRED: the activity cell held three tiers of lines there
+  // (a standing line, or an event over the usage line).
+  reserved 1;
 }
 
 // The session serves, but the daemon's view of it is compromised.
@@ -505,8 +442,11 @@ message FooterStatusDegraded {
     // It clears when the shim re-reports.
     FooterSubStatusDegradedStateUnreported state_unreported = 2;
   }
-  // The activity cell. ALWAYS SET, the same cell an idle session carries.
-  FooterStatusIdleActivity activity = 3;
+  // THE ACTIVITY CELL. ALWAYS SET. Why the daemon's view is compromised.
+  FooterActivityCause activity = 4;
+  // Tag 3 is RETIRED: the activity cell held three tiers of lines there
+  // (a standing line, or an event over the usage line).
+  reserved 3;
 }
 // A shim component is dropping or delaying what it observes.
 message FooterSubStatusDegradedObservation {}
@@ -549,98 +489,36 @@ message FooterStatusWorking {
     // 2026-10-21 and 2026-11-30). The step's `reason` says which wait it is.
     FooterSubStatusWorkingWaiting waiting = 13;
   }
-  // The activity cell. ALWAYS SET: the enduring tier guarantees the cell has
-  // something to draw under every status.
-  FooterStatusWorkingActivity activity = 5;
-  // Tag 12 (`quiet_stretch_ending`) is RETIRED with the quiet tier (owner
+  // THE ACTIVITY CELL. ALWAYS SET. The account's usage, or the vendor's silence
+  // while the turn waits on it.
+  FooterStatusWorkingActivity activity = 14;
+  // Tag 12 (`quiet_stretch_ending`) is RETIRED with the quiet lines (owner
   // ruling, 2026-10-01: the quiet-stretch lines were too chatty and added
   // next to nothing).
-  reserved 12;
+  reserved 12, 5;
   reserved "quiet_stretch_ending";
 }
-// The activity cell while a turn runs: the salient line, or the transient
-// over the enduring line. Most of a turn is unpinned: the transient tier keeps
-// the cell moving with the turn's task moves.
+// The activity cell while a turn runs.
 message FooterStatusWorkingActivity {
-  // WHICH TIER the daemon resolved. A salient line outranks every transient,
-  // so the two branches are exclusive; exactly one is set, and a push with
-  // neither is malformed.
-  oneof tier {
-    // A condition that blocks the turn stands.
-    FooterStatusWorkingSalient salient = 1;
-    // Nothing salient stands: the newest transient (if any) over the
-    // enduring line.
-    FooterActivityTransientOverEnduring unpinned = 2;
-  }
-}
-// The salient kinds legal while a turn runs: the acts that hold the turn
-// until their own end signal arrives.
-message FooterStatusWorkingSalient {
-  // When this line began standing; the client ticks the relative age.
-  FooterStatusActivityAt at = 1;
-  // The one salient line. Under a wait on the vendor past the grace it is
-  // ALWAYS the vendor's silence, the line that explains the blue. Otherwise a compaction ranks
-  // first, because it explains the `compacting` step; a retry next; then a
-  // deploy's progress and the push notification, in that order.
-  oneof kind {
-    // A COMPACTION'S OWN PROGRESS, phase by phase, standing while the
-    // compaction RUNS and ending with the cut (or the turn's terminal) that
-    // ends it. Both compactions speak through it — the vendor's
-    // auto-compaction and the cold gate's `compact and resume` remediation —
-    // so the two read the same under the same `working · compacting` step.
-    // A CONCLUDED compaction is never this line: its outcome is the transient
-    // `compaction_concluded`, or the feed's outcome marker alone when it
-    // failed, because a finished compaction blocks nothing.
-    FooterStatusActivityCompaction compaction = 2;
-    // The vendor call is being retried, standing until a response lands or
-    // the turn ends. The turn cannot advance while the call fails.
-    FooterStatusActivityRetrying retrying = 3;
-    // A DEPLOY'S PROGRESS. STATUS-INDEPENDENT: every status arm's salient
-    // oneof carries it. See FooterStatusActivityUpdate.
-    FooterStatusActivityUpdate update = 4;
-    // THE AGENT'S PUSH NOTIFICATION, standing until the next prompt is
-    // submitted. STATUS-INDEPENDENT: every status arm's salient oneof carries
-    // it.
-    FooterStatusActivityNotification notification = 6;
+  // Exactly one is set, and a push with neither is malformed.
+  oneof line {
+    // The account's usage: every step but a wait on the vendor past its grace.
+    FooterActivityUsage usage = 3;
     // THE TURN WAITS ON THE VENDOR past the vendor-wait grace, its request
-    // unanswered or the vendor silent past the silence threshold: the line
-    // that explains the blue `submitting` or `waiting` step, standing EXACTLY
-    // while that step is blue (owner ruling, 2026-12-01), so the blue never
-    // stands without it and it never starts within the grace. The salient's `at` is the instant the vendor was last heard from,
-    // so the age the client ticks IS the time since the last API response.
-    // A retry outranks it: a call the vendor retries leaves `working` for the
-    // vendor fault status's `api_retrying` step, whose line is the retry's.
-    // It outranks a deploy's progress, the push notification and a standing
-    // compaction line, none of which explains the `waiting` step.
-    FooterStatusActivityVendorSilence vendor_silence = 8;
+    // unanswered or the vendor silent past the silence threshold. It stands
+    // EXACTLY while the `submitting` or `waiting` step is blue (owner ruling,
+    // 2026-12-01), so the blue never stands without it.
+    FooterStatusActivityVendorSilence vendor_silence = 4;
   }
-  // Tag 7 (`context_budget`) is RETIRED: no footer line warns that the
-  // context is nearly full (owner ruling, 2026-10-06). A failed compaction
-  // is the feed's outcome marker alone.
-  reserved 7;
-  reserved "context_budget";
-  // Tag 5 (`rate_limit`) is RETIRED: the enduring usage line carries
-  // the vendor's allowance figures (owner ruling, 2026-10-01).
-  reserved 5;
-  reserved "rate_limit";
-}
-// The running compaction's progress line, composed by the daemon out of the
-// phase the producer last stated ("summarizing the conversation…"). Drawn
-// verbatim; a client words nothing.
-message FooterStatusActivityCompaction {
-  // The composed line, drawn verbatim when `parts` is absent.
-  string text = 1;
-  // THE LINE IN PARTS, so the summarizer's token spend takes the cold gate's
-  // gradient. SET from the `summarized` phase on, when the line names what
-  // the summary cost ("… · claude-sonnet-5 spent 104.3k tokens"); absent
-  // before it. A client draws the parts instead of `text`, which they make
-  // exactly.
-  optional FooterColdGateFiguredLine parts = 2;
+  // Tags 1 and 2 (`salient`, `unpinned`) are RETIRED: the cell has one source
+  // per status, never a ranking of lines.
+  reserved 1, 2;
+  reserved "salient", "unpinned";
 }
 // The vendor's silence line: how the turn's wait on the vendor API stands.
-// The time since the vendor was last heard from is the enclosing salient's
-// `at`, ticked by the client; this message says what was last heard and what
-// that means for the response the turn waits on.
+// The client ticks the time since the vendor was last heard from; the message
+// says what was last heard and what that means for the response the turn waits
+// on.
 message FooterStatusActivityVendorSilence {
   // WHERE THE RESPONSE STANDS, read from the last frame heard. The two are
   // exclusive: the last frame either closed out an exchange (so a fresh
@@ -656,6 +534,8 @@ message FooterStatusActivityVendorSilence {
     // tool call being written reads as this. Drawn "response stalled".
     FooterStatusActivityVendorSilenceStalled stalled = 2;
   }
+  // When the vendor was last heard from. ALWAYS SET.
+  FooterStatusActivityAt heard_at = 3;
 }
 // The next request is out and its response has not started.
 message FooterStatusActivityVendorSilenceNotStarted {
@@ -737,67 +617,23 @@ message FooterSubStatusWorkingWaitingSilent {}
 // A permission gate stands: a tool call waits on the user's consent. When
 // several consent asks are open, the earliest one is named.
 message FooterStatusPermission {
-  // The activity cell. ALWAYS SET, and ALWAYS SALIENT: the gated call is the
-  // line by construction.
-  FooterStatusPermissionActivity activity = 1;
-}
-// The activity cell while a permission gate stands. It has NO unpinned
-// branch: the gate blocks the turn, so its line always stands.
-message FooterStatusPermissionActivity {
-  // The standing salient line.
-  FooterStatusPermissionSalient salient = 1;
-}
-// The salient kinds legal under a permission gate: the gated call first, then
-// a deploy's progress, then the push notification.
-message FooterStatusPermissionSalient {
-  // When this line began standing; the client ticks the relative age.
-  FooterStatusActivityAt at = 1;
-  // The one salient line.
-  oneof kind {
-    // The gated call, composed ("Bash: rm -rf …"), standing until the ask is
-    // decided.
-    FooterStatusActivityGatedCall gated_call = 2;
-    // A DEPLOY'S PROGRESS. STATUS-INDEPENDENT: every status arm's salient
-    // oneof carries it. See FooterStatusActivityUpdate.
-    FooterStatusActivityUpdate update = 3;
-    // THE AGENT'S PUSH NOTIFICATION, standing until the next prompt is
-    // submitted. STATUS-INDEPENDENT: every status arm's salient oneof carries
-    // it.
-    FooterStatusActivityNotification notification = 4;
-  }
+  // THE ACTIVITY CELL. ALWAYS SET. The account's usage: the gate's own card in
+  // the feed shows the call.
+  FooterActivityUsage activity = 2;
+  // Tag 1 is RETIRED: the activity cell held three tiers of lines there
+  // (a standing line, or an event over the usage line).
+  reserved 1;
 }
 
 // A question gate stands: a question batch waits on the user's answers. When
 // several batches are open, the earliest one is named.
 message FooterStatusQuestion {
-  // The activity cell. ALWAYS SET, and ALWAYS SALIENT: the batch's lead is
-  // the line by construction.
-  FooterStatusQuestionActivity activity = 1;
-}
-// The activity cell while a question gate stands. It has NO unpinned branch:
-// the gate blocks the turn, so its line always stands.
-message FooterStatusQuestionActivity {
-  // The standing salient line.
-  FooterStatusQuestionSalient salient = 1;
-}
-// The salient kinds legal under a question gate: the batch's lead first, then
-// a deploy's progress, then the push notification.
-message FooterStatusQuestionSalient {
-  // When this line began standing; the client ticks the relative age.
-  FooterStatusActivityAt at = 1;
-  // The one salient line.
-  oneof kind {
-    // The open batch's lead, composed ("2 questions · Which approach?"),
-    // standing until the batch is answered.
-    FooterStatusActivityQuestionLead question_lead = 2;
-    // A DEPLOY'S PROGRESS. STATUS-INDEPENDENT: every status arm's salient
-    // oneof carries it. See FooterStatusActivityUpdate.
-    FooterStatusActivityUpdate update = 3;
-    // THE AGENT'S PUSH NOTIFICATION, standing until the next prompt is
-    // submitted. STATUS-INDEPENDENT: every status arm's salient oneof carries
-    // it.
-    FooterStatusActivityNotification notification = 4;
-  }
+  // THE ACTIVITY CELL. ALWAYS SET. The account's usage: the question's own card in
+  // the feed shows the batch.
+  FooterActivityUsage activity = 2;
+  // Tag 1 is RETIRED: the activity cell held three tiers of lines there
+  // (a standing line, or an event over the usage line).
+  reserved 1;
 }
 
 // Parked on a cold gate's choice, an interrupt landing, or a wakeup.
@@ -822,13 +658,10 @@ message FooterStatusWaiting {
     // the user must see their stop acknowledged immediately.
     FooterSubStatusWaitingInterrupting interrupting = 6;
   }
-  // The activity cell. ALWAYS SET, and ALWAYS SALIENT: every waiting step is
-  // the session parked on something, and that something is the salient line
-  // by construction — the countdown, the gated call, the question lead. A
-  // producer that cannot compose it has a bug, not a missing fact.
-  FooterStatusWaitingActivity activity = 4;
+  // THE ACTIVITY CELL. ALWAYS SET. The line of the step that stands.
+  FooterStatusWaitingActivity activity = 7;
   // Tags 2 and 3 are retired; see the note in the oneof.
-  reserved 2, 3;
+  reserved 2, 3, 4;
   reserved "permission", "question";
 }
 // The self-scheduled wakeup fallback state.
@@ -837,95 +670,25 @@ message FooterSubStatusWaitingWakeup {}
 message FooterSubStatusWaitingColdGate {}
 // The turn is being stopped on the user's behalf.
 message FooterSubStatusWaitingInterrupting {}
-// The activity cell while waiting. It has NO unpinned branch: a waiting
-// session is by definition parked on a condition that blocks the turn or the
-// user, so the salient line always stands and every transient is outranked.
+// The activity cell while waiting. Exactly one line is set, and it is the
+// standing substatus's own.
 message FooterStatusWaitingActivity {
-  // The standing salient line.
-  FooterStatusWaitingSalient salient = 1;
-}
-// The salient kinds legal while waiting. The kind that explains the standing
-// substatus ranks first (the interrupt, the cold gate, the countdown), then a
-// deploy's progress, then the push notification, in that order.
-message FooterStatusWaitingSalient {
-  // When this line began standing; the client ticks the relative age.
-  FooterStatusActivityAt at = 1;
-  // The one salient line.
-  oneof kind {
-    // The wakeup countdown, standing until the wakeup fires or is stopped;
-    // the client ticks from the deadline instant.
+  oneof line {
+    // Under `wakeup`: the countdown and the agent's reason.
     FooterStatusActivityWakeup wakeup = 2;
-    // Tags 3 (`gated_call`) and 4 (`question_lead`) are RETIRED with the
-    // waiting status's permission and question steps: each is the line of
-    // its own gate status now (FooterStatusPermissionSalient,
-    // FooterStatusQuestionSalient).
-    // The session reports it is parked on the user (requires_action) — a
-    // vendor fact the daemon cannot decompose further.
-    FooterStatusActivityBlockedOnUser blocked_on_user = 5;
-    // The cold gate's cost line, composed by the daemon ("context cold —
-    // 182k tokens to re-read"), standing until the gate is answered.
-    FooterStatusActivityColdGateCost cold_gate_cost = 6;
-    // The interrupting line, composed by the daemon ("stopping the
-    // current turn…"), standing until the teardown resolves.
-    FooterStatusActivityInterrupting interrupting = 7;
-    // A DEPLOY'S PROGRESS. STATUS-INDEPENDENT: every status arm's salient
-    // oneof carries it. See FooterStatusActivityUpdate.
-    FooterStatusActivityUpdate update = 8;
-    // THE AGENT'S PUSH NOTIFICATION, standing until the next prompt is
-    // submitted. STATUS-INDEPENDENT: every status arm's salient oneof carries
-    // it.
-    FooterStatusActivityNotification notification = 10;
+    // Under `interrupting`: the current turn is being stopped.
+    FooterStatusWaitingInterruptingLine interrupting = 3;
+    // Under `cold_gate`: the account's usage. The gate's own card carries its
+    // cost and its choices.
+    FooterActivityUsage usage = 4;
   }
-  // Tag 11 (`context_budget`) is RETIRED: no footer line warns that the
-  // context is nearly full (owner ruling, 2026-10-06). A failed compaction
-  // is the feed's outcome marker alone.
-  reserved 11;
-  reserved "context_budget";
-  // Tag 9 (`rate_limit`) is RETIRED: the enduring usage line carries
-  // the vendor's allowance figures (owner ruling, 2026-10-01).
-  reserved 9;
-  reserved "rate_limit";
-  // Tags 3 and 4 are retired; see the note in the oneof.
-  reserved 3, 4;
-  reserved "gated_call", "question_lead";
+  // Tag 1 (`salient`) is RETIRED: the cell has one source per status, never a
+  // ranking of lines.
+  reserved 1;
+  reserved "salient";
 }
-// The composed interrupting line.
-message FooterStatusActivityInterrupting {
-  // Drawn verbatim.
-  string text = 1;
-}
-// The cold gate's composed cost line.
-message FooterStatusActivityColdGateCost {
-  // The composed line, drawn verbatim. It is exactly `lead` + `figure.text`
-  // + `tail`, which a client draws instead so the figure takes its color.
-  string text = 1;
-  // The words before the token figure ("the conversation is cold at ").
-  string lead = 2;
-  // The token figure, formatted and colored.
-  FooterColdGateFigure figure = 3;
-  // The words after it (" context tokens").
-  string tail = 4;
-}
-// A composed line around ONE cold-gate token figure, in the parts a client
-// draws it in: the line's text is exactly `lead` + `figure.text` + `tail`, and
-// a client refuses parts that do not make it.
-message FooterColdGateFiguredLine {
-  // The words before the figure.
-  string lead = 1;
-  // The token figure, formatted and colored.
-  FooterColdGateFigure figure = 2;
-  // The words after it.
-  string tail = 3;
-}
-// The cold gate's token figure on the footer line.
-message FooterColdGateFigure {
-  // As drawn ("409,051").
-  string text = 1;
-  // How full the model's context window the figure is, in [0, 1] (clamped):
-  // its color, through the same cold-gate gradient as the gate's own figure
-  // (FeedColdGateContextTokens.window_fill).
-  double window_fill = 2;
-}
+// The interrupting line. The client draws "stopping the current turn…".
+message FooterStatusWaitingInterruptingLine {}
 // The gated call's composed line.
 message FooterStatusActivityGatedCall {
   // Drawn verbatim.
@@ -946,53 +709,17 @@ message FooterStatusInterrupted {
     // The host shut the session down mid-turn.
     FooterSubStatusInterruptedByHostShutdown host_shutdown = 2;
   }
-  // The activity cell. ALWAYS SET: the enduring tier guarantees the cell has
-  // something to draw under every status.
-  FooterStatusInterruptedActivity activity = 3;
+  // THE ACTIVITY CELL. ALWAYS SET. The workspace's activity sentence, or the
+  // account's usage when none stands.
+  FooterActivitySettled activity = 4;
+  // Tag 3 is RETIRED: the activity cell held three tiers of lines there
+  // (a standing line, or an event over the usage line).
+  reserved 3;
 }
 // The user commanded the stop.
 message FooterSubStatusInterruptedByUser {}
 // The host shut the session down mid-turn.
 message FooterSubStatusInterruptedByHostShutdown {}
-// The activity cell while interrupted: the salient line, or the transient
-// over the enduring line.
-message FooterStatusInterruptedActivity {
-  // WHICH TIER the daemon resolved. Exactly one is set, and a push with
-  // neither is malformed.
-  oneof tier {
-    // A condition that blocks the user stands.
-    FooterStatusInterruptedSalient salient = 1;
-    // Nothing salient stands: the newest transient (if any) over the
-    // enduring line.
-    FooterActivityTransientOverEnduring unpinned = 2;
-  }
-}
-// The salient kinds legal while interrupted. A stopped turn has no line of
-// its own, so only the status-independent kinds can stand: a deploy's
-// progress and the push notification, in that order.
-message FooterStatusInterruptedSalient {
-  // When this line began standing; the client ticks the relative age.
-  FooterStatusActivityAt at = 1;
-  // The one salient line.
-  oneof kind {
-    // A DEPLOY'S PROGRESS. STATUS-INDEPENDENT: every status arm's salient
-    // oneof carries it. See FooterStatusActivityUpdate.
-    FooterStatusActivityUpdate update = 2;
-    // THE AGENT'S PUSH NOTIFICATION, standing until the next prompt is
-    // submitted. STATUS-INDEPENDENT: every status arm's salient oneof carries
-    // it.
-    FooterStatusActivityNotification notification = 4;
-  }
-  // Tag 5 (`context_budget`) is RETIRED: no footer line warns that the
-  // context is nearly full (owner ruling, 2026-10-06). A failed compaction
-  // is the feed's outcome marker alone.
-  reserved 5;
-  reserved "context_budget";
-  // Tag 3 (`rate_limit`) is RETIRED: the enduring usage line carries
-  // the vendor's allowance figures (owner ruling, 2026-10-01).
-  reserved 3;
-  reserved "rate_limit";
-}
 
 // A daemon-orchestrated merge is in flight in this workspace: the workspace
 // asked for it, and runs it. Nothing about a merge reaches this footer until
@@ -1064,11 +791,11 @@ message FooterStatusMerging {
   // stages a deploy's hooks run in are `pre_deploy`, `deploying` and
   // `post_deploy`. Tag 19 (`updating_main`, a branch already merged upstream)
   // is RETIRED: finishing a workspace always runs its repository's deploy.
-  reserved 1, 2, 3, 4, 6, 7, 8, 9, 11, 12, 14, 19, 20;
+  reserved 1, 2, 3, 4, 6, 7, 8, 9, 11, 12, 14, 19, 20, 10;
   reserved "enqueuing", "queued", "pre_prompt", "merge", "parked", "post_prompt", "failed", "merged", "fixes", "conflicts", "preprocessing", "updating_main", "postprocessing";
-  // The activity cell. ALWAYS SET: the enduring tier guarantees the cell has
-  // something to draw under every status.
-  FooterStatusMergingActivity activity = 10;
+  // THE ACTIVITY CELL. ALWAYS SET. The step's own line, or the account's usage while
+  // the step has none.
+  FooterStatusMergingActivity activity = 32;
   // Present while the merge's step stands still: its merge is suspended at
   // it, or its queue holds every merge in it (a pause, a handover, a deploy
   // check). The step is drawn grey and still, never as running: the same
@@ -1185,8 +912,11 @@ message FooterStatusMergeFailed {
     // investigate, and the merge bubble's hook tab carries the account.
     FooterSubStatusMergeFailedHook hook = 5;
   }
-  // The activity cell. ALWAYS SET, the same cell a merge in flight carries.
-  FooterStatusMergingActivity activity = 1;
+  // THE ACTIVITY CELL. ALWAYS SET. Which part of the merge failed.
+  FooterActivityCause activity = 6;
+  // Tag 1 is RETIRED: the activity cell held three tiers of lines there
+  // (a standing line, or an event over the usage line).
+  reserved 1;
 }
 // Drawn "merge conflicts".
 message FooterSubStatusMergeFailedConflicts {}
@@ -1199,62 +929,43 @@ message FooterSubStatusMergeFailedHook {}
 
 // The merge landed.
 message FooterStatusMerged {
-  // No substatus: the status cell draws the arm's own word.
-  // The activity cell. ALWAYS SET, the same cell a merge in flight carries.
-  FooterStatusMergingActivity activity = 1;
+  // THE ACTIVITY CELL. ALWAYS SET. The workspace's activity sentence, or the
+  // account's usage when none stands.
+  FooterActivitySettled activity = 2;
+  // Tag 1 is RETIRED: the activity cell held three tiers of lines there
+  // (a standing line, or an event over the usage line).
+  reserved 1;
 }
 
-// The activity cell while merging: the salient line, or the transient over
-// the enduring line.
+// The activity cell while a merge is in flight.
 message FooterStatusMergingActivity {
-  // WHICH TIER the daemon resolved. Exactly one is set, and a push with
-  // neither is malformed.
-  oneof tier {
-    // A condition that blocks the merge stands.
-    FooterStatusMergingSalient salient = 1;
-    // Nothing salient stands: the newest transient (if any) over the
-    // enduring line.
-    FooterActivityTransientOverEnduring unpinned = 2;
+  // Exactly one is set, and a push with neither is malformed.
+  oneof line {
+    // The step's own line.
+    FooterStatusMergingLine step = 3;
+    // The account's usage, while the step has no line of its own.
+    FooterActivityUsage usage = 4;
   }
+  // Tags 1 and 2 (`salient`, `unpinned`) are RETIRED: the cell has one source
+  // per status, never a ranking of lines.
+  reserved 1, 2;
+  reserved "salient", "unpinned";
 }
-// The salient kinds legal while merging.
-message FooterStatusMergingSalient {
-  // When this line began standing; the client ticks the relative age.
+// What a merge in flight is doing, or what holds it.
+message FooterStatusMergingLine {
+  // When this line began standing; the client ticks its age.
   FooterStatusActivityAt at = 1;
-  // The one salient line. The kind that explains the substatus ranks first:
-  // the gated call or the question lead under `waiting_on_user`, else the
-  // merge step's own line; then a deploy's progress and the push
-  // notification, in that order.
-  oneof kind {
+  // Exactly one is set.
+  oneof line {
     // The current step's own line, standing until the step ends.
-    FooterStatusActivityMergeStep merge_step = 7;
+    FooterStatusActivityMergeStep merge_step = 2;
     // Under `waiting_on_user`: the gated call, composed ("Bash: rm -rf …"),
     // standing until the permission is answered or withdrawn.
-    FooterStatusActivityGatedCall gated_call = 8;
+    FooterStatusActivityGatedCall gated_call = 3;
     // Under `waiting_on_user`: the open batch's lead, composed ("2 questions
     // · Which approach?"), standing until the batch is answered or withdrawn.
-    FooterStatusActivityQuestionLead question_lead = 9;
-    // A DEPLOY'S PROGRESS. STATUS-INDEPENDENT: every status arm's salient
-    // oneof carries it. See FooterStatusActivityUpdate.
-    FooterStatusActivityUpdate update = 3;
-    // THE AGENT'S PUSH NOTIFICATION, standing until the next prompt is
-    // submitted. STATUS-INDEPENDENT: every status arm's salient oneof carries
-    // it.
-    FooterStatusActivityNotification notification = 5;
+    FooterStatusActivityQuestionLead question_lead = 4;
   }
-  // Tag 6 (`context_budget`) is RETIRED: no footer line warns that the
-  // context is nearly full (owner ruling, 2026-10-06). A failed compaction
-  // is the feed's outcome marker alone.
-  reserved 6;
-  reserved "context_budget";
-  // Tag 4 (`rate_limit`) is RETIRED: the enduring usage line carries
-  // the vendor's allowance figures (owner ruling, 2026-10-01).
-  reserved 4;
-  reserved "rate_limit";
-  // Tag 2 (`merging_commit`) is RETIRED: the committing step's line is the
-  // merge step's `committing` arm.
-  reserved 2;
-  reserved "merging_commit";
 }
 
 // The merge step's own activity line. THE ARM IS THE STEP it narrates, so a
@@ -1319,7 +1030,7 @@ message FooterMergeStepRebasing {
   oneof line {
     // The command replaying the current commit, drawn verbatim.
     FooterMergeStepRebaseCommand running = 1;
-    // The command failed; its first error line, drawn verbatim.
+    // The command failed. Drawn "a rebase command failed".
     FooterMergeStepRebaseFailure failed = 2;
   }
 }
@@ -1327,9 +1038,12 @@ message FooterMergeStepRebasing {
 message FooterMergeStepRebaseCommand {
   string text = 1;
 }
-// A rebase failure line.
+// A rebase command failed.
 message FooterMergeStepRebaseFailure {
-  string text = 1;
+  // Tag 1 (`text`, the command's first error line) is RETIRED: the cell draws
+  // no raw error text; the merge's own record keeps it.
+  reserved 1;
+  reserved "text";
 }
 // The conflicting commit, "fix the reconnect loop: 3 files".
 message FooterMergeStepConflict {
@@ -1367,15 +1081,13 @@ message FooterMergeStepCommitting {
 }
 // Detached work runs while the main thread is free.
 message FooterStatusBackground {
-  // No substatus: the chips and expanded panels carry the detail, so the
-  // status cell draws the arm's own word.
-  // The activity cell. ALWAYS SET: the enduring tier guarantees the cell has
-  // something to draw under every status.
-  FooterStatusBackgroundActivity activity = 1;
-  // Tag 2 (`quiet_stretch_ending`) is RETIRED with the quiet tier (owner
+  // THE ACTIVITY CELL. ALWAYS SET. The workspace's activity sentence, or the
+  // account's usage when none stands.
+  FooterActivitySettled activity = 4;
+  // Tag 2 (`quiet_stretch_ending`) is RETIRED with the quiet lines (owner
   // ruling, 2026-10-01: the quiet-stretch lines were too chatty and added
   // next to nothing).
-  reserved 2;
+  reserved 2, 1;
   reserved "quiet_stretch_ending";
   // Set while the workspace AWAITS CORRESPONDENCE from another workspace
   // (agentrepl.v1.SetWorkspaceCorrespondence) and no turn runs: the reason
@@ -1388,46 +1100,6 @@ message FooterStatusBackgroundAwaiting {
   // The awaited workspace's name, as the roster draws it.
   string awaited_name = 1;
 }
-// The activity cell while background: the salient line, or the transient
-// over the enduring line.
-message FooterStatusBackgroundActivity {
-  // WHICH TIER the daemon resolved. Exactly one is set, and a push with
-  // neither is malformed.
-  oneof tier {
-    // A condition that blocks the user stands.
-    FooterStatusBackgroundSalient salient = 1;
-    // Nothing salient stands: the newest transient (if any) over the
-    // enduring line.
-    FooterActivityTransientOverEnduring unpinned = 2;
-  }
-}
-// The salient kinds legal while background. Detached work has no line of
-// its own here (its landings are the feed's), so only the
-// status-independent kinds can stand: a deploy's progress and the push
-// notification, in that order.
-message FooterStatusBackgroundSalient {
-  // When this line began standing; the client ticks the relative age.
-  FooterStatusActivityAt at = 1;
-  // The one salient line.
-  oneof kind {
-    // A DEPLOY'S PROGRESS. STATUS-INDEPENDENT: every status arm's salient
-    // oneof carries it. See FooterStatusActivityUpdate.
-    FooterStatusActivityUpdate update = 2;
-    // THE AGENT'S PUSH NOTIFICATION, standing until the next prompt is
-    // submitted. STATUS-INDEPENDENT: every status arm's salient oneof carries
-    // it.
-    FooterStatusActivityNotification notification = 4;
-  }
-  // Tag 5 (`context_budget`) is RETIRED: no footer line warns that the
-  // context is nearly full (owner ruling, 2026-10-06). A failed compaction
-  // is the feed's outcome marker alone.
-  reserved 5;
-  reserved "context_budget";
-  // Tag 3 (`rate_limit`) is RETIRED: the enduring usage line carries
-  // the vendor's allowance figures (owner ruling, 2026-10-01).
-  reserved 3;
-  reserved "rate_limit";
-}
 
 // The session cannot proceed until something outside it changes.
 message FooterStatusVendorFault {
@@ -1439,7 +1111,7 @@ message FooterStatusVendorFault {
     FooterSubStatusVendorFaultUsageLimit usage_limit = 2;
     // The vendor is refusing requests, or the vendor ended or refused the
     // last turn (a TURN FAULT, standing until the next turn starts; the
-    // activity cell's `turn_ended` line names the cause).
+    // activity cell's cause says why).
     FooterSubStatusVendorFaultVendorError vendor_error = 3;
     // The account's billing state refuses requests.
     FooterSubStatusVendorFaultBilling billing = 4;
@@ -1471,11 +1143,11 @@ message FooterStatusVendorFault {
   }
   // Tag 7 (`daemon_impaired`) moved to `agent_repl_fault`: an impaired
   // daemon is agent-repl's fault, never the vendor's.
-  reserved 7;
+  reserved 7, 5;
   reserved "daemon_impaired";
-  // The activity cell. ALWAYS SET: the enduring tier guarantees the cell has
-  // something to draw under every status.
-  FooterStatusVendorFaultActivity activity = 5;
+  // THE ACTIVITY CELL. ALWAYS SET. Why the vendor cannot serve, or the retry in
+  // progress.
+  FooterStatusVendorFaultActivity activity = 12;
 }
 // An auth prompt is up.
 message FooterSubStatusVendorFaultAuth {}
@@ -1487,146 +1159,40 @@ message FooterSubStatusVendorFaultVendorError {}
 message FooterSubStatusVendorFaultBilling {}
 // The vendor query died and is not yet restarted.
 message FooterSubStatusVendorFaultQueryDied {}
-// The vendor is retrying a failed mid-turn call; the salient `retrying` line
+// The vendor is retrying a failed mid-turn call; the `retrying` line
 // says which attempt is next and when it starts.
 message FooterSubStatusVendorFaultApiRetrying {}
-// The activity cell while blocked: the salient line, or the transient over
-// the enduring line. A blocked step with no line of its own (usage limit,
-// billing, a vendor error) draws unpinned, where the enduring usage figures
-// are exactly what explains a usage-limit block.
+// The activity cell while the vendor cannot serve.
 message FooterStatusVendorFaultActivity {
-  // WHICH TIER the daemon resolved. Exactly one is set, and a push with
-  // neither is malformed.
-  oneof tier {
-    // A condition that blocks the turn or the user stands.
-    FooterStatusVendorFaultSalient salient = 1;
-    // Nothing salient stands: the newest transient (if any) over the
-    // enduring line.
-    FooterActivityTransientOverEnduring unpinned = 2;
+  // Exactly one is set, and a push with neither is malformed.
+  oneof line {
+    // Why the vendor cannot serve, under every substatus but `api_retrying`.
+    FooterStatusVendorFaultCause cause = 3;
+    // Under `api_retrying`: the attempt in progress and when the next is made.
+    FooterStatusActivityRetrying retrying = 4;
   }
+  // Tags 1 and 2 (`salient`, `unpinned`) are RETIRED: the cell has one source
+  // per status, never a ranking of lines.
+  reserved 1, 2;
+  reserved "salient", "unpinned";
 }
-// The salient kinds legal while blocked. The kind that explains the standing
-// substatus ranks first (the auth prompt; `usage_limit` has no line of its
-// own, since the enduring usage line carries the allowance figures), then a
-// standing fault, then a deploy's progress, then the push notification, in
-// that order.
-message FooterStatusVendorFaultSalient {
-  // When this line began standing; the client ticks the relative age.
-  FooterStatusActivityAt at = 1;
-  // The one salient line.
-  oneof kind {
-    // The auth prompt line, verbatim, standing while the prompt is up.
-    FooterStatusActivityAuthenticating authenticating = 2;
-    // Tag 3 is RETIRED: a dead vendor query is a failed turn, never a
-    // block, and its line stands in the idle cell under `turn_failed`.
-    // An ESCALATING daemon fault that claims `vendor_fault`, standing until it is
-    // retracted. Only faults the partition above maps to `vendor_fault` land here;
-    // a non-escalating fault is a transient, never this arm.
-    FooterStatusActivityFault fault = 4;
-    // A DEPLOY'S PROGRESS. STATUS-INDEPENDENT: every status arm's salient
-    // oneof carries it. See FooterStatusActivityUpdate.
-    FooterStatusActivityUpdate update = 5;
-    // THE AGENT'S PUSH NOTIFICATION, standing until the next prompt is
-    // submitted. STATUS-INDEPENDENT: every status arm's salient oneof carries
-    // it.
-    FooterStatusActivityNotification notification = 7;
-    // THE RETRY LINE while `api_retrying` stands: the next attempt's number,
-    // the vendor's status verbatim, and — when the vendor stated a schedule —
-    // the countdown to the next attempt and the last attempt it will make.
-    // Set exactly when the substatus is `api_retrying`.
-    FooterStatusActivityRetrying retrying = 9;
-    // WHY THE VENDOR IS NOT UP, standing while one of the three vendor-start
-    // substatuses stands: the latest retried failure, the rejection, or the
-    // exhausted window with the way out. It ranks first, because it explains
-    // the step.
-    FooterStatusActivityVendorStart vendor_start = 10;
-    // HOW THE VENDOR ENDED THE LAST TURN, standing with the turn fault until
-    // the next turn starts. It explains `vendor_error`, so it ranks with the
-    // lines that explain the step, after the auth prompt.
-    FooterStatusActivityTurnEnded turn_ended = 11;
-  }
-  // Tag 8 (`context_budget`) is RETIRED: no footer line warns that the
-  // context is nearly full (owner ruling, 2026-10-06). A failed compaction
-  // is the feed's outcome marker alone.
-  reserved 8;
-  reserved "context_budget";
-  // Tag 6 (`rate_limit`) is RETIRED: the enduring usage line carries
-  // the vendor's allowance figures (owner ruling, 2026-10-01).
-  reserved 6;
-  reserved "rate_limit";
-  reserved 3;
+// Why the vendor cannot serve, and when it said it would again.
+message FooterStatusVendorFaultCause {
+  // The cause.
+  FooterActivityCause cause = 1;
+  // WHEN THE VENDOR'S WAIT ENDS, for a turn ended by a rate limit or an
+  // overload that stated one: the client counts down to it beside the cause.
+  // UNSET for every other cause, and when the vendor stated no wait.
+  optional FooterStatusActivityAt retry_at = 2;
 }
 // The daemon itself is impaired; the fault line says how.
 message FooterSubStatusAgentReplFaultDaemonImpaired {}
-// A TURN FAULT'S LINE: the daemon's per-cause sentence for how the last turn
-// ended, the same sentence the feed's turn-end row carries as its headline
-// ("rate limited by the vendor", "the agent process died, and the turn it was
-// running ended with it"). Drawn verbatim.
-message FooterStatusActivityTurnEnded {
-  // The sentence, drawn verbatim. Never empty.
-  string text = 1;
-  // WHEN THE VENDOR'S WAIT ENDS, for a turn ended by a rate limit or an
-  // overload that stated one: the client counts down to it beside the
-  // sentence. UNSET for every other cause, and when the vendor stated no wait.
-  optional FooterStatusActivityAt retry_at = 2;
-}
 
-// The dead-query line.
-message FooterStatusActivityQueryDied {
-  // The composed line, drawn verbatim.
-  string text = 1;
-}
-
-// The bring-up failure line.
-message FooterStatusActivityStartFailed {
-  // WHY the bring-up failed, in the shim's own words: the cause the
-  // `shim_start_failed` fault carries, composed by the daemon from the exit
-  // code and the last line of the stderr tail, or the adoption refusal's own
-  // text. Drawn verbatim.
-  string detail = 1;
-  // Tag 2 (`dropped_prompts`) is RETIRED: a failed bring-up no longer drops
-  // the prompts held for it. They stay held, under the reconnect hold, until a
-  // session comes up.
-  reserved 2;
-  reserved "dropped_prompts";
-}
-
-// A STANDING DAEMON FAULT, as one drawn line.
-//
-// ONE LEAF FOR EVERY FAULT FAMILY BUT ONE. Rule 3 of the owner's ruling makes
-// activity the LEAST general cell — one activity kind per fault family — and
-// then admits that a single kind serves several families where their payloads
-// do not differ. Every fault kind but `shim_start_failed` carries exactly a
-// kind and a detail line, so they share this leaf and name themselves in
-// `kind`; `shim_start_failed` keeps FooterStatusActivityStartFailed, whose
-// payload genuinely differs (it also counts the held prompts the failure
-// dropped).
-message FooterStatusActivityFault {
-  // The fault kind, spelled exactly as the daemon's fault vocabulary spells
-  // it (`resume_failed`, `bounce_unknown`, `prompts_dir_missing`, ...). The
-  // client renders it lowercase with spaces, never underscores — the same
-  // rule the status cell follows — and holds no table keyed on it: the
-  // status cell beside it is already resolved.
-  string kind = 1;
-  // WHAT the fault says, composed by the daemon out of the fault's own
-  // evidence. Drawn verbatim. EMPTY IS LEGAL: some kinds are wholly said by
-  // their name, and an empty detail draws the kind alone rather than an
-  // invented sentence.
-  string detail = 2;
-}
-
-// A DEPLOY'S PROGRESS, as one drawn line (owner request, 2026-09-27: deploy
-// feedback moves out of the webapp's restarting banner and into this cell).
+// A DEPLOY'S PROGRESS, as one drawn line.
 //
 // THE DAEMON PUBLISHES IT ON EVERY WORKSPACE'S STRIP while a deploy runs,
-// because a deploy moves what serves every workspace. It is SALIENT: it
-// stands while the deploy is still moving under this workspace, and each
-// phase replaces the last. The daemon that ran the deploy says every phase up
-// to the handover; its streams end at the transfer, so the SUCCESSOR
-// announces the finished deploy as a TRANSIENT (FooterActivityTransientUpdated)
-// — the deploy no longer blocks anything once it is done, so its completion
-// is an event, not a standing condition. A deploy that FAILS says so through
-// the transient fault line, never through this one.
+// because a deploy moves what serves every workspace. Each phase replaces the
+// last, and the line is absent once the deploy is done with this workspace.
 //
 // EVERYTHING HERE IS TYPED. The client renders a phase's arm name lowercase
 // with spaces, the same rule the status cells follow, and the typed data
@@ -1647,8 +1213,7 @@ message FooterStatusActivityUpdate {
     // interrupted to hurry it, and the counts fall as the work drains.
     FooterStatusActivityUpdateWaiting waiting = 5;
   }
-  // Tag 6 is RETIRED: a finished deploy is the transient
-  // FooterActivityTransientUpdated, never a phase of this standing line.
+  // Tag 6 is RETIRED: a finished deploy draws no line.
   reserved 6;
   // What the deploy left for later on THIS workspace. Empty when nothing was
   // deferred.
@@ -1785,19 +1350,18 @@ message FooterStatusAgentReplFault {
     // THE LAST TURN DIED WITH AGENT-REPL'S OWN MACHINERY: its vendor query
     // died, or the agent process died under it (a TURN FAULT, owner ruling,
     // 2026-10-06). It stands until the next turn starts, and the activity
-    // cell's `turn_ended` line names which. The composer stays OPEN under it
+    // cell's cause says which. The composer stays OPEN under it
     // (render-colors.json#composer_open_substatuses): the next prompt is what
     // ends it, so a closed composer would make the fault permanent.
     FooterSubStatusAgentReplFaultTurnDied turn_died = 11;
   }
   // Tags 7–9 (`vendor_retry`, `vendor_rejection`, `vendor_failed`) moved to
   // `vendor_fault`: a vendor that will not start is the vendor's fault.
-  reserved 1, 7, 8, 9;
+  reserved 1, 7, 8, 9, 6;
   reserved "starting", "vendor_retry", "vendor_rejection", "vendor_failed";
 
-  // The activity cell. ALWAYS SET: the enduring tier guarantees the cell has
-  // something to draw under every status.
-  FooterStatusAgentReplFaultActivity activity = 6;
+  // THE ACTIVITY CELL. ALWAYS SET. Why agent-repl cannot serve the workspace.
+  FooterActivityCause activity = 12;
 }
 // The link serves with degradation.
 message FooterSubStatusAgentReplFaultDegraded {}
@@ -1815,79 +1379,6 @@ message FooterSubStatusVendorFaultVendorRetry {}
 message FooterSubStatusVendorFaultVendorRejection {}
 // The vendor failed to start for the whole retry window.
 message FooterSubStatusVendorFaultVendorFailed {}
-// The activity cell while disconnected: the salient line, or the transient
-// over the enduring line. A step with no line of its own (a severed link
-// being retried with no fault yet) draws unpinned.
-message FooterStatusAgentReplFaultActivity {
-  // WHICH TIER the daemon resolved. Exactly one is set, and a push with
-  // neither is malformed.
-  oneof tier {
-    // A condition that blocks the turn or the user stands.
-    FooterStatusAgentReplFaultSalient salient = 1;
-    // Nothing salient stands: the newest transient (if any) over the
-    // enduring line.
-    FooterActivityTransientOverEnduring unpinned = 2;
-  }
-}
-// The salient kinds legal while disconnected. The bring-up failure ranks
-// first, because it explains the `start_failed` step; then a standing fault;
-// then a deploy's progress; then the push notification, in that order.
-message FooterStatusAgentReplFaultSalient {
-  // When this line began standing; the client ticks the relative age.
-  FooterStatusActivityAt at = 1;
-  // The one salient line.
-  oneof kind {
-    // WHY the session's bring-up failed, and what the failure cost, standing
-    // until the next successful link edge clears it.
-    FooterStatusActivityStartFailed start_failed = 2;
-    // HOW AGENT-REPL'S MACHINERY ENDED THE LAST TURN (the query died, the
-    // agent process died), standing with the `turn_died` fault until the next
-    // turn starts. It explains `turn_died`, so it ranks first beside
-    // `start_failed`.
-    FooterStatusActivityTurnEnded turn_ended = 9;
-    // An ESCALATING daemon fault that claims `agent_repl_fault`, standing until
-    // it is retracted. Only faults the partition above maps to
-    // `agent_repl_fault` land here; a non-escalating fault is a transient, never
-    // this arm.
-    FooterStatusActivityFault fault = 3;
-    // A DEPLOY'S PROGRESS. STATUS-INDEPENDENT: every status arm's salient
-    // oneof carries it. See FooterStatusActivityUpdate.
-    FooterStatusActivityUpdate update = 4;
-    // THE AGENT'S PUSH NOTIFICATION, standing until the next prompt is
-    // submitted. STATUS-INDEPENDENT: every status arm's salient oneof carries
-    // it.
-    FooterStatusActivityNotification notification = 6;
-  }
-  // Tag 7 (`context_budget`) is RETIRED: no footer line warns that the
-  // context is nearly full (owner ruling, 2026-10-06). A failed compaction
-  // is the feed's outcome marker alone.
-  reserved 7;
-  reserved "context_budget";
-  // Tag 5 (`rate_limit`) is RETIRED: the enduring usage line carries
-  // the vendor's allowance figures (owner ruling, 2026-10-01).
-  reserved 5;
-  reserved "rate_limit";
-  // Tag 8 (`vendor_start`) moved to the vendor fault's salient line.
-  reserved 8;
-  reserved "vendor_start";
-}
-
-// The vendor-start line, composed by the daemon out of the standing
-// vendor-start fault and drawn verbatim. One leaf serves all three vendor
-// substatuses because each is one sentence the substatus beside it already
-// classifies:
-//   vendor_retry      "Claude SDK did not start (attempt 3): <cause> · retrying"
-//   vendor_rejection  "Claude SDK refused to start: <cause> · restart: SPC o C-c"
-//   vendor_failed     "Claude SDK failed to start · restart: SPC o C-c"
-message FooterStatusActivityVendorStart {
-  // The composed line. Never empty.
-  string text = 1;
-  // Tag 2 (`sign_in`) is RETIRED: the line draws no action of its own; a
-  // sign-in the daemon finds needed opens the login by itself
-  // (TopbarAccount.sign_in_request).
-  reserved 2;
-  reserved "sign_in";
-}
 
 // A delivered or abandoned finish was requested and has not completed.
 message FooterStatusFinishing {
@@ -1903,9 +1394,11 @@ message FooterStatusFinishing {
     // wait on the user, which draw instead while they last.
     FooterSubStatusFinishWaiting waiting = 3;
   }
-  // The activity cell. ALWAYS SET: the enduring tier guarantees the cell has
-  // something to draw under every status.
-  FooterStatusFinishingActivity activity = 2;
+  // THE ACTIVITY CELL. ALWAYS SET. What the finish is waiting on.
+  FooterStatusFinishingActivity activity = 4;
+  // Tag 2 is RETIRED: the activity cell held three tiers of lines there
+  // (a standing line, or an event over the usage line).
+  reserved 2;
 }
 // The finish is refused while work is live.
 message FooterSubStatusFinishBlocked {}
@@ -1914,128 +1407,41 @@ message FooterSubStatusFinishWaiting {}
 
 // The session is booting. GREY: an expected step, never a fault.
 message FooterStatusStarting {
-  // The activity cell. ALWAYS SET: the enduring tier guarantees the cell has
-  // something to draw under every status.
-  FooterStatusStartingActivity activity = 1;
+  // THE ACTIVITY CELL. ALWAYS SET. The account's usage: this status has no line
+  // of its own.
+  FooterActivityUsage activity = 2;
+  // Tag 1 is RETIRED: the activity cell held three tiers of lines there
+  // (a standing line, or an event over the usage line).
+  reserved 1;
 }
-// The activity cell while booting: the salient line, or the transient over
-// the enduring line.
-message FooterStatusStartingActivity {
-  // WHICH TIER the daemon resolved. Exactly one is set, and a push with
-  // neither is malformed.
-  oneof tier {
-    // A line that explains the boot stands.
-    FooterStatusStartingSalient salient = 1;
-    // Nothing salient stands: the newest transient (if any) over the
-    // enduring line.
-    FooterActivityTransientOverEnduring unpinned = 2;
-  }
-}
-// The salient kinds legal while booting. A previous bring-up's failure ranks
-// first, because it explains why the session is being brought up again; then
-// a standing agent-repl fault the dialing link outranks; then a deploy's
-// progress and the push notification, in that order.
-message FooterStatusStartingSalient {
-  // When this line began standing; the client ticks the relative age.
-  FooterStatusActivityAt at = 1;
-  // The one salient line.
-  oneof kind {
-    // WHY the session's last bring-up failed, standing until the next
-    // successful link edge clears it.
-    FooterStatusActivityStartFailed start_failed = 2;
-    // A DEPLOY'S PROGRESS. STATUS-INDEPENDENT: every status arm's salient
-    // oneof carries it. See FooterStatusActivityUpdate.
-    FooterStatusActivityUpdate update = 3;
-    // THE AGENT'S PUSH NOTIFICATION, standing until the next prompt is
-    // submitted. STATUS-INDEPENDENT: every status arm's salient oneof carries
-    // it.
-    FooterStatusActivityNotification notification = 4;
-    // A STANDING AGENT-REPL FAULT while the shim is being dialed: the link
-    // state is the live truth about the link, so the session is drawn
-    // booting, and the fault stands as its line until it is retracted.
-    FooterStatusActivityFault fault = 5;
-  }
-}
-// The activity cell while finishing: the salient line, or the transient over
-// the enduring line.
+// The activity cell while a finish waits.
 message FooterStatusFinishingActivity {
-  // WHICH TIER the daemon resolved. Exactly one is set, and a push with
-  // neither is malformed.
-  oneof tier {
-    // A condition that blocks the finish stands.
-    FooterStatusFinishingSalient salient = 1;
-    // Nothing salient stands: the newest transient (if any) over the
-    // enduring line.
-    FooterActivityTransientOverEnduring unpinned = 2;
-  }
+  // When the finish began waiting; the client ticks its age.
+  FooterStatusActivityAt at = 3;
+  // What the finish waits on.
+  FooterStatusFinishingBlockers blockers = 4;
+  // Tags 1 and 2 (`salient`, `unpinned`) are RETIRED: the cell has one source
+  // per status, never a ranking of lines.
+  reserved 1, 2;
+  reserved "salient", "unpinned";
 }
-// The salient kinds legal while finishing. The refusal ranks first, because it
-// explains the `vendor_fault` step; then a deploy's progress and the push
-// notification, in that order.
-message FooterStatusFinishingSalient {
-  // When this line began standing; the client ticks the relative age.
-  FooterStatusActivityAt at = 1;
-  // The one salient line.
-  oneof kind {
-    // WHY the finish is blocked, in concise plain English resolved by the
-    // daemon ("a turn is in flight; 2 subagents and a shell are running"),
-    // standing until the finish is retried or withdrawn.
-    FooterStatusActivityFinishBlocked finish_blocked = 2;
-    // A DEPLOY'S PROGRESS. STATUS-INDEPENDENT: every status arm's salient
-    // oneof carries it. See FooterStatusActivityUpdate.
-    FooterStatusActivityUpdate update = 3;
-    // THE AGENT'S PUSH NOTIFICATION, standing until the next prompt is
-    // submitted. STATUS-INDEPENDENT: every status arm's salient oneof carries
-    // it.
-    FooterStatusActivityNotification notification = 5;
-  }
-  // Tag 6 (`context_budget`) is RETIRED: no footer line warns that the
-  // context is nearly full (owner ruling, 2026-10-06). A failed compaction
-  // is the feed's outcome marker alone.
-  reserved 6;
-  reserved "context_budget";
-  // Tag 4 (`rate_limit`) is RETIRED: the enduring usage line carries
-  // the vendor's allowance figures (owner ruling, 2026-10-01).
-  reserved 4;
-  reserved "rate_limit";
+// What a finish waits on, in plain English composed by the daemon ("a turn is
+// in flight; 2 subagents and a shell are running").
+message FooterStatusFinishingBlockers {
+  // Drawn verbatim. Never empty.
+  string text = 1;
 }
 
 // A final response is being rewritten from words highlighted in it. It
 // declares no substatus oneof: the response's own bubble shows which response
 // is updating, so the status cell draws the arm's own word.
 message FooterStatusUpdating {
-  // The activity cell. ALWAYS SET.
-  FooterStatusUpdatingActivity activity = 1;
-}
-// The activity cell while a response is updating: the salient line, or the
-// transient over the enduring line.
-message FooterStatusUpdatingActivity {
-  // WHICH TIER the daemon resolved. Exactly one is set, and a push with
-  // neither is malformed.
-  oneof tier {
-    // A condition that blocks the user stands.
-    FooterStatusUpdatingSalient salient = 1;
-    // Nothing salient stands: the newest transient over the enduring line.
-    FooterActivityTransientOverEnduring unpinned = 2;
-  }
-}
-// The salient kinds legal while a response is updating. An update has no line
-// of its own (the bubble being updated shows it), so only the
-// status-independent kinds can stand: a deploy's progress and the push
-// notification, in that order.
-message FooterStatusUpdatingSalient {
-  // When this line began standing; the client ticks the relative age.
-  FooterStatusActivityAt at = 1;
-  // The one salient line.
-  oneof kind {
-    // A DEPLOY'S PROGRESS. STATUS-INDEPENDENT: every status arm's salient
-    // oneof carries it. See FooterStatusActivityUpdate.
-    FooterStatusActivityUpdate update = 2;
-    // THE AGENT'S PUSH NOTIFICATION, standing until the next prompt is
-    // submitted. STATUS-INDEPENDENT: every status arm's salient oneof carries
-    // it.
-    FooterStatusActivityNotification notification = 3;
-  }
+  // THE ACTIVITY CELL. ALWAYS SET. The account's usage: this status has no line
+  // of its own.
+  FooterActivityUsage activity = 2;
+  // Tag 1 is RETIRED: the activity cell held three tiers of lines there
+  // (a standing line, or an event over the usage line).
+  reserved 1;
 }
 
 // MOMENTARY: context is being injected (memory, skills).
@@ -2051,11 +1457,12 @@ message FooterStatusLoading {
     // A skill listing is being injected.
     FooterSubStatusLoadingListing listing = 4;
   }
-  // The activity cell. ALWAYS SET. The injected item itself is the
-  // transient FooterActivityTransientContextInjected, raised by the same
-  // injection that raised this status, so the unpinned branch carries it
-  // while the status stands.
-  FooterStatusLoadingActivity activity = 5;
+  // THE ACTIVITY CELL. ALWAYS SET. The account's usage: this status has no line
+  // of its own.
+  FooterActivityUsage activity = 6;
+  // Tag 5 is RETIRED: the activity cell held three tiers of lines there
+  // (a standing line, or an event over the usage line).
+  reserved 5;
 }
 // A memory file is being injected.
 message FooterSubStatusLoadingMemory {}
@@ -2065,50 +1472,39 @@ message FooterSubStatusLoadingInvoked {}
 message FooterSubStatusLoadingDiscovered {}
 // A skill listing is being injected.
 message FooterSubStatusLoadingListing {}
-// The activity cell while loading: the salient line, or the transient over
-// the enduring line.
-message FooterStatusLoadingActivity {
-  // WHICH TIER the daemon resolved. Exactly one is set, and a push with
-  // neither is malformed.
-  oneof tier {
-    // A condition that blocks the user stands.
-    FooterStatusLoadingSalient salient = 1;
-    // Nothing salient stands: the newest transient over the enduring line.
-    FooterActivityTransientOverEnduring unpinned = 2;
+
+// ---- Shared activity payloads ----------------------------------------------
+// A status's `activity` type is what confines it to its one source; the
+// messages below are the sources and lines those types are composed of.
+
+// The activity cell of a status with nothing in flight to report.
+message FooterActivitySettled {
+  // Exactly one is set, and a push with neither is malformed.
+  oneof source {
+    // The workspace's activity sentence, whenever one stands.
+    FooterActivitySentence sentence = 1;
+    // The account's usage, while no sentence stands.
+    FooterActivityUsage usage = 2;
   }
-}
-// The salient kinds legal while loading. An injection has no line of its own
-// (it is the `context_injected` transient), so only the status-independent
-// kinds can stand: a deploy's progress and the push notification, in that
-// order.
-message FooterStatusLoadingSalient {
-  // When this line began standing; the client ticks the relative age.
-  FooterStatusActivityAt at = 1;
-  // The one salient line.
-  oneof kind {
-    // A DEPLOY'S PROGRESS. STATUS-INDEPENDENT: every status arm's salient
-    // oneof carries it. See FooterStatusActivityUpdate.
-    FooterStatusActivityUpdate update = 2;
-    // THE AGENT'S PUSH NOTIFICATION, standing until the next prompt is
-    // submitted. STATUS-INDEPENDENT: every status arm's salient oneof carries
-    // it.
-    FooterStatusActivityNotification notification = 4;
-  }
-  // Tag 5 (`context_budget`) is RETIRED: no footer line warns that the
-  // context is nearly full (owner ruling, 2026-10-06). A failed compaction
-  // is the feed's outcome marker alone.
-  reserved 5;
-  reserved "context_budget";
-  // Tag 3 (`rate_limit`) is RETIRED: the enduring usage line carries
-  // the vendor's allowance figures (owner ruling, 2026-10-01).
-  reserved 3;
-  reserved "rate_limit";
 }
 
-// ---- Shared activity leaf payloads ----------------------------------------
-// One drawn cell, one payload vocabulary: these leaves are shared across the
-// per-status salient oneofs above — the per-status ONEOF types are what
-// confine legality, and a leaf carries only the line's content.
+// THE WORKSPACE'S ACTIVITY SENTENCE: what its last turn did, in the agent's
+// own words (agentrepl.v1.SetWorkspaceActivity). It stands until the agent
+// sets another or the conversation is cleared.
+message FooterActivitySentence {
+  // Drawn verbatim. Never empty.
+  string text = 1;
+}
+
+// WHY A STATUS STANDS: one fixed plain English sentence per cause, the
+// daemon's own. It never carries an error's own text, an exit code or a
+// process's output; the daemon's log does, under the same instant.
+message FooterActivityCause {
+  // When the cause began standing; the client ticks its age.
+  FooterStatusActivityAt at = 1;
+  // Drawn verbatim. Never empty.
+  string text = 2;
+}
 
 // The activity's standing instant.
 message FooterStatusActivityAt {
@@ -2133,18 +1529,10 @@ message FooterStatusActivityWakeupReason {
   string text = 1;
 }
 
-// The API answered again after one or more failed attempts.
-message FooterActivityTransientApiRestored {
-  // How many attempts had failed before it answered.
-  int32 failed_attempts = 1;
-}
-
 // The vendor call is being retried.
 message FooterStatusActivityRetrying {
   // Which attempt is next: 2 for the first retry, counting up.
   int32 attempt = 1;
-  // The retry's status summary, verbatim.
-  string status = 2;
   // The last attempt the vendor will make before it gives up. Unset when the
   // vendor stated no schedule.
   optional int32 max_attempt = 4;
@@ -2164,8 +1552,10 @@ message FooterStatusActivityRetrying {
     // exists to count down to.
     FooterStatusActivityRetryingAwaitingNetwork awaiting_network = 7;
   }
-  reserved 5;
-  reserved "now";
+  // Tag 2 (`status`, the vendor's own words for the failure) is RETIRED: the
+  // cell draws no raw error text; the daemon's log keeps it.
+  reserved 2, 5;
+  reserved "now", "status";
 }
 
 // The retrying line's "retrying now" clause: the attempt is being made.
@@ -2175,266 +1565,9 @@ message FooterStatusActivityRetryingNow {}
 // moment the network fault resolves, so it draws no countdown.
 message FooterStatusActivityRetryingAwaitingNetwork {}
 
-// An auth prompt is up.
-message FooterStatusActivityAuthenticating {
-  // The auth prompt line, verbatim.
-  string line = 1;
-}
+// ---- The account's usage ---------------------------------------------------
 
-// The session reports it is parked on the user (requires_action) — a fact
-// the daemon cannot otherwise see, so a permission count alone
-// under-reports it.
-message FooterStatusActivityBlockedOnUser {
-  // The vendor's detail, verbatim.
-  string detail = 1;
-}
-
-// The finish-blocked reasons line.
-message FooterStatusActivityFinishBlocked {
-  // The composed reasons, drawn verbatim.
-  string text = 1;
-}
-
-// The agent's push notification.
-message FooterStatusActivityNotification {
-  // The agent's message, drawn verbatim.
-  string text = 1;
-}
-
-// ---- The transient tier ------------------------------------------------------
-// Events that give the reader continual feedback that the session is doing
-// something. A transient ends when a newer one replaces it or its expiry
-// instant passes; it never stands on a condition.
-
-// The activity cell when no salient line stands, under EVERY status: the
-// newest transient drawn over the enduring line,
-// with the choice between them made by the client's clock against the
-// transient's expiry.
-//
-// THE CLIENT DRAWS `transient` WHILE ITS CLOCK IS BEFORE
-// `transient.expiry.expires_at_ms`, AND `enduring` OTHERWISE. That comparison
-// is the ONLY decision the client takes in this cell, and it is a clock tick
-// against a shipped instant, the same convention the turn clock follows. The
-// daemon runs no expiry timer and pushes nothing when a transient lapses, so
-// there is no race between a lapse and a newer event: the newer event is
-// simply the next push.
-message FooterActivityTransientOverEnduring {
-  // The newest transient. UNSET when none has been raised since the daemon
-  // began resolving this workspace. The daemon MAY omit a transient whose
-  // expiry has already passed when it composes the view; carrying one is
-  // harmless, because the client's clock check draws the enduring line.
-  optional FooterActivityTransient transient = 1;
-  // The line beneath every transient. ALWAYS SET, so the cell always has
-  // something to draw once a transient lapses.
-  FooterActivityEnduring enduring = 2;
-}
-
-// One transient line: an event, when it happened, when it stops being drawn,
-// and whose work it came from.
-message FooterActivityTransient {
-  // When the event happened; the client may tick the relative age.
-  FooterStatusActivityAt at = 1;
-  // When the line stops being drawn.
-  FooterActivityTransientExpiry expiry = 2;
-  // WHICH AGENT's work raised the event. UNSET for the main agent; SET for a
-  // subagent, so a foreground subagent's work keeps the cell moving without
-  // being mistaken for the main agent's.
-  optional FooterActivityTransientAgent agent = 3;
-  // Tags 4 and 5 (the streamed reasoning and response tails) and 11 and 12
-  // (the push notification and the context-budget warning) are RETIRED: the
-  // tails are the feed's to draw, and the notification stands on a
-  // condition, so it is a salient kind. The budget warning draws no footer
-  // line at all (owner ruling, 2026-10-06).
-  reserved 4, 5, 11, 12;
-  // Tags 6 (`tool_call`, a tool call started) and 8 (`submitting`, a prompt's
-  // delivery moved) are RETIRED (owner ruling, 2026-10-06): the substatus
-  // cell already states the step (`executing`, `submitting`), so the
-  // activity line repeating it added nothing.
-  reserved 6, 8;
-  reserved "tool_call", "submitting";
-  // What happened. Exactly one is set; a transient with none is malformed.
-  oneof kind {
-    // The task tracker moved.
-    FooterActivityTransientTask task = 7;
-    // A hook started running.
-    FooterActivityTransientHook hook = 9;
-    // A context item was injected (memory, skills).
-    FooterActivityTransientContextInjected context_injected = 10;
-    // A NON-ESCALATING daemon fault opened: the session is serving, so the
-    // fault is announced rather than pinned. See THE FAULT PARTITION above.
-    // An escalating fault is never this arm; it is its status arm's salient
-    // `fault`.
-    FooterStatusActivityFault fault = 13;
-    // The daemon recorded a WARNING about this workspace.
-    FooterActivityTransientDaemonWarning daemon_warning = 14;
-    // The daemon recorded an ERROR about this workspace that does not block
-    // the turn or the user.
-    FooterActivityTransientDaemonError daemon_error = 15;
-    // A session setting changed (model, permission mode, an MCP server).
-    FooterActivityTransientSessionChange session_change = 16;
-    // A deploy finished for this workspace.
-    FooterActivityTransientUpdated updated = 17;
-    // A background subagent's wait for the API opened or ended. The
-    // transient's `agent` names the subagent. The STANDING wait is the agents
-    // chip's glyph and the agents panel's row, never a salient line: a
-    // background agent's wait blocks neither the turn nor the user.
-    FooterActivityTransientNetworkResume network_resume = 18;
-    // A compaction CONCLUDED and the session resumed. Announced, never
-    // pinned: the compaction no longer blocks the turn once it is done. A
-    // compaction that FAILED raises no footer line at all: it is the feed's
-    // outcome marker alone (owner ruling, 2026-10-06).
-    FooterActivityTransientCompactionConcluded compaction_concluded = 19;
-    // The API answered again after failed attempts: the retrying line ended
-    // because a response landed.
-    FooterActivityTransientApiRestored api_restored = 20;
-    // A notice from the editor's composer, composed by the page from what the
-    // web view host handed it. NEVER SET BY THE DAEMON: see "ONE TRANSIENT
-    // KIND IS THE EDITOR'S" above.
-    FooterActivityTransientEditorNotice editor_notice = 21;
-  }
-}
-
-// A notice from the editor's composer (owner ruling, 2026-10-31: the composer
-// has no mode line, and what its mode line said is a transient footer line).
-message FooterActivityTransientEditorNotice {
-  // The notice as the editor composed it ("send: no daemon connection",
-  // "editing held prompt", "2 prompts waiting for the daemon"), drawn
-  // verbatim.
-  string text = 1;
-}
-
-// THE TRANSIENT WINDOW: how long a transient line is drawn before the line
-// beneath it shows again (owner rulings: 10 s on 2026-09-28, 5 s on
-// 2026-10-31). An enum only because protobuf has no constants: its one
-// non-zero value IS the window, in milliseconds, and the daemon's expiry and
-// the page's own for an editor notice both read it.
-enum FooterTransientWindow {
-  FOOTER_TRANSIENT_WINDOW_UNSPECIFIED = 0;
-  FOOTER_TRANSIENT_WINDOW_MS = 5000;
-}
-
-// A compaction concluded.
-message FooterActivityTransientCompactionConcluded {
-  // The daemon's composed outcome line ("compacted and resumed (101.6k →
-  // 12.4k) · claude-sonnet-5 spent 104.3k tokens"), drawn verbatim when
-  // `parts` is absent.
-  string text = 1;
-  // THE LINE IN PARTS, so the summarizer's token spend takes the cold gate's
-  // gradient. SET whenever the concluded phase states what the summary cost;
-  // a client draws the parts instead of `text`, which they make exactly.
-  optional FooterColdGateFiguredLine parts = 2;
-}
-
-// A background subagent's wait for the API opened or ended.
-message FooterActivityTransientNetworkResume {
-  // WHICH EDGE of the wait this is. Exactly one is set.
-  oneof edge {
-    // The wait opened: the vendor ended the agent's run because the API was
-    // unreachable, and the shim will resume it when the API answers.
-    FooterActivityTransientNetworkResumeWaiting waiting = 1;
-    // The API answered and the agent was resumed.
-    FooterActivityTransientNetworkResumeResumed resumed = 2;
-    // The shim gave up waiting; the agent keeps its failure.
-    FooterActivityTransientNetworkResumeGaveUp gave_up = 3;
-    // The shim stood down while the agent waited; the agent keeps its
-    // failure.
-    FooterActivityTransientNetworkResumeAbandoned abandoned = 4;
-  }
-}
-// The wait opened.
-message FooterActivityTransientNetworkResumeWaiting {
-  // When the shim gives up waiting, epoch ms; the client may draw the
-  // remaining time ("resuming when the API is back · gives up in 30m").
-  int64 gives_up_at_ms = 1;
-}
-// The agent was resumed.
-message FooterActivityTransientNetworkResumeResumed {}
-// The shim gave up waiting.
-message FooterActivityTransientNetworkResumeGaveUp {}
-// The shim stood down while the agent waited.
-message FooterActivityTransientNetworkResumeAbandoned {
-  // Why the shim stood down, verbatim from the shim.
-  string reason = 1;
-}
-
-// When a transient line stops being drawn.
-message FooterActivityTransientExpiry {
-  // Epoch ms, on the daemon's clock. The daemon and the client run on the
-  // same host, so the client compares it to its own clock directly. The
-  // daemon sets it to the event instant plus the transient window
-  // (FooterTransientWindow); a newer transient replaces the line before then.
-  int64 expires_at_ms = 1;
-}
-
-// The subagent whose work raised a transient.
-message FooterActivityTransientAgent {
-  // The subagent's label as the agents panel names it (its description),
-  // drawn as a prefix to the line.
-  string label = 1;
-}
-
-// The task tracker moved.
-message FooterActivityTransientTask {
-  // The subject of the task that moved, verbatim.
-  string subject = 1;
-  // How many of the tracker's tasks are complete after the move.
-  uint32 completed = 2;
-  // How many tasks the tracker holds after the move.
-  uint32 total = 3;
-}
-
-// A hook started running.
-message FooterActivityTransientHook {
-  // The hook's name.
-  string name = 1;
-}
-
-// A context item was injected.
-message FooterActivityTransientContextInjected {
-  // The specific item taken on, composed by the daemon ("webapp/CLAUDE.md",
-  // "graphify", "3 skills from ~/.claude/skills"). Drawn verbatim.
-  string text = 1;
-}
-
-// A daemon warning about this workspace.
-message FooterActivityTransientDaemonWarning {
-  // The operation the daemon's record names, verbatim from its log.
-  string operation = 1;
-  // The record's message, verbatim from its log.
-  string message = 2;
-}
-
-// A daemon error about this workspace that blocks neither the turn nor the
-// user. An error that does block is a fault, raised through the fault
-// record, never this arm.
-message FooterActivityTransientDaemonError {
-  // The operation the daemon's record names, verbatim from its log.
-  string operation = 1;
-  // The record's message, verbatim from its log.
-  string message = 2;
-}
-
-// A session setting changed.
-message FooterActivityTransientSessionChange {
-  // The daemon's composed line ("model → opus", "permission mode → plan",
-  // "mcp github connected"). Drawn verbatim.
-  string text = 1;
-}
-
-// A deploy finished for this workspace, announced by the successor daemon.
-message FooterActivityTransientUpdated {
-  // What the deploy left for later on THIS workspace. Empty when nothing was
-  // deferred.
-  repeated FooterStatusActivityUpdateNote notes = 1;
-}
-
-// ---- The enduring tier -------------------------------------------------------
-// Facts that are always true, drawn whenever nothing salient stands and no
-// transient is live.
-
-// The enduring line: the account's usage. It is ENDURING, always true while
-// it stands, so it carries no age: when it was drawn says nothing a reader
-// needs.
+// The account's usage line. It is always true, so it carries no age.
 //
 // THE USAGE IS THE ACCOUNT'S, NOT THE WORKSPACE'S (owner ruling, 2026-10-06).
 // Every workspace whose session spends from one account root (its Claude
@@ -2450,17 +1583,17 @@ message FooterActivityTransientUpdated {
 // THE LINE IS NEVER EMPTY (owner ruling, 2026-10-06): every arm draws words.
 //
 // The client draws the line it is given and decides nothing.
-message FooterActivityEnduring {
+message FooterActivityUsage {
   // What is known about the account's usage. Exactly one is set.
   oneof line {
     // The account's usage allowances, once any figure for them is on hand.
-    FooterActivityEnduringUsage usage = 1;
+    FooterActivityUsageFigures figures = 1;
     // No account-usage figure has ever been observed for this account.
     // Drawn "usage not yet seen for this account".
-    FooterActivityEnduringUnobserved unobserved = 3;
+    FooterActivityUsageUnobserved unobserved = 3;
   }
   // Tag 2 (`context_window`, the main agent's context fill) is RETIRED: the
-  // enduring line is the account's usage alone.
+  // line is the account's usage alone.
   reserved 2;
   reserved "context_window";
   // Tag 4 (`no_allowance`, "no session or weekly allowance on this
@@ -2470,13 +1603,13 @@ message FooterActivityEnduring {
   reserved "no_allowance";
   // Tag 5 (`seat_spend`, a per-seat account's month-to-date spend as a line
   // of its own) is RETIRED: the spend is an element of the usage arm
-  // (FooterActivityEnduringUsage.monthly_spend), drawn beside any weekly
+  // (FooterActivityUsageFigures.monthly_spend), drawn beside any weekly
   // window the account also reports.
   reserved 5;
   reserved "seat_spend";
 }
 // No usage figure has ever been observed for the account.
-message FooterActivityEnduringUnobserved {}
+message FooterActivityUsageUnobserved {}
 
 // The account's usage allowances. The vendor bills independent allowances
 // (seven-day weekly, an overage window beyond them, and a month-to-date spend
@@ -2486,7 +1619,7 @@ message FooterActivityEnduringUnobserved {}
 // knows how close the account is. The elements draw in the one fixed order
 // weekly, overage, monthly spend. SET only when at least one of its elements
 // is.
-message FooterActivityEnduringUsage {
+message FooterActivityUsageFigures {
   // Tag 1 (`session`, the rolling five-hour allowance) is RETIRED: the plan
   // has no five-hour window to draw (owner ruling, 2026-10-30).
   reserved 1;
@@ -2510,7 +1643,7 @@ message FooterActivityEnduringUsage {
   // ones, reported through the same rate-limit event. UNSET until the
   // vendor has reported the overage window, which most accounts never do.
   optional FooterAllowance overage = 4;
-  // Tag 5 (`figures_read_at_ms`, the reading's age) is RETIRED: the enduring
+  // Tag 5 (`figures_read_at_ms`, the reading's age) is RETIRED: the
   // line carries no age.
   reserved 5;
   reserved "figures_read_at_ms";
@@ -2610,7 +1743,7 @@ message FooterAllowance {
   // window that no longer exists: the client draws the allowance as
   // "<label> reset since last seen", with NO percentage, until a newer figure
   // arrives. The daemon ships the instant and pushes nothing when it passes
-  // (the transient expiry's rule).
+  // (the clock convention).
   int64 resets_at_s = 2;
   // How much of the allowance is used, 0..1.
   double utilization = 3;
@@ -3274,6 +2407,8 @@ message FooterExpandedTokens {
   // usage first arrived. A TRUE LIST: every entry is the same kind of thing.
   // Empty until any usage is known. The sum across it is lines 1–5.
   repeated FooterTokensAgent agents = 10;
+  // The account's usage, drawn as the panel's own lines. ALWAYS SET.
+  FooterActivityUsage usage = 11;
 }
 
 // The context-growth line.
@@ -3626,53 +2761,28 @@ message FooterStatusNetworkFault {
     // No route to the network at all: offline.
     FooterSubStatusNetworkFaultOffline offline = 1;
   }
-  // The activity cell. ALWAYS SET.
-  FooterStatusNetworkFaultActivity activity = 2;
+  // THE ACTIVITY CELL. ALWAYS SET. That this machine is offline.
+  FooterStatusNetworkFaultActivity activity = 3;
+  // Tag 2 is RETIRED: the activity cell held three tiers of lines there
+  // (a standing line, or an event over the usage line).
+  reserved 2;
 }
 // The machine is offline.
 message FooterSubStatusNetworkFaultOffline {}
-// The activity cell while the network is down: the salient line, or the
-// transient over the enduring line.
+// The activity cell while this machine is offline.
 message FooterStatusNetworkFaultActivity {
-  // WHICH TIER the daemon resolved. Exactly one is set.
-  oneof tier {
-    // A line that explains the fault stands.
-    FooterStatusNetworkFaultSalient salient = 1;
-    // Nothing salient stands.
-    FooterActivityTransientOverEnduring unpinned = 2;
-  }
-}
-// The salient kinds legal while the network is down. The offline line ranks
-// first because it explains the step.
-message FooterStatusNetworkFaultSalient {
-  // When this line began standing; the client ticks the relative age.
-  FooterStatusActivityAt at = 1;
-  // The one salient line.
-  oneof kind {
-    // WHAT is unreachable, as the shim observed it, drawn verbatim
-    // ("cannot reach api.anthropic.com: no route to host").
-    FooterStatusActivityNetworkOffline offline = 2;
-    // A DEPLOY'S PROGRESS. STATUS-INDEPENDENT.
-    FooterStatusActivityUpdate update = 3;
-    // THE AGENT'S PUSH NOTIFICATION. STATUS-INDEPENDENT.
-    FooterStatusActivityNotification notification = 4;
-  }
-  // Tag 5 (`context_budget`) is RETIRED: no footer line warns that the
-  // context is nearly full (owner ruling, 2026-10-06). A failed compaction
-  // is the feed's outcome marker alone.
-  reserved 5;
-  reserved "context_budget";
-}
-// The offline line, composed by the daemon from the shim's observation.
-message FooterStatusActivityNetworkOffline {
-  // Drawn verbatim. Never empty.
-  string text = 1;
+  // That this machine cannot reach the network. ALWAYS SET.
+  FooterActivityCause cause = 3;
   // AGENT-REPL'S RETRY OF A FAILED TURN WAITS FOR THE NETWORK
   // (conversation.v1.SessionVendorErrorRetryAwaitingNetwork): the line goes
   // on to say the turn is retried when the network returns. UNSET when no
   // retry waits. The feed draws no failure for a turn whose retry is pending,
   // so this clause is where the failed turn is accounted for.
-  optional FooterStatusActivityNetworkOfflineRetry retry = 2;
+  optional FooterStatusActivityNetworkOfflineRetry retry = 4;
+  // Tags 1 and 2 (`salient`, `unpinned`) are RETIRED: the cell has one source
+  // per status, never a ranking of lines.
+  reserved 1, 2;
+  reserved "salient", "unpinned";
 }
 
 // The offline line's "retrying when the network returns" clause.

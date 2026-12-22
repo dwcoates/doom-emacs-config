@@ -3377,12 +3377,11 @@ func (f *Fleet) raiseColdGate(ws ids.WorkspaceID, vendorSessionID string, cold *
 	compact, menu := coldCompactMenu()
 
 	window := f.deps.Topbar.ContextWindow(ws)
-	cost := coldGateCost(cold, window)
-	detail := cost.Text()
+	detail := coldGateCost(cold)
 
 	standing := &frontendv1.FeedColdGateStanding{
 		ContextTokens: &frontendv1.FeedColdGateContextTokens{
-			Tokens: int64(cold.GetContextTokens()), WindowFill: cost.WindowFill},
+			Tokens: int64(cold.GetContextTokens()), WindowFill: topbar.WindowFill(int64(cold.GetContextTokens()), window)},
 		LastRequest: &frontendv1.FeedColdGateLastRequest{AtMs: cold.GetLastRequestAtMs()},
 		Model:       &frontendv1.FeedColdGateModel{Model: cold.GetRequestedModel()},
 		Compact:     menu,
@@ -3402,7 +3401,7 @@ func (f *Fleet) raiseColdGate(ws ids.WorkspaceID, vendorSessionID string, cold *
 	}
 
 	f.publishColdGateRow(ws)
-	f.deps.Footer.SetColdGate(ws, footer.ColdGate{Standing: true, Cost: cost, Window: window})
+	f.deps.Footer.SetColdGate(ws, footer.ColdGate{Standing: true})
 	f.deps.Topbar.SetColdGate(ws, topbar.ColdGate{
 		Standing:      true,
 		ContextTokens: int64(cold.GetContextTokens()),
@@ -3523,25 +3522,12 @@ func coldCompactMenu() (*ServedColdGateCompact, *frontendv1.FeedColdGateCompactM
 // englishPrinter groups digits ("409,051") in counts a user reads.
 var englishPrinter = message.NewPrinter(language.English)
 
-// coldGateCost is the ONE sentence a standing gate is accounted for by, in the
-// parts the footer draws it in. The footer's cold-gate line, the served gate
-// the verbs read, and the `cold_gate` arm a prompt to a parked workspace is
-// refused with all take it from here (its Text): three surfaces wording one
-// gate three ways is how a user comes to think they are looking at three
-// problems.
-//
-// The figure's window fill is the count over WINDOW, the window the context
-// chip measures against (topbar.Resolver.ContextWindow: the vendor's stated
-// window, else the assumed 1,000,000), so the gate and the chip agree on how
-// full one count is. The gate's fill and the feed figure's are this one value.
-func coldGateCost(cold *conversationv1.SessionCold, window int64) footer.FiguredLine {
-	tokens := cold.GetContextTokens()
-	return footer.FiguredLine{
-		Lead:       "the conversation is cold at ",
-		Figure:     englishPrinter.Sprintf("%d", tokens),
-		Tail:       " context tokens",
-		WindowFill: topbar.WindowFill(int64(tokens), window),
-	}
+// coldGateCost is the ONE sentence a standing gate is accounted for by. The
+// served gate the verbs read and the `cold_gate` arm a prompt to a parked
+// workspace is refused with both take it from here: two surfaces wording one
+// gate two ways is how a user comes to think they are looking at two problems.
+func coldGateCost(cold *conversationv1.SessionCold) string {
+	return englishPrinter.Sprintf("the conversation is cold at %d context tokens", cold.GetContextTokens())
 }
 
 // ColdGateShown answers whether a cold gate stands on the workspace UNANSWERED:

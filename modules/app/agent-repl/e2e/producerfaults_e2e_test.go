@@ -295,7 +295,7 @@ func testResidueAttachmentsDrawNoRow(t *testing.T) {
 // ruling that "IT IS NOT THE CONTEXT-BUDGET WARNING ... mapping the tip to
 // it would draw an unrelated tip as \"your context is filling\"".
 //
-// Two negatives, then: no extra feed row, and no footer salient line minted
+// Two negatives, then: no extra feed row, and no footer line minted
 // from the tip (no footer line warns that the context is nearly full, owner
 // ruling 2026-10-06).
 //
@@ -317,12 +317,12 @@ func testContextTipDrawsNoRow(t *testing.T) {
 	}
 	pfAssertOnlyProseRows(t, rows, turn)
 
-	// A generic tip must stand no salient line, under any status.
+	// A generic tip must leave the usage line standing.
 	view := pfAwaitView(t, w, footer.Stream, "the footer after the tip turn", func(v *frontendv1.FooterView) bool {
 		return v.GetStrip().GetStatus() != nil
 	})
-	if salient := footerTier(view, "salient"); salient != nil {
-		t.Errorf("footer drew a salient line %v from a GENERIC context tip, want none", salient.Interface())
+	if footerUsage(view) == nil {
+		t.Errorf("footer strip = %v after a GENERIC context tip, want the usage line", view.GetStrip())
 	}
 }
 
@@ -353,7 +353,7 @@ func testTokensReminderDrawsNoRow(t *testing.T) {
 	view := pfAwaitView(t, w, footer.Stream, "the footer after the token-reminder turn", func(v *frontendv1.FooterView) bool {
 		return v.GetStrip().GetStatus() != nil
 	})
-	if salient := footerTier(view, "salient"); salient != nil {
-		t.Errorf("footer drew a salient line %v from a TOKEN-COUNT reminder, want none", salient.Interface())
+	if footerUsage(view) == nil {
+		t.Errorf("footer strip = %v after a TOKEN-COUNT reminder, want the usage line", view.GetStrip())
 	}
 }

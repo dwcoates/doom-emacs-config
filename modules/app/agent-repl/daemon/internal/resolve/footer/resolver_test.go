@@ -896,23 +896,23 @@ func TestTheActivityLineIsRecordedWhenItChanges(t *testing.T) {
 	}{
 		{
 			name: "a line set",
-			act:  func(h *harness) { h.r.OnSessionUpdate(testWS, vendorCompacting()) },
+			act:  func(h *harness) { h.r.SetWorkspaceActivity(testWS, "Fixed the footer.") },
 			want: map[string]any{
-				"arm": "working", "kind": "salient.compaction", "text": "compacting the context…",
-				"previous_kind": "enduring", "previous_text": "",
-				"cause": "daemon.footer.on_session_update",
+				"arm": "idle", "kind": "sentence", "text": "Fixed the footer.",
+				"previous_kind": "usage", "previous_text": "",
+				"cause": "daemon.footer.set_workspace_activity",
 			},
 		},
 		{
 			name: "a line cleared",
 			act: func(h *harness) {
-				h.r.OnSessionUpdate(testWS, vendorCompacting())
-				h.r.OnContextCut(testWS, mainAgent, compactedCut())
+				h.r.SetWorkspaceActivity(testWS, "Fixed the footer.")
+				h.r.SetTurn(testWS, &TurnStarted{At: instant, Act: ActPrompt})
 			},
 			want: map[string]any{
-				"arm": "working", "kind": "enduring", "text": "",
-				"previous_kind": "salient.compaction", "previous_text": "compacting the context…",
-				"cause": "daemon.footer.on_context_cut",
+				"arm": "working", "kind": "usage", "text": "",
+				"previous_kind": "sentence", "previous_text": "Fixed the footer.",
+				"cause": "daemon.footer.set_turn",
 			},
 		},
 	}
@@ -921,7 +921,6 @@ func TestTheActivityLineIsRecordedWhenItChanges(t *testing.T) {
 			// Arrange
 			h := newHarness(t)
 			connected(h)
-			h.r.SetTurn(testWS, &TurnStarted{At: instant, Act: ActPrompt})
 
 			// Act
 			tt.act(h)
@@ -948,8 +947,7 @@ func TestAnUnchangedActivityLineIsNotRecordedAgain(t *testing.T) {
 	// Arrange
 	h := newHarness(t)
 	connected(h)
-	h.r.SetTurn(testWS, &TurnStarted{At: instant, Act: ActPrompt})
-	h.r.OnSessionUpdate(testWS, vendorCompacting())
+	h.r.SetWorkspaceActivity(testWS, "Fixed the footer.")
 	before := len(lineChanges(h.log.Records()))
 
 	// Act: a fact that leaves the line where it stands.
@@ -1501,7 +1499,7 @@ func TestAnOpenCallLandingAfterTheAttachReturnsToTheNormalFlow(t *testing.T) {
 	if stepAfterLanding != "thinking" {
 		t.Fatalf("step after the call landed = %q, want thinking", stepAfterLanding)
 	}
-	_, line := silenceLine(t, h)
+	line := silenceLine(t, h)
 	if got := line.GetNotStarted().GetLastHeard().GetText(); got != "bash finished" {
 		t.Fatalf("last heard = %q, want the call's landing", got)
 	}

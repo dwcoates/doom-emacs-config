@@ -106,10 +106,9 @@ func (w *watcher) routeSessionUpdateArmLocked(update *conversationv1.SessionUpda
 		w.sinks.Footer.OnSessionUpdate(w.ws, update)
 
 	case *conversationv1.SessionUpdate_McpServer:
-		// THE FOOTER ANNOUNCES THE CHANGE. The topbar draws the server's
-		// standing health; the footer's activity cell says, for its display
-		// window, that it changed (footer-activity-tiers.md, the
-		// session_change transient).
+		// THE FOOTER RECORDS THE CHANGE. The topbar draws the server's standing
+		// health; the footer records that it changed (daemon.footer.event) and
+		// draws nothing of it.
 		w.log.Log(dlog.LevelDebug, "daemon.sessionwatcher.session_update", toTopbarAndFooter, dlog.Context{
 			"arm": sessionArm(update),
 		})
@@ -157,16 +156,16 @@ func (w *watcher) routeSessionUpdateArmLocked(update *conversationv1.SessionUpda
 		})
 		w.mu.later(func() { w.sinks.Topbar.OnSessionUpdate(w.ws, update) })
 		w.mu.later(func() { w.sinks.Sidebar.OnSessionUpdate(w.ws, update) })
-		// The footer's session_change transient announces the change.
+		// The footer records the change (daemon.footer.event).
 		w.sinks.Footer.OnSessionUpdate(w.ws, update)
 
 	case *conversationv1.SessionUpdate_RateLimitStatus,
-		// THE ACCOUNT'S PLAN USAGE feeds the footer's enduring usage line,
+		// THE ACCOUNT'S PLAN USAGE feeds the footer's usage line,
 		// the same windows the rate-limit events figure.
 		*conversationv1.SessionUpdate_PlanUsage,
 		*conversationv1.SessionUpdate_Compacting,
-		// A COMPACTION'S PHASES are the footer's: its salient line while the
-		// compaction runs, and the transient that announces how it concluded.
+		// A COMPACTION'S PHASES are the footer's: the gate card's progress
+		// line while the compaction runs, and the record of how it concluded.
 		*conversationv1.SessionUpdate_CompactionProgress:
 		w.log.Log(dlog.LevelDebug, "daemon.sessionwatcher.session_update", toFooter, dlog.Context{
 			"arm": sessionArm(update),
@@ -220,7 +219,7 @@ func (w *watcher) routeSessionUpdateArmLocked(update *conversationv1.SessionUpda
 		*conversationv1.SessionUpdate_NetworkResumeOutcome:
 		// VISIBILITY ONLY (owner ruling, 2026-09-28): a background subagent's
 		// wait to be resumed after a network outage is the FOOTER's to draw —
-		// its agents row, its chip glyph and the edges' transients — and no
+		// its agents row, its chip glyph and the edges' records — and no
 		// other rule of this daemon reads it. It is deliberately NOT the
 		// live-work ledger's: the waiting agent's run has ended, and a wait
 		// counts toward no freeness, no close-quiet check and no drain.

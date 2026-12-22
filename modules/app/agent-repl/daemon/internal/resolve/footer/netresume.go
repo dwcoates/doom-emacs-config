@@ -22,7 +22,7 @@ import (
 //   - the agents panel keeps the waiting agent's ROW, drawn `waiting_for_api`,
 //     although the agent's failed run has ended;
 //   - the agents chip counts that row and carries the waiting glyph;
-//   - each edge of a wait raises the `network_resume` transient, labelled with
+//   - each edge of a wait is recorded as a `daemon.footer.event`, labelled with
 //     the subagent.
 //
 // NO OTHER RULE READS A WAIT. The waits live in their own field, never in
@@ -48,7 +48,7 @@ type resumeWait struct {
 }
 
 // observeResumeWaits takes the shim's STANDING SET of waits, whole. A wait the
-// set lists for the first time raises the `waiting` edge. A statement naming a
+// set lists for the first time is recorded as one that opened. A statement naming a
 // wait with no work handle is a producer defect: it is refused WHOLE at ERROR
 // and the set on hand stands, so no half-applied set is ever drawn.
 func (r *resolver) observeResumeWaits(ws ids.WorkspaceID, s *wsState, stated *conversationv1.SessionNetworkResumeWaits) {
@@ -81,11 +81,8 @@ func (r *resolver) observeResumeWaits(ws ids.WorkspaceID, s *wsState, stated *co
 		}
 		opened = append(opened, wait.work)
 		r.describeUnknownWait(ws, s, wait)
-		r.raiseTransient(ws, s, s.waitingAgentLabel(wait.work), &frontendv1.FooterActivityTransient{
-			Kind: &frontendv1.FooterActivityTransient_NetworkResume{NetworkResume: &frontendv1.FooterActivityTransientNetworkResume{
-				Edge: &frontendv1.FooterActivityTransientNetworkResume_Waiting{
-					Waiting: &frontendv1.FooterActivityTransientNetworkResumeWaiting{GivesUpAtMs: epochMs(wait.givesUpAt)}}}},
-		})
+		r.noteEvent(ws, s, eventNetworkResume, s.waitingAgentLabel(wait.work),
+			"waiting for the network to resume; gives up at "+wait.givesUpAt.UTC().Format(time.RFC3339))
 	}
 	r.logOf(ws, s).Info("daemon.footer.network_resume_waits",
 		"the footer took the standing network-resume waits",
@@ -109,31 +106,24 @@ func (r *resolver) describeUnknownWait(ws ids.WorkspaceID, s *wsState, wait resu
 		dlog.Context{"work": wait.work})
 }
 
-// observeResumeOutcome takes one ended wait and raises its edge. An outcome with
-// no work or no arm is a producer defect, recorded at ERROR, and raises
-// nothing. The wait itself leaves with the next standing set, which the shim
+// observeResumeOutcome takes one ended wait and records its end. An outcome with
+// no work or no arm is a producer defect, recorded at ERROR. The wait itself leaves with the next standing set, which the shim
 // states when a wait ends.
 func (r *resolver) observeResumeOutcome(ws ids.WorkspaceID, s *wsState, outcome *conversationv1.SessionNetworkResumeOutcome) {
 	work := outcome.GetWork().GetValue()
-	edge := &frontendv1.FooterActivityTransientNetworkResume{}
-	arm := ""
+	arm, reason := "", ""
 	switch o := outcome.GetOutcome().(type) {
 	case *conversationv1.SessionNetworkResumeOutcome_Resumed:
 		arm = "resumed"
-		edge.Edge = &frontendv1.FooterActivityTransientNetworkResume_Resumed{
-			Resumed: &frontendv1.FooterActivityTransientNetworkResumeResumed{}}
 	case *conversationv1.SessionNetworkResumeOutcome_GaveUp:
 		arm = "gave_up"
-		edge.Edge = &frontendv1.FooterActivityTransientNetworkResume_GaveUp{
-			GaveUp: &frontendv1.FooterActivityTransientNetworkResumeGaveUp{}}
 	case *conversationv1.SessionNetworkResumeOutcome_Abandoned:
 		arm = "abandoned"
-		edge.Edge = &frontendv1.FooterActivityTransientNetworkResume_Abandoned{
-			Abandoned: &frontendv1.FooterActivityTransientNetworkResumeAbandoned{Reason: o.Abandoned.GetReason()}}
+		reason = o.Abandoned.GetReason()
 	}
 	if work == "" || arm == "" {
 		r.logOf(ws, s).Error("daemon.footer.network_resume_outcome_refused",
-			"a network-resume outcome names no work or no outcome; nothing is announced",
+			"a network-resume outcome names no work or no outcome; it is refused",
 			dlog.Context{
 				"work":                work,
 				"outcome":             arm,
@@ -142,10 +132,7 @@ func (r *resolver) observeResumeOutcome(ws ids.WorkspaceID, s *wsState, outcome 
 		return
 	}
 	r.logOf(ws, s).Info("daemon.footer.network_resume_outcome", "a network-resume wait ended",
-		dlog.Context{"work": work, "outcome": arm})
-	r.raiseTransient(ws, s, s.waitingAgentLabel(work), &frontendv1.FooterActivityTransient{
-		Kind: &frontendv1.FooterActivityTransient_NetworkResume{NetworkResume: edge},
-	})
+		dlog.Context{"work": work, "outcome": arm, "agent": s.waitingAgentLabel(work), "reason": reason})
 }
 
 // waitFor answers the wait for this work in a set, or nil.
@@ -178,7 +165,7 @@ func (s *wsState) waitingRow(work string) *agentRow {
 	return s.retiredRows[work]
 }
 
-// waitingAgentLabel is the label a wait's transient carries: the waiting
+// waitingAgentLabel is the label a wait's record carries: the waiting
 // subagent as its row names it, or the generic label for work the footer never
 // described.
 func (s *wsState) waitingAgentLabel(work string) string {

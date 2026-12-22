@@ -942,8 +942,8 @@ func TestAnInjectedMemoryFileIsLoadingMemory(t *testing.T) {
 	if loading.GetMemory() == nil {
 		t.Fatalf("substatus = %+v, want memory", loading.GetSubstatus())
 	}
-	if got := loading.GetActivity().GetUnpinned().GetTransient().GetContextInjected().GetText(); got != "webapp/CLAUDE.md" {
-		t.Fatalf("item line = %q, want the injected path", got)
+	if got := eventsOf(h, eventContextInjected); len(got) != 1 || got[0].said != "webapp/CLAUDE.md" {
+		t.Fatalf("events = %+v, want the injected path", got)
 	}
 }
 
@@ -960,8 +960,8 @@ func TestOneLoadedSkillIsLoadingInvoked(t *testing.T) {
 	if loading.GetInvoked() == nil {
 		t.Fatalf("substatus = %+v, want invoked", loading.GetSubstatus())
 	}
-	if got := loading.GetActivity().GetUnpinned().GetTransient().GetContextInjected().GetText(); got != "graphify" {
-		t.Fatalf("item line = %q, want the skill's name", got)
+	if got := eventsOf(h, eventContextInjected); len(got) != 1 || got[0].said != "graphify" {
+		t.Fatalf("events = %+v, want the skill's name", got)
 	}
 }
 
@@ -978,8 +978,8 @@ func TestSeveralLoadedSkillsAreLoadingDiscovered(t *testing.T) {
 	if loading.GetDiscovered() == nil {
 		t.Fatalf("substatus = %+v, want discovered", loading.GetSubstatus())
 	}
-	if got := loading.GetActivity().GetUnpinned().GetTransient().GetContextInjected().GetText(); got != "3 skills" {
-		t.Fatalf("item line = %q, want the count", got)
+	if got := eventsOf(h, eventContextInjected); len(got) != 1 || got[0].said != "3 skills" {
+		t.Fatalf("events = %+v, want the count", got)
 	}
 }
 
@@ -2004,26 +2004,6 @@ func TestTakeCommissionDescribesTheRow(t *testing.T) {
 	// Assert
 	if row.label != subagentType || row.description != description {
 		t.Fatalf("row = {label %q, description %q}, want the commission's", row.label, row.description)
-	}
-}
-
-// A tool call draws no activity line: the `tool_call` transient is RETIRED
-// (owner ruling, 2026-10-06), and the substatus states the step.
-func TestAToolCallStartRaisesNoTransient(t *testing.T) {
-	// Arrange
-	h := newHarness(t)
-	inTurn(h)
-
-	// Act
-	h.r.OnActivity(testWS, mainAgent, &conversationv1.AgentActivity{
-		ActivityId: &conversationv1.AgentActivityId{Value: "u-1"},
-		Item: &conversationv1.AgentActivity_Read{Read: &conversationv1.AgentRead{Result: &conversationv1.AgentRead_Start{
-			Start: &conversationv1.AgentReadStart{Path: &conversationv1.ReadPath{Path: "a/b.go"}}}}},
-	})
-
-	// Assert
-	if got := transientOf(t, h); got != nil {
-		t.Fatalf("transient = %+v, want none for a tool call's start", got)
 	}
 }
 

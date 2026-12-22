@@ -535,12 +535,12 @@ type WatchDaemonResponse_ShutdownAnnounced struct {
 
 type WatchDaemonResponse_DrainScheduled struct {
 	// A drain is scheduled and standing: clients draw the page-wide
-	// restart banner from it until cancelled or the shutdown fires.
+	// restart line from it until cancelled or the shutdown fires.
 	DrainScheduled *DaemonDrainScheduled `protobuf:"bytes,2,opt,name=drain_scheduled,json=drainScheduled,proto3,oneof"`
 }
 
 type WatchDaemonResponse_DrainCancelled struct {
-	// The standing drain schedule was cancelled; take the banner down.
+	// The standing drain schedule was cancelled; take the line down.
 	DrainCancelled *DaemonDrainCancelled `protobuf:"bytes,3,opt,name=drain_cancelled,json=drainCancelled,proto3,oneof"`
 }
 
@@ -1698,7 +1698,7 @@ type DaemonDrainScheduled struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The drain-then-exit instant.
 	AtMs int64 `protobuf:"varint,1,opt,name=at_ms,json=atMs,proto3" json:"at_ms,omitempty"`
-	// Why — what every client's banner names.
+	// Why — what every client's restart line names.
 	Reason        *DrainReason `protobuf:"bytes,2,opt,name=reason,proto3" json:"reason,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

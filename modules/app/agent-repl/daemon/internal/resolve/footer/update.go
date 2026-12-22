@@ -1,7 +1,7 @@
 package footer
 
 import (
-	"time"
+	"fmt"
 
 	"agentrepl/logging/logsite"
 	frontendv1 "agentrepl/proto/frontend/v1"
@@ -31,26 +31,17 @@ import (
 //     nobody has to push them.
 //   - the NOTES are the deploy's per-workspace deferrals, read by id.
 //
-// IT IS SALIENT while the deploy still moves under the workspace, ranked in
-// each status arm's salient tier below the kind that explains the substatus
-// and any escalating fault (activity.go). A deploy that fails is a fault,
-// drawn through the fault path; this line then goes.
+// IT STANDS OVER THE STATUS'S OWN LINE while the deploy still moves under the
+// workspace (FooterStrip.deploy). A deploy that fails is a fault, drawn
+// through the fault path; this line then goes.
 //
 // `updated` IS AN EVENT, NOT A STANDING LINE (owner ruling, 2026-09-28): the
 // finished deploy blocks nothing, so the statement that ends the story takes
-// the salient line down and raises the transient `updated` on every strip,
-// with that workspace's own deferrals. No timer retires anything: the
-// transient's expiry is the client's to apply.
+// the line down and is recorded.
 
 // opDeployProgress is the operation every update-line statement is recorded
 // under.
 const opDeployProgress = "daemon.footer.deploy_progress"
-
-// deployState is the standing deploy progress and when it began standing.
-type deployState struct {
-	progress *deployprogress.Progress
-	at       time.Time
-}
 
 // SetDeployProgress implements deployprogress.Sink: it stands (or, with nil,
 // clears) the update line on every workspace's strip.
@@ -65,35 +56,28 @@ func (r *resolver) SetDeployProgress(progress *deployprogress.Progress) {
 		return
 	}
 	if progress != nil && progress.Phase == deployprogress.Updated {
-		r.log.Global().Info(opDeployProgress, "the deploy finished; the footer took its line down and announced it on every strip", ctx)
-		r.mutateAll(opDeployProgress, logsite.Msg("the footer announced a finished deploy on every strip"), ctx,
-			func(s *wsState) { r.raiseUpdated(s.id, s, updateNotes(progress.Notes[s.id])) },
+		said := logsite.Msg("the deploy finished; the footer took its line down")
+		r.log.Global().Log(dlog.LevelInfo, opDeployProgress, said, ctx)
+		r.mutateAll(opDeployProgress, said, ctx,
+			func(s *wsState) {
+				r.noteEvent(s.id, s, eventUpdated, "", fmt.Sprintf("a deploy finished with %d of this workspace's steps left for later", len(progress.Notes[s.id])))
+			},
 			func() { r.deploy = nil })
 		return
 	}
 	said := logsite.Msg("the footer took a deploy's progress onto every strip")
 	r.log.Global().Log(dlog.LevelInfo, opDeployProgress, said, ctx)
 	r.mutateAll(opDeployProgress, said, ctx,
-		func(*wsState) {}, func() { r.standDeployLocked(progress) })
-}
-
-// standDeployLocked replaces the standing progress, nil to clear it. The caller
-// holds r.mu.
-func (r *resolver) standDeployLocked(progress *deployprogress.Progress) {
-	if progress == nil {
-		r.deploy = nil
-		return
-	}
-	r.deploy = &deployState{progress: progress, at: r.opts.clock.Now()}
+		func(*wsState) {}, func() { r.deploy = progress })
 }
 
 // updateLine is the update line for this workspace, or nil when no deploy is
-// in flight, and the instant it began standing.
-func (r *resolver) updateLine(s *wsState) (*frontendv1.FooterStatusActivityUpdate, time.Time) {
+// in flight.
+func (r *resolver) updateLine(s *wsState) *frontendv1.FooterStatusActivityUpdate {
 	if r.deploy == nil {
-		return nil, time.Time{}
+		return nil
 	}
-	progress := r.deploy.progress
+	progress := r.deploy
 	line := &frontendv1.FooterStatusActivityUpdate{Notes: updateNotes(progress.Notes[s.id])}
 	turns, background := s.inFlight()
 	switch {
@@ -114,12 +98,12 @@ func (r *resolver) updateLine(s *wsState) (*frontendv1.FooterStatusActivityUpdat
 				Services: updateComponents(progress.Components)}}
 	default:
 		// HANDING OVER is the last phase that stands: `updated` never does
-		// (SetDeployProgress raises it as a transient), and an invalid phase
+		// (SetDeployProgress records it), and an invalid phase
 		// is refused before it is stood.
 		line.Phase = &frontendv1.FooterStatusActivityUpdate_HandingOver{
 			HandingOver: &frontendv1.FooterStatusActivityUpdateHandingOver{}}
 	}
-	return line, r.deploy.at
+	return line
 }
 
 // inFlight is what a move off this daemon waits on for this workspace: the

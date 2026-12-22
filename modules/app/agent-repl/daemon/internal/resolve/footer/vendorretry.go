@@ -81,18 +81,18 @@ func (r *resolver) observeVendorRetry(ws ids.WorkspaceID, s *wsState, stated *co
 	nextAt := time.UnixMilli(scheduled.GetNextAttemptAtMs())
 	s.vendorRetry = &retryState{
 		attempt: attemptOfRetry(scheduled.GetAttempt()),
-		status:  truncate(scheduled.GetStatus(), DefaultWarningRowWidth),
 		at:      r.opts.clock.Now(),
 		nextAt:  &nextAt,
 	}
 	r.logOf(ws, s).Info("daemon.footer.vendor_retry", "the footer counts down to agent-repl's scheduled vendor-error retry",
-		dlog.Context{"attempt": scheduled.GetAttempt(), "next_attempt_at_ms": scheduled.GetNextAttemptAtMs()})
+		dlog.Context{"attempt": scheduled.GetAttempt(), "next_attempt_at_ms": scheduled.GetNextAttemptAtMs(), "status": scheduled.GetStatus()})
 }
 
 // untimedRetry is one statement of a retry with no instant to count down to:
 // the one being made, or the one waiting for the network.
 type untimedRetry struct {
-	// attempt and status are the statement's, as the shim stated them.
+	// attempt and status are the statement's, as the shim stated them; the
+	// status is recorded, never drawn.
 	attempt uint32
 	status  string
 	// now and awaitingNetwork pick the clause the line draws; exactly one is set.
@@ -114,12 +114,11 @@ func (r *resolver) observeUntimedRetry(ws ids.WorkspaceID, s *wsState, u untimed
 	}
 	s.vendorRetry = &retryState{
 		attempt:         attemptOfRetry(u.attempt),
-		status:          truncate(u.status, DefaultWarningRowWidth),
 		at:              r.opts.clock.Now(),
 		now:             u.now,
 		awaitingNetwork: u.awaitingNetwork,
 	}
-	r.logOf(ws, s).Log(dlog.LevelInfo, "daemon.footer.vendor_retry", u.drawn, dlog.Context{"attempt": u.attempt})
+	r.logOf(ws, s).Log(dlog.LevelInfo, "daemon.footer.vendor_retry", u.drawn, dlog.Context{"attempt": u.attempt, "status": u.status})
 }
 
 // attemptOfRetry is the footer's attempt number for the RETRY-th retry

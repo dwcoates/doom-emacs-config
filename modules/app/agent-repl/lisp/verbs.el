@@ -2037,7 +2037,7 @@ so it is translated on the way past rather than left half-converted."
 ACTION is the request's action spelled FLAT: `(:arm :schedule :at-ms N
 :reason REASON)', `(:arm :cancel)' or `(:arm :now :reason REASON)', where
 REASON is itself a flat `DrainReason' arm.  The reason is REQUIRED on both
-schedule and now: every client's drain banner names it."
+schedule and now: every client's restart line names it."
   (agent-repl-verbs--send
    #'agent-repl-rpc-update-shutdown-schedule (agent-repl-verbs--conn)
    (list :action (agent-repl-verbs--shutdown-action action))

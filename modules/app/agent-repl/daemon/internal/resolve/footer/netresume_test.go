@@ -202,7 +202,7 @@ func TestAWaitForWorkTheFooterNeverDescribedIsKeptOut(t *testing.T) {
 	}
 }
 
-func TestANewWaitRaisesTheWaitingEdgeUnderTheAgentsLabel(t *testing.T) {
+func TestANewWaitIsRecordedUnderTheAgentsLabel(t *testing.T) {
 	// Arrange
 	h := newHarness(t)
 	connected(h)
@@ -212,42 +212,37 @@ func TestANewWaitRaisesTheWaitingEdgeUnderTheAgentsLabel(t *testing.T) {
 	h.r.OnSessionUpdate(testWS, resumeWaits(resumeWaitOf("w-1", 30*time.Minute, 0)))
 
 	// Assert
-	got := transientOf(t, h)
-	if got.GetNetworkResume().GetWaiting().GetGivesUpAtMs() != instant.Add(30*time.Minute).UnixMilli() {
-		t.Fatalf("transient = %+v, want the waiting edge with its give-up instant", got)
-	}
-	if got.GetAgent().GetLabel() != "scan the repo" {
-		t.Fatalf("agent = %+v, want the waiting subagent's label", got.GetAgent())
+	want := event{kind: eventNetworkResume, agent: "scan the repo",
+		said: "waiting for the network to resume; gives up at " + instant.Add(30*time.Minute).UTC().Format(time.RFC3339)}
+	if got := eventsOf(h, eventNetworkResume); len(got) != 1 || got[0] != want {
+		t.Fatalf("events = %+v, want %+v", got, want)
 	}
 }
 
-func TestARestatedWaitRaisesNoNewEdge(t *testing.T) {
+func TestARestatedWaitIsNoNewEvent(t *testing.T) {
 	// Arrange
 	h := newHarness(t)
 	connected(h)
 	failedDetachedAgent(h)
 	h.r.OnSessionUpdate(testWS, resumeWaits(resumeWaitOf("w-1", 30*time.Minute, 0)))
-	before := raisedCount(h)
 
 	// Act: the window restarted; the wait itself is not new.
 	h.r.OnSessionUpdate(testWS, resumeWaits(resumeWaitOf("w-1", 45*time.Minute, 1)))
 
 	// Assert
-	if after := raisedCount(h); after != before {
-		t.Fatalf("%d transients raised by a restated wait, want 0", after-before)
+	if got := eventsOf(h, eventNetworkResume); len(got) != 1 {
+		t.Fatalf("events = %+v, want the first statement's alone", got)
 	}
 }
 
-func TestEachOutcomeRaisesItsEdge(t *testing.T) {
+func TestEachOutcomeIsRecordedUnderTheAgentsLabel(t *testing.T) {
 	tests := []struct {
-		arm  string
-		edge func(*frontendv1.FooterActivityTransientNetworkResume) bool
+		arm    string
+		reason string
 	}{
-		{"resumed", func(n *frontendv1.FooterActivityTransientNetworkResume) bool { return n.GetResumed() != nil }},
-		{"gave_up", func(n *frontendv1.FooterActivityTransientNetworkResume) bool { return n.GetGaveUp() != nil }},
-		{"abandoned", func(n *frontendv1.FooterActivityTransientNetworkResume) bool {
-			return n.GetAbandoned().GetReason() == "session closing"
-		}},
+		{arm: "resumed"},
+		{arm: "gave_up"},
+		{arm: "abandoned", reason: "session closing"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.arm, func(t *testing.T) {
@@ -261,9 +256,9 @@ func TestEachOutcomeRaisesItsEdge(t *testing.T) {
 			h.r.OnSessionUpdate(testWS, resumeOutcome("w-1", tt.arm))
 
 			// Assert
-			got := transientOf(t, h)
-			if !tt.edge(got.GetNetworkResume()) || got.GetAgent().GetLabel() != "scan the repo" {
-				t.Fatalf("transient = %+v, want the %s edge under the agent's label", got, tt.arm)
+			rec := lastRecord(t, h, "daemon.footer.network_resume_outcome")
+			if rec.Context["outcome"] != tt.arm || rec.Context["agent"] != "scan the repo" || rec.Context["reason"] != tt.reason {
+				t.Fatalf("record = %+v, want the %s outcome under the agent's label", rec.Context, tt.arm)
 			}
 		})
 	}
@@ -288,7 +283,7 @@ func TestAWaitNamingNoWorkRefusesTheWholeStatement(t *testing.T) {
 	}
 }
 
-func TestAMalformedOutcomeRaisesNothing(t *testing.T) {
+func TestAMalformedOutcomeIsRefused(t *testing.T) {
 	tests := []struct {
 		name   string
 		update *conversationv1.SessionUpdate
@@ -306,9 +301,6 @@ func TestAMalformedOutcomeRaisesNothing(t *testing.T) {
 			h.r.OnSessionUpdate(testWS, tt.update)
 
 			// Assert
-			if got := transientOf(t, h); got != nil {
-				t.Fatalf("transient = %+v, want none for a malformed outcome", got)
-			}
 			if !hasLevel(h.log.Records(), "error", "daemon.footer.network_resume_outcome_refused") {
 				t.Fatalf("no ERROR daemon.footer.network_resume_outcome_refused was recorded")
 			}
@@ -318,7 +310,7 @@ func TestAMalformedOutcomeRaisesNothing(t *testing.T) {
 
 // TestAWaitCountsTowardNoOtherRule pins the owner's visibility-only ruling: a
 // standing wait moves no status and no deploy count, only the agents chip,
-// panel and the transient.
+// panel and the record.
 func TestAWaitCountsTowardNoOtherRule(t *testing.T) {
 	// Arrange
 	h := newHarness(t)
@@ -334,7 +326,7 @@ func TestAWaitCountsTowardNoOtherRule(t *testing.T) {
 	if got := h.status(t); got != "idle" {
 		t.Fatalf("status = %q, want idle: a wait is not background work", got)
 	}
-	if got := updatePhase(h.view(t).GetStrip().GetStatus()); got != "handing_over" {
+	if got := updatePhase(h.view(t).GetStrip()); got != "handing_over" {
 		t.Fatalf("update phase = %q, want handing_over: a wait is nothing the drain waits on", got)
 	}
 }

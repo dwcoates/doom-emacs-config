@@ -3170,7 +3170,7 @@ editor sends is the user\='s."
 
 (defun agent-repl-wire-encode-update-shutdown-schedule-schedule (value)
   "Encode UpdateShutdownScheduleSchedule from plist VALUE (:at-ms N :reason R).
-The reason is REQUIRED: every client's drain banner names it, and the
+The reason is REQUIRED: every client's restart line names it, and the
 drain_scheduled push carries it verbatim."
   (let ((message "UpdateShutdownScheduleSchedule"))
     (list (cons 'atMs (agent-repl-wire-verbs--encode-int64

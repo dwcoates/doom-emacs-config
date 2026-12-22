@@ -9,7 +9,6 @@ import (
 
 	frontendv1 "agentrepl/proto/frontend/v1"
 
-	"agent-repld/internal/dlog"
 	"agent-repld/internal/health"
 	"agent-repld/internal/ids"
 )
@@ -127,25 +126,6 @@ func TestTheStatusEdgeIsNotToldWhenNothingMovesTheStatus(t *testing.T) {
 	}
 }
 
-func TestADaemonRecordTellsNoStatusEdge(t *testing.T) {
-	// Arrange
-	h, edges := newEdgeHarness(t)
-	connected(h)
-	before := edges.count()
-
-	// Act
-	h.r.OnWorkspaceRecord(dlog.WorkspaceRecord{
-		WorkspaceID: string(testWS), Level: dlog.LevelWarn, Operation: "daemon.x.y", Message: "m"})
-
-	// Assert
-	if got := edges.count() - before; got != 0 {
-		t.Fatalf("edges told = %d, want none: a teed record moves the line alone", got)
-	}
-	if hasLevel(h.log.Records(), "error", "daemon.footer.line_moved_status") {
-		t.Fatal("a teed record moved the status")
-	}
-}
-
 func TestStatusOfAnUnboundWorkspaceRecordsNoViolation(t *testing.T) {
 	// Arrange
 	h := newHarness(t)
@@ -156,20 +136,6 @@ func TestStatusOfAnUnboundWorkspaceRecordsNoViolation(t *testing.T) {
 	// Assert: a query is not a frame.
 	if hasLevel(h.log.Records(), "error", "daemon.footer.unbound_workspace") {
 		t.Fatal("a status query for an unbound workspace recorded the unbound-frame violation")
-	}
-}
-
-func TestADaemonRecordOnAWorkspaceNotYetPublishedRecordsNoViolation(t *testing.T) {
-	// Arrange: bound, but nothing published yet.
-	h, _ := newEdgeHarness(t)
-
-	// Act
-	h.r.OnWorkspaceRecord(dlog.WorkspaceRecord{
-		WorkspaceID: string(testWS), Level: dlog.LevelWarn, Operation: "daemon.x.y", Message: "m"})
-
-	// Assert: the first view is no move of the status.
-	if hasLevel(h.log.Records(), "error", "daemon.footer.line_moved_status") {
-		t.Fatal("a workspace's first view was recorded as a line moving the status")
 	}
 }
 
@@ -435,7 +401,7 @@ func TestTheStatusEdgeIsToldWhenTheSessionBeneathAMergeEndsItsTurn(t *testing.T)
 func TestObserveSessionReportsAChangeOnlyWhenTheSessionStatusMoves(t *testing.T) {
 	idle := &frontendv1.FooterStatus{Status: &frontendv1.FooterStatus_Idle{Idle: &frontendv1.FooterStatusIdle{}}}
 	working := &frontendv1.FooterStatus{Status: &frontendv1.FooterStatus_Working{Working: &frontendv1.FooterStatusWorking{}}}
-	idleLined := &frontendv1.FooterStatus{Status: &frontendv1.FooterStatus_Idle{Idle: &frontendv1.FooterStatusIdle{Activity: &frontendv1.FooterStatusIdleActivity{}}}}
+	idleLined := &frontendv1.FooterStatus{Status: &frontendv1.FooterStatus_Idle{Idle: &frontendv1.FooterStatusIdle{Activity: &frontendv1.FooterActivitySettled{}}}}
 	tests := []struct {
 		name   string
 		before *sessionStatus

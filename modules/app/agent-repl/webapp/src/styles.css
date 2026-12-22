@@ -236,7 +236,7 @@
   /* The running task's timer: blue, the one datapoint hue not already spoken
      for, so a live count never reads as a token figure or a subagent. */
   --info-time: #1d4ed8;
-  /* The "|" between the enduring usage line's allowances: the footer clock's
+  /* The "|" between the usage line's allowances: the footer clock's
      blue, so the line's one non-figure mark reads as a divider. */
   --footer-rate-separator: var(--info-time);
   /* The subagent roster chip: the canonical purple, as the tool cards title
@@ -2450,7 +2450,7 @@ html.sb-resizing, html.sb-resizing * { cursor: row-resize !important; }
 
 /* The scrolling region: the feed plus its held section at its tail, so the two
    move together and a reader at the bottom sees the held prompts after the
-   last row. It takes the leftover height between the drain banner and the
+   last row. It takes the leftover height between the topbar and the
    docked footer; its children lay out in ordinary block flow. */
 #feed-scroll {
   position: relative;
@@ -5920,33 +5920,6 @@ html[data-feed-text-live] :is(.mp-tree, .mp-prefix, .mp-content) {
   font-variant-numeric: tabular-nums;
 }
 
-/* --- the scheduled-shutdown drain banner (drain.ts) -----------------------
-   A daemon bounce is scheduled and the drain lease is held: no NEW turn may
-   start in ANY workspace until every hold clears. That is a daemon-global
-   fact, so it draws as chrome above the central column rather than as a
-   per-workspace chip — a reader whose own session is idle is still affected,
-   because the prompt they are about to type will be parked.
-
-   It is deliberately NOT dressed like an alarm: an open permission
-   gate is an alarm, a pending bounce is an announcement, and painting the
-   two the same would spend the alarm's red on a routine restart. It takes
-   the merge/bounce amber the rest of the app already uses for coordinated
-   daemon work, outlined rather than filled. */
-#drain-banner {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.5rem;
-  background: var(--merge-card);
-  color: var(--fg);
-  border: 1px solid var(--merge-border);
-  border-radius: 8px;
-  padding: 0.5rem 0.75rem;
-  margin: 0.25rem 0.75rem;
-  font-size: 0.85rem;
-}
-/* An idle lease pays no layout at all. */
-#drain-banner:empty { display: none; }
-
 /* --- The revival gate (feed/asks/cold-gate.ts) ---------------------------
    The blocking card a cold-gated session shows instead of a live composer,
    offering the compaction modes a revival can take.
@@ -6118,30 +6091,6 @@ html[data-feed-text-live] :is(.mp-tree, .mp-prefix, .mp-content) {
 /* The composer's own one-line reason, sharing the merge gate's slot and its
    muted, non-alarming tone: a session coming back up is deliberate and benign. */
 #merge-gate-notice .cold-gate-gate-text { display: block; }
-.drain-mark {
-  flex: 0 0 auto;
-  color: var(--merge-border);
-  font-size: 1rem;
-  line-height: 1.2;
-}
-.drain-body { flex: 1 1 auto; }
-/* The cause and the elapsed clock: the one line a reader needs to decide
-   whether to wait it out. */
-.drain-head { font-weight: 700; }
-.drain-note { color: var(--muted); font-size: 0.8rem; margin-top: 0.15rem; }
-/* The holds ARE the drain's progress: the list shrinks as workspaces go
-   quiet, so it is enumerated rather than summarized to a count. */
-.drain-holds { list-style: none; margin: 0.3rem 0 0; padding: 0; }
-.drain-hold { font-size: 0.8rem; }
-
-/* The viewport frame's counterpart for a pending bounce: NONE. A drain is not
-   an emergency and the banner scrolls with the column it heads, so the only
-   document-wide mark is the class itself, which exists for the composer's
-   own hint below. */
-body.draining #composer-input::placeholder {
-  color: var(--merge-border);
-}
-
 /* The heat ramp's dark-theme half: the same hues, lifted and slightly desaturated
    so they read against the dark surface rather than sinking into it. */
 @media (prefers-color-scheme: dark) {
@@ -8583,32 +8532,6 @@ bubble-body.bubble-body { display: block; }
    pattern does not read as a command that ran. */
 .tool-query { opacity: 0.9; }
 
-/* ---- lifecycle banners (src/lifecycle) --------------------------------- */
-
-/* THE STANDING NOTICE that this page's daemon is going away — a scheduled
-   drain, an announced restart, or a workspace that has already moved. All
-   three are the same sentence at three distances, so they share one host and
-   one look, ported from the old drain banner: the merge/bounce amber the app
-   already uses for coordinated daemon work, OUTLINED rather than filled.
-
-   Deliberately not an alarm. A pending bounce is an announcement, and painting
-   it in the warning chip's alarm red would spend the reader's attention on a
-   routine restart. */
-#drain-banner:empty { display: none; }
-
-.lifecycle-banner {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  background: var(--merge-card);
-  color: var(--fg);
-  border: 1px solid var(--merge-border);
-  border-radius: 8px;
-  padding: 0.4rem 0.75rem;
-  margin: 0.25rem 0.75rem;
-  font-size: 0.85rem;
-}
-
 /* ---- topbar (src/topbar) ------------------------------------------------ */
 
 /* THE STRIP. Left tight, right tight, and the title in the space between them
@@ -10019,15 +9942,15 @@ bubble-body.bubble-body { display: block; }
   user-select: text;
 }
 
-/* ---- footer enduring line (src/footer/activity.ts) ---- */
-/* THE ENDURING LINE IS THE ONE ACTIVITY LINE WITH ITS OWN CUT
-   (drawFooterActivityEnduring), laid out exactly as the retired rate line was.
+/* ---- footer usage line (src/footer/activity.ts) ---- */
+/* THE USAGE LINE IS THE ONE ACTIVITY LINE WITH ITS OWN CUT
+   (drawFooterActivityUsage), laid out exactly as the retired rate line was.
    Every other kind is prose the grow cell may ellipsize anywhere, because a
    clipped sentence is still read from its front. This one is different things
    -- allowance figures (`.footer-rate-figures`, elastic) -- so it is an
    inline flex box no wider than the cell, and the figures are what gives when
    the strip tightens. The figures in full are rows of the tokens sheet. */
-.footer-activity-enduring {
+.footer-activity-usage {
   display: inline-flex;
   align-items: baseline;
   max-width: 100%;

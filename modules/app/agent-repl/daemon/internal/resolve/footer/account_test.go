@@ -59,14 +59,14 @@ func bindOther(t *testing.T, h *harness) {
 	h.r.OnLink(otherWS, shimclient.LinkConnected)
 }
 
-// enduringOfWS is the workspace's idle enduring line.
-func enduringOfWS(t *testing.T, h *harness, ws ids.WorkspaceID) *frontendv1.FooterActivityEnduring {
+// usageOfWS is the usage the idle workspace's cell draws.
+func usageOfWS(t *testing.T, h *harness, ws ids.WorkspaceID) *frontendv1.FooterActivityUsage {
 	t.Helper()
 	view, ok := h.r.Topic(ws).Latest()
 	if !ok {
 		t.Fatalf("no footer view was published for %s", ws)
 	}
-	return view.GetStrip().GetStatus().GetIdle().GetActivity().GetUnpinned().GetEnduring()
+	return view.GetStrip().GetStatus().GetIdle().GetActivity().GetUsage()
 }
 
 func TestASecondWorkspaceOnTheAccountDrawsTheFiguresTheFirstLearns(t *testing.T) {
@@ -81,7 +81,7 @@ func TestASecondWorkspaceOnTheAccountDrawsTheFiguresTheFirstLearns(t *testing.T)
 	fileWeekly(h, 53)
 
 	// Assert
-	usage := enduringOfWS(t, h, otherWS).GetUsage()
+	usage := usageOfWS(t, h, otherWS).GetFigures()
 	if usage.GetWeekly().GetOverall().GetUtilization() != 0.53 {
 		t.Fatalf("second workspace's usage = %+v, want the account's 53%%", usage)
 	}
@@ -99,8 +99,8 @@ func TestAWorkspaceOnAnotherAccountDoesNotDrawTheFigures(t *testing.T) {
 	fileWeekly(h, 53)
 
 	// Assert
-	if got := enduringOfWS(t, h, otherWS); got.GetUnobserved() == nil {
-		t.Fatalf("other account's enduring = %+v, want unobserved", got)
+	if got := usageOfWS(t, h, otherWS); got.GetUnobserved() == nil {
+		t.Fatalf("other account's usage = %+v, want unobserved", got)
 	}
 }
 
@@ -116,7 +116,7 @@ func TestAWorkspaceBoundAfterTheFiguresDrawsThemAtOnce(t *testing.T) {
 	h.r.SetAccount(otherWS, personalRoot)
 
 	// Assert
-	if got := enduringOfWS(t, h, otherWS).GetUsage().GetWeekly().GetOverall().GetUtilization(); got != 0.53 {
+	if got := usageOfWS(t, h, otherWS).GetFigures().GetWeekly().GetOverall().GetUtilization(); got != 0.53 {
 		t.Fatalf("late workspace's weekly utilization = %v, want the account's 0.53", got)
 	}
 }
@@ -134,7 +134,7 @@ func TestARateLimitVerdictIsSharedAcrossTheAccount(t *testing.T) {
 	h.r.OnSessionUpdate(testWS, rateLimitStatus(ratelimittest.SevenDay(), 30, 5*time.Hour))
 
 	// Assert
-	if got := enduringOfWS(t, h, otherWS).GetUsage().GetWeekly().GetOverall(); got.GetAllowed() == nil {
+	if got := usageOfWS(t, h, otherWS).GetFigures().GetWeekly().GetOverall(); got.GetAllowed() == nil {
 		t.Fatalf("second workspace's weekly allowance = %+v, want the account's allowed verdict", got)
 	}
 }
@@ -151,7 +151,7 @@ func TestAnUnboundWorkspacesFiguresPassToItsRootOnBinding(t *testing.T) {
 	h.r.SetAccount(otherWS, personalRoot)
 
 	// Assert
-	if got := enduringOfWS(t, h, otherWS).GetUsage().GetWeekly().GetOverall().GetUtilization(); got != 0.53 {
+	if got := usageOfWS(t, h, otherWS).GetFigures().GetWeekly().GetOverall().GetUtilization(); got != 0.53 {
 		t.Fatalf("second workspace's weekly utilization = %v, want the figures read before binding", got)
 	}
 }
@@ -182,8 +182,8 @@ func TestAWorkspaceOnANeverObservedAccountDrawsUnobserved(t *testing.T) {
 	h.r.SetAccount(testWS, workRoot)
 
 	// Assert
-	if got := enduringOf(t, h); got.GetUnobserved() == nil {
-		t.Fatalf("enduring = %+v, want unobserved for an account never seen", got)
+	if got := usageOf(t, h); got.GetUnobserved() == nil {
+		t.Fatalf("usage = %+v, want unobserved for an account never seen", got)
 	}
 }
 
@@ -197,8 +197,8 @@ func TestAFiveHourEventAloneLeavesTheLineUnobserved(t *testing.T) {
 	h.r.OnSessionUpdate(testWS, rateLimitStatus(ratelimittest.FiveHour(), 50, 5*time.Hour))
 
 	// Assert
-	if got := enduringOf(t, h); got.GetUnobserved() == nil {
-		t.Fatalf("enduring = %+v, want unobserved: the five-hour window is not drawn", got)
+	if got := usageOf(t, h); got.GetUnobserved() == nil {
+		t.Fatalf("usage = %+v, want unobserved: the five-hour window is not drawn", got)
 	}
 }
 
@@ -268,7 +268,7 @@ func TestARestartedResolverDrawsTheKeptMonthlySpend(t *testing.T) {
 	after.r.SetAccount(testWS, workRoot)
 
 	// Assert
-	spend := enduringOf(t, after).GetUsage().GetMonthlySpend()
+	spend := usageOf(t, after).GetFigures().GetMonthlySpend()
 	if spend.GetSpent().GetAmountMinor() != 199_396 || spend.GetCapped().GetLimit().GetAmountMinor() != 1_200_000 {
 		t.Fatalf("restarted spend = %+v, want the kept $1,993.96 of $12,000", spend)
 	}
@@ -303,7 +303,7 @@ func TestARestartedResolverDrawsTheKeptFigures(t *testing.T) {
 	after.r.SetAccount(testWS, personalRoot)
 
 	// Assert
-	usage := enduringOf(t, after).GetUsage()
+	usage := usageOf(t, after).GetFigures()
 	if usage.GetWeekly().GetOverall().GetUtilization() != 0.53 {
 		t.Fatalf("restarted usage = %+v, want the kept 53%%", usage)
 	}
@@ -329,7 +329,7 @@ func TestARestartedResolverDrawsTheKeptModelWindowsAndVerdictScope(t *testing.T)
 	if record.WeeklyOpus == nil || record.WeeklyOpus.VerdictResetsAtS != instant.Add(time.Hour).Unix() {
 		t.Fatalf("kept opus window = %+v, want its verdict scoped to the hour's reset", record.WeeklyOpus)
 	}
-	models := enduringOf(t, after).GetUsage().GetWeekly().GetModels()
+	models := usageOf(t, after).GetFigures().GetWeekly().GetModels()
 	if models.GetOpus().GetUtilization() != 1 || models.GetSonnet().GetUtilization() != 0.3 || models.GetOpus().GetStatus() != nil {
 		t.Fatalf("restarted models = %+v, want the kept 100%% (the event's) and 30%% with the lapsed verdict undrawn", models)
 	}
@@ -348,7 +348,7 @@ func TestAKeptFigureIsShippedWithItsResetInstantSoALapseCanBeDrawn(t *testing.T)
 	h.r.SetAccount(testWS, personalRoot)
 
 	// Assert
-	if got := enduringOf(t, h).GetUsage().GetWeekly().GetOverall().GetResetsAtS(); got != lapsed {
+	if got := usageOf(t, h).GetFigures().GetWeekly().GetOverall().GetResetsAtS(); got != lapsed {
 		t.Fatalf("resets_at_s = %d, want the kept instant %d the client lapses the figure by", got, lapsed)
 	}
 }
@@ -416,8 +416,7 @@ func TestTheAccountsArmChangeIsRecordedAtInfo(t *testing.T) {
 }
 
 // THE ACTIVITY CELL IS NEVER EMPTY (owner ruling, 2026-10-06): whatever the
-// status, the cell carries a salient line, a transient, or an enduring line
-// whose arm is set. Every arm the footer draws is reached here, on an account
+// status, the cell carries its one source, and a usage line's arm is set. Every arm the footer draws is reached here, on an account
 // that was never observed — the case that once drew nothing.
 func TestTheActivityCellIsNeverEmptyUnderAnyStatus(t *testing.T) {
 	tests := []struct {
@@ -437,7 +436,7 @@ func TestTheActivityCellIsNeverEmptyUnderAnyStatus(t *testing.T) {
 			h.r.OnActivity(testWS, mainAgent, memoryInjection("CLAUDE.md"))
 		}, "loading"},
 		{"waiting", func(_ *testing.T, h *harness) {
-			h.r.SetColdGate(testWS, ColdGate{Standing: true, Cost: FiguredLine{Lead: "cold"}})
+			h.r.SetColdGate(testWS, ColdGate{Standing: true})
 		}, "waiting"},
 		{"permission", func(_ *testing.T, h *harness) {
 			h.r.OnPermission(testWS, mainAgent, permissionStart("p-1", "Claude wants to run make"))
@@ -476,13 +475,27 @@ func TestTheActivityCellIsNeverEmptyUnderAnyStatus(t *testing.T) {
 			if got := statusName(status); got != tt.arm {
 				t.Fatalf("status = %q, want %q", got, tt.arm)
 			}
-			line := activityLineOf(status)
-			if line.tier == "" {
+			if line := activityLineOf(h.view(t).GetStrip()); line.kind == "" {
 				t.Fatalf("the %s activity cell carries no line at all", tt.arm)
 			}
-			if line.tier == "enduring" && unpinnedOf(status).GetEnduring().GetLine() == nil {
-				t.Fatalf("the %s activity cell's enduring line has no arm: an empty cell", tt.arm)
+			if usage := drawnUsage(status); usage != nil && usage.GetLine() == nil {
+				t.Fatalf("the %s activity cell's usage has no arm: an empty cell", tt.arm)
 			}
 		})
 	}
+}
+
+// drawnUsage is the usage a status's cell draws, nil when it draws something
+// else.
+func drawnUsage(status *frontendv1.FooterStatus) *frontendv1.FooterActivityUsage {
+	arm, _ := messageArm(status.ProtoReflect(), "status")
+	activity := arm.Get(arm.Descriptor().Fields().ByName("activity")).Message()
+	if usage, ok := activity.Interface().(*frontendv1.FooterActivityUsage); ok {
+		return usage
+	}
+	field := activity.Descriptor().Fields().ByName("usage")
+	if field == nil || !activity.Has(field) {
+		return nil
+	}
+	return activity.Get(field).Message().Interface().(*frontendv1.FooterActivityUsage)
 }

@@ -349,7 +349,7 @@ func TestADrainingDeployWaitsOnASubagentsRunningShell(t *testing.T) {
 	h.r.SetDeployProgress(&deployprogress.Progress{Phase: deployprogress.HandingOver, Draining: true})
 
 	// Assert
-	waiting := updateOf(h.view(t).GetStrip().GetStatus()).GetWaiting()
+	waiting := h.view(t).GetStrip().GetDeploy().GetWaiting()
 	if waiting.GetBackground() != 1 {
 		t.Fatalf("waiting = %+v, want the subagent's running shell counted", waiting)
 	}

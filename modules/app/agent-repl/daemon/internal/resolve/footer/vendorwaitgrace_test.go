@@ -177,7 +177,7 @@ func TestTheNoAPIResponseLineStandsExactlyWhenTheVendorWaitIsBlue(t *testing.T) 
 			if blue := !grace; blue != tt.blue {
 				t.Fatalf("within_grace = %v, want blue = %v", grace, tt.blue)
 			}
-			if got := arm.GetActivity().GetSalient().GetVendorSilence() != nil; got != tt.blue {
+			if got := arm.GetActivity().GetVendorSilence() != nil; got != tt.blue {
 				t.Fatalf("vendor-silence line standing = %v, want %v (blue = %v)", got, tt.blue, tt.blue)
 			}
 		})

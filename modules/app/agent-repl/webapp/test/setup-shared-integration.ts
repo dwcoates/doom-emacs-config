@@ -1,4 +1,5 @@
 import { beforeAll, vi } from "vitest";
+import { restoreWorkerTimers } from "./worker-timers.js";
 
 /**
  * FILE HYGIENE FOR THE UN-ISOLATED INTEGRATION AND WEBAPP-LAYER RUNS.
@@ -11,6 +12,9 @@ import { beforeAll, vi } from "vitest";
  * file's own `beforeAll`: the real clock back, and an empty page, so nothing
  * the previous file left behind is found by this file's queries.
  */
+// Once per file, as this one loads: the timers a previous file's spies left dead.
+restoreWorkerTimers();
+
 beforeAll(() => {
   vi.useRealTimers();
   if (typeof document !== "undefined") document.body.replaceChildren();

@@ -5,7 +5,6 @@ import (
 
 	"agentrepl/logging/logsite"
 	conversationv1 "agentrepl/proto/conversation/v1"
-	frontendv1 "agentrepl/proto/frontend/v1"
 
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/ids"
@@ -160,15 +159,6 @@ func (s *wsState) vendorTurnFault() bool {
 // agentReplTurnFault reports whether an agent-repl turn fault stands.
 func (s *wsState) agentReplTurnFault() bool {
 	return s.turnFault != nil && s.turnFault.fault == ladder.AgentReplTurnFault
-}
-
-// turnEndedLine is the standing turn fault's activity line.
-func (s *wsState) turnEndedLine() *frontendv1.FooterStatusActivityTurnEnded {
-	line := &frontendv1.FooterStatusActivityTurnEnded{Text: s.turnFault.words.Sentence}
-	if s.turnFault.retryAt != nil {
-		line.RetryAt = stamp(*s.turnFault.retryAt)
-	}
-	return line
 }
 
 // OnSignedIn takes a completed sign-in for the workspace's account root: the

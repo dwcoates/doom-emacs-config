@@ -541,9 +541,6 @@ func (s *testSurfaces) BindWorkspaceIDs(dlog.WorkspaceIDLookup) {}
 
 func (s *testSurfaces) ShimRollRequests() <-chan dlog.ShimRollRequest { return nil }
 
-// BindRecordTee implements dlog.Surfaces; this double tees nothing.
-func (s *testSurfaces) BindRecordTee(dlog.RecordTee) {}
-
 func (s *testSurfaces) BindRecordCounter(dlog.RecordCounter)      {}
 func (s *testSurfaces) RetainDirectory(string, func(string) bool) {}
 func (s *testSurfaces) BindBeforePrune(func(string))              {}

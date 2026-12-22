@@ -30,8 +30,8 @@
 //     — see TestCompactionFailed's header for the exact shape.
 //   - proto/src/frontend/v1/footer.proto: FooterSubStatusWorkingCompacting
 //     (the in-progress signal). No footer line warns that the context is
-//     nearly full (owner ruling, 2026-10-06), so a failed compaction raises
-//     no salient line.
+//     nearly full (owner ruling, 2026-10-06), so a failed compaction draws
+//     no line.
 //
 // Scenario shapes were resolved by reading
 // agent-shim/claude/shim/src/fake/scenarios/session.ts's COMPACT, COMPACT_AUTO

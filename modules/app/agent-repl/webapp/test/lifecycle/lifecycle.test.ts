@@ -42,12 +42,12 @@ import {
   adoptInPlace,
   webPage,
   announceShutdown,
-  isDeployHandover,
+  createRestartNotices,
+  drainLine,
   classifyAdoptionRefusal,
   drainReasonText,
-  drawDrainNotice,
-  drawRestartingNotice,
-  mountBanner,
+  isDeployShutdown,
+  restartingLine,
   quietWindowMs,
   shutdownCauseText,
   bindSessionIdentity,
@@ -57,6 +57,7 @@ import {
 } from "../../src/lifecycle/lifecycle.js";
 import type { PromptEcho } from "../../src/prompt-echo.js";
 import { createWorkspaceMove, type WorkspaceMove } from "../../src/footer/moved.js";
+import { createRestartStanding, type RestartStanding } from "../../src/footer/restart-line.js";
 import { WebWorkspaceSessionIdentitySchema } from "../../../proto/gen/ts/agentrepl/v1/endpoint_watch_web_workspace_pb";
 import { createLogger } from "../../src/log.js";
 import { captureLogRecords, forwardedRecords, recordFor } from "../log-capture.js";
@@ -225,265 +226,178 @@ describe("quietWindowMs", () => {
   });
 });
 
-describe("drawDrainNotice", () => {
-  it("counts down to the drain instant", () => {
-    const { element, tick } = drawDrainNotice(drain(NOW + 252_000, reason("deploy")));
-    tick(NOW);
-    expect(element.textContent).toBe("daemon restart scheduled · deploy · in 4m 12s");
+/** An announced shutdown for CAUSE, with ADDRESS when it hands over. */
+const shutdown = (cause: unknown, address?: string): DaemonShutdownAnnounced =>
+  announced({ address, cause: { kind: cause }, outageMs: 8000, mintedAtMs: NOW });
+
+const ROLLOUT = { case: "selfMergeRollout", value: {} };
+
+describe("drainLine", () => {
+  it.each([
+    ["maintenance", "maintenance"],
+    ["operator", "the operator asked"],
+  ] as const)("carries the %s reason's arm beside its words, and the instant", (arm, words) => {
+    expect(drainLine(drain(NOW + 252_000, reason(arm)))).toEqual({
+      arm: "restartScheduled",
+      cause: arm,
+      words,
+      atMs: NOW + 252_000,
+    });
   });
 
-  it("reads 'any moment now' once the instant has passed", () => {
-    const { element, tick } = drawDrainNotice(drain(NOW, reason("deploy")));
-    tick(NOW + 1000);
-    expect(element.textContent).toBe("daemon restart scheduled · deploy · any moment now");
-  });
-
-  it("draws the reason the push carried", () => {
-    const { element, tick } = drawDrainNotice(drain(NOW + 1000, reason("maintenance")));
-    tick(NOW);
-    expect(element.textContent).toContain("maintenance");
-  });
-
-  it("carries the reason's own arm beside the words it composed", () => {
-    const { element } = drawDrainNotice(drain(NOW + 1000, reason("maintenance")));
-    expect(element.querySelector("[data-arm]")?.getAttribute("data-arm")).toBe("maintenance");
-  });
-
-  it("carries the operator arm even though its words are the note", () => {
-    const { element } = drawDrainNotice(drain(NOW + 1000, reason("operator")));
-    expect(element.querySelector("[data-arm]")?.getAttribute("data-arm")).toBe("operator");
+  it("refuses a schedule carrying no reason", () => {
+    expect(() => drainLine(create(DaemonDrainScheduledSchema, { atMs: 1n }))).toThrow(MalformedView);
   });
 });
 
-describe("drawRestartingNotice", () => {
-  it("counts down to the end of the announced outage", () => {
-    const { element, tick } = drawRestartingNotice(
-      announced({
-        cause: { kind: { case: "selfMergeRollout", value: {} } },
-        outageMs: 8000,
-        mintedAtMs: NOW,
-      }),
-      NOW + 8000,
-    );
-    tick(NOW);
-    expect(element.textContent).toBe("daemon restarting · rollout · expected back in 8s");
-  });
-
-  it("reads 'any moment now' past the window rather than counting up", () => {
-    const { element, tick } = drawRestartingNotice(
-      announced({
-        cause: { kind: { case: "selfMergeRollout", value: {} } },
-        outageMs: 8000,
-        mintedAtMs: NOW,
-      }),
-      NOW + 8000,
-    );
-    tick(NOW + 9000);
-    expect(element.textContent).toBe("daemon restarting · rollout · any moment now");
-  });
-
-  it("carries the cause arm as a hook", () => {
-    const { element } = drawRestartingNotice(
-      announced({
-        cause: { kind: { case: "immediate", value: { reason: reason("deploy") } } },
-        outageMs: 1,
-        mintedAtMs: NOW,
-      }),
-      NOW,
-    );
-    expect(element.getAttribute("data-shutdown-cause")).toBe("immediate");
+describe("restartingLine", () => {
+  it("carries the cause's arm, its words, and when the daemon is expected back", () => {
+    expect(restartingLine(shutdown({ case: "immediate", value: { reason: reason("maintenance") } }), NOW + 8000)).toEqual({
+      arm: "restarting",
+      cause: "immediate",
+      words: "maintenance",
+      atMs: NOW + 8000,
+    });
   });
 
   it("refuses an announcement carrying no cause", () => {
     expect(() =>
-      drawRestartingNotice(
-        create(DaemonShutdownAnnouncedSchema, { expectedOutageMs: 1n, mintedAtMs: 1n }),
-        NOW,
-      ),
+      restartingLine(create(DaemonShutdownAnnouncedSchema, { expectedOutageMs: 1n, mintedAtMs: 1n }), NOW),
     ).toThrow(MalformedView);
   });
 });
 
 // ---------------------------------------------------------------------------
 
-function bannerContext(ticker: Ticker, failures: FailureSink = new RecordingSink()): AppContext {
+function restartContext(failures: FailureSink = new RecordingSink()): AppContext {
   return testAppContext({
     client: createAgentReplClient(createRouterTransport(({ service }) => service(AgentRepl, {}))),
     workspace: WORKSPACE,
-    ticker,
+    ticker: fakeTicker(),
     failures,
     composerEnabled: false,
   });
 }
 
-describe("mountBanner: a deploy draws no banner, it pulses the sidebar title", () => {
-  const handover = () =>
-    announced({
-      address: "127.0.0.1:9",
-      cause: { kind: { case: "selfMergeRollout", value: {} } },
-      outageMs: 8000,
-      mintedAtMs: NOW,
-    });
-  let host: HTMLElement;
+describe("createRestartNotices: a deploy raises no line, it pulses the sidebar title", () => {
+  const handover = () => shutdown(ROLLOUT, "127.0.0.1:9");
+  let restart: RestartStanding;
   let states: boolean[];
-  const mount = () => mountBanner(host, bannerContext(fakeTicker()), (d) => states.push(d));
+  const mount = () => createRestartNotices(restart, (d) => states.push(d));
   beforeEach(() => {
-    host = document.createElement("div");
+    restart = createRestartStanding();
     states = [];
   });
 
-  it("pulses and draws nothing for a deploy-reasoned drain schedule", () => {
-    const banner = mount();
-    banner.showDrain(drain(NOW + 60_000, reason("deploy")));
-    expect(host.children.length).toBe(0);
-    expect(states.at(-1)).toBe(true);
+  it("pulses and raises nothing for a deploy-reasoned drain schedule", () => {
+    mount().showDrain(drain(NOW + 60_000, reason("deploy")));
+    expect([restart.current(), states.at(-1)]).toEqual([null, true]);
   });
 
   it("stops pulsing when the deploy's drain schedule is cancelled", () => {
-    const banner = mount();
-    banner.showDrain(drain(NOW + 60_000, reason("deploy")));
-    banner.clearDrain();
+    const notices = mount();
+    notices.showDrain(drain(NOW + 60_000, reason("deploy")));
+    notices.clearDrain();
     expect(states.at(-1)).toBe(false);
   });
 
-  it("pulses and draws nothing for a deploy's handover restart", () => {
-    const banner = mount();
-    banner.showRestarting(handover(), NOW + 8000);
-    expect(host.children.length).toBe(0);
-    expect(states.at(-1)).toBe(true);
+  it("pulses and raises nothing for a deploy's handover restart", () => {
+    mount().showRestarting(handover(), NOW + 8000);
+    expect([restart.current(), states.at(-1)]).toEqual([null, true]);
   });
 
   it("stops pulsing when the daemon answers again", () => {
-    const banner = mount();
-    banner.showRestarting(handover(), NOW + 8000);
-    banner.clearRestarting();
+    const notices = mount();
+    notices.showRestarting(handover(), NOW + 8000);
+    notices.clearRestarting();
     expect(states.at(-1)).toBe(false);
   });
 
-  it("pulses for an immediate stop whose reason is a deploy", () => {
-    const banner = mount();
-    banner.showRestarting(
-      announced({
-        cause: { kind: { case: "immediate", value: { reason: reason("deploy") } } },
-        outageMs: 8000,
-        mintedAtMs: NOW,
-      }),
-      NOW + 8000,
-    );
-    expect(host.children.length).toBe(0);
-    expect(states.at(-1)).toBe(true);
+  it("pulses and raises nothing for an immediate stop whose reason is a deploy", () => {
+    mount().showRestarting(shutdown({ case: "immediate", value: { reason: reason("deploy") } }), NOW + 8000);
+    expect([restart.current(), states.at(-1)]).toEqual([null, true]);
   });
 
-  it("does not pulse for a maintenance drain, which keeps its banner", () => {
-    const banner = mount();
-    banner.showDrain(drain(NOW + 60_000, reason("maintenance")));
-    expect(host.textContent).toContain("daemon restart scheduled");
-    expect(states.at(-1)).toBe(false);
+  it("does not pulse for a maintenance drain, which raises its line", () => {
+    mount().showDrain(drain(NOW + 60_000, reason("maintenance")));
+    expect([restart.current()?.arm, states.at(-1)]).toEqual(["restartScheduled", false]);
   });
 
   it("does not pulse for a rollout with no successor, a plain bounce", () => {
-    const banner = mount();
-    banner.showRestarting(
-      announced({
-        cause: { kind: { case: "selfMergeRollout", value: {} } },
-        outageMs: 8000,
-        mintedAtMs: NOW,
-      }),
-      NOW + 8000,
-    );
+    mount().showRestarting(shutdown(ROLLOUT), NOW + 8000);
     expect(states.at(-1)).toBe(false);
   });
 
   it("stops pulsing once the page went quiet", () => {
-    const banner = mount();
-    banner.showDrain(drain(NOW + 60_000, reason("deploy")));
-    banner.goQuiet();
+    const notices = mount();
+    notices.showDrain(drain(NOW + 60_000, reason("deploy")));
+    notices.goQuiet();
     expect(states.at(-1)).toBe(false);
   });
 });
 
-describe("mountBanner", () => {
-  let host: HTMLElement;
+describe("createRestartNotices", () => {
+  let restart: RestartStanding;
   beforeEach(() => {
-    host = document.createElement("div");
+    restart = createRestartStanding();
   });
 
-  it("ships empty, so a healthy page costs nothing", () => {
-    mountBanner(host, bannerContext(fakeTicker()));
-    expect(host.children.length).toBe(0);
+  it("raises nothing on a healthy page", () => {
+    createRestartNotices(restart);
+    expect(restart.current()).toBeNull();
   });
 
-  it("draws the drain notice on a schedule", () => {
-    const banner = mountBanner(host, bannerContext(fakeTicker()));
-    banner.showDrain(drain(NOW + 60_000, reason("maintenance")));
-    expect(host.textContent).toContain("daemon restart scheduled");
-  });
-
-  it("ticks the drain countdown from the shared ticker", () => {
-    const ticker = fakeTicker();
-    const banner = mountBanner(host, bannerContext(ticker));
-    banner.showDrain(drain(NOW + 60_000, reason("maintenance")));
-    ticker.set(NOW + 30_000);
-    expect(host.textContent).toContain("in 30s");
-  });
-
-  it("takes the banner down when the schedule is cancelled", () => {
-    const banner = mountBanner(host, bannerContext(fakeTicker()));
-    banner.showDrain(drain(NOW + 60_000, reason("maintenance")));
-    banner.clearDrain();
-    expect(host.children.length).toBe(0);
+  it("takes the line down when the schedule is cancelled", () => {
+    const notices = createRestartNotices(restart);
+    notices.showDrain(drain(NOW + 60_000, reason("maintenance")));
+    notices.clearDrain();
+    expect(restart.current()).toBeNull();
   });
 
   it("lets an announced restart win over a schedule that has not fired", () => {
-    const banner = mountBanner(host, bannerContext(fakeTicker()));
-    banner.showDrain(drain(NOW + 60_000, reason("maintenance")));
-    banner.showRestarting(
-      announced({
-        cause: { kind: { case: "selfMergeRollout", value: {} } },
-        outageMs: 8000,
-        mintedAtMs: NOW,
-      }),
-      NOW + 8000,
-    );
-    expect(host.textContent).toContain("daemon restarting");
+    const notices = createRestartNotices(restart);
+    notices.showDrain(drain(NOW + 60_000, reason("maintenance")));
+    notices.showRestarting(shutdown(ROLLOUT), NOW + 8000);
+    expect(restart.current()?.arm).toBe("restarting");
   });
 
-  it("falls back to the standing schedule when the restart notice clears", () => {
-    const banner = mountBanner(host, bannerContext(fakeTicker()));
-    banner.showDrain(drain(NOW + 60_000, reason("maintenance")));
-    banner.showRestarting(
-      announced({
-        cause: { kind: { case: "selfMergeRollout", value: {} } },
-        outageMs: 8000,
-        mintedAtMs: NOW,
-      }),
-      NOW + 8000,
-    );
-    banner.clearRestarting();
-    expect(host.textContent).toContain("daemon restart scheduled");
+  it("falls back to the standing schedule when the daemon answers again", () => {
+    const notices = createRestartNotices(restart);
+    notices.showDrain(drain(NOW + 60_000, reason("maintenance")));
+    notices.showRestarting(shutdown(ROLLOUT), NOW + 8000);
+    notices.clearRestarting();
+    expect(restart.current()?.arm).toBe("restartScheduled");
   });
 
-  it("draws no notice once the page went quiet, since nothing follows it", () => {
-    const banner = mountBanner(host, bannerContext(fakeTicker()));
-    banner.goQuiet();
-    banner.showDrain(drain(NOW + 60_000, reason("maintenance")));
-    expect(host.children.length).toBe(0);
+  it("raises nothing once the page went quiet, since nothing follows it", () => {
+    const notices = createRestartNotices(restart);
+    notices.goQuiet();
+    notices.showDrain(drain(NOW + 60_000, reason("maintenance")));
+    expect(restart.current()).toBeNull();
   });
 
-  it("takes a standing notice down when the page goes quiet", () => {
-    const banner = mountBanner(host, bannerContext(fakeTicker()));
-    banner.showDrain(drain(NOW + 60_000, reason("maintenance")));
-    banner.goQuiet();
-    expect(host.children.length).toBe(0);
+  it("takes a standing line down when the page goes quiet", () => {
+    const notices = createRestartNotices(restart);
+    notices.showDrain(drain(NOW + 60_000, reason("maintenance")));
+    notices.goQuiet();
+    expect(restart.current()).toBeNull();
   });
 
-  it("unsubscribes the previous notice's clock on dispose", () => {
-    const ticker = fakeTicker();
-    const banner = mountBanner(host, bannerContext(ticker));
-    banner.showDrain(drain(NOW + 60_000, reason("maintenance")));
-    banner.dispose();
-    ticker.set(NOW + 30_000);
-    expect(host.children.length).toBe(0);
+  it("takes a standing line down on dispose", () => {
+    const notices = createRestartNotices(restart);
+    notices.showDrain(drain(NOW + 60_000, reason("maintenance")));
+    notices.dispose();
+    expect(restart.current()).toBeNull();
+  });
+
+  it.each(["clearDrain", "clearRestarting"] as const)("raises nothing anew on %s when that never stood", (clear) => {
+    // Arrange
+    const raised: unknown[] = [];
+    const notices = createRestartNotices({ stand: (line) => raised.push(line) });
+    // Act
+    notices[clear]();
+    // Assert
+    expect(raised).toEqual([]);
   });
 });
 
@@ -555,9 +469,9 @@ const NO_DIGEST: Pick<NewsDigestHandle, "apply"> = { apply: () => undefined };
 /** A prompt echo timing that times nothing: these tests are not about it. */
 const NO_ECHO: Pick<PromptEcho, "echoed"> = { echoed: () => undefined };
 
-/** The deps a lifecycle needs, drawing on HOST, recording a move on MOVE. */
-function lifecycleDeps(host: HTMLElement, move: WorkspaceMove = createWorkspaceMove()): LifecycleDeps {
-  return { drainBannerHost: host, deployPulseHost: document.createElement("div"), newsDigest: NO_DIGEST, reveals: createRevealRelay(), promptEcho: NO_ECHO, workspaceMove: move };
+/** The deps a lifecycle needs, raising restarts on RESTART, recording a move on MOVE. */
+function lifecycleDeps(restart: RestartStanding, move: WorkspaceMove = createWorkspaceMove()): LifecycleDeps {
+  return { restart, deployPulseHost: document.createElement("div"), newsDigest: NO_DIGEST, reveals: createRevealRelay(), promptEcho: NO_ECHO, workspaceMove: move };
 }
 
 /** Let the transport's zero-delay frames land without moving the clock. */
@@ -575,7 +489,7 @@ describe("startLifecycle: a row the daemon asks the page to reveal", () => {
 
   it("hands the web stream's reveal_row to the reveal relay", async () => {
     // ARRANGE
-    const host = document.createElement("div");
+    const restart = createRestartStanding();
     const revealed: string[] = [];
     const reveal = async function* (): AsyncIterable<WatchWebWorkspaceResponseInit> {
       yield { push: { case: "revealRow", value: { row: { value: "row-merge-head" } } } };
@@ -584,7 +498,7 @@ describe("startLifecycle: a row the daemon asks the page to reveal", () => {
     const ctx = lifecycleContext(client, new RecordingSink(), fakeTicker());
     // ACT
     const handle = startLifecycle(ctx, {
-      ...lifecycleDeps(host),
+      ...lifecycleDeps(restart),
       reveals: { request: (row) => revealed.push(row.value) },
     });
     await settle();
@@ -604,7 +518,7 @@ describe("startLifecycle: a prompt echo the daemon hands back", () => {
 
   it("hands the web stream's prompt_echo to the prompt echo timing", async () => {
     // ARRANGE
-    const host = document.createElement("div");
+    const restart = createRestartStanding();
     const echoed: [string, number][] = [];
     const echo = async function* (): AsyncIterable<WatchWebWorkspaceResponseInit> {
       yield { push: { case: "promptEcho", value: { turn: { value: "turn-7" }, submittedAtUnixMs: 1_700_000_000_123n } } };
@@ -613,7 +527,7 @@ describe("startLifecycle: a prompt echo the daemon hands back", () => {
     const ctx = lifecycleContext(client, new RecordingSink(), fakeTicker());
     // ACT
     const handle = startLifecycle(ctx, {
-      ...lifecycleDeps(host),
+      ...lifecycleDeps(restart),
       promptEcho: { echoed: (turn, at) => echoed.push([turn, at]) },
     });
     await settle();
@@ -651,11 +565,11 @@ describe("startLifecycle: the handover", () => {
 
   it("adopts the workspace in place, once", async () => {
     // ARRANGE
-    const host = document.createElement("div");
+    const restart = createRestartStanding();
     const { client, state } = lifecycleClient({ web: transferred });
     const ctx = lifecycleContext(client, new RecordingSink(), fakeTicker());
     // ACT
-    const handle = startLifecycle(ctx, lifecycleDeps(host));
+    const handle = startLifecycle(ctx, lifecycleDeps(restart));
     await settle();
     handle.dispose();
     // ASSERT
@@ -664,28 +578,28 @@ describe("startLifecycle: the handover", () => {
 
   it("keeps every stream where it stands and draws no notice when the adopting daemon serves this page's build", async () => {
     // ARRANGE
-    const host = document.createElement("div");
+    const restart = createRestartStanding();
     const { client } = lifecycleClient({ web: transferred });
     const ctx = lifecycleContext(client, new RecordingSink(), fakeTicker());
     let moved = 0;
     ctx.onDaemonMoved(() => (moved += 1));
     // ACT
-    const handle = startLifecycle(ctx, lifecycleDeps(host));
+    const handle = startLifecycle(ctx, lifecycleDeps(restart));
     await settle();
-    // ASSERT (before dispose: disposing takes the banner down by design): the
+    // ASSERT (before dispose: disposing takes the line down by design): the
     // page moves once, when its daemon ends its stream, never at the adoption.
-    expect([moved, host.textContent, ctx.isQuiesced()]).toEqual([0, "", false]);
+    expect([moved, restart.current(), ctx.isQuiesced()]).toEqual([0, null, false]);
     handle.dispose();
   });
 
   it("records that it keeps its streams after an adoption on this page's build", async () => {
     // ARRANGE
     const h = captureLogRecords();
-    const host = document.createElement("div");
+    const restart = createRestartStanding();
     const { client } = lifecycleClient({ web: transferred });
     const ctx = lifecycleContext(client, new RecordingSink(), fakeTicker());
     // ACT
-    const handle = startLifecycle(ctx, lifecycleDeps(host));
+    const handle = startLifecycle(ctx, lifecycleDeps(restart));
     await settle();
     handle.dispose();
     // ASSERT
@@ -694,39 +608,39 @@ describe("startLifecycle: the handover", () => {
 
   it("hands the move naming the successor to the footer's line when the adopting daemon serves another build", async () => {
     // ARRANGE
-    const host = document.createElement("div");
+    const restart = createRestartStanding();
     const move = createWorkspaceMove();
     const { client } = lifecycleClient({ web: transferred, adopt: adoptedOn("another-build") });
     const ctx = lifecycleContext(client, new RecordingSink(), fakeTicker());
     // ACT
-    const handle = startLifecycle(ctx, lifecycleDeps(host, move));
+    const handle = startLifecycle(ctx, lifecycleDeps(restart, move));
     await settle();
     handle.dispose();
     // ASSERT
     expect(move.current()).toBe("127.0.0.1:8123");
   });
 
-  it("draws no banner for the move when the adopting daemon serves another build", async () => {
+  it("raises no restart for the move when the adopting daemon serves another build", async () => {
     // ARRANGE
-    const host = document.createElement("div");
+    const restart = createRestartStanding();
     const { client } = lifecycleClient({ web: transferred, adopt: adoptedOn("another-build") });
     const ctx = lifecycleContext(client, new RecordingSink(), fakeTicker());
     // ACT
-    const handle = startLifecycle(ctx, lifecycleDeps(host));
+    const handle = startLifecycle(ctx, lifecycleDeps(restart));
     await settle();
-    // ASSERT (before dispose: disposing empties the banner by design)
-    expect(host.children.length).toBe(0);
+    // ASSERT (before dispose: disposing takes the line down by design)
+    expect(restart.current()).toBeNull();
     handle.dispose();
   });
 
   it("records no move while the adopting daemon serves this page's build", async () => {
     // ARRANGE
-    const host = document.createElement("div");
+    const restart = createRestartStanding();
     const move = createWorkspaceMove();
     const { client } = lifecycleClient({ web: transferred });
     const ctx = lifecycleContext(client, new RecordingSink(), fakeTicker());
     // ACT
-    const handle = startLifecycle(ctx, lifecycleDeps(host, move));
+    const handle = startLifecycle(ctx, lifecycleDeps(restart, move));
     await settle();
     handle.dispose();
     // ASSERT
@@ -736,11 +650,11 @@ describe("startLifecycle: the handover", () => {
   it("records the other build at info", async () => {
     // ARRANGE
     const h = captureLogRecords();
-    const host = document.createElement("div");
+    const restart = createRestartStanding();
     const { client } = lifecycleClient({ web: transferred, adopt: adoptedOn("another-build") });
     const ctx = lifecycleContext(client, new RecordingSink(), fakeTicker());
     // ACT
-    const handle = startLifecycle(ctx, lifecycleDeps(host));
+    const handle = startLifecycle(ctx, lifecycleDeps(restart));
     await settle();
     handle.dispose();
     // ASSERT
@@ -752,7 +666,7 @@ describe("startLifecycle: the handover", () => {
   it("goes quiet when the in-place adoption is refused, recording it at error", async () => {
     // ARRANGE
     const h = captureLogRecords();
-    const host = document.createElement("div");
+    const restart = createRestartStanding();
     const { client } = lifecycleClient({
       web: transferred,
       adopt: () =>
@@ -760,7 +674,7 @@ describe("startLifecycle: the handover", () => {
     });
     const ctx = lifecycleContext(client, new RecordingSink(), fakeTicker());
     // ACT
-    const handle = startLifecycle(ctx, lifecycleDeps(host));
+    const handle = startLifecycle(ctx, lifecycleDeps(restart));
     await settle();
     // ASSERT
     expect(ctx.isQuiesced()).toBe(true);
@@ -807,7 +721,7 @@ describe("startLifecycle: the handover", () => {
     // ARRANGE
     const { ctx, events } = latchRecorder();
     // ACT
-    const handle = startLifecycle(ctx, lifecycleDeps(document.createElement("div")));
+    const handle = startLifecycle(ctx, lifecycleDeps(createRestartStanding()));
     await settle();
     handle.dispose();
     // ASSERT
@@ -818,7 +732,7 @@ describe("startLifecycle: the handover", () => {
     // ARRANGE
     const { ctx, events } = latchRecorder();
     // ACT
-    const handle = startLifecycle(ctx, lifecycleDeps(document.createElement("div")));
+    const handle = startLifecycle(ctx, lifecycleDeps(createRestartStanding()));
     await settle();
     handle.dispose();
     // ASSERT
@@ -829,7 +743,7 @@ describe("startLifecycle: the handover", () => {
     // ARRANGE
     const { ctx, events } = latchRecorder(adoptedOn("another-build"));
     // ACT
-    const handle = startLifecycle(ctx, lifecycleDeps(document.createElement("div")));
+    const handle = startLifecycle(ctx, lifecycleDeps(createRestartStanding()));
     await settle();
     handle.dispose();
     // ASSERT
@@ -842,7 +756,7 @@ describe("startLifecycle: the handover", () => {
       create(AdoptWebWorkspaceResponseSchema, { result: { case: "error", value: { cause: { case: "unknownWorkspace", value: {} } } } }),
     );
     // ACT
-    const handle = startLifecycle(ctx, lifecycleDeps(document.createElement("div")));
+    const handle = startLifecycle(ctx, lifecycleDeps(createRestartStanding()));
     await settle();
     handle.dispose();
     // ASSERT
@@ -882,7 +796,7 @@ describe("startLifecycle: the handover", () => {
     // ARRANGE
     const { ctx, state, answer } = heldAdoption();
     // ACT
-    const handle = startLifecycle(ctx, lifecycleDeps(document.createElement("div")));
+    const handle = startLifecycle(ctx, lifecycleDeps(createRestartStanding()));
     await settle();
     const adoptCallsBeforeAnswer = state.adoptCalls;
     answer();
@@ -895,7 +809,7 @@ describe("startLifecycle: the handover", () => {
   it("sends a unary call issued after the move only once the in-place adoption answers", async () => {
     // ARRANGE
     const { ctx, events, answer } = heldAdoption();
-    const handle = startLifecycle(ctx, lifecycleDeps(document.createElement("div")));
+    const handle = startLifecycle(ctx, lifecycleDeps(createRestartStanding()));
     await settle();
     // ACT
     const call = callUnary(
@@ -915,11 +829,11 @@ describe("startLifecycle: the handover", () => {
 
   it("carries this page's own webapp build on the WatchWebWorkspace request", async () => {
     // ARRANGE
-    const host = document.createElement("div");
+    const restart = createRestartStanding();
     const { client, state } = lifecycleClient({ web: transferred });
     const ctx = lifecycleContext(client, new RecordingSink(), fakeTicker());
     // ACT
-    const handle = startLifecycle(ctx, lifecycleDeps(host));
+    const handle = startLifecycle(ctx, lifecycleDeps(restart));
     await settle();
     handle.dispose();
     // ASSERT: read off the entry tag `beforeEach` above wrote into the
@@ -929,11 +843,11 @@ describe("startLifecycle: the handover", () => {
 
   it("quiesces the page on another build, so nothing more is sent on this client", async () => {
     // ARRANGE
-    const host = document.createElement("div");
+    const restart = createRestartStanding();
     const { client } = lifecycleClient({ web: transferred, adopt: adoptedOn("another-build") });
     const ctx = lifecycleContext(client, new RecordingSink(), fakeTicker());
     // ACT
-    const handle = startLifecycle(ctx, lifecycleDeps(host));
+    const handle = startLifecycle(ctx, lifecycleDeps(restart));
     await settle();
     handle.dispose();
     // ASSERT
@@ -942,12 +856,12 @@ describe("startLifecycle: the handover", () => {
 
   it("does not dial the successor, which is a different origin", async () => {
     // ARRANGE
-    const host = document.createElement("div");
+    const restart = createRestartStanding();
     const { client } = lifecycleClient({ web: transferred });
     const first = client;
     const ctx = lifecycleContext(client, new RecordingSink(), fakeTicker());
     // ACT
-    const handle = startLifecycle(ctx, lifecycleDeps(host));
+    const handle = startLifecycle(ctx, lifecycleDeps(restart));
     await settle();
     handle.dispose();
     // ASSERT: the client the page holds is untouched — no transport was built.
@@ -956,12 +870,12 @@ describe("startLifecycle: the handover", () => {
 
   it("files no unreachable card for the streams the handover stopped", async () => {
     // ARRANGE
-    const host = document.createElement("div");
+    const restart = createRestartStanding();
     const sink = new RecordingSink();
     const { client } = lifecycleClient({ web: transferred });
     const ctx = lifecycleContext(client, sink, fakeTicker());
     // ACT
-    const handle = startLifecycle(ctx, lifecycleDeps(host));
+    const handle = startLifecycle(ctx, lifecycleDeps(restart));
     await settle();
     await vi.advanceTimersByTimeAsync(10_000);
     handle.dispose();
@@ -972,18 +886,18 @@ describe("startLifecycle: the handover", () => {
   it("throws rather than opening WatchWebWorkspace when the page has no built entry tag", async () => {
     // ARRANGE: remove the entry tag `beforeEach` above wrote.
     document.head.innerHTML = "";
-    const host = document.createElement("div");
+    const restart = createRestartStanding();
     const { client, state } = lifecycleClient({ web: transferred });
     const ctx = lifecycleContext(client, new RecordingSink(), fakeTicker());
     // ACT + ASSERT
-    expect(() => startLifecycle(ctx, lifecycleDeps(host))).toThrow(WebappBuildUnknown);
+    expect(() => startLifecycle(ctx, lifecycleDeps(restart))).toThrow(WebappBuildUnknown);
     await settle();
     expect(state.webRequests).toEqual([]);
   });
 
   it("refuses a web-link push naming no arm", async () => {
     // ARRANGE
-    const host = document.createElement("div");
+    const restart = createRestartStanding();
     const sink = new RecordingSink();
     const { client } = lifecycleClient({
       web: async function* () {
@@ -992,7 +906,7 @@ describe("startLifecycle: the handover", () => {
     });
     const ctx = lifecycleContext(client, sink, fakeTicker());
     // ACT
-    const handle = startLifecycle(ctx, lifecycleDeps(host));
+    const handle = startLifecycle(ctx, lifecycleDeps(restart));
     await settle();
     handle.dispose();
     // ASSERT: the core files the unreadable frame rather than tearing down.
@@ -1008,9 +922,9 @@ describe("startLifecycle: the daemon stream", () => {
     vi.useRealTimers();
   });
 
-  it("sets data-deploying on the pulse host for a deploy's drain, drawing no banner", async () => {
+  it("sets data-deploying on the pulse host for a deploy's drain, raising no line", async () => {
     // ARRANGE
-    const host = document.createElement("div");
+    const restart = createRestartStanding();
     const pulseHost = document.createElement("div");
     const { client } = lifecycleClient({
       daemon: async function* () {
@@ -1021,17 +935,17 @@ describe("startLifecycle: the daemon stream", () => {
     });
     const ctx = lifecycleContext(client, new RecordingSink(), fakeTicker());
     // ACT
-    const handle = startLifecycle(ctx, { ...lifecycleDeps(host), deployPulseHost: pulseHost });
+    const handle = startLifecycle(ctx, { ...lifecycleDeps(restart), deployPulseHost: pulseHost });
     await settle();
     // ASSERT
     expect(pulseHost.hasAttribute("data-deploying")).toBe(true);
-    expect(host.children.length).toBe(0);
+    expect(restart.current()).toBeNull();
     handle.dispose();
   });
 
-  it("draws the standing drain banner", async () => {
+  it("raises the standing drain", async () => {
     // ARRANGE
-    const host = document.createElement("div");
+    const restart = createRestartStanding();
     const { client } = lifecycleClient({
       daemon: async function* () {
         yield create(WatchDaemonResponseSchema, {
@@ -1041,16 +955,16 @@ describe("startLifecycle: the daemon stream", () => {
     });
     const ctx = lifecycleContext(client, new RecordingSink(), fakeTicker());
     // ACT
-    const handle = startLifecycle(ctx, lifecycleDeps(host));
+    const handle = startLifecycle(ctx, lifecycleDeps(restart));
     await settle();
-    // ASSERT (before dispose: disposing takes the banner down by design)
-    expect(host.textContent).toContain("daemon restart scheduled · maintenance");
+    // ASSERT (before dispose: disposing takes the line down by design)
+    expect(restart.current()).toMatchObject({ arm: "restartScheduled", words: "maintenance" });
     handle.dispose();
   });
 
   it("hands the news digest standing to the overlay", async () => {
     // ARRANGE
-    const host = document.createElement("div");
+    const restart = createRestartStanding();
     const applied: NewsDigestStanding[] = [];
     const { client } = lifecycleClient({
       daemon: async function* () {
@@ -1062,7 +976,7 @@ describe("startLifecycle: the daemon stream", () => {
     const ctx = lifecycleContext(client, new RecordingSink(), fakeTicker());
     // ACT
     const handle = startLifecycle(ctx, {
-      ...lifecycleDeps(host),
+      ...lifecycleDeps(restart),
       newsDigest: { apply: (standing) => applied.push(standing) },
     });
     await settle();
@@ -1073,11 +987,11 @@ describe("startLifecycle: the daemon stream", () => {
 
   it("names the webview client on the WatchDaemon request", async () => {
     // ARRANGE
-    const host = document.createElement("div");
+    const restart = createRestartStanding();
     const { client, state } = lifecycleClient({});
     const ctx = lifecycleContext(client, new RecordingSink(), fakeTicker());
     // ACT
-    const handle = startLifecycle(ctx, lifecycleDeps(host));
+    const handle = startLifecycle(ctx, lifecycleDeps(restart));
     await settle();
     handle.dispose();
     // ASSERT: the daemon refuses a WatchDaemon naming no client (REQUIRED oneof).
@@ -1086,7 +1000,7 @@ describe("startLifecycle: the daemon stream", () => {
 
   it("suppresses the unreachable card for exactly the announced window", async () => {
     // ARRANGE
-    const host = document.createElement("div");
+    const restart = createRestartStanding();
     const sink = new RecordingSink();
     const { client } = lifecycleClient({
       daemon: async function* () {
@@ -1104,7 +1018,7 @@ describe("startLifecycle: the daemon stream", () => {
     });
     const ctx = lifecycleContext(client, sink, fakeTicker());
     // ACT
-    const handle = startLifecycle(ctx, lifecycleDeps(host));
+    const handle = startLifecycle(ctx, lifecycleDeps(restart));
     await settle();
     handle.dispose();
     // ASSERT
@@ -1115,7 +1029,7 @@ describe("startLifecycle: the daemon stream", () => {
     // ARRANGE: the daemon answering is what ends an outage, not the countdown,
     // and a bounce takes every stream down together — so the FIRST stream to
     // read again is the daemon being back.
-    const host = document.createElement("div");
+    const restart = createRestartStanding();
     const { client } = lifecycleClient({
       daemon: async function* () {
         yield create(WatchDaemonResponseSchema, {
@@ -1131,19 +1045,19 @@ describe("startLifecycle: the daemon stream", () => {
       },
     });
     const ctx = lifecycleContext(client, new RecordingSink(), fakeTicker());
-    const handle = startLifecycle(ctx, lifecycleDeps(host));
+    const handle = startLifecycle(ctx, lifecycleDeps(restart));
     await settle();
     // ACT
     ctx.noteLinkRestored();
     // ASSERT
-    expect(host.children.length).toBe(0);
+    expect(restart.current()).toBeNull();
     handle.dispose();
   });
 
   it("keeps the restarting notice while the announcing daemon's streams still push", async () => {
     // ARRANGE: the outgoing daemon goes on pushing on its standing streams
     // until it exits; a frame on a link that never dropped is not a new daemon.
-    const host = document.createElement("div");
+    const restart = createRestartStanding();
     const { client } = lifecycleClient({
       daemon: async function* () {
         yield create(WatchDaemonResponseSchema, {
@@ -1159,34 +1073,34 @@ describe("startLifecycle: the daemon stream", () => {
       },
     });
     const ctx = lifecycleContext(client, new RecordingSink(), fakeTicker());
-    const handle = startLifecycle(ctx, lifecycleDeps(host));
+    const handle = startLifecycle(ctx, lifecycleDeps(restart));
     await settle();
     // ACT
     ctx.notePush();
     // ASSERT
-    expect(host.querySelector("[data-shutdown-cause]")).not.toBeNull();
+    expect(restart.current()?.arm).toBe("restarting");
     handle.dispose();
   });
 
   it("stops listening for frames once disposed", async () => {
     // ARRANGE
-    const host = document.createElement("div");
+    const restart = createRestartStanding();
     const { client } = lifecycleClient({});
     const ctx = lifecycleContext(client, new RecordingSink(), fakeTicker());
-    const handle = startLifecycle(ctx, lifecycleDeps(host));
+    const handle = startLifecycle(ctx, lifecycleDeps(restart));
     await settle();
     handle.dispose();
-    // ACT / ASSERT: the banner is gone with the mount, and a late frame or a
-    // late reconnection reaches nothing that would draw into a host this page
-    // no longer owns.
+    // ACT / ASSERT: the line is gone with the mount, and a late frame or a
+    // late reconnection reaches nothing that would draw on a page that is
+    // gone.
     expect(() => ctx.notePush()).not.toThrow();
     expect(() => ctx.noteLinkRestored()).not.toThrow();
   });
 
   it("draws the restarting notice from the announcement", async () => {
     // ARRANGE: a plain bounce (no successor address). A deploy's handover
-    // draws no banner since 2026-09-27: its progress is the footer's.
-    const host = document.createElement("div");
+    // raises no line since 2026-09-27: its progress is the footer's.
+    const restart = createRestartStanding();
     const { client } = lifecycleClient({
       daemon: async function* () {
         yield create(WatchDaemonResponseSchema, {
@@ -1203,16 +1117,16 @@ describe("startLifecycle: the daemon stream", () => {
     });
     const ctx = lifecycleContext(client, new RecordingSink(), fakeTicker());
     // ACT
-    const handle = startLifecycle(ctx, lifecycleDeps(host));
+    const handle = startLifecycle(ctx, lifecycleDeps(restart));
     await settle();
-    // ASSERT (before dispose: disposing takes the banner down by design)
-    expect(host.textContent).toContain("daemon restarting · rollout");
+    // ASSERT (before dispose: disposing takes the line down by design)
+    expect(restart.current()).toMatchObject({ arm: "restarting", words: "rollout" });
     handle.dispose();
   });
 
-  it("takes the drain banner down on a cancellation", async () => {
+  it("takes the drain down on a cancellation", async () => {
     // ARRANGE
-    const host = document.createElement("div");
+    const restart = createRestartStanding();
     const { client } = lifecycleClient({
       daemon: async function* () {
         yield create(WatchDaemonResponseSchema, {
@@ -1225,16 +1139,16 @@ describe("startLifecycle: the daemon stream", () => {
     });
     const ctx = lifecycleContext(client, new RecordingSink(), fakeTicker());
     // ACT
-    const handle = startLifecycle(ctx, lifecycleDeps(host));
+    const handle = startLifecycle(ctx, lifecycleDeps(restart));
     await settle();
     handle.dispose();
     // ASSERT
-    expect(host.children.length).toBe(0);
+    expect(restart.current()).toBeNull();
   });
 
   it("refuses a daemon push naming no arm", async () => {
     // ARRANGE
-    const host = document.createElement("div");
+    const restart = createRestartStanding();
     const sink = new RecordingSink();
     const { client } = lifecycleClient({
       daemon: async function* () {
@@ -1243,7 +1157,7 @@ describe("startLifecycle: the daemon stream", () => {
     });
     const ctx = lifecycleContext(client, sink, fakeTicker());
     // ACT
-    const handle = startLifecycle(ctx, lifecycleDeps(host));
+    const handle = startLifecycle(ctx, lifecycleDeps(restart));
     await settle();
     handle.dispose();
     // ASSERT
@@ -1261,10 +1175,10 @@ describe("workspaceMoved", () => {
 
   it("starts the same in-place adoption a transferred push does, for a refusal arm", async () => {
     // ARRANGE
-    const host = document.createElement("div");
+    const restart = createRestartStanding();
     const { client, state } = lifecycleClient({});
     const ctx = lifecycleContext(client, new RecordingSink(), fakeTicker());
-    const handle = startLifecycle(ctx, lifecycleDeps(host));
+    const handle = startLifecycle(ctx, lifecycleDeps(restart));
     await settle();
     // ACT
     const handled = workspaceMoved("127.0.0.1:7");
@@ -1276,10 +1190,10 @@ describe("workspaceMoved", () => {
 
   it("starts one adoption for a move raised again while one is answered", async () => {
     // ARRANGE
-    const host = document.createElement("div");
+    const restart = createRestartStanding();
     const { client, state } = lifecycleClient({});
     const ctx = lifecycleContext(client, new RecordingSink(), fakeTicker());
-    const handle = startLifecycle(ctx, lifecycleDeps(host));
+    const handle = startLifecycle(ctx, lifecycleDeps(restart));
     await settle();
     // ACT
     workspaceMoved("127.0.0.1:7");
@@ -1613,174 +1527,64 @@ describe("the unknown arm", () => {
 // ---------------------------------------------------------------------------
 
 describe("announceShutdown", () => {
-  /** A sink that cannot mute a window, which the announcement must survive. */
-  const sinkWithoutSuppress = (): RecordingFailures => recordingFailures();
+  /** Announce ANNOUNCEMENT on a page reporting to SINK; answers the restart raised. */
+  function announce(announcement: DaemonShutdownAnnounced, sink: FailureSink = new RecordingSink()): RestartStanding {
+    const restart = createRestartStanding();
+    announceShutdown(restartContext(sink), createRestartNotices(restart), announcement);
+    return restart;
+  }
 
-  it("still draws the restarting notice when the sink cannot mute the outage", () => {
-    // ARRANGE
-    const host = document.createElement("div");
-    const ticker = fakeTicker();
-    const ctx = bannerContext(ticker, sinkWithoutSuppress());
-    const banner = mountBanner(host, ctx);
-    // ACT
-    announceShutdown(
-      ctx,
-      banner,
-      announced({
-        cause: { kind: { case: "selfMergeRollout", value: {} } },
-        outageMs: 8000,
-        mintedAtMs: NOW,
-      }),
-    );
-    // ASSERT: the mute is a nicety; the notice is the contract.
-    expect(host.textContent).toBe("daemon restarting · rollout · expected back in 8s");
-    banner.dispose();
+  const causeless = (): DaemonShutdownAnnounced =>
+    create(DaemonShutdownAnnouncedSchema, { expectedOutageMs: 8000n, mintedAtMs: BigInt(NOW) });
+
+  it("still raises the restarting notice when the sink cannot mute the outage", () => {
+    // ACT: the mute is a nicety; the notice is the contract.
+    const restart = announce(shutdown(ROLLOUT), recordingFailures() satisfies RecordingFailures);
+    // ASSERT
+    expect(restart.current()).toEqual({ arm: "restarting", cause: "selfMergeRollout", words: "rollout", atMs: NOW + 8000 });
   });
 
-  it("refuses an announcement carrying no cause rather than drawing a bare notice", () => {
-    // ARRANGE
-    const host = document.createElement("div");
-    const ctx = bannerContext(fakeTicker(), new RecordingSink());
-    const banner = mountBanner(host, ctx);
-    const causeless = create(DaemonShutdownAnnouncedSchema, {
-      expectedOutageMs: 8000n,
-      mintedAtMs: BigInt(NOW),
-    });
-    // ACT / ASSERT
-    expect(() => announceShutdown(ctx, banner, causeless)).toThrow(MalformedView);
-    banner.dispose();
+  it("refuses an announcement carrying no cause rather than raising a bare notice", () => {
+    expect(() => announce(causeless())).toThrow(MalformedView);
   });
 
-  it("mutes the window before it tries to draw, so a causeless one still mutes", () => {
+  it("mutes the window before it raises, so a causeless one still mutes", () => {
     // ARRANGE
-    const host = document.createElement("div");
     const sink = new RecordingSink();
-    const ctx = bannerContext(fakeTicker(), sink);
-    const banner = mountBanner(host, ctx);
-    const causeless = create(DaemonShutdownAnnouncedSchema, {
-      expectedOutageMs: 8000n,
-      mintedAtMs: BigInt(NOW),
-    });
     // ACT
-    expect(() => announceShutdown(ctx, banner, causeless)).toThrow(MalformedView);
+    expect(() => announce(causeless(), sink)).toThrow(MalformedView);
     // ASSERT
     expect(sink.suppressed).toEqual([["daemonUnreachable", NOW + 8000]]);
-    banner.dispose();
   });
-});
 
-describe("announceShutdown: a deploy's handover is the footer's to show", () => {
-  const deployHandover = () =>
-    announced({
-      address: "127.0.0.1:9",
-      cause: { kind: { case: "selfMergeRollout", value: {} } },
-      outageMs: 8000,
-      mintedAtMs: NOW,
-    });
-
-  it("draws no banner for a deploy's handover", () => {
-    // ARRANGE
-    const host = document.createElement("div");
-    const ctx = bannerContext(fakeTicker(), new RecordingSink());
-    const banner = mountBanner(host, ctx);
-    // ACT
-    announceShutdown(ctx, banner, deployHandover());
-    // ASSERT
-    expect(host.children.length).toBe(0);
-    banner.dispose();
+  it("raises nothing for a deploy's handover, which the strip's deploy line shows", () => {
+    expect(announce(shutdown(ROLLOUT, "127.0.0.1:9")).current()).toBeNull();
   });
 
   it("still mutes the expected unreachable failure for a deploy's handover", () => {
     // ARRANGE
-    const host = document.createElement("div");
     const sink = new RecordingSink();
-    const ctx = bannerContext(fakeTicker(), sink);
-    const banner = mountBanner(host, ctx);
     // ACT
-    announceShutdown(ctx, banner, deployHandover());
+    announce(shutdown(ROLLOUT, "127.0.0.1:9"), sink);
     // ASSERT
     expect(sink.suppressed).toEqual([["daemonUnreachable", NOW + 8000]]);
-    banner.dispose();
   });
 
-  it("still draws the banner for an unplanned restart", () => {
-    // ARRANGE
-    const host = document.createElement("div");
-    const ctx = bannerContext(fakeTicker(), new RecordingSink());
-    const banner = mountBanner(host, ctx);
-    // ACT
-    announceShutdown(
-      ctx,
-      banner,
-      announced({
-        cause: { kind: { case: "immediate", value: { reason: reason("maintenance") } } },
-        outageMs: 8000,
-        mintedAtMs: NOW,
-      }),
-    );
-    // ASSERT
-    expect(host.querySelector("[data-shutdown-cause='immediate']")).not.toBeNull();
-    banner.dispose();
-  });
-
-  it("still draws the banner for a rollout with no successor address", () => {
-    // ARRANGE: the layout restart's plain bounce.
-    const host = document.createElement("div");
-    const ctx = bannerContext(fakeTicker(), new RecordingSink());
-    const banner = mountBanner(host, ctx);
-    // ACT
-    announceShutdown(
-      ctx,
-      banner,
-      announced({ cause: { kind: { case: "selfMergeRollout", value: {} } }, outageMs: 8000, mintedAtMs: NOW }),
-    );
-    // ASSERT
-    expect(host.querySelector("[data-shutdown-cause='selfMergeRollout']")).not.toBeNull();
-    banner.dispose();
+  it("raises the notice for an unplanned restart", () => {
+    const restart = announce(shutdown({ case: "immediate", value: { reason: reason("maintenance") } }));
+    expect(restart.current()?.cause).toBe("immediate");
   });
 });
 
-describe("isDeployHandover", () => {
+describe("isDeployShutdown", () => {
   it.each([
-    ["the rollout with a successor", "selfMergeRollout", "127.0.0.1:9", true],
-    ["the rollout with no successor", "selfMergeRollout", undefined, false],
+    ["a rollout with a successor", ROLLOUT, "127.0.0.1:9", true],
+    ["a rollout with no successor", ROLLOUT, undefined, false],
+    ["an immediate stop for a deploy", { case: "immediate", value: { reason: reason("deploy") } }, undefined, true],
+    ["a scheduled drain for a deploy", { case: "scheduledDrain", value: { reason: reason("deploy") } }, undefined, true],
+    ["a scheduled drain for maintenance", { case: "scheduledDrain", value: { reason: reason("maintenance") } }, undefined, false],
   ])("answers %s", (_name, cause, address, want) => {
-    expect(
-      isDeployHandover(
-        announced({ address, cause: { kind: { case: cause, value: {} } }, outageMs: 1, mintedAtMs: NOW }),
-      ),
-    ).toBe(want);
-  });
-
-  it("answers an immediate shutdown with an address as no deploy handover", () => {
-    expect(
-      isDeployHandover(
-        announced({
-          address: "127.0.0.1:9",
-          cause: { kind: { case: "immediate", value: { reason: reason("deploy") } } },
-          outageMs: 1,
-          mintedAtMs: NOW,
-        }),
-      ),
-    ).toBe(false);
-  });
-});
-
-describe("mountBanner: cancelling what never stood", () => {
-  it("leaves the restart notice's own element in place when no drain is standing", () => {
-    // ARRANGE
-    const host = document.createElement("div");
-    const banner = mountBanner(host, bannerContext(fakeTicker()));
-    banner.showRestarting(
-      announced({ cause: { kind: { case: "selfMergeRollout", value: {} } }, outageMs: 8000, mintedAtMs: NOW }),
-      NOW + 8000,
-    );
-    const drawn = host.firstElementChild;
-    // ACT: no schedule was ever shown, so this must not redraw the host.
-    banner.clearDrain();
-    // ASSERT: a redraw would have replaced the element with an equal-looking one.
-    expect(host.firstElementChild).toBe(drawn);
-    banner.dispose();
+    expect(isDeployShutdown(shutdown(cause, address))).toBe(want);
   });
 });
 
@@ -1795,7 +1599,7 @@ describe("startLifecycle: the daemon answering again", () => {
   it("takes the restarting notice down when the bounced daemon stream reopens", async () => {
     // ARRANGE: run 1 announces the outage and then ends, which is the bounce;
     // run 2 is the successor answering, and that is what ends the outage.
-    const host = document.createElement("div");
+    const restart = createRestartStanding();
     let runs = 0;
     const transport = createRouterTransport(({ service }) => {
       service(AgentRepl, {
@@ -1827,14 +1631,14 @@ describe("startLifecycle: the daemon answering again", () => {
       new RecordingSink(),
       fakeTicker(),
     );
-    const handle = startLifecycle(ctx, lifecycleDeps(host));
+    const handle = startLifecycle(ctx, lifecycleDeps(restart));
     await settle();
-    expect(host.textContent).toContain("daemon restarting");
+    expect(restart.current()?.arm).toBe("restarting");
     // ACT: wait out the reopen backoff.
     await vi.advanceTimersByTimeAsync(300);
     await settle();
     // ASSERT
-    expect(host.children.length).toBe(0);
+    expect(restart.current()).toBeNull();
     handle.dispose();
   });
 });
@@ -1933,7 +1737,7 @@ describe("startLifecycle: the session identity", () => {
   it("binds the identity the link stream's opening push named", async () => {
     // ARRANGE
     const h = captureLogRecords();
-    const host = document.createElement("div");
+    const restart = createRestartStanding();
     const { client } = lifecycleClient({
       web: async function* () {
         yield {
@@ -1946,7 +1750,7 @@ describe("startLifecycle: the session identity", () => {
     });
     const ctx = lifecycleContext(client, new RecordingSink(), fakeTicker());
     // ACT
-    const handle = startLifecycle(ctx, lifecycleDeps(host));
+    const handle = startLifecycle(ctx, lifecycleDeps(restart));
     await settle();
     log.info("after the push", { operation: "test.after-push" });
     // ASSERT

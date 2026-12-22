@@ -3,6 +3,7 @@ package wssummary
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 
 	"agent-repld/internal/textline"
@@ -106,6 +107,9 @@ func TestAFailedSetActivityStoresNothingAndIsLogged(t *testing.T) {
 	if _, stands := h.store.activities[testWS]; stands {
 		t.Fatalf("an activity stands after a failed write")
 	}
+	if len(h.footer.installed) != 0 {
+		t.Fatalf("the footer was handed %q by a failed write, want nothing", h.footer.installed)
+	}
 	if rec := h.recorded(t, "error", opActivity); rec.Context["activity"] != turnActivity || rec.Context["cause"] == nil {
 		t.Fatalf("the record = %+v, want the activity and the cause", rec.Context)
 	}
@@ -141,7 +145,68 @@ func TestAFailedClearActivityDropKeepsItAndIsLogged(t *testing.T) {
 	if h.store.activities[testWS] != turnActivity {
 		t.Fatalf("the activity was lost by a failed drop")
 	}
+	if len(h.footer.installed) != 0 {
+		t.Fatalf("the footer was handed %q by a failed drop, want nothing", h.footer.installed)
+	}
 	if rec := h.recorded(t, "error", opResetActivity); rec.Context["workspace"] != string(testWS) || rec.Context["cause"] == nil {
+		t.Fatalf("the record = %+v, want the workspace and the cause", rec.Context)
+	}
+}
+
+func TestTheFooterDrawsTheActivity(t *testing.T) {
+	tests := []struct {
+		name   string
+		stored string
+		act    func(*harness) error
+		want   []string
+	}{
+		{name: "one the workspace sets", want: []string{turnActivity},
+			act: func(h *harness) error { return h.k.SetActivity(context.Background(), testWS, turnActivity) }},
+		{name: "none after a clear", stored: turnActivity, want: []string{""},
+			act: func(h *harness) error { h.k.OnContextReset(testWS); return nil }},
+		{name: "the stored one on a restore", stored: turnActivity, want: []string{turnActivity},
+			act: func(h *harness) error { return h.k.Restore(context.Background(), testWS) }},
+		{name: "nothing on a restore with none stored",
+			act: func(h *harness) error { return h.k.Restore(context.Background(), testWS) }},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			h := newHarness(t)
+			if tt.stored != "" {
+				h.store.activities[testWS] = tt.stored
+			}
+
+			// Act
+			err := tt.act(h)
+
+			// Assert
+			if err != nil {
+				t.Fatalf("the act failed: %v", err)
+			}
+			if !slices.Equal(h.footer.installed, tt.want) {
+				t.Fatalf("the footer was handed %q, want %q", h.footer.installed, tt.want)
+			}
+		})
+	}
+}
+
+func TestARestoreWhoseActivityReadFailsIsReturnedAndLogged(t *testing.T) {
+	// Arrange
+	h := newHarness(t)
+	h.store.activityReadErr = errors.New("the state database is locked")
+
+	// Act
+	err := h.k.Restore(context.Background(), testWS)
+
+	// Assert
+	if !errors.Is(err, h.store.activityReadErr) {
+		t.Fatalf("Restore = %v, want the read's failure", err)
+	}
+	if len(h.footer.installed) != 0 {
+		t.Fatalf("the footer was handed %q, want nothing", h.footer.installed)
+	}
+	if rec := h.recorded(t, "error", opRestoreActivity); rec.Context["workspace"] != string(testWS) || rec.Context["cause"] == nil {
 		t.Fatalf("the record = %+v, want the workspace and the cause", rec.Context)
 	}
 }

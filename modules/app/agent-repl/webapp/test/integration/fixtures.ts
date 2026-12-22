@@ -48,6 +48,8 @@ import {
   FooterViewSchema,
   FooterStatusSchema,
   FooterExpandedSchema,
+  FooterStatusActivityUpdateSchema,
+  FooterActivityUsageSchema,
   FooterAllowanceSchema,
   type FooterView,
 } from "../../../proto/gen/ts/frontend/v1/footer_pb";
@@ -102,7 +104,7 @@ import {
 } from "../../../proto/gen/ts/agentrepl/v1/endpoint_submit_prompt_pb";
 import { orderFor } from "../feed-order.js";
 import { ROSTER_STATUS_CASES, type RosterStatusCase } from "../../src/sidebar/tones.js";
-import { enduringLine } from "../footer/enduring-line.js";
+import { SETTLED_ARMS, usageActivity, usageLine, type UsageFixture } from "../footer/usage-line.js";
 import { backlogRow, numberTabs, openRow, sectionMenu, spaceRow, withFamily } from "../roster-families.js";
 import { sentTo } from "../feed/addresses.js";
 import { drawnBodyOf } from "../held/drawn-body.js";
@@ -1891,161 +1893,89 @@ export function allowance(
 }
 
 /**
- * The enduring figures of a usage line whose two allowances carry the given
- * verdicts: the weekly window first, then the overage one, which carries the
- * verdict under test.
+ * The account's usage with the given verdicts on its two allowances: the
+ * weekly window first, then the overage one, which carries the verdict under
+ * test.
  */
-export const enduringUsage = (
-  overage?: FooterAllowanceArm,
-  weekly?: FooterAllowanceArm,
-): object => ({ usage: { weekly: { overall: allowance(weekly) }, overage: allowance(overage) } });
+export const accountUsage = (overage?: FooterAllowanceArm, weekly?: FooterAllowanceArm): UsageFixture => ({
+  usage: { weekly: { overall: allowance(weekly) }, overage: allowance(overage) },
+});
 
-/** Every SALIENT kind arm, with a complete payload for each. */
-export const FOOTER_SALIENT_KINDS: Record<string, object> = {
-  update: { phase: { case: "installing", value: {} } },
-  queryDied: { text: "the vendor query died" },
-  compaction: { text: "compacting · summarizing 412 messages" },
-  retrying: { attempt: 3, status: "overloaded", nextAttempt: { atMs: 60_000n }, maxAttempt: 11 },
+/** Every line a status can show besides the usage, by the arm the cell stamps, with a complete payload. */
+export const FOOTER_LINES: Record<string, object> = {
+  sentence: { text: "Moved the footer's stall detail into its own row." },
+  cause: { text: "agent-repl lost this workspace's agent" },
   vendorSilence: { response: { case: "stalled", value: { lastHeard: { text: "thinking" } } } },
   wakeup: { wakeAtMs: 60_000n, reason: { text: "the cron fires" } },
+  interrupting: {},
+  mergeStep: { step: { case: "testing", value: MERGE_STEP_LINES.testing.value } },
   gatedCall: { text: "Bash npm test" },
   questionLead: { text: "How far should the port go?" },
-  blockedOnUser: { detail: "answer the permission card" },
-  coldGateCost: {
-    text: "the conversation is cold at 184,000 context tokens",
-    lead: "the conversation is cold at ",
-    figure: { text: "184,000", windowFill: 0.184 },
-    tail: " context tokens",
-  },
-  interrupting: { text: "stopping 3 agents" },
-  mergeStep: { step: { case: "testing", value: MERGE_STEP_LINES.testing.value } },
-  authenticating: { line: "opening the login terminal" },
-  fault: { kind: "link_severed", detail: "the socket closed" },
-  startFailed: { detail: "exit 1: no module", droppedPrompts: 0 },
-  finishBlocked: { text: "a turn is live" },
-  notification: { text: "the agent addressed you" },
-  vendorStart: { text: "Claude SDK did not start (attempt 3): overloaded · retrying" },
-  offline: { text: "cannot reach api.anthropic.com: no route to host" },
-  turnEnded: { text: "rate limited by the vendor", retryAt: { atMs: 60_000n } },
+  retrying: { attempt: 3, next: { case: "nextAttempt", value: { atMs: 60_000n } }, maxAttempt: 11 },
+  blockers: { text: "a turn is live" },
 };
 
-/** The salient kinds every status arm carries after its own and `update`. */
-const SHARED_SALIENTS = ["notification"] as const;
+/** The line name for the account's usage, which every status without a line of its own shows. */
+export const FOOTER_USAGE = "usage";
 
 /**
- * Which salient kinds each status arm's cell legally carries (footer.proto;
- * the arms that share a cell share its row).
+ * Which lines each status can show (footer.proto, the status family's rules).
+ * The first is the one a fixture shows when it names none.
  */
-export const FOOTER_STATUS_SALIENTS: Record<string, readonly string[]> = {
-  idle: ["queryDied", "update", ...SHARED_SALIENTS],
-  turnFailed: ["queryDied", "update", ...SHARED_SALIENTS],
-  degraded: ["queryDied", "update", ...SHARED_SALIENTS],
-  working: ["compaction", "retrying", "vendorSilence", "update", ...SHARED_SALIENTS],
-  waiting: [
-    "wakeup",
-    "blockedOnUser",
-    "coldGateCost",
-    "interrupting",
-    "update",
-    ...SHARED_SALIENTS,
-  ],
-  permission: ["gatedCall", "update", ...SHARED_SALIENTS],
-  question: ["questionLead", "update", ...SHARED_SALIENTS],
-  interrupted: ["update", ...SHARED_SALIENTS],
-  merging: ["mergeStep", "gatedCall", "questionLead", "update", ...SHARED_SALIENTS],
-  mergeFailed: ["mergeStep", "gatedCall", "questionLead", "update", ...SHARED_SALIENTS],
-  merged: ["mergeStep", "gatedCall", "questionLead", "update", ...SHARED_SALIENTS],
-  background: ["update", ...SHARED_SALIENTS],
-  vendorFault: ["authenticating", "fault", "update", "retrying", "vendorStart", "turnEnded", ...SHARED_SALIENTS],
-  agentReplFault: ["startFailed", "fault", "update", "turnEnded", ...SHARED_SALIENTS],
-  starting: ["startFailed", "fault", "update", ...SHARED_SALIENTS],
-  networkFault: ["offline", "update", ...SHARED_SALIENTS],
-  finishing: ["finishBlocked", "update", ...SHARED_SALIENTS],
-  loading: ["update", ...SHARED_SALIENTS],
-  updating: ["update", ...SHARED_SALIENTS],
+export const FOOTER_STATUS_LINES: Record<string, readonly string[]> = {
+  idle: [FOOTER_USAGE, "sentence"],
+  interrupted: [FOOTER_USAGE, "sentence"],
+  merged: [FOOTER_USAGE, "sentence"],
+  background: [FOOTER_USAGE, "sentence"],
+  turnFailed: [FOOTER_USAGE, "sentence"],
+  working: [FOOTER_USAGE, "vendorSilence"],
+  waiting: ["wakeup", "interrupting", FOOTER_USAGE],
+  permission: [FOOTER_USAGE],
+  question: [FOOTER_USAGE],
+  starting: [FOOTER_USAGE],
+  updating: [FOOTER_USAGE],
+  loading: [FOOTER_USAGE],
+  merging: [FOOTER_USAGE, "mergeStep", "gatedCall", "questionLead"],
+  mergeFailed: ["cause"],
+  degraded: ["cause"],
+  agentReplFault: ["cause"],
+  vendorFault: ["cause", "retrying"],
+  networkFault: ["cause"],
+  finishing: ["blockers"],
 };
 
-/**
- * The status arms whose activity cell has NO unpinned branch: a session parked
- * on the user always stands on a salient line.
- */
-export const FOOTER_SALIENT_ONLY_ARMS: readonly string[] = ["waiting", "permission", "question"];
-
-/** Every TRANSIENT kind arm, with a complete payload for each. */
-export const FOOTER_TRANSIENT_KINDS: Record<string, object> = {
-  task: { subject: "write the harness", completed: 2, total: 5 },
-  hook: { name: "PreToolUse" },
-  contextInjected: { text: "CLAUDE.md loaded" },
-  fault: { kind: "shim_reported", detail: "the shim said so" },
-  daemonWarning: { operation: "feed.row-order-changed", message: "kept in place" },
-  daemonError: { operation: "store.write", message: "disk full" },
-  sessionChange: { text: "model → opus" },
-  updated: { notes: [{ note: { case: "shimWhenIdle", value: {} } }] },
-  networkResume: { edge: { case: "waiting", value: { givesUpAtMs: 1_810_000n } } },
-  compactionConcluded: { text: "compacted and resumed (101.6k → 12.4k)" },
-  apiRestored: { failedAttempts: 8 },
-  editorNotice: { text: "send: no daemon connection" },
-};
-
-/**
- * A transient's expiry far past anything the suite's clock reaches, so a
- * fixture transient is drawn for the whole test; a test about the lapse states
- * its own instant.
- */
-export const FOOTER_TRANSIENT_LIVE_UNTIL_MS = 9_000_000_000_000n;
-
-/** The pseudo-kind naming the enduring line, which is what the cell draws then. */
-export const FOOTER_ENDURING = "enduring";
-
-/**
- * The activity cell for STATUS.
- *
- * KIND picks the tier the way the daemon's resolution lands it: a kind legal
- * as the arm's SALIENT line is drawn salient; any other kind is a TRANSIENT
- * over the enduring line; `enduring` (or no kind) is the enduring line alone.
- * An arm whose cell has no unpinned branch (waiting, permission, question)
- * carries its first salient kind when no kind is named.
- */
+/** The activity message for STATUS showing the line INIT names, or the status's first. */
 function footerActivity(
   status: string,
-  init?: {
-    activity?: string;
-    activityAtMs?: bigint;
-    activityOverride?: object;
-    expiresAtMs?: bigint;
-    agent?: string;
-  },
+  init?: { activity?: string; activityAtMs?: bigint; activityOverride?: object; usage?: UsageFixture },
 ): object {
-  const salients = FOOTER_STATUS_SALIENTS[status];
+  const line = init?.activity ?? FOOTER_STATUS_LINES[status][0];
+  if (!FOOTER_STATUS_LINES[status].includes(line)) {
+    throw new Error(`the ${status} status never shows the ${JSON.stringify(line)} line`);
+  }
+  if (line === FOOTER_USAGE) return usageActivity(status, init?.usage);
   const at = { atMs: init?.activityAtMs ?? 3_000n };
-  const salientOnly = FOOTER_SALIENT_ONLY_ARMS.includes(status);
-  const kind = init?.activity ?? (salientOnly ? salients[0] : FOOTER_ENDURING);
-  if (salients.includes(kind)) {
-    const salient = {
-      at,
-      kind: { case: kind, value: init?.activityOverride ?? FOOTER_SALIENT_KINDS[kind] },
-    };
-    return salientOnly ? { salient } : { tier: { case: "salient", value: salient } };
+  const value = init?.activityOverride ?? FOOTER_LINES[line];
+  if (SETTLED_ARMS.includes(status)) return { source: { case: line, value } };
+  switch (status) {
+    case "working":
+      return { line: { case: line, value: { heardAt: at, ...value } } };
+    case "waiting":
+      return { line: { case: line, value } };
+    case "merging":
+      return { line: { case: "step", value: { at, line: { case: line, value } } } };
+    case "vendorFault":
+      return line === "cause"
+        ? { line: { case: line, value: { cause: { at, ...value } } } }
+        : { line: { case: line, value } };
+    case "networkFault":
+      return { cause: { at, ...value } };
+    case "finishing":
+      return { at, blockers: value };
+    default:
+      // merge failed, degraded and the agent-repl fault are one cause each.
+      return { at, ...value };
   }
-  if (kind === FOOTER_ENDURING) {
-    return { tier: { case: "unpinned", value: { enduring: enduringLine(init?.activityOverride ?? {}) } } };
-  }
-  const payload = FOOTER_TRANSIENT_KINDS[kind];
-  if (payload === undefined) throw new Error(`no activity kind ${JSON.stringify(kind)} under ${status}`);
-  return {
-    tier: {
-      case: "unpinned",
-      value: {
-        transient: {
-          at,
-          expiry: { expiresAtMs: init?.expiresAtMs ?? FOOTER_TRANSIENT_LIVE_UNTIL_MS },
-          ...(init?.agent === undefined ? {} : { agent: { label: init.agent } }),
-          kind: { case: kind, value: init?.activityOverride ?? payload },
-        },
-        enduring: enduringLine(),
-      },
-    },
-  };
 }
 
 /**
@@ -2061,12 +1991,10 @@ export function footerStatus(
     substatus?: string;
     activity?: string;
     activityAtMs?: bigint;
-    /** Replace the activity kind's payload (or the enduring line), for arm-by-arm tables. */
+    /** Replace the line's payload, for arm-by-arm tables. */
     activityOverride?: object;
-    /** The transient's expiry, when the kind is a transient. */
-    expiresAtMs?: bigint;
-    /** The subagent a transient came from. */
-    agent?: string;
+    /** The account's usage, for a status showing it. */
+    usage?: UsageFixture;
   },
 ): StatusArm {
   const substatuses = FOOTER_STATUS_SUBSTATUSES[status];
@@ -2076,8 +2004,7 @@ export function footerStatus(
     const substatus = init?.substatus ?? substatuses[0];
     value.substatus = { case: substatus, value: substatusValue(substatus) };
   }
-  // EVERY STATUS CARRIES AN ACTIVITY (footer.proto: the enduring tier
-  // guarantees the cell has something to draw under every status).
+  // EVERY STATUS CARRIES AN ACTIVITY (footer.proto: each has one source).
   value.activity = footerActivity(status, init);
   return { case: status, value } as StatusArm;
 }
@@ -2100,8 +2027,10 @@ type FooterInit = {
   activity?: string;
   activityAtMs?: bigint;
   activityOverride?: object;
-  expiresAtMs?: bigint;
-  agent?: string;
+  /** The account's usage, on the tokens sheet and under a status showing it. */
+  usage?: UsageFixture;
+  /** A deploy's progress, which stands over the status's own line. */
+  deploy?: MessageInitShape<typeof FooterStatusActivityUpdateSchema>;
   /** How many of the agents chip's rows wait for the API; unset draws no glyph. */
   agentsWaitingForApi?: number;
   turnStartedAtMs?: bigint;
@@ -2128,6 +2057,7 @@ export function footerView(init?: FooterInit): FooterView {
   return create(FooterViewSchema, {
     strip: {
       status: { status: footerStatus(init?.status ?? "working", init) },
+      deploy: init?.deploy,
       // `turn_started_at_ms` is optional: an EXPLICIT undefined is the
       // no-turn-is-live case, which a `??` default would quietly overwrite.
       clock: {
@@ -2153,7 +2083,7 @@ export function footerView(init?: FooterInit): FooterView {
         crons: chips.crons ? { count: 2 } : undefined,
       },
     },
-    expanded: init?.expanded === false ? undefined : footerExpandedInit(),
+    expanded: init?.expanded === false ? undefined : footerExpandedInit(init?.usage),
     focus:
       init?.focus === undefined
         ? undefined
@@ -2162,9 +2092,10 @@ export function footerView(init?: FooterInit): FooterView {
 }
 
 /** Every expanded panel, fully resolved, exactly as the daemon ships them. */
-function footerExpandedInit(): MessageInitShape<typeof FooterExpandedSchema> {
+function footerExpandedInit(usage?: UsageFixture): MessageInitShape<typeof FooterExpandedSchema> {
   return {
     tokens: {
+      usage: usageLine(usage) as MessageInitShape<typeof FooterActivityUsageSchema>,
       contextGrowth: { value: "18.2k" },
       input: { value: "42.1k" },
       cacheRead: { value: "180k" },

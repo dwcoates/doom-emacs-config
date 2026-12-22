@@ -7,6 +7,8 @@ beforeEach(() => {
   vi.useFakeTimers();
 });
 afterEach(() => {
+  // Before the real clock is back: a spy on a timer put back later puts the fake one back.
+  vi.restoreAllMocks();
   vi.useRealTimers();
 });
 

@@ -28,9 +28,8 @@
 ;;   closing (the daemon scopes the claim to it).  The composer is never
 ;;   erased on that edge; nothing here decides the claim ended.
 ;;
-;; The edit beginning is announced by one editor notice,
-;; `agent-repl-held-edit-indicator', which the page's footer draws as a
-;; transient line (`agent-repl--input-notify'); the composer has no mode line.
+;; The edit beginning is recorded in the log and drawn by nothing: the held
+;; prompt's words filling the composer are what shows it.
 
 ;;; Code:
 
@@ -41,7 +40,6 @@
 (require 'cl-lib)
 (require 'subr-x)
 
-(declare-function agent-repl--input-notify "input" (ws text))
 (declare-function agent-repl--input-buffer "input" (ws))
 (declare-function agent-repl--input-restore "input" (ws snapshot))
 (declare-function agent-repl--input-said-parts "input" (said))
@@ -56,9 +54,6 @@
 (declare-function agent-repl-verbs--send "verbs" (rpc conn request &rest keys))
 (declare-function agent-repl-verbs--refusal-arm "verbs" (value))
 (defvar agent-repl-verbs--handover-arms)
-
-(defconst agent-repl-held-edit-indicator "editing held prompt"
-  "The notice `agent-repl--input-notify' raises as a held-prompt edit begins.")
 
 (defvar-local agent-repl--held-edit nil
   "The held-prompt edit this composer took, or nil when none stands.
@@ -122,9 +117,6 @@ cancelled, said, and logged, rather than left claimed by nobody."
         (agent-repl--input-fill-said ws buf said parts)
         (with-current-buffer buf
           (setq agent-repl--held-edit (list :turn (plist-get edit :turn) :edit (plist-get edit :edit))))
-        ;; The edit beginning is an editor notice: the composer has no mode
-        ;; line, so the page's footer draws it as a transient line.
-        (agent-repl--input-notify ws agent-repl-held-edit-indicator)
         (agent-repl--info ws "elisp.held-edit.began ws={ws} turn={turn} edit={edit} draft-saved={draft_saved} images={images}"
                           :ws ws :turn turn :edit (plist-get edit :edit) :draft_saved saved
                           :images (length (agent-repl--input-parts-images parts))))))))

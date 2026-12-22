@@ -8,12 +8,9 @@ import (
 )
 
 // THE FOOTER'S ACTIVITY CELL, READ WHICHEVER STATUS ARM STANDS. Every status
-// arm carries its cell under the same shape (footer.proto, the status family's
-// rules): a salient line, or the unpinned tiers — a transient over the one
-// enduring line. The status-independent
-// salient kinds (update, notification) ride every
-// arm's salient oneof under the same field names, so one reader serves every
-// arm and a test never misses a line because the status moved underneath it.
+// arm carries its one source under the same field name (footer.proto, the
+// status family's rules), so one reader serves every arm and a test never
+// misses a line because the status moved underneath it.
 
 // footerActivity answers the standing status arm's activity cell, or nil.
 func footerActivity(v *frontendv1.FooterView) protoreflect.Message {
@@ -30,34 +27,24 @@ func footerActivity(v *frontendv1.FooterView) protoreflect.Message {
 	return arm.Get(activity).Message()
 }
 
-// footerTier answers the cell's drawn tier message by name ("salient" or
-// "unpinned"), or nil when the cell carries the other one. The waiting cell
-// holds its salient line directly.
-func footerTier(v *frontendv1.FooterView, tier protoreflect.Name) protoreflect.Message {
+// footerUsage answers the usage line the cell draws, or nil when the cell
+// draws another source.
+func footerUsage(v *frontendv1.FooterView) *frontendv1.FooterActivityUsage {
 	cell := footerActivity(v)
 	if cell == nil {
 		return nil
 	}
-	if cell.Descriptor().Oneofs().ByName("tier") != nil {
-		field := oneofarm.Field(cell, "tier")
-		if field == nil || field.Name() != tier {
-			return nil
-		}
-		return cell.Get(field).Message()
+	if usage, ok := cell.Interface().(*frontendv1.FooterActivityUsage); ok {
+		return usage
 	}
-	if tier != "salient" {
+	field := cell.Descriptor().Fields().ByName("usage")
+	if field == nil || !cell.Has(field) {
 		return nil
 	}
-	return cell.Get(cell.Descriptor().Fields().ByName("salient")).Message()
+	return cell.Get(field).Message().Interface().(*frontendv1.FooterActivityUsage)
 }
 
-// footerEnduringUsage answers the enduring line's usage when the cell is
-// unpinned and the daemon chose the usage line, or nil.
-func footerEnduringUsage(v *frontendv1.FooterView) *frontendv1.FooterActivityEnduringUsage {
-	unpinned := footerTier(v, "unpinned")
-	if unpinned == nil {
-		return nil
-	}
-	enduring := unpinned.Get(unpinned.Descriptor().Fields().ByName("enduring")).Message()
-	return enduring.Interface().(*frontendv1.FooterActivityEnduring).GetUsage()
+// footerUsageFigures answers the drawn usage line's figures, or nil.
+func footerUsageFigures(v *frontendv1.FooterView) *frontendv1.FooterActivityUsageFigures {
+	return footerUsage(v).GetFigures()
 }

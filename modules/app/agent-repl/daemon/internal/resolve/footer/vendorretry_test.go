@@ -57,7 +57,7 @@ func overloadFailedTurn(h *harness) {
 // retryLine is the vendor fault's retrying line, nil when none stands.
 func retryLine(t *testing.T, h *harness) *frontendv1.FooterStatusActivityRetrying {
 	t.Helper()
-	return h.view(t).GetStrip().GetStatus().GetVendorFault().GetActivity().GetSalient().GetRetrying()
+	return h.view(t).GetStrip().GetStatus().GetVendorFault().GetActivity().GetRetrying()
 }
 
 func TestAScheduledRetryDrawsTheRetryLineInPlaceOfTheFailedTurnsSentence(t *testing.T) {
@@ -73,7 +73,7 @@ func TestAScheduledRetryDrawsTheRetryLineInPlaceOfTheFailedTurnsSentence(t *test
 	// Assert: the first retry is the second attempt, counted down to the
 	// shim's own instant.
 	line := retryLine(t, h)
-	if line.GetAttempt() != 2 || line.GetNextAttempt().GetAtMs() != next.UnixMilli() || line.GetStatus() != "Overloaded" {
+	if line.GetAttempt() != 2 || line.GetNextAttempt().GetAtMs() != next.UnixMilli() {
 		t.Fatalf("retry line = %+v, want attempt 2 counting down to the shim's instant", line)
 	}
 }
@@ -90,7 +90,7 @@ func TestARetryBeingMadeDrawsRetryingNowInPlaceOfTheCountdown(t *testing.T) {
 
 	// Assert
 	line := retryLine(t, h)
-	if line.GetRetryingNow() == nil || line.GetNextAttempt() != nil || line.GetAttempt() != 2 || line.GetStatus() != "Overloaded" {
+	if line.GetRetryingNow() == nil || line.GetNextAttempt() != nil || line.GetAttempt() != 2 {
 		t.Fatalf("retry line = %+v, want attempt 2 retrying now with no countdown", line)
 	}
 }
@@ -107,7 +107,7 @@ func TestARetryWaitingForTheNetworkDrawsNoCountdown(t *testing.T) {
 
 	// Assert
 	line := retryLine(t, h)
-	if line.GetAwaitingNetwork() == nil || line.GetNextAttempt() != nil || line.GetRetryingNow() != nil || line.GetAttempt() != 2 || line.GetStatus() != "ENOTFOUND" {
+	if line.GetAwaitingNetwork() == nil || line.GetNextAttempt() != nil || line.GetRetryingNow() != nil || line.GetAttempt() != 2 {
 		t.Fatalf("retry line = %+v, want attempt 2 waiting for the network with no countdown", line)
 	}
 }
@@ -225,7 +225,7 @@ func TestAScheduledRetryUnderAUsageLimitKeepsTheUsageLimitStepAndCountsDown(t *t
 
 	// Assert
 	fault := h.view(t).GetStrip().GetStatus().GetVendorFault()
-	if fault.GetUsageLimit() == nil || fault.GetActivity().GetSalient().GetRetrying().GetNextAttempt().GetAtMs() != reset.UnixMilli() {
+	if fault.GetUsageLimit() == nil || fault.GetActivity().GetCause().GetRetryAt().GetAtMs() != reset.UnixMilli() {
 		t.Fatalf("status = %v, want usage_limit counting down to the reset", fault)
 	}
 }
@@ -241,8 +241,8 @@ func TestAnUnscheduledStatementTakesTheCountdownDown(t *testing.T) {
 	h.r.OnSessionUpdate(testWS, vendorRetryUnscheduled())
 
 	// Assert: the failed turn's own sentence stands again.
-	if retryLine(t, h) != nil || vendorTurnLine(h, t) == nil {
-		t.Fatalf("activity = %q, want the failed turn's own line back", lineName(t, h))
+	if retryLine(t, h) != nil || vendorLine(h, t) == nil {
+		t.Fatalf("activity = %+v, want the failed turn's own line back", lineNow(t, h))
 	}
 }
 
@@ -258,7 +258,7 @@ func TestASessionStartDropsTheScheduleOnHand(t *testing.T) {
 
 	// Assert
 	if retryLine(t, h) != nil {
-		t.Fatalf("activity = %q, want no retry line once a new session started", lineName(t, h))
+		t.Fatalf("activity = %+v, want no retry line once a new session started", lineNow(t, h))
 	}
 }
 
@@ -295,7 +295,7 @@ func TestAScheduledRetryNamingNoAttemptIsRefused(t *testing.T) {
 
 	// Assert
 	if retryLine(t, h) != nil {
-		t.Fatalf("activity = %q, want no retry line from a refused statement", lineName(t, h))
+		t.Fatalf("activity = %+v, want no retry line from a refused statement", lineNow(t, h))
 	}
 }
 
@@ -358,8 +358,8 @@ func TestAnAbandonedRetryTakesTheCountdownDown(t *testing.T) {
 	h.r.OnSessionUpdate(testWS, vendorRetryAbandoned("turn-1", "the prompt queue is closed"))
 
 	// Assert: no retry is pending, so the failed turn's own sentence stands again.
-	if retryLine(t, h) != nil || vendorTurnLine(h, t) == nil {
-		t.Fatalf("activity = %q, want the failed turn's own line back", lineName(t, h))
+	if retryLine(t, h) != nil || vendorLine(h, t) == nil {
+		t.Fatalf("activity = %+v, want the failed turn's own line back", lineNow(t, h))
 	}
 }
 
@@ -388,7 +388,7 @@ func TestTheOfflineLineSaysWhetherARetryWaitsForTheNetwork(t *testing.T) {
 			h.r.OnSessionUpdate(testWS, tt.stated)
 
 			// Assert
-			got := h.view(t).GetStrip().GetStatus().GetNetworkFault().GetActivity().GetSalient().GetOffline().GetRetry()
+			got := h.view(t).GetStrip().GetStatus().GetNetworkFault().GetActivity().GetRetry()
 			if (got == nil) != (tt.want == nil) || got.GetAttempt() != tt.want.GetAttempt() {
 				t.Fatalf("offline retry clause = %+v, want %+v", got, tt.want)
 			}

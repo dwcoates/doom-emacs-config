@@ -12,7 +12,6 @@ import { shellHTML } from "./shell-html.js";
 const MOUNTS: ReadonlyArray<readonly [keyof ShellElements, string]> = [
   ["sidebar", "ws-sidebar"],
   ["topbar", "topbar"],
-  ["drainBanner", "drain-banner"],
   ["feedScroll", "feed-scroll"],
   ["feed", "feed"],
   ["holdTray", "hold-tray"],

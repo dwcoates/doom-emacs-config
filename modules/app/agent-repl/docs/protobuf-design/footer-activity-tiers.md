@@ -1,5 +1,8 @@
 # Footer activity tiers — design record (combined with the working-status and quiet-stretch plan)
 
+SUPERSEDED by `2026-12-22-footer-one-source-per-status.md`: the tiers are gone,
+and each status shows exactly one source.
+
 The footer's activity cell (`frontend.v1.FooterStatus`, each status arm's
 `activity`) rarely changes during a turn, and when it does change the line
 often stays up for a very long time. Today a line clears only when its own

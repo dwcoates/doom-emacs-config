@@ -371,7 +371,7 @@ the vendor (`AGENT_REPL_FORBID_VENDOR_CALLS=1` in every process).
   task_act state, monitors, crons from AgentCron listed; unset when zero
 - wakeup: schedule_wakeup scheduled → `waiting.wakeup` only when nothing
   else stands; a real status wins
-- shared salient precedence: a deploy's progress outranks the notification;
+- a deploy's progress rides `FooterStrip.deploy`, beside the status's own line;
   no context-budget line exists (owner ruling, 2026-10-06)
 - topbar: title from naming; model selector from the catalog with the
   effective model selected; context chip from context_usage push; warnings

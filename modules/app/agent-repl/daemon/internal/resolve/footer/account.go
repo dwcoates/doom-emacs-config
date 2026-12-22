@@ -41,7 +41,7 @@ func (u *accountUsage) figured() bool {
 		r.monthlySpend != nil
 }
 
-// arm names what the enduring line draws from this evidence, for the logs.
+// arm names what the usage line draws from this evidence, for the logs.
 func (u *accountUsage) arm() string {
 	if u.figured() {
 		return "usage"

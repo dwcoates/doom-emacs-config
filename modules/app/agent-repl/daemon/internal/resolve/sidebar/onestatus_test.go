@@ -383,7 +383,9 @@ type walkRow struct {
 }
 
 // walkRows holds one row per distinct (footer status, roster arm) outcome
-// the merge, link and turn cases reach, each labeled with that outcome. The
+// the merge, link and turn cases reach, each labeled with that outcome (the
+// parenthesis is the activity tier the footer had when the walk was measured;
+// the footer has since dropped its tiers, and the rows stand). The
 // full product of the facts (5040 rows) reached exactly these 44 outcomes
 // (docs/investigations/2026-10-14-test-cross-product-audit-psv.md, section 5):
 // the roster derives every arm above idle from the footer's status
@@ -566,7 +568,7 @@ func TestTheFooterAndTheRosterAgreeWhereTheWalkNeverReaches(t *testing.T) {
 		}},
 		{name: "a standing cold gate", wantFooter: "waiting/cold_gate", want: "cold_gate", apply: func(t *testing.T, s *surfaces) {
 			s.ackedTurn()
-			s.footer.SetColdGate(theWS, footer.ColdGate{Standing: true, Cost: footer.FiguredLine{Lead: "cold"}})
+			s.footer.SetColdGate(theWS, footer.ColdGate{Standing: true})
 		}},
 		{name: "a refused close", wantFooter: "finishing/blocked", want: "finishing", apply: func(t *testing.T, s *surfaces) {
 			s.footer.SetFinishing(theWS, &footer.FinishBlocked{Reason: "held_prompts", Detail: "a prompt is held"})

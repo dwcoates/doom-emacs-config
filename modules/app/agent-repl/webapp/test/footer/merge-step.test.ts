@@ -9,7 +9,7 @@ import {
 } from "../../src/footer/merge-step.js";
 import { oneofArms } from "../arms.js";
 
-const PATH = "FooterStatusMergingSalient.kind.mergeStep";
+const PATH = "FooterStatusMergingLine.line.mergeStep";
 
 /** Draw the merge step line INIT describes. */
 function draw(init: MessageInitShape<typeof FooterStatusActivityMergeStepSchema>): HTMLElement {
@@ -81,9 +81,9 @@ describe("the rebasing line", () => {
     expect(el.getAttribute("data-line")).toBe("running");
   });
 
-  it("draws the failure verbatim", () => {
+  it("says a failed command in fixed words, never its own error text", () => {
     const el = step("rebasing", { line: { case: "failed", value: { text: "error: could not apply 4f2a1c" } } });
-    expect(el.textContent).toBe("error: could not apply 4f2a1c");
+    expect(el.textContent).toBe("a rebase command failed");
   });
 
   it("marks a failure's line", () => {

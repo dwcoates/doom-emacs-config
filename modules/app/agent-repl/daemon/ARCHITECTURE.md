@@ -959,8 +959,8 @@ Rulings already binding; code swaps to the generated arms when it lands:
 - An event carries no instant, so the last event to state a window's
   utilization is the figure drawn.
 - There is no per-seat billing mode: only a sample ever measured a seat's
-  spend, so `frontend.v1.FooterActivityEnduring.seat_spend` is retired, and
-  the enduring line is `usage` or `unobserved`.
+  spend, so `seat_spend` is retired, and the usage line
+  (`frontend.v1.FooterActivityUsage`) is `figures` or `unobserved`.
 
 ## Merge orchestrator rulings (project lead, on its report)
 

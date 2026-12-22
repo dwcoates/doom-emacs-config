@@ -2,11 +2,10 @@
 //
 // A turn that ends abnormally is told on three surfaces: the feed's turn-end
 // row (its headline, and the outcome marker the client draws), the footer's
-// activity cell (the turn fault's `turn_ended` line, owner ruling 2026-10-06),
-// and the desktop banner. The owner's ruling is that the footer carries "the
-// daemon's existing per-cause headline sentence", so the sentence must be ONE
-// sentence, composed once, from the same facts — a footer that worded a cause
-// differently from the feed's row beside it would be two accounts of one end.
+// activity cell (its cause), and the desktop banner. The words are composed
+// once, from the same facts. The footer's is a fixed plain English sentence
+// (owner ruling, 2026-12-22), so it leaves out the technical detail a few of
+// the feed's headlines carry (Words.Plainly).
 //
 // The package composes words only. Which DOMAIN a failure belongs to (vendor,
 // agent-repl, none) is resolve/ladder's (ClassifyFailure, ResolveTurnFault),
@@ -26,8 +25,13 @@ import (
 // Words is how one failed turn is told.
 type Words struct {
 	// Sentence is the per-cause headline sentence: the feed row's headline
-	// (before any evidence the feed adds) and the footer's turn-fault line.
+	// (before any evidence the feed adds), and the footer's cause unless Plain
+	// says it instead.
 	Sentence string
+	// Plain is the sentence the footer's cause says instead, where Sentence
+	// carries a technical detail (a socket's code, a machine's own word);
+	// empty where Sentence is already plain. Read it through Plainly.
+	Plain string
 	// Cause is the cause's own word, verbatim: the vendor's api error class
 	// ("rate_limited", or an unmodeled class by the vendor's name), or the
 	// run's stop word ("max_turns", "prompt_too_long", "lost:went_silent",
@@ -37,6 +41,15 @@ type Words struct {
 	// Detail is the outcome marker's short detail after its label: the cause
 	// read aloud ("rate limited", "process died").
 	Detail string
+}
+
+// Plainly is the failure in one fixed plain English sentence: what the footer
+// says for it.
+func (w Words) Plainly() string {
+	if w.Plain != "" {
+		return w.Plain
+	}
+	return w.Sentence
 }
 
 // readAloud turns a cause word into a marker detail: the schema's underscores
@@ -90,7 +103,9 @@ func OfAgentFailure(failure *conversationv1.AgentFailure, refused bool) Words {
 	case *conversationv1.AgentFailure_BudgetExhausted:
 		return words("stopped at the budget", "max_budget")
 	case *conversationv1.AgentFailure_StructuredOutputRetryExhausted:
-		return words("the run ended: structured_output_retry_exhausted", "structured_output_retry_exhausted")
+		w := words("the run ended: structured_output_retry_exhausted", "structured_output_retry_exhausted")
+		w.Plain = "the model never produced the structured output the run required"
+		return w
 	case *conversationv1.AgentFailure_TurnSetupFailed:
 		return words("the run could not be set up and never reached the model", "turn_setup_failed")
 	case *conversationv1.AgentFailure_ExecutionError:
@@ -132,7 +147,9 @@ func OfApiFailure(failed *conversationv1.ApiRequestFailed) Words {
 		// named: ECONNRESET is a dropped connection, ENOTFOUND an unresolved
 		// host.
 		if code := kind.Unreachable.GetCode(); code != "" {
-			return words(fmt.Sprintf("the connection to the API failed (%s)", code), "unreachable")
+			w := words(fmt.Sprintf("the connection to the API failed (%s)", code), "unreachable")
+			w.Plain = "the connection to the API failed"
+			return w
 		}
 		return words("the API could not be reached", "unreachable")
 	case *conversationv1.ApiRequestFailed_Unmodeled:
@@ -140,6 +157,7 @@ func OfApiFailure(failed *conversationv1.ApiRequestFailed) Words {
 		// handle the reader has on what happened.
 		return Words{
 			Sentence: "the vendor reported an error class we do not model yet",
+			Plain:    "the vendor reported an error agent-repl does not know yet",
 			Cause:    kind.Unmodeled.GetType(),
 			Detail:   kind.Unmodeled.GetType(),
 		}
@@ -147,15 +165,18 @@ func OfApiFailure(failed *conversationv1.ApiRequestFailed) Words {
 	return words("the vendor reported a failure with no stated class", "unset")
 }
 
+// plainQueryDeath is a query's death to a reader, whatever killed it.
+const plainQueryDeath = "Claude stopped unexpectedly in the middle of the turn"
+
 // OfQueryDeath words a vendor query that died under its turn.
 func OfQueryDeath(died *conversationv1.SessionQueryDied) Words {
 	switch died.GetCause().(type) {
 	case *conversationv1.SessionQueryDied_UnexpectedEof:
-		return Words{Sentence: "the query died — the agent binary's stream ended without closing", Cause: "query_died", Detail: "query died"}
+		return Words{Sentence: "the query died — the agent binary's stream ended without closing", Plain: plainQueryDeath, Cause: "query_died", Detail: "query died"}
 	case *conversationv1.SessionQueryDied_IteratorFailure:
-		return Words{Sentence: "the query died — the SDK's iterator threw", Cause: "query_died", Detail: "query died"}
+		return Words{Sentence: "the query died — the SDK's iterator threw", Plain: plainQueryDeath, Cause: "query_died", Detail: "query died"}
 	}
-	return Words{Sentence: "the query died out from under the turn", Cause: "query_died", Detail: "query died"}
+	return Words{Sentence: "the query died out from under the turn", Plain: plainQueryDeath, Cause: "query_died", Detail: "query died"}
 }
 
 // QueryDeathThrown is what the SDK threw when the query died of an iterator

@@ -354,7 +354,7 @@ describe("WatchWebWorkspace", () => {
 });
 
 describe("WatchDaemon", () => {
-  it("decodes a drain push into the banner verbatim", async () => {
+  it("decodes a drain push into the footer's restart line", async () => {
     // Arrange
     harness = await startHarness();
     await harness.fake.awaitStream("watchDaemon");
@@ -362,7 +362,7 @@ describe("WatchDaemon", () => {
     harness.fake.scheduleDrain(60_000n, drainReason("maintenance"));
     await harness.settle();
     // Assert
-    expect(harness.$('[data-component="drain-banner"]')?.textContent ?? "").not.toBe("");
+    expect(harness.$('.footer-activity[data-arm="restartScheduled"]')?.dataset.restartCause).toBe("maintenance");
   });
 
   it("refuses a daemon push carrying an unknown field", async () => {
@@ -388,7 +388,7 @@ describe("WatchDaemon", () => {
     harness.fake.scheduleDrain(60_000n, drainReason("maintenance"));
     await harness.settle();
     // Assert
-    expect(harness.$('[data-component="drain-banner"]')?.textContent ?? "").not.toBe("");
+    expect(harness.$('.footer-activity[data-arm="restartScheduled"]')?.dataset.restartCause).toBe("maintenance");
   });
 
   it("reopens after a transport death", async () => {

@@ -31,7 +31,7 @@ import (
 // (wsState.listedLive): the frames describe a row, the set says it runs.
 //
 // THE ROWS THEMSELVES STAY. A nested row is still the DESCRIPTION its frames
-// built — the usage attribution and a transient's agent label read it — and it
+// built — the usage attribution and an event's agent label read it — and it
 // is the drawing that refuses it. Counting is not drawing either: the
 // `background` status arm and the deploy's "waiting: background N" read the
 // watcher's whole set (wsState.detachedCount), because both say that work is

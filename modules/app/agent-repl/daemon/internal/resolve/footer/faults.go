@@ -15,21 +15,21 @@ import (
 // OpenFault takes one fault the daemon opened. A daemon-scoped fault (an
 // empty workspace) reaches every workspace's strip.
 //
-// THE TWO FAULT FAMILIES LAND IN DIFFERENT TIERS. An ESCALATING fault (one
-// that claims a fault domain's status) decides the status and stands as
-// that arm's salient `fault` line until it is retracted. A NON-ESCALATING
-// fault (no status claimed) blocks neither the turn nor the user, so it is
-// announced ONCE, as the transient `fault` line, and never stands: its
-// standing record is the fault store's and the topbar's, not a line pinned
-// over the session's live feedback (owner ruling, 2026-09-28).
+// THE TWO FAULT FAMILIES DIFFER. An ESCALATING fault (one that claims a fault
+// domain's status) decides the status and states its cause until it is
+// retracted. A NON-ESCALATING fault (no status claimed) blocks neither the
+// turn nor the user, so the strip draws nothing for it (owner ruling,
+// 2026-12-22): it is recorded here, and its standing record is the fault
+// store's and the topbar's.
 func (r *resolver) OpenFault(ws ids.WorkspaceID, fault Fault) {
 	ctx := dlog.Context{
 		"fault": fault.ID, "kind": fault.Kind,
+		"cause": fault.Cause, "detail": fault.Detail,
 		"status": fault.Status, "substatus": fault.SubStatus,
 		"escalating": fault.Status != "",
 	}
 	if fault.Status == "" {
-		r.announceFault(ws, fault, ctx)
+		r.recordFault(ws, fault)
 		return
 	}
 	if ws == "" {
@@ -42,17 +42,18 @@ func (r *resolver) OpenFault(ws ids.WorkspaceID, fault Fault) {
 		func(s *wsState) { s.faults = appendFault(s.faults, fault) })
 }
 
-// announceFault raises a non-escalating fault's transient line: on its own
-// workspace's strip, or on every strip for a daemon-scoped one.
-func (r *resolver) announceFault(ws ids.WorkspaceID, fault Fault, ctx dlog.Context) {
+// recordFault records a non-escalating fault: on its own workspace, or on the
+// daemon's log for a daemon-scoped one.
+func (r *resolver) recordFault(ws ids.WorkspaceID, fault Fault) {
 	if ws == "" {
-		r.mutateAll("daemon.footer.open_fault",
-			logsite.Msg("the footer announced a non-escalating daemon-scoped fault on every strip"), ctx,
-			func(s *wsState) { r.raiseFault(s.id, s, fault) }, func() {})
+		r.log.Global().Info("daemon.footer.open_fault",
+			"a non-escalating daemon-scoped fault opened; no strip draws a line for it",
+			dlog.Context{"fault": fault.ID, "kind": fault.Kind, "detail": fault.Detail})
 		return
 	}
-	r.mutate(ws, "daemon.footer.open_fault", logsite.Msg("the footer announced a non-escalating fault"), ctx,
-		func(s *wsState) { r.raiseFault(ws, s, fault) })
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.noteEvent(ws, r.stateLocked(ws), eventFault, "", fault.Kind+": "+fault.Detail)
 }
 
 // CloseFault retracts a standing fault by its record id.

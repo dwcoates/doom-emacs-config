@@ -1251,8 +1251,8 @@ the editor situation that caused it."
 (defmacro agent-repl-itest-composer--recording-notices (&rest body)
   "Run BODY recording each notice the composer hands its page.
 The composer has no mode line: a notice goes to the page through the web
-view host (`agent-repl-webhost-show-editor-notice'), whose footer draws it
-as a transient line.  The page is the one stand-in here."
+view host (`agent-repl-webhost-show-editor-notice'), whose footer draws
+it.  The page is the one stand-in here."
   (declare (indent 0))
   `(let ((agent-repl-itest-composer--notices nil))
      (cl-letf (((symbol-function 'agent-repl-webhost-show-editor-notice)
@@ -1434,7 +1434,7 @@ resolution agent that does not exist."
 (ert-deftest agent-repl-itest-composer-merging-refusal-flashes-a-page-notice ()
   "A `merging' refusal hands the page \"refused: merge in flight\".
 fanout §10: \"`message' + a flash 'refused: merge in flight'\"; the flash is
-an editor notice the page's footer draws as a transient line, since the
+an editor notice the page's footer draws, since the
 composer has no mode line.  The composer keeps the text, so the notice is
 what tells the user why nothing happened."
   ;; Arrange.

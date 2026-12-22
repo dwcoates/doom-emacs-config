@@ -87,6 +87,7 @@ import { watchShownEdge } from "./host/shown-edge.js";
 import { createEditorIngressView } from "./held/editor-ingress.js";
 import { createEditorNotices, type EditorNotices } from "./footer/editor-notice.js";
 import { createWorkspaceMove, type WorkspaceMove } from "./footer/moved.js";
+import { createRestartStanding, type RestartStanding } from "./footer/restart-line.js";
 import { createStreamCostMeter, regionNodes } from "./stream-cost.js";
 import { pagePresence } from "./presence.js";
 import { pageQuiet } from "./quiet.js";
@@ -180,8 +181,8 @@ export async function boot(): Promise<void> {
     // The editor's own held-prompt ingress entries, which the held section
     // draws while this page cannot reach the daemon (held/section.ts).
     const editorIngress = createEditorIngressView();
-    // The editor's composer notices, which the footer draws as transient
-    // lines (footer/editor-notice.ts).
+    // The editor's composer notices, which the footer draws over its activity
+    // line (footer/editor-notice.ts).
     const editorNotices = createEditorNotices();
     connectToHost({
       doc: document,
@@ -315,7 +316,9 @@ export async function boot(): Promise<void> {
     // WHERE THE WORKSPACE MOVED, which the lifecycle records and the footer
     // draws as its activity line (footer/moved.ts).
     const workspaceMove = createWorkspaceMove();
-    startLifecycle(ctx, { drainBannerHost: shell.drainBanner, deployPulseHost: shell.sidebar, newsDigest, reveals, promptEcho, workspaceMove });
+    // THE DAEMON RESTART IN PLAY, held the same way (footer/restart-line.ts).
+    const restart = createRestartStanding();
+    startLifecycle(ctx, { restart, deployPulseHost: shell.sidebar, newsDigest, reveals, promptEcho, workspaceMove });
 
     // The dev-mode composer is the only shell element the boot itself reveals;
     // production runs composer-less, so the host ships hidden.
@@ -443,7 +446,7 @@ export async function boot(): Promise<void> {
       shell.footer.hidden = true;
       log.info("a chat thread's page mounts no footer", { operation: "main.thread-no-footer" });
     } else {
-      mountWorkspaceFooter(shell, ctx, workspaceFeed, gate, editorNotices, workspaceMove);
+      mountWorkspaceFooter(shell, ctx, workspaceFeed, gate, editorNotices, workspaceMove, restart);
       // A WORKSPACE'S NAME IN A RESPONSE'S TREE SWITCHES TO IT
       // (feed/workspace-mentions.ts): the daemon serves the names, every push
       // re-links the response trees already drawn, and a click selects.
@@ -479,12 +482,14 @@ function mountWorkspaceFooter(
   gate: ReturnType<typeof createComposerGate>,
   editorNotices: EditorNotices,
   workspaceMove: WorkspaceMove,
+  restart: RestartStanding,
 ): void {
   const footer = mountFooter(shell.footer, ctx, {
     selectDetachedWork: (id) => feed.selectDetachedWork(id),
     presence: pagePresence(),
     editorNotices,
     workspaceMove,
+    restart,
   });
   // A HOVERED RESPONSE'S USAGE IS READ IN THE FOOTER (owner request,
   // 2026-10-25): the bubble draws no figure of its own, and the footer's

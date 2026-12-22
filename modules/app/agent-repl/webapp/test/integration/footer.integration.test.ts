@@ -9,20 +9,25 @@
  * panel costs no round trip because the panels already arrived.
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { create, type DescMessage } from "@bufbuild/protobuf";
+import { create } from "@bufbuild/protobuf";
 
 import {
   InterruptResponseSchema,
   InterruptSuccessSchema,
 } from "../../../proto/gen/ts/agentrepl/v1/endpoint_interrupt_pb";
 import {
-  FooterActivityTransientSchema,
+  FooterActivitySettledSchema,
   FooterAgentRowWaitingForApiSchema,
   FooterAllowanceSchema,
   FooterExpandedFocusSchema,
   FooterMergeStepSuiteSchema,
   FooterStatusActivityMergeStepSchema,
+  FooterStatusMergingActivitySchema,
+  FooterStatusMergingLineSchema,
   FooterStatusSchema,
+  FooterStatusVendorFaultActivitySchema,
+  FooterStatusWaitingActivitySchema,
+  FooterStatusWorkingActivitySchema,
   FooterTokensCellVerdictSchema,
 } from "../../../proto/gen/ts/frontend/v1/footer_pb";
 
@@ -34,14 +39,12 @@ import {
   footerStatusColor,
 } from "./vocab";
 import {
-  FOOTER_ENDURING,
-  FOOTER_SALIENT_KINDS,
+  FOOTER_LINES,
   FOOTER_ALLOWANCE_ARMS,
   FOOTER_CHIPS,
   FOOTER_PANELS,
-  FOOTER_STATUS_SALIENTS,
-  FOOTER_SALIENT_ONLY_ARMS,
-  FOOTER_TRANSIENT_KINDS,
+  FOOTER_STATUS_LINES,
+  FOOTER_USAGE,
   FOOTER_STATUS_ARMS,
   FOOTER_STATUS_SUBSTATUSES,
   FOOTER_STATUS_WITHOUT_SUBSTATUS,
@@ -60,7 +63,8 @@ import {
   feedId,
   feedPageSuccess,
   footerView,
-  enduringUsage,
+  accountUsage,
+  drainReason,
   subagentUnit,
   assertCoversOneof,
 } from "./fixtures";
@@ -92,9 +96,6 @@ afterEach(async () => {
 });
 
 /** Boot with one footer view already scripted. */
-/** A failed deploy's fault activity, as the daemon composes it. */
-const FAILED_DEPLOY = { kind: "deploy_failed", detail: "build webapp: error TS2322" };
-
 /**
  * Boot a FRESH app with one footer view scripted: only for a case whose
  * subject is what the page's own boot does (the panel it re-opens from a
@@ -110,18 +111,6 @@ async function withFooter(init: Parameters<typeof footerView>[0]): Promise<Harne
   harness.fake.setFooter(WORKSPACE_ID, footerView(init));
   await harness.settle();
   return harness;
-}
-
-/**
- * The salient message STATUS's activity cell holds, read off the descriptors:
- * the cell's `salient` field, directly or under its `tier` oneof.
- */
-function salientSchemaOf(status: string): DescMessage {
-  const arm = FooterStatusSchema.fields.find((f) => f.localName === status);
-  const cell = arm?.message?.fields.find((f) => f.localName === "activity")?.message;
-  const salient = cell?.fields.find((f) => f.localName === "salient")?.message;
-  if (salient === undefined) throw new Error(`no salient message under ${status}`);
-  return salient;
 }
 
 describe("arm coverage", () => {
@@ -306,13 +295,6 @@ describe("the merge step line", () => {
     // Assert
     expect(harness.$(".footer-activity-merge-step")?.classList.contains(tone)).toBe(true);
   });
-
-  it("stands under merge failed, which carries the merge's own cell", async () => {
-    // Arrange / Act
-    await withFooter({ status: "mergeFailed", substatus: "tests", activity: "mergeStep" });
-    // Assert
-    expect(harness.$(".footer-activity")?.dataset.arm).toBe("mergeStep");
-  });
 });
 
 describe("the daemon's focus", () => {
@@ -333,107 +315,109 @@ describe("a merge in the footer", () => {
 describe("the activity cell", () => {
   it.each(
     FOOTER_STATUS_ARMS.flatMap((status) =>
-      FOOTER_STATUS_SALIENTS[status].map((activity) => ({ status, activity })),
+      FOOTER_STATUS_LINES[status].map((activity) => ({ status, activity })),
     ),
-  )("draws the $activity salient line under $status", async ({ status, activity }) => {
+  )("draws the $activity line under $status", async ({ status, activity }) => {
     // Arrange / Act
     await withFooter({ status, activity });
     // Assert
     expect(harness.$(".footer-activity")?.dataset.arm).toBe(activity);
   });
 
-  it.each(Object.keys(FOOTER_TRANSIENT_KINDS))(
-    "draws the %s transient over the enduring line",
-    async (activity) => {
-      // Arrange / Act
-      await withFooter({ status: "working", activity });
-      // Assert
-      expect(harness.$(".footer-activity")?.dataset.arm).toBe(activity);
-    },
-  );
-
-  it.each(FOOTER_STATUS_ARMS.filter((status) => !FOOTER_SALIENT_ONLY_ARMS.includes(status)))(
-    "draws the enduring line under %s when nothing else stands",
-    async (status) => {
-      // Arrange / Act
-      await withFooter({ status });
-      // Assert
-      expect(harness.$(".footer-activity")?.dataset.tier).toBe("enduring");
-    },
-  );
-
-  it("marks a salient line's tier on the cell", async () => {
-    await withFooter({ status: "working", activity: "retrying" });
-    expect(harness.$(".footer-activity")?.dataset.tier).toBe("salient");
+  it("covers every line the fixtures declare", () => {
+    // Assert: the union of the per-status tables is the whole vocabulary.
+    const used = new Set(Object.values(FOOTER_STATUS_LINES).flat());
+    expect([...used].sort()).toEqual([...Object.keys(FOOTER_LINES), FOOTER_USAGE].sort());
   });
 
-  it("marks a live transient's tier on the cell", async () => {
-    await withFooter({ status: "working", activity: "hook" });
-    expect(harness.$(".footer-activity")?.dataset.tier).toBe("transient");
+  it("covers every source a settled status has", () => {
+    assertCoversOneof(FooterActivitySettledSchema, "source", FOOTER_STATUS_LINES.idle);
   });
 
-  // THE CLIENT'S ONE CLOCK DECISION: the daemon pushes nothing at the lapse.
-  it("gives way to the enduring line when the transient's expiry passes", async () => {
-    // Arrange: live for five seconds past the suite's epoch.
-    await withFooter({ status: "working", activity: "hook", expiresAtMs: 15_000n });
-    // Act
-    await harness.tick(5_000);
-    // Assert
-    expect(harness.$(".footer-activity")?.dataset.tier).toBe("enduring");
+  it("covers every line a running turn has", () => {
+    assertCoversOneof(FooterStatusWorkingActivitySchema, "line", FOOTER_STATUS_LINES.working);
   });
 
-  it("draws a transient that already lapsed as the enduring line", async () => {
-    await withFooter({ status: "working", activity: "hook", expiresAtMs: 5_000n });
-    expect(harness.$(".footer-activity")?.dataset.tier).toBe("enduring");
+  it("covers every line a waiting session has", () => {
+    assertCoversOneof(FooterStatusWaitingActivitySchema, "line", FOOTER_STATUS_LINES.waiting);
   });
 
-  it("prefixes a subagent's transient with its label", async () => {
-    await withFooter({ status: "working", activity: "hook", agent: "Explore" });
-    expect(harness.text(".footer-activity-transient")).toBe("Explore · PreToolUse");
+  it("covers every line a vendor fault has", () => {
+    assertCoversOneof(FooterStatusVendorFaultActivitySchema, "line", FOOTER_STATUS_LINES.vendorFault);
   });
 
-  // A FAILED DEPLOY (owner request, 2026-09-28) stands on every strip's
-  // ACTIVITY line through the fault arm, and comes down with the fault.
-  it("draws a failed deploy on the activity line", async () => {
+  it("covers a merge's step beside the usage", () => {
+    assertCoversOneof(FooterStatusMergingActivitySchema, "line", ["step", FOOTER_USAGE]);
+  });
+
+  it("covers every line a merge's step has", () => {
+    assertCoversOneof(
+      FooterStatusMergingLineSchema,
+      "line",
+      FOOTER_STATUS_LINES.merging.filter((line) => line !== FOOTER_USAGE),
+    );
+  });
+
+  it("draws the workspace's activity sentence verbatim", async () => {
     // Arrange / Act
-    await withFooter({ status: "idle", activity: "fault", activityOverride: FAILED_DEPLOY });
+    await withFooter({ status: "idle", activity: "sentence" });
     // Assert
-    expect(harness.text(".footer-activity-fault")).toBe("deploy failed \u00b7 build webapp: error TS2322");
+    expect(harness.text(".footer-activity")).toBe("Moved the footer's stall detail into its own row.");
   });
 
-  it("takes a failed deploy off the activity line when the fault closes", async () => {
+  it("draws a fault's cause verbatim", async () => {
+    // Arrange / Act
+    await withFooter({ status: "agentReplFault" });
+    // Assert
+    expect(harness.text(".footer-activity-cause")).toBe("agent-repl lost this workspace's agent");
+  });
+
+  it("replaces a fault's cause when the status recovers", async () => {
     // Arrange
-    await withFooter({ status: "idle", activity: "fault", activityOverride: FAILED_DEPLOY });
+    await withFooter({ status: "agentReplFault" });
     // Act
     harness.fake.setFooter(WORKSPACE_ID, footerView({ status: "idle" }));
     await harness.settle();
     // Assert
-    expect(harness.$(".footer-activity-fault")).toBeNull();
+    expect(harness.$(".footer-activity-cause")).toBeNull();
   });
 
-  it("draws the notification's composed text verbatim", async () => {
+  it("draws a deploy's progress over the status's own line", async () => {
     // Arrange / Act
-    await withFooter({ status: "idle", activity: "notification" });
+    await withFooter({
+      status: "idle",
+      activity: "sentence",
+      deploy: { phase: { case: "installing", value: {} } },
+    });
     // Assert
-    expect(harness.text(".footer-activity")).toContain("the agent addressed you");
+    expect(harness.$$(".footer-activity").map((cell) => cell.dataset.arm)).toEqual(["deploy"]);
   });
 
-  // THE SENTENCE, NOT MERELY THE ARM. The table above pins `data-arm` for every
-  // status/activity pair, which a build that drew an empty cell would still
-  // satisfy. A dead query is a FAILED TURN (owner ruling, 2026-09-28), so its
-  // salient line stands under `turn_failed`.
-  it("draws the dead-query sentence under the turn_failed arm", async () => {
-    // Arrange / Act
-    await withFooter({ status: "turnFailed", activity: "queryDied" });
+  it("gives the cell back to the status's line when the deploy ends", async () => {
+    // Arrange
+    await withFooter({ status: "idle", activity: "sentence", deploy: { phase: { case: "installing", value: {} } } });
+    // Act
+    harness.fake.setFooter(WORKSPACE_ID, footerView({ status: "idle", activity: "sentence" }));
+    await harness.settle();
     // Assert
-    expect(harness.text(".footer-activity")).toContain("the vendor query died");
+    expect(harness.$(".footer-activity")?.dataset.arm).toBe("sentence");
   });
 
-  it("draws the hook's own name verbatim", async () => {
-    // Arrange / Act
-    await withFooter({ status: "working", activity: "hook" });
+  it("draws a scheduled daemon restart over a deploy's progress", async () => {
+    // Arrange: a fresh app, since the restart outlives a case on the shared one.
+    harness = await startHarness({
+      arrange: (fake) =>
+        fake.setFooter(
+          WORKSPACE_ID,
+          footerView({ status: "idle", deploy: { phase: { case: "installing", value: {} } } }),
+        ),
+    });
+    await harness.fake.awaitStream("watchDaemon");
+    // Act
+    harness.fake.scheduleDrain(60_000n, drainReason("maintenance"));
+    await harness.settle();
     // Assert
-    expect(harness.text(".footer-activity")).toContain("PreToolUse");
+    expect(harness.$(".footer-activity")?.dataset.arm).toBe("restartScheduled");
   });
 
   it("draws the running deploy hook's script under the deploying step", async () => {
@@ -470,24 +454,14 @@ describe("the activity cell", () => {
 
   it("colors the retry attempt as a typed datum", async () => {
     // Arrange / Act
-    await withFooter({ status: "working", activity: "retrying" });
+    await withFooter({ status: "vendorFault", activity: "retrying" });
     // Assert
     expect(harness.$(".footer-activity [data-datum='attempt']")?.textContent).toContain("3");
   });
 
   it.each(FOOTER_ALLOWANCE_ARMS)("paints no tone on the %s allowance, whose percentage alone is colored", async (arm) => {
     // Arrange
-    harness = await startHarness({
-      arrange: (fake) =>
-        fake.setFooter(
-          WORKSPACE_ID,
-          footerView({
-            status: "idle",
-            activity: FOOTER_ENDURING,
-            activityOverride: enduringUsage(arm),
-          }),
-        ),
-    });
+    await withFooter({ status: "idle", usage: accountUsage(arm) });
     // Assert
     expect(harness.$(`.footer-activity [data-allowance][data-arm="${arm}"]`)?.className).not.toContain("tone-");
   });
@@ -495,17 +469,7 @@ describe("the activity cell", () => {
   it.each(FOOTER_ALLOWANCE_ARMS)("draws the %s allowance verdict as its own arm", async (arm) => {
     // Arrange: the free-text status string was retired for a typed oneof, so
     // the verdict is an ARM the client draws, never a word it echoes.
-    harness = await startHarness({
-      arrange: (fake) =>
-        fake.setFooter(
-          WORKSPACE_ID,
-          footerView({
-            status: "idle",
-            activity: FOOTER_ENDURING,
-            activityOverride: enduringUsage(arm),
-          }),
-        ),
-    });
+    await withFooter({ status: "idle", usage: accountUsage(arm) });
     // Assert
     expect(harness.$(`.footer-activity [data-allowance][data-arm="${arm}"]`)).not.toBeNull();
   });
@@ -513,73 +477,35 @@ describe("the activity cell", () => {
   it("draws an allowance with no verdict yet, figures and all", async () => {
     // Arrange: UNSET is legal — the vendor's event stated no status for the
     // window, so its figures stand with no verdict class.
-    harness = await startHarness({
-      arrange: (fake) =>
-        fake.setFooter(
-          WORKSPACE_ID,
-          footerView({
-            status: "idle",
-            activity: FOOTER_ENDURING,
-            activityOverride: enduringUsage(undefined),
-          }),
-        ),
-    });
+    await withFooter({ status: "idle", usage: accountUsage(undefined) });
     // Assert
     expect(harness.$(".footer-activity [data-allowance]")).not.toBeNull();
   });
 
   it("gives an unset verdict no arm class at all", async () => {
     // Arrange
-    harness = await startHarness({
-      arrange: (fake) =>
-        fake.setFooter(
-          WORKSPACE_ID,
-          footerView({
-            status: "idle",
-            activity: FOOTER_ENDURING,
-            activityOverride: enduringUsage(undefined),
-          }),
-        ),
-    });
+    await withFooter({ status: "idle", usage: accountUsage(undefined) });
     // Assert: unset is not a fourth verdict, and not a malformed view either.
     expect(harness.$(".footer-activity [data-allowance]")?.dataset.arm).toBeUndefined();
   });
 
   it("reports no malformed frame for an unset verdict", async () => {
     // Arrange
-    harness = await startHarness({
-      arrange: (fake) =>
-        fake.setFooter(
-          WORKSPACE_ID,
-          footerView({
-            status: "idle",
-            activity: FOOTER_ENDURING,
-            activityOverride: enduringUsage(undefined),
-          }),
-        ),
-    });
+    await withFooter({ status: "idle", usage: accountUsage(undefined) });
     // Assert
     expect(harness.failureArms()).toEqual([]);
   });
 
   it("draws both the weekly and the overage allowance", async () => {
     // Arrange / Act
-    await withFooter({
-      status: "idle",
-      activity: FOOTER_ENDURING,
-      activityOverride: enduringUsage("allowedWarning"),
-    });
+    await withFooter({ status: "idle", usage: accountUsage("allowedWarning") });
     // Assert
     expect(harness.$$(".footer-activity [data-allowance]")).toHaveLength(2);
   });
 
   it("marks the overage allowance apart from the weekly one", async () => {
     // Arrange / Act
-    await withFooter({
-      status: "idle",
-      activity: FOOTER_ENDURING,
-      activityOverride: enduringUsage("allowedWarning"),
-    });
+    await withFooter({ status: "idle", usage: accountUsage("allowedWarning") });
     // Assert
     expect(
       harness.$$(".footer-activity [data-allowance]").map((el) => el.dataset.allowance),
@@ -601,20 +527,6 @@ describe("the activity cell", () => {
     await withFooter({ status: "waiting", activity: "wakeup" });
     // Assert
     expect(harness.text(".footer-activity")).toContain("the cron fires");
-  });
-
-  it("covers every salient kind the fixtures declare", () => {
-    // Assert: the union of the per-status tables is the whole salient vocabulary.
-    const used = new Set(Object.values(FOOTER_STATUS_SALIENTS).flat());
-    expect([...used].sort()).toEqual(Object.keys(FOOTER_SALIENT_KINDS).sort());
-  });
-
-  it.each(FOOTER_STATUS_ARMS)("covers every salient kind the %s arm declares", (status) => {
-    assertCoversOneof(salientSchemaOf(status), "kind", FOOTER_STATUS_SALIENTS[status]);
-  });
-
-  it("covers every transient kind", () => {
-    assertCoversOneof(FooterActivityTransientSchema, "kind", Object.keys(FOOTER_TRANSIENT_KINDS));
   });
 });
 
@@ -1483,14 +1395,14 @@ describe("the shells panel's runtime clock", () => {
 describe("the activity line's relative age", () => {
   it("reads the age since the served instant", async () => {
     // Arrange / Act: stamped AT the epoch, so the age is what the clock has run.
-    await withFooter({ status: "working", activity: "hook", activityAtMs: 10_000n });
+    await withFooter({ status: "agentReplFault", activityAtMs: 10_000n });
     // Assert
     expect(harness.text(".footer-activity-age")).toBe("· 0s ago");
   });
 
   it("grows into minutes as time passes", async () => {
     // Arrange
-    await withFooter({ status: "working", activity: "hook", activityAtMs: 10_000n });
+    await withFooter({ status: "agentReplFault", activityAtMs: 10_000n });
     // Act
     await harness.tick(120_000);
     // Assert
@@ -1499,7 +1411,7 @@ describe("the activity line's relative age", () => {
 
   it("truncates rather than rounding the second level", async () => {
     // Arrange
-    await withFooter({ status: "working", activity: "hook", activityAtMs: 10_000n });
+    await withFooter({ status: "agentReplFault", activityAtMs: 10_000n });
     // Act
     await harness.tick(130_000);
     // Assert
@@ -1644,18 +1556,14 @@ describe("the usage line the strip cannot fit", () => {
 
   /** Boot with that line standing. */
   async function withFiguredRateLine(): Promise<void> {
-    await withFooter({
-      status: "idle",
-      activity: FOOTER_ENDURING,
-      activityOverride: { usage: FIGURED_RATE_LIMITED },
-    });
+    await withFooter({ status: "idle", usage: { usage: FIGURED_RATE_LIMITED } });
   }
 
-  it("draws no reading age on the enduring line", async () => {
+  it("draws no reading age on the usage line", async () => {
     // Arrange / Act
     await withFiguredRateLine();
     // Assert
-    expect(harness.$(".footer-strip .footer-activity-enduring [data-age]")).toBeNull();
+    expect(harness.$(".footer-strip .footer-activity-usage [data-age]")).toBeNull();
   });
 
   it("draws no usage-unread cell any more", async () => {
@@ -1677,7 +1585,7 @@ describe("the usage line the strip cannot fit", () => {
     await withFiguredRateLine();
     // Assert
     expect(harness.$(".footer-activity")?.title).toBe(
-      harness.text(".footer-activity-enduring"),
+      harness.text(".footer-activity-usage"),
     );
   });
 

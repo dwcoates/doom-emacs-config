@@ -13,7 +13,7 @@
  * lifecycle.
  *
  * NOTHING HERE COMPOSES ANYTHING. The value is the daemon's `text`, verbatim,
- * or `null` when the pushed view carries no compaction activity at all — and a
+ * or `null` when the pushed view carries none — and a
  * `null` means the reader is shown nothing, never a placeholder this end
  * invented.
  *
@@ -31,7 +31,7 @@ let standing: string | null = null;
 const listeners = createListeners<[string | null]>();
 
 /**
- * The footer pushed a view whose activity is (or is no longer) a compaction.
+ * The footer pushed a view that carries (or no longer carries) a compaction line.
  *
  * Idempotent: an unchanged line publishes nothing, so a push that moved some
  * other cell does not churn every subscriber.

@@ -133,8 +133,8 @@ func TestANetworkTheShimCannotReachIsANetworkFaultOnTheFooterAndTheRoster(t *tes
 	view := awaitFooter(t, f, footer, "the footer's network fault", func(v *frontendv1.FooterView) bool {
 		return v.GetStrip().GetStatus().GetNetworkFault().GetOffline() != nil
 	})
-	if got := view.GetStrip().GetStatus().GetNetworkFault().GetActivity().GetSalient().GetOffline().GetText(); got != "cannot reach api.anthropic.com: no route to host" {
-		t.Fatalf("offline line = %q, want the shim's own observation", got)
+	if got := view.GetStrip().GetStatus().GetNetworkFault().GetActivity().GetCause().GetText(); got != "this machine cannot reach the network" {
+		t.Fatalf("network fault cause = %q, want the plain-English one", got)
 	}
 	awaitRoster(t, f.d, f.d.WatchRoster(), "the roster's network fault", func(r *frontendv1.RosterPush) bool {
 		return rosterRow(r, f.ws.GetId()).GetNetworkFault() != nil

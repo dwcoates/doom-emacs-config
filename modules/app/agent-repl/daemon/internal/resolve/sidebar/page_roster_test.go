@@ -363,7 +363,7 @@ func TestAReSelectionNotesNoNewVisit(t *testing.T) {
 // start into a lapsed cache does.
 func (rig *pageRig) gateStanding(t *testing.T) {
 	t.Helper()
-	footerOf(t, rig.sidebarResolver).SetColdGate("a", footer.ColdGate{Standing: true, Cost: footer.FiguredLine{Lead: "cold"}})
+	footerOf(t, rig.sidebarResolver).SetColdGate("a", footer.ColdGate{Standing: true})
 	rig.FooterStatusChanged("a")
 }
 

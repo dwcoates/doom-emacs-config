@@ -195,6 +195,7 @@ func (r *resolver) agentReplFault(s *wsState, log dlog.Logger) *frontendv1.Foote
 		return r.agentReplByFault(s, log)
 	}
 	arm := &frontendv1.FooterStatusAgentReplFault{}
+	substatus := ""
 	switch {
 	case s.link == shimclient.LinkDialing:
 		// THE SHIM IS BEING DIALED: the session is booting, which the
@@ -207,14 +208,17 @@ func (r *resolver) agentReplFault(s *wsState, log dlog.Logger) *frontendv1.Foote
 		log.Debug("daemon.footer.status_decision", "selected a footer status branch: case s.link == shimclient.LinkRedialing", dlog.Context{"function": "status", "branch": "case s.link == shimclient.LinkRedialing"})
 		arm.Substatus = &frontendv1.FooterStatusAgentReplFault_Severed{
 			Severed: &frontendv1.FooterSubStatusAgentReplFaultSevered{}}
+		substatus = health.FaultSubStatusSevered
 	case s.link == shimclient.LinkDead && s.everConnected:
 		log.Debug("daemon.footer.status_decision", "selected a footer status branch: case s.link == shimclient.LinkDead && s.everConnected", dlog.Context{"function": "status", "branch": "case s.link == shimclient.LinkDead && s.everConnected"})
 		arm.Substatus = &frontendv1.FooterStatusAgentReplFault_Dead{
 			Dead: &frontendv1.FooterSubStatusAgentReplFaultDead{}}
+		substatus = health.FaultSubStatusDead
 	case s.link == shimclient.LinkDead:
 		log.Debug("daemon.footer.status_decision", "selected a footer status branch: case s.link == shimclient.LinkDead", dlog.Context{"function": "status", "branch": "case s.link == shimclient.LinkDead"})
 		arm.Substatus = &frontendv1.FooterStatusAgentReplFault_StartFailed{
 			StartFailed: &frontendv1.FooterSubStatusAgentReplFaultStartFailed{}}
+		substatus = health.FaultSubStatusStartFailed
 	case s.hostStream != s.webStream && s.turn == nil && !s.servedOverBrokenHop:
 		log.Debug("daemon.footer.status_decision", "selected a footer status branch: case s.hostStream != s.webStream", dlog.Context{"function": "status", "branch": "case s.hostStream != s.webStream"})
 		// SEVERED MEANS ACTUALLY SEVERED (owner ruling, 2026-10-31: a
@@ -234,6 +238,9 @@ func (r *resolver) agentReplFault(s *wsState, log dlog.Logger) *frontendv1.Foote
 		// every workspace nobody is viewing blue.
 		arm.Substatus = &frontendv1.FooterStatusAgentReplFault_Severed{
 			Severed: &frontendv1.FooterSubStatusAgentReplFaultSevered{}}
+		arm.Activity = cause(causeReaderCutOff, s.hopDownAt)
+		return &frontendv1.FooterStatus{
+			Status: &frontendv1.FooterStatus_AgentReplFault{AgentReplFault: arm}}
 	default:
 		log.Debug("daemon.footer.status_decision", "selected a footer status branch: default", dlog.Context{"function": "status", "branch": "default"})
 		// THE LINK SERVES. Only a standing agent-repl fault, or the last
@@ -247,8 +254,11 @@ func (r *resolver) agentReplFault(s *wsState, log dlog.Logger) *frontendv1.Foote
 		log.Debug("daemon.footer.status_decision", "selected a footer status branch: an agent-repl turn fault stands", dlog.Context{"function": "status", "branch": "an agent-repl turn fault stands", "cause": s.turnFault.words.Cause})
 		arm.Substatus = &frontendv1.FooterStatusAgentReplFault_TurnDied{
 			TurnDied: &frontendv1.FooterSubStatusAgentReplFaultTurnDied{}}
+		arm.Activity = cause(s.turnFault.words.Plainly(), s.turnFault.at)
+		return &frontendv1.FooterStatus{
+			Status: &frontendv1.FooterStatus_AgentReplFault{AgentReplFault: arm}}
 	}
-	arm.Activity = r.agentReplFaultActivity(s, log)
+	arm.Activity = r.agentReplCause(s, substatus, log)
 	return &frontendv1.FooterStatus{
 		Status: &frontendv1.FooterStatus_AgentReplFault{AgentReplFault: arm}}
 }
@@ -268,7 +278,7 @@ func (r *resolver) starting(s *wsState, log dlog.Logger) *frontendv1.FooterStatu
 	log.Debug("daemon.footer.status_decision", "selected a footer status branch: the session is booting",
 		dlog.Context{"function": "status", "branch": "the session is booting", "link_seen": s.linkSeen})
 	return &frontendv1.FooterStatus{Status: &frontendv1.FooterStatus_Starting{
-		Starting: &frontendv1.FooterStatusStarting{Activity: r.startingActivity(s)}}}
+		Starting: &frontendv1.FooterStatusStarting{Activity: r.usage(s)}}}
 }
 
 // agentReplByFault resolves the agent-repl step a STANDING FAULT OF THE
@@ -307,7 +317,7 @@ func (r *resolver) agentReplByFault(s *wsState, log dlog.Logger) *frontendv1.Foo
 	}
 	log.Debug("daemon.footer.status_decision", "selected a footer status branch: agent-repl fault by standing fault",
 		dlog.Context{"function": "status", "branch": "agent-repl fault by standing fault", "kind": fault.Kind})
-	arm.Activity = r.agentReplFaultActivity(s, log)
+	arm.Activity = faultCause(fault)
 	return &frontendv1.FooterStatus{
 		Status: &frontendv1.FooterStatus_AgentReplFault{AgentReplFault: arm}}
 }
@@ -332,7 +342,7 @@ func (r *resolver) daemonImpaired(s *wsState, log dlog.Logger) *frontendv1.Foote
 		AgentReplFault: &frontendv1.FooterStatusAgentReplFault{
 			Substatus: &frontendv1.FooterStatusAgentReplFault_DaemonImpaired{
 				DaemonImpaired: &frontendv1.FooterSubStatusAgentReplFaultDaemonImpaired{}},
-			Activity: r.agentReplFaultActivity(s, log),
+			Activity: faultCause(fault),
 		}}}
 }
 
@@ -372,7 +382,7 @@ func (r *resolver) closing(s *wsState, log dlog.Logger) *frontendv1.FooterStatus
 	if s.closing == nil {
 		return nil
 	}
-	arm := &frontendv1.FooterStatusFinishing{Activity: r.closingActivity(s)}
+	arm := &frontendv1.FooterStatusFinishing{Activity: finishingActivity(s)}
 	switch {
 	case !s.closing.Standing:
 		arm.Substatus = &frontendv1.FooterStatusFinishing_Blocked{Blocked: &frontendv1.FooterSubStatusFinishBlocked{}}
@@ -398,7 +408,7 @@ func (r *resolver) interrupted(s *wsState) *frontendv1.FooterStatus {
 	if s.interrupted == nil {
 		return nil
 	}
-	arm := &frontendv1.FooterStatusInterrupted{Activity: r.interruptedActivity(s)}
+	arm := &frontendv1.FooterStatusInterrupted{Activity: r.settled(s)}
 	if s.interrupted.kind == interruptedByHostShutdown {
 		arm.Substatus = &frontendv1.FooterStatusInterrupted_HostShutdown{
 			HostShutdown: &frontendv1.FooterSubStatusInterruptedByHostShutdown{}}
@@ -410,13 +420,13 @@ func (r *resolver) interrupted(s *wsState) *frontendv1.FooterStatus {
 		Status: &frontendv1.FooterStatus_Interrupted{Interrupted: arm}}
 }
 
-// loading resolves the momentary loading status. Its activity is REQUIRED: the
-// injection IS the status, so an item line always exists.
+// loading resolves the momentary loading status. The item taken on is recorded
+// (applyInjection), never drawn.
 func (r *resolver) loading(s *wsState, log dlog.Logger) *frontendv1.FooterStatus {
 	if s.loading == nil {
 		return nil
 	}
-	arm := &frontendv1.FooterStatusLoading{Activity: r.loadingActivity(s)}
+	arm := &frontendv1.FooterStatusLoading{Activity: r.usage(s)}
 	switch s.loading.kind {
 	case loadingMemory:
 		log.Debug("daemon.footer.status_decision", "selected a footer status branch: case loadingMemory", dlog.Context{"function": "status", "branch": "case loadingMemory"})
@@ -468,7 +478,7 @@ func (r *resolver) vendorFault(s *wsState, log dlog.Logger) *frontendv1.FooterSt
 		}
 		log.Debug("daemon.footer.status_decision", "selected a footer status branch: vendor fault by standing fault",
 			dlog.Context{"function": "status", "branch": "vendor fault by standing fault", "kind": fault.Kind})
-		arm.Activity = r.vendorFaultActivity(s)
+		arm.Activity = vendorCause(faultCause(fault), nil)
 		return &frontendv1.FooterStatus{Status: &frontendv1.FooterStatus_VendorFault{VendorFault: arm}}
 	}
 	if s.blocked == nil {
@@ -483,7 +493,7 @@ func (r *resolver) vendorFault(s *wsState, log dlog.Logger) *frontendv1.FooterSt
 			log.Debug("daemon.footer.status_decision", "selected a footer status branch: a vendor turn fault stands", dlog.Context{"function": "status", "branch": "a vendor turn fault stands", "cause": s.turnFault.words.Cause})
 			return &frontendv1.FooterStatus{Status: &frontendv1.FooterStatus_VendorFault{VendorFault: &frontendv1.FooterStatusVendorFault{
 				Substatus: &frontendv1.FooterStatusVendorFault_VendorError{VendorError: &frontendv1.FooterSubStatusVendorFaultVendorError{}},
-				Activity:  r.vendorFaultActivity(s),
+				Activity:  vendorCause(cause(s.turnFault.words.Plainly(), s.turnFault.at), s.turnFault.retryAt),
 			}}}
 		}
 		// A TURN WHOSE CALL THE VENDOR IS RETRYING CANNOT ADVANCE, so it is a
@@ -493,10 +503,10 @@ func (r *resolver) vendorFault(s *wsState, log dlog.Logger) *frontendv1.FooterSt
 		log.Debug("daemon.footer.status_decision", "selected a footer status branch: the turn's call is being retried", dlog.Context{"function": "status", "branch": "the turn's call is being retried", "agent_repl_retry": s.vendorRetry != nil})
 		return &frontendv1.FooterStatus{Status: &frontendv1.FooterStatus_VendorFault{VendorFault: &frontendv1.FooterStatusVendorFault{
 			Substatus: &frontendv1.FooterStatusVendorFault_ApiRetrying{ApiRetrying: &frontendv1.FooterSubStatusVendorFaultApiRetrying{}},
-			Activity:  r.vendorFaultActivity(s),
+			Activity:  s.retryingActivity(),
 		}}}
 	}
-	arm := &frontendv1.FooterStatusVendorFault{Activity: r.vendorFaultActivity(s)}
+	arm := &frontendv1.FooterStatusVendorFault{Activity: s.blockedActivity()}
 	switch s.blocked.kind {
 	case blockedAuth:
 		log.Debug("daemon.footer.status_decision", "selected a footer status branch: case blockedAuth", dlog.Context{"function": "status", "branch": "case blockedAuth"})
@@ -637,24 +647,24 @@ func mergeWaitingOnUser(s *wsState) *frontendv1.FooterStatusMerging {
 	if s.merge.Step != StepConflictResolution && s.merge.Step != StepFixing {
 		return nil
 	}
-	salient := &frontendv1.FooterStatusMergingSalient{}
+	line := &frontendv1.FooterStatusMergingLine{}
 	switch {
 	case len(s.permissionOrder) > 0:
 		ask := s.permissions[s.permissionOrder[0]]
-		salient.At = stamp(ask.at)
-		salient.Kind = &frontendv1.FooterStatusMergingSalient_GatedCall{
+		line.At = stamp(ask.at)
+		line.Line = &frontendv1.FooterStatusMergingLine_GatedCall{
 			GatedCall: &frontendv1.FooterStatusActivityGatedCall{Text: ask.text}}
 	case len(s.questionOrder) > 0:
 		batch := s.questions[s.questionOrder[0]]
-		salient.At = stamp(batch.at)
-		salient.Kind = &frontendv1.FooterStatusMergingSalient_QuestionLead{
+		line.At = stamp(batch.at)
+		line.Line = &frontendv1.FooterStatusMergingLine_QuestionLead{
 			QuestionLead: &frontendv1.FooterStatusActivityQuestionLead{Text: batch.text}}
 	default:
 		return nil
 	}
 	return &frontendv1.FooterStatusMerging{
 		Substatus: &frontendv1.FooterStatusMerging_WaitingOnUser{WaitingOnUser: &frontendv1.FooterSubStatusMergingWaitingOnUser{}},
-		Activity:  &frontendv1.FooterStatusMergingActivity{Tier: &frontendv1.FooterStatusMergingActivity_Salient{Salient: salient}},
+		Activity:  mergingStep(line),
 	}
 }
 
@@ -662,15 +672,19 @@ func mergeWaitingOnUser(s *wsState) *frontendv1.FooterStatusMerging {
 // failed merge naming no area is an orchestrator defect, recorded at ERROR and
 // drawn with no substatus rather than a made-up one.
 func (r *resolver) mergeFailed(s *wsState, log dlog.Logger) *frontendv1.FooterStatus {
-	arm := &frontendv1.FooterStatusMergeFailed{Activity: r.mergingActivity(s)}
+	arm := &frontendv1.FooterStatusMergeFailed{}
+	why := causeMergeOther
 	switch s.merge.FailedArea {
 	case FailedConflicts:
+		why = causeMergeConflicts
 		arm.Substatus = &frontendv1.FooterStatusMergeFailed_Conflicts{Conflicts: &frontendv1.FooterSubStatusMergeFailedConflicts{}}
 	case FailedTests:
+		why = causeMergeTests
 		arm.Substatus = &frontendv1.FooterStatusMergeFailed_Tests{Tests: &frontendv1.FooterSubStatusMergeFailedTests{}}
 	case FailedOther:
 		arm.Substatus = &frontendv1.FooterStatusMergeFailed_Other{Other: &frontendv1.FooterSubStatusMergeFailedOther{}}
 	case FailedHook:
+		why = causeMergeHook
 		arm.Substatus = &frontendv1.FooterStatusMergeFailed_Hook{Hook: &frontendv1.FooterSubStatusMergeFailedHook{}}
 	default:
 		log.Error("daemon.footer.merge_failed_area", "a failed merge names no area; it is drawn with no substatus",
@@ -680,6 +694,7 @@ func (r *resolver) mergeFailed(s *wsState, log dlog.Logger) *frontendv1.FooterSt
 				"remediation":         "set MergeFacts.FailedArea with every failed state",
 			})
 	}
+	arm.Activity = cause(why, s.mergeFailedAt)
 	log.Debug("daemon.footer.status_decision", "selected a footer status branch: merge failed", dlog.Context{"function": "status", "branch": "merge failed", "area": string(s.merge.FailedArea)})
 	return &frontendv1.FooterStatus{Status: &frontendv1.FooterStatus_MergeFailed{MergeFailed: arm}}
 }
@@ -688,58 +703,38 @@ func (r *resolver) mergeFailed(s *wsState, log dlog.Logger) *frontendv1.FooterSt
 func (r *resolver) merged(s *wsState, log dlog.Logger) *frontendv1.FooterStatus {
 	log.Debug("daemon.footer.status_decision", "selected a footer status branch: merged", dlog.Context{"function": "status", "branch": "merged"})
 	return &frontendv1.FooterStatus{Status: &frontendv1.FooterStatus_Merged{
-		Merged: &frontendv1.FooterStatusMerged{Activity: r.mergingActivity(s)}}}
+		Merged: &frontendv1.FooterStatusMerged{Activity: r.settled(s)}}}
 }
 
 // waiting resolves the rung on which the session waits on the user: an
-// interrupt landing, a permission gate, a question gate, or a cold gate. Its
-// activity is REQUIRED: every one of them has a composable line by
-// construction.
+// interrupt landing, a permission gate, a question gate, or a cold gate. What
+// each gate asks is its card's, so a gate's cell shows the account's usage.
 //
 // A GATE IS NAMED BY ITS OWN STATUS (owner ruling, 2026-10-08): a permission
 // gate draws `permission` and a question gate `question`, both green, never
 // `waiting`. The interrupt and the cold gate keep `waiting`.
 func (r *resolver) waiting(s *wsState, log dlog.Logger) *frontendv1.FooterStatus {
 	arm := &frontendv1.FooterStatusWaiting{}
-	// EACH STEP AND THE SALIENT LINE THAT EXPLAINS IT ARE ONE DECISION, so a
-	// waiting step can never stand without its line.
 	switch {
 	case s.interrupting:
 		log.Debug("daemon.footer.status_decision", "selected a footer status branch: case s.interrupting", dlog.Context{"function": "status", "branch": "case s.interrupting"})
 		arm.Substatus = &frontendv1.FooterStatusWaiting_Interrupting{
 			Interrupting: &frontendv1.FooterSubStatusWaitingInterrupting{}}
-		arm.Activity = waitingSalient(s.interruptingAt, func(w *frontendv1.FooterStatusWaitingSalient) {
-			w.Kind = &frontendv1.FooterStatusWaitingSalient_Interrupting{
-				Interrupting: &frontendv1.FooterStatusActivityInterrupting{Text: interruptingLine}}
-		})
+		arm.Activity = &frontendv1.FooterStatusWaitingActivity{Line: &frontendv1.FooterStatusWaitingActivity_Interrupting{
+			Interrupting: &frontendv1.FooterStatusWaitingInterruptingLine{}}}
 	case len(s.permissionOrder) > 0:
 		log.Debug("daemon.footer.status_decision", "selected a footer status branch: case len(s.permissionOrder) > 0", dlog.Context{"function": "status", "branch": "case len(s.permissionOrder) > 0"})
-		ask := s.permissions[s.permissionOrder[0]]
-		return &frontendv1.FooterStatus{Status: &frontendv1.FooterStatus_Permission{Permission: &frontendv1.FooterStatusPermission{
-			Activity: &frontendv1.FooterStatusPermissionActivity{Salient: &frontendv1.FooterStatusPermissionSalient{
-				At: stamp(ask.at),
-				Kind: &frontendv1.FooterStatusPermissionSalient_GatedCall{
-					GatedCall: &frontendv1.FooterStatusActivityGatedCall{Text: ask.text}},
-			}},
-		}}}
+		return &frontendv1.FooterStatus{Status: &frontendv1.FooterStatus_Permission{
+			Permission: &frontendv1.FooterStatusPermission{Activity: r.usage(s)}}}
 	case len(s.questionOrder) > 0:
 		log.Debug("daemon.footer.status_decision", "selected a footer status branch: case len(s.questionOrder) > 0", dlog.Context{"function": "status", "branch": "case len(s.questionOrder) > 0"})
-		batch := s.questions[s.questionOrder[0]]
-		return &frontendv1.FooterStatus{Status: &frontendv1.FooterStatus_Question{Question: &frontendv1.FooterStatusQuestion{
-			Activity: &frontendv1.FooterStatusQuestionActivity{Salient: &frontendv1.FooterStatusQuestionSalient{
-				At: stamp(batch.at),
-				Kind: &frontendv1.FooterStatusQuestionSalient_QuestionLead{
-					QuestionLead: &frontendv1.FooterStatusActivityQuestionLead{Text: batch.text}},
-			}},
-		}}}
+		return &frontendv1.FooterStatus{Status: &frontendv1.FooterStatus_Question{
+			Question: &frontendv1.FooterStatusQuestion{Activity: r.usage(s)}}}
 	case s.coldGate.Standing:
 		log.Debug("daemon.footer.status_decision", "selected a footer status branch: case s.coldGate.Standing", dlog.Context{"function": "status", "branch": "case s.coldGate.Standing"})
 		arm.Substatus = &frontendv1.FooterStatusWaiting_ColdGate{
 			ColdGate: &frontendv1.FooterSubStatusWaitingColdGate{}}
-		arm.Activity = waitingSalient(s.coldGateAt, func(w *frontendv1.FooterStatusWaitingSalient) {
-			w.Kind = &frontendv1.FooterStatusWaitingSalient_ColdGateCost{
-				ColdGateCost: coldGateCostLine(s.coldGate.Cost)}
-		})
+		arm.Activity = &frontendv1.FooterStatusWaitingActivity{Line: &frontendv1.FooterStatusWaitingActivity_Usage{Usage: r.usage(s)}}
 	default:
 		log.Debug("daemon.footer.status_decision", "selected a footer status branch: default", dlog.Context{"function": "status", "branch": "default"})
 		return nil
@@ -753,7 +748,7 @@ func (r *resolver) waiting(s *wsState, log dlog.Logger) *frontendv1.FooterStatus
 // IT INVENTS NO VOCABULARY (owner ruling, 2026-09-14). The status is
 // `thinking`; the step is the one the chosen remediation already has — the
 // SAME `compacting` step the vendor's auto-compaction takes, so the two read
-// alike — and the line is the daemon's own progress sentence.
+// alike. Its progress is the gate's card's (compactionProgress).
 func (r *resolver) coldGateAnswer(s *wsState, log dlog.Logger) *frontendv1.FooterStatus {
 	if s.coldAnswer == nil {
 		return nil
@@ -795,16 +790,11 @@ func (r *resolver) wakeup(s *wsState) *frontendv1.FooterStatus {
 			Waiting: &frontendv1.FooterStatusWaiting{
 				Substatus: &frontendv1.FooterStatusWaiting_Wakeup{
 					Wakeup: &frontendv1.FooterSubStatusWaitingWakeup{}},
-				Activity: waitingSalient(s.wakeup.at, func(w *frontendv1.FooterStatusWaitingSalient) {
-					w.Kind = &frontendv1.FooterStatusWaitingSalient_Wakeup{Wakeup: wakeup}
-				}),
+				Activity: &frontendv1.FooterStatusWaitingActivity{Line: &frontendv1.FooterStatusWaitingActivity_Wakeup{Wakeup: wakeup}},
 			},
 		},
 	}
 }
-
-// interruptingLine is the waiting · interrupting step's line.
-const interruptingLine = "stopping the current turn…"
 
 // thinking resolves the turn's step, or nil when no turn is in flight.
 //
@@ -850,7 +840,7 @@ func (r *resolver) updating(s *wsState) *frontendv1.FooterStatus {
 		return nil
 	}
 	return &frontendv1.FooterStatus{Status: &frontendv1.FooterStatus_Updating{
-		Updating: &frontendv1.FooterStatusUpdating{Activity: r.updatingActivity(s)}}}
+		Updating: &frontendv1.FooterStatusUpdating{Activity: r.usage(s)}}}
 }
 
 // background resolves detached work running, or correspondence awaited from
@@ -865,7 +855,7 @@ func (r *resolver) background(s *wsState) *frontendv1.FooterStatus {
 	if !s.detachedLive() && s.awaiting == "" {
 		return nil
 	}
-	background := &frontendv1.FooterStatusBackground{Activity: r.backgroundActivity(s)}
+	background := &frontendv1.FooterStatusBackground{Activity: r.settled(s)}
 	if s.awaiting != "" {
 		background.Awaiting = &frontendv1.FooterStatusBackgroundAwaiting{AwaitedName: s.awaiting}
 	}
@@ -888,14 +878,15 @@ func (r *resolver) degraded(s *wsState, log dlog.Logger) *frontendv1.FooterStatu
 		log.Debug("daemon.footer.status_decision", "selected a footer status branch: case s.stateUnreported", dlog.Context{"function": "status", "branch": "case s.stateUnreported"})
 		arm.Substatus = &frontendv1.FooterStatusDegraded_StateUnreported{
 			StateUnreported: &frontendv1.FooterSubStatusDegradedStateUnreported{}}
+		arm.Activity = cause(causeStateUnreported, s.stateUnreportedAt)
 	case s.degraded:
 		log.Debug("daemon.footer.status_decision", "selected a footer status branch: case s.degraded", dlog.Context{"function": "status", "branch": "case s.degraded"})
 		arm.Substatus = &frontendv1.FooterStatusDegraded_Observation{
 			Observation: &frontendv1.FooterSubStatusDegradedObservation{}}
+		arm.Activity = cause(causeObservation, s.degradedAt)
 	default:
 		return nil
 	}
-	arm.Activity = r.idleActivity(s)
 	return &frontendv1.FooterStatus{Status: &frontendv1.FooterStatus_Degraded{Degraded: arm}}
 }
 
@@ -905,7 +896,7 @@ func (r *resolver) degraded(s *wsState, log dlog.Logger) *frontendv1.FooterStatu
 // (`vendor_fault`, `agent_repl_fault`), owner ruling 2026-10-06, so the
 // `turn_failed` arm is no longer emitted.
 func (r *resolver) idle(s *wsState) *frontendv1.FooterStatus {
-	arm := &frontendv1.FooterStatusIdle{Activity: r.idleActivity(s)}
+	arm := &frontendv1.FooterStatusIdle{Activity: r.settled(s)}
 	if s.turnEverRan {
 		arm.Substatus = &frontendv1.FooterStatusIdle_Done{Done: &frontendv1.FooterSubStatusIdleDone{}}
 	} else {
@@ -1023,31 +1014,4 @@ func StatusWords(status *frontendv1.FooterStatus) string {
 		words += " · " + strings.ReplaceAll(sub, "_", " ")
 	}
 	return words
-}
-
-// coldGateCostLine is the cold gate's cost line on the wire: the whole line
-// and the parts it is exactly made of, the figure carrying its window fill.
-func coldGateCostLine(c FiguredLine) *frontendv1.FooterStatusActivityColdGateCost {
-	return &frontendv1.FooterStatusActivityColdGateCost{
-		Text:   c.Text(),
-		Lead:   c.Lead,
-		Figure: c.wireFigure(),
-		Tail:   c.Tail,
-	}
-}
-
-// wire is the line in its parts on the wire, nil for a line with none. Every
-// line drawn around one cold-gate figure that is not the gate's own cost line
-// takes its parts from here.
-func (c *FiguredLine) wire() *frontendv1.FooterColdGateFiguredLine {
-	if c == nil {
-		return nil
-	}
-	return &frontendv1.FooterColdGateFiguredLine{Lead: c.Lead, Figure: c.wireFigure(), Tail: c.Tail}
-}
-
-// wireFigure is the line's figure on the wire, carrying the window fill that
-// is its color. Every wire shape around a cold-gate figure takes it from here.
-func (c FiguredLine) wireFigure() *frontendv1.FooterColdGateFigure {
-	return &frontendv1.FooterColdGateFigure{Text: c.Figure, WindowFill: c.WindowFill}
 }
