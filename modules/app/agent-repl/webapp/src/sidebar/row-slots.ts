@@ -13,6 +13,19 @@ const log = createLogger("webapp.sidebar.row-slots");
 /** The attribute a space's header names its lead's `WorkspaceRef.id` on: the header is the lead's row. */
 export const SPACE_LEAD_ATTRIBUTE = "data-space-lead";
 
+/** Every element drawn for one workspace: its row, or the space header that is its lead's row. */
+const DRAWN_SELECTOR = `[data-roster-row], [${SPACE_LEAD_ATTRIBUTE}]`;
+
+/** The `WorkspaceRef.id` ELEMENT, a row or a space's header, is drawn for; null for any other element. */
+export function drawnIdOf(element: Element | null): string | null {
+  return element?.getAttribute("data-roster-row") ?? element?.getAttribute(SPACE_LEAD_ATTRIBUTE) ?? null;
+}
+
+/** Every row and space header drawn under ROOT, in document order. */
+export function drawnSelectables(root: ParentNode): HTMLElement[] {
+  return queryAll<HTMLElement>(root, DRAWN_SELECTOR);
+}
+
 /** One painted slot and the `WorkspaceRef.id` of the row it sits in. */
 export interface RowSlot {
   slot: HTMLElement;
@@ -27,9 +40,8 @@ export interface RowSlot {
  */
 export function rowSlots(root: ParentNode, className: string, operation: string, context: Record<string, unknown>): RowSlot[] {
   return queryAll<HTMLElement>(root, `.${className}`).map((slot) => {
-    const owner = slot.closest(`[data-roster-row], [${SPACE_LEAD_ATTRIBUTE}]`);
-    const id = owner?.getAttribute("data-roster-row") ?? owner?.getAttribute(SPACE_LEAD_ATTRIBUTE);
-    if (id === undefined || id === null) {
+    const id = drawnIdOf(slot.closest(DRAWN_SELECTOR));
+    if (id === null) {
       log.error("a {class_name} slot sits outside any roster row", { operation, context }, { class_name: className });
       throw new Error(`sidebar ${className}: a slot outside any roster row`);
     }

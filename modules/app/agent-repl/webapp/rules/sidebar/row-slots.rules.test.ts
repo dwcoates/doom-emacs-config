@@ -18,3 +18,14 @@ describe("rowSlots", () => {
     }
   });
 });
+
+describe("drawnSelectables", () => {
+  it("is the one query of rows and space headers together", () => {
+    // Arrange
+    const source = (file: string): string => readFileSync(join(__dirname, "..", "..", "src", "sidebar", file), "utf8");
+
+    // Act / Assert
+    expect(source("sidebar.ts")).toContain("drawnSelectables(body)");
+    expect(source("sidebar.ts")).not.toContain("[data-roster-row], [");
+  });
+});

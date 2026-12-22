@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
-import { rowSlots } from "../../src/sidebar/row-slots.js";
+import { SPACE_LEAD_ATTRIBUTE, drawnIdOf, drawnSelectables, rowSlots } from "../../src/sidebar/row-slots.js";
 import { captureLogRecords } from "../log-capture.js";
 
 /** A roster row box for ID under ROOT, holding one slot of CLASS_NAME. */
@@ -58,5 +58,31 @@ describe("rowSlots", () => {
     capture.logger.flush();
     await Promise.resolve();
     expect(capture.sent.find((r) => r.operation === "sidebar.test.orphan-slot")?.level.case).toBe("error");
+  });
+});
+
+/** An element carrying ATTRIBUTE set to ID. */
+function marked(attribute: string, id: string): HTMLElement {
+  const element = document.createElement("div");
+  element.setAttribute(attribute, id);
+  return element;
+}
+
+describe("drawnSelectables and drawnIdOf", () => {
+  it("answers every row and space header, in document order", () => {
+    // Arrange
+    const root = document.createElement("div");
+    root.append(marked(SPACE_LEAD_ATTRIBUTE, "lead"), document.createElement("div"), marked("data-roster-row", "a"));
+
+    // Act
+    const got = drawnSelectables(root).map((element) => drawnIdOf(element));
+
+    // Assert
+    expect(got).toEqual(["lead", "a"]);
+  });
+
+  it("names no workspace for an element that is neither", () => {
+    // Act / Assert
+    expect([drawnIdOf(document.createElement("div")), drawnIdOf(null)]).toEqual([null, null]);
   });
 });

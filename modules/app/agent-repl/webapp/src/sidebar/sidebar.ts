@@ -58,7 +58,7 @@ import { disposeWorkspaceRoster, drawWorkspaceRosterCounted, rosterDrawChanged }
 import { nextFrame, oncePerFrame } from "../frame.js";
 import { guardMalformedNow } from "../rpc/guard.js";
 import { paintCurrent, placeOpenRowDetails } from "./row.js";
-import { SPACE_LEAD_ATTRIBUTE } from "./row-slots.js";
+import { drawnIdOf, drawnSelectables } from "./row-slots.js";
 import { installBandFit } from "./band-fit.js";
 import { createAppSwitcher, disposeThreadList, drawThreadList, showsChat, type AppSwitcher } from "./threads.js";
 import { applySearch, createRailSearch, type RailSearch } from "./search.js";
@@ -66,7 +66,7 @@ import { createChatSearch } from "./chat-search.js";
 import { createSelectionEdge } from "./selection-edge.js";
 import { installWallPhase, type WallPhaseEnv } from "./wall-phase.js";
 import { createUnseenGate, unseenEnv, type UnseenEnv } from "./unseen.js";
-import { placeChildren, queryAll } from "../dom.js";
+import { placeChildren } from "../dom.js";
 import { createSelectionFade } from "./selection-fade.js";
 import { createFoldFade } from "./fold-fade.js";
 import { createRailScrollKeep } from "./scroll-keep.js";
@@ -630,8 +630,8 @@ function mountSidebarIn(
       let rows = 0;
       // A SPACE'S HEADER IS ITS LEAD'S ROW (`space-header.ts`): the page of a
       // lead shown highlights its header as a row's highlights the row.
-      for (const row of queryAll<HTMLElement>(body, `[data-roster-row], [${SPACE_LEAD_ATTRIBUTE}]`)) {
-        const highlighted = (row.getAttribute("data-roster-row") ?? row.getAttribute(SPACE_LEAD_ATTRIBUTE)) === id;
+      for (const row of drawnSelectables(body)) {
+        const highlighted = drawnIdOf(row) === id;
         paintCurrent(row, highlighted);
         if (highlighted) rows += 1;
       }
