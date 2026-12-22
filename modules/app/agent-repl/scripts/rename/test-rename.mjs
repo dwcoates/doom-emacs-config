@@ -3,10 +3,10 @@
 // No git runs: a case's tree is a directory of its own, moved with the
 // filesystem.
 
-import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync, existsSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readlinkSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { learnLine, learnPath, matchCase, run } from "./rename.mjs";
+import { learnLine, learnPath, matchCase, productContext, productLine, run } from "./rename.mjs";
 
 let failed = 0;
 function check(name, got, want) {
@@ -87,6 +87,69 @@ for (const [name, path, want] of [
   check(name, learnPath(path), want);
 }
 
+// ---- product: the elisp names of a tree ----
+const ELISP_TREE = {
+  "lisp/core.el": "(defun agent-repl-send (ws) (agent-repl--log ws))\n(make-temp-file \"agent-repl-capture-x\")\n(f \"agent-repl-0054899b8c24-emacs-9A8fUl\")\n(g \"agent-repl-install\")\n",
+  "skills/agent-repl-install/SKILL.md": "the skill\n",
+  "src/agent-repl-hooks.ts": "export {}\n",
+  "lisp/hooks.el": "(make-temp-file \"agent-repl-hooks\")\n",
+  "bin/thing": null,
+};
+const context = productContext(Object.keys(ELISP_TREE), (path) => ELISP_TREE[path]);
+check("product takes a defined function as an elisp name", context.elisp.has("agent-repl-send"), true);
+check("product takes a private name as an elisp name", context.elisp.has("agent-repl--log"), true);
+check("product never takes a directory's name as an elisp name", context.elisp.has("agent-repl-install"), false);
+check("product never takes a file's name as an elisp name", context.elisp.has("agent-repl-hooks"), false);
+check("product never takes a capture's name as an elisp name", context.elisp.has("agent-repl-capture-x"), false);
+check("product never takes a log file's name as an elisp name", context.elisp.has("agent-repl-0054899b8c24-emacs-9A8fUl"), false);
+
+// ---- product: lines ----
+for (const [name, path, line, want] of [
+  ["product renames the command", "a.go", "run `agent-repld workspace list`", "run `zettel workspace list`"],
+  ["product renames the command in a path", "a.sh", "daemon/bin/agent-repld --serve", "daemon/bin/zettel --serve"],
+  ["product renames the command's own documents", "a.md", "see agent-repld-api.md", "see zettel-api.md"],
+  ["product renames an elisp name", "a.go", "(agent-repl-send ws)", "(zettel-workspace-send ws)"],
+  ["product renames a private elisp name", "a.el", "(agent-repl--log ws)", "(zettel-workspace--log ws)"],
+  ["product renames a private elisp name no file of the tree holds", "a.md", "`agent-repl--gone`", "`zettel-workspace--gone`"],
+  ["product renames the private prefix", "a.sh", "'\\(agent-repl--(log|info)'", "'\\(zettel-workspace--(log|info)'"],
+  ["product renames the prefix a name is interned from", "a.el", '(intern (format "agent-repl-%s-%s" a b))', '(intern (format "zettel-workspace-%s-%s" a b))'],
+  ["product renames the customization group's prefix", "a.el", '  :prefix "agent-repl-")', '  :prefix "zettel-workspace-")'],
+  ["product renames a log file's prefix plainly", "a.el", '(format "agent-repl-%s-emacs-" id)', '(format "zettel-%s-emacs-" id)'],
+  ["product renames a log file's prefix plainly in Go", "a.go", 'prefix := "agent-repl-" + id', 'prefix := "zettel-" + id'],
+  ["product renames a skill plainly", "a.md", "the `agent-repl-install` skill", "the `zettel-install` skill"],
+  ["product renames a name no .el file holds plainly", "a.go", '"agent-repl-wifi"', '"zettel-wifi"'],
+  ["product renames a feature symbol", "a.el", "(require 'agent-repl)", "(require 'zettel-workspace)"],
+  ["product renames the customization group", "a.el", "(defgroup agent-repl nil", "(defgroup zettel-workspace nil"],
+  ["product renames the data directory's setting", "a.el", "(defcustom agent-repl-zettel-directory \"~/zettel/\"", "(defcustom zettel-directory \"~/zettel/\""],
+  ["product renames the elisp's manifest system", "a.json", '"system": "agent-repl-emacs",', '"system": "zettel-workspace-emacs",'],
+  ["product renames the name in prose", "a.md", "When agent-repl starts, it reads", "When Zettel starts, it reads"],
+  ["product renames the name closing a sentence", "a.md", "This is agent-repl.", "This is Zettel."],
+  ["product renames the name in a comment", "a.go", "// agent-repl owns the socket", "// Zettel owns the socket"],
+  ["product keeps the name lower in code", "a.go", 'name := "agent-repl"', 'name := "zettel"'],
+  ["product keeps the name lower in backticks", "a.md", "the `agent-repl` directory", "the `zettel` directory"],
+  ["product keeps the name lower in a path", "a.md", "see ~/.cache/agent-repl/sock", "see ~/.cache/zettel/sock"],
+  ["product keeps the name lower before a file suffix", "a.md", "writes agent-repl.log there", "writes zettel.log there"],
+  ["product renames a name with a prefix of its own", "a.el", '(format "doom-agent-repl-%d" uid)', '(format "doom-zettel-%d" uid)'],
+  ["product renames the package", "a.proto", "package agentrepl.v1;", "package zettel.v1;"],
+  ["product renames a Go alias", "a.go", "agentreplv1.WorkspaceRef", "zettelv1.WorkspaceRef"],
+  ["product renames a type", "a.ts", "new AgentReplClient()", "new ZettelClient()"],
+  ["product renames a camel-case local", "a.ts", "const agentReplStateDir = x", "const zettelStateDir = x"],
+  ["product renames an env variable", "a.sh", "AGENT_REPL_STATE_DIR=/x", "ZETTEL_STATE_DIR=/x"],
+  ["product renames a snake-case name", "a.sh", "test-agent_repl_workspace.sh", "test-zettel_workspace.sh"],
+  ["product renames the launchd label", "a.go", '"com.agentrepl.shim-store"', '"com.zettel.shim-store"'],
+  ["product renames the spaced name", "a.md", "the Agent REPL window", "the Zettel window"],
+  ["product renames the capitalized hyphenated name", "a.el", '"Agent-Repl"', '"Zettel"'],
+  ["product renames the meta marker", "a.ts", "<!--agent-repl:meta-->", "<!--zettel:meta-->"],
+  ["product leaves a line without the name alone", "a.go", "nothing to see", "nothing to see"],
+]) {
+  check(name, productLine(line, path, context), want);
+}
+
+// ---- product: a second run ----
+for (const line of ["(zettel-workspace-send ws)", "run `zettel workspace list`", "When Zettel starts", "ZETTEL_STATE_DIR=/x"]) {
+  check(`product changes nothing in ${JSON.stringify(line)}`, productLine(line, "a.md", context), line);
+}
+
 // ---- run: over a tree of files ----
 // fsTree is a tree boundary with no git: the files are the ones named, and a
 // path moves with the filesystem. It records each move.
@@ -143,6 +206,18 @@ withTree(TREE, (root) => {
   check("a check run names what would change", `${checked.changed.join(",")}|${checked.moved.length}`, "zettel/main.go|1");
   check("a check run writes nothing", readFileSync(join(root, "zettel/main.go"), "utf8"), TREE["zettel/main.go"]);
   check("a check run moves nothing", moves.length, 0);
+});
+
+// ---- run: the product pass over a tree, with a symbolic link ----
+withTree({ "skills/agent-repl-help/SKILL.md": "agent-repld help\n", "lisp/a.el": "(defun agent-repl-go ())\n", "doc.md": "call `agent-repl-go`\n" }, (root) => {
+  symlinkSync("../skills/agent-repl-help", join(root, "link"));
+  const files = ["skills/agent-repl-help/SKILL.md", "lisp/a.el", "doc.md", "link"];
+  const moves = [];
+  const result = run("product", root, false, fsTree(root, files, moves));
+  check("product run rewrites text by the tree's elisp names", readFileSync(join(root, "doc.md"), "utf8"), "call `zettel-workspace-go`\n");
+  check("product run retargets a symbolic link", readlinkSync(join(root, "link")), "../skills/zettel-help");
+  check("product run moves a renamed directory's file", moves.join(","), "skills/agent-repl-help/SKILL.md>skills/zettel-help/SKILL.md");
+  check("product run reports the link among the changed", result.changed.includes("link"), true);
 });
 
 withTree({}, (root) => {

@@ -16,9 +16,22 @@
 //     permissions and the app itself) and zettel-emacs;
 //   - the user's data directory (~/zettel, the "zettel home" repository).
 // Everything else that says zettel is the feature, and is renamed.
+//
+// PASS `product`: agent-repl becomes Zettel. It runs after `learn`, which
+// frees the name. The map, by how the old name is spelled:
+//   agent-repld (the command)            -> zettel
+//   an elisp name, agent-repl-x          -> zettel-workspace-x
+//   agent-repl-zettel-directory          -> zettel-directory
+//   agent-repl in prose                  -> Zettel
+//   every other agent-repl, agent_repl,
+//   agentrepl, agentRepl                 -> zettel
+//   AgentRepl, Agent-Repl, Agent REPL    -> Zettel
+//   AGENT_REPL, AGENT-REPL               -> ZETTEL
+// An elisp name is one an .el file of the tree holds, other than the name of
+// a file, a directory, a log file or a recorded capture.
 
 import { execFileSync } from "node:child_process";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { lstatSync, mkdirSync, readFileSync, readlinkSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 // fail ends the run on a condition the tool cannot carry on from.
@@ -135,8 +148,106 @@ export function learnPath(path) {
   return learnLine(path);
 }
 
+// ---- pass: product ----------------------------------------------------------
+
+// Paths the product pass never touches: this tool states the old names, and
+// generated bindings are regenerated from the renamed sources.
+const PRODUCT_PROTECTED_PATHS = [/(^|\/)scripts\/rename\//, /(^|\/)proto\/gen\//];
+
+const OLD_NAME = /agent[-_ ]?repl/gi;
+const ELISP_NAME = /agent-repl-[A-Za-z0-9_-]*/g;
+
+// Names shaped like an elisp name that are a log file's or a capture's.
+const PRODUCT_NEVER_ELISP = [/^agent-repl-capture-/, /^agent-repl-[0-9a-f]{6,}-/, /-(emacs|daemon|shim|webapp|sidecar)-[A-Za-z0-9]*$/];
+
+// A line that builds or tests an elisp name from the bare prefix.
+const PRODUCT_ELISP_PREFIX_LINE = /\bintern\b|:prefix|fboundp|commandp/;
+
+// productContext reads what the pass must know of the whole tree: the elisp
+// names, and the names of files and directories, which are never elisp.
+export function productContext(files, read) {
+  const pathNames = new Set();
+  for (const path of files) {
+    for (const part of path.split("/")) {
+      if (part.startsWith("agent-repl-")) pathNames.add(part.split(".")[0]);
+    }
+  }
+  const elisp = new Set();
+  for (const path of files) {
+    if (!path.endsWith(".el")) continue;
+    const text = read(path);
+    if (text === null) continue;
+    for (const name of text.match(ELISP_NAME) ?? []) {
+      if (pathNames.has(name) || PRODUCT_NEVER_ELISP.some((never) => never.test(name))) continue;
+      elisp.add(name);
+    }
+  }
+  return { elisp };
+}
+
+// A comment line or a markdown file is prose, where the product is "Zettel".
+function isProse(line, path) {
+  return path.endsWith(".md") || /^\s*(\/\/|#|;|\*|\/\*|<!--)/.test(line);
+}
+
+function insideBackticks(line, at) {
+  let ticks = 0;
+  for (let i = 0; i < at; i++) if (line[i] === "`") ticks++;
+  return ticks % 2 === 1;
+}
+
+// productHyphenated answers what replaces the `agent-repl` that opens TOKEN
+// (the whole hyphenated name it begins), given the text around it.
+function productHyphenated(token, line, from, to, path, context) {
+  const before = line.slice(0, from);
+  const after = line.slice(to);
+  if (token.startsWith("agent-repl--")) return "zettel-workspace";
+  // The elisp's own requirement manifest, which zettel-emacs (the Emacs fork)
+  // must not be mistaken for.
+  if (token === "agent-repl-emacs") return "zettel-workspace";
+  if (token === "agent-repl-") return PRODUCT_ELISP_PREFIX_LINE.test(line) ? "zettel-workspace" : "zettel";
+  if (context.elisp.has(token)) return "zettel-workspace";
+  if (token === "agent-repl") {
+    // The feature and the customization group are elisp names of their own.
+    if (path.endsWith(".el") && (before.endsWith("'") || /\(defgroup $/.test(before))) return "zettel-workspace";
+    const opensWord = before === "" || /[\s(]$/.test(before);
+    const closesWord = after === "" || /^([\s,;:)']|\.(\s|$))/.test(after);
+    if (isProse(line, path) && opensWord && closesWord && !insideBackticks(line, from)) return "Zettel";
+  }
+  return "zettel";
+}
+
+export function productLine(line, path, context) {
+  return line.replace(OLD_NAME, (matched, offset) => {
+    const end = offset + matched.length;
+    if (matched === "agent-repl") {
+      const { token, from, to } = tokenAround(line, offset, end);
+      if (from === offset) {
+        if (/^agent-repld(?![a-z])/.test(token)) return "zettel\u0000";
+        if (token === "agent-repl-zettel-directory") return "\u0001";
+        return productHyphenated(token, line, from, to, path, context);
+      }
+      return /^d(?![a-z])/.test(line.slice(end)) ? "zettel\u0000" : "zettel";
+    }
+    if (matched === matched.toUpperCase()) return "ZETTEL";
+    if (matched[0] === "A" || matched.includes(" ")) return "Zettel";
+    return "zettel";
+  })
+    // The command's `d` goes with its name; the data directory's setting
+    // loses the product's name twice over.
+    .replace(/\u0000d/g, "")
+    .replace(/\u0000/g, "")
+    .replace(/\u0001-zettel-directory/g, "zettel-directory");
+}
+
 export const PASSES = {
-  learn: { protectedPaths: LEARN_PROTECTED_PATHS, line: learnLine, path: learnPath },
+  learn: { protectedPaths: LEARN_PROTECTED_PATHS, line: (line) => learnLine(line), path: (path) => learnPath(path) },
+  product: {
+    protectedPaths: PRODUCT_PROTECTED_PATHS,
+    prepare: productContext,
+    line: productLine,
+    path: (path, context) => productLine(path, path, context),
+  },
 };
 
 // ---- the transform ----------------------------------------------------------
@@ -150,8 +261,18 @@ function trackedFiles(root) {
 }
 
 // transformText applies a pass's line rule to a file's text, line by line.
-export function transformText(pass, text) {
-  return text.split("\n").map((line) => pass.line(line)).join("\n");
+export function transformText(pass, text, path = "", context = undefined) {
+  return text.split("\n").map((line) => pass.line(line, path, context)).join("\n");
+}
+
+// readLink answers a symbolic link's target, or null for anything else.
+function readLink(full) {
+  try {
+    return lstatSync(full).isSymbolicLink() ? readlinkSync(full) : null;
+  } catch (cause) {
+    if (cause.code === "ENOENT") return null;
+    fail(`reading ${full} failed: ${cause.message}`);
+  }
 }
 
 function isProtected(pass, path) {
@@ -179,27 +300,48 @@ export function run(passName, root, check, tree = gitTree(root)) {
   if (!pass) fail(`unknown pass ${JSON.stringify(passName)} (the passes are ${Object.keys(PASSES).join(", ")})`);
   const changed = [];
   const moved = [];
-  for (const path of tree.files()) {
-    if (isProtected(pass, path)) continue;
+  const files = tree.files();
+  // readText answers a file's text, or null for what has none: a binary
+  // file, a symbolic link, and a tracked path with no file (a submodule, or
+  // a file deleted and not yet committed).
+  const readText = (path) => {
     const full = join(root, path);
     let bytes;
     try {
+      if (lstatSync(full).isSymbolicLink()) return null;
       bytes = readFileSync(full);
     } catch (cause) {
-      // A tracked path with no file is a submodule or a deleted file not yet
-      // committed; neither has text to rename.
-      if (cause.code === "ENOENT" || cause.code === "EISDIR") continue;
+      if (cause.code === "ENOENT" || cause.code === "EISDIR") return null;
       fail(`reading ${path} failed: ${cause.message}`);
     }
-    if (!bytes.includes(0)) {
-      const text = bytes.toString("utf8");
-      const renamed = transformText(pass, text);
-      if (renamed !== text) {
+    return bytes.includes(0) ? null : bytes.toString("utf8");
+  };
+  const context = pass.prepare ? pass.prepare(files, readText) : undefined;
+  for (const path of files) {
+    if (isProtected(pass, path)) continue;
+    const full = join(root, path);
+    const link = readLink(full);
+    if (link !== null) {
+      // A symbolic link's text is its target, renamed like any other text.
+      const target = pass.line(link, path, context);
+      if (target !== link) {
         changed.push(path);
-        if (!check) writeFileSync(full, renamed);
+        if (!check) {
+          unlinkSync(full);
+          symlinkSync(target, full);
+        }
+      }
+    } else {
+      const text = readText(path);
+      if (text !== null) {
+        const renamed = transformText(pass, text, path, context);
+        if (renamed !== text) {
+          changed.push(path);
+          if (!check) writeFileSync(full, renamed);
+        }
       }
     }
-    const target = pass.path(path);
+    const target = pass.path(path, context);
     if (target !== path) moved.push([path, target]);
   }
   if (!check) {
