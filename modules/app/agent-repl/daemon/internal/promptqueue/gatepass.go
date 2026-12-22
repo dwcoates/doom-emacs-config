@@ -137,7 +137,7 @@ func (q *queue) agentCreatePrompts(ctx context.Context, ws ids.WorkspaceID, stan
 // createPromptAtGate reports whether H is a workspace's create prompt standing
 // waiting on the session, whoever created the workspace.
 func createPromptAtGate(h wsm.HeldPrompt) bool {
-	return h.Tombstone == nil && h.Hold != nil && *h.Hold == wsm.HoldReconnect &&
+	return standingSessionHold(h) &&
 		promptorigin.Named(h.Origin) == conversationv1.PromptOrigin_PROMPT_ORIGIN_WORKSPACE_CREATED
 }
 
