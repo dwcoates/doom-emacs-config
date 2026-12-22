@@ -1535,7 +1535,36 @@ func (c *controller) lastDaemonsDuties(promoted bool, wg *sync.WaitGroup, fields
 		c.settleUndecided("the state handle could not be promoted to writing", fields)
 		return
 	}
+	c.releaseGoneServing(fields)
 	c.recoverOrphans(fields)
+}
+
+// releaseGoneServing clears every serving row naming a daemon other than
+// this one, now that this is the last daemon running: every other instance a
+// row names has ended and serves nothing. The cold boot makes the same
+// release (boot.releaseGoneServing); a daemon that joins a handover writes
+// nothing at its boot, so the rows a gone daemon left stood under every
+// daemon that joined, and each handover's successor refused their page calls
+// (2026-12-22T19:09Z, zettel-extraction: its row named a9ed572f9cb44eb9, dead
+// 19 hours). It runs once the straggler pass has marked what is mid-adoption,
+// so an adoption still waiting on a row the outgoing daemon exited holding is
+// watched before the release wakes it (awaitServingRelease), and it claims
+// the row no daemon could otherwise release. A release that fails is
+// recorded and the takeover goes on: the rows stand as they were.
+func (c *controller) releaseGoneServing(fields dlog.Context) {
+	const op = "daemon.rollout.release_gone_serving"
+	fields = dlog.Merge(fields, dlog.Context{"instance": string(c.deps.Instance)})
+	released, err := c.deps.DB.ReleaseOthersServing(c.lifetime(context.Background()), c.deps.Instance)
+	if err != nil {
+		c.log.Error(op, "could not release the serving rows naming daemons that no longer run; the takeover goes on", dlog.WithCause(fields, err))
+		return
+	}
+	if len(released) == 0 {
+		c.log.Debug(op, "no serving row names a daemon that no longer runs", fields)
+		return
+	}
+	c.log.Info(op, "the takeover released the serving rows naming daemons that no longer run",
+		dlog.Merge(fields, wsm.ReleasedServingContext(released)))
 }
 
 // recoverQueuedCreates takes up the creates an outgoing daemon held for the

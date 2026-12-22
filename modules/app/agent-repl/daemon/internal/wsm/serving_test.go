@@ -452,3 +452,45 @@ func TestReleaseOthersServingRefusesNoInstance(t *testing.T) {
 		t.Fatalf("serving after the refusal = (%v, %v), want %s kept", owner, err, gone)
 	}
 }
+
+// TestReleasedServingContext pins the one log context of a release: the row
+// count, every workspace, and each named instance once.
+func TestReleasedServingContext(t *testing.T) {
+	tests := []struct {
+		name          string
+		released      []ServingRelease
+		wantWorkspace []string
+		wantInstances []string
+	}{
+		{name: "no row", released: nil, wantWorkspace: []string{}, wantInstances: []string{}},
+		{
+			name:          "two rows of one instance name it once",
+			released:      []ServingRelease{{Workspace: "ws-a", Instance: "gone"}, {Workspace: "ws-b", Instance: "gone"}},
+			wantWorkspace: []string{"ws-a", "ws-b"},
+			wantInstances: []string{"gone"},
+		},
+		{
+			name:          "rows of two instances name both in row order",
+			released:      []ServingRelease{{Workspace: "ws-a", Instance: "older"}, {Workspace: "ws-b", Instance: "old"}},
+			wantWorkspace: []string{"ws-a", "ws-b"},
+			wantInstances: []string{"older", "old"},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Act
+			got := ReleasedServingContext(tt.released)
+
+			// Assert
+			if got["released"] != len(tt.released) {
+				t.Fatalf("released = %v, want %d", got["released"], len(tt.released))
+			}
+			if ws, _ := got["workspaces"].([]string); !slices.Equal(ws, tt.wantWorkspace) {
+				t.Fatalf("workspaces = %v, want %v", got["workspaces"], tt.wantWorkspace)
+			}
+			if in, _ := got["gone_instances"].([]string); !slices.Equal(in, tt.wantInstances) {
+				t.Fatalf("gone_instances = %v, want %v", got["gone_instances"], tt.wantInstances)
+			}
+		})
+	}
+}

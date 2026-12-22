@@ -3,6 +3,7 @@ package rollout
 import (
 	"context"
 	"errors"
+	"os"
 	"slices"
 	"sync"
 	"testing"
@@ -681,4 +682,113 @@ func TestATakeoverWhoseParkRetireFailsIsLoggedAndGoesOn(t *testing.T) {
 	if got := h.fleet.Adoptions(); !slices.Equal(got, []ids.WorkspaceID{ws}) {
 		t.Fatalf("adoptions = %v, want the pass to go on and adopt the orphan", got)
 	}
+}
+
+const opReleaseGoneServing = "daemon.rollout.release_gone_serving"
+
+// servedByAGoneDaemon leaves a workspace this daemon does not bring up (its
+// worktree is gone) with a serving row naming a daemon that no longer runs.
+func servedByAGoneDaemon(t *testing.T, h *harness) ids.WorkspaceID {
+	t.Helper()
+	ws, dir := h.linkedWorkspace(t)
+	if err := h.db.ClaimServing(context.Background(), ws, ids.InstanceID("a-dead-instance")); err != nil {
+		t.Fatalf("ClaimServing: %v", err)
+	}
+	h.fleet.mu.Lock()
+	delete(h.fleet.live, ws)
+	h.fleet.mu.Unlock()
+	if err := os.RemoveAll(dir); err != nil {
+		t.Fatalf("remove the worktree: %v", err)
+	}
+	return ws
+}
+
+func TestTheTakeoverReleasesTheServingRowsOfGoneDaemons(t *testing.T) {
+	// Arrange
+	h := newHarness(t)
+	ws := servedByAGoneDaemon(t, h)
+
+	// Act
+	takeOver(h)
+
+	// Assert
+	t.Run("the row no longer names the gone daemon", func(t *testing.T) {
+		owner, err := h.db.Serving(context.Background(), ws)
+		if err != nil {
+			t.Fatalf("Serving: %v", err)
+		}
+		if owner != nil {
+			t.Fatalf("serving owner = %q, want the row released", *owner)
+		}
+	})
+	t.Run("the release is recorded with the workspace and the gone daemon", func(t *testing.T) {
+		rec, found := dlog.FindRecord(records(h.log, opReleaseGoneServing), dlog.RecordQuery{
+			Level:   dlog.LevelInfo,
+			Message: "the takeover released the serving rows naming daemons that no longer run",
+		})
+		if !found {
+			t.Fatalf("records = %+v, want the release recorded", records(h.log, opReleaseGoneServing))
+		}
+		if got, _ := rec.Context["workspaces"].([]string); !slices.Equal(got, []string{string(ws)}) {
+			t.Fatalf("workspaces = %v, want %s", rec.Context["workspaces"], ws)
+		}
+		if got, _ := rec.Context["gone_instances"].([]string); !slices.Equal(got, []string{"a-dead-instance"}) {
+			t.Fatalf("gone_instances = %v, want a-dead-instance", rec.Context["gone_instances"])
+		}
+	})
+}
+
+func TestTheTakeoverKeepsThisDaemonsOwnServingRows(t *testing.T) {
+	// Arrange
+	h := newHarness(t)
+	ws, _ := h.workspace(t)
+	if err := h.db.ClaimServing(context.Background(), ws, selfInstance); err != nil {
+		t.Fatalf("ClaimServing: %v", err)
+	}
+
+	// Act
+	takeOver(h)
+
+	// Assert
+	owner, err := h.db.Serving(context.Background(), ws)
+	if err != nil {
+		t.Fatalf("Serving: %v", err)
+	}
+	if owner == nil || *owner != selfInstance {
+		t.Fatalf("serving owner = %v, want this daemon's own row kept", owner)
+	}
+}
+
+// failingReleaseDB is a store whose release of the other instances' serving
+// rows fails.
+type failingReleaseDB struct {
+	wsm.DB
+}
+
+func (failingReleaseDB) ReleaseOthersServing(context.Context, wsm.InstanceID) ([]wsm.ServingRelease, error) {
+	return nil, errors.New("rollout test: the release failed")
+}
+
+func TestATakeoverWhoseReleaseOfGoneServingRowsFailsIsLoggedAndGoesOn(t *testing.T) {
+	// Arrange
+	h := newHarness(t, func(d *Deps) { d.DB = failingReleaseDB{DB: d.DB} })
+	ws := orphan(t, h)
+
+	// Act
+	takeOver(h)
+
+	// Assert
+	t.Run("the failure is recorded at ERROR with its cause", func(t *testing.T) {
+		rec, found := dlog.FindRecord(records(h.log, opReleaseGoneServing), dlog.RecordQuery{
+			Message: "could not release the serving rows naming daemons that no longer run; the takeover goes on",
+		})
+		if !found || rec.Level != dlog.LevelError || rec.Context["cause"] != "rollout test: the release failed" {
+			t.Fatalf("record = %+v (%v), want the failure at ERROR with its cause", rec, found)
+		}
+	})
+	t.Run("the takeover goes on and adopts the orphan", func(t *testing.T) {
+		if got := h.fleet.Adoptions(); !slices.Equal(got, []ids.WorkspaceID{ws}) {
+			t.Fatalf("adoptions = %v, want the orphan adopted", got)
+		}
+	})
 }

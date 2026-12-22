@@ -1714,9 +1714,10 @@ func TestAWorkspaceMidAdoptionAtTheTakeoverIsOwnedAtOnce(t *testing.T) {
 // so the join's own adoption of FIRST waits for its release, and takes over
 // while it waits: the incumbent exits holding FIRST's serving row, and the
 // takeover finds FIRST mid-adoption (it waits for no adoption short of its
-// serving claim, awaitClaimedOwned). RELEASE frees the row, and the adoption
-// goes on, its view publication answering PUBLISHERR.
-func midAdoptionAtTheTakeover(t *testing.T, h *harness, publishErr error) (first ids.WorkspaceID, release func()) {
+// serving claim, awaitClaimedOwned). The takeover then releases the row the
+// gone daemon left (releaseGoneServing), and the adoption goes on, its view
+// publication answering PUBLISHERR.
+func midAdoptionAtTheTakeover(t *testing.T, h *harness, publishErr error) (first ids.WorkspaceID) {
 	t.Helper()
 	first, _ = joinedWithOneOfTwoArranged(t, h, func(first, _ ids.WorkspaceID) {
 		if err := h.db.ClaimServing(context.Background(), first, previousInstance); err != nil {
@@ -1726,11 +1727,7 @@ func midAdoptionAtTheTakeover(t *testing.T, h *harness, publishErr error) (first
 	})
 	h.incumbentExits()
 	<-h.c.tookOverSignal()
-	return first, func() {
-		if err := h.db.ReleaseServing(context.Background(), first, previousInstance); err != nil {
-			t.Fatalf("ReleaseServing: %v", err)
-		}
-	}
+	return first
 }
 
 // mergeAdopts counts the merge mover's takes of WS's merges.
@@ -1759,12 +1756,11 @@ func TestAFailedMidAdoptionAtTheTakeoverStillHandsTheWorkspacesMerges(t *testing
 			// Arrange: FIRST's join-time adoption waits for the outgoing
 			// daemon's serving release when the incumbent exits.
 			h := newHarness(t)
-			first, release := midAdoptionAtTheTakeover(t, h, tc.publishErr)
+			// Act: the takeover releases the row the gone daemon held, and the
+			// run goes on to its end.
+			first := midAdoptionAtTheTakeover(t, h, tc.publishErr)
 			watched := hasRecord(h, opAdopt, "info", "workspaces still mid-adoption at the takeover are owned from now; their own adoptions finish them")
 			startedBeside := hasRecord(h, opAdopt, "info", "adopting the workspaces whose handover never finished")
-
-			// Act: the serving row is released, and the run goes on to its end.
-			release()
 			h.c.stragglerAdoptions.Wait()
 
 			// Assert
@@ -1789,8 +1785,7 @@ func TestARetryAdoptingAfterTheTakeoversWatchTookTheMergesTakesNothing(t *testin
 	// watch takes its merges, and the failed adoption's retry waits on its
 	// backoff.
 	h := newHarness(t)
-	first, release := midAdoptionAtTheTakeover(t, h, errors.New("views refused"))
-	release()
+	first := midAdoptionAtTheTakeover(t, h, errors.New("views refused"))
 	h.c.stragglerAdoptions.Wait()
 	h.clock.awaitArmed(t, adoptRetryInitial)
 	h.mu.Lock()
