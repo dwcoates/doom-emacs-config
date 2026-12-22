@@ -1829,6 +1829,15 @@ workspace from the working directory, so no source tag rides it."
     ;; Act / Assert.
     (should (equal (agent-repl--input-fill-color) "#1e1e1e"))))
 
+(ert-deftest agent-repl-input-fill-color-of-the-default-ground-is-the-cold-gates ()
+  "The default ground's fill is #211e1a, which the webapp's cold gate paints.
+Neither suite may read the other's file, so webapp/rules/styles.rules.test.ts
+pins the same hex as the dark --composer-fill."
+  ;; Arrange.
+  (let ((agent-repl-input-background "#1a1713"))
+    ;; Act / Assert.
+    (should (equal (agent-repl--input-fill-color) "#211e1a"))))
+
 (ert-deftest agent-repl-input-fill-color-sits-between-ground-and-border ()
   "The fill is lighter than the ground and no lighter than the border."
   ;; Arrange.
