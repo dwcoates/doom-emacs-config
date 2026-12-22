@@ -82,6 +82,44 @@ func TestSummarizeBeforeStartAsksTheResumesCompaction(t *testing.T) {
 	}
 }
 
+func TestSummarizeBeforeStartTellsTheFooterWhetherTheStartCompactsBeforeAskingTheShim(t *testing.T) {
+	tests := []struct {
+		name string
+		req  func() *shimv1.StartSessionRequest
+		want bool
+	}{
+		{name: "a start whose resume compacts says so", req: compactStart, want: true},
+		{name: "a start that pays for its cold read says it does not", req: func() *shimv1.StartSessionRequest {
+			req := compactStart()
+			req.GetResume().ColdRemediation = payRemediation()
+			return req
+		}, want: false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange.
+			f := newFleetFixture(t)
+			ws := resumable(f)
+			askedWhenTold := -1
+			f.footer.onStartCompacts = func() { askedWhenTold = len(f.client.summaries) }
+
+			// Act.
+			if _, err := f.fleet.summarizeBeforeStart(context.Background(), f.log.logger, ws, f.client, tt.req(), nil); err != nil {
+				t.Fatalf("summarizeBeforeStart: %v", err)
+			}
+
+			// Assert.
+			want := []startCompactsCall{{ws: ws, compacts: tt.want}}
+			if len(f.footer.startCompacts) != 1 || f.footer.startCompacts[0] != want[0] {
+				t.Fatalf("SetStartCompacts calls = %+v, want %+v", f.footer.startCompacts, want)
+			}
+			if askedWhenTold != 0 {
+				t.Fatalf("the shim had been asked for %d summaries when the footer was told, want none", askedWhenTold)
+			}
+		})
+	}
+}
+
 func TestSummarizeBeforeStartAsksNothingOfAStartThatOwesNoSummary(t *testing.T) {
 	// Arrange.
 	f := newFleetFixture(t)

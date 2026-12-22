@@ -1029,6 +1029,14 @@ func (r *resolver) SetColdGate(ws ids.WorkspaceID, gate ColdGate) {
 		})
 }
 
+// SetStartCompacts installs whether the latest start asked for a compaction.
+func (r *resolver) SetStartCompacts(ws ids.WorkspaceID, compacts bool) {
+	r.mutate(ws, "daemon.footer.set_start_compacts", logsite.Msg("the footer took whether the start compacts"),
+		dlog.Context{"compacts": compacts}, func(s *wsState) {
+			s.startCompacts = compacts
+		})
+}
+
 // SetColdGateAnswer installs the gate answer in flight, nil to clear it.
 func (r *resolver) SetColdGateAnswer(ws ids.WorkspaceID, answer *ColdGateAnswer) {
 	r.mutate(ws, "daemon.footer.set_cold_gate_answer", logsite.Msg("the footer took the cold gate's answer"),

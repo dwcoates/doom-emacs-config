@@ -33,10 +33,14 @@ const vendorCompactionLine = "compacting the context…"
 // reaches the footer by: the session stream and the cold gate's answer. A
 // phase that states what its summary cost names the summarizer and its spend.
 //
-// A SPEND WITH NO GATE STANDING IS AN INVARIANT VIOLATION. Only the cold
-// gate's remediation runs a summarizer, and the gate is lifted only after its
-// re-open lands, so the violation is recorded at ERROR and the line still
-// names the spend.
+// A SPEND NOTHING ASKED FOR IS AN INVARIANT VIOLATION. Two things run a
+// summarizer: the cold gate's remediation, whose gate is lifted only after
+// its re-open lands, and a start that compacts before it with no gate ever
+// raised, such as the compaction a deploy check workspace's binding owes
+// (2026-12-22 17:57:35, deploy-mediator: that start's three spend phases were
+// each recorded as a violation while only the gate was known here). The fleet
+// states the second at every start (SetStartCompacts). A spend with neither
+// is recorded at ERROR and the line still names the spend.
 //
 // IT DOES NOT CRASH THE DAEMON. A footer line is one workspace's drawing; a
 // panic here ran on a session watcher goroutine and took every workspace
@@ -49,16 +53,17 @@ func (r *resolver) compactionLine(ws ids.WorkspaceID, s *wsState, p *conversatio
 	if spend == nil {
 		return sentence
 	}
-	if !s.coldGate.Standing {
+	if !s.coldGate.Standing && !s.startCompacts {
 		r.logOf(ws, s).Error("daemon.footer.compaction_spend_without_gate",
-			"a compaction stated its summarizer's spend with no cold gate standing",
+			"a compaction stated its summarizer's spend with no cold gate standing and no compaction asked of its start",
 			dlog.Context{
 				"phase":               p.GetPhase().String(),
 				"summarizer_model":    spend.GetModel().GetName(),
 				"summarizer_tokens":   spend.GetTokens(),
 				"gate_standing":       s.coldGate.Standing,
-				"invariant_violation": "a summarizer's spend arrives only while its cold gate stands",
-				"remediation":         "find what lifted the gate before the compaction concluded",
+				"start_compacts":      s.startCompacts,
+				"invariant_violation": "a summarizer's spend arrives only while its cold gate stands or from a start that asked for a compaction",
+				"remediation":         "find what lifted the gate before the compaction concluded, or what ran a summarizer the fleet never asked for",
 			})
 	}
 	return fmt.Sprintf("%s · %s spent %s tokens", sentence, spend.GetModel().GetName(), tokenFigure(spend.GetTokens()))

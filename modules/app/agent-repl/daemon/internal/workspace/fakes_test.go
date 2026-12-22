@@ -3437,6 +3437,11 @@ func (f *fakeFeed) UpsertSynthesized(_ ids.WorkspaceID, _ feedid.Feed, row *fron
 type fakeFooter struct {
 	footer.Resolver
 
+	// startCompacts is every SetStartCompacts call, in order, and
+	// onStartCompacts, when set, runs inside each.
+	startCompacts   []startCompactsCall
+	onStartCompacts func()
+
 	// statuses is the status each workspace's strip answers.
 	statuses map[ids.WorkspaceID]*frontendv1.FooterStatus
 	// mergeStarts is when each workspace's merge in flight started, absent
@@ -3534,6 +3539,21 @@ func (f *fakeFooter) SetColdGate(ws ids.WorkspaceID, gate footer.ColdGate) {
 		return
 	}
 	f.coldEvents = append(f.coldEvents, "gate:retired")
+}
+
+// SetStartCompacts records, in order with the shim's summarize requests seen
+// so far, whether each start said it compacts.
+func (f *fakeFooter) SetStartCompacts(ws ids.WorkspaceID, compacts bool) {
+	f.startCompacts = append(f.startCompacts, startCompactsCall{ws: ws, compacts: compacts})
+	if f.onStartCompacts != nil {
+		f.onStartCompacts()
+	}
+}
+
+// startCompactsCall is one SetStartCompacts call.
+type startCompactsCall struct {
+	ws       ids.WorkspaceID
+	compacts bool
 }
 
 func (f *fakeFooter) SetColdGateAnswer(_ ids.WorkspaceID, answer *footer.ColdGateAnswer) {
