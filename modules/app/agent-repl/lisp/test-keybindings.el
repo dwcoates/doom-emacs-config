@@ -503,6 +503,16 @@ walked for KEY followed by its #\\='COMMAND."
            (regexp-quote "\"Kill workspace session (forced; workspace stays open)\" \"x\"")
            (agent-repl-test-keybindings--source))))
 
+(ert-deftest agent-repl-test-keybindings-spc-tab-d-finishes-the-workspace ()
+  "`SPC TAB d\=' finishes the workspace, as `SPC j d\=' does."
+  (should (eq (agent-repl-test-keybindings--leader-prefix-binding "TAB" "d")
+              'agent-repl-finish-workspace)))
+
+(ert-deftest agent-repl-test-keybindings-spc-tab-x-kills-the-session ()
+  "`SPC TAB x\=' kills the workspace\='s session, as `SPC j x\=' does."
+  (should (eq (agent-repl-test-keybindings--leader-prefix-binding "TAB" "x")
+              'agent-repl-kill-workspace)))
+
 (ert-deftest agent-repl-test-keybindings-spc-j-capital-x-is-unbound ()
   "`SPC j X\=' bound the nuke, which is gone with no replacement."
   (should-not (agent-repl-test-keybindings--leader-prefix-binding '("j" . "claude") "X")))

@@ -166,6 +166,10 @@ the module."
        :desc "New one-shot workspace (pick model)" "C-o" #'agent-repl-create-oneshot-with-model
        :desc "New one-shot fixing the current workspace" "M-o" #'agent-repl-create-oneshot-for-current-workspace
        :desc "Re-open a finished workspace" "C-r" #'agent-repl-open-workspace
+       ;; The twins of `SPC j d' and `SPC j x', taking Doom's own
+       ;; `+workspace/delete' and `+workspace/kill-session' keys.
+       :desc "Finish workspace (delivered or abandoned)" "d" #'agent-repl-finish-workspace
+       :desc "Kill workspace session (forced; workspace stays open)" "x" #'agent-repl-kill-workspace
        :desc "Hide current workspace (off the tab bar)" "h" #'agent-repl-hide-workspace
        :desc "Show a backlogged workspace and switch to it" "H" #'agent-repl-show-backlogged-workspace
        :desc "Land workspace (deploys, finishes once deployed)" "M" #'agent-repl-land-workspace

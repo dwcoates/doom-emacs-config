@@ -2286,7 +2286,7 @@ saying how its work ended."
         (user-error "agent-repl: finish %s: choose delivered or abandoned" ws))))
 
 (defun agent-repl-finish-workspace (&optional ws outcome)
-  "Finish the current workspace, delivered or abandoned (`SPC j d\=').
+  "Finish the current workspace, delivered or abandoned (`SPC j d\=', `SPC TAB d\=').
 Asks whether the work was delivered (nothing to land) or abandoned (given
 up); OUTCOME, `:delivered' or `:abandoned', answers that in advance.  The
 workspace\='s session stops, its worktree is removed (the branch stays),
@@ -2300,7 +2300,7 @@ and the daemon purges it three days later.  A landing is
     (agent-repl-verb-finish ws outcome)))
 
 (defun agent-repl-kill-workspace (&optional ws)
-  "Kill the current workspace's session by force (`SPC j x').
+  "Kill the current workspace's session by force (`SPC j x', `SPC TAB x').
 Confirms first with a y/n question (owner ruling, 2026-09-27): the kill
 ends the session mid-turn, so a stray keypress must not do it.  The
 workspace stays open and keeps its tab."
