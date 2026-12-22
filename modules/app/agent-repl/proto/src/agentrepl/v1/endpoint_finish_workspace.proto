@@ -14,8 +14,11 @@
 //   - ABANDONED: the work was given up. The workspace finishes once it is
 //     quiet.
 //
-// WHAT A FINISH LEAVES. The workspace's session is stopped and its linked
-// worktree is removed; its branch, its transcripts and its record stay, so
+// WHAT A FINISH LEAVES. The workspace's session is stopped, the finish is
+// recorded and the roster republished, and the finish is answered; its linked
+// worktree is then removed in the background, so no finish waits for it. A
+// removal that fails is the daemon's own record, and the purge below removes
+// the tree. Its branch, its transcripts and its record stay, so
 // OpenWorkspace brings it back by checking the branch out again. A zettel chat
 // thread has no worktree, so its finish removes nothing. THREE DAYS after it
 // finishes the daemon PURGES the workspace on its own: its transcripts, a
@@ -258,8 +261,11 @@ message FinishWorkspaceError {
   // finish no longer runs the repository's rule suites before it is
   // admitted, so it answers at once; the queued merge's gate runs them
   // first, and a failure reaches the workspace as its fixing attempt.
-  reserved 12, 20;
-  reserved "owner_lands", "rule_checks_failed";
+  // Tag 24 (`worktree_removal_failed`) is RETIRED (owner request,
+  // 2026-12-21): the worktree is removed in the background once the finish is
+  // answered, so its failure can refuse no finish.
+  reserved 12, 20, 24;
+  reserved "owner_lands", "rule_checks_failed", "worktree_removal_failed";
   oneof cause {
     // The workspace id is not in the daemon's registry.
     FinishWorkspaceUnknownWorkspace unknown_workspace = 1;
@@ -327,9 +333,6 @@ message FinishWorkspaceError {
     // finish would remove. Nothing was recorded: the work is committed (or
     // the finish is abandoned) first.
     FinishWorkspaceUncommittedChanges uncommitted_changes = 23;
-    // The worktree could not be removed. The session is stopped and the
-    // workspace stays open; nothing of the finish was recorded.
-    FinishWorkspaceWorktreeRemovalFailed worktree_removal_failed = 24;
     // A landing whose target -- the workspace it lands into
     // (WorkspaceLandingTarget.workspace) -- is finished: `parent` names that
     // target and the `finished` arm is set. A finish that de-parented its
@@ -350,14 +353,6 @@ message FinishWorkspaceUncommittedChanges {
   string detail = 2;
 }
 
-// The worktree a finish would have removed could not be.
-message FinishWorkspaceWorktreeRemovalFailed {
-  // The worktree that is still on disk.
-  string dir = 1;
-  // Git's or the file system's own account of the failure, for a human and
-  // for logs; never switched on.
-  string detail = 2;
-}
 // A finish whose placement differs from its one-shot's stored placement.
 message FinishWorkspacePlacementConflictsWithStored {
   // The placement stored at create, where the finish joins when it names

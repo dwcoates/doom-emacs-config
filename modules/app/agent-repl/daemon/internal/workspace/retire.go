@@ -27,6 +27,9 @@ func (v *verbs) retireTree(ctx context.Context, log dlog.Logger, op string, reco
 	if !record.Finished {
 		panic(fmt.Sprintf("workspace: retire of %q, which is open; only a finished workspace is retired", ws))
 	}
+	// A FINISH STILL REMOVING THE SAME TREE IS WAITED FOR (dirGates), so the
+	// tree is never removed twice at once.
+	defer v.dirGates.Lock(ws)()
 	if _, err := v.endSession(ctx, log, ws, "retire"); err != nil {
 		return fmt.Errorf("retire %q: %w", ws, err)
 	}

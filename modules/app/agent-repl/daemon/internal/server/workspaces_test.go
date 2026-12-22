@@ -202,13 +202,6 @@ func TestFinishWorkspaceMapsTheVerbsRefusalsOntoItsArms(t *testing.T) {
 			u := e.GetUncommittedChanges()
 			return u.GetDir() == "/w/dirty" && u.GetDetail() == "the worktree holds uncommitted or untracked changes"
 		}},
-		{name: "the worktree's removal failed", err: &workspace.Refusal{
-			Rpc: "FinishWorkspace", Arm: workspace.ArmWorktreeRemovalFailed, Reason: "removing the worktree failed",
-			Fields: map[string]any{"dir": "/w/locked", "detail": "the worktree is locked"},
-		}, got: func(e *agentreplv1.FinishWorkspaceError) bool {
-			f := e.GetWorktreeRemovalFailed()
-			return f.GetDir() == "/w/locked" && f.GetDetail() == "the worktree is locked"
-		}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

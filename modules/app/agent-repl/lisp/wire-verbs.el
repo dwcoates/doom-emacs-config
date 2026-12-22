@@ -1806,12 +1806,6 @@ A delivered finish found uncommitted changes in the worktree it would
 remove; nothing was recorded."
   (agent-repl-wire-decode-finish-workspace-dir-detail "FinishWorkspaceUncommittedChanges" json))
 
-(defun agent-repl-wire-decode-finish-workspace-worktree-removal-failed (json)
-  "Decode FinishWorkspaceWorktreeRemovalFailed from JSON into (:dir D :detail T).
-The worktree could not be removed: the session is stopped and the
-workspace stays open."
-  (agent-repl-wire-decode-finish-workspace-dir-detail "FinishWorkspaceWorktreeRemovalFailed" json))
-
 (defun agent-repl-wire-decode-finish-workspace-unknown-workspace (json)
   "Decode FinishWorkspaceUnknownWorkspace from JSON.  Empty: The workspace id
 is not in the daemon's registry."
@@ -1967,7 +1961,7 @@ and the other one the finish named.  Nothing was recorded."
 THE ARM IS THE REFUSAL, so an unset cause is a contract breach and an
 arm this codec does not know is refused as an unknown field."
   (let ((message "FinishWorkspaceError"))
-    (agent-repl-wire-verbs--check-keys message json '(unknownWorkspace workspaceRefMismatch transferringAway notYetAdopted noLayoutFacts sessionDeleted alreadyQueued alreadyDeploying versionIncrementRequired versionIncrementUnexpected requesterMayNotLand noBranchCheckedOut hasOpenChildren noDeployConfig deployConfigInvalid placementBehindNotInLine mergeOffQueue placementConflictsWithStored blocked repositoryLead uncommittedChanges worktreeRemovalFailed parentNotOpen))
+    (agent-repl-wire-verbs--check-keys message json '(unknownWorkspace workspaceRefMismatch transferringAway notYetAdopted noLayoutFacts sessionDeleted alreadyQueued alreadyDeploying versionIncrementRequired versionIncrementUnexpected requesterMayNotLand noBranchCheckedOut hasOpenChildren noDeployConfig deployConfigInvalid placementBehindNotInLine mergeOffQueue placementConflictsWithStored blocked repositoryLead uncommittedChanges parentNotOpen))
     (list :cause
           (agent-repl-wire-verbs--decode-oneof
            message "cause" json
@@ -1996,8 +1990,6 @@ arm this codec does not know is refused as an unknown field."
                  agent-repl-wire-verbs--repository-lead-arm
                  (list 'uncommittedChanges :uncommitted-changes
                        #'agent-repl-wire-decode-finish-workspace-uncommitted-changes)
-                 (list 'worktreeRemovalFailed :worktree-removal-failed
-                       #'agent-repl-wire-decode-finish-workspace-worktree-removal-failed)
                  agent-repl-wire-verbs--parent-not-open-arm)))))
 
 (defun agent-repl-wire-decode-finish-workspace-response-success (json)

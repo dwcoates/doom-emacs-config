@@ -1491,7 +1491,7 @@ func (d *fakeDB) MarkFinished(_ context.Context, id ids.WorkspaceID, closure wsm
 	if ws, ok := d.workspaces[id]; ok {
 		ws.Finished = true
 		ws.FinishRequest = nil
-		d.workspaces[id] = ws
+		d.with(ws)
 	}
 	return nil
 }
@@ -1506,7 +1506,7 @@ func (d *fakeDB) Reopen(_ context.Context, id ids.WorkspaceID, serving ids.Insta
 	// The record reads open from here on, as the store's does.
 	if ws, ok := d.workspaces[id]; ok {
 		ws.Finished = false
-		d.workspaces[id] = ws
+		d.with(ws)
 	}
 	return nil
 }
@@ -2363,8 +2363,10 @@ type fakeGit struct {
 	// fails it.
 	removed   []nukedWorktree
 	removeErr error
-	// onRemove, when set, runs as either removal begins.
-	onRemove func()
+	// onRemove, when set, runs as either removal begins, and afterRemove as
+	// either ends.
+	onRemove    func()
+	afterRemove func()
 	// fastForwarded records every FastForward as "dir->commit";
 	// fastForwardErr fails it.
 	fastForwarded  []string
@@ -2416,6 +2418,9 @@ func (g *fakeGit) RemoveCleanWorktree(_ context.Context, repoDir, worktreeDir st
 	if g.onRemove != nil {
 		g.onRemove()
 	}
+	if g.afterRemove != nil {
+		defer g.afterRemove()
+	}
 	if g.removeCleanErr != nil {
 		return g.removeCleanErr
 	}
@@ -2426,6 +2431,9 @@ func (g *fakeGit) RemoveCleanWorktree(_ context.Context, repoDir, worktreeDir st
 func (g *fakeGit) RemoveWorktree(_ context.Context, repoDir, worktreeDir string) error {
 	if g.onRemove != nil {
 		g.onRemove()
+	}
+	if g.afterRemove != nil {
+		defer g.afterRemove()
 	}
 	if g.removeErr != nil {
 		return g.removeErr

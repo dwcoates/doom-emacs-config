@@ -68,8 +68,6 @@ var finishRefusalCases = []refusalCase{
 	repositoryLeadCase(&agentreplv1.FinishWorkspaceError{}, "finished"),
 	{name: "uncommitted_changes", err: &agentreplv1.FinishWorkspaceError{Cause: &agentreplv1.FinishWorkspaceError_UncommittedChanges{UncommittedChanges: &agentreplv1.FinishWorkspaceUncommittedChanges{Dir: "/w/ws", Detail: "M a.go"}}},
 		want: "ws's worktree /w/ws holds uncommitted or untracked changes, which a delivered finish would remove; commit them, or finish it with -outcome abandoned"},
-	{name: "worktree_removal_failed", err: &agentreplv1.FinishWorkspaceError{Cause: &agentreplv1.FinishWorkspaceError_WorktreeRemovalFailed{WorktreeRemovalFailed: &agentreplv1.FinishWorkspaceWorktreeRemovalFailed{Dir: "/w/ws", Detail: "locked"}}},
-		want: "ws's worktree /w/ws could not be removed (locked); its session is ended and it stays open"},
 }
 
 // oneShotRefusalCases holds one case per SetWorkspaceOneShotError arm.

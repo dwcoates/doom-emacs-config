@@ -298,43 +298,6 @@ func TestStatusAnswersAFinishedOrBackloggedWorkspace(t *testing.T) {
 	}
 }
 
-// TestStatusWaitsForAFinishUnderWay covers a status read that arrives while a
-// finish holds the workspace's gate (verbs.finishGates): its worktree is gone
-// and its record not yet written, so the read waits and answers finished, never
-// "open" for a workspace whose directory is gone.
-func TestStatusWaitsForAFinishUnderWay(t *testing.T) {
-	// Arrange: the finish is under way, its gate held.
-	f := newFixture(t)
-	f.db.workspaces["ws-1"] = wsm.Workspace{ID: "ws-1"}
-	f.footer.statuses = map[ids.WorkspaceID]*frontendv1.FooterStatus{"ws-1": footerIdle()}
-	release := f.verbs.(*verbs).finishGates.Lock("ws-1")
-	type answer struct {
-		status *agentreplv1.WorkspaceStatus
-		err    error
-	}
-	answered := make(chan answer, 1)
-
-	// Act: the read is asked mid-finish, and the finish then records and
-	// releases its gate.
-	go func() {
-		status, err := f.verbs.Status(context.Background(), "ws-1")
-		answered <- answer{status, err}
-	}()
-	record := f.db.workspaces["ws-1"]
-	record.Finished = true
-	f.db.workspaces["ws-1"] = record
-	release()
-	got := <-answered
-
-	// Assert.
-	if got.err != nil {
-		t.Fatalf("Status: %v", got.err)
-	}
-	if got.status.GetStanding().GetFinished() == nil {
-		t.Fatalf("Status = %+v, want the finish the read waited for", got.status)
-	}
-}
-
 func TestStatusBackloggedAgreesWithWhatTheSidebarDraws(t *testing.T) {
 	tests := []struct {
 		name   string

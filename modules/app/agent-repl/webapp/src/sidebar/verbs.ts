@@ -829,8 +829,6 @@ export function finishWorkspaceRefusal(
       return repositoryLeadSentence("finish");
     case "uncommittedChanges":
       return `finish refused: ${cause.value.dir} has uncommitted changes (${cause.value.detail}); commit them, or finish it as abandoned`;
-    case "worktreeRemovalFailed":
-      return `the worktree ${cause.value.dir} could not be removed: ${cause.value.detail}`;
     default:
       return unreachableArm("FinishWorkspaceError.cause", cause.case);
   }
