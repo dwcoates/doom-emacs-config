@@ -4855,6 +4855,23 @@ describe("the tool card's command grey", () => {
     expect(got).toEqual([0x14, 0x11, 0x0e]);
   });
 
+  /** Every background a rule of CSS naming SELECTOR paints, in source order. */
+  const backgroundsPaintedBy = (css: string, selector: string): (string | undefined)[] =>
+    rulesOf(css)
+      .filter((r) => r.selectors.includes(selector) && /(^|;)\s*background(?:-color)?\s*:/.test(r.declarations))
+      .map((r) => /background(?:-color)?\s*:\s*([^;]+);/.exec(withoutBlockComments(r.declarations))?.[1]?.trim());
+
+  it("reads each of a selector's backgrounds, comments stripped, and nothing of another selector's", () => {
+    // Arrange
+    const css = ".a, .b { background: /* x */ red; }\n.a { color: blue; }\n.a { background-color: green; }\n.c { background: black; }";
+
+    // Act
+    const got = backgroundsPaintedBy(css, ".a");
+
+    // Assert
+    expect(got).toEqual(["red", "green"]);
+  });
+
   // The cold gate's card wears the composer's fill (owner request,
   // 2026-12-21), inline and docked alike. Emacs's composer lifts the shared
   // ground (`agent-repl--input-fill-color'), and lisp/test-input.el pins the
@@ -4880,11 +4897,8 @@ describe("the tool card's command grey", () => {
     ["the docked cold gate's card", "#gate-dock > .cold-gate.cold-gate-docked"],
     ["the webhost's cold gate card", "#webhost-gate > .cold-gate.cold-gate-docked"],
   ])("paints %s with var(--composer-fill)", (_surface, selector) => {
-    // Arrange
-    const painting = rulesOf(stylesheet).filter((r) => r.selectors.includes(selector) && /(^|;)\s*background(?:-color)?\s*:/.test(r.declarations));
-
-    // Act
-    const grounds = painting.map((r) => /background(?:-color)?\s*:\s*([^;]+);/.exec(withoutBlockComments(r.declarations))?.[1]?.trim());
+    // Arrange / Act
+    const grounds = backgroundsPaintedBy(stylesheet, selector);
 
     // Assert — the docked cards have no fill of their own, so `.cold-gate` paints them.
     expect(grounds).toEqual(["var(--composer-fill)"]);
@@ -4903,11 +4917,8 @@ describe("the tool card's command grey", () => {
     // draw index.html's #topbar (owner request, 2026-11-02).
     ["the topbar, on a workspace's page and a zettel chat's", stylesheet, "#topbar"],
   ] as const)("paints %s with var(--sidebar-ground)", (_surface, css, selector) => {
-    // Arrange
-    const painting = rulesOf(css).filter((r) => r.selectors.includes(selector) && /(^|;)\s*background(?:-color)?\s*:/.test(r.declarations));
-
-    // Act
-    const grounds = painting.map((r) => /background(?:-color)?\s*:\s*([^;]+);/.exec(withoutBlockComments(r.declarations))?.[1]?.trim());
+    // Arrange / Act
+    const grounds = backgroundsPaintedBy(css, selector);
 
     // Assert
     expect(grounds).toEqual(["var(--sidebar-ground)"]);
