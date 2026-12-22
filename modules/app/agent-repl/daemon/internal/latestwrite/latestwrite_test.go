@@ -4,6 +4,8 @@ import (
 	"reflect"
 	"sync"
 	"testing"
+
+	"agent-repld/internal/inflight"
 )
 
 // written is one write the Writer made.
@@ -172,5 +174,30 @@ func TestASecondCloseReturns(t *testing.T) {
 	// Assert
 	if got, want := r.got(), []written{{"ws-1", 1}}; !reflect.DeepEqual(got, want) {
 		t.Fatalf("writes = %v, want %v", got, want)
+	}
+}
+
+func TestAHeldValueIsItsWorkspacesWorkInFlight(t *testing.T) {
+	// Arrange: ws-busy's write is held mid-way, and ws-held waits behind it,
+	// submitted twice.
+	r := &recorder{gate: make(chan struct{}), started: make(chan string, 2)}
+	w := New(r.write, later)
+	busy, waiting := inflight.ForWorkspace("ws-busy"), inflight.ForWorkspace("ws-held")
+
+	// Act
+	w.Submit("ws-busy", 1)
+	<-r.started
+	w.Submit("ws-held", 2)
+	w.Submit("ws-held", 3)
+
+	// Assert: each counts once while its write has not returned, and neither
+	// once every write has.
+	if b, h := busy.InFlight(), waiting.InFlight(); b != 1 || h != 1 {
+		t.Fatalf("in flight = %d being written and %d held, want 1 and 1", b, h)
+	}
+	close(r.gate)
+	w.Close()
+	if b, h := busy.InFlight(), waiting.InFlight(); b != 0 || h != 0 {
+		t.Fatalf("in flight after every write = %d and %d, want 0 and 0", b, h)
 	}
 }

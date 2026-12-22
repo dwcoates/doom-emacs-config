@@ -1,4 +1,4 @@
-// Package latestwrite writes the latest value of each key off its callers'
+// Package latestwrite writes the latest value of each workspace off its callers'
 // goroutines.
 //
 // A DURABLE WRITE A HOT PATH MAKES ONLY FOR A LATER PROCESS IS NEVER WAITED
@@ -19,6 +19,12 @@
 // its values merged (the caller's merge: the later instant, the newer
 // result), so a burst costs one write per key however many changes it holds.
 //
+// A HELD VALUE IS ITS WORKSPACE'S WORK IN FLIGHT (inflight), counted from the
+// Submit that first holds it until its write returns, so the test barrier
+// never answers idle over a value still to be written: a write may publish a
+// view (a roster row's title), and a push nobody counted would slip past an
+// assertion that none follows.
+//
 // CLOSE WRITES EVERYTHING HELD before it returns, so an orderly exit closes
 // the Writer before the state database and loses nothing. A value submitted
 // after Close is written on its caller's goroutine: the Writer's lifetime has
@@ -31,15 +37,16 @@ import (
 	"agent-repld/internal/inflight"
 )
 
-// Writer writes the latest value of each key on a goroutine of its own.
-type Writer[K comparable, V any] struct {
+// Writer writes the latest value of each key, a workspace's id, on a goroutine
+// of its own.
+type Writer[K ~string, V any] struct {
 	write func(K, V)
 	merge func(held, next V) V
 
 	mu sync.Mutex
 	// pending holds each key's value not yet taken for writing, and order the
 	// keys in the order they were first held, so writes follow submission.
-	pending map[K]V
+	pending map[K]held[V]
 	order   []K
 	// closing is set by Close; closed once the loop has written everything
 	// held, after which Submit writes on its caller.
@@ -51,14 +58,21 @@ type Writer[K comparable, V any] struct {
 	done chan struct{}
 }
 
+// held is one key's value not yet written, and the end of its count as its
+// workspace's work in flight.
+type held[V any] struct {
+	value V
+	end   func()
+}
+
 // New starts a Writer that writes each key's value with WRITE, and merges a
 // value submitted for a key already held with MERGE (held, then the new one).
 // WRITE owns its failures: it records them through its owner's log.
-func New[K comparable, V any](write func(K, V), merge func(held, next V) V) *Writer[K, V] {
+func New[K ~string, V any](write func(K, V), merge func(held, next V) V) *Writer[K, V] {
 	w := &Writer[K, V]{
 		write:   write,
 		merge:   merge,
-		pending: make(map[K]V),
+		pending: make(map[K]held[V]),
 		wake:    make(chan struct{}, 1),
 		stop:    make(chan struct{}),
 		done:    make(chan struct{}),
@@ -76,10 +90,10 @@ func (w *Writer[K, V]) Submit(key K, v V) {
 		w.write(key, v)
 		return
 	}
-	if held, ok := w.pending[key]; ok {
-		w.pending[key] = w.merge(held, v)
+	if standing, ok := w.pending[key]; ok {
+		w.pending[key] = held[V]{value: w.merge(standing.value, v), end: standing.end}
 	} else {
-		w.pending[key] = v
+		w.pending[key] = held[V]{value: v, end: inflight.ForWorkspace(string(key)).Begin()}
 		w.order = append(w.order, key)
 	}
 	w.mu.Unlock()
@@ -130,10 +144,11 @@ func (w *Writer[K, V]) writeHeld(final bool) {
 			return
 		}
 		order, pending := w.order, w.pending
-		w.order, w.pending = nil, make(map[K]V)
+		w.order, w.pending = nil, make(map[K]held[V])
 		w.mu.Unlock()
 		for _, key := range order {
-			w.write(key, pending[key])
+			w.write(key, pending[key].value)
+			pending[key].end()
 		}
 	}
 }
