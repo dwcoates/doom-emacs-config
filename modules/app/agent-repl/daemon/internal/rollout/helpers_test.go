@@ -1341,13 +1341,13 @@ func (h *harness) Started() []ids.WorkspaceID {
 	return append([]ids.WorkspaceID(nil), h.started...)
 }
 
-// isMergeQueueLead tells whether WS is a repository's merge queue lead, which
-// registering the repository files beside its workspaces: structure the
-// takeover settles like any row, and no workspace a test arranged, so no test
-// counts it.
-func (h *harness) isMergeQueueLead(ws ids.WorkspaceID) bool {
+// isBuiltInLead tells whether WS is a repository's merge queue or one-shots
+// lead, which registering the repository files beside its workspaces and the
+// registry's listing carries: a row the takeover settles like any other, and
+// no workspace a test arranged, so no test counts it.
+func (h *harness) isBuiltInLead(ws ids.WorkspaceID) bool {
 	record, err := h.db.Workspace(context.Background(), ws)
-	return err == nil && record.Leads == wsm.SpaceMergeQueue
+	return err == nil && (record.Leads == wsm.SpaceMergeQueue || record.Leads == wsm.SpaceOneShots)
 }
 
 // Settled answers every workspace whose facts were settled, in order, once
@@ -1567,7 +1567,7 @@ func newHarnessOn(t *testing.T, onFile bool, adjust ...func(*Deps)) *harness {
 		},
 		ServingSettled: func(context.Context) { h.servingSettled <- struct{}{} },
 		FactsSettled: func(ws ids.WorkspaceID) {
-			if h.isMergeQueueLead(ws) {
+			if h.isBuiltInLead(ws) {
 				return
 			}
 			order.record("facts_settled")
