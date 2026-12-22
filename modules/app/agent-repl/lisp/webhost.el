@@ -81,6 +81,7 @@
 (declare-function agent-repl--frontend-attach-hidden "frontend" (xw window))
 (declare-function agent-repl--frontend-webview-process-id "frontend" (xw))
 (declare-function agent-repl--frontend-widget-view-window "frontend" (xw))
+(declare-function agent-repl--frontend-delete-dead-views "frontend" (xw))
 (declare-function agent-repl--ws-get "workspace" (ws key))
 (declare-function agent-repl-page-report-restate "page-report" (ws))
 (declare-function agent-repl--frontend-kill-webview "frontend" (buf))

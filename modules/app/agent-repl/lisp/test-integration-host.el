@@ -69,6 +69,7 @@ external boundaries, so each view is a live temp buffer standing for it."
                    ((symbol-function 'agent-repl--frontend-attach-hidden) #'ignore)
                    ((symbol-function 'agent-repl--frontend-resize-widget) #'ignore)
                    ((symbol-function 'agent-repl--frontend-widget-view-window) (lambda (_xw) nil))
+                   ((symbol-function 'agent-repl--frontend-delete-dead-views) (lambda (_xw) 0))
                    ((symbol-function 'agent-repl--frontend-webview-process-id) (lambda (_xw) nil))
                    ((symbol-function 'agent-repl--frontend-kill-webview) #'kill-buffer)
                    ((symbol-function 'agent-repl-dividers-fix-fringes) #'ignore)
