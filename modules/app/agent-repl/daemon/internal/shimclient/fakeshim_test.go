@@ -56,6 +56,12 @@ type fakeShim struct {
 	// flight, before it is answered: a test reads the client's latch there.
 	duringKillSession func()
 
+	// detachSessionResp answers DetachSession, detachSessionErr fails it, and
+	// duringDetachSession, when set, runs while the call is in flight.
+	detachSessionResp   *shimv1.DetachSessionResponse
+	detachSessionErr    error
+	duringDetachSession func()
+
 	// killHungUp receives, per KillSession, the channel closed when the
 	// client hangs up the connection that KillSession came in on.
 	killHungUp chan (<-chan struct{})
@@ -346,6 +352,26 @@ func (f *fakeShim) KillSession(ctx context.Context, _ *connect.Request[shimv1.Ki
 	}
 	if resp == nil {
 		resp = &shimv1.KillSessionResponse{}
+	}
+	return connect.NewResponse(resp), nil
+}
+
+func (f *fakeShim) DescribeCarry(_ context.Context, _ *connect.Request[shimv1.DescribeCarryRequest]) (*connect.Response[shimv1.DescribeCarryResponse], error) {
+	f.record("DescribeCarry")
+	return connect.NewResponse(&shimv1.DescribeCarryResponse{Result: &shimv1.DescribeCarryResponse_Success{
+		Success: &shimv1.DescribeCarrySuccess{Shape: &shimv1.CarryShape{Value: "shape-1"}}}}), nil
+}
+
+func (f *fakeShim) DetachSession(_ context.Context, _ *connect.Request[shimv1.DetachSessionRequest]) (*connect.Response[shimv1.DetachSessionResponse], error) {
+	f.record("DetachSession")
+	f.mu.Lock()
+	resp, failure, during := f.detachSessionResp, f.detachSessionErr, f.duringDetachSession
+	f.mu.Unlock()
+	if during != nil {
+		during()
+	}
+	if failure != nil {
+		return nil, failure
 	}
 	return connect.NewResponse(resp), nil
 }

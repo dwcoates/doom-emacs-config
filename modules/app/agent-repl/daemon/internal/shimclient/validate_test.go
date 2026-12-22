@@ -112,6 +112,18 @@ func TestValidateStartSessionRequest(t *testing.T) {
 			}},
 			field: "StartSessionRequest.resume.cold_remediation.clear",
 		},
+		{
+			name:  "nil attach arm",
+			req:   &shimv1.StartSessionRequest{WorkspaceName: "parser-fix", Source: &shimv1.StartSessionRequest_Attach{}},
+			field: "StartSessionRequest.attach",
+		},
+		{
+			name: "attach naming no let-go session",
+			req: &shimv1.StartSessionRequest{WorkspaceName: "parser-fix", Source: &shimv1.StartSessionRequest_Attach{
+				Attach: &shimv1.StartSessionAttach{Detached: &shimv1.DetachedSession{}},
+			}},
+			field: "StartSessionRequest.attach.detached.carry_path",
+		},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -138,6 +150,56 @@ func TestValidateStartSessionRequestAccepts(t *testing.T) {
 	if err != nil {
 		t.Fatalf("validateStartSessionRequest() = %v, want nil", err)
 	}
+}
+
+// TestValidateStartSessionRequestAcceptsAnAttach asserts a start on a let-go
+// session passes.
+func TestValidateStartSessionRequestAcceptsAnAttach(t *testing.T) {
+	// Arrange.
+	req := &shimv1.StartSessionRequest{WorkspaceName: "parser-fix", Source: &shimv1.StartSessionRequest_Attach{
+		Attach: &shimv1.StartSessionAttach{Detached: &shimv1.DetachedSession{CarryPath: "/tmp/carry"}},
+	}}
+
+	// Act.
+	err := validateStartSessionRequest(req)
+
+	// Assert.
+	if err != nil {
+		t.Fatalf("validateStartSessionRequest() = %v, want nil", err)
+	}
+}
+
+// TestValidateDetachSessionRequestRefuses covers each way a detach can be
+// illegal.
+func TestValidateDetachSessionRequestRefuses(t *testing.T) {
+	tests := []struct {
+		name  string
+		req   *shimv1.DetachSessionRequest
+		field string
+	}{
+		{name: "nil", field: "DetachSessionRequest"},
+		{name: "no successor", req: &shimv1.DetachSessionRequest{}, field: "DetachSessionRequest.successor.value"},
+		{name: "an empty shape", req: &shimv1.DetachSessionRequest{Successor: &shimv1.CarryShape{}}, field: "DetachSessionRequest.successor.value"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange, Act.
+			err := validateDetachSessionRequest(tc.req)
+
+			// Assert.
+			assertInvalidField(t, err, tc.field)
+		})
+	}
+}
+
+// TestValidateDescribeCarryRequestRefusesNil covers the one way it can be
+// illegal.
+func TestValidateDescribeCarryRequestRefusesNil(t *testing.T) {
+	// Arrange, Act.
+	err := validateDescribeCarryRequest(nil)
+
+	// Assert.
+	assertInvalidField(t, err, "DescribeCarryRequest")
 }
 
 // TestValidateStartSessionRequestAcceptsEachColdRemediation asserts a resume

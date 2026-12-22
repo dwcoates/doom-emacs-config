@@ -180,6 +180,17 @@ type Client interface {
 	NetworkChanged(ctx context.Context, req *shimv1.NetworkChangedRequest) (*shimv1.NetworkChangedResponse, error)
 	// KillSession ends the session, gracefully unless forced.
 	KillSession(ctx context.Context, req *shimv1.KillSessionRequest) (*shimv1.KillSessionResponse, error)
+	// DescribeCarry asks which shape of session state this shim's build reads,
+	// which a DetachSession of the shim it replaces is handed.
+	DescribeCarry(ctx context.Context, req *shimv1.DescribeCarryRequest) (*shimv1.DescribeCarryResponse, error)
+	// DetachSession asks the shim to let go of its session with everything
+	// still running, for the next shim to attach to. A success leaves the shim
+	// waiting to be hung up on: tell the session's watcher, then call HangUp.
+	DetachSession(ctx context.Context, req *shimv1.DetachSessionRequest) (*shimv1.DetachSessionResponse, error)
+	// HangUp arms the stand-down latch and closes every connection to the
+	// shim. A shim that let its session go, or whose attach failed, exits on
+	// it. A detached client does nothing: that process is a successor's.
+	HangUp()
 	// StartTurn opens a turn with the daemon's minted TurnId and the required
 	// origin, which the shim persists onto the AgentPrompt.
 	StartTurn(ctx context.Context, req *shimv1.StartTurnRequest) (*shimv1.StartTurnResponse, error)
@@ -246,7 +257,8 @@ type Client interface {
 	// recording a second fault. False is a shim not dying: the break stays
 	// the consumer's to report.
 	Died() (ExitInfo, bool)
-	// StandingDown answers whether a KillSession has been asked of this shim.
+	// StandingDown answers whether a KillSession or a DetachSession has been
+	// asked of this shim.
 	//
 	// IT IS THE ONE PLACE THE DAEMON'S OWN TEARDOWN IS RECORDED, and every
 	// route to ending a session -- `Fleet.KillSession`, the verbs' kill and
@@ -259,7 +271,7 @@ type Client interface {
 	//
 	// The latch is one-way once ordered: a shim that ended its session is
 	// never asked to un-end it, and a revival is a new process with a new
-	// client. A KillSession the shim REFUSED leaves the latch as it was.
+	// client. A KillSession or DetachSession the shim REFUSED leaves the latch as it was.
 	StandingDown() bool
 	// StandDownOrdered answers whether the stand-down is settled, not merely
 	// asked: StandingDown without a KillSession still awaiting its answer. A
