@@ -1019,3 +1019,65 @@ func TestAGoAwayThatCannotStartIsRecordedAtError(t *testing.T) {
 		})
 	}
 }
+
+// TestAHandlersPanic covers what the serving handler records of a handler's
+// panic, which it always passes on.
+func TestAHandlersPanic(t *testing.T) {
+	cases := []struct {
+		name     string
+		panicked any
+		records  int
+	}{
+		{name: "is recorded at ERROR with its path and stack", panicked: "names a workspace the listing does not hold", records: 1},
+		{name: "that aborts the response is not recorded", panicked: http.ErrAbortHandler},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange.
+			log := dlog.NewTestLogger()
+			serving := &Serving{log: log}
+			handler := serving.recordingPanics(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { panic(tc.panicked) }))
+			req := httptest.NewRequest(http.MethodPost, "/agentrepl.v1.AgentRepl/FindWorkspaces", nil)
+			var passedOn any
+
+			// Act.
+			func() {
+				defer func() { passedOn = recover() }()
+				handler.ServeHTTP(httptest.NewRecorder(), req)
+			}()
+
+			// Assert.
+			if passedOn != tc.panicked {
+				t.Fatalf("passed on %v, want %v", passedOn, tc.panicked)
+			}
+			got := dlog.FilterRecords(log.Records(), dlog.RecordQuery{Operation: "daemon.server.handler_panic"})
+			if len(got) != tc.records {
+				t.Fatalf("records = %+v, want %d", got, tc.records)
+			}
+			if tc.records == 1 && (got[0].Level != dlog.LevelError || got[0].Context["path"] != req.URL.Path ||
+				got[0].Context["panic"] != tc.panicked || got[0].Context["stack"] == "") {
+				t.Fatalf("record = %+v, want an ERROR naming the path, the panic and its stack", got[0])
+			}
+		})
+	}
+}
+
+// TestTheServingHandlerRecordsItsHandlersPanic pins that the handler H2C
+// serves is the recording one.
+func TestTheServingHandlerRecordsItsHandlersPanic(t *testing.T) {
+	// Arrange.
+	log := dlog.NewTestLogger()
+	serving := H2C(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { panic("boom") }), log)
+	req := httptest.NewRequest(http.MethodPost, "/agentrepl.v1.AgentRepl/FindWorkspaces", nil)
+
+	// Act.
+	func() {
+		defer func() { _ = recover() }()
+		serving.ServeHTTP(httptest.NewRecorder(), req)
+	}()
+
+	// Assert.
+	if got := dlog.FilterRecords(log.Records(), dlog.RecordQuery{Operation: "daemon.server.handler_panic"}); len(got) != 1 {
+		t.Fatalf("records = %+v, want the panic recorded once", log.Records())
+	}
+}

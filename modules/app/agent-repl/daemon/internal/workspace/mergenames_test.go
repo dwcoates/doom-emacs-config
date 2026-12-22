@@ -155,6 +155,11 @@ func TestCreateRefusesASuppliedNameAnUnlandedWorkspaceHolds(t *testing.T) {
 			wantOpen: true,
 		},
 		{
+			name:      "a space's lead holds no name by its space's name",
+			holder:    wsm.Workspace{ID: "ws-inv", Name: "ABC/ramdisk-leak-investigation", Branch: "space-ramdisk", Repo: "repo-1", Leads: wsm.SpaceSubsection},
+			wantBuilt: true,
+		},
+		{
 			name:      "a landed workspace frees its name",
 			holder:    wsm.Workspace{ID: "ws-inv", Name: "ABC/ramdisk-leak-investigation", Branch: "ABC/ramdisk-leak-investigation", Repo: "repo-1", Finished: true, MergedAt: &merged},
 			wantBuilt: true,
@@ -454,5 +459,24 @@ func TestCreateRefusesASuppliedNameWhoseBranchExistsUnheld(t *testing.T) {
 				t.Fatalf("no INFO %s record naming the branch and its tip: %+v", opRefusal, f.log.logger.Records())
 			}
 		})
+	}
+}
+
+// TestRegisteredHoldersHoldsASpaceLeadsBranchAndNotItsSpacesName covers the
+// names the registry already holds against a space's lead.
+func TestRegisteredHoldersHoldsASpaceLeadsBranchAndNotItsSpacesName(t *testing.T) {
+	// Arrange
+	f := newFixture(t)
+	f.db.with(wsm.Workspace{ID: "lead", Name: "Performance", Branch: "space-performance", Leads: wsm.SpaceSubsection, Dir: t.TempDir()})
+
+	// Act
+	held, err := f.verbs.(*verbs).registeredHolders(context.Background())
+
+	// Assert
+	if err != nil {
+		t.Fatalf("registeredHolders: %v", err)
+	}
+	if _, named := held["Performance"]; named || held["space-performance"] != "lead" {
+		t.Fatalf("held = %v, want the lead's branch alone", held)
 	}
 }

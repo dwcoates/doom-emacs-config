@@ -982,7 +982,7 @@ func (v *verbs) refuseHeldLocked(ctx context.Context, log dlog.Logger, branch st
 	}
 	var landed *wsm.Workspace
 	for _, record := range records {
-		if record.Name != branch && record.Branch != branch {
+		if name, named := record.OwnName(); (!named || name != branch) && record.Branch != branch {
 			continue
 		}
 		if record.MergedAt != nil {

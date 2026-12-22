@@ -159,3 +159,32 @@ func TestMadeWithItsSpace(t *testing.T) {
 		})
 	}
 }
+
+func TestOwnName(t *testing.T) {
+	tests := []struct {
+		name  string
+		leads SpaceKind
+		named bool
+	}{
+		{name: "an ordinary workspace is addressed by its name", leads: LeadsNothing, named: true},
+		{name: "a repository's lead is addressed by its name", leads: SpaceRepository, named: true},
+		{name: "a subsection's lead has its space's name, not its own", leads: SpaceSubsection},
+		{name: "the one-shots' lead has its space's name, not its own", leads: SpaceOneShots},
+		{name: "a merge queue's lead has its space's name, not its own", leads: SpaceMergeQueue},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Act
+			got, named := Workspace{Name: "n", Leads: tt.leads}.OwnName()
+
+			// Assert
+			want := ""
+			if tt.named {
+				want = "n"
+			}
+			if got != want || named != tt.named {
+				t.Fatalf("OwnName = %q, %v; want %q, %v", got, named, want, tt.named)
+			}
+		})
+	}
+}

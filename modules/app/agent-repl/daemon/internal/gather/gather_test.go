@@ -328,6 +328,12 @@ func TestCreateRefusesEachTargetWithItsCause(t *testing.T) {
 		{"a name only a finished workspace has", func(h *harness, _ *accepting) string { h.close(h.register("old")); return "old" }, "finished"},
 		{"a name several open workspaces have", func(h *harness, _ *accepting) string { h.register("twin"); h.register("twin"); return "twin" }, "ambiguous_name"},
 		{"the caller's own name", func(*harness, *accepting) string { return "caller" }, "is_caller"},
+		{"a name only a space's lead has", func(h *harness, _ *accepting) string {
+			if _, err := h.db.CreateSubsection(context.Background(), h.register("member").Repo, "Performance"); err != nil {
+				h.t.Fatal(err)
+			}
+			return "Performance"
+		}, "unknown_workspace"},
 		{"a question waiting on the user", func(h *harness, _ *accepting) string {
 			h.statuses[h.register("asking").ID] = activity(needsInput)
 			return "asking"

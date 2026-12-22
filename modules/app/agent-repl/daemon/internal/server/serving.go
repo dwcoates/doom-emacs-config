@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"runtime/debug"
 	"sort"
 	"strings"
 	"sync"
@@ -153,7 +154,7 @@ func H2C(h http.Handler, log dlog.Logger) *Serving {
 		panic(fmt.Sprintf("server: configuring the h2 server for its GOAWAY: %v", err))
 	}
 	s.startGoAway = s.goAwaySender.Shutdown
-	s.handler = h2c.NewHandler(s.counted(h), h2)
+	s.handler = h2c.NewHandler(s.counted(s.recordingPanics(h)), h2)
 	return s
 }
 
@@ -221,6 +222,29 @@ func (s *Serving) counted(inner http.Handler) http.Handler {
 		}
 		call := s.enter(r)
 		defer s.leave(call)
+		inner.ServeHTTP(w, r)
+	})
+}
+
+// recordingPanics records a handler's panic on the daemon's log, with the call
+// and the stack, and panics again with the original value: a panic is an
+// invariant violation, and net/http's own recovery, which resets the call,
+// prints it to stderr alone (2026-12-21, FindWorkspaces). http.ErrAbortHandler
+// is net/http's deliberate abort of a response and is not recorded. A nil log
+// records nothing.
+func (s *Serving) recordingPanics(inner http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		defer func() {
+			panicked := recover()
+			if panicked == nil {
+				return
+			}
+			if s.log != nil && panicked != http.ErrAbortHandler {
+				s.log.Error("daemon.server.handler_panic", "a request's handler panicked: the call is cut, unanswered",
+					dlog.Context{"path": r.URL.Path, "remote": r.RemoteAddr, "panic": fmt.Sprint(panicked), "stack": string(debug.Stack())})
+			}
+			panic(panicked)
+		}()
 		inner.ServeHTTP(w, r)
 	})
 }
