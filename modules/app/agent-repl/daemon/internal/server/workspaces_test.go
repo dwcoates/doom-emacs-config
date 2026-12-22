@@ -4768,3 +4768,70 @@ func TestFinishWorkspaceAnswersALandingIntoAFinishedWorkspaceOnParentNotOpen(t *
 		t.Fatalf("error = %v, want parent_not_open naming the finished target", resp.Msg.GetError())
 	}
 }
+
+// forcedFinishRequest is the user's forced delivered finish.
+func forcedFinishRequest(edit func(*agentreplv1.FinishWorkspaceRequest)) *agentreplv1.FinishWorkspaceRequest {
+	req := ownFinish()
+	req.Outcome = &agentreplv1.FinishWorkspaceRequest_Delivered{Delivered: &agentreplv1.FinishWorkspaceDelivered{Force: true}}
+	if edit != nil {
+		edit(req)
+	}
+	return req
+}
+
+func TestFinishWorkspaceForcesTheUsersConfirmedFinish(t *testing.T) {
+	tests := []struct {
+		name string
+		req  *agentreplv1.FinishWorkspaceRequest
+		want wsm.FinishOutcome
+	}{
+		{name: "delivered", req: forcedFinishRequest(nil), want: wsm.OutcomeDelivered},
+		{name: "abandoned", req: forcedFinishRequest(func(r *agentreplv1.FinishWorkspaceRequest) {
+			r.Outcome = &agentreplv1.FinishWorkspaceRequest_Abandoned{Abandoned: &agentreplv1.FinishWorkspaceAbandoned{Force: true}}
+		}), want: wsm.OutcomeAbandoned},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange.
+			h := newHarness(t)
+
+			// Act.
+			if _, err := h.Client.FinishWorkspace(context.Background(), connect.NewRequest(tt.req)); err != nil {
+				t.Fatalf("FinishWorkspace: %v", err)
+			}
+
+			// Assert.
+			if len(h.Verbs.forcedFinishes) != 1 || h.Verbs.forcedFinishes[0].outcome != tt.want || len(h.Verbs.finishes) != 0 {
+				t.Fatalf("forced %+v, finishes %+v; want one forced %v", h.Verbs.forcedFinishes, h.Verbs.finishes, tt.want)
+			}
+		})
+	}
+}
+
+func TestFinishWorkspaceRefusesAForceThatIsNotTheUsersOneTimeFinish(t *testing.T) {
+	tests := []struct {
+		name string
+		req  *agentreplv1.FinishWorkspaceRequest
+	}{
+		{name: "asked by an agent", req: forcedFinishRequest(func(r *agentreplv1.FinishWorkspaceRequest) {
+			r.Requester = workspaceRequester(ref())
+		})},
+		{name: "asked to stand", req: forcedFinishRequest(func(r *agentreplv1.FinishWorkspaceRequest) {
+			r.GetDelivered().Stand = true
+		})},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange.
+			h := newHarness(t)
+
+			// Act.
+			_, err := h.Client.FinishWorkspace(context.Background(), connect.NewRequest(tt.req))
+
+			// Assert.
+			if connect.CodeOf(err) != connect.CodeInvalidArgument || len(h.Verbs.forcedFinishes) != 0 {
+				t.Fatalf("FinishWorkspace = %v, forced %+v; want invalid_argument and none", err, h.Verbs.forcedFinishes)
+			}
+		})
+	}
+}

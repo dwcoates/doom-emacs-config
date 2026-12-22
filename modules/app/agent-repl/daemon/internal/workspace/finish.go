@@ -41,7 +41,16 @@ import (
 // leaves every view at once; the worktree is removed in the background
 // (leaveTreeBehind).
 func (v *verbs) Finish(ctx context.Context, ws ids.WorkspaceID, by wsm.FinishCause, outcome wsm.FinishOutcome, children wsm.ChildrenPolicy) error {
-	return v.finish(ctx, ws, by, outcome, children, true)
+	return v.finish(ctx, ws, by, outcome, children, finishInterrupting)
+}
+
+// FinishForced is the user closing WS over its unfinished work
+// (agentrepl.v1.FinishWorkspaceDelivered.force): none of the quietness
+// blockers but a held lease refuses it, and the worktree goes with whatever it
+// holds. See clearForForcedFinish. The family rule still applies under
+// wsm.ChildrenHold.
+func (v *verbs) FinishForced(ctx context.Context, ws ids.WorkspaceID, outcome wsm.FinishOutcome, children wsm.ChildrenPolicy) error {
+	return v.finish(ctx, ws, wsm.FinishByUser, outcome, children, finishForced)
 }
 
 // finishQuietly is Finish with no turn interrupted: a turn in flight refuses
@@ -49,14 +58,26 @@ func (v *verbs) Finish(ctx context.Context, ws ids.WorkspaceID, by wsm.FinishCau
 // carried out this way (ReconsiderFinishRequest), so a turn that started since
 // the request was judged is never cut short by it.
 func (v *verbs) finishQuietly(ctx context.Context, ws ids.WorkspaceID, by wsm.FinishCause, outcome wsm.FinishOutcome, children wsm.ChildrenPolicy) error {
-	return v.finish(ctx, ws, by, outcome, children, false)
+	return v.finish(ctx, ws, by, outcome, children, finishUninterrupted)
 }
 
-// finish is Finish, interrupting a running turn first when INTERRUPT says so.
+// finishMode is how a finish treats what stands in its way.
+type finishMode int
+
+const (
+	// finishUninterrupted refuses on every blocker, a running turn among them.
+	finishUninterrupted finishMode = iota
+	// finishInterrupting interrupts a running turn that is all that blocks.
+	finishInterrupting
+	// finishForced is the user's confirmed close over unfinished work.
+	finishForced
+)
+
+// finish is Finish, treating what blocks it as MODE says.
 // CHILDREN is the family rule it applies (wsm.ChildrenPolicy): under
 // wsm.ChildrenDeparent the workspace's open children are de-parented in the
 // finish's own write (wsm.FinishDeparentingChildren).
-func (v *verbs) finish(ctx context.Context, ws ids.WorkspaceID, by wsm.FinishCause, outcome wsm.FinishOutcome, children wsm.ChildrenPolicy, interrupt bool) error {
+func (v *verbs) finish(ctx context.Context, ws ids.WorkspaceID, by wsm.FinishCause, outcome wsm.FinishOutcome, children wsm.ChildrenPolicy, mode finishMode) error {
 	if !outcome.Requestable() {
 		panic(fmt.Sprintf("workspace: finish of %q as %s: only a delivered or abandoned work is finished here; a landing finishes with its merge", ws, outcome))
 	}
@@ -66,6 +87,14 @@ func (v *verbs) finish(ctx context.Context, ws ids.WorkspaceID, by wsm.FinishCau
 	}
 	if err := refuseRepositoryLead(log, opFinish, record); err != nil {
 		return err
+	}
+
+	// A FORCED FINISH CLEARS THE MERGES IN ITS WAY BEFORE IT TAKES THE LEASE,
+	// which a running merge holds.
+	if mode == finishForced {
+		if err := v.clearForForcedFinish(ctx, log, record, children); err != nil {
+			return err
+		}
 	}
 
 	// THE FINISH OCCUPIES THE WORKSPACE FIRST (occupyForFinish): its lease is
@@ -99,14 +128,20 @@ func (v *verbs) finish(ctx context.Context, ws ids.WorkspaceID, by wsm.FinishCau
 
 	// A RUNNING TURN IS INTERRUPTED AHEAD OF THE FINISH (owner ruling,
 	// 2026-11-24), so the finish is never refused for it alone.
-	interrupted := false
-	if interrupt {
-		interrupted, err = v.interruptAheadOfFinish(ctx, log, record, by, children)
-		if err != nil {
-			return err
+	switch mode {
+	case finishUninterrupted:
+		err = v.refuseFinish(ctx, log, record, by, children, false)
+	case finishInterrupting:
+		var interrupted bool
+		if interrupted, err = v.interruptAheadOfFinish(ctx, log, record, by, children); err == nil {
+			err = v.refuseFinish(ctx, log, record, by, children, interrupted)
 		}
+	case finishForced:
+		// Nothing but the family rule, read by clearForForcedFinish, is left
+		// to refuse; live detached work ends with the session below.
+		_, err = v.interruptBeforeLeaving(ctx, log, record.ID, opFinish, "finish")
 	}
-	if err := v.refuseFinish(ctx, log, record, by, children, interrupted); err != nil {
+	if err != nil {
 		return err
 	}
 	// A DELIVERED FINISH REMOVES ONLY A CLEAN TREE: uncommitted or untracked
@@ -114,8 +149,12 @@ func (v *verbs) finish(ctx context.Context, ws ids.WorkspaceID, by wsm.FinishCau
 	// changes nothing. An ABANDONED finish removes the tree with whatever it
 	// holds: abandoning is the intent to throw it away, and its committed work
 	// survives on the branch.
-	if err := v.refuseUncommitted(ctx, log, record, outcome); err != nil {
-		return err
+	// A FORCED FINISH removes the tree with whatever it holds, the user having
+	// confirmed it.
+	if mode != finishForced {
+		if err := v.refuseUncommitted(ctx, log, record, outcome); err != nil {
+			return err
+		}
 	}
 	tree, err := v.linkedTreeOf(ctx, log, opFinish, record,
 		logsite.Msg("could not tell whether the worktree is present; nothing was changed"),
@@ -144,7 +183,7 @@ func (v *verbs) finish(ctx context.Context, ws ids.WorkspaceID, by wsm.FinishCau
 	}
 	release()
 	v.recordFinished(ctx, log, record, outcome)
-	v.leaveTreeBehind(ctx, log, record, outcome, tree, releaseDir)
+	v.leaveTreeBehind(ctx, log, record, outcome, mode == finishForced || outcome == wsm.OutcomeAbandoned, tree, releaseDir)
 	return nil
 }
 
@@ -234,14 +273,14 @@ func (v *verbs) recordFinished(ctx context.Context, log dlog.Logger, record wsm.
 // A REMOVAL THAT FAILS, or that a daemon's exit cuts short, leaves the
 // workspace finished with its tree on disk, recorded at ERROR; the workspace's
 // purge removes it (removeLeftTree).
-func (v *verbs) leaveTreeBehind(ctx context.Context, log dlog.Logger, record wsm.Workspace, outcome wsm.FinishOutcome, tree *linkedTree, release func()) {
+func (v *verbs) leaveTreeBehind(ctx context.Context, log dlog.Logger, record wsm.Workspace, outcome wsm.FinishOutcome, discard bool, tree *linkedTree, release func()) {
 	// The request that asked for the finish is answered, and ends its context.
 	ctx = context.WithoutCancel(ctx)
 	v.treeRemovals.Add(1)
 	inflight.Go(func() {
 		defer v.treeRemovals.Done()
 		defer release()
-		v.removeFinishedTree(ctx, log, record, outcome, tree)
+		v.removeFinishedTree(ctx, log, record, outcome, discard, tree)
 		// THE SINKS ARE EVICTED LAST: this logger writes through the
 		// workspace's own durable sink, which the eviction releases. A
 		// failed eviction is a LEAK, so it warns.
@@ -254,17 +293,17 @@ func (v *verbs) leaveTreeBehind(ctx context.Context, log dlog.Logger, record wsm
 }
 
 // removeFinishedTree removes TREE, a finished workspace's linked worktree,
-// keeping its branch. A DELIVERED finish removes only a clean tree, so content
-// written since the finish judged it clean is refused by git and kept; an
-// ABANDONED one removes the tree with whatever it holds.
-func (v *verbs) removeFinishedTree(ctx context.Context, log dlog.Logger, record wsm.Workspace, outcome wsm.FinishOutcome, tree *linkedTree) {
+// keeping its branch. DISCARD (an abandoned finish, or a forced one) removes
+// the tree with whatever it holds; otherwise only a clean tree goes, so content
+// written since the finish judged it clean is refused by git and kept.
+func (v *verbs) removeFinishedTree(ctx context.Context, log dlog.Logger, record wsm.Workspace, outcome wsm.FinishOutcome, discard bool, tree *linkedTree) {
 	if tree == nil {
 		log.Debug(opFinish, "no worktree to remove", dlog.Context{"dir": record.Dir, "kind": string(record.Kind)})
 		return
 	}
-	remove := v.deps.Git.RemoveWorktree
-	if outcome == wsm.OutcomeDelivered {
-		remove = v.deps.Git.RemoveCleanWorktree
+	remove := v.deps.Git.RemoveCleanWorktree
+	if discard {
+		remove = v.deps.Git.RemoveWorktree
 	}
 	fields := dlog.Context{"dir": tree.dir, "branch": tree.branch, "outcome": outcome.String()}
 	if err := v.removeLinkedTree(ctx, *tree, remove); err != nil {

@@ -557,6 +557,7 @@ func TestLeaveKindClassifiesEachRemovalCause(t *testing.T) {
 		{cause: string(CauseUserDrop), want: QueueChangeDequeued},
 		{cause: string(CauseUserDequeue), want: QueueChangeDequeued},
 		{cause: string(CauseWorkspaceClosed), want: QueueChangeDequeued},
+		{cause: string(CauseForcedFinish), want: QueueChangeDequeued},
 		{cause: string(CauseDaemonShutdown), want: QueueChangeDequeued},
 	}
 	for _, tt := range tests {

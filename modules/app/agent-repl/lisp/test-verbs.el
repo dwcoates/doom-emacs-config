@@ -1422,66 +1422,102 @@ said, the tab left in place."
       (should (agent-repl-test-verbs--messaged-p "finish of ws-one answered :queued, not finished"))
       (should-not (agent-repl--log-workspace-departing-p "ws-one")))))
 
-(ert-deftest agent-repl-verbs-finish-blocked-leaves-the-tab ()
-  "A BLOCKED finish draws no dialog and leaves the tab in place."
-  (agent-repl-test-verbs--with
-      '((:finish . (:response (:arm :error :value (:cause (:arm :blocked :value nil))))))
-    (agent-repl-verb-finish "ws-one" :delivered)
-    (should-not agent-repl-test-verbs--torn-down)))
+;;;; ---- A finish over unfinished work ------------------------------------
 
-(ert-deftest agent-repl-verbs-finish-blocked-names-the-footer ()
-  "The blocked message sends the user to the footer, which carries the reasons."
-  (agent-repl-test-verbs--with
-      '((:finish . (:response (:arm :error :value (:cause (:arm :blocked :value nil))))))
-    (agent-repl-verb-finish "ws-one" :delivered)
-    (should (agent-repl-test-verbs--messaged-p
-             "finish blocked -- see the workspace footer"))))
+(defconst agent-repl-test-verbs--blocked
+  '(:arm :blocked :value (:turn-in-flight nil :live-work 2 :merge-queued nil
+                          :summary "2 agents are live"))
+  "A `blocked' cause carrying the daemon\='s sentence.")
 
-(ert-deftest agent-repl-verbs-finish-blocked-echoes-the-summary ()
-  "The daemon's own composed sentence is echoed verbatim when it sent one."
-  (agent-repl-test-verbs--with
-      '((:finish . (:response (:arm :error
-                              :value (:cause (:arm :blocked
-                                              :value (:turn-in-flight t :live-work 0
-                                                      :merge-queued nil
-                                                      :summary "a turn is running")))))))
-    (agent-repl-verb-finish "ws-one" :delivered)
-    (should (agent-repl-test-verbs--messaged-p "finish blocked -- a turn is running"))))
+(defconst agent-repl-test-verbs--uncommitted
+  '(:arm :uncommitted-changes :value (:dir "/w/one" :detail "M a.el"))
+  "An `uncommitted_changes' cause.")
+
+(defconst agent-repl-test-verbs--landing
+  '(:arm :has-open-children :value (:parent (:id "p" :dir "/w/parent")
+                                    :children nil
+                                    :landing-into ((:id "l" :dir "/w/l"))))
+  "The refusal of a de-parenting finish for a merge landing into it.")
+
+(defun agent-repl-test-verbs--finish-over (cause answer &optional children forced-cause)
+  "Finish \"ws-one\" refused for CAUSE, answering the y/n question with ANSWER.
+CHILDREN is the finish\='s.  A forced finish is answered FORCED-CAUSE, and
+succeeds when that is nil.  Return (VALUES PROMPTS): each sent finish\='s
+outcome value, and each question asked."
+  (let (sent prompts)
+    (cl-letf (((symbol-function 'y-or-n-p) (lambda (prompt) (push prompt prompts) answer))
+              ((symbol-function 'agent-repl-rpc-finish-workspace)
+               (lambda (_conn request &rest keys)
+                 (let* ((value (plist-get (plist-get request :outcome) :value))
+                        (refusal (if (plist-get value :force) forced-cause cause)))
+                   (push value sent)
+                   (funcall (plist-get keys :on-response)
+                            (if refusal
+                                (list :arm :error :value (list :cause refusal))
+                              '(:arm :success :value (:outcome (:arm :finished :value nil)))))))))
+      (agent-repl-verb-finish "ws-one" :delivered children))
+    (list (nreverse sent) (nreverse prompts))))
+
+(ert-deftest agent-repl-verbs-finish-blocked-asks-to-close-anyway ()
+  "A blocked finish asks y/n, saying what is unfinished."
+  (agent-repl-test-verbs--with nil
+    (should (equal (cadr (agent-repl-test-verbs--finish-over agent-repl-test-verbs--blocked nil))
+                   '("Workspace ws-one has unfinished work (2 agents are live). Close anyway? ")))))
 
 (ert-deftest agent-repl-verbs-finish-blocked-empty-summary-names-the-footer ()
-  "With no composed sentence the footer stays the place the reasons are read."
-  (agent-repl-test-verbs--with
-      '((:finish . (:response (:arm :error
-                              :value (:cause (:arm :blocked
-                                              :value (:turn-in-flight nil :live-work 2
-                                                      :merge-queued nil
-                                                      :summary "")))))))
-    (agent-repl-verb-finish "ws-one" :delivered)
-    (should (agent-repl-test-verbs--messaged-p
-             "finish blocked -- see the workspace footer"))))
+  "With no composed sentence the question sends the user to the footer."
+  (agent-repl-test-verbs--with nil
+    (should (equal (cadr (agent-repl-test-verbs--finish-over '(:arm :blocked :value nil) nil))
+                   '("Workspace ws-one has unfinished work (see the workspace footer). Close anyway? ")))))
 
-(ert-deftest agent-repl-verbs-finish-blocked-with-evidence-leaves-the-tab ()
-  "Evidence on the refusal does not make it any less a refusal."
-  (agent-repl-test-verbs--with
-      '((:finish . (:response (:arm :error
-                              :value (:cause (:arm :blocked
-                                              :value (:turn-in-flight t :live-work 1
-                                                      :merge-queued t
-                                                      :summary "busy")))))))
-    (agent-repl-verb-finish "ws-one" :delivered)
+(ert-deftest agent-repl-verbs-finish-blocked-declined-leaves-the-tab ()
+  "Answering no sends nothing more, keeps the tab and says so."
+  (agent-repl-test-verbs--with nil
+    (should (equal (car (agent-repl-test-verbs--finish-over agent-repl-test-verbs--blocked nil))
+                   '((:stand nil))))
+    (should-not agent-repl-test-verbs--torn-down)
+    (should (agent-repl-test-verbs--messaged-p "agent-repl: ws-one stays open"))))
+
+(ert-deftest agent-repl-verbs-finish-blocked-accepted-forces-and-closes ()
+  "Answering yes asks again with force, and the tab goes."
+  (agent-repl-test-verbs--with nil
+    (should (equal (car (agent-repl-test-verbs--finish-over agent-repl-test-verbs--blocked t))
+                   '((:stand nil) (:stand nil :force t))))
+    (should (equal agent-repl-test-verbs--torn-down '("ws-one")))))
+
+(ert-deftest agent-repl-verbs-finish-forced-and-still-blocked-asks-no-more ()
+  "A forced finish still refused echoes why, asks nothing again and keeps the tab."
+  (agent-repl-test-verbs--with nil
+    (let ((result (agent-repl-test-verbs--finish-over
+                   agent-repl-test-verbs--blocked t nil agent-repl-test-verbs--blocked)))
+      (should (= (length (cadr result)) 1))
+      (should (= (length (car result)) 2)))
+    (should (agent-repl-test-verbs--messaged-p "finish blocked -- 2 agents are live"))
     (should-not agent-repl-test-verbs--torn-down)))
 
-(ert-deftest agent-repl-verbs-finish-uncommitted-changes-says-what-to-do ()
-  "A delivered finish refused for uncommitted changes names the directory,
-the daemon's detail, and the two ways on; the tab stays."
-  (agent-repl-test-verbs--with
-      '((:finish . (:response (:arm :error
-                              :value (:cause (:arm :uncommitted-changes
-                                              :value (:dir "/w/one" :detail "M a.el")))))))
-    (agent-repl-verb-finish "ws-one" :delivered)
-    (should (agent-repl-test-verbs--messaged-p
-             "finish refused: /w/one has uncommitted changes (M a.el); commit them, or finish it as abandoned"))
-    (should-not (agent-repl-test-verbs--messaged-p "finish refused: uncommitted-changes"))
+(ert-deftest agent-repl-verbs-finish-uncommitted-changes-asks-and-forces ()
+  "Uncommitted changes ask y/n, naming that they are deleted, and yes forces."
+  (agent-repl-test-verbs--with nil
+    (should (equal (agent-repl-test-verbs--finish-over agent-repl-test-verbs--uncommitted t)
+                   '(((:stand nil) (:stand nil :force t))
+                     ("Workspace ws-one has unfinished work (uncommitted changes, which are deleted). Close anyway? "))))
+    (should (equal agent-repl-test-verbs--torn-down '("ws-one")))))
+
+(ert-deftest agent-repl-verbs-finish-deparenting-refused-for-landing-merges-asks-and-forces ()
+  "A de-parenting finish refused for merges landing into it asks, and yes forces it."
+  (agent-repl-test-verbs--with nil
+    (let ((result (agent-repl-test-verbs--finish-over agent-repl-test-verbs--landing t :deparent)))
+      (should (equal (car result) '((:stand nil :deparent-children t)
+                                    (:stand nil :deparent-children t :force t))))
+      (should (string-match-p "merges queued into it by .+ are discarded" (car (cadr result)))))
+    (should (equal agent-repl-test-verbs--torn-down '("ws-one")))))
+
+(ert-deftest agent-repl-verbs-finish-forced-over-a-deploying-merge-says-so ()
+  "A forced de-parenting finish still refused for a landing merge asks no more."
+  (agent-repl-test-verbs--with nil
+    (agent-repl-test-verbs--finish-over agent-repl-test-verbs--landing t :deparent
+                                        agent-repl-test-verbs--landing)
+    (should (agent-repl-test-verbs--messaged-p "are deploying"))
     (should-not agent-repl-test-verbs--torn-down)))
 
 (ert-deftest agent-repl-verbs-finish-repository-lead-is-a-family-answer ()
@@ -1762,16 +1798,6 @@ gets the generic report."
     (agent-repl-verb-finish "ws-one" :delivered)
     (should (agent-repl-test-verbs--messaged-p "finish refused: unknown-workspace"))
     (should-not agent-repl-test-verbs--torn-down)))
-
-(ert-deftest agent-repl-verbs-finish-blocked-still-draws-the-footer-message ()
-  "A finish's claimed `blocked' arm keeps its prescribed treatment."
-  (agent-repl-test-verbs--with
-      '((:finish . (:response (:arm :error
-                              :value (:cause (:arm :blocked :value nil))))))
-    (agent-repl-verb-finish "ws-one" :delivered)
-    (should (agent-repl-test-verbs--messaged-p
-             "finish blocked -- see the workspace footer"))
-    (should-not (agent-repl-test-verbs--messaged-p "finish refused"))))
 
 (defun agent-repl-test-verbs--close-all (tab-of-child)
   "Finish \"ws-one\" abandoned, answering a to the question about its one child.
@@ -6694,18 +6720,6 @@ Return a plist of the `:text' read, the `:allowed' value of
     (agent-repl-verb-finish "ws-one" :abandoned :deparent)
     (should (equal (plist-get (agent-repl-test-verbs--request :finish) :outcome)
                    '(:arm :abandoned :value (:stand nil :deparent-children t))))))
-
-(ert-deftest agent-repl-verbs-finish-deparenting-refused-for-landing-merges-says-so ()
-  "A de-parenting finish refused for merges landing into it asks nothing and names them."
-  (agent-repl-test-verbs--with
-      `((:finish . (:response (:arm :error :value (:cause (:arm :has-open-children
-                                                          :value (:parent (:id "p" :dir "/w/parent")
-                                                                  :children nil
-                                                                  :landing-into ((:id "l" :dir "/w/l")))))))))
-    (cl-letf (((symbol-function 'read-char-choice) (lambda (&rest _) (error "asked"))))
-      (agent-repl-verb-finish "ws-one" :delivered :deparent)
-      (should-not agent-repl-test-verbs--torn-down)
-      (should (agent-repl-test-verbs--messaged-p "have merges in the queue")))))
 
 ;;;; ---- Creations from a zettel chat carry its context ----
 

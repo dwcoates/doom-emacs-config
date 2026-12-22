@@ -642,3 +642,13 @@ func TestReadTimingsFailsOnAnyQueryFailing(t *testing.T) {
 		})
 	}
 }
+
+func TestCauseWordsSaysAForcedFinishClosedTheWorkspace(t *testing.T) {
+	// Act.
+	got := causeWords("closed_over_unfinished_work")
+
+	// Assert.
+	if got != "its workspace was closed over it" {
+		t.Fatalf("causeWords = %q", got)
+	}
+}

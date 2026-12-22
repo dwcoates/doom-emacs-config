@@ -345,8 +345,19 @@ type FinishWorkspaceDelivered struct {
 	// (`has_open_children`, or a standing wait). A standing finish records the
 	// choice and applies it when it is carried out.
 	DeparentChildren bool `protobuf:"varint,2,opt,name=deparent_children,json=deparentChildren,proto3" json:"deparent_children,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	// TRUE CLOSES THE WORKSPACE OVER ITS UNFINISHED WORK: the user confirmed a
+	// `blocked` or `uncommitted_changes` refusal (the editor's y/n), so the
+	// finish goes ahead instead of answering either. The running turn is
+	// interrupted, live detached work ends with the session, the workspace's own
+	// merge leaves its queue, and the worktree is removed with whatever it holds.
+	// With `deparent_children`, the queued and off-queue merges of workspaces
+	// landing into this one are taken off and discarded too. The family rule
+	// still applies without `deparent_children`, and a lease the daemon holds
+	// over the workspace (a shim being replaced) or a merge already deploying
+	// still refuses. Only the user may force, and never with `stand`.
+	Force         bool `protobuf:"varint,3,opt,name=force,proto3" json:"force,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *FinishWorkspaceDelivered) Reset() {
@@ -393,6 +404,13 @@ func (x *FinishWorkspaceDelivered) GetDeparentChildren() bool {
 	return false
 }
 
+func (x *FinishWorkspaceDelivered) GetForce() bool {
+	if x != nil {
+		return x.Force
+	}
+	return false
+}
+
 // A finish whose work was given up.
 type FinishWorkspaceAbandoned struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -404,8 +422,11 @@ type FinishWorkspaceAbandoned struct {
 	// workspace alone, its open children re-filed in their repository's own
 	// space with no parent, each keeping where it lands.
 	DeparentChildren bool `protobuf:"varint,2,opt,name=deparent_children,json=deparentChildren,proto3" json:"deparent_children,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	// As FinishWorkspaceDelivered.force: TRUE closes the workspace over its
+	// unfinished work, once the user confirmed it.
+	Force         bool `protobuf:"varint,3,opt,name=force,proto3" json:"force,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *FinishWorkspaceAbandoned) Reset() {
@@ -448,6 +469,13 @@ func (x *FinishWorkspaceAbandoned) GetStand() bool {
 func (x *FinishWorkspaceAbandoned) GetDeparentChildren() bool {
 	if x != nil {
 		return x.DeparentChildren
+	}
+	return false
+}
+
+func (x *FinishWorkspaceAbandoned) GetForce() bool {
+	if x != nil {
+		return x.Force
 	}
 	return false
 }
@@ -1927,13 +1955,15 @@ const file_agentrepl_v1_endpoint_finish_workspace_proto_rawDesc = "" +
 	"\fprofile_gate\x18\x03 \x01(\bR\vprofileGateB\x14\n" +
 	"\x12_version_incrementB\f\n" +
 	"\n" +
-	"_placement\"]\n" +
+	"_placement\"s\n" +
 	"\x18FinishWorkspaceDelivered\x12\x14\n" +
 	"\x05stand\x18\x01 \x01(\bR\x05stand\x12+\n" +
-	"\x11deparent_children\x18\x02 \x01(\bR\x10deparentChildren\"]\n" +
+	"\x11deparent_children\x18\x02 \x01(\bR\x10deparentChildren\x12\x14\n" +
+	"\x05force\x18\x03 \x01(\bR\x05force\"s\n" +
 	"\x18FinishWorkspaceAbandoned\x12\x14\n" +
 	"\x05stand\x18\x01 \x01(\bR\x05stand\x12+\n" +
-	"\x11deparent_children\x18\x02 \x01(\bR\x10deparentChildren\"\xa1\x01\n" +
+	"\x11deparent_children\x18\x02 \x01(\bR\x10deparentChildren\x12\x14\n" +
+	"\x05force\x18\x03 \x01(\bR\x05force\"\xa1\x01\n" +
 	"\x17FinishWorkspaceResponse\x12@\n" +
 	"\asuccess\x18\x01 \x01(\v2$.agentrepl.v1.FinishWorkspaceSuccessH\x00R\asuccess\x12:\n" +
 	"\x05error\x18\x02 \x01(\v2\".agentrepl.v1.FinishWorkspaceErrorH\x00R\x05errorB\b\n" +

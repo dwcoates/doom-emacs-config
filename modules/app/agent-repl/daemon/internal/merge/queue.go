@@ -475,6 +475,11 @@ const (
 	// CauseWorkspaceClosed is the workspace itself being torn down — killed or
 	// nuked — while its merge was still waiting.
 	CauseWorkspaceClosed AbandonCause = wsm.MergeLeftWorkspaceClosed
+	// CauseForcedFinish is the user closing the workspace over its own merge
+	// (a forced finish, DropForForcedFinish): the user released it, and the
+	// session ends with the finish, so nobody is told and nothing is brought
+	// back up.
+	CauseForcedFinish AbandonCause = "closed_over_unfinished_work"
 	// CauseDaemonShutdown is the daemon going away under a waiting merge: the
 	// queue is durable, so this is only reached at the RESTORE, for a merge the
 	// restart could not put back on its queue.
@@ -543,6 +548,7 @@ var abandonSummaries = map[AbandonCause]string{
 	CauseUserDrop:             "the operator evicted this merge from the queue",
 	CauseUserDequeue:          "the user released this merge's queue slot",
 	CauseWorkspaceClosed:      "the workspace was closed while this merge was waiting in the queue",
+	CauseForcedFinish:         "the user closed the workspace while this merge was waiting in the queue",
 	CauseDaemonShutdown:       "the daemon shut down while this merge was waiting in the queue, and the restart could not put it back",
 	CauseAheadDidNotLand:      "the merge this one was placed behind left the queue without landing",
 	CauseAgentGaveUp:          "the merge's own agent gave it up",
@@ -561,6 +567,7 @@ var runningSummaries = map[AbandonCause]string{
 	CauseUserDrop:             "the operator evicted this merge while it was running",
 	CauseUserDequeue:          "the user took this merge out of the queue while it was running",
 	CauseWorkspaceClosed:      "the workspace was closed while this merge was running",
+	CauseForcedFinish:         "the user closed the workspace while this merge was running",
 	CauseAgentGaveUp:          "the merge's own agent gave it up from its repair turn",
 	CauseColdGate:             "the workspace's session parked at its cold gate while this merge was running; it waits at its place in line until the gate is passed, and runs again from its start",
 	CauseBackloggedAtColdGate: "the workspace was backlogged at its cold gate while this merge was running",
@@ -571,7 +578,7 @@ var runningSummaries = map[AbandonCause]string{
 // ending (its workspace closing, the daemon shutting down). A released merge's
 // bubble is closed (closeReleasedBubble).
 func (c AbandonCause) releases() bool {
-	return c == CauseUserDrop || c == CauseUserDequeue || c == CauseBackloggedAtColdGate || c == CausePromptStepAside
+	return c == CauseUserDrop || c == CauseUserDequeue || c == CauseBackloggedAtColdGate || c == CausePromptStepAside || c == CauseForcedFinish
 }
 
 // returnsSession reports whether a waiting merge leaving its line for C
@@ -611,6 +618,12 @@ func (c AbandonCause) summary() (string, bool) {
 // ending — and each records its own cause.
 func (o *orchestrator) Evict(ctx context.Context, ws ids.WorkspaceID) error {
 	return o.dequeue(ctx, ws, CauseUserDrop)
+}
+
+// DropForForcedFinish takes WS's own merge out, waiting or running, ahead of
+// the forced finish that closes WS (CauseForcedFinish).
+func (o *orchestrator) DropForForcedFinish(ctx context.Context, ws ids.WorkspaceID) error {
+	return o.dequeue(ctx, ws, CauseForcedFinish)
 }
 
 // Move moves a workspace's waiting merge one place up or down its queue, and

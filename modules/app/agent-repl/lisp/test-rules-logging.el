@@ -424,17 +424,16 @@ Each result is `(RELATIVE-FILE OWNER FORM)'."
     ("verbs.el" agent-repl-verbs--offer-finish-children-choice
      "agent-repl: finish of %s cancelled; its children stay open"
      "confirms the user cancelled a finish of a workspace with open children")
+    ("verbs.el" agent-repl-verbs--confirm-unfinished "agent-repl: %s stays open"
+     "confirms the user declined to close a workspace over its unfinished work")
     ("verbs.el" agent-repl-verbs--finish-ref
      "agent-repl: finish of %s answered %s, not finished; its tab stays"
      "tells the user their finish was answered with a landing's outcome, so the tab stays")
     ("verbs.el" agent-repl-verbs--finish-ref
-     "finish refused: workspaces landing into %s have merges in the queue (%s); land or discard them first"
-     "tells the user their de-parenting finish waits on merges landing into the workspace")
+     "finish refused: workspaces landing into %s are deploying (%s); ask again once they land"
+     "tells the user their confirmed finish waits on merges already deploying into the workspace")
     ("verbs.el" agent-repl-verbs--finish-ref "finish blocked -- %s"
-     "reports why the user's finish command was refused")
-    ("verbs.el" agent-repl-verbs--finish-ref
-     "finish refused: %s has uncommitted changes (%s); commit them, or finish it as abandoned"
-     "tells the user their delivered finish would remove uncommitted changes, and what to do")
+     "reports why the finish the user confirmed was still refused")
     ("verbs.el" agent-repl-verb-kill "agent-repl: kill of %s FAILED: %s"
      "tells the user a kill they ordered failed after the daemon accepted it")
     ("verbs.el" agent-repl-verb-land "deploy enqueued"

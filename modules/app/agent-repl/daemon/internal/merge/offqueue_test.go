@@ -441,6 +441,7 @@ var exitCauses = map[string]string{
 	"CauseBackloggedAtColdGate": string(CauseBackloggedAtColdGate),
 	"CauseColdGateAnswerFailed": string(CauseColdGateAnswerFailed),
 	"CausePromptStepAside":      string(CausePromptStepAside),
+	"CauseForcedFinish":         string(CauseForcedFinish),
 }
 
 // notQueueExits are the causes that never take a queue row off: a run taken

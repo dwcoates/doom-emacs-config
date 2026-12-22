@@ -1131,9 +1131,9 @@ func (s *server) FinishWorkspace(
 	case *agentreplv1.FinishWorkspaceRequest_Land:
 		success, cerr, done = s.finishLanding(ctx, subject, rpc, resp, req.Msg, outcome.Land)
 	case *agentreplv1.FinishWorkspaceRequest_Delivered:
-		success, cerr, done = s.finishEnding(ctx, subject, rpc, resp, req.Msg.GetRequester(), wsm.OutcomeDelivered, outcome.Delivered.GetStand(), childrenPolicy(outcome.Delivered.GetDeparentChildren()))
+		success, cerr, done = s.finishEnding(ctx, subject, rpc, resp, req.Msg.GetRequester(), wsm.OutcomeDelivered, outcome.Delivered.GetStand(), outcome.Delivered.GetForce(), childrenPolicy(outcome.Delivered.GetDeparentChildren()))
 	case *agentreplv1.FinishWorkspaceRequest_Abandoned:
-		success, cerr, done = s.finishEnding(ctx, subject, rpc, resp, req.Msg.GetRequester(), wsm.OutcomeAbandoned, outcome.Abandoned.GetStand(), childrenPolicy(outcome.Abandoned.GetDeparentChildren()))
+		success, cerr, done = s.finishEnding(ctx, subject, rpc, resp, req.Msg.GetRequester(), wsm.OutcomeAbandoned, outcome.Abandoned.GetStand(), outcome.Abandoned.GetForce(), childrenPolicy(outcome.Abandoned.GetDeparentChildren()))
 	default:
 		panic(fmt.Sprintf("server: FinishWorkspace with outcome %T, which the request's validation refuses", outcome))
 	}
@@ -1181,7 +1181,7 @@ func (s *server) finishLanding(ctx context.Context, subject resolved, rpc string
 // the workspace is not quiet (workspace.Finish). Each applies CHILDREN, the
 // arm's `deparent_children` (childrenPolicy). DONE reports that RESP or CERR
 // holds the answer.
-func (s *server) finishEnding(ctx context.Context, subject resolved, rpc string, resp *agentreplv1.FinishWorkspaceResponse, requester *agentreplv1.WorkspaceRequester, outcome wsm.FinishOutcome, stand bool, children wsm.ChildrenPolicy) (*agentreplv1.FinishWorkspaceSuccess, *connect.Error, bool) {
+func (s *server) finishEnding(ctx context.Context, subject resolved, rpc string, resp *agentreplv1.FinishWorkspaceResponse, requester *agentreplv1.WorkspaceRequester, outcome wsm.FinishOutcome, stand, force bool, children wsm.ChildrenPolicy) (*agentreplv1.FinishWorkspaceSuccess, *connect.Error, bool) {
 	ws := subject.Record.ID
 	success := &agentreplv1.FinishWorkspaceSuccess{Outcome: &agentreplv1.FinishWorkspaceSuccess_Finished{Finished: &agentreplv1.FinishWorkspaceSuccessFinished{}}}
 	// A FINISH THAT STANDS answers what it waits on, and the daemon carries it
@@ -1197,6 +1197,11 @@ func (s *server) finishEnding(ctx context.Context, subject resolved, rpc string,
 		cause = wsm.FinishByUser
 	}
 	switch {
+	case force:
+		// Only the user's request reaches here (validateForcedFinish).
+		if err := s.deps.Verbs.FinishForced(ctx, ws, outcome, children); err != nil {
+			return nil, s.answerRefusal(subject.Log, rpc, resp, err, nil), true
+		}
 	case by == merge.RequestedByAgent && asker == ws:
 		later, waits, err := s.deps.Verbs.FinishSelf(ctx, ws, outcome, children)
 		if err != nil {

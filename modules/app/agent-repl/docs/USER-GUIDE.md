@@ -234,8 +234,12 @@ Two marks an agent sets on its own workspace show on every surface:
   - delivered: the work ended with nothing to land, such as an answered question;
   - abandoned: the work was given up.
 - `SPC j d` (or `SPC TAB d`) finishes the current workspace, asking whether its work was delivered or abandoned.
-  - A delivered finish is refused while the worktree holds uncommitted changes; commit them, or finish it as abandoned.
-  - A workspace that is still busy (a turn running, detached work, a merge in line) is not finished, and the footer says why.
+  - A turn that is all that runs is interrupted, and the workspace finishes.
+  - Unfinished work asks `Workspace X has unfinished work (...). Close anyway?`, and `y` closes over it.
+    - It covers detached work, a merge in line, and uncommitted changes on a delivered finish.
+    - `y` ends the detached work, takes the merge off its queue, and deletes the uncommitted changes with the worktree; the branch stays.
+    - An abandoned finish deletes uncommitted changes without asking.
+    - A shim being replaced, or a merge already deploying, still holds the finish; ask again once it ends.
   - A prompt still held never stops the finish: it stays held, and reopening the workspace delivers it.
   - The workspace leaves the sidebar and the tab bar at once; its worktree is removed in the background.
     - Reopening it while the worktree is still being removed waits for the removal, then checks the branch out again.
@@ -243,6 +247,7 @@ Two marks an agent sets on its own workspace show on every surface:
     - `x` cancels: nothing changes.
     - `a` finishes every open child, and every workspace landing into it, with the same outcome, then the workspace.
     - `c` finishes the workspace alone: its open children stay open with no parent, as ordinary workspaces of their repository.
+      - A merge queued into the workspace asks y/n first, and `y` discards it.
       - A child that landed into the finished workspace still does; its landing is refused until you retarget it.
 - **A finished workspace keeps its branch and its conversation, and loses its worktree.**
   - Reopening it (`SPC TAB C-r`) checks its branch out again and resumes its conversation.

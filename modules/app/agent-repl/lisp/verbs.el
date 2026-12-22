@@ -16,8 +16,8 @@
 ;; worktree; the daemon purges it three days later.
 ;;
 ;;   FinishWorkspace  delivered or abandoned: the workspace ends now.
-;;                    Requires quiet; a refusal manifests in the WEBAPP
-;;                    FOOTER, so Emacs draws no dialog and leaves the tab.
+;;                    Unfinished work refuses it, in the WEBAPP FOOTER too;
+;;                    Emacs then asks y/n, and a yes sends a forced finish.
 ;;                    The tab goes on the `finished' answer.
 ;;                    land: success means ENQUEUED.  Emacs holds NO deploy
 ;;                    state; the workspace finishes once its deploy lands.
@@ -718,7 +718,7 @@ DELIVERED: the work ended with nothing to land.  ABANDONED: it was given
 up, and its uncommitted changes go with the worktree.  A landing is its
 own verb (`agent-repl-verb-land').")
 
-(defun agent-repl-verb-finish (ws outcome &optional children done)
+(defun agent-repl-verb-finish (ws outcome &optional children done force)
   "Finish WS now with OUTCOME, `:delivered' or `:abandoned'.
 The daemon stops WS\='s session and records the finish, and the tab goes on
 its `finished\=' answer; the worktree is removed in the background after it
@@ -731,18 +731,29 @@ de-parent them.  CHILDREN answers in advance: `:all' closes them all, and
 `:deparent' asks the daemon to de-parent them in the finish itself
 \(FinishWorkspaceDelivered.deparent_children).  DONE is called once WS is
 finished.
-A BLOCKED refusal draws NO dialog and leaves the tab in place.  The
-reasons are composed by the daemon onto the workspace footer, which is
-where the user reads them; the refusal also carries the daemon\='s own
-`summary\=' sentence, echoed to the echo area so a caller with no footer in
-front of it can still say why."
-  (agent-repl-verbs--finish-ref (agent-repl-verbs--ref ws) ws outcome children done))
+A FINISH OVER UNFINISHED WORK (a `blocked' or `uncommitted_changes'
+refusal) asks y/n (`agent-repl-verbs--confirm-unfinished'), and a yes asks
+again with FORCE, which closes WS over that work.  A forced finish still
+refused echoes the daemon\='s own sentence, and the tab stays."
+  (agent-repl-verbs--finish-ref (agent-repl-verbs--ref ws) ws outcome children done force))
 
-(defun agent-repl-verbs--finish-ref (ref ws outcome children done)
+(defun agent-repl-verbs--confirm-unfinished (ws name work resend)
+  "Ask whether to close NAME, whose tab is WS, over its unfinished WORK.
+A yes calls RESEND, which asks for the forced finish; a no leaves the
+workspace open.  Either answer is recorded at INFO."
+  (if (y-or-n-p (format "Workspace %s has unfinished work (%s). Close anyway? " name work))
+      (progn
+        (agent-repl--info ws "elisp.verbs.finish-forced ws={ws} work={work}" :ws name :work work)
+        (funcall resend))
+    (agent-repl--info ws "elisp.verbs.finish-force-declined ws={ws} work={work}" :ws name :work work)
+    (message "agent-repl: %s stays open" name)))
+
+(defun agent-repl-verbs--finish-ref (ref ws outcome children done &optional force)
   "Finish the workspace REF names, whose tab is WS, as `agent-repl-verb-finish'.
 WS is nil for a workspace with no tab here (a child folded away in the
-sidebar), which has nothing to tear down.  OUTCOME, CHILDREN and DONE are
-`agent-repl-verb-finish'\='s."
+sidebar), which has nothing to tear down.  OUTCOME, CHILDREN, DONE and
+FORCE are `agent-repl-verb-finish'\='s.  A member of a family closed with WS
+is asked about its own unfinished work, so FORCE never passes to it."
   (let ((name (or ws (agent-repl-verbs--ref-label ref))))
     ;; The worktree can go before the answer arrives and before the tab
     ;; teardown; records written in between are attributed to a workspace
@@ -757,7 +768,9 @@ sidebar), which has nothing to tear down.  OUTCOME, CHILDREN and DONE are
            :outcome (list :arm outcome
                           :value (append (list :stand nil)
                                          (when (eq children :deparent)
-                                           (list :deparent-children t)))))
+                                           (list :deparent-children t))
+                                         (when force
+                                           (list :force t)))))
      :ws ws :op "finish"
      :on-success
      (lambda (value)
@@ -776,53 +789,58 @@ sidebar), which has nothing to tear down.  OUTCOME, CHILDREN and DONE are
      (lambda (value)
        ;; A REFUSED finish removed nothing, so the order above is withdrawn.
        (agent-repl--log-forget-workspace-departure ws)
-       ;; `blocked' is drawn here, because its treatment is prescribed: no
-       ;; dialog, the tab stays, and the reasons are read from the footer the
-       ;; daemon composed them onto.  `uncommitted_changes' is an ordinary
-       ;; answer the user resolves.  Every other arm is not claimed, and
-       ;; falls through to the generic refusal handling.
-       (let ((refusal (agent-repl-verbs--refusal-arm value)))
+       ;; `blocked' and `uncommitted_changes' are unfinished work the user may
+       ;; close over.  Every arm not claimed here falls through to the generic
+       ;; refusal handling.
+       (let ((refusal (agent-repl-verbs--refusal-arm value))
+             (forced-again (lambda (children)
+                             (agent-repl-verbs--finish-ref ref ws outcome children done t))))
          (pcase (plist-get refusal :arm)
            (:has-open-children
             (if (eq children :deparent)
                 ;; A DE-PARENTING FINISH IS REFUSED ONLY FOR A WORKSPACE
-                ;; LANDING INTO WS WHOSE MERGE STANDS: that merge is landed
-                ;; or discarded first, so there is nothing to ask.
+                ;; LANDING INTO WS WHOSE MERGE STANDS.  A forced one discards
+                ;; it, unless it is already deploying.
                 (let ((landing (agent-repl-verbs--ref-labels
                                 (plist-get (plist-get refusal :value) :landing-into))))
                   (agent-repl--info ws "elisp.verbs.finish-deparent-refused ws={ws} landing={landing}"
                                     :ws name :landing landing)
-                  (message "finish refused: workspaces landing into %s have merges in the queue (%s); land or discard them first"
-                           name landing)
+                  (if force
+                      (message "finish refused: workspaces landing into %s are deploying (%s); ask again once they land"
+                               name landing)
+                    (agent-repl-verbs--confirm-unfinished
+                     ws name (format "merges queued into it by %s are discarded" landing)
+                     (lambda () (funcall forced-again children))))
                   t)
               (agent-repl-verbs--offer-finish-children-choice
                ws (plist-get refusal :value) children
                (lambda (member children next)
                  (agent-repl-verbs--finish-ref member (agent-repl--ws-by-ref-id (plist-get member :id))
                                                outcome children next))
-               (lambda () (agent-repl-verbs--finish-ref ref ws outcome children done))
-               (lambda () (agent-repl-verbs--finish-ref ref ws outcome :deparent done)))))
+               (lambda () (agent-repl-verbs--finish-ref ref ws outcome children done force))
+               (lambda () (agent-repl-verbs--finish-ref ref ws outcome :deparent done force)))))
            (:blocked
             (let* ((blocked (plist-get refusal :value))
-                   (summary (plist-get blocked :summary)))
+                   (summary (plist-get blocked :summary))
+                   (why (if (and (stringp summary) (not (string-empty-p summary)))
+                            summary
+                          "see the workspace footer")))
               (agent-repl--info
                ws "elisp.verbs.finish-blocked ws={ws} turn={turn} live={live} merge={merge}"
                :ws name :turn (prin1-to-string (plist-get blocked :turn-in-flight)) :live (prin1-to-string (plist-get blocked :live-work))
                :merge (prin1-to-string (plist-get blocked :merge-queued)))
-              ;; The daemon composes the sentence; when it sent one it is
-              ;; echoed verbatim, so a user with no footer in front of them
-              ;; still reads WHY.  Without one the footer stays the answer.
-              (message "finish blocked -- %s"
-                       (if (and (stringp summary) (not (string-empty-p summary)))
-                           summary
-                         "see the workspace footer")))
+              (if force
+                  (message "finish blocked -- %s" why)
+                (agent-repl-verbs--confirm-unfinished
+                 ws name why (lambda () (funcall forced-again children)))))
             t)
            (:uncommitted-changes
             (let ((fields (plist-get refusal :value)))
               (agent-repl--info ws "elisp.verbs.finish-uncommitted ws={ws} dir={dir}"
                                 :ws name :dir (prin1-to-string (plist-get fields :dir)))
-              (message "finish refused: %s has uncommitted changes (%s); commit them, or finish it as abandoned"
-                       (plist-get fields :dir) (plist-get fields :detail)))
+              (agent-repl-verbs--confirm-unfinished
+               ws name "uncommitted changes, which are deleted"
+               (lambda () (funcall forced-again children))))
             t)))))))
 
 (defun agent-repl-verb-kill (ws)
@@ -2304,7 +2322,8 @@ saying how its work ended."
 Asks whether the work was delivered (nothing to land) or abandoned (given
 up); OUTCOME, `:delivered' or `:abandoned', answers that in advance.  The
 workspace\='s session stops, its worktree is removed (the branch stays),
-and the daemon purges it three days later.  A landing is
+and the daemon purges it three days later.  Unfinished work never blocks
+it for good: it asks y/n and then closes over it.  A landing is
 `agent-repl-land-workspace\='."
   (interactive)
   (let* ((ws (agent-repl-verbs--target-ws ws "Finish workspace: "))

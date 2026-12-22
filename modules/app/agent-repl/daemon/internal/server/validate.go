@@ -2,6 +2,7 @@ package server
 
 import (
 	"agent-repld/internal/lifecycleconfig"
+	"agent-repld/internal/merge"
 	"agent-repld/internal/persistentwifi"
 	"agent-repld/internal/wifitranslate"
 	"agentrepl/logging/logsite"
@@ -2205,9 +2206,29 @@ func validateFinishWorkspaceRequest(req *agentreplv1.FinishWorkspaceRequest) *co
 		if err := validateMergeWorkspaceVersionIncrement("land.version_increment", land.GetVersionIncrement()); err != nil {
 			return err
 		}
-	case *agentreplv1.FinishWorkspaceRequest_Delivered, *agentreplv1.FinishWorkspaceRequest_Abandoned:
+	case *agentreplv1.FinishWorkspaceRequest_Delivered:
+		d := req.GetDelivered()
+		return validateForcedFinish("delivered.force", req.GetRequester(), d.GetForce(), d.GetStand())
+	case *agentreplv1.FinishWorkspaceRequest_Abandoned:
+		a := req.GetAbandoned()
+		return validateForcedFinish("abandoned.force", req.GetRequester(), a.GetForce(), a.GetStand())
 	default:
 		return invalid("outcome", "a finish names how the work ended: land, delivered or abandoned")
+	}
+	return nil
+}
+
+// validateForcedFinish refuses a FORCE that is not the user's one-time finish:
+// only the user's confirmed gesture closes over unfinished work.
+func validateForcedFinish(field string, requester *agentreplv1.WorkspaceRequester, force, stand bool) *connect.Error {
+	if !force {
+		return nil
+	}
+	if by, _ := askerOf(requester); by != merge.RequestedByUser {
+		return invalid(field, "only the user may force a finish")
+	}
+	if stand {
+		return invalid(field, "a forced finish is carried out now, so it never stands")
 	}
 	return nil
 }

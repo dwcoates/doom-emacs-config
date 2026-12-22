@@ -342,6 +342,8 @@ func causeWords(cause string) string {
 		return "its slot was released"
 	case "prompt_step_aside":
 		return "it stepped aside for a prompt its workspace was sent"
+	case "closed_over_unfinished_work":
+		return "its workspace was closed over it"
 	case "gave_up":
 		return "its agent gave it up"
 	case "ahead_did_not_land":
