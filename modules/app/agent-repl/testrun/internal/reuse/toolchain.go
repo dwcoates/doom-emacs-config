@@ -2,6 +2,7 @@ package reuse
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -11,6 +12,7 @@ import (
 	"sync"
 	"time"
 
+	"agentrepl/testrun/internal/command"
 	"agentrepl/testrun/roster"
 )
 
@@ -73,11 +75,13 @@ func execTool(bound time.Duration) toolRunner {
 	return func(path string, args ...string) (string, error) {
 		ctx, cancel := context.WithTimeout(context.Background(), bound)
 		defer cancel()
-		out, err := exec.CommandContext(ctx, path, args...).Output()
-		if ctx.Err() != nil {
-			return "", fmt.Errorf("%s %s did not answer within %s: %w", path, strings.Join(args, " "), bound, ctx.Err())
+		out, err := command.Bounded(ctx, path, args...).Output()
+		var printed []byte
+		var exit *exec.ExitError
+		if errors.As(err, &exit) {
+			printed = exit.Stderr
 		}
-		return string(out), err
+		return string(out), command.Outcome(ctx, bound, command.Line(path, args), "", printed, err)
 	}
 }
 
