@@ -103,11 +103,19 @@ type progressDoc struct {
 	Replayed      int         `json:"replayed"`
 	ConflictFiles []string    `json:"conflict_files,omitempty"`
 	FixAttempt    int         `json:"fix_attempt"`
-	// GatePhase is the phase of the tests round's gate the live round runs
+	// GatePhase is the phase of the gate the live tests round runs
 	// (gatePhases: 0 the rule suites, 1 the rest), so a resume watches the
 	// run it recorded as the phase it belongs to, never as another.
-	GatePhase     int      `json:"gate_phase,omitempty"`
-	FailingSuites []string `json:"failing_suites,omitempty"`
+	GatePhase int `json:"gate_phase,omitempty"`
+	// GateLog is where the live gate's output stands in its run's log, so a
+	// resume keeps what earlier phases and gates wrote.
+	GateLog *gateLogDoc `json:"gate_log,omitempty"`
+	// TestsRun is the latest tests round, and TestsFailed says its gate
+	// failed: a gate that starts over without a failure goes on in it, and
+	// only a rerun after a failure opens another (openTestsRound).
+	TestsRun      *roundDoc `json:"tests_run,omitempty"`
+	TestsFailed   bool      `json:"tests_failed,omitempty"`
+	FailingSuites []string  `json:"failing_suites,omitempty"`
 	// FailingArchive and FailingTail are the failing gate run a fixing
 	// attempt's brief names, kept so a brief the restart cut off before it
 	// reached the session is composed again whole.
@@ -191,6 +199,17 @@ type roundDoc struct {
 	Kind      string `json:"kind"`
 	N         int    `json:"n"`
 	StartedMS int64  `json:"started_ms"`
+	// SinceMS is when the round was last reopened, zero for one never
+	// reopened.
+	SinceMS int64 `json:"since_ms,omitempty"`
+}
+
+// gateLogDoc is where the live gate's output stands in its tests round's log:
+// Start the offset the gate began writing at, Phase the offset its current
+// phase began at.
+type gateLogDoc struct {
+	Start int64 `json:"start"`
+	Phase int64 `json:"phase"`
 }
 
 // factsDoc is the footer facts a resume draws before its step speaks again.
@@ -293,11 +312,19 @@ func toSubjectDoc(s subject) subjectDoc {
 
 // round and toRoundDoc carry a tab round through the record.
 func (d roundDoc) round() tabRound {
-	return tabRound{kind: d.Kind, n: d.N, started: time.UnixMilli(d.StartedMS)}
+	t := tabRound{kind: d.Kind, n: d.N, started: time.UnixMilli(d.StartedMS)}
+	if d.SinceMS != 0 {
+		t.since = time.UnixMilli(d.SinceMS)
+	}
+	return t
 }
 
 func toRoundDoc(t tabRound) roundDoc {
-	return roundDoc{Kind: t.kind, N: t.n, StartedMS: t.started.UnixMilli()}
+	d := roundDoc{Kind: t.kind, N: t.n, StartedMS: t.started.UnixMilli()}
+	if !t.since.IsZero() {
+		d.SinceMS = t.since.UnixMilli()
+	}
+	return d
 }
 
 // footerFacts is the record's facts as the footer draws them, counted from
@@ -363,6 +390,11 @@ func (r *run) checkpoint(ctx context.Context, step string, mutate func(*progress
 		doc.Rounds[kind] = n
 	}
 	doc.Active = toRoundDoc(r.active)
+	doc.TestsFailed, doc.TestsRun = r.testsFailed, nil
+	if r.testsRun.n != 0 {
+		run := toRoundDoc(r.testsRun)
+		doc.TestsRun = &run
+	}
 	doc.Open = doc.Open[:0:0]
 	for _, round := range r.openRounds {
 		doc.Open = append(doc.Open, toRoundDoc(round))
@@ -501,6 +533,10 @@ func (r *run) restoreFrom(doc progressDoc) {
 		r.rounds[kind] = n
 	}
 	r.active = doc.Active.round()
+	r.testsFailed = doc.TestsFailed
+	if doc.TestsRun != nil {
+		r.testsRun = doc.TestsRun.round()
+	}
 	for _, round := range doc.Open {
 		t := round.round()
 		r.openRounds[t.key()] = t

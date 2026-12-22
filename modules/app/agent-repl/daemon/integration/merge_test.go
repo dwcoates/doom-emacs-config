@@ -643,9 +643,9 @@ func TestTheTestsTabPaintsANSISpansFromTheScriptedOutput(t *testing.T) {
 	// this test's concern, only that the ANSI escape was parsed into a span
 	// wherever it landed, and that no raw escape reached the wire on any of
 	// them.
-	// The gate runs the rule suites in a tests round of their own before the
-	// rest, so the run that carries the scripted output is the settled round
-	// whose suites hold a green span, not the first settled round.
+	// The gate runs the rule suites before the rest, both in one run, which
+	// settles once: the settled run whose suites hold a green span carries the
+	// scripted output.
 	carriesGreen := func(row *frontendv1.FeedRow) bool {
 		if row.GetMergeTab().GetTestsRun().GetSettled() == nil {
 			return false

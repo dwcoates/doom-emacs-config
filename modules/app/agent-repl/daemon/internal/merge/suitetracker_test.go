@@ -220,3 +220,30 @@ func TestResettingTheSuiteTrackerListsEveryAnticipatedSuiteWaitingAgain(t *testi
 		t.Fatalf("suites = %v, want %v", got, want)
 	}
 }
+
+func TestEndedSuitesStandsAWaitingSuiteAsNotRun(t *testing.T) {
+	tests := []struct {
+		name  string
+		state suiteState
+		want  bool
+	}{
+		{name: "waiting becomes not run", state: suiteStateWaiting, want: true},
+		{name: "passed is kept", state: suiteStatePassed},
+		{name: "failed is kept", state: suiteStateFailed},
+		{name: "running is kept", state: suiteStateRunning},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			suite := tabSuite("shim", tt.state, nil, "")
+
+			// Act
+			got := endedSuites([]*frontendv1.FeedMergeTestSuite{suite})
+
+			// Assert
+			if got[0].GetName() != "shim" || (got[0].GetNotRun() != nil) != tt.want || got[0].GetWaiting() != nil {
+				t.Fatalf("suite = %v, want not run = %v", got[0], tt.want)
+			}
+		})
+	}
+}

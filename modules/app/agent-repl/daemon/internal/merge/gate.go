@@ -41,29 +41,32 @@ type gateVerdict struct {
 	broken string
 }
 
-// THE RULE SUITES RUN FIRST, AS THE GATE'S OWN ROUND (owner ruling,
-// 2026-12-01). The repository's rule suites (Deps.RuleSuites, roster.RuleSuites
-// in production: the checks that read the module's sources, such as gofmt,
-// the source scans, the byte-compiler and shellcheck) failed about half of all
-// failed gates (44 of 93 between 2026-11-22 and 2026-11-25). A gate whose
-// selection holds rule suites and others runs the rule suites alone first,
-// and the others in a tests round of their own only once those pass, so a
-// rule failure goes to its fixing attempt without the cost of the whole run.
-// Until 2026-12-01 they ran on the branch before its merge was admitted,
-// holding the asking agent's call for minutes; the queued merge now owns them,
-// so asking for a merge answers at once.
+// THE RULE SUITES RUN FIRST (owner ruling, 2026-12-01). The repository's rule
+// suites (Deps.RuleSuites, roster.RuleSuites in production: the checks that
+// read the module's sources, such as gofmt, the source scans, the
+// byte-compiler and shellcheck) failed about half of all failed gates (44 of
+// 93 between 2026-11-22 and 2026-11-25). A gate whose selection holds rule
+// suites and others runs the rule suites alone first, and the others only once
+// those pass, so a rule failure goes to its fixing attempt without the cost of
+// the whole run. Until 2026-12-01 they ran on the branch before its merge was
+// admitted, holding the asking agent's call for minutes; the queued merge now
+// owns them, so asking for a merge answers at once.
+//
+// THE TWO PHASES ARE ONE RUN (owner ruling, 2026-12-22): one tests round, one
+// tab, one clock, one suite list holding every selected suite from the start,
+// one count, one log and one verdict. The staging is only how the run is
+// executed.
 
 // gatePhases runs the test gate on the rebased branch at head, rebased onto
 // tip, in the tests round the caller opened (or, on a resume, the round the
-// restart left live: the gate runs again from its start in it): the rule
-// suites the selection holds first, then, once they pass, the rest in a new
-// tests round recorded by CHECKPOINT, which is given the phase's index.
-// It answers the first verdict that is not a pass, or the last pass.
+// restart left live): the rule suites the selection holds first, then, once
+// they pass, the rest, recorded by CHECKPOINT, which is given the phase's
+// index. It answers the first verdict that is not a pass, or the last pass.
 //
 // A RESUME STARTS AT THE PHASE THE RECORD NAMES (progressDoc.GatePhase), in
 // the round the restart left live: the run the record holds belongs to that
 // phase, so an earlier phase, which passed, is not run again and never
-// watches another phase's run.
+// watches another phase's run. Its suites are read back from the run's log.
 func (r *run) gatePhases(ctx context.Context, round tabRound, tip, head string, checkpoint func(phase int) error) (gateVerdict, error) {
 	const op = "daemon.merge.tests"
 	r.o.requireTestingSlot(ctx, r, round)
@@ -100,16 +103,33 @@ func (r *run) gatePhases(ctx context.Context, round tabRound, tip, head string, 
 	if first >= len(phases) {
 		panic(fmt.Sprintf("merge: the gate of %s resumes at phase %d of a selection of %d phases (%s)", r.ws, first, len(phases), selection.Reason))
 	}
+	log := r.o.testLog(r.lease.ID, round.n)
+	// cannotRun settles the run on an error met between its phases.
+	cannotRun := func(err error) (gateVerdict, error) {
+		return gateVerdict{}, r.newGateRun(round, begun, selection.Suites).unrun(ctx, err)
+	}
+	if first > 0 {
+		if first, err = r.resumedPhase(ctx, round, log, first, checkpoint); err != nil {
+			return cannotRun(err)
+		}
+	}
 	var verdict gateVerdict
 	for i := first; i < len(phases); i++ {
 		phase := phases[i]
 		if i > first {
-			round = r.openTab(ctx, TabTests)
+			size, err := logSize(log.path)
+			if err != nil {
+				return cannotRun(err)
+			}
+			r.setGateLog(r.gateLog().Start, size)
+			r.setGatePhase(i)
 			if err := checkpoint(i); err != nil {
 				return gateVerdict{}, err
 			}
 		}
-		if verdict, err = r.gate(ctx, round, phase, gateKind(i, len(phases), attempt)); err != nil {
+		g := r.newGateRun(round, begun, selection.Suites)
+		g.kind, g.last = gateKind(i, len(phases), attempt), i == len(phases)-1
+		if verdict, err = r.gate(ctx, g, phase); err != nil {
 			return gateVerdict{}, err
 		}
 		if verdict.broken != "" || !verdict.result.Passed {
@@ -122,6 +142,67 @@ func (r *run) gatePhases(ctx context.Context, round tabRound, tip, head string, 
 		}
 	}
 	return verdict, nil
+}
+
+// resumedPhase answers the phase a gate resumed at phase FIRST goes on from:
+// FIRST while the run's log still holds what the earlier phases wrote, and
+// the gate's start otherwise (the log retention removed it, or the record
+// predates the one-run log), since the run's account of those suites is gone.
+func (r *run) resumedPhase(ctx context.Context, round tabRound, log testLog, first int, checkpoint func(phase int) error) (int, error) {
+	size, err := logSize(log.path)
+	if err != nil {
+		return 0, err
+	}
+	r.mu.Lock()
+	recorded := r.prog.GateLog
+	r.mu.Unlock()
+	if recorded != nil && size >= recorded.Phase {
+		return first, nil
+	}
+	r.o.log(ctx, r.ws).Info("daemon.merge.tests", "the run's log no longer holds the gate's earlier phase; the gate runs again from its start in the same run", dlog.Context{
+		"workspace": string(r.ws), "round": round.n, "phase": first, "archive": log.path, "log_bytes": size})
+	r.retireTestRun(ctx, "the gate runs again from its start")
+	r.setGateLog(size, size)
+	r.setGatePhase(0)
+	return 0, checkpoint(0)
+}
+
+// setGatePhase records the phase the live gate runs; the next checkpoint
+// persists it.
+func (r *run) setGatePhase(phase int) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.prog.GatePhase = phase
+}
+
+// gateLog is where the live gate's output stands in its run's log, zero for a
+// run whose log holds nothing before this gate.
+func (r *run) gateLog() gateLogDoc {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.prog.GateLog == nil {
+		return gateLogDoc{}
+	}
+	return *r.prog.GateLog
+}
+
+// setGateLog records where the live gate's output, and its current phase's,
+// begin in the run's log; the next checkpoint persists it.
+func (r *run) setGateLog(start, phase int64) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.prog.GateLog = &gateLogDoc{Start: start, Phase: phase}
+}
+
+// beginGateLog stands a fresh gate of ROUND at the end of the run's log, so a
+// gate that starts over in the same run adds to it.
+func (r *run) beginGateLog(round tabRound) error {
+	size, err := logSize(r.o.testLog(r.lease.ID, round.n).path)
+	if err != nil {
+		return err
+	}
+	r.setGateLog(size, size)
+	return nil
 }
 
 // rulesFirst splits SELECTION into the gate's phases: the RULES it holds,
@@ -149,22 +230,25 @@ func rulesFirst(selection SuiteSelection, rules []string) []SuiteSelection {
 // listing every one of SUITES from the gate's start, waiting until the runner
 // admits its first unit.
 func (r *run) newGateRun(round tabRound, begun time.Time, suites []string) *gateRun {
-	return &gateRun{r: r, round: round, log: r.o.testLog(r.lease.ID, round.n),
+	return &gateRun{r: r, round: round, log: r.o.testLog(r.lease.ID, round.n), suites: suites,
 		tracker: newSuiteTracker(r.o.nowMS, suites), begun: begun}
 }
 
-// gate runs SELECTION, which is never empty, on the rebased branch in ROUND.
+// gate runs one phase of the gate G accounts for, SELECTION, which is never
+// empty, on the rebased branch.
 //
 // ONE GATE OF A REPOSITORY RUNS AT A TIME, STRUCTURALLY: only the merge
 // holding its queue's testing slot -- the head, which the pump alone grants
 // (slot.go) -- runs one, and a gate of any other run is the defect
 // requireTestingSlot fails on.
-func (r *run) gate(ctx context.Context, round tabRound, selection SuiteSelection, kind string) (verdict gateVerdict, err error) {
+func (r *run) gate(ctx context.Context, g *gateRun, selection SuiteSelection) (verdict gateVerdict, err error) {
 	const op = "daemon.merge.tests"
+	round := g.round
 	r.o.requireTestingSlot(ctx, r, round)
 	dir := r.subject.dir
-	g := r.newGateRun(round, r.o.deps.Now(), selection.Suites)
-	g.kind = kind
+	if err := g.replay(ctx); err != nil {
+		return gateVerdict{}, g.unrun(ctx, err)
+	}
 	r.setStep(ctx, footer.StepTesting, nil)
 	// THE RUN IS A SUBTAB OF THE ONE TESTS TAB, which stands live again for it.
 	r.openTesting(round)
@@ -195,7 +279,7 @@ func (r *run) gate(ctx context.Context, round tabRound, selection SuiteSelection
 	}
 	// THE GATE'S TYPED RESULTS ARE WRITTEN BESIDE ITS LOG, and read once it
 	// ends for the queue's race findings (observeGateRaces).
-	argv = gateArgv(append([]string(nil), argv...), r.o.deps.TestMetricsRoot, g.log.events, &gateIdentity{Merge: string(r.lease.ID), Workspace: name, Kind: kind})
+	argv = gateArgv(append([]string(nil), argv...), r.o.deps.TestMetricsRoot, g.log.events, &gateIdentity{Merge: string(r.lease.ID), Workspace: name, Kind: g.kind})
 	// The FULL selection passes no narrowing: running everything is the
 	// script's own default, and a repository whose script knows no --suites
 	// flag is never handed one.
@@ -211,7 +295,7 @@ func (r *run) gate(ctx context.Context, round tabRound, selection SuiteSelection
 		r.o.log(ctx, r.ws).Info(op, "the merge's test gate profiles its units, as its merge asked", dlog.Context{
 			"workspace": string(r.ws), "round": round.n})
 	}
-	result, err := g.run(ctx, dir, argv, selection.Suites)
+	result, err := g.run(ctx, dir, argv)
 	if err != nil {
 		// A GATE THE DAEMON'S OWN EXIT STOPPED FROM STARTING IS NOT THE HOST'S
 		// FAULT: a cancelled run or a draining daemon takes the ordinary error
@@ -232,6 +316,13 @@ func (r *run) gate(ctx context.Context, round tabRound, selection SuiteSelection
 	// are candidates, and its passes promote earlier gates' candidates.
 	r.o.observeGateRaces(ctx, r.repo, name, g.log.events, result.ArchivePath, r.o.deps.Now())
 	if result.Passed {
+		// A PASS THAT IS NOT THE LAST PHASE SETTLES NOTHING: the tab stays
+		// live, and the run goes on to the rest.
+		if !g.last {
+			r.o.log(ctx, r.ws).Info(op, "the merge's rule suites passed; the rest of its suites run in the same run", dlog.Context{
+				"workspace": string(r.ws), "round": round.n, "archive": result.ArchivePath, "total_seconds": g.since()})
+			return gateVerdict{result: result, round: round.n}, nil
+		}
 		r.endRun(ctx, round, "", result.Suites, g.link(), "succeeded")
 		r.o.log(ctx, r.ws).Info(op, "the merge's suites passed", dlog.Context{
 			"workspace": string(r.ws), "round": round.n, "archive": result.ArchivePath, "verdict": "passed",
@@ -241,7 +332,10 @@ func (r *run) gate(ctx context.Context, round tabRound, selection SuiteSelection
 	// A FAILED RUN LEAVES THE TESTS TAB LIVE: a fixing attempt follows it, or
 	// the caller settles the tab as given up.
 	summary := fmt.Sprintf("the test suite failed (exit %d); the whole run is archived at %s", result.ExitCode, result.ArchivePath)
-	r.publishRun(round, round.settled(r.o.nowMS(), summary), result.Suites, g.link())
+	r.publishRun(round, round.settled(r.o.nowMS(), summary), endedSuites(result.Suites), g.link())
+	r.mu.Lock()
+	r.testsFailed = true
+	r.mu.Unlock()
 	r.closeTab(ctx, round, "failed")
 	r.o.log(ctx, r.ws).Info(op, "the merge's suites failed", dlog.Context{
 		"workspace": string(r.ws), "round": round.n, "exit_code": result.ExitCode, "archive": result.ArchivePath,
@@ -268,7 +362,7 @@ func (g *gateRun) unrun(ctx context.Context, err error) error {
 		g.cut(ctx, "its run's cancellation ("+context.Cause(ctx).Error()+")", "the merge ends, so it does not run again")
 	}
 	const unrun = "the test gate could not run"
-	r.endRun(ctx, round, unrun, nil, g.link(), "failed")
+	r.endRun(ctx, round, unrun, g.tracker.view(nil).GetSuites(), g.link(), "failed")
 	return err
 }
 
@@ -378,7 +472,8 @@ func (r *run) gateNothing(ctx context.Context, round tabRound, paths []string, s
 		body += "  " + path + "\n"
 	}
 	body += "nothing ran.\n"
-	if err := writeLog(log.path, body); err != nil {
+	// ADDED TO THE RUN'S LOG, which may hold an earlier gate of the same run.
+	if err := writeLogAt(log.path, r.gateLog().Phase, body); err != nil {
 		return gateVerdict{}, err
 	}
 	r.endRun(ctx, round, "", nil, r.o.testLogLink(log), "succeeded")
@@ -397,6 +492,12 @@ type gateRun struct {
 	written bool
 	// kind is the gate run's kind (GateRules, GateMain or GateRerun).
 	kind string
+	// last reports that a pass of this phase is the gate's pass.
+	last bool
+	// suites are every suite the gate selected, over all its phases.
+	suites []string
+	// before is what the run's log holds of this gate's earlier phases.
+	before string
 
 	// begun is when the gate began; runnerSeen reports that the test
 	// runner's first line was recorded (guarded by mu).
@@ -423,12 +524,38 @@ func (g *gateRun) link() *frontendv1.FeedMergeTestLog {
 	return g.r.o.testLogLink(g.log)
 }
 
+// replay reads what this gate's earlier phases wrote to the run's log and
+// follows it through the tracker, so the run's suites and counts span every
+// phase, in the daemon that ran them and in one that resumed the gate alike.
+func (g *gateRun) replay(ctx context.Context) error {
+	at := g.r.gateLog()
+	if at.Phase > at.Start {
+		before, err := readLogFrom(g.log.path, at.Start, at.Phase)
+		if err != nil {
+			return err
+		}
+		g.before = before
+		g.written = true
+	}
+	g.follow(ctx)
+	return nil
+}
+
+// follow takes the earlier phases' lines into the tracker.
+func (g *gateRun) follow(ctx context.Context) {
+	for _, line := range strings.Split(g.before, "\n") {
+		_, err := g.tracker.take(line)
+		recordUnreadLine(g.r.o.log(ctx, g.r.ws), "daemon.merge.tests", line, err,
+			dlog.Context{"workspace": string(g.r.ws), "round": g.round.n})
+	}
+}
+
 // run runs the script on the test service (runOnService), writing its
 // output to the round's log and following its suites' edges as the script
 // writes them, and answers the classified result. An error means the run
 // could not be CLASSIFIED: the script could not be started, or its log could
 // not be written.
-func (g *gateRun) run(ctx context.Context, dir string, argv, selected []string) (GateResult, error) {
+func (g *gateRun) run(ctx context.Context, dir string, argv []string) (GateResult, error) {
 	for {
 		// THE RUN IS ON THE TEST SERVICE ONLY WHILE NO RESTART OF IT HOLDS
 		// THE GATES (testservicehold.go): a restart cuts it, and the gate
@@ -444,7 +571,7 @@ func (g *gateRun) run(ctx context.Context, dir string, argv, selected []string) 
 			if err != nil {
 				return GateResult{}, err
 			}
-			g.reset()
+			g.reset(ctx)
 			continue
 		}
 		leave()
@@ -457,13 +584,13 @@ func (g *gateRun) run(ctx context.Context, dir string, argv, selected []string) 
 			// start, its tab and its log drawn afresh.
 			g.r.o.log(ctx, g.r.ws).Info("daemon.merge.tests", "the test service lost the gate's run; the gate runs again from its start", dlog.Context{
 				"workspace": string(g.r.ws), "round": g.round.n, "lost": lost})
-			g.reset()
+			g.reset(ctx)
 			continue
 		}
 		g.r.o.log(ctx, g.r.ws).Info("daemon.merge.tests", "the merge's test runner finished", dlog.Context{
 			"workspace": string(g.r.ws), "round": g.round.n, "exit_code": measured.ExitCode,
 			"run_seconds": measured.Wall.Seconds(), "since_gate_start_seconds": g.since()})
-		suites, err := g.r.o.paintSuites(selected, measured.Output)
+		suites, err := g.r.o.paintSuites(g.suites, g.before+measured.Output)
 		if err != nil {
 			return GateResult{}, err
 		}
@@ -477,13 +604,14 @@ func (g *gateRun) run(ctx context.Context, dir string, argv, selected []string) 
 	}
 }
 
-// reset puts the gate run back to its start: no suite seen, no runner line,
-// no seat wait.
-func (g *gateRun) reset() {
+// reset puts the gate run back to its phase's start: nothing of this phase
+// seen, no runner line, no seat wait.
+func (g *gateRun) reset(ctx context.Context) {
 	g.tracker.reset()
+	g.follow(ctx)
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	g.runnerSeen, g.written = false, false
+	g.runnerSeen, g.written = false, g.before != ""
 }
 
 // edge follows one line of the script through the run's tracker: a suite
@@ -579,7 +707,11 @@ func suiteEdge(line string) (string, suiteState, bool) {
 // the failure line it names.
 func (g *gateRun) brokenGate(ctx context.Context, result GateResult, why string) gateVerdict {
 	line := "the test gate itself failed to run: " + why
-	g.r.endRun(ctx, g.round, line, result.Suites, g.link(), "gate_broken")
+	suites := result.Suites
+	if len(suites) == 0 {
+		suites = g.tracker.view(nil).GetSuites()
+	}
+	g.r.endRun(ctx, g.round, line, suites, g.link(), "gate_broken")
 	g.r.o.log(ctx, g.r.ws).Warn("daemon.merge.tests", "the test gate itself failed to run; the merge fails with no fixing attempt", dlog.Context{
 		"workspace": string(g.r.ws), "round": g.round.n, "why": why, "exit_code": result.ExitCode, "archive": result.ArchivePath,
 		"verdict": "broken", "total_seconds": g.since()})

@@ -180,14 +180,15 @@ These clicks jump to an entry in the feed:
     - The branch and the target are drawn in the merge purple.
     - Clicking the target, underlined, switches to the target's workspace, opening it first if it is closed. A target whose checkout is no workspace is not underlined, and clicking it does nothing.
     - Clicking the commit, in underlined darker grey, opens the target branch's magit log in the popup on the right, with point on that commit.
-  - A tab's live dot, and the hollow dot of a run waiting its turn, are drawn at 70% of the tab's text size.
+  - A tab's live dot is drawn at 70% of the tab's text size.
   - A commit whose replay conflicted shows the conflicted files, and below them the agent's conflict resolution as it streams.
-  - The tests tab has a tab for each full run of the suites (`run 1`, `run 2`, ...).
+  - The tests tab has a tab for each run of the tests (`run 1`, `run 2`, ...).
+    - One run is all the testing of one stay in testing: the rule suites and then the rest, under one clock, one count, one log and one verdict.
+    - A second run appears only when the tests run again after failing and being fixed. A merge that starts over without a failure goes on in the same run.
+    - Every selected suite is listed from the start; one the run ended without starting, such as the rest after a rule suite failed, reads "not run".
     - Each run's tab shows its passed/failed/total test counts, summed over its suites, between its clock and its state glyph.
-  - Only one merge of a repository runs its tests at a time; the merges ready to test take turns, first come first served.
-    - A run waiting its turn shows a hollow `○`, keeps its clock ticking, and reads "waiting for the test turn: <workspace>'s tests run first".
-    - While one merge's agent fixes a failed run, the other merge's tests run, and the fixed one runs again once they end.
-  - Each run has an `output` tab listing the suites, each with passed/failed/total counts on the right, and the run's log; a failed run that the agent then fixed also has a `fixing` tab streaming that fix.
+  - Only the merge at the head of its repository's queue runs its tests.
+  - Each run's tab lists the suites, each with passed/failed/total counts on the right, and the run's log; the fixing of a failed run streams in the fixing tests tab.
   - A merge that starts over because the target moved replays under the same rebasing tab, its commits marked `(2)`, and its runs keep counting under the same tests tab.
   - Each strip shows its most relevant tab: the one whose state changed last.
     - A tab that starts, or starts waiting on you, is shown.

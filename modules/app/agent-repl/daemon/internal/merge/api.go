@@ -772,9 +772,9 @@ type Deps struct {
 	// run names itself by in the RAM disk seat it holds.
 	TestCommand func(tree, script, workspace string) []string
 	// RuleSuites answers the repository's rule suites, by roster name
-	// (roster.RuleSuites): what the gate runs first, in a tests round of
-	// their own, before the rest of its selection (gatePhases). None means the
-	// gate runs its selection in one round.
+	// (roster.RuleSuites): what the gate runs first, before the rest of its
+	// selection and in the same tests round (gatePhases). None means the gate
+	// runs its selection in one stage.
 	RuleSuites func() []string
 	// HandoverCheck runs the gate's handover check (handovercheck.Checker.Check,
 	// handovergate.go): once a landing's suites pass, the target tip's build

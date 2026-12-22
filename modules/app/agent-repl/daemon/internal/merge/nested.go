@@ -659,7 +659,7 @@ func (r *run) settleTesting(failure string) {
 // Every way a run ends with the gate settles through it, so the subtab, the
 // tab and the ledger never disagree about how a run ended.
 func (r *run) endRun(ctx context.Context, round tabRound, line string, suites []*frontendv1.FeedMergeTestSuite, log *frontendv1.FeedMergeTestLog, closed string) {
-	r.publishRun(round, round.settled(r.o.nowMS(), line), suites, log)
+	r.publishRun(round, round.settled(r.o.nowMS(), line), endedSuites(suites), log)
 	r.settleTesting(line)
 	r.closeTab(ctx, round, closed)
 }

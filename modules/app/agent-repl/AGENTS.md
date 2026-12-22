@@ -1500,16 +1500,22 @@ like an improvement still needs that conversation. Code:
 `daemon/internal/merge/suiteselect.go`, `gate.go`, `failingtests.go`,
 `process.go`, `chain.go`, `queue.go`.
 
-- **The gate runs the rule suites first, in a tests round of their own**
-  (owner ruling, 2026-12-01). The roster's rule suites (`Rules: true`,
+- **The gate runs the rule suites first** (owner ruling, 2026-12-01). The roster's rule suites (`Rules: true`,
   `roster.RuleSuites`: `repo-scans`, `byte-compile`, `shellcheck`,
   `ert-rules`, `webapp-rules`) are the checks that read the module's sources
   and hold them to a structural rule, which no workspace's targeted run ever
   names; they failed 44 of the 93 failed gates between 2026-11-22 and
   2026-11-25. A gate whose selection holds rule suites and others runs the
-  rule suites alone first, and the rest in a new tests round only once they
-  pass (`gatePhases`, `rulesFirst` in `daemon/internal/merge/gate.go`), so a
-  rule failure goes to its fixing attempt without the cost of the whole run.
+  rule suites alone first, and the rest only once they pass (`gatePhases`,
+  `rulesFirst` in `daemon/internal/merge/gate.go`), so a rule failure goes to
+  its fixing attempt without the cost of the whole run.
+  - ONE RUN IS ALL THE TESTING OF ONE STAY IN THE TESTING STATE (owner
+    ruling, 2026-12-22). Both stages share one tests round: one run tab, one
+    clock, one suite list holding every selected suite from the start (those
+    of an ended run that never started read `not run`), one count, one log
+    and one verdict. A new round opens only for a rerun after a failed gate
+    and its fix; a gate that starts over without a failure (a moved target, a
+    restart) goes on in the same round (`openTestsRound`).
   - ASKING FOR A MERGE RUNS NOTHING. From 2026-11-25 to 2026-12-01 an
     agent's `workspace finished` ran the rule
     suites on the branch before the merge was admitted, holding the call for

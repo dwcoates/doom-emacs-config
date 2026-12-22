@@ -1213,11 +1213,14 @@ func (r *run) testAndFix(ctx context.Context, tip, targetBranch string, fromAtte
 		if resumeTests && attempt == fromAttempt {
 			round = r.activeRound()
 		} else {
-			round = r.openTab(ctx, TabTests)
+			round = r.openTestsRound(ctx)
+			if err := r.beginGateLog(round); err != nil {
+				return "", nil, err
+			}
 		}
 		// EVERY STEP'S RECORD NAMES ITS ATTEMPT'S TIP AND TARGET: a branch
-		// already on the tip took no rebasing step to record them. Each tests
-		// round of the gate's phases is recorded the same way.
+		// already on the tip took no rebasing step to record them. Each of the
+		// gate's phases is recorded the same way.
 		checkpoint := func(phase int) error {
 			return r.checkpoint(ctx, TabTests, func(d *progressDoc) {
 				d.TargetBranch, d.Tip, d.GatePhase = targetBranch, tip, phase

@@ -12753,7 +12753,9 @@ export const FeedMergeTabTestsSchema: GenMessage<FeedMergeTabTests> = /*@__PURE_
   messageDesc(file_frontend_v1_feed, 404);
 
 /**
- * SUBTAB of the tests tab: one full run of the suites. Its content is this
+ * SUBTAB of the tests tab: one run, which is all the testing of one stay in the
+ * testing state (every stage of one gate, and a gate that starts over without
+ * a failure). Its content is this
  * row's own `output` and nothing else: the fixing attempt that follows a
  * failed run is the fixing-tests tab's subtab. When the last attempt fails,
  * the merge FAILS and the workspace is handed back.

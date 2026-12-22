@@ -252,3 +252,25 @@ func TestCreateLockedRefusesAnUnwritablePath(t *testing.T) {
 		t.Fatal("CreateLocked in a missing directory succeeded, want it refused")
 	}
 }
+
+func TestAppendLockedKeepsWhatTheLogHolds(t *testing.T) {
+	// Arrange
+	path := filepath.Join(t.TempDir(), "run.log")
+	if err := os.WriteFile(path, []byte("first\n"), 0o644); err != nil {
+		t.Fatalf("seed: %v", err)
+	}
+
+	// Act
+	f, err := AppendLocked(path)
+	if err != nil {
+		t.Fatalf("AppendLocked: %v", err)
+	}
+	_, writeErr := f.WriteString("second\n")
+	closeErr := f.Close()
+
+	// Assert
+	body, err := os.ReadFile(path)
+	if writeErr != nil || closeErr != nil || err != nil || string(body) != "first\nsecond\n" {
+		t.Fatalf("log = %q (%v, %v, %v), want both parts", body, writeErr, closeErr, err)
+	}
+}

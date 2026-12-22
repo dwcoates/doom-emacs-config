@@ -73,6 +73,7 @@ const SUITE_GLYPHS = {
   passed: "✓",
   failed: "✗",
   reused: "✓",
+  notRun: "–",
 } as const satisfies Record<string, string>;
 
 /**
@@ -196,13 +197,15 @@ const SUITE_LIST_RANK = {
   failed: 0,
   running: 1,
   waiting: 2,
-  passed: 3,
-  reused: 4,
+  notRun: 3,
+  passed: 4,
+  reused: 5,
 } as const satisfies Record<keyof typeof SUITE_GLYPHS, number>;
 
 /**
  * SUITES as a run lists them: the failed, then the still running, then the
- * waiting, then the passed, then the reused, each group in served order.
+ * waiting, then the not run, then the passed, then the reused, each group in
+ * served order.
  */
 export function suitesInListOrder(suites: readonly FeedMergeTestSuite[]): FeedMergeTestSuite[] {
   const rank = (suite: FeedMergeTestSuite): number => {
@@ -211,6 +214,7 @@ export function suitesInListOrder(suites: readonly FeedMergeTestSuite[]): FeedMe
       case "failed":
       case "running":
       case "waiting":
+      case "notRun":
       case "passed":
       case "reused":
         return SUITE_LIST_RANK[state.case];
@@ -327,6 +331,12 @@ function paintSuite(el: HTMLElement, suite: FeedMergeTestSuite): void {
       repaintMark(glyph, "merge-suite-glyph is-waiting", SUITE_GLYPHS.waiting);
       el.removeAttribute("data-so-far");
       break;
+    case "notRun":
+      // THE RUN ENDED WITHOUT IT: grey and still, and it says so in words, so
+      // it is never read as a suite still to come.
+      repaintMark(glyph, "merge-suite-glyph is-waiting", SUITE_GLYPHS.notRun);
+      el.removeAttribute("data-so-far");
+      break;
     case "passed":
       repaintMark(glyph, "merge-suite-glyph is-succeeded", SUITE_GLYPHS.passed);
       el.removeAttribute("data-so-far");
@@ -342,7 +352,9 @@ function paintSuite(el: HTMLElement, suite: FeedMergeTestSuite): void {
     default:
       unreachableArm(`${PATH}.state`, armName(state));
   }
-  placeReusedSource(glyph.parentElement as HTMLElement, state.case === "reused" ? state.value : undefined);
+  const head = glyph.parentElement as HTMLElement;
+  placeSuiteNote(head, "merge-suite-reused", state.case === "reused" ? reusedNote(state.value) : undefined);
+  placeSuiteNote(head, "merge-suite-not-run", state.case === "notRun" ? "not run" : undefined);
 
   placeFeedMergeTestCounts(glyph.parentElement as HTMLElement, suite.counts);
 
@@ -363,12 +375,16 @@ function paintSuite(el: HTMLElement, suite: FeedMergeTestSuite): void {
 }
 
 /**
- * Bring HEAD, a suite's head line, to the earlier run a reused suite names:
- * drawn after the suite's name while the suite is reused, its text the
- * daemon's, and dropped otherwise.
+ * Bring HEAD, a suite's head line, to the NOTE of CLASS_NAME its state draws
+ * after the suite's name: the text while the state has it, nothing otherwise.
  */
-function placeReusedSource(head: HTMLElement, reused: FeedMergeTestSuiteReused | undefined): void {
-  placeOptional(head, ":scope > .merge-suite-reused", reused === undefined ? null : drawReusedSource(reused), (el) => {
+function placeSuiteNote(head: HTMLElement, className: string, text: string | undefined): void {
+  const next = text === undefined ? null : document.createElement("span");
+  if (next !== null) {
+    next.className = className;
+    next.textContent = text as string;
+  }
+  placeOptional(head, `:scope > .${className}`, next, (el) => {
     const name = head.querySelector(":scope > .merge-suite-name");
     if (name === null) throw new Error("merge: a drawn suite lost its name");
     name.after(el);
@@ -376,12 +392,8 @@ function placeReusedSource(head: HTMLElement, reused: FeedMergeTestSuiteReused |
 }
 
 /** The earlier run a reused suite names, as the daemon resolved it. */
-function drawReusedSource(reused: FeedMergeTestSuiteReused): HTMLElement {
-  const source = requireMessage(reused.source, `${PATH}.state.reused.source`);
-  const el = document.createElement("span");
-  el.className = "merge-suite-reused";
-  el.textContent = `reused: ${source.text}`;
-  return el;
+function reusedNote(reused: FeedMergeTestSuiteReused): string {
+  return `reused: ${requireMessage(reused.source, `${PATH}.state.reused.source`).text}`;
 }
 
 /** Set EL's NAME to VALUE only when it differs. */

@@ -121,6 +121,13 @@ func CreateLocked(path string) (*os.File, error) {
 	return openLocked(path, os.O_CREATE|os.O_TRUNC|os.O_WRONLY)
 }
 
+// AppendLocked opens the log file at path for appending, creating it when
+// absent, under the same shared lock CreateLocked holds. It is for a log
+// written in parts, whose earlier parts are kept.
+func AppendLocked(path string) (*os.File, error) {
+	return openLocked(path, appendFlags)
+}
+
 // openLocked opens path with flag and takes the shared lock on it, then
 // checks that the path STILL names the file it locked. A pruner that holds the
 // exclusive lock may unlink the path between this open and this lock; the
