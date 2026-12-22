@@ -67,6 +67,7 @@ import { isVendorErrorRetryPrompt } from "../../src/engine/vendor-error-retry-pr
 import { rollBackSessionRequestFor } from "../service/requests.js";
 import type { ForkVendorSession } from "../../src/engine/fork-session.js";
 import { ManualScheduler, RecordingFold, RecordingPersistence, ScriptedProbe, ownedBy, ownedBySession, ScriptedQuery, emitSummary, errorResultMessage, hookResponse, initMessage, resultMessage, unexpectedInference, unexpectedVendorFork } from "./fakes.js";
+import { DENIED_WITHOUT_REASON } from "../../src/engine/deny-result.js";
 import { projectDir, transcriptPath } from "../../src/engine/vendor-paths.js";
 import { FakeSkillWatchFs } from "./skill-watch-fake.js";
 import type { SkillWatchFs } from "../../src/engine/skill-watch.js";
@@ -116,6 +117,16 @@ function writeTranscript(configDir: string, cwd: string, sessionId: string, line
     `${lines.map((line) => JSON.stringify(line)).join("\n")}\n`,
     "utf8",
   );
+}
+
+/** The record a reasonless denial used to leave: an errored result with no content. */
+function emptyErrorResultLine(): Record<string, unknown> {
+  return {
+    type: "user",
+    uuid: "u-denied",
+    parentUuid: "u-1",
+    message: { role: "user", content: [{ type: "tool_result", tool_use_id: "toolu_1", is_error: true, content: "" }] },
+  };
 }
 
 /** The context this fixture reports, ABOVE the cold gate's 150,000-token floor. */
@@ -1866,6 +1877,22 @@ describe("StartSession, resume", () => {
     await pending;
 
     expect(h.queries[0]?.spec.binding).toEqual({ kind: "resume", resumeSessionId: "resume-1" });
+  });
+
+  it("repairs a transcript holding an empty errored tool result before the vendor reads it", async () => {
+    // Arrange.
+    const h = harness({ nowMs: 1_000_100 });
+    writeTranscript(h.configDir, h.cwd, "resume-1", [assistantLine(), emptyErrorResultLine()]);
+
+    // Act.
+    const pending = h.engine.startSession(resumeRequest("resume-1"));
+    const { query } = await untilQuery(h, 0);
+    const read = readFileSync(transcriptPath(h.configDir, h.cwd, "resume-1"), "utf8");
+    query.emit(initMessage({ sessionId: "resume-1" }));
+    await pending;
+
+    // Assert.
+    expect(read).toContain(DENIED_WITHOUT_REASON);
   });
 
   it("a resume MARKED as a rebind files rows under the RESUMED conversation's book", async () => {
@@ -11775,6 +11802,15 @@ describe("the cold gate's COMPACT remediation", () => {
     expect(
       response.result.case === "failure" ? response.result.value.detail : undefined,
     ).toBe("the summarizing session ended as error_max_turns");
+  });
+
+  it("repairs an empty errored tool result before the summarizer reads the transcript", async () => {
+    const h = harness({ nowMs: 1_000_000 + 10 * 60 * 1000, createInferenceFailsFrom: 0 });
+    writeTranscript(h.configDir, h.cwd, "resume-1", [assistantLine(), emptyErrorResultLine()]);
+
+    await h.engine.summarizeConversation(compactRequest("resume-1"));
+
+    expect(readFileSync(transcriptPath(h.configDir, h.cwd, "resume-1"), "utf8")).toContain(DENIED_WITHOUT_REASON);
   });
 
   it("refuses when the summarizing session produced no summary", async () => {

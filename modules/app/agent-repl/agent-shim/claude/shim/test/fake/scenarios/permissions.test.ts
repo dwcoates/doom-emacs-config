@@ -5,6 +5,7 @@
  * testing the mock against itself.
  */
 import { describe, expect, it } from "vitest";
+import { denyResult } from "../../../src/engine/deny-result.js";
 
 import type { CanUseToolLike } from "../../../src/sdk/types.js";
 import { driveScenario, ofType, theResult, toolUseResults } from "../harness.js";
@@ -22,7 +23,7 @@ const allowStanding: CanUseToolLike = async (_n, input, options) =>
   });
 
 const deny: CanUseToolLike = async () =>
-  ({ behavior: "deny", message: "the user declined this command" });
+  denyResult("the user declined this command");
 
 describe("the ask itself", () => {
   it("carries the tool_use id as the question's identity", async () => {

@@ -357,8 +357,11 @@ message AgentPermissionDeniedForWantOfDecider {
 
 // The user refused.
 message AgentPermissionDeniedByUser {
-  // The reason, as relayed to the model.
-  string message = 1;
+  // The reason the user gave. UNSET = the user gave none; a producer never
+  // sets it blank and never fills it with wording of its own. What the model
+  // is told for a refusal with no reason is the producer's, and is not
+  // recorded here as if the user had typed it.
+  optional string message = 1;
 }
 
 // Policy refused without an ask.

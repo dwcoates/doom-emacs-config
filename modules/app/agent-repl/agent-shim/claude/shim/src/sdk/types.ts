@@ -85,9 +85,21 @@ export type SdkBackgroundTasksChangedMessage = SDKBackgroundTasksChangedMessage;
 // ---------------------------------------------------------------------------
 
 /** The `canUseTool` callback the shim hands the SDK; the permission gate's entry. */
-export type CanUseToolLike = CanUseTool;
+export type CanUseToolLike = (...args: Parameters<CanUseTool>) => Promise<PermissionResultLike | null>;
 /** What the gate answers with: allow (with the possibly-rewritten input) or deny. */
-export type PermissionResultLike = PermissionResult;
+declare const denialMessage: unique symbol;
+
+/**
+ * A denial's words to the model, never blank. Made only by `denyResult`
+ * (engine/deny-result.ts): the API refuses an errored tool result with no
+ * content, and the vendor files the denial message as exactly that content.
+ */
+export type DenialMessage = string & { readonly [denialMessage]: true };
+
+/** A permission callback's verdict: a denial's message is a {@link DenialMessage}. */
+export type PermissionResultLike =
+  | Extract<PermissionResult, { behavior: "allow" }>
+  | (Extract<PermissionResult, { behavior: "deny" }> & { message: DenialMessage });
 /** A standing rule the user's decision carries back into the session's settings. */
 export type PermissionUpdateLike = PermissionUpdate;
 /** The vendor's permission-mode vocabulary; the shim maps AgentPermissionMode onto it. */

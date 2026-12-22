@@ -45,6 +45,8 @@ import { isAgentTaskType, taskKindOf } from "../convert/detached.js";
 import { appliedEffortOf, effortLevelOf, vendorEffortLevel } from "../convert/effort.js";
 import { boundaryChange } from "./boundary-change.js";
 import { PromptQueue } from "./prompt-queue.js";
+import { denyResult } from "./deny-result.js";
+import { repairEmptyErrorResults } from "./transcript-repair.js";
 import { beatParkedConversation } from "./parked-keepalive.js";
 import { askSideQuery } from "./side-query.js";
 import { chainPermissionMode, chunkConversation, renderConversation, summarizerPrompt } from "./conversation-text.js";
@@ -2237,7 +2239,7 @@ export function createEngine(deps: EngineDeps): SessionEngine {
             workspaceName: requireWorkspaceName(),
             ...(upTo === undefined ? {} : { resumeSessionAt: upTo }),
             permissionMode: "plan",
-            canUseTool: () => Promise.resolve({ behavior: "deny", message: "a response revision takes no tools" }),
+            canUseTool: () => Promise.resolve(denyResult("a response revision takes no tools")),
             abortController,
             prompt,
             ...(effectiveModel === "" ? {} : { model: effectiveModel }),
@@ -6658,6 +6660,11 @@ export function createEngine(deps: EngineDeps): SessionEngine {
       // one. This attaches the handler now; `await initialized` below still
       // throws the same reason.
       initialized.catch(() => undefined);
+      // BEFORE THE VENDOR READS IT, and under this shim's claims on the
+      // conversation, so no vendor process holds the file.
+      if (!brandNew && clearedTo === undefined) {
+        repairEmptyErrorResults(transcriptPath(deps.env.configDir, deps.env.cwd, vendorSessionId));
+      }
       let child: QueryLike;
       try {
         child =
@@ -7083,6 +7090,8 @@ export function createEngine(deps: EngineDeps): SessionEngine {
         : refuseSummary(carried.retry, carried.error, carried.apiFailure, context);
     }
     const vendorSessionId = use.value.vendorSessionId;
+    // THE SUMMARIZER READS THE TRANSCRIPT, before any session of this shim.
+    repairEmptyErrorResults(transcriptPath(deps.env.configDir, deps.env.cwd, vendorSessionId));
     const facts = readTranscriptFacts(transcriptPath(deps.env.configDir, deps.env.cwd, vendorSessionId));
     if (facts === undefined) {
       LOGGER.info(context, "refused SummarizeConversation: the conversation to compact has no transcript in this workspace");
@@ -8711,7 +8720,7 @@ export function createEngine(deps: EngineDeps): SessionEngine {
             ...(spec.resumeSessionAt === undefined ? {} : { resumeSessionAt: spec.resumeSessionAt }),
             ...(spec.model === undefined ? {} : { model: spec.model }),
             permissionMode: "plan",
-            canUseTool: () => Promise.resolve({ behavior: "deny", message: "a keep-alive takes no tools" }),
+            canUseTool: () => Promise.resolve(denyResult("a keep-alive takes no tools")),
             abortController: spec.abortController,
             prompt: spec.prompt,
           }),

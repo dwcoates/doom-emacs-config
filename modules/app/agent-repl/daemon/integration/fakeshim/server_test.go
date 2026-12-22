@@ -7,6 +7,8 @@ import (
 	"slices"
 	"testing"
 
+	"google.golang.org/protobuf/proto"
+
 	conversationv1 "agentrepl/proto/conversation/v1"
 	shimv1 "agentrepl/proto/shim/v1"
 
@@ -141,7 +143,7 @@ func TestSettlePermissionPublishesADenialsSettleFrame(t *testing.T) {
 	// Act
 	if !srv.settlePermission(&conversationv1.AgentPermissionDecision{
 		Ask:      &conversationv1.AgentPermissionId{Value: "perm-1"},
-		Decision: &conversationv1.AgentPermissionDecision_Denied{Denied: &conversationv1.AgentPermissionDeniedByUser{Message: "no"}},
+		Decision: &conversationv1.AgentPermissionDecision_Denied{Denied: &conversationv1.AgentPermissionDeniedByUser{Message: proto.String("no")}},
 	}) {
 		t.Fatal("settlePermission = false, want the remembered ask settled")
 	}

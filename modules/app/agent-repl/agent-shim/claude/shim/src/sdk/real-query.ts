@@ -47,6 +47,7 @@ import { bindLog } from "../log.js";
 import { MERGE_QUEUE_SKILL } from "../engine/profile.js";
 import { systemPromptOption } from "../metaprompt.js";
 import { importRealSDK } from "../vendor-guard.js";
+import { denyResult } from "../engine/deny-result.js";
 import { agentReplHooks } from "./agent-repl-hooks.js";
 import { AGENT_REPL_AUTO_ALLOWED_TOOLS, agentReplMcpServers } from "./agent-repl-mcp.js";
 import type {
@@ -438,7 +439,7 @@ export async function createRealQuery(
  * tools, so every tool that reaches the gate is refused.
  */
 export const denyEveryTool: CanUseToolLike = () =>
-  Promise.resolve({ behavior: "deny", message: "a headless inference call takes no tools" });
+  Promise.resolve(denyResult("a headless inference call takes no tools"));
 
 /**
  * One HEADLESS, INFERENCE-ONLY call: a prompt in, the model's answer out, and

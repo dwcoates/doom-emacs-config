@@ -11,6 +11,7 @@
  * module that accumulated one-off emitters would become the place shapes drift
  * away from the corpus.
  */
+import { denyResult } from "../../engine/deny-result.js";
 import type { PermissionResultLike, PermissionUpdateLike } from "../../sdk/types.js";
 import type { Scenario, ScenarioContext, ToolCall } from "../scenario.js";
 import { FAKE_REASONING_SIGNATURE } from "../vendor-files.js";
@@ -141,7 +142,7 @@ export async function askPermission(
       decision_reason: "the session's permission mode is dont_ask",
       message: "Error: denied by the session's permission mode",
     });
-    return { behavior: "deny", message: "denied by the session's permission mode" };
+    return denyResult("denied by the session's permission mode");
   }
   return ctx.canUseTool(call.name, call.input, {
     signal: extra.signal ?? new AbortController().signal,

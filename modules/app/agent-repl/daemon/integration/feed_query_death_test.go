@@ -5,6 +5,8 @@ package integration
 import (
 	"testing"
 
+	"google.golang.org/protobuf/proto"
+
 	conversationv1 "agentrepl/proto/conversation/v1"
 	frontendv1 "agentrepl/proto/frontend/v1"
 )
@@ -32,7 +34,7 @@ func TestAQueryThatDiesWithAnAskOpenDrawsTheAskDeniedAndTheTurnErrored(t *testin
 			GatedCall: activityID(gated),
 			Result: &conversationv1.AgentPermission_Success{Success: &conversationv1.AgentPermissionSuccess{
 				Decision: &conversationv1.AgentPermissionSuccess_Denied{Denied: &conversationv1.AgentPermissionDenied{
-					By: &conversationv1.AgentPermissionDenied_User{User: &conversationv1.AgentPermissionDeniedByUser{Message: "the query died"}},
+					By: &conversationv1.AgentPermissionDenied_User{User: &conversationv1.AgentPermissionDeniedByUser{Message: proto.String("the query died")}},
 				}},
 			}},
 		}},

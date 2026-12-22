@@ -2293,8 +2293,11 @@ func (x *AgentPermissionDeniedForWantOfDecider) GetDetail() string {
 // The user refused.
 type AgentPermissionDeniedByUser struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// The reason, as relayed to the model.
-	Message       string `protobuf:"bytes,1,opt,name=message,proto3" json:"message,omitempty"`
+	// The reason the user gave. UNSET = the user gave none; a producer never
+	// sets it blank and never fills it with wording of its own. What the model
+	// is told for a refusal with no reason is the producer's, and is not
+	// recorded here as if the user had typed it.
+	Message       *string `protobuf:"bytes,1,opt,name=message,proto3,oneof" json:"message,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2330,8 +2333,8 @@ func (*AgentPermissionDeniedByUser) Descriptor() ([]byte, []int) {
 }
 
 func (x *AgentPermissionDeniedByUser) GetMessage() string {
-	if x != nil {
-		return x.Message
+	if x != nil && x.Message != nil {
+		return *x.Message
 	}
 	return ""
 }
@@ -2569,9 +2572,11 @@ const file_conversation_v1_permission_proto_rawDesc = "" +
 	"\x02by\"O\n" +
 	"%AgentPermissionDeniedForWantOfDecider\x12\x1b\n" +
 	"\x06detail\x18\x01 \x01(\tH\x00R\x06detail\x88\x01\x01B\t\n" +
-	"\a_detail\"7\n" +
-	"\x1bAgentPermissionDeniedByUser\x12\x18\n" +
-	"\amessage\x18\x01 \x01(\tR\amessage\"\x8c\x01\n" +
+	"\a_detail\"H\n" +
+	"\x1bAgentPermissionDeniedByUser\x12\x1d\n" +
+	"\amessage\x18\x01 \x01(\tH\x00R\amessage\x88\x01\x01B\n" +
+	"\n" +
+	"\b_message\"\x8c\x01\n" +
 	"\x1dAgentPermissionDeniedByPolicy\x12\x1d\n" +
 	"\adecider\x18\x01 \x01(\tH\x00R\adecider\x88\x01\x01\x12\x1b\n" +
 	"\x06reason\x18\x02 \x01(\tH\x01R\x06reason\x88\x01\x01\x12\x18\n" +
@@ -2761,6 +2766,7 @@ func file_conversation_v1_permission_proto_init() {
 		(*AgentPermissionDenied_Undecidable)(nil),
 	}
 	file_conversation_v1_permission_proto_msgTypes[32].OneofWrappers = []any{}
+	file_conversation_v1_permission_proto_msgTypes[33].OneofWrappers = []any{}
 	file_conversation_v1_permission_proto_msgTypes[34].OneofWrappers = []any{}
 	file_conversation_v1_permission_proto_msgTypes[35].OneofWrappers = []any{}
 	type x struct{}
