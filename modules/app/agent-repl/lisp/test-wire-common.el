@@ -379,6 +379,21 @@ does not write to the durable sink."
                      "M" 'line (agent-repl-test-wire-common--parse "{\"line\":-1}"))))
                  '("M" line "expected a non-negative integer"))))
 
+(ert-deftest agent-repl-test-wire-common-roster-revision-success-reads-its-revision ()
+  "The success carries the roster revision it names, as a number."
+  (should (equal (agent-repl-wire--decode-roster-revision-success "M" '((rosterRevision . "42")))
+                 '(:roster-revision 42))))
+
+(ert-deftest agent-repl-test-wire-common-roster-revision-success-omitted-is-zero ()
+  "proto3 omits a zero revision on the wire; it decodes as zero."
+  (should (equal (agent-repl-wire--decode-roster-revision-success "M" nil)
+                 '(:roster-revision 0))))
+
+(ert-deftest agent-repl-test-wire-common-roster-revision-success-refuses-an-unknown-field ()
+  "A field beside the revision is a contract breach."
+  (should-error (agent-repl-wire--decode-roster-revision-success "M" '((other . 1)))
+                :type 'agent-repl-wire-error))
+
 (ert-deftest agent-repl-test-wire-common-optional-uint64-absent-is-nil ()
   "An absent optional uint64 is nil — presence, never a sentinel."
   (should (equal (agent-repl-wire--decode-optional-uint64 "M" 'tokens nil) nil)))
