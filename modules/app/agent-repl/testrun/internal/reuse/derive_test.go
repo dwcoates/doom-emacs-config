@@ -154,8 +154,8 @@ func TestDeriveGoPlacesThePackagesATestBinaryLinksAndTheProgramsItStarts(t *test
 	// Arrange
 	f := newFixture(t)
 	write(t, f.d.Repo, fixtureModule+"/lock/dep/dep.go", "package dep")
-	write(t, f.d.Repo, fixtureModule+"/zettel/go.mod", "module zettel")
-	write(t, f.d.Repo, fixtureModule+"/zettel/main.go", "package main")
+	write(t, f.d.Repo, fixtureModule+"/learn/go.mod", "module learn")
+	write(t, f.d.Repo, fixtureModule+"/learn/main.go", "package main")
 	lockDir := filepath.Join(f.d.Module, "lock")
 	f.d.GoList = func(dir, tags string, tests bool, patterns ...string) ([]GoPackage, error) {
 		if dir != lockDir || !tests {
@@ -169,7 +169,7 @@ func TestDeriveGoPlacesThePackagesATestBinaryLinksAndTheProgramsItStarts(t *test
 		}, nil
 	}
 	s := lockSuite
-	s.Programs = map[string][]string{".": {"zettel"}}
+	s.Programs = map[string][]string{".": {"learn"}}
 
 	// Act
 	su, err := Derive(f.d, s, lockUnits(), true)
@@ -179,7 +179,7 @@ func TestDeriveGoPlacesThePackagesATestBinaryLinksAndTheProgramsItStarts(t *test
 		t.Fatal(err)
 	}
 	set := unitsByName(su)["."].Set
-	for _, p := range []string{"/lock/dep/dep.go", "/zettel/main.go", "/testrun/main.go"} {
+	for _, p := range []string{"/lock/dep/dep.go", "/learn/main.go", "/testrun/main.go"} {
 		if !set.Contains(fixtureModule + p) {
 			t.Errorf("the package's set does not place %s", p)
 		}
@@ -218,7 +218,7 @@ func TestDeriveGoKeysASubtestSelectionOnItsPackagesTestBinary(t *testing.T) {
 }
 
 // integrationFixture gives f's lock module an integration pass: the tagged
-// package integration/ linking dep/, a program (zettel) it starts, and prose
+// package integration/ linking dep/, a program (learn) it starts, and prose
 // and test files beside each that no build of the pass compiles.
 func integrationFixture(t *testing.T, f *fixture) (roster.Suite, suites.Units) {
 	t.Helper()
@@ -229,9 +229,9 @@ func integrationFixture(t *testing.T, f *fixture) (roster.Suite, suites.Units) {
 		"/lock/dep/dep.go":                  "package dep",
 		"/lock/dep/dep_test.go":             "package dep",
 		"/lock/dep/AGENTS.md":               "prose",
-		"/zettel/go.mod":                    "module zettel",
-		"/zettel/main.go":                   "package main",
-		"/zettel/main_test.go":              "package main",
+		"/learn/go.mod":                     "module learn",
+		"/learn/main.go":                    "package main",
+		"/learn/main_test.go":               "package main",
 		"/testrun/main_test.go":             "package main",
 	} {
 		write(t, f.d.Repo, fixtureModule+p, body)
@@ -242,8 +242,8 @@ func integrationFixture(t *testing.T, f *fixture) (roster.Suite, suites.Units) {
 		switch filepath.Base(dir) {
 		case "testrun":
 			return []GoPackage{{ImportPath: "testrun", Dir: dir, Module: mod, GoFiles: []string{"main.go"}}}, nil
-		case "zettel":
-			return []GoPackage{{ImportPath: "zettel", Dir: dir, Module: mod, GoFiles: []string{"main.go"}}}, nil
+		case "learn":
+			return []GoPackage{{ImportPath: "learn", Dir: dir, Module: mod, GoFiles: []string{"main.go"}}}, nil
 		}
 		it := filepath.Join(lockDir, "integration")
 		return []GoPackage{
@@ -253,7 +253,7 @@ func integrationFixture(t *testing.T, f *fixture) (roster.Suite, suites.Units) {
 		}, nil
 	}
 	s := roster.Suite{Name: "lock", Kind: roster.GoModule, Path: "lock", IntegrationTags: "integration", IntegrationPackages: "./integration",
-		Programs: map[string][]string{"integration": {"zettel"}},
+		Programs: map[string][]string{"integration": {"learn"}},
 		Reuse:    &roster.Reuse{Units: map[string][]string{"integration[integration]": {"prompts/"}}}}
 	u := suites.Units{Splits: []suites.Split{{Group: "lock:integration[integration]", Suite: "lock", Package: "integration", Tags: "integration",
 		Chunk: func(id string, _ []string) run.Spec { return spec(id) }}}}
@@ -273,12 +273,12 @@ func TestAnIntegrationPassIsKeyedOnWhatItsBuildsCompileAndWhatItReads(t *testing
 		{name: "a dependency's prose", edit: "/lock/dep/AGENTS.md", reused: true},
 		{name: "a file added beside a dependency that no build compiles", edit: "/lock/dep/notes.txt", reused: true},
 		{name: "the integration package's own prose", edit: "/lock/integration/AGENTS.md", reused: true},
-		{name: "a program's test file", edit: "/zettel/main_test.go", reused: true},
+		{name: "a program's test file", edit: "/learn/main_test.go", reused: true},
 		{name: "the runner's test file", edit: "/testrun/main_test.go", reused: true},
 		{name: "a linked package's source", edit: "/lock/dep/dep.go"},
 		{name: "the integration package's test source", edit: "/lock/integration/a_test.go"},
 		{name: "the integration package's testdata", edit: "/lock/integration/testdata/c.json"},
-		{name: "a program's source", edit: "/zettel/main.go"},
+		{name: "a program's source", edit: "/learn/main.go"},
 		{name: "the runner's source", edit: "/testrun/main.go"},
 		{name: "a module's go.mod", edit: "/lock/go.mod"},
 		{name: "a declared data file", edit: "/prompts/p.md"},
@@ -331,7 +331,7 @@ func TestAnIntegrationPassCannotReadAFileNoBuildCompiles(t *testing.T) {
 	if !slices.Contains(set.Dirs(), fixtureModule+"/lock/integration") {
 		t.Errorf("Dirs = %v, want the tested package's directory, its binary's working directory", set.Dirs())
 	}
-	for _, p := range []string{"/lock/dep/dep_test.go", "/lock/dep/AGENTS.md", "/zettel/main_test.go"} {
+	for _, p := range []string{"/lock/dep/dep_test.go", "/lock/dep/AGENTS.md", "/learn/main_test.go"} {
 		if set.Contains(fixtureModule + p) {
 			t.Errorf("the integration pass may read %s", p)
 		}

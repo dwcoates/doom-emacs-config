@@ -13,7 +13,7 @@ import (
 )
 
 // THE SESSION PROFILE: every StartSession names the session it is, an agent's
-// or a zettel chat thread's.
+// or a learn chat thread's.
 
 func TestStartNamesTheSessionProfile(t *testing.T) {
 	cases := []struct {

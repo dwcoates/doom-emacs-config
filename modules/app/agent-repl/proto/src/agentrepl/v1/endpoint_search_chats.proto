@@ -5,12 +5,12 @@ syntax = "proto3";
 package agentrepl.v1;
 
 import "workspace/v1/workspace.proto";
-import "zettel/v1/endpoint_search_threads.proto";
+import "learn/v1/endpoint_search_threads.proto";
 
 option go_package = "agentrepl/proto/agentrepl/v1;agentreplv1";
 
 // SearchChats: the sidebar's search, while the Chat app is shown, asks which
-// threads' questions and answers say the typed words (zettel.v1.SearchThreads
+// threads' questions and answers say the typed words (learn.v1.SearchThreads
 // states how words match). The rail keeps the threads whose NAME matches, as
 // it narrows every list, and also keeps every thread answered here, drawing
 // its snippet under the row. A blank query is invalid.
@@ -39,20 +39,20 @@ message SearchChatsMatch {
   // The thread, as the roster's thread rows carry it.
   workspace.v1.WorkspaceRef thread = 1;
   // The words around the best match in the thread, the matched words marked.
-  zettel.v1.Snippet snippet = 2;
+  learn.v1.Snippet snippet = 2;
 }
 
 // Why no search was answered.
 message SearchChatsError {
   // The cause of the refusal.
   oneof cause {
-    // zettel could not search its graph.
+    // learn could not search its graph.
     SearchChatsGraphFailed graph_failed = 1;
   }
 }
 
-// zettel could not search its graph.
+// learn could not search its graph.
 message SearchChatsGraphFailed {
-  // zettel's own account, verbatim.
+  // learn's own account, verbatim.
   string detail = 1;
 }

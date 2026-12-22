@@ -234,7 +234,7 @@ DEPLOY_STAMP_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 # hand-kept list of directories, every Go target's with the whole proto/ tree
 # in it. Landing one new field in one .proto therefore changed the id of every
 # target, including those that compile none of the generated code that
-# changed, and a deploy rebuilt all of them (2026-11-23: zettel, the sidecar
+# changed, and a deploy rebuilt all of them (2026-11-23: learn, the sidecar
 # and the test service rebuilt for a change only the store compiles from).
 # Each target's set is now derived from the build tool's own account of its
 # inputs, so it is exact by construction and cannot drift from the build as a
@@ -358,7 +358,7 @@ deploy_stamp_system_files() {
         shim-lock)           deploy_stamp_go_files "$repo" "$mod/agent-shim/shim-lock" . ;;
         vendor-holder)       deploy_stamp_go_files "$repo" "$mod/agent-shim/vendor-holder" . ;;
         sockethold)          deploy_stamp_go_files "$repo" "$mod/agent-shim/sockethold" . ;;
-        zettel)              deploy_stamp_go_files "$repo" "$mod/zettel" . ;;
+        learn)              deploy_stamp_go_files "$repo" "$mod/learn" . ;;
         agent-repl-tests)    deploy_stamp_go_files "$repo" "$mod/testservice" . ;;
         # The persistent-wifi service is a command of the daemon's module, so
         # its set is its OWN package closure, never the daemon's: a daemon

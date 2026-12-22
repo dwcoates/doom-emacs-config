@@ -36,7 +36,7 @@ func TestSelectSuitesNarrowsByBlastRadius(t *testing.T) {
 		{
 			name:  "the shared logging module selects its consumers and the cross-system suite",
 			paths: []string{"modules/app/agent-repl/agent-shim/logging/go/log.go"},
-			want:  []string{"daemon", "sidecar", "store", "lock", "vendor-holder", "sockethold", "zettel", "testservice", "shim", "webapp", "webapp-rules", "webapp-webkit", "build-frontend-harness", "testrun", "logging", "logging-density", "e2e-kit", "e2e", "repo-scans"},
+			want:  []string{"daemon", "sidecar", "store", "lock", "vendor-holder", "sockethold", "learn", "testservice", "shim", "webapp", "webapp-rules", "webapp-webkit", "build-frontend-harness", "testrun", "logging", "logging-density", "e2e-kit", "e2e", "repo-scans"},
 		},
 		{
 			name:  "an ordinary bin script selects the script harnesses",
@@ -99,9 +99,9 @@ func TestSelectSuitesNarrowsByBlastRadius(t *testing.T) {
 			want:  []string{"sidecar", "e2e", "repo-scans"},
 		},
 		{
-			name:  "zettel selects its own suite and the scans",
-			paths: []string{"modules/app/agent-repl/zettel/main.go"},
-			want:  []string{"zettel", "repo-scans"},
+			name:  "learn selects its own suite and the scans",
+			paths: []string{"modules/app/agent-repl/learn/main.go"},
+			want:  []string{"learn", "repo-scans"},
 		},
 		{
 			name:  "the test service selects its own suite and the scans",

@@ -100,7 +100,7 @@ assert_edit_effect() {
 # go_fixture ROOT — the real layout, small: the generated proto module with
 # two packages, the shared logging module, and four services.
 #   shim-store    imports proto/a and logging, embeds data.txt
-#   zettel        imports proto/b and logging
+#   learn        imports proto/b and logging
 #   shim-lock     imports logging only
 #   vendor-holder imports logging only
 go_fixture() {
@@ -150,7 +150,7 @@ func main() { _ = logging.Log() + a.A + data }'
 import "testing"
 
 func TestMain(t *testing.T) {}'
-    write "$root" zettel/go.mod 'module agentrepl/zettel
+    write "$root" learn/go.mod 'module agentrepl/learn
 
 go 1.24.0
 
@@ -162,7 +162,7 @@ require (
 replace agentrepl/proto => ../proto/gen/go
 
 replace agentrepl/logging => ../agent-shim/logging/go'
-    write "$root" zettel/main.go 'package main
+    write "$root" learn/main.go 'package main
 
 import (
 	"agentrepl/logging"
@@ -283,11 +283,11 @@ test_go_files_are_the_packages_the_build_compiles() {
 test_go_change_in_a_package_the_target_does_not_import_keeps_the_id() {
     local root; root="$(new_go_fixture)"
     assert_edit_effect keeps "go: a change in a generated package the target does not import keeps its id" \
-        "$root" zettel proto/gen/go/a/a.go
+        "$root" learn proto/gen/go/a/a.go
     assert_edit_effect keeps "go: a change in an unimported package of an imported module keeps the id" \
-        "$root" zettel agent-shim/logging/go/unused/unused.go
+        "$root" learn agent-shim/logging/go/unused/unused.go
     assert_edit_effect keeps "go: a change in a service the target does not build keeps the id" \
-        "$root" zettel agent-shim/shim-lock/main.go
+        "$root" learn agent-shim/shim-lock/main.go
 }
 
 test_go_change_in_a_test_file_keeps_the_id() {
@@ -407,8 +407,8 @@ test_the_resource_manager_id_is_its_own_closure_and_not_the_daemons() {
 
 test_go_target_whose_files_cannot_be_listed_has_no_source_set() {
     local root; root="$(new_go_fixture)"
-    printf 'package main\n\nimport "agentrepl/does/not/exist"\n\nfunc main() { exist.X() }\n' > "$root/zettel/main.go"
-    if deploy_stamp_system_files zettel "$root" "" >/dev/null 2>&1; then
+    printf 'package main\n\nimport "agentrepl/does/not/exist"\n\nfunc main() { exist.X() }\n' > "$root/learn/main.go"
+    if deploy_stamp_system_files learn "$root" "" >/dev/null 2>&1; then
         fail "go: a package that does not build has no source set (the caller treats it as stale)"
     else
         pass "go: a package that does not build has no source set (the caller treats it as stale)"
@@ -611,7 +611,7 @@ test_unknown_system_has_no_source_set() {
 test_every_go_system_is_listed_by_the_one_table() {
     local root name missing=""
     root="$(new_go_fixture)"
-    for name in shim-store zettel shim-lock vendor-holder agent-repl-wifi agent-repl-watcher agent-repl-login agent-repl-chessboard agent-repl-newsdigest agent-repl-resources; do
+    for name in shim-store learn shim-lock vendor-holder agent-repl-wifi agent-repl-watcher agent-repl-login agent-repl-chessboard agent-repl-newsdigest agent-repl-resources; do
         deploy_stamp_system_files "$name" "$root" "" >/dev/null 2>&1 || missing="$missing $name"
     done
     if [ -z "$missing" ]; then

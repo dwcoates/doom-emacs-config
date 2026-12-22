@@ -4924,9 +4924,9 @@ describe("the tool card's command grey", () => {
     ["the footer", stylesheet, ".pfooter"],
     ["the shell composer", stylesheet, "#composer-input"],
     ["a bubble's composer", stylesheet, ".composer-input"],
-    // One shell, one header: a workspace's page and a zettel chat's page both
+    // One shell, one header: a workspace's page and a learn chat's page both
     // draw index.html's #topbar (owner request, 2026-11-02).
-    ["the topbar, on a workspace's page and a zettel chat's", stylesheet, "#topbar"],
+    ["the topbar, on a workspace's page and a learn chat's", stylesheet, "#topbar"],
   ] as const)("paints %s with var(--sidebar-ground)", (_surface, css, selector) => {
     // Arrange / Act
     const grounds = backgroundsPaintedBy(css, selector);
@@ -6819,7 +6819,7 @@ describe("the row indent", () => {
 });
 
 /**
- * THE CHAT COLUMN (owner request, 2026-10-25): a zettel chat thread's stream
+ * THE CHAT COLUMN (owner request, 2026-10-25): a learn chat thread's stream
  * is the footer's column, an answer fits its text up to that whole column on
  * the left rail, and a question fits its text up to 60% of it on the right.
  */

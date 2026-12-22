@@ -472,7 +472,7 @@ type Verbs interface {
 	// the network. The daemon that writes the state calls it before it
 	// admits a create: an incumbent at boot, a successor at its takeover.
 	RecoverQueuedCreates(ctx context.Context) error
-	// CreateThread makes a new zettel chat thread named after its first
+	// CreateThread makes a new learn chat thread named after its first
 	// question and brings its session up (thread.go); the caller submits the
 	// question.
 	CreateThread(ctx context.Context, question string) (wsm.Workspace, error)
@@ -1039,7 +1039,7 @@ type Deps struct {
 	// Sessions brings sessions up and down; injected so the verbs do not own
 	// the shim fleet.
 	Sessions Sessions
-	// Threads holds the zettel chat threads' graphs, which a nuke deletes as
+	// Threads holds the learn chat threads' graphs, which a nuke deletes as
 	// it deletes a git workspace's worktree and branch.
 	Threads ThreadGraphs
 	// ColdGateAnswers counts every cold gate answered, by the choice and how
@@ -1627,8 +1627,8 @@ func New(deps Deps) (Verbs, error) {
 	return &verbs{deps: deps, load: load, splice: splice, now: now, mintSelection: wsm.NewSelectionID, restartStopBound: stopBound, worktreeBound: worktreeBound}, nil
 }
 
-// ThreadGraphs is where the zettel chat threads' graphs live (the chat
-// service, over zettel).
+// ThreadGraphs is where the learn chat threads' graphs live (the chat
+// service, over learn).
 type ThreadGraphs interface {
 	// Delete destroys one thread's graph and forgets what is held of it,
 	// recording its own failure.

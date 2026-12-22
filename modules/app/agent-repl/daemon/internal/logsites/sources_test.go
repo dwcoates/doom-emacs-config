@@ -56,7 +56,7 @@ func TestCacheLogsOwnsEveryServicesOwnLog(t *testing.T) {
 		{"shim-store.log", true},
 		{"shim-store.log.2", true},
 		{"shim-claude-sidecar.log", true},
-		{"zettel.log", true},
+		{"learn.log", true},
 		{"launcher.log", true},
 		{"launcher.log.3", true},
 		{"launcher.warn.log", true},

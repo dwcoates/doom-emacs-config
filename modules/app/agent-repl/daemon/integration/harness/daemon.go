@@ -35,6 +35,7 @@ import (
 	"agent-repld/internal/daemonaddr"
 	"agent-repld/internal/externalbrowser"
 	"agent-repld/internal/features"
+	"agent-repld/internal/learnclient"
 	"agent-repld/internal/newsdigest"
 	"agent-repld/internal/procgroup"
 	"agent-repld/internal/stateroot"
@@ -42,7 +43,6 @@ import (
 	"agent-repld/internal/userenv"
 	"agent-repld/internal/workspace"
 	"agent-repld/internal/wsm"
-	"agent-repld/internal/zettelclient"
 
 	"connectrpc.com/connect"
 )
@@ -322,16 +322,16 @@ type ServiceBinaries struct {
 	Store, Sidecar string
 }
 
-// ZettelSocketEnv is the variable a daemon reads its zettel socket from, for a
-// launcher that runs a real zettel and points the daemon at it.
-const ZettelSocketEnv = zettelclient.EnvSocket
+// LearnSocketEnv is the variable a daemon reads its learn socket from, for a
+// launcher that runs a real learn and points the daemon at it.
+const LearnSocketEnv = learnclient.EnvSocket
 
-// UnservedZettelEnv is the environment entry pointing a daemon's zettel
-// socket at an unserved path under dir: no world runs a real zettel, so a
-// daemon's zettel calls fail there, and never reach the owner's own
-// zettel.sock. Every launcher of a test daemon states it.
-func UnservedZettelEnv(dir string) string {
-	return ZettelSocketEnv + "=" + filepath.Join(dir, "unused-zettel.sock")
+// UnservedLearnEnv is the environment entry pointing a daemon's learn
+// socket at an unserved path under dir: no world runs a real learn, so a
+// daemon's learn calls fail there, and never reach the owner's own
+// learn.sock. Every launcher of a test daemon states it.
+func UnservedLearnEnv(dir string) string {
+	return LearnSocketEnv + "=" + filepath.Join(dir, "unused-learn.sock")
 }
 
 // LockDirFor is the kernel-lock and build-report directory StartDaemon
@@ -1016,7 +1016,7 @@ func StartDaemon(t testing.TB, opts Opts) *Daemon {
 		wsm.EnvTestUnsyncedWrites+"=1",
 		"AGENT_REPL_LOCK_DIR="+d.LockDir,
 		"AGENT_REPL_STORE_SOCKET="+filepath.Join(sockRoot, "unused-store.sock"),
-		UnservedZettelEnv(sockRoot),
+		UnservedLearnEnv(sockRoot),
 		"MULTI_REPO_ROOT="+multiRoot,
 		"AGENT_REPL_BROWSER_CMD="+d.Browser.Path,
 		"AGENT_REPL_DEPLOY_BUILDER="+d.Deploy.Path,

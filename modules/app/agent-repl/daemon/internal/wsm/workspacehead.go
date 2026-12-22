@@ -64,7 +64,7 @@ func (h WorkspaceHead) MergeSettled() bool { return h.Closed && h.Merged }
 // It is the ONE spelling, which the full row's answer is read through.
 func (h WorkspaceHead) InMergedBand() bool { return !h.IsThread() && h.MergeSettled() }
 
-// IsThread reports a zettel chat thread (Workspace.IsThread).
+// IsThread reports a learn chat thread (Workspace.IsThread).
 func (h WorkspaceHead) IsThread() bool { return h.Kind == WorkspaceKindThread }
 
 // Ref is the workspace as a WorkspaceRef names it (Workspace.Ref).

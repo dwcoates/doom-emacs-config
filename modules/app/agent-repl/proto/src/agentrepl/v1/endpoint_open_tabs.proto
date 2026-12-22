@@ -212,7 +212,7 @@ message OpenTabsOpenedReady {
     // than from the next roster push. The roster stream carries every later
     // change.
     frontend.v1.RosterRow row = 1;
-    // A zettel chat thread, listed in the roster's thread section and never
+    // A learn chat thread, listed in the roster's thread section and never
     // on the tab bar, so no row is drawn for it.
     OpenTabsOpenedThread thread = 3;
   }
@@ -231,14 +231,14 @@ message OpenTabsOpenedFailed {
     // The workspace's roster row as of this answer, drawing the failure; as
     // OpenTabsOpenedReady.row.
     frontend.v1.RosterRow row = 2;
-    // A zettel chat thread, as OpenTabsOpenedReady.thread.
+    // A learn chat thread, as OpenTabsOpenedReady.thread.
     OpenTabsOpenedThread thread = 4;
   }
   // As OpenTabsOpenedReady.roster_revision.
   uint64 roster_revision = 3;
 }
 
-// The workspace is a zettel chat thread, which no tab row draws. DELIBERATELY
+// The workspace is a learn chat thread, which no tab row draws. DELIBERATELY
 // EMPTY: the arm is the fact.
 message OpenTabsOpenedThread {}
 

@@ -560,7 +560,7 @@ returning the SHA string (or the sentinel \"unknown\" when undetermined)."
 ;; the modules above made, so it loads after all of them; its sections are
 ;; input-help.el's topics.
 (agent-repl--load-module "settings")
-;; WHY: splash.el dresses Doom's dashboard as ZETTEL.  Its shortcuts name
+;; WHY: splash.el dresses Doom's dashboard as LEARN.  Its shortcuts name
 ;; commands from keybindings.el, worktree.el and input-help.el, and its mode
 ;; line reads the release out of roster.el's view, all loaded above.
 (agent-repl--load-module "splash")

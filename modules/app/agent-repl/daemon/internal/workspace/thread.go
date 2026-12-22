@@ -14,7 +14,7 @@ import (
 	"agent-repld/internal/wsm"
 )
 
-// A ZETTEL CHAT THREAD is a workspace with no repository, branch or worktree:
+// A LEARN CHAT THREAD is a workspace with no repository, branch or worktree:
 // a directory under the zettel home and a session that answers questions. It
 // shares every session verb with an agent workspace, and is left out of every
 // repository one.

@@ -1439,7 +1439,7 @@ type SubmitPromptError_UnknownSender struct {
 }
 
 type SubmitPromptError_ThreadAwaitingFirstAnswer struct {
-	// A zettel chat thread's FIRST question is still being answered, so the
+	// A learn chat thread's FIRST question is still being answered, so the
 	// thread has no node yet for another question to be asked of. Nothing was
 	// submitted; the composer keeps the text, to send once the answer lands.
 	ThreadAwaitingFirstAnswer *SubmitPromptThreadAwaitingFirstAnswer `protobuf:"bytes,18,opt,name=thread_awaiting_first_answer,json=threadAwaitingFirstAnswer,proto3,oneof"`

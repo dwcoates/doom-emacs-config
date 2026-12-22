@@ -10,7 +10,7 @@
 // each such record carries the roster section and live status it is drawn
 // with, so one record shape serves `workspace find` and `workspace list`.
 //
-// AGENT WORKSPACES ONLY. A zettel chat thread is a registry row too, but it
+// AGENT WORKSPACES ONLY. A learn chat thread is a registry row too, but it
 // is the Chat app's, never a piece of work an agent looks for, so it is never
 // answered.
 

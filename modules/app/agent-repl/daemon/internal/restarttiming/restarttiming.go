@@ -168,7 +168,7 @@ const (
 	// The services a deploy restarts besides the store and the sidecar,
 	// each timed from its restart's start until it is back in service.
 	Holder         Service = "holder"
-	Zettel         Service = "zettel"
+	Learn          Service = "learn"
 	Tests          Service = "tests"
 	PersistentWifi Service = "persistent_wifi"
 	Watcher        Service = "watcher"

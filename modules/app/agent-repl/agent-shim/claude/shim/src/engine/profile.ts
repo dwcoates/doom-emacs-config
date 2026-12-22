@@ -4,7 +4,7 @@
  *
  * THE DAEMON ALWAYS NAMES IT. An agent session is the workspace agent with the
  * user's settings, the coding tools and the agent metaprompt; a chat session
- * answers questions in a zettel thread with no filesystem settings, no tools,
+ * answers questions in a learn thread with no filesystem settings, no tools,
  * and the daemon's own system prompt verbatim.
  */
 import { create } from "@bufbuild/protobuf";

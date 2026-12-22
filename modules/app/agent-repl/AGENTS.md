@@ -3,8 +3,8 @@
 The Claude REPL: an Emacs frontend (`lisp/*.el`), a resident Go daemon (`daemon/`), a
 per-session TypeScript shim driving the Claude SDK (`agent-shim/claude/shim/`), a
 browser GUI (`webapp/`), two OS-managed services carrying the file plane
-(`agent-shim/shim-store/`, `agent-shim/claude/shim-sidecar/`), and zettel
-(`zettel/`), the OS-managed knowledge-graph service behind chat threads.
+(`agent-shim/shim-store/`, `agent-shim/claude/shim-sidecar/`), and learn
+(`learn/`), the OS-managed knowledge-graph service behind chat threads.
 
 The shim and the sidecar write the record store; the daemon only reads it,
 through the store's read-only face (`storeread.v1`, on a socket of its own),
@@ -14,13 +14,13 @@ there, so showing a conversation never needs a shim up.
 
 The knowledge graph and chat have a glossary of their own, and every term in
 it is the one word for its concept in code, protos and docs alike: see
-`zettel/AGENTS.md` "Glossary". The planning record is
+`learn/AGENTS.md` "Glossary". The planning record is
 `docs/knowledge-graph/PLAN.md`.
 
 On macOS the desktop notifications are posted by Zettel.app, a Swift app of
 this module (`launcher/`), the launcher, not by the daemon or any Homebrew
 tool: see `launcher/AGENTS.md`. "Zettel" there is the app's user-facing name, the
-coming name of agent-repl; the knowledge-graph service in `zettel/` is a
+coming name of agent-repl; the knowledge-graph service in `learn/` is a
 different system.
 
 The repo-wide rules in the top-level `AGENTS.md` apply here in full; this file
@@ -2292,7 +2292,7 @@ agent-repl runs on a Linux desktop through freedesktop standards, never one dist
 
 - **What has run on Linux**, in a Lima VM (Ubuntu, aarch64, no GPU, no radio, no lid):
   - the installer, building zettel-emacs (X11 GTK3, xwidgets) and every other requirement;
-  - the store, sidecar, zettel and metrics store under `systemd --user`, the process metrics reading `/proc`;
+  - the store, sidecar, learn and metrics store under `systemd --user`, the process metrics reading `/proc`;
   - every Go module's tests, natively;
   - a webview drawing a page and running JavaScript under Xvfb.
 - **What is proven only against fakes**, because no Linux laptop was at hand:
@@ -2320,7 +2320,7 @@ manifest, and `bin/requirements.sh` is the one program that reads them.
   - The daemon reads the module root's `requirements.json` at boot (`paths.RequirementsManifest`): its `env` entries are the per-user settings every daemon it spawns refreshes from Emacs's env file (`internal/userenv`), so a checkout without a readable one refuses the daemon's boot rather than its first deploy.
   - The same read names the configured Emacs app (`install.source.<platform>.app` of the `emacs` entry, `internal/emacsapp`), whose executables every merge gate's PATH names first (`gateEnv`; the test runner reads the same entry through the same parse, `testrun/emacsapp`, for the `PATH` its units run with): the daemon's own PATH is the one Doom's env file held when Emacs started, and after the app's rename (2026-12-19) it named a directory that no longer existed, so every ERT gate failed on `execvp() of 'emacs'` (2026-12-21). A manifest naming no Emacs refuses the boot; a configured app with no executable is a `daemon.merge.gate_emacs` WARN.
   - Every daemon reader of a manifest reads it through `internal/reqmanifest.Read`, never its own `os.ReadFile` and `json.Unmarshal`.
-  - Each system keeps its own `requirements.json` beside its code (`lisp/`, `daemon/`, `webapp/`, `proto/`, `e2e/`, `agent-shim/claude/shim/`, `agent-shim/shim-lock/`, `agent-shim/vendor-holder/`, `agent-shim/shim-store/`, `agent-shim/claude/shim-sidecar/`, `zettel/`), and the root's `includes` names every one of them.
+  - Each system keeps its own `requirements.json` beside its code (`lisp/`, `daemon/`, `webapp/`, `proto/`, `e2e/`, `agent-shim/claude/shim/`, `agent-shim/shim-lock/`, `agent-shim/vendor-holder/`, `agent-shim/shim-store/`, `agent-shim/claude/shim-sidecar/`, `learn/`), and the root's `includes` names every one of them.
   - An id two systems share (a toolchain like `go` or `node`) is declared identically in each, and the runner refuses any difference.
 - **Packages come from the platform's own package manager.**
   - macOS uses Homebrew (`brew`, `brew_cask`).
@@ -2334,7 +2334,7 @@ manifest, and `bin/requirements.sh` is the one program that reads them.
   - A new dependency is a manifest entry, never a script edit.
   - A dependency no kind can express is a new kind, added to the runner with its tests in `bin/test-requirements.sh`. It is never shell embedded in a manifest.
 - **A `service` is one entry the runner renders for the platform's service manager**: a launchd plist on macOS, a systemd user unit on Linux (`services/AGENTS.md`). No plist or unit is checked in.
-  - `build_target` and `binary`: its program is built here by `bin/build-frontend.sh` into the cache (the store, the sidecar, zettel).
+  - `build_target` and `binary`: its program is built here by `bin/build-frontend.sh` into the cache (the store, the sidecar, learn).
   - `command`: its program is an installed one, declared by its own `program` entry that installs it (VictoriaMetrics, `victoria-metrics`), and found on a `PATH` the renderer states.
   - `args`, `env` and `log`: its arguments, environment and log files, each `~/` made absolute.
   - `files`: config copied from the module into the cache (`from` module-relative, `to` cache-relative). A copy that differs reads as `outdated`, and install copies it again and restarts the service.
@@ -2357,8 +2357,8 @@ manifest, and `bin/requirements.sh` is the one program that reads them.
   - Its own `src/nsxwidget.m` change sets `WKWebView.inspectable` on every macOS web view (the host's and the sidebar's) from macOS 13.3, where WebKit stopped offering a web view to Safari's Develop menu unless asked, so the web content process's JS heap can be snapshotted (`/agent-repl-profile`).
   - tree-sitter is linked statically (`TREE_SITTER_LIBS`), so a Homebrew upgrade of it cannot stop the app from starting.
   - A change to the fork's patches is a new commit there and a new `revision` here, in the same change.
-  - The commit is pushed to the fork's `zettel-30.2` branch before the change that moves `revision` lands, because install fetches the pinned commit from the fork; a pin to a commit the fork lacks fails every install.
-  - `zettel-30.2` only ever moves forward: it is never rebased or force-pushed, so every revision agent-repl ever pinned stays fetchable.
+  - The commit is pushed to the fork's `learn-30.2` branch before the change that moves `revision` lands, because install fetches the pinned commit from the fork; a pin to a commit the fork lacks fails every install.
+  - `learn-30.2` only ever moves forward: it is never rebased or force-pushed, so every revision agent-repl ever pinned stays fetchable.
 - **A retired skill stays in the manifest, marked `"retired": true`.**
   - Install then removes the link it once made on every machine, and leaves a file of the user's at that name alone.
   - Deleting the entry instead would leave every other machine with a dangling link.
@@ -2568,7 +2568,7 @@ second exception is an owner ruling rather than a judgement call.
 
 Owner ruling, 2026-11-27. Emacs, the webapp and the launcher connect to the
 daemon and to nothing else. An auxiliary service (the persistent-wifi service,
-the test service, the zettel service, and every service moved out of the
+the test service, the learn service, and every service moved out of the
 daemon later) is reached only by the daemon, which exposes the feature in the
 core protos and passes each call through.
 

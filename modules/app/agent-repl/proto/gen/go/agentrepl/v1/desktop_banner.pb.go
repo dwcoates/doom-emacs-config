@@ -403,7 +403,7 @@ type DesktopBannerPostOutcome_Posted struct {
 	// draw it on screen: notifications are allowed, alerts are on, and their
 	// style is banners or alerts. The daemon rings the banner's chime on this
 	// answer alone, so a sound always means a banner on screen. No Focus on
-	// now silences Zettel (`silenced` otherwise).
+	// now silences Learn (`silenced` otherwise).
 	Posted *DesktopBannerPostOutcomePosted `protobuf:"bytes,1,opt,name=posted,proto3,oneof"`
 }
 

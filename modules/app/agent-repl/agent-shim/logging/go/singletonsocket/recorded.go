@@ -11,7 +11,7 @@ import (
 // ListenRecorded binds a standalone service's singleton socket at PATH, its
 // occupancy probed within PROBE, and records the outcome in LOG under the
 // log's runtime: a live listener is never stolen and a stale one is
-// reclaimed. It is zettel's and the test service's one listen.
+// reclaimed. It is learn's and the test service's one listen.
 func ListenRecorded(path string, probe time.Duration, log *recordlog.Logger) (net.Listener, error) {
 	runtime := log.Runtime()
 	ln, res, err := Listen(path, probe)

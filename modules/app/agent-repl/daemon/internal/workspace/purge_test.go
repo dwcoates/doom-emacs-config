@@ -28,7 +28,7 @@ func finishedWorkspace(t *testing.T, f *fixture, id ids.WorkspaceID, at time.Tim
 	return ws
 }
 
-// threadToPurge registers a finished zettel chat thread whose directory holds
+// threadToPurge registers a finished learn chat thread whose directory holds
 // a file.
 func (f *fixture) threadToPurge(t *testing.T) wsm.Workspace {
 	t.Helper()

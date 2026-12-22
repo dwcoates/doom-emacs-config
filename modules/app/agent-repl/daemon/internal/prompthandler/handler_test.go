@@ -12,7 +12,7 @@ import (
 	agentreplv1 "agentrepl/proto/agentrepl/v1"
 	conversationv1 "agentrepl/proto/conversation/v1"
 	frontendv1 "agentrepl/proto/frontend/v1"
-	zettelv1 "agentrepl/proto/zettel/v1"
+	learnv1 "agentrepl/proto/learn/v1"
 
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/feedid"
@@ -1032,7 +1032,7 @@ func TestSubmitCarriesTheSenderIntoTheQueue(t *testing.T) {
 	}
 }
 func threadAsk() *wsm.ThreadAsk {
-	return &wsm.ThreadAsk{Parent: &zettelv1.NodeParent{Origin: &zettelv1.NodeParent_ThreadStart{ThreadStart: &zettelv1.NodeParentThreadStart{}}}}
+	return &wsm.ThreadAsk{Parent: &learnv1.NodeParent{Origin: &learnv1.NodeParent_ThreadStart{ThreadStart: &learnv1.NodeParentThreadStart{}}}}
 }
 
 func TestSubmitThreadQuestionCarriesItsAskIntoTheQueue(t *testing.T) {

@@ -5,7 +5,7 @@ syntax = "proto3";
 package agentrepl.v1;
 
 import "workspace/v1/workspace.proto";
-import "zettel/v1/zettel.proto";
+import "learn/v1/learn.proto";
 
 option go_package = "agentrepl/proto/agentrepl/v1;agentreplv1";
 
@@ -19,7 +19,7 @@ message ShowChatNodeRequest {
   // The thread the node is in.
   workspace.v1.WorkspaceRef thread = 1;
   // The node to show, echoed from the outline.
-  zettel.v1.NodeId node = 2;
+  learn.v1.NodeId node = 2;
 }
 
 // THE ARM IS THE OUTCOME.

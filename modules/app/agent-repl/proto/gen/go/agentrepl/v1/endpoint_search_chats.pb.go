@@ -9,8 +9,8 @@
 package agentreplv1
 
 import (
+	v11 "agentrepl/proto/learn/v1"
 	v1 "agentrepl/proto/workspace/v1"
-	v11 "agentrepl/proto/zettel/v1"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	reflect "reflect"
@@ -26,7 +26,7 @@ const (
 )
 
 // SearchChats: the sidebar's search, while the Chat app is shown, asks which
-// threads' questions and answers say the typed words (zettel.v1.SearchThreads
+// threads' questions and answers say the typed words (learn.v1.SearchThreads
 // states how words match). The rail keeps the threads whose NAME matches, as
 // it narrows every list, and also keeps every thread answered here, drawing
 // its snippet under the row. A blank query is invalid.
@@ -325,16 +325,16 @@ type isSearchChatsError_Cause interface {
 }
 
 type SearchChatsError_GraphFailed struct {
-	// zettel could not search its graph.
+	// learn could not search its graph.
 	GraphFailed *SearchChatsGraphFailed `protobuf:"bytes,1,opt,name=graph_failed,json=graphFailed,proto3,oneof"`
 }
 
 func (*SearchChatsError_GraphFailed) isSearchChatsError_Cause() {}
 
-// zettel could not search its graph.
+// learn could not search its graph.
 type SearchChatsGraphFailed struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// zettel's own account, verbatim.
+	// learn's own account, verbatim.
 	Detail        string `protobuf:"bytes,1,opt,name=detail,proto3" json:"detail,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -381,7 +381,7 @@ var File_agentrepl_v1_endpoint_search_chats_proto protoreflect.FileDescriptor
 
 const file_agentrepl_v1_endpoint_search_chats_proto_rawDesc = "" +
 	"\n" +
-	"(agentrepl/v1/endpoint_search_chats.proto\x12\fagentrepl.v1\x1a\x1cworkspace/v1/workspace.proto\x1a'zettel/v1/endpoint_search_threads.proto\"*\n" +
+	"(agentrepl/v1/endpoint_search_chats.proto\x12\fagentrepl.v1\x1a\x1cworkspace/v1/workspace.proto\x1a&learn/v1/endpoint_search_threads.proto\"*\n" +
 	"\x12SearchChatsRequest\x12\x14\n" +
 	"\x05query\x18\x01 \x01(\tR\x05query\"\x95\x01\n" +
 	"\x13SearchChatsResponse\x12<\n" +
@@ -389,10 +389,10 @@ const file_agentrepl_v1_endpoint_search_chats_proto_rawDesc = "" +
 	"\x05error\x18\x02 \x01(\v2\x1e.agentrepl.v1.SearchChatsErrorH\x00R\x05errorB\b\n" +
 	"\x06result\"N\n" +
 	"\x12SearchChatsSuccess\x128\n" +
-	"\amatches\x18\x01 \x03(\v2\x1e.agentrepl.v1.SearchChatsMatchR\amatches\"t\n" +
+	"\amatches\x18\x01 \x03(\v2\x1e.agentrepl.v1.SearchChatsMatchR\amatches\"s\n" +
 	"\x10SearchChatsMatch\x122\n" +
-	"\x06thread\x18\x01 \x01(\v2\x1a.workspace.v1.WorkspaceRefR\x06thread\x12,\n" +
-	"\asnippet\x18\x02 \x01(\v2\x12.zettel.v1.SnippetR\asnippet\"f\n" +
+	"\x06thread\x18\x01 \x01(\v2\x1a.workspace.v1.WorkspaceRefR\x06thread\x12+\n" +
+	"\asnippet\x18\x02 \x01(\v2\x11.learn.v1.SnippetR\asnippet\"f\n" +
 	"\x10SearchChatsError\x12I\n" +
 	"\fgraph_failed\x18\x01 \x01(\v2$.agentrepl.v1.SearchChatsGraphFailedH\x00R\vgraphFailedB\a\n" +
 	"\x05cause\"0\n" +
@@ -420,14 +420,14 @@ var file_agentrepl_v1_endpoint_search_chats_proto_goTypes = []any{
 	(*SearchChatsError)(nil),       // 4: agentrepl.v1.SearchChatsError
 	(*SearchChatsGraphFailed)(nil), // 5: agentrepl.v1.SearchChatsGraphFailed
 	(*v1.WorkspaceRef)(nil),        // 6: workspace.v1.WorkspaceRef
-	(*v11.Snippet)(nil),            // 7: zettel.v1.Snippet
+	(*v11.Snippet)(nil),            // 7: learn.v1.Snippet
 }
 var file_agentrepl_v1_endpoint_search_chats_proto_depIdxs = []int32{
 	2, // 0: agentrepl.v1.SearchChatsResponse.success:type_name -> agentrepl.v1.SearchChatsSuccess
 	4, // 1: agentrepl.v1.SearchChatsResponse.error:type_name -> agentrepl.v1.SearchChatsError
 	3, // 2: agentrepl.v1.SearchChatsSuccess.matches:type_name -> agentrepl.v1.SearchChatsMatch
 	6, // 3: agentrepl.v1.SearchChatsMatch.thread:type_name -> workspace.v1.WorkspaceRef
-	7, // 4: agentrepl.v1.SearchChatsMatch.snippet:type_name -> zettel.v1.Snippet
+	7, // 4: agentrepl.v1.SearchChatsMatch.snippet:type_name -> learn.v1.Snippet
 	5, // 5: agentrepl.v1.SearchChatsError.graph_failed:type_name -> agentrepl.v1.SearchChatsGraphFailed
 	6, // [6:6] is the sub-list for method output_type
 	6, // [6:6] is the sub-list for method input_type

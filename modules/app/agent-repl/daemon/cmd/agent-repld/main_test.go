@@ -716,7 +716,7 @@ func TestAnswerMigrationKind(t *testing.T) {
 	}
 }
 
-// TestTheServiceSocketPrecedence pins the zettel and test service sockets'
+// TestTheServiceSocketPrecedence pins the learn and test service sockets'
 // precedence, which is the store's: flag, then environment, then the
 // service's own default.
 func TestTheServiceSocketPrecedence(t *testing.T) {
@@ -730,9 +730,9 @@ func TestTheServiceSocketPrecedence(t *testing.T) {
 		envValue  string
 		want      string
 	}{
-		{name: "zettel's flag beats the environment", service: "zettel", fallback: defaultZettelSocket, flagValue: "/run/flag.sock", envValue: "/run/env.sock", want: "/run/flag.sock"},
-		{name: "zettel's environment beats the default", service: "zettel", fallback: defaultZettelSocket, envValue: "/run/env.sock", want: "/run/env.sock"},
-		{name: "zettel's default is the zettel service's own", service: "zettel", fallback: defaultZettelSocket, want: "/home/tester/.cache/agent-repl/sock/zettel.sock"},
+		{name: "learn's flag beats the environment", service: "learn", fallback: defaultLearnSocket, flagValue: "/run/flag.sock", envValue: "/run/env.sock", want: "/run/flag.sock"},
+		{name: "learn's environment beats the default", service: "learn", fallback: defaultLearnSocket, envValue: "/run/env.sock", want: "/run/env.sock"},
+		{name: "learn's default is the learn service's own", service: "learn", fallback: defaultLearnSocket, want: "/home/tester/.cache/agent-repl/sock/learn.sock"},
 		{name: "the test service's flag beats the environment", service: "tests", fallback: defaultTestsSocket, flagValue: "/run/flag.sock", envValue: "/run/env.sock", want: "/run/flag.sock"},
 		{name: "the test service's environment beats the default", service: "tests", fallback: defaultTestsSocket, envValue: "/run/env.sock", want: "/run/env.sock"},
 		{name: "the test service's default is its own", service: "tests", fallback: defaultTestsSocket, want: "/home/tester/.cache/agent-repl/sock/tests.sock"},

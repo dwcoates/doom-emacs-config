@@ -1255,8 +1255,8 @@ message FooterStatusActivityUpdateComponent {
     FooterStatusActivityUpdateComponentShim shim = 4;
     // This webapp.
     FooterStatusActivityUpdateComponentWebapp webapp = 5;
-    // The zettel knowledge-graph service.
-    FooterStatusActivityUpdateComponentZettel zettel = 6;
+    // The learn knowledge-graph service.
+    FooterStatusActivityUpdateComponentLearn learn = 6;
     // The test service, which runs every merge gate.
     FooterStatusActivityUpdateComponentTests tests = 7;
     // The launcher, Zettel.app, which posts every macOS desktop banner.
@@ -1291,8 +1291,8 @@ message FooterStatusActivityUpdateComponentDaemon {}
 message FooterStatusActivityUpdateComponentShim {}
 // This webapp.
 message FooterStatusActivityUpdateComponentWebapp {}
-// The zettel knowledge-graph service.
-message FooterStatusActivityUpdateComponentZettel {}
+// The learn knowledge-graph service.
+message FooterStatusActivityUpdateComponentLearn {}
 // The test service, which runs every merge gate.
 message FooterStatusActivityUpdateComponentTests {}
 // The launcher, Zettel.app, which posts every macOS desktop banner.

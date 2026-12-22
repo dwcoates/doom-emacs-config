@@ -111,7 +111,7 @@ func logged(log *dlog.TestSurfaces, level, operation, substr string) bool {
 
 // artifacts are the bytes one fake build stages, per artifact.
 type artifacts struct {
-	shim, webappEntry, daemon, store, sidecar, zettel, tests, wifiService, watcherService, loginService, chessboardService, newsDigestService, resources, lock, vendorHolder, holder string
+	shim, webappEntry, daemon, store, sidecar, learn, tests, wifiService, watcherService, loginService, chessboardService, newsDigestService, resources, lock, vendorHolder, holder string
 	// wifi is the Wi-Fi helper app's source hash; empty stages and installs
 	// no helper.
 	wifi string
@@ -140,7 +140,7 @@ func (a artifacts) stageInto(t *testing.T, staging string) {
 	writeFile(t, s.CacheBin(buildreport.ServiceStore), a.store)
 	writeFile(t, filepath.Join(filepath.Dir(s.CacheBin(buildreport.ServiceStore)), ".shim-store.source-tree"), "tree-"+a.store)
 	writeFile(t, s.CacheBin(buildreport.ServiceSidecar), a.sidecar)
-	writeFile(t, s.CacheBin(buildreport.ServiceZettel), a.zettel)
+	writeFile(t, s.CacheBin(buildreport.ServiceLearn), a.learn)
 	writeFile(t, s.CacheBin(buildreport.ServiceTests), a.tests)
 	writeFile(t, s.CacheBin(buildreport.ServicePersistentWifi), a.wifiService)
 	writeFile(t, s.CacheBin(buildreport.ServiceWatcher), a.watcherService)
@@ -169,7 +169,7 @@ func (a artifacts) installInto(t *testing.T, live Live) {
 	writeFile(t, live.DaemonBin(), a.daemon)
 	writeFile(t, live.CacheBinPath(buildreport.ServiceStore), a.store)
 	writeFile(t, live.CacheBinPath(buildreport.ServiceSidecar), a.sidecar)
-	writeFile(t, live.CacheBinPath(buildreport.ServiceZettel), a.zettel)
+	writeFile(t, live.CacheBinPath(buildreport.ServiceLearn), a.learn)
 	writeFile(t, live.CacheBinPath(buildreport.ServiceTests), a.tests)
 	writeFile(t, live.CacheBinPath(buildreport.ServicePersistentWifi), a.wifiService)
 	writeFile(t, live.CacheBinPath(buildreport.ServiceWatcher), a.watcherService)
@@ -810,8 +810,8 @@ const runningLayout = 11
 // theFresh is the build every harness stages; theOld is what is installed and
 // running before it.
 var (
-	theFresh = artifacts{shim: "shim-2", webappEntry: "Web2", daemon: "daemon-2", store: "store-2", sidecar: "sidecar-2", zettel: "zettel-2", tests: "tests-2", wifiService: "wifi-service-2", watcherService: "watcher-service-2", loginService: "login-service-2", chessboardService: "chessboard-service-2", newsDigestService: "newsdigest-service-2", resources: "resources-2", lock: "lock-2", holder: "holder-2", vendorHolder: "vendor-holder-2", wifi: "wifi-2"}
-	theOld   = artifacts{shim: "shim-1", webappEntry: "Web1", daemon: "daemon-1", store: "store-1", sidecar: "sidecar-1", zettel: "zettel-1", tests: "tests-1", wifiService: "wifi-service-1", watcherService: "watcher-service-1", loginService: "login-service-1", chessboardService: "chessboard-service-1", newsDigestService: "newsdigest-service-1", resources: "resources-1", lock: "lock-1", holder: "holder-1", vendorHolder: "vendor-holder-1", wifi: "wifi-1"}
+	theFresh = artifacts{shim: "shim-2", webappEntry: "Web2", daemon: "daemon-2", store: "store-2", sidecar: "sidecar-2", learn: "learn-2", tests: "tests-2", wifiService: "wifi-service-2", watcherService: "watcher-service-2", loginService: "login-service-2", chessboardService: "chessboard-service-2", newsDigestService: "newsdigest-service-2", resources: "resources-2", lock: "lock-2", holder: "holder-2", vendorHolder: "vendor-holder-2", wifi: "wifi-2"}
+	theOld   = artifacts{shim: "shim-1", webappEntry: "Web1", daemon: "daemon-1", store: "store-1", sidecar: "sidecar-1", learn: "learn-1", tests: "tests-1", wifiService: "wifi-service-1", watcherService: "watcher-service-1", loginService: "login-service-1", chessboardService: "chessboard-service-1", newsDigestService: "newsdigest-service-1", resources: "resources-1", lock: "lock-1", holder: "holder-1", vendorHolder: "vendor-holder-1", wifi: "wifi-1"}
 )
 
 // theHolders are the harness's declared socket holders.
@@ -866,7 +866,7 @@ func newHarness(t *testing.T, opts ...func(*Live)) *harness {
 	// Both services run the FRESH build unless a test says otherwise.
 	h.report(t, buildreport.ServiceStore, 101, hashOf(t, theFresh.store))
 	h.report(t, buildreport.ServiceSidecar, 102, hashOf(t, theFresh.sidecar))
-	h.report(t, buildreport.ServiceZettel, 103, hashOf(t, theFresh.zettel))
+	h.report(t, buildreport.ServiceLearn, 103, hashOf(t, theFresh.learn))
 	h.report(t, buildreport.ServiceTests, 104, hashOf(t, theFresh.tests))
 	h.report(t, buildreport.ServicePersistentWifi, 105, hashOf(t, theFresh.wifiService))
 	h.report(t, buildreport.ServiceWatcher, 106, hashOf(t, theFresh.watcherService))

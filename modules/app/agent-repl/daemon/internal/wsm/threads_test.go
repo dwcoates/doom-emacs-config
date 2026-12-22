@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	zettelv1 "agentrepl/proto/zettel/v1"
+	learnv1 "agentrepl/proto/learn/v1"
 )
 
 func TestRegisterThreadMintsAThreadInTheZettelHome(t *testing.T) {
@@ -199,9 +199,9 @@ func TestAnUnknownKindIsADecodeFailure(t *testing.T) {
 }
 
 func threadQuestion() *ThreadQuestion {
-	return &ThreadQuestion{Text: "What is hydronium?", Parent: &zettelv1.NodeParent{Origin: &zettelv1.NodeParent_Node{Node: &zettelv1.NodeParentNode{
-		Node: &zettelv1.NodeId{Id: "n1"}, Revision: &zettelv1.RevisionNumber{Number: 1},
-		Quote: &zettelv1.NodeQuote{Text: "forms hydronium"},
+	return &ThreadQuestion{Text: "What is hydronium?", Parent: &learnv1.NodeParent{Origin: &learnv1.NodeParent_Node{Node: &learnv1.NodeParentNode{
+		Node: &learnv1.NodeId{Id: "n1"}, Revision: &learnv1.RevisionNumber{Number: 1},
+		Quote: &learnv1.NodeQuote{Text: "forms hydronium"},
 	}}}}
 }
 
@@ -244,7 +244,7 @@ func TestAThreadQuestionIsStoredWholeOrRefused(t *testing.T) {
 		question *ThreadQuestion
 	}{
 		{"a blank question", &ThreadQuestion{Text: " ", Parent: threadQuestion().Parent}},
-		{"no origin", &ThreadQuestion{Text: "q", Parent: &zettelv1.NodeParent{}}},
+		{"no origin", &ThreadQuestion{Text: "q", Parent: &learnv1.NodeParent{}}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -309,7 +309,7 @@ func TestAThreadAskWithNoOriginIsRefused(t *testing.T) {
 	ws := testWorkspace(t, s)
 
 	// Act
-	err := s.PutHeldPrompt(context.Background(), HeldPrompt{Workspace: ws.ID, Turn: "turn-1", Said: said("q"), Origin: "PROMPT_ORIGIN_COMPOSER", Ask: &ThreadAsk{Parent: &zettelv1.NodeParent{}}})
+	err := s.PutHeldPrompt(context.Background(), HeldPrompt{Workspace: ws.ID, Turn: "turn-1", Said: said("q"), Origin: "PROMPT_ORIGIN_COMPOSER", Ask: &ThreadAsk{Parent: &learnv1.NodeParent{}}})
 
 	// Assert
 	if err == nil {
@@ -324,7 +324,7 @@ func TestThreadAskGetParentNodeID(t *testing.T) {
 		want string
 	}{
 		{"no ask", nil, ""},
-		{"a thread start", &ThreadAsk{Parent: &zettelv1.NodeParent{Origin: &zettelv1.NodeParent_ThreadStart{ThreadStart: &zettelv1.NodeParentThreadStart{}}}}, ""},
+		{"a thread start", &ThreadAsk{Parent: &learnv1.NodeParent{Origin: &learnv1.NodeParent_ThreadStart{ThreadStart: &learnv1.NodeParentThreadStart{}}}}, ""},
 		{"asked of a node", &ThreadAsk{Parent: threadQuestion().Parent}, "n1"},
 	}
 	for _, tc := range cases {

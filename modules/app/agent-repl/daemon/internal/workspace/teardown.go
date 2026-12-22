@@ -133,7 +133,7 @@ func (v *verbs) endSession(ctx context.Context, log dlog.Logger, ws ids.Workspac
 }
 
 // destroyStorage destroys what a workspace keeps, as its kind keeps it: a git
-// workspace's worktree AND BRANCH, a zettel chat thread's graph and directory.
+// workspace's worktree AND BRANCH, a learn chat thread's graph and directory.
 // It is never a way a workspace ends: it serves the undo of a creation
 // (UndoCreation) and an intake workspace's retirement, each after the
 // workspace is finished. A failure is recorded at ERROR under OP and returned,
@@ -160,7 +160,7 @@ func (v *verbs) destroyStorage(ctx context.Context, log dlog.Logger, op string, 
 	}
 }
 
-// destroyThread deletes a zettel chat thread's graph and directory. THE GRAPH
+// destroyThread deletes a learn chat thread's graph and directory. THE GRAPH
 // GOES FIRST: it is the thread's only copy of its conversation's shape, and a
 // directory without its graph is the state a retry can finish from, never the
 // reverse.

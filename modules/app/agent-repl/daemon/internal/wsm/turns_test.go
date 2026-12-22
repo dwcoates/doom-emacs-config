@@ -9,7 +9,7 @@ import (
 	"time"
 
 	conversationv1 "agentrepl/proto/conversation/v1"
-	zettelv1 "agentrepl/proto/zettel/v1"
+	learnv1 "agentrepl/proto/learn/v1"
 
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/feedid"
@@ -1817,7 +1817,7 @@ func TestTheWorkspaceReadAnswersItsLastQuestionAsked(t *testing.T) {
 			for _, spec := range tc.turns {
 				turn := Turn{ID: NewTurnID(), Workspace: ws.ID, Text: "go", Origin: "emacs", StartedAt: instant.Add(spec.start)}
 				if spec.question {
-					turn.Question = &ThreadQuestion{Text: "why?", Parent: &zettelv1.NodeParent{Origin: &zettelv1.NodeParent_ThreadStart{ThreadStart: &zettelv1.NodeParentThreadStart{}}}}
+					turn.Question = &ThreadQuestion{Text: "why?", Parent: &learnv1.NodeParent{Origin: &learnv1.NodeParent_ThreadStart{ThreadStart: &learnv1.NodeParentThreadStart{}}}}
 				}
 				if err := s.PutTurn(ctx, turn); err != nil {
 					t.Fatalf("PutTurn: %v", err)

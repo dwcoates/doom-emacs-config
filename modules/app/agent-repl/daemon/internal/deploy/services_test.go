@@ -57,7 +57,7 @@ type fakeServiceManager struct {
 func newFakeServiceManager(dir string) *fakeServiceManager {
 	return &fakeServiceManager{
 		dir:    dir,
-		loaded: map[string]bool{StoreLabel: true, SidecarLabel: true, ZettelLabel: true, TestsLabel: true, WifiLabel: true, WatcherLabel: true, LoginLabel: true, ChessboardLabel: true, NewsDigestLabel: true, ResourcesLabel: true},
+		loaded: map[string]bool{StoreLabel: true, SidecarLabel: true, LearnLabel: true, TestsLabel: true, WifiLabel: true, WatcherLabel: true, LoginLabel: true, ChessboardLabel: true, NewsDigestLabel: true, ResourcesLabel: true},
 		pid:    map[string]int{StoreLabel: 10, SidecarLabel: 20},
 	}
 }
@@ -2009,7 +2009,7 @@ func TestStandalonesForLeavesOutTheServicesOfFeaturesThatAreOff(t *testing.T) {
 	}{
 		{name: "every feature on keeps every standalone", on: features.All(), want: Standalones},
 		{name: "the Chess.com features off leave the chess board service out", on: features.Set{Slack: true},
-			want: []Standalone{Zettel, Tests, Wifi, Watcher, Login, NewsDigest, Resources}},
+			want: []Standalone{Learn, Tests, Wifi, Watcher, Login, NewsDigest, Resources}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

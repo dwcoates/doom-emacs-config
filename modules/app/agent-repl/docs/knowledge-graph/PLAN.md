@@ -29,7 +29,7 @@ knowledge. Its new parts:
   in the graph, traceable back to the text that was highlighted.
 
 The knowledge graph is its own system, orthogonal to agent-repl, called
-zettel (after a Zettelkasten, a box of linked note slips).
+learn (after a Zettelkasten, a box of linked note slips).
 
 agent-repl is heading toward being a general tool rather than only an agent
 manager. That is context for this project, not part of it: renaming agent-repl
@@ -45,7 +45,7 @@ Prior art: `~/workspace/notertame` (a question-and-answer card app with
 
 - A contributor UI is any interface that adds to the data model. Examples:
   - agent-repl's feed: highlight text in a response bubble and ask about it,
-    and the question and answer land in zettel;
+    and the question and answer land in learn;
   - a book reader: read as normal, highlight text and ask about it;
   - the chat, in the style of claude.ai or ChatGPT, whose questions and
     answers map onto the data model.
@@ -59,7 +59,7 @@ Prior art: `~/workspace/notertame` (a question-and-answer card app with
 ### Organization
 
 - One engine runs on one workstation and holds all state. The engine is the
-  daemon, shim, store, sidecar and the zettel service, plus the protobuf
+  daemon, shim, store, sidecar and the learn service, plus the protobuf
   contract.
 - Clients differ only in the roles they fill:
   - input client: Emacs today, could be vim or something else later;
@@ -75,14 +75,14 @@ Prior art: `~/workspace/notertame` (a question-and-answer card app with
   - chats share the daemon, shim and store with agent workspaces;
   - a thread is to a shim instance what a worktree is to one today, one to one;
   - the store keeps every transcript, chats' included, as agent-repl's;
-  - the zettel service keeps its own database, holding only the graph:
+  - the learn service keeps its own database, holding only the graph:
     nodes, parents, premises, revisions, embeddings and sightings.
-  This keeps zettel separable from agent-repl, leaves the store's role
+  This keeps learn separable from agent-repl, leaves the store's role
   unchanged, keeps embedding and premise work off the store (which every
   workspace depends on), and gives corrected revisions a natural home.
-- The zettel service is the only owner of the graph database. The daemon
+- The learn service is the only owner of the graph database. The daemon
   stays the one endpoint every client talks to, and passes graph calls on to
-  it. A change confined to the zettel service rolls out without a daemon
+  it. A change confined to the learn service rolls out without a daemon
   rollout.
 - Remote clients, such as the future mobile app, reach the workstation's
   daemon only through a relay over HTTP. The mobile app is not built now. It
@@ -101,7 +101,7 @@ Prior art: `~/workspace/notertame` (a question-and-answer card app with
 
   ```text
   proto/
-  services/  daemon, shim, store, sidecar, zettel, relay
+  services/  daemon, shim, store, sidecar, learn, relay
   clients/   emacs, webapp, desktop, mobile
   ```
 
@@ -116,7 +116,7 @@ Prior art: `~/workspace/notertame` (a question-and-answer card app with
   SDK keeps tests off the real vendor.
 - Every thread has one shim, and the shim has one session (owner,
   2026-10-24). Every prompt entered in the thread goes to that session, and
-  the responses flow back into the thread and into zettel. The session is
+  the responses flow back into the thread and into learn. The session is
   chronological, so the model sees the whole thread's history, not only the
   path to the node being asked of; the owner calls this ideal, because
   sibling branches are useful context. A question asked of an earlier answer
@@ -139,7 +139,7 @@ Prior art: `~/workspace/notertame` (a question-and-answer card app with
 - Following premises feeds the model's context when answering: premises are
   added to the prompt as extra context.
 - Anthropic's Agent SDK docs say third-party developers may not offer
-  claude.ai login for their products unless approved. zettel runs on its
+  claude.ai login for their products unless approved. learn runs on its
   owner's own login, as agent-repl does.
 
 ### Data model
@@ -151,15 +151,15 @@ Prior art: `~/workspace/notertame` (a question-and-answer card app with
   answer adds a new revision. The UI for corrections comes later.
 - A node copies its question, its answer (as the first revision) and any
   quote when it is created. Questions and answers will become editable, and
-  the store's entries must never change, so zettel owns its own copy. A
+  the store's entries must never change, so learn owns its own copy. A
   node's link back into the store (its thread's session and the turn's place, or a quoted
   agent-feed bubble) is for navigation only. The store deletes no
   conversation records today (it prunes only its write ledger), but a node
   must not depend on that; a target that is gone is shown as gone.
 - A node has at most one parent: where its question came from. The parent is
-  either a node in zettel, along with the revision the question was asked
+  either a node in learn, along with the revision the question was asked
   of, or a place outside it, such as a book page or an agent feed's response
-  bubble. A node whose parent is outside zettel is a root. Parents form a
+  bubble. A node whose parent is outside learn is a root. Parents form a
   tree, which gives the chat stream and its sibling stacks one well-defined
   path to each node. A node's parent never changes.
 - A quote is the exact words highlighted when the question was asked, stored
@@ -174,14 +174,14 @@ Prior art: `~/workspace/notertame` (a question-and-answer card app with
   which was asked first. Asking about quarks one week and nuclear physics the
   next still makes nuclear physics a premise of quarks. A premise is not a
   parent.
-  - zettel finds premises itself, on the workstation, whenever a node is
+  - learn finds premises itself, on the workstation, whenever a node is
     inserted. Similarity search finds candidates, and since similarity has no
     direction, a judge decides whether either node is groundwork for the
     other. The search runs both ways: the new node may build on older nodes,
     and older nodes may build on it.
   - Premises point from the more general node to the more specific one, so
     in principle they never loop. Loops are still impossible
-    programmatically: the zettel service is the only writer, and it refuses,
+    programmatically: the learn service is the only writer, and it refuses,
     in the same transaction as the insert, any premise that would close a
     loop.
   - Adding or removing premises by hand is left for later, if ever needed.
@@ -275,11 +275,11 @@ Prior art: `~/workspace/notertame` (a question-and-answer card app with
 ## Phases
 
 1. Chats working locally, in Emacs and its xwidget webapp: threads,
-   answering through the shim, the zettel service with nodes, revisions and
+   answering through the shim, the learn service with nodes, revisions and
    sightings, the chat view in React, the sidebar and topbar changes, and the
    Emacs bindings.
 2. Premises and embeddings: similarity search, the premise judge, premise
-   links in the chat. Highlights in agent feeds landing in zettel.
+   links in the chat. Highlights in agent feeds landing in learn.
 3. The agent feed ported to React.
 4. Remote access and other hosts: the relay, the Tauri shell, the mobile app.
    Who hosts the relay is decided then.
@@ -287,11 +287,11 @@ Prior art: `~/workspace/notertame` (a question-and-answer card app with
 ## Phase 1 as built (2026-10-24)
 
 What landed, by system. The contract decisions are in
-`docs/protobuf-design/zettel-phase1.md`.
+`docs/protobuf-design/learn-phase1.md`.
 
-- **zettel** (`zettel/`): the service, a launchd singleton
-  (`com.agentrepl.zettel`) serving `zettel.v1` on
-  `~/.cache/agent-repl/sock/zettel.sock`, its graph in `~/zettel/zettel.db`.
+- **learn** (`learn/`): the service, a launchd singleton
+  (`com.agentrepl.learn`) serving `learn.v1` on
+  `~/.cache/agent-repl/sock/learn.sock`, its graph in `~/zettel/learn.db`.
   Nodes, revisions (revision 1 so far) and sightings. `RecordExchange` is
   idempotent by the daemon turn, so an answer learned twice is one node.
 - **The daemon:**
@@ -309,12 +309,12 @@ What landed, by system. The contract decisions are in
     shown path with its per-visit picks (least seen, newest among ties), the
     sibling labels, the quote marks, the held highlight, and the question in
     flight with its answer streaming; it records each answered question in
-    zettel from the feed's concluded answer (`feed.ChatSink`);
+    learn from the feed's concluded answer (`feed.ChatSink`);
   - watching a thread replays its newest feed page, so an answer the daemon
     missed recording is recorded then;
   - the roster's app switcher and thread section; threads are in no
     repository section, band or tab;
-  - deploys build, install and restart zettel; every boot keeps it loaded and
+  - deploys build, install and restart learn; every boot keeps it loaded and
     current.
 - **The webapp:** React, used for the chat view; a thread's page mounts the
   chat in place of the feed. The rail's title is the app switcher, and the
@@ -340,11 +340,11 @@ What landed, by system. The contract decisions are in
 - A thread's Emacs workspace is named `chat/<name>`, so no thread's name can
   take a tab's.
 - The rail's search narrows threads by name; searching chat contents needs
-  zettel's text search (phase 2).
-- No test world runs a real zettel. The daemon harness and the Emacs e2e
-  world stage a placeholder zettel for deploys and point the daemon's zettel
-  socket at an unserved path (`UnservedZettelEnv`), so no test reaches the
-  owner's own `zettel.sock`. A chat e2e area needs a real zettel in the world,
+  learn's text search (phase 2).
+- No test world runs a real learn. The daemon harness and the Emacs e2e
+  world stage a placeholder learn for deploys and point the daemon's learn
+  socket at an unserved path (`UnservedLearnEnv`), so no test reaches the
+  owner's own `learn.sock`. A chat e2e area needs a real learn in the world,
   as the store and the sidecar have; it is not built yet.
 
 ### Added after phase 1 landed (2026-10-25)
@@ -355,15 +355,15 @@ What landed, by system. The contract decisions are in
     thread is listed under "Archived" in the Chat app, and Emacs opens no
     workspace for it;
   - delete is NukeWorkspace, which destroys what a workspace keeps by its
-    kind: a git workspace's worktree and branch, a thread's zettel graph
+    kind: a git workspace's worktree and branch, a thread's learn graph
     (DeleteThread) and directory.
-- Searching chat contents: zettel indexes every node's question and newest
+- Searching chat contents: learn indexes every node's question and newest
   answer (FTS5, layout 2); the rail's search, with Chat shown, also keeps
   each thread whose chat says the typed words (SearchChats), drawing the
   words around the match.
 - The tab bar stays on screen while a thread is shown (owner ruling), in
   Emacs's tab-bar row rule.
-- E2E: a chat world runs the real zettel; one Go test and one Emacs test
+- E2E: a chat world runs the real learn; one Go test and one Emacs test
   pack a thread's whole life.
 
 ### Deferred from phase 1
@@ -376,7 +376,7 @@ What landed, by system. The contract decisions are in
   but nothing writes revision 2 yet (regenerating an answer, or the user
   correcting it).
 - ForgetWorkspace of a thread forgets its record and leaves its graph in
-  zettel; delete (NukeWorkspace) is the verb that removes both.
+  learn; delete (NukeWorkspace) is the verb that removes both.
 
 ## Proposed, not yet settled
 
@@ -387,21 +387,21 @@ What landed, by system. The contract decisions are in
     agents from mobile;
   - how it behaves: the workstation is the only place state is stored, one
     contract serves every client, and tests never reach a real vendor.
-- The zettel service's contract: a launchd-managed singleton like the store,
-  serving a new `zettel.v1` package over Connect on a unix socket. The daemon
+- The learn service's contract: a launchd-managed singleton like the store,
+  serving a new `learn.v1` package over Connect on a unix socket. The daemon
   is its only caller, and gains new client-facing RPCs that the webapp and
-  Emacs call, which it resolves into `zettel.v1` calls.
+  Emacs call, which it resolves into `learn.v1` calls.
 - Ingestion by cursor: a finished chat turn becomes a node through two
-  writes (the store's transcript, then zettel's node). zettel records the
+  writes (the store's transcript, then learn's node). learn records the
   last place it ingested per session, and the daemon replays from there
   whenever the two connect, so a crash between the writes can never skip a
   turn.
 - Premise inference runs after the answer is shown, never delaying it, and a
   node durably records that its premises are still pending, so a restart
   picks up where it left off.
-- Tables in zettel's SQLite database:
+- Tables in learn's SQLite database:
   - `node`: id, created time, title, question text, root node id, its parent
-    (a node and the revision asked of, or a place outside zettel), the quote
+    (a node and the revision asked of, or a place outside learn), the quote
     and the question context, and its link back into the store;
   - `revision`: node id, revision number, answer text, created time, the
     model that wrote it, and whether it was generated or a correction;
@@ -458,7 +458,7 @@ What landed, by system. The contract decisions are in
   (`agent-shim/claude/shim/src/sdk/real-query.ts`), which loads skills,
   `CLAUDE.md` and memory from `~/.claude`. A chat must not inherit them.
   Resolved: a chat session's profile loads no settings and offers no tools.
-- The premise judge needs model calls, which the zettel service would make
+- The premise judge needs model calls, which the learn service would make
   back through the daemon and a shim.
 - Premises feeding the model's context make the prompt grow with how many
   premises a node has.
@@ -484,12 +484,12 @@ Only rows marked settled are settled.
 
 | Concept | Term |
 |---|---|
-| The knowledge-graph system itself | `zettel` (settled) |
+| The knowledge-graph system itself | `learn` (settled) |
 | A node in the graph, holding at least a question and its answer | `node` (settled) |
 | One chat: a root node and every node beneath it | `thread` (settled); known synonym "chat" |
 | A UI that adds to the data model | `contributor` (settled) |
 | A UI that renders the data model | `consumer` (settled) |
-| Where a node's question came from: a node in zettel, or a place in a contributor UI | `parent` (settled); known synonym "provenance" |
+| Where a node's question came from: a node in learn, or a place in a contributor UI | `parent` (settled); known synonym "provenance" |
 | The exact words highlighted when the question was asked, stored with the parent | `quote` (settled) |
 | Text around a highlight | `context` in conversation and docs, `questionContext` in code (settled) |
 | A node that is conceptual groundwork for another | `premise` (settled) |

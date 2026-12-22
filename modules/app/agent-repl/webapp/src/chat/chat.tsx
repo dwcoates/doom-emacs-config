@@ -1,5 +1,5 @@
 /**
- * THE CHAT PAGE'S BODY: a zettel chat thread's chat view, mounted where an
+ * THE CHAT PAGE'S BODY: a learn chat thread's chat view, mounted where an
  * agent workspace's page mounts its feed (AdoptWebWorkspace names which).
  *
  * It watches the thread's view (WatchChat, on the page's one stream), draws it

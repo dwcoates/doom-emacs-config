@@ -12,12 +12,12 @@ import (
 	"agent-repld/internal/ids"
 	"agent-repld/internal/prompts"
 
-	zettelv1 "agentrepl/proto/zettel/v1"
+	learnv1 "agentrepl/proto/learn/v1"
 )
 
 // A QUESTION'S ABBREVIATION (owner ruling, 2026-10-26): the few words the
 // sidebar's branch outline draws for a question too long to draw whole
-// (zettel.v1.NodeQuestion.abbreviation). A question of at most
+// (learn.v1.NodeQuestion.abbreviation). A question of at most
 // AbbreviationMaxWords words and AbbreviationMaxChars characters on one line
 // is its own and is never abbreviated. Every longer one is abbreviated by a
 // headless model call, started as soon as this service sees the question
@@ -226,13 +226,13 @@ func (s *Service) holdMinted(ws ids.WorkspaceID, turn ids.TurnID, value *string)
 	s.state(ws).minted[turn] = *value
 }
 
-// setAbbreviation sets a recorded node's abbreviation in zettel and keeps
-// the node as zettel answers it.
-func (s *Service) setAbbreviation(ctx context.Context, ws ids.WorkspaceID, turn ids.TurnID, node *zettelv1.NodeId, value string) {
+// setAbbreviation sets a recorded node's abbreviation in learn and keeps
+// the node as learn answers it.
+func (s *Service) setAbbreviation(ctx context.Context, ws ids.WorkspaceID, turn ids.TurnID, node *learnv1.NodeId, value string) {
 	log := s.deps.Log(ws)
-	updated, err := s.deps.Zettel.SetQuestionAbbreviation(ctx, node, value)
+	updated, err := s.deps.Learn.SetQuestionAbbreviation(ctx, node, value)
 	if err != nil {
-		log.Error(opAbbreviate, "the question's abbreviation could not be set in zettel; the outline draws it whole", dlog.Context{
+		log.Error(opAbbreviate, "the question's abbreviation could not be set in learn; the outline draws it whole", dlog.Context{
 			"thread": string(ws), "turn": string(turn), "node": node.GetId(), "abbreviation": value, "cause": err.Error(),
 		})
 		return

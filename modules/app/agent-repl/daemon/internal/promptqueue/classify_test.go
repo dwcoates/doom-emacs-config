@@ -9,7 +9,7 @@ import (
 	"time"
 
 	conversationv1 "agentrepl/proto/conversation/v1"
-	zettelv1 "agentrepl/proto/zettel/v1"
+	learnv1 "agentrepl/proto/learn/v1"
 
 	"agent-repld/internal/classifier"
 	"agent-repld/internal/dlog"
@@ -1674,15 +1674,15 @@ func TestTheClassifiersLatencyIsRecordedOnEitherOutcome(t *testing.T) {
 
 // ---- a chat thread's question is never classified --------------------------
 //
-// One turn is one question in a zettel thread, so a thread question is never
+// One turn is one question in a learn thread, so a thread question is never
 // interjected, folded or coalesced: it waits for the running turn's end, and
 // where it was asked from rides its hold to the turn it is delivered as.
 
 // threadSubmission composes one thread question asked of node n1.
 func threadSubmission(turn ids.TurnID, text string) Submission {
 	sub := submission(turn, text)
-	sub.Ask = &wsm.ThreadAsk{Parent: &zettelv1.NodeParent{Origin: &zettelv1.NodeParent_Node{Node: &zettelv1.NodeParentNode{
-		Node: &zettelv1.NodeId{Id: "n1"}, Revision: &zettelv1.RevisionNumber{Number: 1},
+	sub.Ask = &wsm.ThreadAsk{Parent: &learnv1.NodeParent{Origin: &learnv1.NodeParent_Node{Node: &learnv1.NodeParentNode{
+		Node: &learnv1.NodeId{Id: "n1"}, Revision: &learnv1.RevisionNumber{Number: 1},
 	}}}}
 	return sub
 }

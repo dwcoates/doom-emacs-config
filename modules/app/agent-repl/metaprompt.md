@@ -70,7 +70,7 @@
   - A repository may be public, or become public, and a commit stays in its history after the file is removed.
 - Personal or private data is any of these.
   - A record of a conversation: a chat thread, an agent transcript, or a session's prompts.
-    - This covers zettel chats, agent-repl workspace transcripts, Claude Code session files (`projects/*.jsonl`, `history.jsonl`), prompt histories (`.claude-repl-history`), and prompts copied verbatim into a doc.
+    - This covers learn chats, agent-repl workspace transcripts, Claude Code session files (`projects/*.jsonl`, `history.jsonl`), prompt histories (`.claude-repl-history`), and prompts copied verbatim into a doc.
     - A handoff or design doc states its conclusions in its own words and never pastes the conversation that reached them.
   - A secret: an API key, a token, a password, a private key, or a credential file.
   - An account's or tool's own config or state: `.claude.json` and its backups, `~/.claude/` or `~/.config/` trees copied in, a `.env` file, or a shell's environment.

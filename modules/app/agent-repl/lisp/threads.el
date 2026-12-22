@@ -1,8 +1,8 @@
-;;; threads.el --- zettel chat threads from Emacs -*- lexical-binding: t; -*-
+;;; threads.el --- learn chat threads from Emacs -*- lexical-binding: t; -*-
 
 ;;; Commentary:
 
-;; A ZETTEL CHAT THREAD is a chat whose questions and answers land in the
+;; A LEARN CHAT THREAD is a chat whose questions and answers land in the
 ;; knowledge graph (docs/knowledge-graph/PLAN.md).  To the daemon it is a
 ;; kind of workspace, so Emacs opens one as it opens any workspace -- a
 ;; perspective, its page, its composer -- from the roster's thread section
@@ -63,7 +63,7 @@
 ;;;; ---- A new thread ----
 
 (defun agent-repl-thread-new ()
-  "Start a zettel chat thread from a question read in the minibuffer.
+  "Start a learn chat thread from a question read in the minibuffer.
 Bound to `SPC TAB t\='.  The daemon names the thread after the question,
 brings its session up, asks the question and selects the thread, which the
 frame follows once its workspace is open."

@@ -1,4 +1,4 @@
-// Package buildreport is how a launchd SERVICE — the store, the sidecar, zettel —
+// Package buildreport is how a launchd SERVICE — the store, the sidecar, learn —
 // reports the build it is running, so the daemon's deploy can tell whether it
 // is out of date.
 //
@@ -38,8 +38,8 @@ const (
 	ServiceStore = "shim-store"
 	// ServiceSidecar is agent-shim/claude/shim-sidecar.
 	ServiceSidecar = "shim-claude-sidecar"
-	// ServiceZettel is zettel, the knowledge graph service.
-	ServiceZettel = "zettel"
+	// ServiceLearn is learn, the knowledge graph service.
+	ServiceLearn = "learn"
 	// ServiceTests is the test service, which runs every merge gate.
 	ServiceTests = "agent-repl-tests"
 	// ServicePersistentWifi is the persistent-wifi service

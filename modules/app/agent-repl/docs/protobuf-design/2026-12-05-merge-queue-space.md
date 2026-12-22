@@ -135,7 +135,7 @@ then the head's stages, then the old section's banner.
   `agentrepl.v1.UpdateMergeQueueRequest.release_escalation` for the header's
   repository.
 - WHY: the coordinator's ruling (2026-12-05): the release the retired Merge
-  Queue section drew beside "ZETTEL NEEDS YOU" belongs on the queue space's
+  Queue section drew beside "LEARN NEEDS YOU" belongs on the queue space's
   header, the lead's row, as the re-enqueue control sits on an evicted
   member. It corrects entry 2, which gave the deploy check's label no
   successor and so dropped its release with it. The label's other stages need

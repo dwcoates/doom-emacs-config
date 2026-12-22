@@ -7044,7 +7044,7 @@ type FooterStatusActivityUpdateComponent struct {
 	//	*FooterStatusActivityUpdateComponent_Daemon
 	//	*FooterStatusActivityUpdateComponent_Shim
 	//	*FooterStatusActivityUpdateComponent_Webapp
-	//	*FooterStatusActivityUpdateComponent_Zettel
+	//	*FooterStatusActivityUpdateComponent_Learn
 	//	*FooterStatusActivityUpdateComponent_Tests
 	//	*FooterStatusActivityUpdateComponent_Launcher
 	//	*FooterStatusActivityUpdateComponent_PersistentWifi
@@ -7140,10 +7140,10 @@ func (x *FooterStatusActivityUpdateComponent) GetWebapp() *FooterStatusActivityU
 	return nil
 }
 
-func (x *FooterStatusActivityUpdateComponent) GetZettel() *FooterStatusActivityUpdateComponentZettel {
+func (x *FooterStatusActivityUpdateComponent) GetLearn() *FooterStatusActivityUpdateComponentLearn {
 	if x != nil {
-		if x, ok := x.Component.(*FooterStatusActivityUpdateComponent_Zettel); ok {
-			return x.Zettel
+		if x, ok := x.Component.(*FooterStatusActivityUpdateComponent_Learn); ok {
+			return x.Learn
 		}
 	}
 	return nil
@@ -7250,9 +7250,9 @@ type FooterStatusActivityUpdateComponent_Webapp struct {
 	Webapp *FooterStatusActivityUpdateComponentWebapp `protobuf:"bytes,5,opt,name=webapp,proto3,oneof"`
 }
 
-type FooterStatusActivityUpdateComponent_Zettel struct {
-	// The zettel knowledge-graph service.
-	Zettel *FooterStatusActivityUpdateComponentZettel `protobuf:"bytes,6,opt,name=zettel,proto3,oneof"`
+type FooterStatusActivityUpdateComponent_Learn struct {
+	// The learn knowledge-graph service.
+	Learn *FooterStatusActivityUpdateComponentLearn `protobuf:"bytes,6,opt,name=learn,proto3,oneof"`
 }
 
 type FooterStatusActivityUpdateComponent_Tests struct {
@@ -7314,8 +7314,7 @@ func (*FooterStatusActivityUpdateComponent_Shim) isFooterStatusActivityUpdateCom
 func (*FooterStatusActivityUpdateComponent_Webapp) isFooterStatusActivityUpdateComponent_Component() {
 }
 
-func (*FooterStatusActivityUpdateComponent_Zettel) isFooterStatusActivityUpdateComponent_Component() {
-}
+func (*FooterStatusActivityUpdateComponent_Learn) isFooterStatusActivityUpdateComponent_Component() {}
 
 func (*FooterStatusActivityUpdateComponent_Tests) isFooterStatusActivityUpdateComponent_Component() {}
 
@@ -7524,27 +7523,27 @@ func (*FooterStatusActivityUpdateComponentWebapp) Descriptor() ([]byte, []int) {
 	return file_frontend_v1_footer_proto_rawDescGZIP(), []int{108}
 }
 
-// The zettel knowledge-graph service.
-type FooterStatusActivityUpdateComponentZettel struct {
+// The learn knowledge-graph service.
+type FooterStatusActivityUpdateComponentLearn struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *FooterStatusActivityUpdateComponentZettel) Reset() {
-	*x = FooterStatusActivityUpdateComponentZettel{}
+func (x *FooterStatusActivityUpdateComponentLearn) Reset() {
+	*x = FooterStatusActivityUpdateComponentLearn{}
 	mi := &file_frontend_v1_footer_proto_msgTypes[109]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *FooterStatusActivityUpdateComponentZettel) String() string {
+func (x *FooterStatusActivityUpdateComponentLearn) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*FooterStatusActivityUpdateComponentZettel) ProtoMessage() {}
+func (*FooterStatusActivityUpdateComponentLearn) ProtoMessage() {}
 
-func (x *FooterStatusActivityUpdateComponentZettel) ProtoReflect() protoreflect.Message {
+func (x *FooterStatusActivityUpdateComponentLearn) ProtoReflect() protoreflect.Message {
 	mi := &file_frontend_v1_footer_proto_msgTypes[109]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -7556,8 +7555,8 @@ func (x *FooterStatusActivityUpdateComponentZettel) ProtoReflect() protoreflect.
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use FooterStatusActivityUpdateComponentZettel.ProtoReflect.Descriptor instead.
-func (*FooterStatusActivityUpdateComponentZettel) Descriptor() ([]byte, []int) {
+// Deprecated: Use FooterStatusActivityUpdateComponentLearn.ProtoReflect.Descriptor instead.
+func (*FooterStatusActivityUpdateComponentLearn) Descriptor() ([]byte, []int) {
 	return file_frontend_v1_footer_proto_rawDescGZIP(), []int{109}
 }
 
@@ -16170,14 +16169,14 @@ const file_frontend_v1_footer_proto_rawDesc = "" +
 	"\x05turns\x18\x01 \x01(\rR\x05turns\x12\x1e\n" +
 	"\n" +
 	"background\x18\x02 \x01(\rR\n" +
-	"background\"\xe6\t\n" +
+	"background\"\xe3\t\n" +
 	"#FooterStatusActivityUpdateComponent\x12M\n" +
 	"\x05store\x18\x01 \x01(\v25.frontend.v1.FooterStatusActivityUpdateComponentStoreH\x00R\x05store\x12S\n" +
 	"\asidecar\x18\x02 \x01(\v27.frontend.v1.FooterStatusActivityUpdateComponentSidecarH\x00R\asidecar\x12P\n" +
 	"\x06daemon\x18\x03 \x01(\v26.frontend.v1.FooterStatusActivityUpdateComponentDaemonH\x00R\x06daemon\x12J\n" +
 	"\x04shim\x18\x04 \x01(\v24.frontend.v1.FooterStatusActivityUpdateComponentShimH\x00R\x04shim\x12P\n" +
-	"\x06webapp\x18\x05 \x01(\v26.frontend.v1.FooterStatusActivityUpdateComponentWebappH\x00R\x06webapp\x12P\n" +
-	"\x06zettel\x18\x06 \x01(\v26.frontend.v1.FooterStatusActivityUpdateComponentZettelH\x00R\x06zettel\x12M\n" +
+	"\x06webapp\x18\x05 \x01(\v26.frontend.v1.FooterStatusActivityUpdateComponentWebappH\x00R\x06webapp\x12M\n" +
+	"\x05learn\x18\x06 \x01(\v25.frontend.v1.FooterStatusActivityUpdateComponentLearnH\x00R\x05learn\x12M\n" +
 	"\x05tests\x18\a \x01(\v25.frontend.v1.FooterStatusActivityUpdateComponentTestsH\x00R\x05tests\x12V\n" +
 	"\blauncher\x18\b \x01(\v28.frontend.v1.FooterStatusActivityUpdateComponentLauncherH\x00R\blauncher\x12i\n" +
 	"\x0fpersistent_wifi\x18\t \x01(\v2>.frontend.v1.FooterStatusActivityUpdateComponentPersistentWifiH\x00R\x0epersistentWifi\x12S\n" +
@@ -16195,8 +16194,8 @@ const file_frontend_v1_footer_proto_rawDesc = "" +
 	"*FooterStatusActivityUpdateComponentSidecar\"+\n" +
 	")FooterStatusActivityUpdateComponentDaemon\")\n" +
 	"'FooterStatusActivityUpdateComponentShim\"+\n" +
-	")FooterStatusActivityUpdateComponentWebapp\"+\n" +
-	")FooterStatusActivityUpdateComponentZettel\"*\n" +
+	")FooterStatusActivityUpdateComponentWebapp\"*\n" +
+	"(FooterStatusActivityUpdateComponentLearn\"*\n" +
 	"(FooterStatusActivityUpdateComponentTests\"-\n" +
 	"+FooterStatusActivityUpdateComponentLauncher\"3\n" +
 	"1FooterStatusActivityUpdateComponentPersistentWifi\",\n" +
@@ -16781,7 +16780,7 @@ var file_frontend_v1_footer_proto_goTypes = []any{
 	(*FooterStatusActivityUpdateComponentDaemon)(nil),         // 106: frontend.v1.FooterStatusActivityUpdateComponentDaemon
 	(*FooterStatusActivityUpdateComponentShim)(nil),           // 107: frontend.v1.FooterStatusActivityUpdateComponentShim
 	(*FooterStatusActivityUpdateComponentWebapp)(nil),         // 108: frontend.v1.FooterStatusActivityUpdateComponentWebapp
-	(*FooterStatusActivityUpdateComponentZettel)(nil),         // 109: frontend.v1.FooterStatusActivityUpdateComponentZettel
+	(*FooterStatusActivityUpdateComponentLearn)(nil),          // 109: frontend.v1.FooterStatusActivityUpdateComponentLearn
 	(*FooterStatusActivityUpdateComponentTests)(nil),          // 110: frontend.v1.FooterStatusActivityUpdateComponentTests
 	(*FooterStatusActivityUpdateComponentLauncher)(nil),       // 111: frontend.v1.FooterStatusActivityUpdateComponentLauncher
 	(*FooterStatusActivityUpdateComponentPersistentWifi)(nil), // 112: frontend.v1.FooterStatusActivityUpdateComponentPersistentWifi
@@ -17077,7 +17076,7 @@ var file_frontend_v1_footer_proto_depIdxs = []int32{
 	106, // 142: frontend.v1.FooterStatusActivityUpdateComponent.daemon:type_name -> frontend.v1.FooterStatusActivityUpdateComponentDaemon
 	107, // 143: frontend.v1.FooterStatusActivityUpdateComponent.shim:type_name -> frontend.v1.FooterStatusActivityUpdateComponentShim
 	108, // 144: frontend.v1.FooterStatusActivityUpdateComponent.webapp:type_name -> frontend.v1.FooterStatusActivityUpdateComponentWebapp
-	109, // 145: frontend.v1.FooterStatusActivityUpdateComponent.zettel:type_name -> frontend.v1.FooterStatusActivityUpdateComponentZettel
+	109, // 145: frontend.v1.FooterStatusActivityUpdateComponent.learn:type_name -> frontend.v1.FooterStatusActivityUpdateComponentLearn
 	110, // 146: frontend.v1.FooterStatusActivityUpdateComponent.tests:type_name -> frontend.v1.FooterStatusActivityUpdateComponentTests
 	111, // 147: frontend.v1.FooterStatusActivityUpdateComponent.launcher:type_name -> frontend.v1.FooterStatusActivityUpdateComponentLauncher
 	112, // 148: frontend.v1.FooterStatusActivityUpdateComponent.persistent_wifi:type_name -> frontend.v1.FooterStatusActivityUpdateComponentPersistentWifi
@@ -17402,7 +17401,7 @@ func file_frontend_v1_footer_proto_init() {
 		(*FooterStatusActivityUpdateComponent_Daemon)(nil),
 		(*FooterStatusActivityUpdateComponent_Shim)(nil),
 		(*FooterStatusActivityUpdateComponent_Webapp)(nil),
-		(*FooterStatusActivityUpdateComponent_Zettel)(nil),
+		(*FooterStatusActivityUpdateComponent_Learn)(nil),
 		(*FooterStatusActivityUpdateComponent_Tests)(nil),
 		(*FooterStatusActivityUpdateComponent_Launcher)(nil),
 		(*FooterStatusActivityUpdateComponent_PersistentWifi)(nil),

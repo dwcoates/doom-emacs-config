@@ -203,11 +203,11 @@ func TestAnAbbreviationMintedBeforeTheAnswerRidesTheRecording(t *testing.T) {
 	f.answer("turn-1", longQuestion, "")
 
 	// Assert
-	if len(f.zettel.recordedAbbreviations) != 1 || f.zettel.recordedAbbreviations[0] == nil || *f.zettel.recordedAbbreviations[0] != "short: Why" {
-		t.Fatalf("recorded abbreviations = %v, want the minted one carried", f.zettel.recordedAbbreviations)
+	if len(f.learn.recordedAbbreviations) != 1 || f.learn.recordedAbbreviations[0] == nil || *f.learn.recordedAbbreviations[0] != "short: Why" {
+		t.Fatalf("recorded abbreviations = %v, want the minted one carried", f.learn.recordedAbbreviations)
 	}
-	if len(f.zettel.set) != 0 {
-		t.Fatalf("set = %v, want none: the abbreviation rode the recording", f.zettel.set)
+	if len(f.learn.set) != 0 {
+		t.Fatalf("set = %v, want none: the abbreviation rode the recording", f.learn.set)
 	}
 	if got := f.rowLabel("n1"); got.GetText() != "short: Why" || got.GetQuestion() != longQuestion {
 		t.Fatalf("label = %v, want the abbreviation drawn and the question whole", got)
@@ -232,11 +232,11 @@ func TestAnAbbreviationMintedAfterTheRecordingIsSetOnTheNode(t *testing.T) {
 	abbreviate()
 
 	// Assert
-	if f.zettel.recordedAbbreviations[0] != nil {
-		t.Fatalf("recorded abbreviation = %q, want none yet", *f.zettel.recordedAbbreviations[0])
+	if f.learn.recordedAbbreviations[0] != nil {
+		t.Fatalf("recorded abbreviation = %q, want none yet", *f.learn.recordedAbbreviations[0])
 	}
-	if !equal(f.zettel.set, []string{"n1=short: Why"}) {
-		t.Fatalf("set = %v, want the abbreviation set on n1", f.zettel.set)
+	if !equal(f.learn.set, []string{"n1=short: Why"}) {
+		t.Fatalf("set = %v, want the abbreviation set on n1", f.learn.set)
 	}
 	if got := f.rowLabel("n1").GetText(); got != "short: Why" {
 		t.Fatalf("label = %q, want the abbreviation drawn once set", got)
@@ -254,7 +254,7 @@ func TestAnAbbreviationMintedWhileTheRecordingIsInFlightIsSetOnTheNode(t *testin
 		t.Fatal(err)
 	}
 	abbreviate := f.jobs[0]
-	f.zettel.onRecord = func() { abbreviate() }
+	f.learn.onRecord = func() { abbreviate() }
 	f.svc.TurnAnswered(thr, "turn-1", "an answer")
 	record := f.jobs[1]
 
@@ -262,11 +262,11 @@ func TestAnAbbreviationMintedWhileTheRecordingIsInFlightIsSetOnTheNode(t *testin
 	record()
 
 	// Assert
-	if f.zettel.recordedAbbreviations[0] != nil {
-		t.Fatalf("recorded abbreviation = %q, want none: it was minted mid-recording", *f.zettel.recordedAbbreviations[0])
+	if f.learn.recordedAbbreviations[0] != nil {
+		t.Fatalf("recorded abbreviation = %q, want none: it was minted mid-recording", *f.learn.recordedAbbreviations[0])
 	}
-	if !equal(f.zettel.set, []string{"n1=short: Why"}) {
-		t.Fatalf("set = %v, want the held abbreviation set once the node exists", f.zettel.set)
+	if !equal(f.learn.set, []string{"n1=short: Why"}) {
+		t.Fatalf("set = %v, want the held abbreviation set once the node exists", f.learn.set)
 	}
 	if got := f.rowLabel("n1").GetText(); got != "short: Why" {
 		t.Fatalf("label = %q, want the abbreviation drawn", got)
@@ -282,8 +282,8 @@ func TestAShortQuestionIsItsOwnAbbreviation(t *testing.T) {
 	f.answer("turn-1", "What are quarks?", "")
 
 	// Assert
-	if len(f.abbrev.asked) != 0 || len(f.zettel.set) != 0 || f.zettel.recordedAbbreviations[0] != nil {
-		t.Fatalf("asked = %v, set = %v; want no abbreviation for a short question", f.abbrev.asked, f.zettel.set)
+	if len(f.abbrev.asked) != 0 || len(f.learn.set) != 0 || f.learn.recordedAbbreviations[0] != nil {
+		t.Fatalf("asked = %v, set = %v; want no abbreviation for a short question", f.abbrev.asked, f.learn.set)
 	}
 	if got := f.rowLabel("n1"); got.GetText() != "What are quarks?" || got.GetQuestion() != "What are quarks?" {
 		t.Fatalf("label = %v, want the question drawn whole", got)
@@ -293,15 +293,15 @@ func TestAShortQuestionIsItsOwnAbbreviation(t *testing.T) {
 func TestALoadedNodeWithoutAnAbbreviationIsAbbreviated(t *testing.T) {
 	// Arrange: a node a stopped daemon never abbreviated.
 	f := newFixture(t)
-	id := f.zettel.seed("", 0)
-	f.zettel.nodes[0].Question.Text = longQuestion
+	id := f.learn.seed("", 0)
+	f.learn.nodes[0].Question.Text = longQuestion
 
 	// Act
 	f.open()
 
 	// Assert
-	if !equal(f.abbrev.asked, []string{longQuestion}) || !equal(f.zettel.set, []string{id + "=short: Why"}) {
-		t.Fatalf("asked = %v, set = %v; want the stored node abbreviated", f.abbrev.asked, f.zettel.set)
+	if !equal(f.abbrev.asked, []string{longQuestion}) || !equal(f.learn.set, []string{id + "=short: Why"}) {
+		t.Fatalf("asked = %v, set = %v; want the stored node abbreviated", f.abbrev.asked, f.learn.set)
 	}
 }
 
@@ -342,24 +342,24 @@ func TestAFailedAbbreviationIsRecordedAndTheQuestionDrawnWhole(t *testing.T) {
 	if got := f.rowLabel("n1").GetText(); got != longQuestion {
 		t.Fatalf("label = %q, want the question drawn whole", got)
 	}
-	if len(f.abbrev.asked) != 1 || len(f.zettel.set) != 0 {
-		t.Fatalf("asked = %v, set = %v; want one failed ask and nothing set", f.abbrev.asked, f.zettel.set)
+	if len(f.abbrev.asked) != 1 || len(f.learn.set) != 0 {
+		t.Fatalf("asked = %v, set = %v; want one failed ask and nothing set", f.abbrev.asked, f.learn.set)
 	}
 }
 
-func TestAnAbbreviationZettelWillNotSetIsRecorded(t *testing.T) {
-	// Arrange: a stored node, and zettel refusing the set.
+func TestAnAbbreviationLearnWillNotSetIsRecorded(t *testing.T) {
+	// Arrange: a stored node, and learn refusing the set.
 	f := newFixture(t)
-	f.zettel.seed("", 0)
-	f.zettel.nodes[0].Question.Text = longQuestion
-	f.zettel.setErr = errors.New("zettel is down")
+	f.learn.seed("", 0)
+	f.learn.nodes[0].Question.Text = longQuestion
+	f.learn.setErr = errors.New("learn is down")
 
 	// Act
 	f.open()
 
 	// Assert
 	r, ok := dlog.FindRecord(f.log.Records(), dlog.RecordQuery{Level: "error", Operation: opAbbreviate})
-	if !ok || r.Context["node"] != "n1" || r.Context["abbreviation"] != "short: Why" || r.Context["cause"] != "zettel is down" {
+	if !ok || r.Context["node"] != "n1" || r.Context["abbreviation"] != "short: Why" || r.Context["cause"] != "learn is down" {
 		t.Fatalf("record = %+v, found %v; want the refused set recorded with the node, abbreviation and cause", r, ok)
 	}
 	if got := f.rowLabel("n1").GetText(); got != longQuestion {
@@ -371,16 +371,16 @@ func TestAFailedRecordingKeepsTheAbbreviationForTheNextRecording(t *testing.T) {
 	// Arrange: the first recording fails after taking the abbreviation.
 	f := newFixture(t)
 	f.open()
-	f.zettel.recordErr = errors.New("zettel is down")
+	f.learn.recordErr = errors.New("learn is down")
 	f.answer("turn-1", longQuestion, "")
-	f.zettel.recordErr = nil
+	f.learn.recordErr = nil
 
 	// Act: the same turn's answer is learned again (a replay).
 	f.svc.TurnAnswered(thr, "turn-1", "an answer")
 
 	// Assert
-	last := f.zettel.recordedAbbreviations[len(f.zettel.recordedAbbreviations)-1]
+	last := f.learn.recordedAbbreviations[len(f.learn.recordedAbbreviations)-1]
 	if last == nil || *last != "short: Why" {
-		t.Fatalf("recorded abbreviations = %v, want the held abbreviation carried by the second recording", f.zettel.recordedAbbreviations)
+		t.Fatalf("recorded abbreviations = %v, want the held abbreviation carried by the second recording", f.learn.recordedAbbreviations)
 	}
 }

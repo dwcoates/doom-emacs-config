@@ -32,6 +32,7 @@ import (
 	"agent-repld/internal/dirpath"
 	"agent-repld/internal/envc"
 	"agent-repld/internal/features"
+	"agent-repld/internal/learnclient"
 	"agent-repld/internal/loginrpc"
 	"agent-repld/internal/newsdigestfront"
 	"agent-repld/internal/resourcesclient"
@@ -41,7 +42,6 @@ import (
 	"agent-repld/internal/watcherrpc"
 	"agent-repld/internal/wifirpc"
 	"agent-repld/internal/wsm"
-	"agent-repld/internal/zettelclient"
 )
 
 // exitSuccess is the status of a run that ended with nothing wrong -- and of a
@@ -104,9 +104,9 @@ type options struct {
 	// storeSocket is the store's unix socket. This flag BEATS
 	// $AGENT_REPL_STORE_SOCKET, which in turn beats the default.
 	storeSocket string
-	// zettelSocket is the zettel service's unix socket. This flag BEATS
-	// $AGENT_REPL_ZETTEL_SOCKET, which in turn beats the default.
-	zettelSocket string
+	// learnSocket is the learn service's unix socket. This flag BEATS
+	// $AGENT_REPL_LEARN_SOCKET, which in turn beats the default.
+	learnSocket string
 	// launcherSocket is the launcher's unix socket, which every macOS banner
 	// is handed to. This flag BEATS $AGENT_REPL_LAUNCHER_SOCKET, which in
 	// turn beats the default.
@@ -252,10 +252,10 @@ const defaultStoreSocket = "~/.cache/agent-repl/sock/store.sock"
 // initializes, before main: every boot phase is timed from it.
 var processStarted = time.Now()
 
-// defaultZettelSocket is the zettel service's socket when neither the flag nor
-// the environment (zettelclient.EnvSocket) names one: the zettel service's own
+// defaultLearnSocket is the learn service's socket when neither the flag nor
+// the environment (learnclient.EnvSocket) names one: the learn service's own
 // default.
-const defaultZettelSocket = "~/.cache/agent-repl/sock/zettel.sock"
+const defaultLearnSocket = "~/.cache/agent-repl/sock/learn.sock"
 
 // defaultTestsSocket is the test service's socket when neither the flag nor
 // the environment (testsclient.EnvSocket) names one: the test service's own
@@ -406,7 +406,7 @@ func newFlagSets(program string, opts *options) (config, boot *flag.FlagSet) {
 	config.StringVar(&opts.node, "node", "node", "node binary that runs the shim")
 	config.StringVar(&opts.holder, "holder", "", "the daemon's socket holder's control socket (required): the daemon serves the shared address it keeps")
 	config.StringVar(&opts.storeSocket, "store-socket", "", "store unix socket, overriding $"+envStoreSocket)
-	config.StringVar(&opts.zettelSocket, "zettel-socket", "", "zettel unix socket, overriding $"+zettelclient.EnvSocket)
+	config.StringVar(&opts.learnSocket, "learn-socket", "", "learn unix socket, overriding $"+learnclient.EnvSocket)
 	config.StringVar(&opts.launcherSocket, "launcher-socket", "", "launcher unix socket, overriding $"+desktopnotify.EnvLauncherSocket)
 	config.StringVar(&opts.testsSocket, "tests-socket", "", "test service unix socket, overriding $"+testsclient.EnvSocket)
 	config.StringVar(&opts.wifiSocket, "wifi-socket", "", "persistent-wifi service unix socket, overriding $"+wifirpc.EnvSocket)
@@ -469,11 +469,11 @@ func parseFlags(program string, args []string) (options, error) {
 		return options{}, err
 	}
 	opts.storeSocket = storeSocket
-	zettelSocket, err := resolveSocket("zettel", opts.zettelSocket, os.Getenv(zettelclient.EnvSocket), defaultZettelSocket, os.UserHomeDir)
+	learnSocket, err := resolveSocket("learn", opts.learnSocket, os.Getenv(learnclient.EnvSocket), defaultLearnSocket, os.UserHomeDir)
 	if err != nil {
 		return options{}, err
 	}
-	opts.zettelSocket = zettelSocket
+	opts.learnSocket = learnSocket
 	launcherSocket, err := resolveSocket("launcher", opts.launcherSocket, os.Getenv(desktopnotify.EnvLauncherSocket), desktopnotify.DefaultLauncherSocket, os.UserHomeDir)
 	if err != nil {
 		return options{}, err

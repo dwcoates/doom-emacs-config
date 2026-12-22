@@ -11,7 +11,7 @@
 ;; defaults (now, and once a keymap loads), setting and resetting a key,
 ;; entering a key up to ESC, where an added key is bound and what it may
 ;; take over, the page's sections and rows, and every command the page runs.
-;; Every file lands in a private temporary ZETTEL directory.
+;; Every file lands in a private temporary LEARN directory.
 
 ;;; Code:
 
@@ -42,9 +42,9 @@
   "A topic with its own keymap.")
 
 (defmacro agent-repl-test-settings--with (&rest body)
-  "Run BODY in a fresh ZETTEL directory, with fresh keymaps and no overrides."
+  "Run BODY in a fresh LEARN directory, with fresh keymaps and no overrides."
   (declare (indent 0))
-  `(let* ((agent-repl-zettel-directory (file-name-as-directory (make-temp-file "zettel" t)))
+  `(let* ((agent-repl-zettel-directory (file-name-as-directory (make-temp-file "learn" t)))
           (agent-repl-settings-overrides nil)
           (agent-repl-settings-variables nil)
           (agent-repl-settings--pending nil)
@@ -75,7 +75,7 @@
 ;;;; ---- The saved settings ----
 
 (ert-deftest agent-repl-test-settings-file-is-in-the-zettel-directory ()
-  "The settings file is settings.eld in the ZETTEL directory."
+  "The settings file is settings.eld in the LEARN directory."
   (let ((agent-repl-zettel-directory "/z/"))
     (should (equal (agent-repl-settings-file) "/z/settings.eld"))))
 
@@ -316,7 +316,7 @@
   (declare (indent 0))
   `(agent-repl-test-settings--with
      (unwind-protect (progn ,@body)
-       (when (get-buffer "*zettel settings*") (kill-buffer "*zettel settings*")))))
+       (when (get-buffer "*learn settings*") (kill-buffer "*learn settings*")))))
 
 (ert-deftest agent-repl-test-settings-page-shows-groups-and-shut-sections ()
   "The page shows each group, and each section shut with its count."
@@ -382,7 +382,7 @@
   (agent-repl-test-settings--with-page
     (agent-repl-test--recording-popups
       (agent-repl-settings)
-      (should (equal (mapcar #'buffer-name agent-repl-test--popups-shown) '("*zettel settings*"))))))
+      (should (equal (mapcar #'buffer-name agent-repl-test--popups-shown) '("*learn settings*"))))))
 
 (ert-deftest agent-repl-test-settings-keycap-names-its-mode-as-the-help-does ()
   "A keycap's mode note is the help's own state label, so the two read alike."

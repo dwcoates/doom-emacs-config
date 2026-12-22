@@ -677,7 +677,7 @@ type Deps struct {
 	// about pacing wants. Production always wires it.
 	Pacing RevealPacing
 	// Answers is told every turn's answer and every fold as this resolver
-	// draws them, which is how a zettel chat thread learns its answers
+	// draws them, which is how a learn chat thread learns its answers
 	// (internal/chat) and a workspace gather follows its prompts
 	// (internal/gather), through answersink.go. nil tells nobody, which is
 	// what a test that is about neither wants. Production always wires it.

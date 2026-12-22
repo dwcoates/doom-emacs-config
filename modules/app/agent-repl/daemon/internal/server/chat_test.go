@@ -14,8 +14,8 @@ import (
 	agentreplv1 "agentrepl/proto/agentrepl/v1"
 	conversationv1 "agentrepl/proto/conversation/v1"
 	frontendv1 "agentrepl/proto/frontend/v1"
+	learnv1 "agentrepl/proto/learn/v1"
 	workspacev1 "agentrepl/proto/workspace/v1"
-	zettelv1 "agentrepl/proto/zettel/v1"
 
 	"agent-repld/internal/chat"
 	"agent-repld/internal/dlog"
@@ -36,15 +36,15 @@ const testThreadID = ids.WorkspaceID("thread-1")
 type fakeChat struct {
 	topics    map[ids.WorkspaceID]*publish.Topic[*frontendv1.ChatView]
 	openErr   error
-	parent    *zettelv1.NodeParent
+	parent    *learnv1.NodeParent
 	askErr    error
 	gestErr   error
-	asked     []*zettelv1.NodeParent
+	asked     []*learnv1.NodeParent
 	switches  []string
 	selects   []*chat.Highlight
 	shows     []chat.NodeID
 	sightings [][]chat.NodeID
-	matches   []*zettelv1.SearchThreadsMatch
+	matches   []*learnv1.SearchThreadsMatch
 	searchErr error
 	searched  []string
 }
@@ -69,11 +69,11 @@ func (f *fakeChat) Open(_ context.Context, ws ids.WorkspaceID) error {
 	return nil
 }
 
-func (f *fakeChat) Ask(context.Context, ids.WorkspaceID) (*zettelv1.NodeParent, error) {
+func (f *fakeChat) Ask(context.Context, ids.WorkspaceID) (*learnv1.NodeParent, error) {
 	return f.parent, f.askErr
 }
 
-func (f *fakeChat) Asked(_ context.Context, _ ids.WorkspaceID, asked *zettelv1.NodeParent) error {
+func (f *fakeChat) Asked(_ context.Context, _ ids.WorkspaceID, asked *learnv1.NodeParent) error {
 	f.asked = append(f.asked, asked)
 	return nil
 }
@@ -102,7 +102,7 @@ func (f *fakeChat) Sightings(_ context.Context, _ ids.WorkspaceID, nodes []chat.
 	return f.gestErr
 }
 
-func (f *fakeChat) Search(_ context.Context, query string) ([]*zettelv1.SearchThreadsMatch, error) {
+func (f *fakeChat) Search(_ context.Context, query string) ([]*learnv1.SearchThreadsMatch, error) {
 	f.searched = append(f.searched, query)
 	return f.matches, f.searchErr
 }
@@ -113,12 +113,12 @@ func withThread(h *harness) *workspacev1.WorkspaceRef {
 	return &workspacev1.WorkspaceRef{Id: string(testThreadID), Dir: "/zettel/threads/why"}
 }
 
-func nodeParent(node, quote string) *zettelv1.NodeParent {
-	of := &zettelv1.NodeParentNode{Node: &zettelv1.NodeId{Id: node}, Revision: &zettelv1.RevisionNumber{Number: 1}}
+func nodeParent(node, quote string) *learnv1.NodeParent {
+	of := &learnv1.NodeParentNode{Node: &learnv1.NodeId{Id: node}, Revision: &learnv1.RevisionNumber{Number: 1}}
 	if quote != "" {
-		of.Quote = &zettelv1.NodeQuote{Text: quote}
+		of.Quote = &learnv1.NodeQuote{Text: quote}
 	}
-	return &zettelv1.NodeParent{Origin: &zettelv1.NodeParent_Node{Node: of}}
+	return &learnv1.NodeParent{Origin: &learnv1.NodeParent_Node{Node: of}}
 }
 
 func TestCreateThreadCreatesAndSubmitsTheFirstQuestion(t *testing.T) {
@@ -210,7 +210,7 @@ func TestChatGesturesRefuseAWorkspaceThatIsNotAThread(t *testing.T) {
 
 	// Act
 	resp, err := h.Client.SwitchChatSibling(context.Background(), connect.NewRequest(&agentreplv1.SwitchChatSiblingRequest{
-		Thread: agent, Shown: &zettelv1.NodeId{Id: "n1"},
+		Thread: agent, Shown: &learnv1.NodeId{Id: "n1"},
 		Direction: &agentreplv1.SwitchChatSiblingDirection{Way: &agentreplv1.SwitchChatSiblingDirection_Next{Next: &agentreplv1.SwitchChatSiblingNext{}}},
 	}))
 
@@ -240,7 +240,7 @@ func TestSwitchChatSiblingCarriesTheDirection(t *testing.T) {
 
 			// Act
 			resp, err := h.Client.SwitchChatSibling(context.Background(), connect.NewRequest(&agentreplv1.SwitchChatSiblingRequest{
-				Thread: thread, Shown: &zettelv1.NodeId{Id: "n2"}, Direction: tc.way,
+				Thread: thread, Shown: &learnv1.NodeId{Id: "n2"}, Direction: tc.way,
 			}))
 
 			// Assert
@@ -258,7 +258,7 @@ func TestShowChatNodeShowsTheNode(t *testing.T) {
 
 	// Act
 	resp, err := h.Client.ShowChatNode(context.Background(), connect.NewRequest(&agentreplv1.ShowChatNodeRequest{
-		Thread: thread, Node: &zettelv1.NodeId{Id: "n2"},
+		Thread: thread, Node: &learnv1.NodeId{Id: "n2"},
 	}))
 
 	// Assert
@@ -274,7 +274,7 @@ func TestShowChatNodeRefusesAnAgentWorkspace(t *testing.T) {
 
 	// Act
 	resp, err := h.Client.ShowChatNode(context.Background(), connect.NewRequest(&agentreplv1.ShowChatNodeRequest{
-		Thread: agent, Node: &zettelv1.NodeId{Id: "n1"},
+		Thread: agent, Node: &learnv1.NodeId{Id: "n1"},
 	}))
 
 	// Assert
@@ -290,27 +290,27 @@ func TestChatGestureRefusalsAnswerTheirArms(t *testing.T) {
 	}{
 		{name: "switch", call: func(h *harness, thread *workspacev1.WorkspaceRef) (bool, error) {
 			resp, err := h.Client.SwitchChatSibling(context.Background(), connect.NewRequest(&agentreplv1.SwitchChatSiblingRequest{
-				Thread: thread, Shown: &zettelv1.NodeId{Id: "nope"},
+				Thread: thread, Shown: &learnv1.NodeId{Id: "nope"},
 				Direction: &agentreplv1.SwitchChatSiblingDirection{Way: &agentreplv1.SwitchChatSiblingDirection_Next{Next: &agentreplv1.SwitchChatSiblingNext{}}},
 			}))
 			return resp.Msg.GetError().GetUnknownNode() != nil, err
 		}},
 		{name: "show", call: func(h *harness, thread *workspacev1.WorkspaceRef) (bool, error) {
 			resp, err := h.Client.ShowChatNode(context.Background(), connect.NewRequest(&agentreplv1.ShowChatNodeRequest{
-				Thread: thread, Node: &zettelv1.NodeId{Id: "nope"},
+				Thread: thread, Node: &learnv1.NodeId{Id: "nope"},
 			}))
 			return resp.Msg.GetError().GetUnknownNode() != nil, err
 		}},
 		{name: "sightings", call: func(h *harness, thread *workspacev1.WorkspaceRef) (bool, error) {
 			resp, err := h.Client.ReportChatSightings(context.Background(), connect.NewRequest(&agentreplv1.ReportChatSightingsRequest{
-				Thread: thread, Nodes: []*zettelv1.NodeId{{Id: "nope"}},
+				Thread: thread, Nodes: []*learnv1.NodeId{{Id: "nope"}},
 			}))
 			return resp.Msg.GetError().GetUnknownNode() != nil, err
 		}},
 		{name: "select", call: func(h *harness, thread *workspacev1.WorkspaceRef) (bool, error) {
 			resp, err := h.Client.SelectChatText(context.Background(), connect.NewRequest(&agentreplv1.SelectChatTextRequest{
 				Thread: thread, Selection: &agentreplv1.SelectChatTextSelection{State: &agentreplv1.SelectChatTextSelection_Highlighted{
-					Highlighted: &agentreplv1.SelectChatTextHighlighted{Node: &zettelv1.NodeId{Id: "nope"}, Quote: &zettelv1.NodeQuote{Text: "w"}},
+					Highlighted: &agentreplv1.SelectChatTextHighlighted{Node: &learnv1.NodeId{Id: "nope"}, Quote: &learnv1.NodeQuote{Text: "w"}},
 				}},
 			}))
 			return resp.Msg.GetError().GetUnknownNode() != nil, err
@@ -340,7 +340,7 @@ func TestChatGesturesValidateTheirRequests(t *testing.T) {
 		call func(h *harness, thread *workspacev1.WorkspaceRef) error
 	}{
 		{name: "a switch with no direction", call: func(h *harness, thread *workspacev1.WorkspaceRef) error {
-			_, err := h.Client.SwitchChatSibling(context.Background(), connect.NewRequest(&agentreplv1.SwitchChatSiblingRequest{Thread: thread, Shown: &zettelv1.NodeId{Id: "n1"}}))
+			_, err := h.Client.SwitchChatSibling(context.Background(), connect.NewRequest(&agentreplv1.SwitchChatSiblingRequest{Thread: thread, Shown: &learnv1.NodeId{Id: "n1"}}))
 			return err
 		}},
 		{name: "sightings of no node", call: func(h *harness, thread *workspacev1.WorkspaceRef) error {
@@ -358,7 +358,7 @@ func TestChatGesturesValidateTheirRequests(t *testing.T) {
 		{name: "a highlight of no words", call: func(h *harness, thread *workspacev1.WorkspaceRef) error {
 			_, err := h.Client.SelectChatText(context.Background(), connect.NewRequest(&agentreplv1.SelectChatTextRequest{
 				Thread: thread, Selection: &agentreplv1.SelectChatTextSelection{State: &agentreplv1.SelectChatTextSelection_Highlighted{
-					Highlighted: &agentreplv1.SelectChatTextHighlighted{Node: &zettelv1.NodeId{Id: "n1"}, Quote: &zettelv1.NodeQuote{Text: " "}},
+					Highlighted: &agentreplv1.SelectChatTextHighlighted{Node: &learnv1.NodeId{Id: "n1"}, Quote: &learnv1.NodeQuote{Text: " "}},
 				}},
 			}))
 			return err
@@ -386,7 +386,7 @@ func TestSelectChatTextHoldsAndClearsTheHighlight(t *testing.T) {
 	h := newHarness(t)
 	thread := withThread(h)
 	highlighted := &agentreplv1.SelectChatTextSelection{State: &agentreplv1.SelectChatTextSelection_Highlighted{
-		Highlighted: &agentreplv1.SelectChatTextHighlighted{Node: &zettelv1.NodeId{Id: "n1"}, Quote: &zettelv1.NodeQuote{Text: "words"}},
+		Highlighted: &agentreplv1.SelectChatTextHighlighted{Node: &learnv1.NodeId{Id: "n1"}, Quote: &learnv1.NodeQuote{Text: "words"}},
 	}}
 	cleared := &agentreplv1.SelectChatTextSelection{State: &agentreplv1.SelectChatTextSelection_Cleared{Cleared: &agentreplv1.SelectChatTextCleared{}}}
 
@@ -406,7 +406,7 @@ func TestSelectChatTextHoldsAndClearsTheHighlight(t *testing.T) {
 func TestSubmitPromptToAThreadAsksAQuestion(t *testing.T) {
 	cases := []struct {
 		name      string
-		parent    *zettelv1.NodeParent
+		parent    *learnv1.NodeParent
 		wantQuote bool
 	}{
 		{name: "asked of the path's end", parent: nodeParent("n2", "")},
@@ -489,7 +489,7 @@ func TestWatchChatEndsWhenTheGraphCannotBeRead(t *testing.T) {
 	// Arrange
 	h := newHarness(t)
 	thread := withThread(h)
-	h.Chat.openErr = errors.New("zettel down")
+	h.Chat.openErr = errors.New("learn down")
 
 	// Act
 	stream, err := h.Client.WatchChat(context.Background(), connect.NewRequest(&agentreplv1.WatchChatRequest{Thread: thread}))
@@ -683,10 +683,10 @@ func TestThePlainBootsAnswerNamesThePageToo(t *testing.T) {
 }
 
 // matchOf is a search match of THREAD saying WORDS.
-func matchOf(thread ids.WorkspaceID, words string) *zettelv1.SearchThreadsMatch {
-	return &zettelv1.SearchThreadsMatch{
-		Thread: &zettelv1.ThreadId{Id: string(thread)}, Node: &zettelv1.NodeId{Id: "n1"},
-		Snippet: &zettelv1.Snippet{Parts: []*zettelv1.SnippetPart{{Part: &zettelv1.SnippetPart_Hit{Hit: words}}}},
+func matchOf(thread ids.WorkspaceID, words string) *learnv1.SearchThreadsMatch {
+	return &learnv1.SearchThreadsMatch{
+		Thread: &learnv1.ThreadId{Id: string(thread)}, Node: &learnv1.NodeId{Id: "n1"},
+		Snippet: &learnv1.Snippet{Parts: []*learnv1.SnippetPart{{Part: &learnv1.SnippetPart_Hit{Hit: words}}}},
 	}
 }
 
@@ -694,7 +694,7 @@ func TestSearchChatsAnswersEachRegisteredThreadWithItsSnippet(t *testing.T) {
 	// Arrange: one match is the registered thread, one a forgotten thread's graph.
 	h := newHarness(t)
 	ref := withThread(h)
-	h.Chat.matches = []*zettelv1.SearchThreadsMatch{matchOf(testThreadID, "sky"), matchOf("forgotten", "sky")}
+	h.Chat.matches = []*learnv1.SearchThreadsMatch{matchOf(testThreadID, "sky"), matchOf("forgotten", "sky")}
 
 	// Act
 	resp, err := h.Client.SearchChats(context.Background(), connect.NewRequest(&agentreplv1.SearchChatsRequest{Query: "sky"}))
@@ -729,14 +729,14 @@ func TestSearchChatsAnswersAGraphFailure(t *testing.T) {
 	// Arrange
 	log := dlog.NewTestLogger()
 	h := newHarness(t, func(deps *Deps) { deps.Log = &fakeSurfaces{global: log, workspace: log} })
-	h.Chat.searchErr = errors.New("zettelclient: SearchThreads refused (storage_failure): disk")
+	h.Chat.searchErr = errors.New("learnclient: SearchThreads refused (storage_failure): disk")
 
 	// Act
 	resp, err := h.Client.SearchChats(context.Background(), connect.NewRequest(&agentreplv1.SearchChatsRequest{Query: "sky"}))
 
 	// Assert
 	if err != nil || !strings.Contains(resp.Msg.GetError().GetGraphFailed().GetDetail(), "disk") {
-		t.Fatalf("resp = %v, err = %v, want graph_failed carrying zettel's account", resp, err)
+		t.Fatalf("resp = %v, err = %v, want graph_failed carrying learn's account", resp, err)
 	}
 	for _, r := range log.Records() {
 		if r.Level == "error" && r.Operation == "SearchChats" && r.Context["query"] == "sky" {
@@ -757,7 +757,7 @@ func TestSelectChatTextHighlightAsksTheHostToFocusTheComposer(t *testing.T) {
 		wantFocus bool
 	}{
 		{name: "a highlight", wantFocus: true, selection: &agentreplv1.SelectChatTextSelection{State: &agentreplv1.SelectChatTextSelection_Highlighted{
-			Highlighted: &agentreplv1.SelectChatTextHighlighted{Node: &zettelv1.NodeId{Id: "n1"}, Quote: &zettelv1.NodeQuote{Text: "words"}},
+			Highlighted: &agentreplv1.SelectChatTextHighlighted{Node: &learnv1.NodeId{Id: "n1"}, Quote: &learnv1.NodeQuote{Text: "words"}},
 		}}},
 		{name: "a clear", selection: &agentreplv1.SelectChatTextSelection{State: &agentreplv1.SelectChatTextSelection_Cleared{Cleared: &agentreplv1.SelectChatTextCleared{}}}},
 	}

@@ -300,7 +300,7 @@ Each entry says what was decided, why, and what it departs from.
     `landed_total` (landing to `updated`).
   - `deploy_install`, one row per artifact installed, and `deploy_decide`,
     one row per step inside `decide`.
-  - `service_restart` for the holder, zettel, tests, persistent-wifi,
+  - `service_restart` for the holder, learn, tests, persistent-wifi,
     watcher, login, chess board, news digest and launcher, which only the
     store and the sidecar had.
   - `agentrepl_deploy_mediator_activity_seconds` (`testing`, `fixing`,

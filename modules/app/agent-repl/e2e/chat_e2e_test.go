@@ -1,6 +1,6 @@
-// chat_e2e_test.go — zettel chat threads, end to end: the real daemon, the
+// chat_e2e_test.go — learn chat threads, end to end: the real daemon, the
 // real shim answering through the fake SDK (whose plain answer is
-// "echo: <prompt> ..."), and the REAL zettel holding the graph.
+// "echo: <prompt> ..."), and the REAL learn holding the graph.
 //
 // ONE TEST, MANY FACTS (owner ruling, 2026-10-24: chat e2e tests are few and
 // packed). A thread's whole life is one world: every step below is a fact the
@@ -18,8 +18,8 @@ import (
 	"agentrepl/e2e/kit/stack"
 	agentreplv1 "agentrepl/proto/agentrepl/v1"
 	frontendv1 "agentrepl/proto/frontend/v1"
+	learnv1 "agentrepl/proto/learn/v1"
 	workspacev1 "agentrepl/proto/workspace/v1"
-	zettelv1 "agentrepl/proto/zettel/v1"
 
 	"agent-repld/integration/harness"
 )
@@ -37,12 +37,12 @@ func settled(v *frontendv1.ChatView, n int, words string) bool {
 		strings.Contains(ex[n-1].GetAnswer().GetMarkdown().GetText(), words)
 }
 
-// graphOf reads THREAD's nodes from the world's zettel, oldest first.
-func graphOf(t *testing.T, w *stack.World, thread *workspacev1.WorkspaceRef) []*zettelv1.Node {
+// graphOf reads THREAD's nodes from the world's learn, oldest first.
+func graphOf(t *testing.T, w *stack.World, thread *workspacev1.WorkspaceRef) []*learnv1.Node {
 	t.Helper()
-	resp, err := w.Zettel.Client.GetThread(w.Ctx(), connect.NewRequest(&zettelv1.GetThreadRequest{Thread: &zettelv1.ThreadId{Id: thread.GetId()}}))
+	resp, err := w.Learn.Client.GetThread(w.Ctx(), connect.NewRequest(&learnv1.GetThreadRequest{Thread: &learnv1.ThreadId{Id: thread.GetId()}}))
 	if err != nil || resp.Msg.GetSuccess() == nil {
-		t.Fatalf("zettel GetThread = %v, %v", resp, err)
+		t.Fatalf("learn GetThread = %v, %v", resp, err)
 	}
 	return resp.Msg.GetSuccess().GetNodes()
 }
@@ -74,9 +74,9 @@ func searched(t *testing.T, w *stack.World, query string) []string {
 // testAChatThreadLivesItsWholeLife proves a chat thread lives its whole life:
 // it starts from its first question, opens, answers and is found again.
 //
-// Seam: daemon -> shim and zettel store, a chat thread from its first question to its close
+// Seam: daemon -> shim and learn store, a chat thread from its first question to its close
 func testAChatThreadLivesItsWholeLife(t *testing.T) {
-	w := stack.NewWorld(t, stack.WorldOpts{Zettel: true})
+	w := stack.NewWorld(t, stack.WorldOpts{Learn: true})
 	ctx := w.Ctx()
 	roster := w.WatchRoster()
 	defer roster.Close()
@@ -124,7 +124,7 @@ func testAChatThreadLivesItsWholeLife(t *testing.T) {
 	if _, err := w.Client().SelectChatText(ctx, connect.NewRequest(&agentreplv1.SelectChatTextRequest{
 		Thread: thread,
 		Selection: &agentreplv1.SelectChatTextSelection{State: &agentreplv1.SelectChatTextSelection_Highlighted{
-			Highlighted: &agentreplv1.SelectChatTextHighlighted{Node: root, Quote: &zettelv1.NodeQuote{Text: "sky"}},
+			Highlighted: &agentreplv1.SelectChatTextHighlighted{Node: root, Quote: &learnv1.NodeQuote{Text: "sky"}},
 		}},
 	})); err != nil {
 		t.Fatalf("SelectChatText: %v", err)
@@ -139,7 +139,7 @@ func testAChatThreadLivesItsWholeLife(t *testing.T) {
 		t.Fatalf("exchange = %v, want a sibling control: the root has two children", highlighted)
 	}
 
-	// ---- The long question is abbreviated, in zettel and in the outline ----
+	// ---- The long question is abbreviated, in learn and in the outline ----
 	harness.AwaitView(t, ctx, roster, "the follow-up's outline row drawn abbreviated", func(r *frontendv1.RosterPush) bool {
 		for _, row := range threadRow(r, thread).GetOutline().GetRows() {
 			if row.GetNode().GetId() == followUp.GetId() {
@@ -164,7 +164,7 @@ func testAChatThreadLivesItsWholeLife(t *testing.T) {
 		return len(ex) == 2 && ex[1].GetNode().GetId() == followUp.GetId()
 	})
 	if _, err := w.Client().ReportChatSightings(ctx, connect.NewRequest(&agentreplv1.ReportChatSightingsRequest{
-		Thread: thread, Nodes: []*zettelv1.NodeId{root},
+		Thread: thread, Nodes: []*learnv1.NodeId{root},
 	})); err != nil {
 		t.Fatalf("ReportChatSightings: %v", err)
 	}

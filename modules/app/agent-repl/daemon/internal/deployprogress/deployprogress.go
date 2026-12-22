@@ -67,7 +67,7 @@ const (
 	Daemon  Component = "daemon"
 	Shim    Component = "shim"
 	Webapp  Component = "webapp"
-	Zettel  Component = "zettel"
+	Learn   Component = "learn"
 	Tests   Component = "tests"
 	// PersistentWifi is the persistent-wifi service, which holds the
 	// persistent-wifi mode.
@@ -99,7 +99,7 @@ const (
 // test in reposcans/daemonrules.
 func All() []Component {
 	return []Component{
-		Store, Sidecar, Daemon, Shim, Webapp, Zettel, Tests, PersistentWifi,
+		Store, Sidecar, Daemon, Shim, Webapp, Learn, Tests, PersistentWifi,
 		Watcher, Login, Chessboard, NewsDigest, Resources, Launcher,
 	}
 }

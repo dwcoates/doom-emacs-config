@@ -139,7 +139,7 @@ func (h *handler) Submit(ctx context.Context, ws ids.WorkspaceID, said *conversa
 	return h.submit(ctx, ws, said, idempotencyKey, origin, sentBy, delivery, target, nil)
 }
 
-// SubmitThreadQuestion is Submit for a zettel chat thread: an ordinary prompt
+// SubmitThreadQuestion is Submit for a learn chat thread: an ordinary prompt
 // reaches the queue carrying where its question was asked from. A thread
 // question is never classified (the queue holds it for the running turn's
 // end), so its delivery is the ordinary one and it addresses the root feed.

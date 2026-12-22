@@ -124,7 +124,7 @@ func TestAWorldGroupIsOneWorldPerName(t *testing.T) {
 	// Act
 	first, err1 := g.group("durable", opts)
 	again, err2 := g.group("durable", opts)
-	other, err3 := g.group("zettel", WorldOpts{Zettel: true})
+	other, err3 := g.group("learn", WorldOpts{Learn: true})
 
 	// Assert
 	if err1 != nil || err2 != nil || err3 != nil {

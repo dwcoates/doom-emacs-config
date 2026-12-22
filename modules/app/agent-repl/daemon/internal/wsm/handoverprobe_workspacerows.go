@@ -92,7 +92,7 @@ var corpusWorkspaceRows = []corpusStep{
 		return err
 	}},
 	{"a chat thread in the zettel home", func(ctx context.Context, db DB, c *corpus) error {
-		dir, err := c.worktree(filepath.Join("rows-zettel", "thread"))
+		dir, err := c.worktree(filepath.Join("rows-learn", "thread"))
 		if err != nil {
 			return err
 		}

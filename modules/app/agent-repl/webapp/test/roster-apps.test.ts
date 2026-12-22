@@ -18,7 +18,7 @@ describe("rosterApps", () => {
     expect(roster.appSwitcher?.options.filter((o) => o.shown !== undefined).map((o) => o.label?.text)).toEqual([title]);
   });
 
-  it("draws each thread a row under the zettel threads directory", () => {
+  it("draws each thread a row under the learn threads directory", () => {
     // Act
     const roster = create(WorkspaceRosterSchema, rosterApps([{ id: "t-1", name: "why", summary: "light", current: true }]));
 

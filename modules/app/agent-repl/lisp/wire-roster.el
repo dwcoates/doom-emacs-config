@@ -2214,8 +2214,8 @@ THE ARM IS THE STANDING, so an unset one is a contract breach."
 ;; The webapp's rail draws it; Emacs reads it whole, so a roster carrying it
 ;; is a roster this codec reads.
 
-(defun agent-repl-wire-decode-zettel-node-id (value)
-  "Decode VALUE as `zettel.v1.NodeId', the node's id string."
+(defun agent-repl-wire-decode-learn-node-id (value)
+  "Decode VALUE as `learn.v1.NodeId', the node's id string."
   (let ((object (agent-repl-wire--object "NodeId" value)))
     (agent-repl-wire--check-keys "NodeId" object '(id))
     (agent-repl-wire--decode-string "NodeId" 'id object)))
@@ -2235,7 +2235,7 @@ LABEL is a decoded `RosterThreadOutlineLabel'."
   (let ((object (agent-repl-wire--object "RosterThreadOutlineCrumb" value)))
     (agent-repl-wire--check-keys "RosterThreadOutlineCrumb" object '(node label))
     (list :node (agent-repl-wire--decode-message
-                 "RosterThreadOutlineCrumb" 'node object #'agent-repl-wire-decode-zettel-node-id)
+                 "RosterThreadOutlineCrumb" 'node object #'agent-repl-wire-decode-learn-node-id)
           :label (agent-repl-wire--decode-message
                   "RosterThreadOutlineCrumb" 'label object
                   #'agent-repl-wire-decode-roster-thread-outline-label))))
@@ -2296,7 +2296,7 @@ the row."
   (let ((object (agent-repl-wire--object "RosterThreadOutlineRow" value)))
     (agent-repl-wire--check-keys "RosterThreadOutlineRow" object '(node label depth turns folded place))
     (list :node (agent-repl-wire--decode-message
-                 "RosterThreadOutlineRow" 'node object #'agent-repl-wire-decode-zettel-node-id)
+                 "RosterThreadOutlineRow" 'node object #'agent-repl-wire-decode-learn-node-id)
           :label (agent-repl-wire--decode-message
                   "RosterThreadOutlineRow" 'label object #'agent-repl-wire-decode-roster-thread-outline-label)
           :depth (agent-repl-wire--decode-uint32 "RosterThreadOutlineRow" 'depth object)

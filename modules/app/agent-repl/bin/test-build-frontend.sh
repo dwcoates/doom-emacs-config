@@ -89,7 +89,7 @@ make_tree() {
              "$root/agent-shim/shim-store" \
              "$root/agent-shim/shim-lock" \
              "$root/agent-shim/vendor-holder" \
-             "$root/zettel" \
+             "$root/learn" \
              "$root/testservice" \
              "$root/testrun" \
              "$root/agent-shim/logging/go" \
@@ -118,7 +118,7 @@ make_tree() {
     echo "package main" > "$root/agent-shim/claude/shim-sidecar/main.go"
     echo "package main" > "$root/agent-shim/shim-lock/main.go"
     echo "package main" > "$root/agent-shim/vendor-holder/main.go"
-    echo "package main" > "$root/zettel/main.go"
+    echo "package main" > "$root/learn/main.go"
     echo "package main" > "$root/testservice/main.go"
     echo "package main" > "$root/testrun/main.go"
     echo "package logging" > "$root/agent-shim/logging/go/timestamp.go"
@@ -137,7 +137,7 @@ make_tree() {
     printf 'module sidecar\nreplace agentrepl/proto => ../../../proto/gen/go\nreplace agentrepl/logging => ../../logging/go\n' > "$root/agent-shim/claude/shim-sidecar/go.mod"
     printf 'module lock\nreplace agentrepl/logging => ../logging/go\n' > "$root/agent-shim/shim-lock/go.mod"
     printf 'module vendorholder\nreplace agentrepl/logging => ../logging/go\n' > "$root/agent-shim/vendor-holder/go.mod"
-    printf 'module zettel\nreplace agentrepl/logging => ../agent-shim/logging/go\n' > "$root/zettel/go.mod"
+    printf 'module learn\nreplace agentrepl/logging => ../agent-shim/logging/go\n' > "$root/learn/go.mod"
     printf 'module testservice\nreplace agentrepl/logging => ../agent-shim/logging/go\nreplace agentrepl/proto => ../proto/gen/go\n' > "$root/testservice/go.mod"
     echo "module logging" > "$root/agent-shim/logging/go/go.mod"
     echo "module proto" > "$root/proto/gen/go/go.mod"
@@ -1567,7 +1567,7 @@ launcher_case() {
     cat > "$root/bin/build-launcher.sh" <<'STUB'
 #!/usr/bin/env bash
 printf 'build-launcher %s\n' "$*" >> "$STUB_LOG"
-mkdir -p "$2/Contents/MacOS" && printf 'zettel\n' > "$2/Contents/MacOS/Zettel"
+mkdir -p "$2/Contents/MacOS" && printf 'learn\n' > "$2/Contents/MacOS/Zettel"
 STUB
     chmod +x "$root/bin/build-launcher.sh"
 }
@@ -2705,7 +2705,7 @@ build_group_staging() {
     t_out_stages_a_cache_bin_service sidecar shim-claude-sidecar
     t_out_stages_a_cache_bin_service lock shim-lock
     t_out_stages_a_cache_bin_service vendor-holder vendor-holder
-    t_out_stages_a_cache_bin_service zettel zettel
+    t_out_stages_a_cache_bin_service learn learn
     t_out_stages_a_cache_bin_service tests agent-repl-tests
     t_out_stages_a_cache_bin_service persistent-wifi agent-repl-wifi
     t_out_stages_a_cache_bin_service watcher agent-repl-watcher

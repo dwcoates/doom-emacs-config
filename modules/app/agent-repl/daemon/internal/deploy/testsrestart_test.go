@@ -180,13 +180,13 @@ func TestACurrentTestServiceTakesNoGateOff(t *testing.T) {
 func TestARestartOfAnotherStandaloneTakesNoGateOff(t *testing.T) {
 	// Arrange
 	h := newRestarter(t)
-	writeFile(t, filepath.Join(h.services.dir, ZettelLabel+".plist"), "<plist/>")
+	writeFile(t, filepath.Join(h.services.dir, LearnLabel+".plist"), "<plist/>")
 
 	// Act
-	err := h.r.RestartStandalone(context.Background(), Zettel)
+	err := h.r.RestartStandalone(context.Background(), Learn)
 
 	// Assert
 	if err != nil || len(h.testRuns.takenAt) != 0 || h.probes() != 0 {
-		t.Fatalf("RestartStandalone = %v, taken off %v, probes %d; want zettel restarted alone", err, h.testRuns.takenAt, h.probes())
+		t.Fatalf("RestartStandalone = %v, taken off %v, probes %d; want learn restarted alone", err, h.testRuns.takenAt, h.probes())
 	}
 }

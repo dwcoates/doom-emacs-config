@@ -227,9 +227,9 @@ embeds another's new messages.
 
 The label words quoted above (`hot reloading`, `assessing reload`, `fixing
 reload`) and the later `finishing` arm are superseded by
-`docs/protobuf-design/2026-11-16-zettel-deploy-check-labels.md`: the labels
-read `HOT-LOADING ZETTEL`, `ASSESSING ZETTEL HEALTH`, `FIXING ZETTEL ISSUES`
-and `TESTING ZETTEL FIXES`.
+`docs/protobuf-design/2026-11-16-learn-deploy-check-labels.md`: the labels
+read `HOT-LOADING LEARN`, `ASSESSING LEARN HEALTH`, `FIXING LEARN ISSUES`
+and `TESTING LEARN FIXES`.
 
 ## Dispatch refusals retired (2026-11-20)
 

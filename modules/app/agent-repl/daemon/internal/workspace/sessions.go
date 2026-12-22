@@ -242,7 +242,7 @@ type FleetDeps struct {
 	// bring-up: a daemon never brings up or adopts the shim of a workspace it
 	// handed over or never had in its served set. Required.
 	Standing func(ctx context.Context, ws ids.WorkspaceID) (Standing, error)
-	// ChatSystemPrompt reads a zettel chat thread's system prompt at use time
+	// ChatSystemPrompt reads a learn chat thread's system prompt at use time
 	// (the corpus's chat-thread-system.md), which every thread's StartSession
 	// carries in its chat profile (sessionProfile). Required.
 	ChatSystemPrompt func() (string, error)
@@ -2833,7 +2833,7 @@ func freshModel(recorded, loginDefault string) *conversationv1.AgentModel {
 	return &conversationv1.AgentModel{Name: loginDefault}
 }
 
-// sessionProfile is the session a workspace runs: an agent's, or a zettel
+// sessionProfile is the session a workspace runs: an agent's, or a learn
 // chat thread's, which runs tool-less under the chat system prompt.
 func (f *Fleet) sessionProfile(ctx context.Context, log dlog.Logger, ws ids.WorkspaceID) (*shimv1.SessionProfile, error) {
 	record, err := f.deps.DB.Workspace(ctx, ws)

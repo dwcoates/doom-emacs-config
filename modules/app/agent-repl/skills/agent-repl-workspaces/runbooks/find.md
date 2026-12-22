@@ -43,7 +43,7 @@
   `finishedAtMs` and, when recorded, an `outcome`: `delivered`, `abandoned` or
   `folded` (into the child its `into` names). It answers 50 by default; `-limit N`
   or `-all` change that, and a cut answer is a `partial` extent naming how
-  many were omitted. Zettel chat threads are not
+  many were omitted. Learn chat threads are not
   answered. Use it whenever the agent needs to find the workspace that did
   some piece of work, or what ran in a repository or a timeframe, including
   finished workspaces; `workspace list` answers the same record for just the

@@ -324,7 +324,7 @@ no case leaks into another."
     (should-not (agent-repl--dividers-shows-panels-p (selected-frame)))))
 
 (ert-deftest agent-repl-test-dividers-shows-panels-for-a-chat-thread-composer ()
-  "A zettel chat thread\='s composer, named from `chat/ID', is a panel buffer."
+  "A learn chat thread\='s composer, named from `chat/ID', is a panel buffer."
   (cl-letf (((symbol-function 'agent-repl-sidebar-view-window-p) (lambda (_win) nil)))
     ;; Arrange
     (let ((buf (get-buffer-create (format "*agent-panel-input-%s*"

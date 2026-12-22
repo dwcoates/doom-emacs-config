@@ -5,7 +5,7 @@ syntax = "proto3";
 package agentrepl.v1;
 
 import "workspace/v1/workspace.proto";
-import "zettel/v1/zettel.proto";
+import "learn/v1/learn.proto";
 
 option go_package = "agentrepl/proto/agentrepl/v1;agentreplv1";
 
@@ -17,7 +17,7 @@ message SwitchChatSiblingRequest {
   // The thread the bubble is in.
   workspace.v1.WorkspaceRef thread = 1;
   // The node whose bubble was swiped, echoed from frontend.v1.ChatExchange.
-  zettel.v1.NodeId shown = 2;
+  learn.v1.NodeId shown = 2;
   // Which way to move among the node's siblings. Moving past either end
   // wraps around.
   SwitchChatSiblingDirection direction = 3;

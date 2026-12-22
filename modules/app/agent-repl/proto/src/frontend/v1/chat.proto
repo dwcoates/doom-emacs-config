@@ -1,4 +1,4 @@
-// chat.proto — THE CHAT VIEW: one zettel thread drawn as a chat stream, the
+// chat.proto — THE CHAT VIEW: one learn thread drawn as a chat stream, the
 // page component a thread's page shows in place of the agent feed.
 //
 // LAYOUT (each box is one message, nesting for nesting):
@@ -30,7 +30,7 @@ syntax = "proto3";
 
 package frontend.v1;
 
-import "zettel/v1/zettel.proto";
+import "learn/v1/learn.proto";
 
 option go_package = "agentrepl/proto/frontend/v1;frontendv1";
 
@@ -76,7 +76,7 @@ message ChatViewConversation {
 // sequence above the last it saw, and a page's first view only records it.
 message ChatReveal {
   // The node, on the shown path.
-  zettel.v1.NodeId node = 1;
+  learn.v1.NodeId node = 1;
   // Raised by one on every ask, from 1.
   uint64 sequence = 2;
 }
@@ -86,7 +86,7 @@ message ChatReveal {
 message ChatExchange {
   // The node, echoed back by SwitchChatSibling, SelectChatText and
   // ReportChatSightings. Never drawn.
-  zettel.v1.NodeId node = 1;
+  learn.v1.NodeId node = 1;
   // The question bubble.
   ChatQuestion question = 2;
   // The sibling control under the question. UNSET when the node has no

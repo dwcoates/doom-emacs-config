@@ -12,8 +12,8 @@ import (
 	agentreplv1 "agentrepl/proto/agentrepl/v1"
 	conversationv1 "agentrepl/proto/conversation/v1"
 	frontendv1 "agentrepl/proto/frontend/v1"
+	learnv1 "agentrepl/proto/learn/v1"
 	workspacev1 "agentrepl/proto/workspace/v1"
-	zettelv1 "agentrepl/proto/zettel/v1"
 
 	"agent-repld/internal/chat"
 	"agent-repld/internal/ctxend"
@@ -27,7 +27,7 @@ import (
 	"agent-repld/internal/wsm"
 )
 
-// THE CHAT VERBS: a zettel chat thread's creation, its view and the gestures
+// THE CHAT VERBS: a learn chat thread's creation, its view and the gestures
 // that move it. A thread is a workspace (wsm.WorkspaceKindThread), so each verb
 // resolves it as any workspace is resolved, and refuses a workspace that is
 // not a thread.
@@ -39,9 +39,9 @@ type Chat interface {
 	// Open loads a thread and publishes its view.
 	Open(ctx context.Context, thread ids.WorkspaceID) error
 	// Ask decides where the thread's next question is asked from.
-	Ask(ctx context.Context, thread ids.WorkspaceID) (*zettelv1.NodeParent, error)
+	Ask(ctx context.Context, thread ids.WorkspaceID) (*learnv1.NodeParent, error)
 	// Asked is told a question asked from ASKED was submitted.
-	Asked(ctx context.Context, thread ids.WorkspaceID, asked *zettelv1.NodeParent) error
+	Asked(ctx context.Context, thread ids.WorkspaceID, asked *learnv1.NodeParent) error
 	// SwitchSibling shows a shown node's previous or next sibling.
 	SwitchSibling(ctx context.Context, thread ids.WorkspaceID, shown chat.NodeID, way chat.Direction) error
 	// Show moves the shown path through a node and reveals it.
@@ -51,7 +51,7 @@ type Chat interface {
 	// Sightings counts one sighting per named node.
 	Sightings(ctx context.Context, thread ids.WorkspaceID, nodes []chat.NodeID) error
 	// Search answers every thread whose chat says QUERY's words, best first.
-	Search(ctx context.Context, query string) ([]*zettelv1.SearchThreadsMatch, error)
+	Search(ctx context.Context, query string) ([]*learnv1.SearchThreadsMatch, error)
 }
 
 // threadSubject resolves a chat verb's `thread` ref as subjectFor resolves a
@@ -70,8 +70,8 @@ func (s *server) threadSubject(ctx context.Context, rpc string, ref *workspacev1
 }
 
 // threadStart is a thread's first question's parent.
-func threadStart() *zettelv1.NodeParent {
-	return &zettelv1.NodeParent{Origin: &zettelv1.NodeParent_ThreadStart{ThreadStart: &zettelv1.NodeParentThreadStart{}}}
+func threadStart() *learnv1.NodeParent {
+	return &learnv1.NodeParent{Origin: &learnv1.NodeParent_ThreadStart{ThreadStart: &learnv1.NodeParentThreadStart{}}}
 }
 
 // CreateThread makes a new chat thread and submits its first question.
@@ -160,7 +160,7 @@ func (s *server) watchChat(ctx context.Context, msg *agentreplv1.WatchChatReques
 		return connect.NewError(connect.CodeUnavailable, fmt.Errorf("open the thread's chat view: %w", err))
 	}
 	// AN ANSWER THE DAEMON NEVER RECORDED -- one that came while it was down,
-	// or before it could reach zettel -- is learned again from the newest
+	// or before it could reach learn -- is learned again from the newest
 	// page's replay, which tells the chat service every concluded answer it
 	// draws (feed.ChatSink.TurnAnswered, recorded idempotently by turn).
 	inflight.Go(func() { s.replayThreadAnswers(ctx, subject) })
@@ -393,7 +393,7 @@ func (s *server) SearchChats(
 	resp := &agentreplv1.SearchChatsResponse{}
 	matches, err := s.deps.Chat.Search(ctx, query)
 	if err != nil {
-		s.log.Error(rpc, "zettel could not search the chats", dlog.Context{"query": query, "cause": err.Error()})
+		s.log.Error(rpc, "learn could not search the chats", dlog.Context{"query": query, "cause": err.Error()})
 		return answer(resp, s.refuse(s.log, rpc, resp, s.fill(refusal{
 			Arm: "graph_failed", Reason: err.Error(), Info: true,
 		})))

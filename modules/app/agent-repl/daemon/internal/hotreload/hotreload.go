@@ -40,7 +40,7 @@ const opHotReload = "daemon.hotreload"
 const (
 	ServiceStore   = "store"
 	ServiceSidecar = "sidecar"
-	ServiceZettel  = "zettel"
+	ServiceLearn   = "learn"
 	ServiceTests   = "test service"
 	// ServicePersistentWifi is the persistent-wifi service.
 	ServicePersistentWifi = "persistent-wifi service"
@@ -93,8 +93,8 @@ var specs = []serviceSpec{
 		about: "Keeps every conversation's records. A stale store is restarted at once, and the sidecar with it, since nothing holds a turn in it."},
 	{name: ServiceSidecar, reload: "restart", built: true, current: "already running the fresh build",
 		about: "Follows each Claude session's transcript into the store. A stale sidecar is restarted at once."},
-	{name: ServiceZettel, reload: "restart", built: true, current: "already running the fresh build",
-		about: "Serves the zettel chats. A stale one is restarted at once; nothing else depends on it."},
+	{name: ServiceLearn, reload: "restart", built: true, current: "already running the fresh build",
+		about: "Serves the learn chats. A stale one is restarted at once; nothing else depends on it."},
 	{name: ServiceTests, reload: "restart", built: true, current: "already running the fresh build",
 		about: "Runs test suites for the merge queue and the workspaces. A stale one is restarted at once."},
 	{name: ServicePersistentWifi, reload: "restart", built: true, current: "already running the fresh build",
@@ -136,7 +136,7 @@ var buildTargets = map[string]struct{ service, step string }{
 	"sockethold":      {ServiceDaemon, "build socket holder"},
 	"store":           {ServiceStore, stepBuild},
 	"sidecar":         {ServiceSidecar, stepBuild},
-	"zettel":          {ServiceZettel, stepBuild},
+	"learn":           {ServiceLearn, stepBuild},
 	"tests":           {ServiceTests, stepBuild},
 	"persistent-wifi": {ServicePersistentWifi, stepBuild},
 	"watcher":         {ServiceWatcher, stepBuild},

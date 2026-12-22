@@ -647,7 +647,7 @@ export type OpenTabsOpenedReady = Message<"agentrepl.v1.OpenTabsOpenedReady"> & 
     case: "row";
   } | {
     /**
-     * A zettel chat thread, listed in the roster's thread section and never
+     * A learn chat thread, listed in the roster's thread section and never
      * on the tab bar, so no row is drawn for it.
      *
      * @generated from field: agentrepl.v1.OpenTabsOpenedThread thread = 3;
@@ -702,7 +702,7 @@ export type OpenTabsOpenedFailed = Message<"agentrepl.v1.OpenTabsOpenedFailed"> 
     case: "row";
   } | {
     /**
-     * A zettel chat thread, as OpenTabsOpenedReady.thread.
+     * A learn chat thread, as OpenTabsOpenedReady.thread.
      *
      * @generated from field: agentrepl.v1.OpenTabsOpenedThread thread = 4;
      */
@@ -726,7 +726,7 @@ export const OpenTabsOpenedFailedSchema: GenMessage<OpenTabsOpenedFailed> = /*@_
   messageDesc(file_agentrepl_v1_endpoint_open_tabs, 21);
 
 /**
- * The workspace is a zettel chat thread, which no tab row draws. DELIBERATELY
+ * The workspace is a learn chat thread, which no tab row draws. DELIBERATELY
  * EMPTY: the arm is the fact.
  *
  * @generated from message agentrepl.v1.OpenTabsOpenedThread

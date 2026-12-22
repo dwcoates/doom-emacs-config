@@ -1,5 +1,5 @@
 /**
- * THE CHAT VIEW: one zettel thread drawn as a chat stream (frontend.v1.ChatView).
+ * THE CHAT VIEW: one learn thread drawn as a chat stream (frontend.v1.ChatView).
  *
  * THE DAEMON RESOLVES EVERYTHING and this draws it verbatim: which branch is
  * shown below each node, the sibling labels, which words are marked. The view

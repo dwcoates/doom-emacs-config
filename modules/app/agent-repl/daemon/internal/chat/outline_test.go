@@ -51,11 +51,11 @@ func shapes(o *frontendv1.RosterThreadOutline) []string {
 // newest), and answers the branch points' ids, root first.
 func branchy(f *fixture, levels int) []string {
 	var points []string
-	at := f.zettel.seed("", 0)
+	at := f.learn.seed("", 0)
 	for i := 0; i < levels; i++ {
 		points = append(points, at)
-		f.zettel.seed(at, 0) // the side branch
-		at = f.zettel.seed(at, 0)
+		f.learn.seed(at, 0) // the side branch
+		at = f.learn.seed(at, 0)
 	}
 	return points
 }
@@ -63,8 +63,8 @@ func branchy(f *fixture, levels int) []string {
 func TestALinearThreadIsOneRun(t *testing.T) {
 	// Arrange
 	f := newFixture(t)
-	root := f.zettel.seed("", 0)
-	f.zettel.seed(f.zettel.seed(f.zettel.seed(root, 0), 0), 0)
+	root := f.learn.seed("", 0)
+	f.learn.seed(f.learn.seed(f.learn.seed(root, 0), 0), 0)
 
 	// Act
 	f.open()
@@ -82,10 +82,10 @@ func TestALinearThreadIsOneRun(t *testing.T) {
 func TestABranchPointStartsARunPerChild(t *testing.T) {
 	// Arrange: root → a, which has an older child b and a newer child c.
 	f := newFixture(t)
-	root := f.zettel.seed("", 0)
-	a := f.zettel.seed(root, 0)
-	b := f.zettel.seed(a, 0)
-	c := f.zettel.seed(a, 0)
+	root := f.learn.seed("", 0)
+	a := f.learn.seed(root, 0)
+	b := f.learn.seed(a, 0)
+	c := f.learn.seed(a, 0)
 
 	// Act
 	f.open()
@@ -145,8 +145,8 @@ func TestARowAtTheWindowsFloorCountsTheRunsFoldedBelowIt(t *testing.T) {
 	side := "n2" // the first level's side branch, seeded right after the root
 	at := side
 	for i := 0; i < 4; i++ {
-		f.zettel.seed(at, 0)
-		at = f.zettel.seed(at, 0)
+		f.learn.seed(at, 0)
+		at = f.learn.seed(at, 0)
 	}
 
 	// Act
@@ -167,7 +167,7 @@ func TestARowAtTheWindowsFloorCountsTheRunsFoldedBelowIt(t *testing.T) {
 func TestTheOutlineIsHandedOnlyWhenItChanges(t *testing.T) {
 	// Arrange
 	f := newFixture(t)
-	root := f.zettel.seed("", 0)
+	root := f.learn.seed("", 0)
 	f.open()
 	handed := len(f.outlines)
 
@@ -185,7 +185,7 @@ func TestTheOutlineIsHandedOnlyWhenItChanges(t *testing.T) {
 func TestADeletedThreadsOutlineIsTakenBack(t *testing.T) {
 	// Arrange
 	f := newFixture(t)
-	f.zettel.seed("", 0)
+	f.learn.seed("", 0)
 	f.open()
 
 	// Act
@@ -202,10 +202,10 @@ func TestADeletedThreadsOutlineIsTakenBack(t *testing.T) {
 func TestShowMovesThePathThroughTheNodeAndRevealsIt(t *testing.T) {
 	// Arrange: root → a with children b (older) and c (newer, shown).
 	f := newFixture(t)
-	root := f.zettel.seed("", 0)
-	a := f.zettel.seed(root, 0)
-	b := f.zettel.seed(a, 0)
-	f.zettel.seed(a, 0)
+	root := f.learn.seed("", 0)
+	a := f.learn.seed(root, 0)
+	b := f.learn.seed(a, 0)
+	f.learn.seed(a, 0)
 	f.open()
 
 	// Act
@@ -224,7 +224,7 @@ func TestShowMovesThePathThroughTheNodeAndRevealsIt(t *testing.T) {
 func TestEachShowRaisesTheRevealsSequence(t *testing.T) {
 	// Arrange
 	f := newFixture(t)
-	root := f.zettel.seed("", 0)
+	root := f.learn.seed("", 0)
 	f.open()
 
 	// Act
@@ -243,7 +243,7 @@ func TestEachShowRaisesTheRevealsSequence(t *testing.T) {
 func TestShowingAnUnknownNodeIsRefusedAndRevealsNothing(t *testing.T) {
 	// Arrange
 	f := newFixture(t)
-	f.zettel.seed("", 0)
+	f.learn.seed("", 0)
 	f.open()
 
 	// Act

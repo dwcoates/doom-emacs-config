@@ -600,18 +600,18 @@ type MediationStage int
 
 const (
 	// MediationWaiting: a deploy rolls out, a landing's or a landed fix's
-	// (`HOT-LOADING ZETTEL`).
+	// (`HOT-LOADING LEARN`).
 	MediationWaiting MediationStage = iota + 1
-	// MediationChecking: the lead checks it (`ASSESSING ZETTEL HEALTH`).
+	// MediationChecking: the lead checks it (`ASSESSING LEARN HEALTH`).
 	MediationChecking
 	// MediationFixing: the lead fixes it, or what its own finish's gate
-	// failed on (`FIXING ZETTEL`).
+	// failed on (`FIXING LEARN`).
 	MediationFixing
 	// MediationTesting: the lead's finished fix runs its full gate and
-	// lands while the lead stands by (`TESTING ZETTEL FIXES`).
+	// lands while the lead stands by (`TESTING LEARN FIXES`).
 	MediationTesting
 	// MediationEscalated: the check was escalated, and the queue waits on the
 	// user until the lead's fix deploys and is approved or the user
-	// releases the hold (`ZETTEL NEEDS YOU`).
+	// releases the hold (`LEARN NEEDS YOU`).
 	MediationEscalated
 )

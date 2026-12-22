@@ -102,8 +102,8 @@ EOF
 cat >"$cache/agent-repl/log/tests.log" <<'EOF'
 {"timestamp":"2026-09-10T10:06:30.000000Z","runtime":"tests","pid":61,"level":"info","verbosity":"normal","operation":"tests.runs.start","message":"started a run","context":{}}
 EOF
-cat >"$cache/agent-repl/log/zettel.log" <<'EOF'
-{"timestamp":"2026-09-10T10:06:00.000000Z","runtime":"zettel","pid":60,"level":"info","verbosity":"normal","operation":"zettel.rpc.record_exchange","message":"zettel recorded","context":{}}
+cat >"$cache/agent-repl/log/learn.log" <<'EOF'
+{"timestamp":"2026-09-10T10:06:00.000000Z","runtime":"learn","pid":60,"level":"info","verbosity":"normal","operation":"learn.rpc.record_exchange","message":"learn recorded","context":{}}
 EOF
 cat >"$cache/agent-repl/log/launcher.log" <<'EOF'
 {"timestamp":"2026-09-10T10:06:10.000000Z","runtime":"launcher","pid":62,"level":"info","verbosity":"normal","operation":"launcher.app","message":"launcher served","context":{},"site":"0123456789ab","template":"launcher served"}
@@ -601,13 +601,13 @@ test_harvest() {
     fi
 }
 
-test_central_reads_the_zettel_log() {
+test_central_reads_the_learn_log() {
     local out
-    out="$(run_logs --central --runtime zettel --json)"
-    if grep_in "$out" -q '"message":"zettel recorded"' && ! grep_in "$out" -q '"runtime":"store"'; then
-        pass "--central --runtime zettel reads the zettel service's log"
+    out="$(run_logs --central --runtime learn --json)"
+    if grep_in "$out" -q '"message":"learn recorded"' && ! grep_in "$out" -q '"runtime":"store"'; then
+        pass "--central --runtime learn reads the learn service's log"
     else
-        fail "--central --runtime zettel reads the zettel service's log" "out: $out"
+        fail "--central --runtime learn reads the learn service's log" "out: $out"
     fi
 }
 
@@ -615,7 +615,7 @@ test_central_reads_the_launcher_log() {
     local out
     out="$(run_logs --central --runtime launcher --json)"
     if grep_in "$out" -q '"message":"launcher served"' && grep_in "$out" -q '"message":"launcher refused"' \
-        && ! grep_in "$out" -q '"runtime":"zettel"'; then
+        && ! grep_in "$out" -q '"runtime":"learn"'; then
         pass "--central --runtime launcher reads the launcher's log and its warnings file"
     else
         fail "--central --runtime launcher reads the launcher's log and its warnings file" "out: $out"
@@ -636,7 +636,7 @@ test_the_launcher_log_is_read_by_all_and_harvest() {
 test_central_reads_the_test_service_log() {
     local out
     out="$(run_logs --central --runtime tests --json)"
-    if grep_in "$out" -q '"message":"started a run"' && ! grep_in "$out" -q '"runtime":"zettel"'; then
+    if grep_in "$out" -q '"message":"started a run"' && ! grep_in "$out" -q '"runtime":"learn"'; then
         pass "--central --runtime tests reads the test service's log"
     else
         fail "--central --runtime tests reads the test service's log" "out: $out"
@@ -1375,8 +1375,8 @@ test_a_runtime_that_never_warned_reads_as_an_empty_sink() {
 test_an_absent_central_warnings_file_is_no_finding() {
     local err
     err="$TMP/central-no-warnings.err"
-    run_logs --central --runtime zettel --level warn >/dev/null 2>"$err"
-    if ! grep -q 'zettel.warn.log' "$err"; then
+    run_logs --central --runtime learn --level warn >/dev/null 2>"$err"
+    if ! grep -q 'learn.warn.log' "$err"; then
         pass "an absent central warnings file is no finding"
     else
         fail "an absent central warnings file is no finding"
@@ -1662,7 +1662,7 @@ test_messages_source_in_tally
 test_messages_source_in_timeline
 test_messages_source_fields_and_level
 test_follow
-test_central_reads_the_zettel_log
+test_central_reads_the_learn_log
 test_central_reads_the_launcher_log
 test_the_launcher_log_is_read_by_all_and_harvest
 test_central_reads_the_test_service_log

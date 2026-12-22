@@ -1531,7 +1531,7 @@ wire."
     (dolist (case '(("DEPLOY_COMPONENT_DAEMON" :daemon) ("DEPLOY_COMPONENT_SHIM" :shim)
                     ("DEPLOY_COMPONENT_WEBAPP" :webapp) ("DEPLOY_COMPONENT_STORE" :store)
                     ("DEPLOY_COMPONENT_SIDECAR" :sidecar) ("DEPLOY_COMPONENT_ELISP" :elisp)
-                    ("DEPLOY_COMPONENT_ZETTEL" :zettel) ("DEPLOY_COMPONENT_TESTS" :tests)
+                    ("DEPLOY_COMPONENT_LEARN" :learn) ("DEPLOY_COMPONENT_TESTS" :tests)
                     ("DEPLOY_COMPONENT_LAUNCHER" :launcher)
                     ("DEPLOY_COMPONENT_PERSISTENT_WIFI" :persistent-wifi)
                     ("DEPLOY_COMPONENT_WATCHER" :watcher)

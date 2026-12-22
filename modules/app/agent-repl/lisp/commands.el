@@ -929,7 +929,7 @@ excludes them at its source."
                         :space (plist-get walked :space))
                   entries)))))
     (dolist (ws (agent-repl--live-ws-names))
-      ;; A zettel chat thread's workspace (`chat/ID') is live here but is no
+      ;; A learn chat thread's workspace (`chat/ID') is live here but is no
       ;; project: the thread commands reach it, never this switcher.
       (unless (or (member ws claimed) (agent-repl-roster-thread-p ws))
         (push (list :name ws

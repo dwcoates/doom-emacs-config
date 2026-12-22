@@ -100,7 +100,7 @@ load (BATCH-P nil) is already inert and is never refused."
            nil ,(if noerror noerror t))))
 
 ;; Doom workspace API
-;; Doom's dashboard module, which splash.el dresses as ZETTEL: its widget
+;; Doom's dashboard module, which splash.el dresses as LEARN: its widget
 ;; list as Doom defines it (bound wherever `:ui doom-dashboard' is
 ;; enabled, the only profile splash.el installs in).
 (defvar +doom-dashboard-functions

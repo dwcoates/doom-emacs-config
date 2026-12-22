@@ -176,7 +176,7 @@ func TestMentionTargetsResolvesTheViewersSet(t *testing.T) {
 		{
 			name: "a shared name names the one workspace in the viewer's repository",
 			roster: mentionRoster([]*frontendv1.RosterOpenRow{
-				mentionRowIn("v", "viewer", "doom"), mentionRowIn("z", "fix", "zettel"), mentionRowIn("d", "fix", "doom"),
+				mentionRowIn("v", "viewer", "doom"), mentionRowIn("z", "fix", "learn"), mentionRowIn("d", "fix", "doom"),
 			}),
 			viewer: "v",
 			want:   []string{"fix=d"},
@@ -192,7 +192,7 @@ func TestMentionTargetsResolvesTheViewersSet(t *testing.T) {
 		{
 			name: "a shared name in none of the viewer's repository is no target",
 			roster: mentionRoster([]*frontendv1.RosterOpenRow{
-				mentionRowIn("v", "viewer", "doom"), mentionRowIn("a", "fix", "zettel"), mentionRowIn("b", "fix", "cee"),
+				mentionRowIn("v", "viewer", "doom"), mentionRowIn("a", "fix", "learn"), mentionRowIn("b", "fix", "cee"),
 			}),
 			viewer: "v",
 			want:   nil,
@@ -200,7 +200,7 @@ func TestMentionTargetsResolvesTheViewersSet(t *testing.T) {
 		{
 			name: "a shared name prefers no one when the viewer's repository is unknown",
 			roster: mentionRoster([]*frontendv1.RosterOpenRow{
-				mentionRowIn("a", "fix", "doom"), mentionRowIn("b", "fix", "zettel"),
+				mentionRowIn("a", "fix", "doom"), mentionRowIn("b", "fix", "learn"),
 			}),
 			viewer: "v",
 			want:   nil,
@@ -208,14 +208,14 @@ func TestMentionTargetsResolvesTheViewersSet(t *testing.T) {
 		{
 			name: "a name the viewer shares with a workspace of another repository is no target",
 			roster: mentionRoster([]*frontendv1.RosterOpenRow{
-				mentionRowIn("v", "same", "doom"), mentionRowIn("b", "same", "zettel"),
+				mentionRowIn("v", "same", "doom"), mentionRowIn("b", "same", "learn"),
 			}),
 			viewer: "v",
 			want:   nil,
 		},
 		{
 			name:   "a name shared between an open and a backlogged workspace is settled the same way",
-			roster: mentionRoster([]*frontendv1.RosterOpenRow{mentionRowIn("v", "viewer", "doom"), mentionRowIn("a", "fix", "zettel")}, mentionRowIn("h", "fix", "doom")),
+			roster: mentionRoster([]*frontendv1.RosterOpenRow{mentionRowIn("v", "viewer", "doom"), mentionRowIn("a", "fix", "learn")}, mentionRowIn("h", "fix", "doom")),
 			viewer: "v",
 			want:   []string{"fix=h"},
 		},
@@ -723,8 +723,8 @@ func TestTheComposerCompletesExactlyTheNamesThePageLinks(t *testing.T) {
 	viewer := string(testWorkspaceID)
 	h.Sidebar.topic.Publish(pushWith(mentionRoster(
 		[]*frontendv1.RosterOpenRow{
-			mentionRowIn(viewer, "viewer", "doom"), mentionRowIn("a", "fix", "doom"), mentionRowIn("b", "fix", "zettel"),
-			mentionRowIn("c", "gamma", "zettel"),
+			mentionRowIn(viewer, "viewer", "doom"), mentionRowIn("a", "fix", "doom"), mentionRowIn("b", "fix", "learn"),
+			mentionRowIn("c", "gamma", "learn"),
 		},
 		mentionRowIn("h", "hidden", "doom"),
 	), 1))

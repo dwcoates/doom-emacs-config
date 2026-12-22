@@ -4,7 +4,7 @@ import (
 	"context"
 
 	frontendv1 "agentrepl/proto/frontend/v1"
-	zettelv1 "agentrepl/proto/zettel/v1"
+	learnv1 "agentrepl/proto/learn/v1"
 
 	"agent-repld/internal/ids"
 )
@@ -87,7 +87,7 @@ func (t *thread) outline() *frontendv1.RosterThreadOutline {
 	var draw func(r *run, depth uint32)
 	draw = func(r *run, depth uint32) {
 		row := &frontendv1.RosterThreadOutlineRow{
-			Node:  &zettelv1.NodeId{Id: string(r.nodes[0])},
+			Node:  &learnv1.NodeId{Id: string(r.nodes[0])},
 			Label: t.runLabel(r),
 			Depth: depth,
 			Turns: uint32(len(r.nodes)),
@@ -112,7 +112,7 @@ func (t *thread) outline() *frontendv1.RosterThreadOutline {
 // oldest and the newest with the rest counted.
 func (t *thread) breadcrumb(above []*run) *frontendv1.RosterThreadOutlineBreadcrumb {
 	crumb := func(r *run) *frontendv1.RosterThreadOutlineCrumb {
-		return &frontendv1.RosterThreadOutlineCrumb{Node: &zettelv1.NodeId{Id: string(r.nodes[0])}, Label: t.runLabel(r)}
+		return &frontendv1.RosterThreadOutlineCrumb{Node: &learnv1.NodeId{Id: string(r.nodes[0])}, Label: t.runLabel(r)}
 	}
 	if len(above) <= BreadcrumbWhole {
 		whole := &frontendv1.RosterThreadOutlineBreadcrumbWhole{}

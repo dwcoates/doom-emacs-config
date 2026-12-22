@@ -30,7 +30,7 @@ const (
 	// HeadingPrompt names a quoted PROMPT: it was not the agent's response.
 	HeadingPrompt = "⟢ Replying to an earlier prompt in this conversation"
 	// HeadingHighlight names words the person highlighted in a response of
-	// the agent's, to ask about them (a zettel chat thread's quote).
+	// the agent's, to ask about them (a learn chat thread's quote).
 	HeadingHighlight = "⟢ Asking about these words from an earlier response of yours"
 	// HeadingQuestion names a response of the agent's the person asks a
 	// question about, in the workspace forked to answer it.

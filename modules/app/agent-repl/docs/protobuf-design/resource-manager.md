@@ -17,7 +17,7 @@ What moved, and what it touched in the daemon before the move.
 | --- | --- | --- | --- |
 | `procmetrics` | `cmd/agent-repld` (`run.go`, `graph.go`), `runtimemetrics`, `memorypopup`, `webfootprint`, `startingshim` (Linux) | `clock`, `dlog`, `restarttiming`, `streamslot` | none |
 | `webfootprint` | `cmd/agent-repld` (`graph.go`), `stallbeat` | `procmetrics`, `clock`, `dlog` | none |
-| `storagesweep` | `cmd/agent-repld` (`storagesweep.go`), `server` (`storage.go`) | `wsm`, `sessionlock`, `sweepguard`, `clock`, `dlog` | `conversation.v1`, `frontend.v1`, `workspace.v1`, `zettel.v1`, `testrun.v1`, `repoconfig.v1`, through `wsm` |
+| `storagesweep` | `cmd/agent-repld` (`storagesweep.go`), `server` (`storage.go`) | `wsm`, `sessionlock`, `sweepguard`, `clock`, `dlog` | `conversation.v1`, `frontend.v1`, `workspace.v1`, `learn.v1`, `testrun.v1`, `repoconfig.v1`, through `wsm` |
 | `worktreereap` | `cmd/agent-repld` (`reaper.go`), `server` (`reap.go`), `workspace` (`open.go`, the preserved refs' prefix) | `wsm`, `gitclient`, `landedbranch`, `sweepguard`, `ids`, `clock`, `dlog` | the same, through `wsm` |
 
 - Tables read: `workspaces` (id, repo_id, dir, name, branch, parent_branch,

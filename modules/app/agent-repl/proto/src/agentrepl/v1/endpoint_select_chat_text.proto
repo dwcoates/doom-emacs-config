@@ -5,7 +5,7 @@ syntax = "proto3";
 package agentrepl.v1;
 
 import "workspace/v1/workspace.proto";
-import "zettel/v1/zettel.proto";
+import "learn/v1/learn.proto";
 
 option go_package = "agentrepl/proto/agentrepl/v1;agentreplv1";
 
@@ -32,9 +32,9 @@ message SelectChatTextSelection {
 // Text is highlighted in one answer.
 message SelectChatTextHighlighted {
   // The node whose answer holds the highlight, echoed from the chat view.
-  zettel.v1.NodeId node = 1;
+  learn.v1.NodeId node = 1;
   // The highlighted words, verbatim, and the paragraph around them.
-  zettel.v1.NodeQuote quote = 2;
+  learn.v1.NodeQuote quote = 2;
 }
 
 // Nothing is highlighted.

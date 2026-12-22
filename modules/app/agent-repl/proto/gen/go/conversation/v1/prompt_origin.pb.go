@@ -261,7 +261,7 @@ const (
 	// edits, deletions, state changes and finished checks since the subscriber
 	// was last told. Submitted and drawn as a workspace notice is.
 	PromptOrigin_PROMPT_ORIGIN_PULL_REQUEST_NOTICE PromptOrigin = 47
-	// A prompt Emacs sends to the zettel chat thread viewed last without
+	// A prompt Emacs sends to the learn chat thread viewed last without
 	// switching to it (`SPC C-SPC`): the words are read in the minibuffer and
 	// the frame stays where it is. Its one Emacs send site is
 	// `agent-repl-thread-send-background`.

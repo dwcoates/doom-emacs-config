@@ -123,10 +123,10 @@ func TestLaterQuestionsDoNotRenameTheThread(t *testing.T) {
 func TestAStoredThreadIsNamedAfterItsRootWhenLoaded(t *testing.T) {
 	// Arrange: a root a stopped daemon recorded with its abbreviation.
 	f := newFixture(t)
-	f.zettel.seed("", 0)
+	f.learn.seed("", 0)
 	short := "Fusion at iron"
-	f.zettel.nodes[0].Question.Text = longQuestion
-	f.zettel.nodes[0].Question.Abbreviation = &short
+	f.learn.nodes[0].Question.Text = longQuestion
+	f.learn.nodes[0].Question.Abbreviation = &short
 
 	// Act
 	f.open()

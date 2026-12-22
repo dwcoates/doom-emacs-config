@@ -78,7 +78,7 @@ func TestTheStateCollectorServesLogsDatabaseAndWorkspaces(t *testing.T) {
 		{Repository: "doom", Standing: wsm.StandingOpen, Count: 2},
 		{Repository: "doom", Standing: wsm.StandingBacklogged, Count: 1},
 		{Repository: "doom", Standing: wsm.StandingClosed, Count: 1},
-		{Repository: "zettel", Standing: wsm.StandingOpen, Count: 3},
+		{Repository: "learn", Standing: wsm.StandingOpen, Count: 3},
 	}}
 	if err := s.RegisterState(logs, dbPath, counter); err != nil {
 		t.Fatalf("RegisterState: %v", err)
@@ -96,7 +96,7 @@ func TestTheStateCollectorServesLogsDatabaseAndWorkspaces(t *testing.T) {
 		`agentrepl_workspaces{repository="doom",state="open"} 2`,
 		`agentrepl_workspaces{repository="doom",state="backlogged"} 1`,
 		`agentrepl_workspaces{repository="doom",state="closed"} 1`,
-		`agentrepl_workspaces{repository="zettel",state="open"} 3`,
+		`agentrepl_workspaces{repository="learn",state="open"} 3`,
 	)
 }
 

@@ -9,8 +9,8 @@
 package agentreplv1
 
 import (
+	v11 "agentrepl/proto/learn/v1"
 	v1 "agentrepl/proto/workspace/v1"
-	v11 "agentrepl/proto/zettel/v1"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	reflect "reflect"
@@ -787,10 +787,10 @@ var File_agentrepl_v1_endpoint_switch_chat_sibling_proto protoreflect.FileDescri
 
 const file_agentrepl_v1_endpoint_switch_chat_sibling_proto_rawDesc = "" +
 	"\n" +
-	"/agentrepl/v1/endpoint_switch_chat_sibling.proto\x12\fagentrepl.v1\x1a\x1cworkspace/v1/workspace.proto\x1a\x16zettel/v1/zettel.proto\"\xbf\x01\n" +
+	"/agentrepl/v1/endpoint_switch_chat_sibling.proto\x12\fagentrepl.v1\x1a\x1cworkspace/v1/workspace.proto\x1a\x14learn/v1/learn.proto\"\xbe\x01\n" +
 	"\x18SwitchChatSiblingRequest\x122\n" +
-	"\x06thread\x18\x01 \x01(\v2\x1a.workspace.v1.WorkspaceRefR\x06thread\x12'\n" +
-	"\x05shown\x18\x02 \x01(\v2\x11.zettel.v1.NodeIdR\x05shown\x12F\n" +
+	"\x06thread\x18\x01 \x01(\v2\x1a.workspace.v1.WorkspaceRefR\x06thread\x12&\n" +
+	"\x05shown\x18\x02 \x01(\v2\x10.learn.v1.NodeIdR\x05shown\x12F\n" +
 	"\tdirection\x18\x03 \x01(\v2(.agentrepl.v1.SwitchChatSiblingDirectionR\tdirection\"\xa5\x01\n" +
 	"\x1aSwitchChatSiblingDirection\x12E\n" +
 	"\bprevious\x18\x01 \x01(\v2'.agentrepl.v1.SwitchChatSiblingPreviousH\x00R\bprevious\x129\n" +
@@ -852,11 +852,11 @@ var file_agentrepl_v1_endpoint_switch_chat_sibling_proto_goTypes = []any{
 	(*SwitchChatSiblingNotAThread)(nil),           // 11: agentrepl.v1.SwitchChatSiblingNotAThread
 	(*SwitchChatSiblingUnknownNode)(nil),          // 12: agentrepl.v1.SwitchChatSiblingUnknownNode
 	(*v1.WorkspaceRef)(nil),                       // 13: workspace.v1.WorkspaceRef
-	(*v11.NodeId)(nil),                            // 14: zettel.v1.NodeId
+	(*v11.NodeId)(nil),                            // 14: learn.v1.NodeId
 }
 var file_agentrepl_v1_endpoint_switch_chat_sibling_proto_depIdxs = []int32{
 	13, // 0: agentrepl.v1.SwitchChatSiblingRequest.thread:type_name -> workspace.v1.WorkspaceRef
-	14, // 1: agentrepl.v1.SwitchChatSiblingRequest.shown:type_name -> zettel.v1.NodeId
+	14, // 1: agentrepl.v1.SwitchChatSiblingRequest.shown:type_name -> learn.v1.NodeId
 	1,  // 2: agentrepl.v1.SwitchChatSiblingRequest.direction:type_name -> agentrepl.v1.SwitchChatSiblingDirection
 	2,  // 3: agentrepl.v1.SwitchChatSiblingDirection.previous:type_name -> agentrepl.v1.SwitchChatSiblingPrevious
 	3,  // 4: agentrepl.v1.SwitchChatSiblingDirection.next:type_name -> agentrepl.v1.SwitchChatSiblingNext

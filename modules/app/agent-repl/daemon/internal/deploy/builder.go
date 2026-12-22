@@ -45,7 +45,7 @@ func (e *BuildFailed) Error() string {
 // claim and vendor-holder for every vendor child — so each is built and
 // installed, but no running process of either is compared with its build: a
 // vendor-holder lives as long as its vendor child, on the build that started it.
-var Targets = []string{"shim", "webapp", "daemon", "store", "sidecar", "zettel", "tests", "persistent-wifi", "watcher", "login", "chessboard", "news-digest", "resources", "lock", VendorHolderBinary, "sockethold"}
+var Targets = []string{"shim", "webapp", "daemon", "store", "sidecar", "learn", "tests", "persistent-wifi", "watcher", "login", "chessboard", "news-digest", "resources", "lock", VendorHolderBinary, "sockethold"}
 
 // BuildObserver is told each build step as it begins and ends: the hot
 // reload's card draws every service's build from it (hotreload.Tracker).

@@ -17,7 +17,7 @@ func TestProgramFoldsEveryExecutableIntoTheClosedVocabulary(t *testing.T) {
 		{"bash", ProgramShell},
 		{"shim-store", ProgramStore},
 		{"shim-claude-sidecar", ProgramSidecar},
-		{"zettel", ProgramZettel},
+		{"learn", ProgramLearn},
 		{"agent-repl-tests", ProgramTestService},
 		{"agent-repl-wifi", ProgramDaemon},
 		{"agent-repl-login", ProgramDaemon},
