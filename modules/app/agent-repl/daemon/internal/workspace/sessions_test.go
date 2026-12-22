@@ -5159,6 +5159,12 @@ func TestAStopRetiresTheGateItDroppedFromEveryView(t *testing.T) {
 				t.Fatal("the footer still draws the gate the stop dropped")
 			}
 		}},
+		{name: "the feed's row is retired", assert: func(t *testing.T, f *fleetFixture, ws ids.WorkspaceID) {
+			want := coldGateRowID(ws, "vendor-1").GetValue()
+			if len(f.feed.retired) != 1 || f.feed.retired[0].GetValue() != want {
+				t.Fatalf("retired rows = %v, want exactly the gate's row %q", f.feed.retired, want)
+			}
+		}},
 		{name: "the strip draws no gate", assert: func(t *testing.T, f *fleetFixture, ws ids.WorkspaceID) {
 			if n := len(f.topbarGates); n == 0 || f.topbarGates[n-1].Standing {
 				t.Fatalf("strip gates = %+v, want the last one retired", f.topbarGates)
@@ -5189,6 +5195,58 @@ func TestAStopRetiresTheGateItDroppedFromEveryView(t *testing.T) {
 			}
 
 			// Assert
+			tc.assert(t, f, ws)
+		})
+	}
+}
+
+// A PARK KEEPS THE GATE ON EVERY SURFACE (2026-12-22 15:02:38,
+// shim-handoff-daemon: the gate's own park dropped it, Emacs put the composer
+// back, and the page still drew the gate under its feed).
+func TestAParkLeavesTheColdGateStandingOnEveryView(t *testing.T) {
+	cases := []struct {
+		name   string
+		assert func(t *testing.T, f *fleetFixture, ws ids.WorkspaceID)
+	}{
+		{name: "the host view still states it, so Emacs shows no composer", assert: func(t *testing.T, f *fleetFixture, ws ids.WorkspaceID) {
+			if !f.fleet.ColdGateShown(ws) {
+				t.Fatal("ColdGateShown = false, want the gate standing after its own park")
+			}
+		}},
+		{name: "its cold facts are kept for the answer", assert: func(t *testing.T, f *fleetFixture, ws ids.WorkspaceID) {
+			if cold, ok := f.fleet.StandingColdGate(ws); !ok || cold == nil {
+				t.Fatalf("StandingColdGate = %v, %v; want the gate's facts", cold, ok)
+			}
+		}},
+		{name: "the feed's row stands", assert: func(t *testing.T, f *fleetFixture, ws ids.WorkspaceID) {
+			if len(f.feed.retired) != 0 {
+				t.Fatalf("retired rows = %v, want none", f.feed.retired)
+			}
+		}},
+		{name: "the footer still draws it", assert: func(t *testing.T, f *fleetFixture, ws ids.WorkspaceID) {
+			if !f.footer.coldGates[ws].Standing {
+				t.Fatal("the footer draws no gate, want it still drawn")
+			}
+		}},
+		{name: "the session it stood over is gone", assert: func(t *testing.T, f *fleetFixture, ws ids.WorkspaceID) {
+			if f.fleet.Held(ws) {
+				t.Fatal("the fleet still holds the parked session's shim")
+			}
+		}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			f := newFleetFixture(t)
+			ws := gateOverRunningSession(t, f).ID
+
+			// Act
+			err := f.fleet.KillSession(shimlife.WithStandDown(context.Background(), shimlife.StandDownColdGate), ws, false)
+
+			// Assert
+			if err != nil {
+				t.Fatalf("KillSession: %v", err)
+			}
 			tc.assert(t, f, ws)
 		})
 	}

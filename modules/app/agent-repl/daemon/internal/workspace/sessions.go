@@ -3409,15 +3409,20 @@ func (f *Fleet) raiseColdGate(ws ids.WorkspaceID, vendorSessionID string, cold *
 	f.publishHost(ws)
 }
 
-// retireGateViews retires a gate the fleet dropped from the views it raised
-// it on: the footer (and the sidebar row, which follows the footer's arm) and
-// the topbar's strip. It is the one retirement for every drop that is no
+// retireGateViews retires GATE, which the fleet dropped, from the views it
+// raised it on: its feed row, the footer (and the sidebar row, which follows
+// the footer's arm) and the topbar's strip. The host view and the webhost's
+// dock follow the fleet's own standing (publishHost). It is the one retirement for every drop that is no
 // answer (a stop, a reaped shim, a replacement shim), so a gate the fleet no
 // longer holds is never drawn over the session that replaced it (2026-11-10:
 // a queue-bypass switch stopped the gated queue session, and the bypass
-// session ran under a cold gate the footer and topbar still drew). An answered
+// session ran under a cold gate the footer and topbar still drew). THE FEED ROW
+// IS ONE OF THEM: left standing, the page docked it below the composer Emacs
+// had put back for the gate the host view no longer carried (2026-12-22
+// 15:02:38, shim-handoff-daemon). An answered
 // gate retires its views in coldGateSettled, ordered against its answer line.
-func (f *Fleet) retireGateViews(ws ids.WorkspaceID, reason string) {
+func (f *Fleet) retireGateViews(ws ids.WorkspaceID, gate coldGate, reason string) {
+	f.deps.Feed.RetireRow(ws, rootFeed(), coldGateRowID(ws, gate.served.VendorSessionID))
 	f.deps.Footer.SetColdGate(ws, footer.ColdGate{Standing: false})
 	f.deps.Topbar.SetColdGate(ws, topbar.ColdGate{Standing: false})
 	f.logTransition(ws, "cold_gate_standing", true, false, dlog.Context{"reason": reason})
@@ -3711,18 +3716,26 @@ func (f *Fleet) SDKVersion() (string, bool) {
 // Stop ends a workspace's session. Forced stops kill the process; a graceful
 // stop leaves the shim to end its own session first. Stopping a workspace with
 // no live session is SUCCESS: the caller asked for a state that already holds.
+//
+// A PARK LEAVES THE COLD GATE STANDING (shimlife.StandDownReason.KeepsColdGate):
+// the gate's own park stops its session here.
 func (f *Fleet) Stop(ctx context.Context, ws ids.WorkspaceID, force bool) error {
+	reason, _ := shimlife.StandDownOf(ctx)
 	f.mu.Lock()
 	session, ok := f.sessions[ws]
-	_, gated := f.coldGates[ws]
 	if ok {
 		f.removeStoodDownLocked(ws)
 	}
-	delete(f.coldGates, ws)
-	delete(f.lastCold, ws)
+	gate, gated := f.coldGates[ws]
+	if gated && reason.KeepsColdGate() {
+		gated = false
+	} else {
+		delete(f.coldGates, ws)
+		delete(f.lastCold, ws)
+	}
 	f.mu.Unlock()
 	if gated {
-		f.retireGateViews(ws, "session_stopped")
+		f.retireGateViews(ws, gate, "session_stopped")
 	}
 	if !ok {
 		// A gate can stand with no session in the map; its retirement still
@@ -4018,7 +4031,7 @@ func (f *Fleet) retireReaped(ws ids.WorkspaceID) {
 	}
 	delete(f.sessions, ws)
 	f.movedLocked()
-	_, gated := f.coldGates[ws]
+	gate, gated := f.coldGates[ws]
 	delete(f.coldGates, ws)
 	delete(f.lastCold, ws)
 	f.noteReapLocked(ws, session.client)
@@ -4026,7 +4039,7 @@ func (f *Fleet) retireReaped(ws ids.WorkspaceID) {
 	f.logTransition(ws, "session_live", true, false,
 		dlog.Context{"reason": "shim_reaped", "shim_pid": session.client.PID()})
 	if gated {
-		f.retireGateViews(ws, "shim_reaped")
+		f.retireGateViews(ws, gate, "shim_reaped")
 	}
 
 	// The watcher is closed OUTSIDE the lock: closing joins whatever sink work

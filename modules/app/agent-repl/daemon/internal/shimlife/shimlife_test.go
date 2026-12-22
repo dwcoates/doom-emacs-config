@@ -107,3 +107,21 @@ func TestEveryStartCauseSaysWhetherTheUserStartedIt(t *testing.T) {
 		})
 	}
 }
+
+func TestEveryStandDownReasonSaysWhetherAStandingColdGateOutlivesIt(t *testing.T) {
+	keeps := map[StandDownReason]bool{
+		StandDownKeepaliveCycle: true, StandDownHibernate: true, StandDownCacheLapse: true, StandDownFold: true,
+		StandDownColdGate: true, StandDownSettingsVisit: true, StandDownIdle: true, StandDownCacheCold: true,
+		StandDownMergeQueued: true,
+		StandDownKill:        false, StandDownRebind: false, StandDownHandover: false, StandDownShutdown: false,
+		StandDownLanded: false, StandDownReplaced: false, StandDownUnstated: false,
+	}
+	for reason, want := range keeps {
+		t.Run(string(reason), func(t *testing.T) {
+			// Act / Assert
+			if got := reason.KeepsColdGate(); got != want {
+				t.Fatalf("%s.KeepsColdGate() = %v, want %v", reason, got, want)
+			}
+		})
+	}
+}

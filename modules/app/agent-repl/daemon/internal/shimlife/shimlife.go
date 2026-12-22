@@ -140,6 +140,23 @@ const (
 	StandDownUnstated StandDownReason = "unstated"
 )
 
+// KeepsColdGate reports whether a cold gate standing on the workspace outlives
+// a stand-down for R. A PARK KEEPS THE GATE: it leaves the conversation as it
+// stood, so the gate still holds the user's choice over it, and the gate is
+// itself what asks for its session's park (StandDownColdGate). The park used
+// to drop it: 2026-12-22 15:02:38, shim-handoff-daemon, a gate was gone 62ms
+// after it was raised. Every other stand-down ends the workspace's hold on the
+// conversation the gate asks about, and drops the gate with it.
+func (r StandDownReason) KeepsColdGate() bool {
+	switch r {
+	case StandDownKeepaliveCycle, StandDownHibernate, StandDownCacheLapse, StandDownFold,
+		StandDownColdGate, StandDownSettingsVisit, StandDownIdle, StandDownCacheCold, StandDownMergeQueued:
+		return true
+	default:
+		return false
+	}
+}
+
 type startKey struct{}
 
 type standDownKey struct{}

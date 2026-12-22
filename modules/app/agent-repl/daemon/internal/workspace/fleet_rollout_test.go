@@ -2592,6 +2592,9 @@ func TestAnInstallKeepsAGateWhoseAnswerIsInFlightAndDropsOneNobodyAnswers(t *tes
 			_, kept := f.fleet.coldGates[ws.ID]
 			gate, drawn := f.footer.coldGates[ws.ID]
 			retired := drawn && !gate.Standing
+			if rowRetired := len(f.feed.retired) == 1; rowRetired != tt.wantRetired {
+				t.Fatalf("retired feed rows = %v, want the gate's row retired %v", f.feed.retired, tt.wantRetired)
+			}
 			if kept != tt.wantKept || retired != tt.wantRetired {
 				t.Fatalf("gate kept %v, views retired %v; want kept %v, retired %v", kept, retired, tt.wantKept, tt.wantRetired)
 			}
