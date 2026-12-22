@@ -393,7 +393,7 @@ func (k *Keeper) sendBeat(ctx context.Context, ws ids.WorkspaceID, now time.Time
 	// 2026-11-27).
 	life, err := k.deps.Lifecycles.Of(ctx, ws)
 	if err != nil {
-		// The registry recorded the failure at ERROR as its owner.
+		// The registry recorded the failure as its owner.
 		k.beats[ws] = now.Add(BeatRetry)
 		return
 	}

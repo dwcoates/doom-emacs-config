@@ -377,7 +377,8 @@ func (c *controller) parkOnce(ctx context.Context, log dlog.Logger, ws ids.Works
 	// it (owner ruling, 2026-11-27).
 	life, ordinaryLife, err := c.deps.Lifecycles.Ordinary(ctx, ws)
 	if err != nil {
-		log.Error(why.op, "could not decide the workspace's lifecycle; its stand-down is dropped", dlog.WithCause(fields, err))
+		readFailed(log, why.op, logsite.Msg("could not decide the workspace's lifecycle; its stand-down is dropped"),
+			logsite.Msg("the lifecycle read ended when the stand-down's context was cancelled; the stand-down is dropped"), fields, err)
 		return parkFailed
 	}
 	if !ordinaryLife {
