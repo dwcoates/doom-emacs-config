@@ -2657,7 +2657,8 @@ The list is empty only for an `under' request, so a caller that sent
     (list :dir (agent-repl-wire-verbs--decode-string message 'dir json))))
 
 (defun agent-repl-wire-decode-forget-repository-error-merge-pending (json)
-  "Decode ForgetRepositoryMergePending from JSON into (:workspace REF :merge-state S)."
+  "Decode ForgetRepositoryMergePending from JSON.
+The result is (:workspace REF :merge-state S)."
   (let ((message "ForgetRepositoryMergePending"))
     (agent-repl-wire-verbs--check-keys message json '(workspace mergeState))
     (list :workspace (agent-repl-wire-verbs--decode-required-message

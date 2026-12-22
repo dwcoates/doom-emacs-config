@@ -151,6 +151,8 @@
 
 ;; Defined by roster.el.  Declared, never defined here.
 (declare-function agent-repl-roster-repository-of "agent-repl-roster" (id &optional roster))
+(declare-function agent-repl-roster-ws-repository "agent-repl-roster" (ws))
+(declare-function agent-repl-roster-ws-repository-lead "agent-repl-roster" (ws))
 (declare-function agent-repl-roster-walk "agent-repl-roster" (roster))
 (declare-function agent-repl-roster-merged-entries-sync "agent-repl-roster"
                   (conn &optional max-pages))
