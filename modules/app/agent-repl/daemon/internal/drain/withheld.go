@@ -202,7 +202,8 @@ func (c *controller) standDownWithheld(ctx context.Context, ws ids.WorkspaceID, 
 			c.log.Info(opWithheld, "a withheld workspace is no longer registered; nothing is stood down", fields)
 			return withheldSettled
 		}
-		c.log.Error(opWithheld, "could not read a withheld workspace's record; its stand-down is dropped", dlog.WithCause(fields, err))
+		readFailed(c.log, opWithheld, logsite.Msg("could not read a withheld workspace's record; its stand-down is dropped"),
+			logsite.Msg("the read of a withheld workspace's record was cut; its stand-down is dropped"), fields, err)
 		return withheldSettled
 	}
 	log := c.workspaceLog(record)
@@ -219,7 +220,8 @@ func (c *controller) standDownWithheld(ctx context.Context, ws ids.WorkspaceID, 
 	// the queue can hold it for hours (wsm.Workspace.Runs).
 	queued, err := bringup.MergeQueued(ctx, c.deps.DB, record)
 	if err != nil {
-		log.Error(opWithheld, "could not read whether the workspace has a merge queued; its stand-down is dropped", dlog.WithCause(fields, err))
+		readFailed(log, opWithheld, logsite.Msg("could not read whether the workspace has a merge queued; its stand-down is dropped"),
+			logsite.Msg("the read of whether the workspace has a merge queued was cut; its stand-down is dropped"), fields, err)
 		return withheldSettled
 	}
 	if queued {
@@ -246,7 +248,8 @@ func (c *controller) standDownWithheld(ctx context.Context, ws ids.WorkspaceID, 
 	}
 	session, found, err := c.deps.DB.Session(ctx, ws)
 	if err != nil {
-		log.Error(opWithheld, "could not read a withheld workspace's session; its stand-down is dropped", dlog.WithCause(fields, err))
+		readFailed(log, opWithheld, logsite.Msg("could not read a withheld workspace's session; its stand-down is dropped"),
+			logsite.Msg("the read of a withheld workspace's session was cut; its stand-down is dropped"), fields, err)
 		return withheldSettled
 	}
 	if !found || session.Terminal != nil {

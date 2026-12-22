@@ -396,7 +396,8 @@ func (c *controller) cycleDown(ctx context.Context, ws ids.WorkspaceID, beat tim
 			c.log.Info(op, "the workspace is no longer registered; nothing is stood down", fields)
 			return withheldSettled, CycleOutcome{Down: true, Why: "the workspace is no longer registered; nothing is stood down"}
 		}
-		c.log.Error(op, "could not read the workspace's record; its stand-down is dropped", dlog.WithCause(fields, err))
+		readFailed(c.log, op, logsite.Msg("could not read the workspace's record; its stand-down is dropped"),
+			logsite.Msg("the read of the workspace's record was cut; its stand-down is dropped"), fields, err)
 		return withheldSettled, CycleOutcome{Failed: true, Why: "could not read the workspace's record; its stand-down is dropped"}
 	}
 	log := c.workspaceLog(record)
@@ -426,7 +427,8 @@ func (c *controller) cycleDown(ctx context.Context, ws ids.WorkspaceID, beat tim
 	if lapseOwnsWithheld {
 		queued, err := bringup.MergeQueued(ctx, c.deps.DB, record)
 		if err != nil {
-			log.Error(op, "could not read whether the workspace has a merge queued; its stand-down is dropped", dlog.WithCause(fields, err))
+			readFailed(log, op, logsite.Msg("could not read whether the workspace has a merge queued; its stand-down is dropped"),
+				logsite.Msg("the read of whether the workspace has a merge queued was cut; its stand-down is dropped"), fields, err)
 			return withheldSettled, CycleOutcome{Failed: true, Why: "could not read whether the workspace has a merge queued; its stand-down is dropped"}
 		}
 		if record.Finished && !queued {
@@ -441,7 +443,8 @@ func (c *controller) cycleDown(ctx context.Context, ws ids.WorkspaceID, beat tim
 	}
 	session, found, err := c.deps.DB.Session(ctx, ws)
 	if err != nil {
-		log.Error(op, "could not read the workspace's session; its stand-down is dropped", dlog.WithCause(fields, err))
+		readFailed(log, op, logsite.Msg("could not read the workspace's session; its stand-down is dropped"),
+			logsite.Msg("the read of the workspace's session was cut; its stand-down is dropped"), fields, err)
 		return withheldSettled, CycleOutcome{Failed: true, Why: "could not read the workspace's session; its stand-down is dropped"}
 	}
 	if !found || session.Terminal != nil {
@@ -458,7 +461,8 @@ func (c *controller) cycleDown(ctx context.Context, ws ids.WorkspaceID, beat tim
 	if merge != nil {
 		waiting, err := c.mergeWaiting(ctx, ws, *merge)
 		if err != nil {
-			log.Error(op, "could not read whether the workspace's merge still waits in line; its park is dropped", dlog.WithCause(fields, err))
+			readFailed(log, op, logsite.Msg("could not read whether the workspace's merge still waits in line; its park is dropped"),
+				logsite.Msg("the read of whether the workspace's merge still waits in line was cut; its park is dropped"), fields, err)
 			return withheldSettled, CycleOutcome{Failed: true, Why: "could not read whether the workspace's merge still waits in line; its park is dropped"}
 		}
 		if !waiting {
