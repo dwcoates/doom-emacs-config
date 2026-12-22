@@ -3,6 +3,7 @@ package pageheld
 import (
 	"context"
 	"fmt"
+	"maps"
 	"slices"
 	"testing"
 	"time"
@@ -10,6 +11,7 @@ import (
 	"agent-repld/internal/clock/clocktest"
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/ids"
+	"agent-repld/internal/viewquiet"
 )
 
 // counts records what a table counted.
@@ -639,6 +641,129 @@ func TestACounterpartIsThePageItselfOrOneOfItsWorkspaceWhenEitherNamesNoEditor(t
 			// Assert
 			if ok != tt.wantOK || got != tt.want {
 				t.Fatalf("counterpart(%s) = %s, %v; want %s, %v", tt.page, got, ok, tt.want, tt.wantOK)
+			}
+		})
+	}
+}
+
+func TestTheSnapshotWhileQuietIsEmacssReport(t *testing.T) {
+	tests := []struct {
+		name  string
+		moves []bool
+		want  map[ids.WorkspaceID]LoadReason
+	}{
+		{name: "while the quiet state stands", moves: []bool{true}, want: map[ids.WorkspaceID]LoadReason{"suspended": LoadAllocated}},
+		{name: "once it ended", moves: []bool{true, false}, want: map[ids.WorkspaceID]LoadReason{"view-only": LoadUnreported}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			gate := viewquiet.New(nil)
+			tab := New(&counts{}, dlog.NewTestLogger(), WithQuiet(gate))
+			tab.Held(pg("suspended"), LoadAllocated, NoProcess)
+			view(tab, "view-only")
+
+			// Act
+			for _, quiet := range tt.moves {
+				gate.Set(quiet)
+			}
+
+			// Assert
+			if got := tab.Snapshot(); !maps.Equal(got, tt.want) {
+				t.Fatalf("snapshot = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestADisagreementIsConfirmedOnlyByTwoTicksOfOneWakingSpan(t *testing.T) {
+	tick := func(tab *Table, _ *viewquiet.Gate) { tab.Tick() }
+	enter := func(_ *Table, g *viewquiet.Gate) { g.Set(true) }
+	leave := func(_ *Table, g *viewquiet.Gate) { g.Set(false) }
+	reattach := func(tab *Table, _ *viewquiet.Gate) { view(tab, "a") }
+	type step = func(*Table, *viewquiet.Gate)
+	tests := []struct {
+		name  string
+		steps []step
+		want  []Cause
+	}{
+		{name: "ticks while quiet", steps: []step{enter, tick, tick}},
+		{name: "a tick before the quiet state and one after it", steps: []step{tick, enter, leave}},
+		{name: "ticks while quiet and one after it", steps: []step{enter, tick, tick, leave}},
+		{name: "a page that attaches again once the lid opens", steps: []step{enter, tick, leave, tick, reattach}},
+		{name: "a page still without its view two ticks after the lid opened", steps: []step{enter, tick, leave, tick}, want: []Cause{EmacsOnly}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			gate := viewquiet.New(nil)
+			tab := New(&counts{}, dlog.NewTestLogger(), WithQuiet(gate))
+			tab.Held(pg("a"), LoadShown, NoProcess)
+			for _, s := range tt.steps {
+				s(tab, gate)
+			}
+
+			// Act
+			var began []Cause
+			for _, d := range tab.Tick().Began {
+				began = append(began, d.Cause)
+			}
+
+			// Assert
+			if !slices.Equal(began, tt.want) {
+				t.Fatalf("began %v, want %v", began, tt.want)
+			}
+		})
+	}
+}
+
+func TestAStandingCauseWaitsOutTheQuietStateToClear(t *testing.T) {
+	// Arrange
+	gate := viewquiet.New(nil)
+	tab := New(&counts{}, dlog.NewTestLogger(), WithQuiet(gate))
+	tab.Held(pg("a"), LoadShown, NoProcess)
+	tab.Tick()
+	tab.Tick()
+	gate.Set(true)
+	view(tab, "a")
+
+	// Act
+	quiet := tab.Tick()
+	gate.Set(false)
+	waking := tab.Tick()
+
+	// Assert
+	if len(quiet.Cleared) != 0 || !slices.Equal(waking.Cleared, []Cause{EmacsOnly}) {
+		t.Fatalf("cleared %v while quiet, then %v; want emacs_only cleared by the waking tick alone", quiet.Cleared, waking.Cleared)
+	}
+}
+
+func TestEachQuietMoveIsRecordedWithWhatEachPartyHolds(t *testing.T) {
+	tests := []struct {
+		name    string
+		moves   []bool
+		message string
+	}{
+		{name: "it began", moves: []bool{true}, message: "the lid-closed quiet state began; the count follows Emacs's report and nothing is compared"},
+		{name: "it ended", moves: []bool{true, false}, message: "the lid-closed quiet state ended; the count follows the page views and they are compared again"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			log := dlog.NewTestLogger()
+			gate := viewquiet.New(nil)
+			tab := New(&counts{}, log, WithQuiet(gate))
+			tab.Held(pg("a"), LoadShown, NoProcess)
+
+			// Act
+			for _, quiet := range tt.moves {
+				gate.Set(quiet)
+			}
+
+			// Assert
+			rec, ok := dlog.FindRecord(log.Records(), dlog.RecordQuery{Level: "info", Operation: op, Message: tt.message})
+			if !ok || rec.Context["page_views"] != 0 || rec.Context["emacs_pages"] != 1 {
+				t.Fatalf("record = %+v, found %v; want no page view and one Emacs page", rec, ok)
 			}
 		})
 	}

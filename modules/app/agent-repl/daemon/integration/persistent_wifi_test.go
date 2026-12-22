@@ -133,6 +133,14 @@ func TestUnderAClosedLidLowPowerModeFollowsThePowerSource(t *testing.T) {
 		}
 	})
 
+	t.Run("a lid closed stops the held-page count's comparison", func(t *testing.T) {
+		// Assert: the held-page table heard the same quiet state.
+		d.AwaitLogRecord(d.RunLogPath(), "the held-page table heard the quiet state", func(r harness.LogRecord) bool {
+			return r.Operation == "daemon.pageheld.views" &&
+				r.Message == "the lid-closed quiet state began; the count follows Emacs's report and nothing is compared"
+		})
+	})
+
 	t.Run("losing AC power under the closed lid sets Low Power Mode", func(t *testing.T) {
 		// Act
 		d.PowerSource.Unplug()
