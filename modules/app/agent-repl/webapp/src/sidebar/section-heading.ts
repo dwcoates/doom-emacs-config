@@ -101,6 +101,22 @@ export function sectionMenuOptions(
 const PICK_REFUSED = "sidebar.section-menu-refused";
 
 /**
+ * Ask the daemon through CTX to show the section SHOWN, named LABEL in the
+ * log: the one `show_section` gesture every control that changes the shown
+ * section sends.
+ */
+export function showSection(ctx: DaemonContext, shown: RosterShownSection, label: string): void {
+  log.info("showing the {label} section", { operation: "sidebar.show-section", context: { section: shown.section.case } }, { label });
+  void sendGesture(
+    ctx,
+    "UpdateSidebarView",
+    PICK_REFUSED,
+    (client) => client.updateSidebarView(create(UpdateSidebarViewRequestSchema, { change: { case: "showSection", value: { section: shown } } })),
+    UpdateSidebarViewResponseSchema,
+  );
+}
+
+/**
  * Draw U's options (at PATH) in the menu of SECTION's heading, each pick
  * asking the daemon through CTX to show its section. A section drawn with no
  * heading is a broken invariant.
@@ -109,16 +125,6 @@ export function drawSectionMenu(section: HTMLElement, u: RosterSectionMenu, path
   const heading = headings.get(section);
   if (heading === undefined) throw new Error(`invariant: the section shown is drawn without its heading (${path})`);
   heading.setOptions(
-    sectionMenuOptions(u, path, (shown, label) => {
-      log.info("showing the {label} section", { operation: "sidebar.show-section", context: { section: shown.section.case } }, { label });
-      void sendGesture(
-        ctx,
-        "UpdateSidebarView",
-        PICK_REFUSED,
-        (client) =>
-          client.updateSidebarView(create(UpdateSidebarViewRequestSchema, { change: { case: "showSection", value: { section: shown } } })),
-        UpdateSidebarViewResponseSchema,
-      );
-    }),
+    sectionMenuOptions(u, path, (shown, label) => showSection(ctx, shown, label)),
   );
 }
