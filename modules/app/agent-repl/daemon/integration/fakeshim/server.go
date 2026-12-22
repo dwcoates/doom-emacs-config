@@ -733,6 +733,19 @@ func (s *server) settleTurn(agent, turn string, frame *conversationv1.AgentFrame
 	}
 }
 
+// noteQueryDeath ends every turn and all live work when UPDATE says the vendor
+// query died, as the real shim does: the dead query runs nothing, so nothing
+// of it is in flight for a later re-announcement or KillSession to state.
+func (s *server) noteQueryDeath(update *conversationv1.SessionUpdate) {
+	if update.GetQueryDied() == nil {
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.turnInFlight, s.adoptedTurn, s.joiningTurns = nil, nil, nil
+	s.liveNow, s.liveNowSet = nil, true
+}
+
 // endTurnUnwatched ends a turn with its terminal while no stream carries it:
 // the turn is settled exactly as a pushed terminal settles it, and the
 // terminal is filed into the agent's book, where a later reader finds it.

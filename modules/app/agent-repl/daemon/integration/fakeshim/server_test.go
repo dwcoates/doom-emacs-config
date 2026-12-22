@@ -673,6 +673,37 @@ func TestAKilledTurnIsNoLongerReannouncedInFlight(t *testing.T) {
 	}
 }
 
+// TestAQueryDeathLeavesNothingLive covers what a dead vendor query leaves: no
+// turn and no live work, so an unforced KillSession has nothing to refuse over.
+func TestAQueryDeathLeavesNothingLive(t *testing.T) {
+	tests := []struct {
+		name     string
+		update   *conversationv1.SessionUpdate
+		wantLive bool
+	}{
+		{name: "the query died", update: &conversationv1.SessionUpdate{Update: &conversationv1.SessionUpdate_QueryDied{QueryDied: &conversationv1.SessionQueryDied{}}}},
+		{name: "another session update", update: &conversationv1.SessionUpdate{Update: &conversationv1.SessionUpdate_Diagnostics{Diagnostics: &conversationv1.SessionDiagnostics{}}}, wantLive: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			srv := newServer(NewRecorder(), Profile{}, nil)
+			srv.noteVendorSession(&shimv1.StartSessionResponse{Result: &shimv1.StartSessionResponse_Success{Success: &shimv1.StartSessionSuccess{
+				Session: &conversationv1.SessionStarted{VendorSessionId: "vendor-1", LiveWork: []*conversationv1.AgentDetachedWork{{}}},
+			}}})
+			srv.openTurn(&conversationv1.TurnId{Value: "turn-1"})
+
+			// Act
+			srv.noteQueryDeath(tt.update)
+
+			// Assert
+			if live := srv.liveState(); (live != nil) != tt.wantLive {
+				t.Fatalf("live state = %v, want live %v", live, tt.wantLive)
+			}
+		})
+	}
+}
+
 // TestTheReannouncementStatesTheLiveWorkSetLast covers set_live_work: once a
 // membership is stated, every later re-announcement carries it, as the real
 // shim's reannounceStart recomputes what is live now.

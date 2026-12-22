@@ -591,6 +591,7 @@ func (p *process) pushSessionUpdate(payload []byte) Reply {
 	if diagnostics := u.GetDiagnostics(); diagnostics != nil && diagnostics.GetShimBuild() == "" {
 		diagnostics.ShimBuild = p.srv.buildSHA()
 	}
+	p.srv.noteQueryDeath(u)
 	p.srv.sessions.publish(u)
 	return Reply{OK: true, Count: p.srv.sessions.count()}
 }
