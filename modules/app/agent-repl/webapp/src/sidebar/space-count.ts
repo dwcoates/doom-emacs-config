@@ -9,7 +9,7 @@
  * IT IS NO FOLD INDICATOR. A folded workspace row's "(N)" (`fold-hides.ts`)
  * says how many its fold hides and shows only while folded; the space's count
  * is its own element in its own class, so the fold's show rule never reaches
- * it. The box's `data-fold-hides` stays only as what the strike-through reads.
+ * it. A space's header strike reads the box's folded class alone.
  *
  * THE DAEMON COUNTS (frontend.v1.RosterOpenRowSpaceSubsection.count,
  * RosterOpenRowSpaceOneShots.count, RosterOpenRowSpaceMergeQueue.count,

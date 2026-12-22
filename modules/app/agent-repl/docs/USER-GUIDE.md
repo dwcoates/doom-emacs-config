@@ -1064,10 +1064,11 @@ The top bar's phone chip, on the left after the account and just left of the wif
   - A repository's own workspaces stand at its left edge, level with its subsections' headers, and always above all its subsections; a subsection's workspaces, and a workspace's children, stand one step in under it, along a line.
     - Dragging reorders a repository's own workspaces among themselves and its subsections among themselves; a workspace dropped on a subsection joins it.
   - A subsection, the one-shots space and the merge queue show how many workspaces they hold after their name, folded or not, as in "Release notes 2"; a repository shows no count.
-  - A folded repository, subsection or workspace has its name struck through only while the fold hides a workspace.
-    - A folded workspace also shows "(N)" beside its name: the workspaces its fold hides, at every depth, a hidden child's own hidden children included.
+  - A folded space (a repository, a subsection, the one-shots space or the merge queue) always has its name struck through, even when its fold hides nothing.
+  - A folded workspace with children has its name struck through only while the fold hides a workspace.
+    - It then also shows "(N)" beside its name: the workspaces its fold hides, at every depth, a hidden child's own hidden children included.
     - A workspace the fold still shows (working, unread, selected, or above one of those) is not counted.
-    - A folded box that hides nothing, empty or with every workspace shown, shows neither.
+    - A folded workspace row that hides nothing, every workspace under it still shown, has no strike and no "(N)".
 - **While a deploy hands over from a daemon of an older build, "OPEN" says so in place of its workspaces.**
   - It reads that the daemon is mid-deploy and that the open workspaces return when the new build takes over.
   - Its heading opens no section menu, and nothing in the rail folds, until then.
