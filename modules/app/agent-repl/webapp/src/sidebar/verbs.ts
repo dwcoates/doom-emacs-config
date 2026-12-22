@@ -296,12 +296,16 @@ const FINISH_OUTCOME_LABELS: Readonly<Record<FinishOutcome, string>> = {
  * THE FINISH CHOICE: what finishing does, and one button per outcome, each
  * sending FinishWorkspace with that outcome. There is no default: the reader
  * picks one. Every control that finishes a workspace draws this (the rail's
- * Finish, the footer's child X).
+ * Finish, the footer's child X, the cold gate's close).
+ *
+ * SENT is told of each finish as it leaves, with the promise that settles once
+ * it is answered, so a card with controls of its own can hold them meanwhile.
  */
 export function drawFinishChoice(
   sc: Pick<SidebarContext, "ctx">,
   workspace: WorkspaceRef,
   kind: RowKind,
+  sent?: (outcome: FinishOutcome, answered: Promise<boolean>) => void,
 ): HTMLElement {
   const confirm = document.createElement("div");
   confirm.className = "sb-confirm sb-confirm-finish";
@@ -320,7 +324,8 @@ export function drawFinishChoice(
     go.addEventListener("click", (event) => {
       event.preventDefault();
       event.stopPropagation();
-      void fireVerb(go, finishWorkspaceCall(sc, workspace, outcome));
+      const answered = fireVerb(go, finishWorkspaceCall(sc, workspace, outcome));
+      sent?.(outcome, answered);
     });
     confirm.appendChild(go);
   }
@@ -747,14 +752,14 @@ function stderrSuffix(stderr: string): string {
 /**
  * KillWorkspace's own arms: none. A kill leaves the workspace open, so no
  * family rule refuses it, and every arm it answers is one of the cross-cutting
- * four. A table, because the feed's cold gate offers the same kill and words
- * its refusal from the same table.
+ * four.
  */
-export const KILL_WORKSPACE_SENTENCES = {} satisfies SentenceTable;
+const KILL_WORKSPACE_SENTENCES = {} satisfies SentenceTable;
 
 /**
  * SetWorkspaceBacklogged's own arms: the family rules a hide and a show keep. A
- * table, for the cold gate's hide as for KILL_WORKSPACE_SENTENCES.
+ * table, because the feed's cold gate offers the same hide and words its
+ * refusal from it.
  */
 export const SET_WORKSPACE_BACKLOGGED_SENTENCES = {
   hasOpenChildren: (v: WorkspaceHasOpenChildren) =>
@@ -953,7 +958,7 @@ export function buildRevertMergeRequest(workspace: WorkspaceRef): OpenWorkspaceR
 
 /**
  * The one FinishWorkspace call every finish control runs, for OUTCOME: the
- * rail's Finish choice and the footer's child X.
+ * rail's Finish choice, the footer's child X and the cold gate's close.
  */
 export function finishWorkspaceCall(
   sc: Pick<SidebarContext, "ctx">,

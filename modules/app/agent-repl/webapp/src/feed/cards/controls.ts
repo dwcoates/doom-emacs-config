@@ -111,13 +111,18 @@ export async function whileInFlight<T>(
   buttons: readonly Control[],
   fn: () => Promise<T>,
 ): Promise<{ value: T } | { failed: unknown }> {
-  for (const button of buttons) button.disabled = true;
+  latch(buttons);
   try {
     return { value: await fn() };
   } catch (err) {
-    for (const button of buttons) button.disabled = false;
+    release(buttons);
     return { failed: err };
   }
+}
+
+/** Hold the controls inert while a call one of them made is in flight. */
+export function latch(buttons: readonly Control[]): void {
+  for (const button of buttons) button.disabled = true;
 }
 
 /** Give the controls back after an answer the card drew in place. */

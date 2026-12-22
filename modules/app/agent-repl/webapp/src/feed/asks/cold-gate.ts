@@ -42,10 +42,12 @@
  * about the gate: the gate keeps standing for whenever the workspace is shown
  * again.
  *
- * KILLING THE WORKSPACE IS NOT A REMEDIATION EITHER (owner request,
- * 2026-10-17). The grey "kill workspace" button ending the row sends
- * `KillWorkspace` — the same forced session death the sidebar's Kill sends,
- * which leaves the workspace open — and answers nothing about the gate.
+ * CLOSING THE WORKSPACE IS NOT A REMEDIATION EITHER. The grey "close
+ * workspace" button ending the row (owner requests, 2026-10-17 and
+ * 2026-12-21) opens the one finish choice every finish control draws
+ * (`drawFinishChoice`): delivered or abandoned, each sending
+ * `FinishWorkspace`. It answers nothing about the gate. A finish the daemon
+ * cannot carry out now, held prompts included, is refused at its button.
  *
  * EVERY COMPACT VALUE IS ECHOED FROM THE MENU. The summarizer is the served
  * `AgentModel` handed back whole; the scope is one of the served enum values.
@@ -55,16 +57,16 @@
 import type { DescMessage, Message } from "@bufbuild/protobuf";
 import { closeStandingNewsDigest } from "../../news-digest/news-digest.js";
 import { createControl, type Control } from "../../control.js";
+import { queryAll } from "../../dom.js";
 import { formatTickedAge } from "../../duration.js";
 import { onCompactionProgress } from "../../footer/progress.js";
 import { formatTokens } from "../../format.js";
 import { coldGateFigureColor } from "../../pressure-color.js";
-import { createLogger, type LogMessage } from "../../log.js";
+import { createLogger } from "../../log.js";
 import {
   AnswerColdGateResponseSchema,
   type AnswerColdGateReopenFailed,
 } from "../../../../proto/gen/ts/agentrepl/v1/endpoint_answer_cold_gate_pb";
-import { KillWorkspaceResponseSchema } from "../../../../proto/gen/ts/agentrepl/v1/endpoint_kill_workspace_pb";
 import { SetWorkspaceBackloggedResponseSchema } from "../../../../proto/gen/ts/agentrepl/v1/endpoint_set_workspace_backlogged_pb";
 import type { AgentModel } from "../../../../proto/gen/ts/conversation/v1/api_pb";
 import { SessionCompactScope } from "../../../../proto/gen/ts/conversation/v1/session_pb";
@@ -86,15 +88,15 @@ import { callUnary } from "../../rpc/unary.js";
 import {
   clearRefusals,
   drawMalformedRefusal,
+  latch,
   refusal,
   release,
   whileInFlight,
 } from "../cards/controls.js";
 import { callFailure, refusalOf, type Cause, type SentenceTable } from "../../rpc/refuse.js";
 import {
-  buildKillWorkspaceRequest,
   buildSetWorkspaceBackloggedRequest,
-  KILL_WORKSPACE_SENTENCES,
+  drawFinishChoice,
   SET_WORKSPACE_BACKLOGGED_SENTENCES,
 } from "../../sidebar/verbs.js";
 import { armName } from "../renderers.js";
@@ -137,9 +139,9 @@ export const COLD_GATE_COPY = {
     label: "hide workspace",
     hint: "move this workspace to the sidebar's backlog; the gate stands until it is shown again",
   },
-  kill: {
-    label: "kill workspace",
-    hint: "end this workspace's session; the worktree and branch survive",
+  close: {
+    label: "close workspace",
+    hint: "finish this workspace as delivered or abandoned; its worktree is removed and the branch stays",
   },
   /** {held} is the served count of prompts held at the gate, worded by heldPromptsPhrase. */
   compactAndResume: {
@@ -444,21 +446,27 @@ function drawActions(
   // PAY GOES LAST OF THE REMEDIATIONS, in red (owner request, 2026-10-06): it
   // is the weightiest choice on the gate, so it takes the end of their run and
   // the red border; clear takes the place and the border pay had.
-  // HIDE AND KILL WORKSPACE FOLLOW PAY, in grey (owner requests, 2026-10-13
+  // HIDE AND CLOSE WORKSPACE FOLLOW PAY, in grey (owner requests, 2026-10-13
   // and 2026-10-17): neither is a remediation, so both sit past pay, the last
-  // of them. KILL ENDS THE ROW, with hide to its left in a lighter grey (owner
-  // request, 2026-10-19).
+  // of them. CLOSE ENDS THE ROW, with hide to its left in a lighter grey
+  // (owner request, 2026-10-19).
   const hide = gateButton("cold-gate-hide", ["data-cold-gate-hide", ""], COLD_GATE_COPY.hide, buttons);
-  const kill = gateButton("cold-gate-kill", ["data-cold-gate-kill", ""], COLD_GATE_COPY.kill, buttons);
-  row.append(clear, pay, hide, kill);
+  const close = gateButton("cold-gate-close", ["data-cold-gate-close", ""], COLD_GATE_COPY.close, buttons);
+  row.append(clear, pay, hide, close);
+  const closeChoice = drawCloseChoice(rc, buttons);
+  actions.append(closeChoice);
   pay.addEventListener("click", () => {
     void answer(rc, actions, buttons, progress, { kind: "pay" });
   });
   clear.addEventListener("click", () => {
     void answer(rc, actions, buttons, progress, { kind: "clear" });
   });
-  kill.addEventListener("click", () => {
-    void killWorkspace(rc, actions, buttons);
+  close.addEventListener("click", () => {
+    closeChoice.hidden = !closeChoice.hidden;
+    log.debug("the reader {action} the close choice", {
+      operation: "feed.asks.cold-gate.close-toggled",
+      context: { open: !closeChoice.hidden },
+    }, { action: closeChoice.hidden ? "closed" : "opened" });
   });
   hide.addEventListener("click", () => {
     void hideWorkspace(rc, actions, buttons);
@@ -688,77 +696,52 @@ async function answer(
  * again when the workspace is shown. The landing elsewhere is the daemon's, as
  * for every hide.
  */
-function hideWorkspace(rc: RowContext, actions: HTMLElement, buttons: readonly Control[]): Promise<void> {
-  return workspaceVerbFromGate(rc, actions, buttons, {
-    verb: "hide",
-    message: log.message("hiding the workspace from a cold gate"),
+async function hideWorkspace(rc: RowContext, actions: HTMLElement, buttons: readonly Control[]): Promise<void> {
+  log.info("hiding the workspace from a cold gate", {
+    operation: "feed.asks.cold-gate.hide",
+    context: { workspace: rc.ctx.workspace.id },
+  });
+  await callFromGate(rc, actions, buttons, {
     rpc: "SetWorkspaceBacklogged",
     call: (client) => client.setWorkspaceBacklogged(buildSetWorkspaceBackloggedRequest(rc.ctx.workspace, true)),
     schema: SetWorkspaceBackloggedResponseSchema,
     own: SET_WORKSPACE_BACKLOGGED_SENTENCES,
+    malformedOperation: "feed.asks.cold-gate.hide.malformed-refusal",
   });
 }
 
 /**
- * Kill the workspace's session, and nothing else: the gate is not answered,
- * and the workspace stays open, as for every kill.
+ * The close button's finish choice, hidden until the button opens it. It is
+ * the shared finish choice, so the call and its refusals are the sidebar's;
+ * this adds the record that the close came from a gate, and the latch.
+ *
+ * ONE CALL AT A TIME LEAVES THE CARD. The outcome buttons join BUTTONS, so a
+ * gate answer or a hide in flight holds them inert, and a finish in flight
+ * holds every button in turn. Two calls therefore never overlap, and neither
+ * can give back a button the other still holds.
  */
-function killWorkspace(rc: RowContext, actions: HTMLElement, buttons: readonly Control[]): Promise<void> {
-  return workspaceVerbFromGate(rc, actions, buttons, {
-    verb: "kill",
-    message: log.message("killing the workspace from a cold gate"),
-    rpc: "KillWorkspace",
-    // NO op_id: the synchronous form, which answers `success` or `error` and
-    // never `accepted`.
-    call: (client) => client.killWorkspace(buildKillWorkspaceRequest(rc.ctx.workspace)),
-    schema: KillWorkspaceResponseSchema,
-    own: KILL_WORKSPACE_SENTENCES,
+function drawCloseChoice(rc: RowContext, buttons: Control[]): HTMLElement {
+  const choice = drawFinishChoice(rc, rc.ctx.workspace, "workspace", (outcome, answered) => {
+    log.info("closing the workspace from a cold gate", {
+      operation: "feed.asks.cold-gate.close",
+      context: { workspace: rc.ctx.workspace.id, outcome },
+    });
+    latch(buttons);
+    void answered.finally(() => release(buttons));
   });
-}
-
-/**
- * ONE WORKSPACE VERB FROM THE GATE'S ROW, which is not a remediation: logged
- * under `feed.asks.cold-gate.<verb>` with the workspace it acts on, and refused
- * with the cross-cutting four and the verb's own arms (SPEC.own).
- */
-export async function workspaceVerbFromGate<Res extends GateResponse>(
-  rc: RowContext,
-  actions: HTMLElement,
-  buttons: readonly Control[],
-  spec: {
-    verb: "hide" | "kill";
-    message: LogMessage;
-    rpc: string;
-    call: (client: AgentReplClient) => Promise<Res>;
-    schema: DescMessage;
-    /** The verb's own arms, worded as the sidebar words the same verb. */
-    own: SentenceTable;
-  },
-): Promise<void> {
-  log.log("info", spec.message, {
-    operation: `feed.asks.cold-gate.${spec.verb}`,
-    context: { workspace: rc.ctx.workspace.id },
-  });
-  await callFromGate(rc, actions, buttons, {
-    rpc: spec.rpc,
-    call: spec.call,
-    schema: spec.schema,
-    own: spec.own,
-    malformedOperation: `feed.asks.cold-gate.${spec.verb}.malformed-refusal`,
-  });
+  choice.hidden = true;
+  buttons.push(...queryAll<Control>(choice, "[data-outcome]"));
+  return choice;
 }
 
 /**
  * A response whose result is the `success` or `error` arm every gate call
- * answers. `accepted` is KillWorkspace's asynchronous form, answered only to a
- * request carrying an op_id, which no gate call sends: it is typed here so the
- * kill response fits, and is refused as an unreachable arm if it ever arrives.
+ * answers.
  */
 type GateResponse = Message & {
   result:
     | { case: "success"; value: unknown }
     | { case: "error"; value: { cause: Cause } }
-    | { case: "accepted"; value: unknown }
     | { case: undefined; value?: undefined };
 };
 

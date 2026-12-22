@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { createControl, type Control } from "../../src/control.js";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { create } from "@bufbuild/protobuf";
 import { captureLogRecords, forwardedRecord, forwardedRecords } from "../log-capture.js";
 import { isHandoverArm } from "../../src/sidebar/handover.js";
@@ -253,6 +253,14 @@ describe("the two verbs that ask first", () => {
       el.getAttribute("data-outcome"),
     );
     expect(outcomes).toEqual(["delivered", "abandoned"]);
+  });
+
+  it.each(["delivered", "abandoned"] as const)("tells its caller of a %s finish as it is sent", async (outcome) => {
+    const t = target();
+    const sent = vi.fn<(outcome: string, answered: Promise<boolean>) => void>();
+    const choice = drawFinishChoice(t.sc, t.workspace, t.kind, sent);
+    await click(choice.querySelector(`[data-outcome="${outcome}"]`) as Element);
+    expect(sent.mock.calls).toEqual([[outcome, expect.any(Promise)]]);
   });
 
   it("says a finish removes the worktree and keeps the branch", () => {

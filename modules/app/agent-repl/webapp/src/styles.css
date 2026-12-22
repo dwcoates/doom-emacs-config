@@ -8360,6 +8360,26 @@ bubble-body.bubble-body { display: block; }
 /* The submenu the compact row opens: the summarizer and the scope, each a small
    list of radios, then the send. Inset and ruled off, so it reads as belonging
    to the row above it rather than as a fourth choice. */
+/* The close button's finish choice (delivered or abandoned), ruled off under
+   the row like the compact submenu. */
+.cold-gate .sb-confirm {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.4rem;
+  margin-top: 0.4rem;
+  padding-top: 0.4rem;
+  border-top: 1px solid var(--cold-gate-heat, var(--revival-gate-border));
+}
+.cold-gate .sb-confirm[hidden] { display: none; }
+.cold-gate .sb-confirm-note { flex-basis: 100%; text-align: center; color: var(--muted); font-size: 0.75rem; }
+.cold-gate .sb-confirm-go {
+  border: 1.5px solid var(--err);
+  border-radius: 6px;
+  color: var(--err);
+  padding: 0.1rem 0.5rem;
+  cursor: pointer;
+}
 .cold-gate-submenu {
   margin-top: 0.4rem;
   padding: 0.4rem 0 0.2rem 0.9rem;
@@ -8401,11 +8421,11 @@ bubble-body.bubble-body { display: block; }
    choice, so it is red and last on the row; clear takes the border pay had. */
 .cold-gate-buttons > ar-button.cold-gate-clear { color: var(--fg); border-color: var(--info-tokens); }
 .cold-gate-buttons > ar-button.cold-gate-direct { border-color: var(--err); }
-/* HIDE AND KILL WORKSPACE ARE GREY (owner requests, 2026-10-13 and
+/* HIDE AND CLOSE WORKSPACE ARE GREY (owner requests, 2026-10-13 and
    2026-10-17): last on the row, and not remediations, so they wear grey
-   rather than any remediation's color. Kill wears the muted grey; hide, a
+   rather than any remediation's color. Close wears the muted grey; hide, a
    noticeably lighter one (owner request, 2026-10-19). */
-.cold-gate-buttons > ar-button.cold-gate-kill { color: var(--muted); border-color: var(--muted); }
+.cold-gate-buttons > ar-button.cold-gate-close { color: var(--muted); border-color: var(--muted); }
 .cold-gate-buttons > ar-button.cold-gate-hide { color: var(--cold-gate-hide-grey); border-color: var(--cold-gate-hide-grey); }
 /* Borders half again as thick as the shared 1px (owner request, 2026-10-03). */
 .cold-gate-buttons > ar-button { border-width: 1.5px; }

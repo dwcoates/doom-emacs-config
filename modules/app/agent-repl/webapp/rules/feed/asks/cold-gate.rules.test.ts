@@ -63,7 +63,7 @@ describe("the hide workspace button", () => {
   it.each([
     ["light", "--muted: #6b7280;", "--cold-gate-hide-grey: #a3a8b1;"],
     ["dark", "--muted: #898782;", "--cold-gate-hide-grey: #bdbbb5;"],
-  ])("wears a grey noticeably lighter than kill's in the %s theme", (_theme, muted, hide) => {
+  ])("wears a grey noticeably lighter than close's in the %s theme", (_theme, muted, hide) => {
     // Arrange
     const lightness = (decl: string): number => {
       const hex = /#([0-9a-f]{6});$/.exec(decl)?.[1];
@@ -79,10 +79,10 @@ describe("the hide workspace button", () => {
   });
 });
 
-describe("the kill workspace button", () => {
+describe("the close workspace button", () => {
   it("is drawn grey", () => {
     expect(
-      css.includes(".cold-gate-buttons > ar-button.cold-gate-kill { color: var(--muted); border-color: var(--muted); }"),
+      css.includes(".cold-gate-buttons > ar-button.cold-gate-close { color: var(--muted); border-color: var(--muted); }"),
     ).toBe(true);
   });
 });

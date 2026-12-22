@@ -30,10 +30,10 @@ import {
   type SetWorkspaceBackloggedResponse,
 } from "../../../../proto/gen/ts/agentrepl/v1/endpoint_set_workspace_backlogged_pb";
 import {
-  KillWorkspaceResponseSchema,
-  type KillWorkspaceRequest,
-  type KillWorkspaceResponse,
-} from "../../../../proto/gen/ts/agentrepl/v1/endpoint_kill_workspace_pb";
+  FinishWorkspaceResponseSchema,
+  type FinishWorkspaceRequest,
+  type FinishWorkspaceResponse,
+} from "../../../../proto/gen/ts/agentrepl/v1/endpoint_finish_workspace_pb";
 import {
   FeedIdSchema,
   FeedRowSchema,
@@ -63,7 +63,7 @@ export interface AskScript {
   draft?: UpdateQuestionDraftResponse;
   coldGate?: AnswerColdGateResponse;
   hide?: SetWorkspaceBackloggedResponse;
-  kill?: KillWorkspaceResponse;
+  finish?: FinishWorkspaceResponse;
   /** Throw instead of answering, standing in for a call that did not land. */
   fail?: boolean;
   /**
@@ -83,7 +83,7 @@ export interface AskCalls {
   draft: UpdateQuestionDraftRequest[];
   coldGate: AnswerColdGateRequest[];
   hide: SetWorkspaceBackloggedRequest[];
-  kill: KillWorkspaceRequest[];
+  finish: FinishWorkspaceRequest[];
 }
 
 export interface AskHarness {
@@ -93,7 +93,7 @@ export interface AskHarness {
 
 /** A row context on a card row, with the ask cards' verbs scripted. */
 export function askHarness(script: AskScript = {}, previous?: HTMLElement): AskHarness {
-  const calls: AskCalls = { permission: [], draft: [], coldGate: [], hide: [], kill: [] };
+  const calls: AskCalls = { permission: [], draft: [], coldGate: [], hide: [], finish: [] };
   const transport = createRouterTransport(({ service }) => {
     service(AgentRepl, {
       answerPermission: (req) => {
@@ -128,12 +128,12 @@ export function askHarness(script: AskScript = {}, previous?: HTMLElement): AskH
           create(SetWorkspaceBackloggedResponseSchema, { result: { case: "success", value: {} } })
         );
       },
-      killWorkspace: (req) => {
-        calls.kill.push(req);
+      finishWorkspace: (req) => {
+        calls.finish.push(req);
         if (script.fail === true) throw scriptedFailure(script);
         return (
-          script.kill ??
-          create(KillWorkspaceResponseSchema, { result: { case: "success", value: {} } })
+          script.finish ??
+          create(FinishWorkspaceResponseSchema, { result: { case: "success", value: {} } })
         );
       },
     });
