@@ -1,7 +1,7 @@
 /**
  * The one control (src/control.ts): nothing in src builds a `<button>`, gives
- * an element the button role or disables a row of controls by hand, and the
- * stylesheet styles no native button.
+ * an element the button role, disables a row of controls or claims a click by
+ * hand, and the stylesheet styles no native button.
  */
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -85,5 +85,16 @@ describe("whileControlsDisabled", () => {
     const handRolled = files.filter(([, code]) => /\bsetControlsDisabled\(/.test(code)).map(([file]) => file);
     // Assert
     expect(handRolled).toEqual([]);
+  });
+});
+
+describe("onOwnClick", () => {
+  it("is what every click listener claiming its click goes through", () => {
+    // Arrange
+    const handRolled = /addEventListener\("click",[^\n]*\{\n\s*\w+\.(?:preventDefault|stopPropagation)\(\);\n\s*\w+\.(?:preventDefault|stopPropagation)\(\);/;
+    // Act
+    const files = [...codeUnder(SRC)].filter(([, code]) => handRolled.test(code)).map(([file]) => file);
+    // Assert: control.ts is onOwnClick's own listener.
+    expect(files).toEqual(["control.ts"]);
   });
 });

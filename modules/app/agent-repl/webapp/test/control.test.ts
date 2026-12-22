@@ -431,16 +431,4 @@ describe("onOwnClick", () => {
     // Assert
     expect(event.defaultPrevented).toBe(true);
   });
-
-  it("is what every click listener claiming its click goes through", () => {
-    // Arrange
-    const sources = import.meta.glob<string>("../src/**/*.{ts,tsx}", { query: "?raw", import: "default", eager: true });
-    const handRolled = /addEventListener\("click",[^\n]*\{\n\s*\w+\.(?:preventDefault|stopPropagation)\(\);\n\s*\w+\.(?:preventDefault|stopPropagation)\(\);/;
-
-    // Act
-    const files = Object.keys(sources).filter((file) => file !== "../src/control.ts" && handRolled.test(sources[file]));
-
-    // Assert
-    expect(files).toEqual([]);
-  });
 });

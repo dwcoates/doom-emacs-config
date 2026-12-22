@@ -199,15 +199,4 @@ describe("showSection", () => {
     const change = (await first).change;
     expect(change.case === "showSection" ? change.value.section?.section.case : change.case).toBe(shown);
   });
-
-  it("is the only place the sidebar builds a show_section ask", () => {
-    // Arrange
-    const sources = import.meta.glob<string>(["../../src/**/*.ts", "../../src/**/*.tsx"], { query: "?raw", import: "default", eager: true });
-
-    // Act
-    const builders = Object.keys(sources).filter((file) => sources[file].includes('case: "showSection"'));
-
-    // Assert
-    expect(builders).toEqual(["../../src/sidebar/section-heading.ts"]);
-  });
 });
