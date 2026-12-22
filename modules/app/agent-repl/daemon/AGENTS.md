@@ -981,7 +981,8 @@ See ARCHITECTURE.md "State root layout": `daemon.addr`, `wsm.db`,
 `logs/daemon.run.log`, the per-workspace sink targets in `logs/`,
 `sock/<workspace-id>.sock`, `intent/manifest.json`,
 `output/workspace_commands_*.json`, `held-prompts/held_*.json` (the
-held-prompt ingress: ARCHITECTURE.md "heldingress"), `merge-logs/`.
+held-prompt ingress: ARCHITECTURE.md "heldingress"), `vendor/` (each held
+vendor child's socket and files), `merge-logs/`.
 
 ## Wiring (wave 3: the graph is complete)
 
@@ -1993,7 +1994,7 @@ after its re-announced start, so a boot that adopts it restarts it the same
 way. The footer's `query_died` line reads "restarting the session" and comes
 down at the session's next start.
 
-## A handover never waits on work; a shim replacement does
+## A handover never waits on work, and neither does a shim replacement that carries it
 
 Owner ruling, 2026-09-27. A handover transfer asks the bounce registry for
 `bounce.GateDispatchQuiet`: it is decided under the per-workspace delivery lock
@@ -2002,11 +2003,29 @@ settle) and does NOT wait for a turn or detached work. The
 transfer detaches the shim (never kills it) and the successor adopts it
 mid-turn. The layout restart's stand-down asks for the same gate (owner
 ruling, 2026-09-30) and carries the same carry (see "A breaking state layout
-change is rolled out stop-then-start"). Only a shim REPLACEMENT (stale build,
-restart verb, log ceiling) keeps `bounce.GateFreeness`; the restart verb
-asks for it FORCED, so the registry takes it at once (see "A restart is
-immediate, and a vendor start is retried").
+change is rolled out stop-then-start"). A shim REPLACEMENT asks for
+`bounce.GateFreeness`; the restart verb asks for it FORCED, so the registry
+takes it at once (see "A restart is immediate, and a vendor start is retried").
 
+- **A stale build or a log at its ceiling carries the running work** (owner
+  ruling, 2026-12-21). Its request says `bounce.Request.CarriesWork`, so the
+  registry runs it over work in flight, and `rollout.carryWork`
+  (`internal/rollout/carrywork.go`) moves the session: the fresh shim's
+  `DescribeCarry`, the old shim's `DetachSession`, `Watcher.LetGo`, the old
+  shim's exit, then `Fleet.TakeUp`. The why and the order are that file's
+  opening comment; the whole procedure across the shim is
+  `docs/developer/shim-lifecycle.md`, "A stale shim is replaced under its
+  running work".
+  - The other reasons (`skills_changed`, `rename`, `query_died`, the restart
+    verb) exist to start a NEW vendor process, so they never carry.
+  - Work that cannot be carried makes it an ordinary deferral, waiting for
+    freeness; a session that was only busy (`bounce.ErrCarryBusy`) is asked
+    again at its work's next edge.
+  - A verb that asks for the shim meanwhile waits (`Fleet.HoldVerbs`), so none
+    reaches a shim that is letting its session go. Keep-alives do not wait.
+  - The WATCHER OUTLIVES THE SHIM (`internal/sessionwatcher/handover.go`): the
+    turn, the live work and every wait on them stand through the move, and only
+    `Watcher.Lost` ends them, as a dead shim does.
 - **The shim's refusal defers a replacement; it is never forced.** An
   unforced replacement's stand-down (`rollout.standDown`) that the shim
   refuses as `live` answers `rollout.ErrStandDownLive` at once (INFO, no

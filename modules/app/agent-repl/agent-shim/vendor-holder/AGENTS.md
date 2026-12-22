@@ -51,7 +51,8 @@ The rules, each one load-bearing:
 - **No client, no reading.** With no client attached the holder stops reading
   the child's stdout, so the pipe fills and the child STALLS on its next
   write. Nothing is buffered beyond one 64KB chunk in hand, and nothing is
-  lost. Grounded 2026-11-30 against claude 2.1.311: a child detached for 60s
+  lost. Grounded 2026-11-30 against claude 2.1.311 (and 60s without a client
+  again 2026-12-21 against 2.1.354, nothing lost): a child detached for 60s
   mid-turn held its memory flat (294MB to 309MB) and resumed the turn the
   moment the next client read.
 - **The client closing its end ends the child's stdin.** That is exactly how
@@ -78,8 +79,9 @@ holder's group ends both.
 
 ## Why the vendor accepts a second client
 
-Grounded 2026-11-30 against claude 2.1.311 (SDK 0.3.311), driving one child
-from two SDK queries in turn:
+Grounded 2026-11-30 against claude 2.1.311 (SDK 0.3.311) and again 2026-12-21
+against claude 2.1.354 (SDK 0.3.354), driving one child from two SDK queries in
+turn:
 
 - A second `initialize` is answered `success`, and the conversation continues.
 - Hooks and in-process MCP servers re-register: each hook fires once, and calls
@@ -94,7 +96,7 @@ from two SDK queries in turn:
 
 ## Where the binary lives
 
-`bin/build-frontend.sh holder` builds it to `~/.cache/agent-repl/bin/vendor-holder`.
+`bin/build-frontend.sh vendor-holder` builds it to `~/.cache/agent-repl/bin/vendor-holder`.
 
 ## Tests
 

@@ -105,8 +105,10 @@ The verb prints one line per component decision; a `build_failed` answer
 deployed NOTHING. Do not reorder the store and sidecar by hand (see the
 restart-safety section of `health-and-readiness.md`).
 
-An UNFORCED deploy ends no turn, so a registered shim bounce or a handover may
-still be waiting on a busy workspace when the verb returns. Read its record
+An UNFORCED deploy ends no turn. A stale shim is normally replaced at once
+under its running work, but a handover, or a shim bounce whose work cannot be
+carried to the fresh shim, may still be waiting on a busy workspace when the
+verb returns. Read its record
 (`daemon.promptqueue.bounce`, `daemon.rollout.handover`) before measuring a
 component the deploy has not yet put into service.
 

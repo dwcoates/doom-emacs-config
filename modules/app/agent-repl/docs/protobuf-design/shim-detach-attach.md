@@ -107,4 +107,20 @@ expanded too, so a change to a message the state holds also refuses.
 - A shim that let go, or failed an attach, exits when the caller hangs up, so its
   answer is always read before the process is gone.
 - A refusal that can pass (`busy`) is separate from one that cannot
-  (`shape_differs`), and the daemon treats both as "wait for freeness".
+  (`shape_differs`). The daemon asks a busy session again at the next edge of its
+  work, and one of another shape only once the workspace is free.
+
+### The daemon's side (2026-12-21)
+
+- The relaunch still asks the unforced `KillSession` first. A free session is
+  replaced as before, and only its `live` refusal leads to the carry.
+- Only a stale build and a log at its ceiling carry. Every other reason exists to
+  start a new vendor process.
+- Verbs that need the shim wait from the detach until the session is served or
+  known lost, so none is refused by a shim that is letting go.
+- A `DetachSession` call that failed is read as a session let go, since only its
+  answer may be lost. The old shim is hung up on, killed if it stays, and the
+  session is resumed on another shim.
+- Once the old shim let go, the steps run to their end though the daemon is
+  leaving, each under its own bound.
+- A session whose next start routes to another account root is not carried.

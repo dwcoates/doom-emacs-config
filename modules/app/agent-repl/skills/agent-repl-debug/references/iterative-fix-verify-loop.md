@@ -71,8 +71,10 @@ The daemon owns the deploy's ordering and its failure semantics. It builds
 every component into staging (a build failure deploys nothing), judges each by
 content hash against what the running process reported, restarts the store and
 then the sidecar with a wait on `store.sock` between them, hands a stale daemon
-over, bounces stale shims through the bounce registry (never mid-turn unless
-`-force`), and pushes `reload_elisp` / `reload_webapp` to the stale Emacs and
+over, replaces stale shims through the bounce registry (at once, their running
+turns and background work carrying on; `docs/developer/shim-lifecycle.md`, "A
+stale shim is replaced under its running work"; `-force` ends that work
+instead), and pushes `reload_elisp` / `reload_webapp` to the stale Emacs and
 webviews. Never reorder the store and sidecar by hand; see the restart-safety
 section of `health-and-readiness.md`.
 

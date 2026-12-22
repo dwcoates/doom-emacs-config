@@ -47,6 +47,7 @@ src/
   sdk/
     types.ts           the SDK boundary, aliased off sdk.d.ts; the upgrade canary's surface
     real-query.ts      the real query() factory (preset prompt, setting sources, pre-mint)
+    held-child.ts      the vendor child held by agent-shim/vendor-holder: spawn, cut, attach
   service/
     server.ts          the UDS listener (h2c + HTTP/1.1 on one socket)
     routes.ts          the shim.v1 implementation: one handler per rpc
@@ -59,6 +60,8 @@ src/
     permission-gate.ts's denials are built by deny-result.ts alone: never blank
     transcript-repair.ts  fills an empty errored tool result before the vendor reads a transcript
     transcript-rewrite.ts the one atomic in-place rewrite of a vendor transcript
+    detach.ts          letting a running session go for the next shim (DetachSession)
+    carry.ts           the session's state as one shim hands it to the next, and its shape
     start-failure.ts   the retry label (and cause: network | vendor) a failed vendor start carries
     network-resume.ts  classifyAgentFailure: THE one network classifier, plus the resume of cut-off agents
     vendor-error-retry.ts  the retry of a main turn the vendor gave up on, or a usage limit stopped
@@ -167,6 +170,10 @@ means the daemon and this build disagree about the contract.
       alone", the module's `AGENTS.md`).
     - Only the cases about the lock itself (`process.test.ts`, "the workspace
       lock") spawn the real `shim-lock` built by `pretest:integration`.
+  - `AGENT_REPL_VENDOR_HOLDER_BIN` (default
+    `~/.cache/agent-repl/bin/vendor-holder`) — the process that holds the vendor
+    child (`agent-shim/vendor-holder/AGENTS.md`). A missing binary refuses the
+    session.
   - `AGENT_REPL_FORBID_VENDOR_CALLS` — the guard (see below).
   - `AGENT_REPL_FAKE_TURN_GATE`, `AGENT_REPL_FAKE_TURN_GATE_TEXT`,
     `AGENT_REPL_FAKE_SPOOL_ROOT`, `AGENT_REPL_FAKE_REFUSE`,
@@ -1131,6 +1138,31 @@ The contract is `endpoint_start_turn.proto` (`StartTurnRequest.turn`) and
 - **THE MEMORY IS CONSTANT-SIZE**: the last `STARTED_TURNS_REMEMBERED` accepted
   ids and their origins, never the prompt. It is process memory, so a shim that
   died forgets; an id pushed out of the window is started as a first start.
+
+## A running session moves to the next shim, state and all (2026-12-21)
+
+The vendor child is not this shim's child: `agent-shim/vendor-holder` holds it,
+so a stale shim can let a RUNNING session go (`DetachSession`,
+`src/engine/detach.ts`) and a fresh one take it up (`StartSession`'s `attach`
+source). The procedure across the daemon and the reasons for the design are
+`docs/developer/shim-lifecycle.md`, "A stale shim is replaced under its running
+work", and `docs/protobuf-design/shim-detach-attach.md`. What a change to the
+engine must keep:
+
+- **STATE THE ENGINE KEEPS ABOUT A SESSION IS IN THE CARRY**
+  (`SessionCarry`, `src/engine/carry.ts`). A new Map, counter or tracker the
+  next shim would miss joins it, copied by its owner's `carry` and put back by
+  its owner's restore. `test/engine/carry.test.ts` ("what a session's owners hold") reads
+  every owner's fields off its source and fails one that is neither carried nor
+  named there with why.
+- **WHAT CANNOT BE COPIED BLOCKS THE DETACH.** Work whose other half is a
+  promise in this process (a start, a stop, a query replacement, a control
+  request in flight) is named by `DetachHost.blocker`, and the detach waits for
+  it or answers `busy`. Never drop such work from the carry in silence.
+- **THE COMPILER GUARDS THE SHAPE, YOU GUARD THE MEANING.** The build hashes the
+  carry's expanded types (`scripts/carry-shape.mjs`), so two builds that differ
+  never exchange one. A field whose MEANING changes under the same type raises
+  `CARRY_MEANING`.
 
 ## Harness work about the conversation runs on a side query
 
