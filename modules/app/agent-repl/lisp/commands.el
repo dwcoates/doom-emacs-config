@@ -105,6 +105,7 @@
 (declare-function agent-repl-roster-tab-number-of "agent-repl-roster" (name))
 (declare-function agent-repl-roster-selection-recency-order "agent-repl-roster" (names &optional instant-fn))
 (declare-function agent-repl-roster-selectable-entries "agent-repl-roster" (conn merged-pages))
+(declare-function agent-repl-roster-unmerged-entries "agent-repl-roster" ())
 (declare-function agent-repl-roster-row-instant-ms "agent-repl-roster" (row field))
 (declare-function agent-repl-roster-threads "agent-repl-roster" (&optional roster))
 (declare-function agent-repl-roster-thread-row-ws "agent-repl-roster" (row))
