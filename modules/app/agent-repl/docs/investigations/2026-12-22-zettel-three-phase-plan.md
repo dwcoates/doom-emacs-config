@@ -4,8 +4,10 @@ Status: written, not started. The owner gives the go-ahead for each phase.
 This plan replaces the single-cutover plan of 2026-11-22, which was never
 tracked.
 
-The `zettel-extraction` workspace does all three phases itself (owner ruling,
-2026-12-22).
+The `zettel-extraction` workspace does all three phases itself, committing
+directly on master (owner ruling, 2026-12-22). The merge queue is paused and
+every other workspace is drained before the work begins (owner ruling,
+2026-12-03), so nothing else moves master while it runs.
 
 ## Goal
 
@@ -19,8 +21,8 @@ working app that shares nothing with any other Emacs or Doom on the machine.
 
 ## Why three phases
 
-Each phase lands through the merge queue and gate that already work, and each
-leaves a running system. Only the last one changes repositories.
+Each phase ends with the full suite green on master and a running system.
+Only the last one changes repositories.
 
 1. **Rename.** Everything is named Zettel, still in the doom repository.
 2. **Self-contain.** Zettel runs on its own Emacs, its own Doom and its own
@@ -65,9 +67,9 @@ hand.
 | `zettel.v1` | `learn.v1` |
 | elisp `zettel-` names of the Learn feature | `zettel-learn-` |
 | elisp `agent-repl-` | `zettel-workspace-` |
-| `agentrepl.v1` (222 proto files) | `zettelworkspace.v1` (proposed) |
+| `agentrepl.v1` (222 proto files) | `zettel.v1` |
 | `AGENT_REPL_*` environment variables | `ZETTEL_*` |
-| the `agent-repld` command | `zettel-workspaced` (proposed) |
+| the `agent-repld` command | `zettel` |
 | skills `agent-repl-*` | `zettel-*` |
 | `.agent-repl/lifecycle.yaml` in every managed repository | `.zettel/lifecycle.yaml` |
 | `~/.cache/agent-repl` | `~/.cache/zettel` |
@@ -80,7 +82,12 @@ and the rest) keep their names.
 
 The Learn rename runs first. Today "zettel" means the Learn feature, so
 `zettel` → `learn` must finish before `agent-repl` → `zettel`, or the two
-meanings collide in one pass.
+meanings collide in one pass. That holds for `zettel.v1` above all: the name
+is freed by Learn and then taken by the main contract.
+
+`zettel.v1` is safe to reuse because nothing persists it. It appears only in
+the procedure names the daemon calls on the Learn service, and the two are
+deployed together.
 
 ### Steps
 
@@ -103,8 +110,8 @@ meanings collide in one pass.
    - It removes the old launchd services and installs the renamed ones.
    - Each step has a test, and a failure aborts with nothing half-written.
 6. Update the install skill and its manifests in the same change.
-7. Land as one merge. Every other open branch then runs the same script on
-   itself before it merges master, which turns both sides into the same text.
+7. Commit on master. No other branch exists to carry over, since every
+   workspace was drained first.
 
 ### What a resumed session sees
 
@@ -115,9 +122,9 @@ about the old names is added.
 
 ### Gate
 
-The merge queue's full suite, then a deploy with the owner present, because
-the deploy stops every service under its old name and starts it under the new
-one.
+The full suite, run on master through the daemon's test runner since the
+queue is paused, then a deploy with the owner present, because the deploy
+stops every service under its old name and starts it under the new one.
 
 ## Phase 2: self-contain
 
@@ -176,7 +183,7 @@ one.
   name, or an email address that is not a fixture's.
 - The metaprompt is split: the product's harness stays tracked, and the
   owner's personal rules move to untracked user config that the product loads.
-- The repository gets a license.
+- The repository gets the MIT license (owner ruling, 2026-12-22).
 
 ### Built here for phase 3
 
@@ -197,7 +204,7 @@ root is what lets the two run at once.
 
 ## Phase 3: extract
 
-1. Pause the queue and drain every workspace.
+1. The queue is still paused and every workspace still drained.
 2. Run `git filter-repo` to keep the module's directory as the new root,
    along with the repository-level files it needs (the lifecycle file, the git
    hooks, the agent definitions). Check for large blobs before the first push.
@@ -219,9 +226,5 @@ root is what lets the two run at once.
 
 ## Open questions for the owner
 
-1. **The command's name.** `zettel-workspaced` is only proposed.
-2. **The package name for `agentrepl.v1`.** `zettelworkspace.v1` is only
-   proposed. `workspace.v1` is taken.
-3. **The license.**
-4. **Which Doom settings Zettel ships**, reviewed when the tracked `doom/` is
+1. **Which Doom settings Zettel ships**, reviewed when the tracked `doom/` is
    written.
