@@ -13,7 +13,6 @@ import { overTheWire } from "../over-the-wire.js";
 import { logRecordsSince, logSinkMark } from "../log-records.js";
 import { conversationv1 } from "../../src/proto.js";
 import { DENIED_WITHOUT_REASON } from "../../src/engine/deny-result.js";
-import { logRecordsSince, logSinkMark } from "../log-records.js";
 import type { PersistEntry } from "../../src/store/persistence.js";
 import type { PermissionResultLike, PermissionUpdateLike, SdkMessage } from "../../src/sdk/types.js";
 import {

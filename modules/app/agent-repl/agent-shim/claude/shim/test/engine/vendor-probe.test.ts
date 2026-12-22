@@ -202,7 +202,7 @@ describe("probeVendorFact", () => {
     // A close that skips `closeQuery` leaves a read it cuts short reading as a vendor fault.
     const source = readFileSync(path.join(import.meta.dirname, "../../src/engine/session.ts"), "utf8");
     expect(source).not.toMatch(/\b(previous|orphan|active)\??\.close\(\)/);
-    expect(source.match(/closeQuery\((previous|orphan|active)\)/g)?.length).toBe(3);
+    expect(source.match(/closeQuery\((previous|orphan|active)\)/g)?.length).toBe(4);
   });
 
   it("is the one read every pulled-fact probe of the session goes through", () => {
