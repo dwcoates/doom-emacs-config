@@ -71,6 +71,13 @@ export const SHIM_LOCK_BINARY = path.join(PACKAGE_ROOT, "dist", "shim-lock");
  */
 export const STAND_IN_LOCK_BINARY = path.join(PACKAGE_ROOT, "test", "integration-support", "shim-lock-stand-in.sh");
 
+/**
+ * The REAL `vendor-holder` binary, built beside the bundle by
+ * `pretest:integration`. A spawned shim here runs the mocked vendor, which is
+ * no process to hold, so only test/integration/held-child.test.ts uses it.
+ */
+export const VENDOR_HOLDER_BINARY = path.join(PACKAGE_ROOT, "dist", "vendor-holder");
+
 /** The build identity every spawned shim reports on `SessionStarted`. */
 export const ITEST_BUILD_SHA = "itest";
 
