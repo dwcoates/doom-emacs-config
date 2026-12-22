@@ -133,8 +133,9 @@ export class SessionDetach {
     for (;;) {
       const child = this.host.child();
       if (child === undefined) {
-        LOGGER.error({}, "cannot detach: the session's vendor child is not held outside this shim");
-        return { kind: "handoff_failed", detail: "the vendor child is not held outside this shim" };
+        const detail = "the vendor child is not held outside this shim";
+        LOGGER.error({ detail }, "cannot detach: the session's vendor child is not held outside this shim");
+        return { kind: "handoff_failed", detail };
       }
       let blocker = this.host.blocker();
       if (blocker === undefined) {

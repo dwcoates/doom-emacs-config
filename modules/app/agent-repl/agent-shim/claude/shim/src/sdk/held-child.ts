@@ -627,7 +627,7 @@ export class HeldChild extends EventEmitter implements SpawnedProcess, HeldChild
     this.written = lines.pop() ?? "";
     for (const line of lines) this.control.fromShim(line);
     if (this.state === "cut") {
-      LOGGER.error({ bytes: text.length }, "the SDK wrote to a vendor child this shim let go; the write is dropped");
+      LOGGER.error({ detail: "the child was let go before the write", bytes: text.length, holder_pid: this.pid ?? -1 }, "the SDK wrote to a vendor child this shim let go; the write is dropped");
       done();
       return;
     }
@@ -767,7 +767,7 @@ export async function endLeftoverChild(ref: HeldChildRef, boundMs: number = LEFT
     conn.resume();
     conn.end();
     if (performance.now() - startedMs > boundMs) {
-      LOGGER.error({ holder_pid: ref.holderPid, bound_ms: boundMs }, "a leftover vendor child did not end once its stdin closed; it is killed");
+      LOGGER.error({ detail: "the holder still answers on its socket past the bound", holder_pid: ref.holderPid, bound_ms: boundMs }, "a leftover vendor child did not end once its stdin closed; it is killed");
       signal(-ref.holderPid, "SIGKILL");
       break;
     }
