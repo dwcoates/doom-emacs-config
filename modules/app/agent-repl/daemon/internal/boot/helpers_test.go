@@ -539,6 +539,7 @@ func newHarnessOn(t *testing.T, onFile bool, adjust ...func(*Deps, *harness)) *h
 		},
 		Layout:     layout,
 		DB:         db,
+		Instance:   testInstance,
 		Supervisor: h.supervisor,
 		Queue:      h.queue,
 		Merge:      h.merge,
@@ -779,6 +780,20 @@ type failingRelease struct {
 }
 
 func (d failingRelease) ReleaseLease(context.Context, wsm.LeaseID) error { return d.err }
+
+// testInstance is the instance every harness's boot runs as.
+const testInstance = ids.InstanceID("daemon-under-test")
+
+// failingOthersServing is a state client that cannot release the serving
+// rows naming other instances.
+type failingOthersServing struct {
+	wsm.DB
+	err error
+}
+
+func (d failingOthersServing) ReleaseOthersServing(context.Context, wsm.InstanceID) ([]wsm.ServingRelease, error) {
+	return nil, d.err
+}
 
 // failingForeign is a state client whose lease table cannot be read.
 type failingForeign struct {

@@ -751,6 +751,7 @@ func run(ctx context.Context, opts options, h hooks) error {
 		"holds_restored":       report.HoldsRestored,
 		"pending_bring_up":     len(report.PendingBringUp),
 		"orphan_leases":        len(report.OrphanLeases),
+		"gone_serving":         len(report.GoneServingReleased),
 	})
 
 	srv, err := h.Server(built.Server)

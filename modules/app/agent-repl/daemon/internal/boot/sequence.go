@@ -119,6 +119,9 @@ func (s *sequence) Run(ctx context.Context) (Report, error) {
 		if err := s.releaseClosedServing(ctx, log, workspaces, &report); err != nil {
 			return Report{}, err
 		}
+		if err := s.releaseGoneServing(ctx, log, &report); err != nil {
+			return Report{}, err
+		}
 		clientless, err := s.adopt(ctx, log, workspaces, &report)
 		if err != nil {
 			return Report{}, err
@@ -356,6 +359,45 @@ func (s *sequence) releaseClosedServing(ctx context.Context, log dlog.Logger, wo
 		}
 		report.ClosedServingReleased = append(report.ClosedServingReleased, ws.ID)
 	}
+	return nil
+}
+
+// releaseGoneServing clears every serving row naming a daemon other than
+// this one. A boot that joins no handover holds the boot claim alone, so
+// every other instance a row names is gone and serves nothing; this daemon
+// claims each workspace it brings up or registers after this.
+//
+// A workspace this daemon brings up takes its row at the bring-up, so only
+// the rows of the workspaces it does NOT bring up were left naming the gone
+// daemon, and the next handover's successor refused their page calls
+// (2026-12-22, fb8cff6ef3444e8b: its row named a9ed572f9cb44eb9, which had
+// died with the host 13 hours earlier). A release that fails fails the boot:
+// the rows it would leave name a daemon no call can be forwarded to.
+func (s *sequence) releaseGoneServing(ctx context.Context, log dlog.Logger, report *Report) error {
+	const op = "daemon.boot.release_gone_serving"
+	released, err := s.deps.DB.ReleaseOthersServing(ctx, s.deps.Instance)
+	if err != nil {
+		log.Error(op, "could not release the serving rows naming daemons that no longer run", dlog.Context{
+			"instance": string(s.deps.Instance), "error": err.Error(),
+		})
+		return fmt.Errorf("boot: release the serving rows of gone daemons: %w", err)
+	}
+	report.GoneServingReleased = released
+	if len(released) == 0 {
+		log.Debug(op, "no serving row names a daemon that no longer runs", dlog.Context{"instance": string(s.deps.Instance)})
+		return nil
+	}
+	workspaces := make([]string, 0, len(released))
+	instances := make([]string, 0, len(released))
+	for _, r := range released {
+		workspaces = append(workspaces, string(r.Workspace))
+		if !slices.Contains(instances, string(r.Instance)) {
+			instances = append(instances, string(r.Instance))
+		}
+	}
+	log.Info(op, "released the serving rows naming daemons that no longer run; this daemon claims each workspace it brings up or registers", dlog.Context{
+		"instance": string(s.deps.Instance), "released": len(released), "workspaces": workspaces, "gone_instances": instances,
+	})
 	return nil
 }
 

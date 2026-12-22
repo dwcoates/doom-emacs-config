@@ -358,3 +358,86 @@ func TestServingOfAnswersNothingForNoWorkspace(t *testing.T) {
 		t.Fatalf("ServingOf(nil) = %v, %v; want an empty answer", got, err)
 	}
 }
+
+// TestReleaseOthersServing pins the release a daemon that runs alone makes at
+// its boot: every row naming another instance is cleared and answered, and
+// this daemon's own rows and the unserved rows stand.
+func TestReleaseOthersServing(t *testing.T) {
+	// Arrange
+	ctx := context.Background()
+	s, _ := testStore(t)
+	self, gone := NewInstanceID(), NewInstanceID()
+	mine := testWorkspaceNamed(t, s, "mine")
+	theirs := testWorkspaceNamed(t, s, "theirs")
+	unserved := testWorkspaceNamed(t, s, "unserved")
+	if err := s.ClaimServing(ctx, mine.ID, self); err != nil {
+		t.Fatalf("ClaimServing(mine): %v", err)
+	}
+	if err := s.ClaimServing(ctx, theirs.ID, gone); err != nil {
+		t.Fatalf("ClaimServing(theirs): %v", err)
+	}
+
+	// Act
+	released, err := s.ReleaseOthersServing(ctx, self)
+	if err != nil {
+		t.Fatalf("ReleaseOthersServing: %v", err)
+	}
+	owners, err := s.ServingOf(ctx, []WorkspaceID{mine.ID, theirs.ID, unserved.ID})
+	if err != nil {
+		t.Fatalf("ServingOf: %v", err)
+	}
+
+	// Assert
+	t.Run("it answers exactly the rows that named another instance", func(t *testing.T) {
+		if len(released) != 1 || released[0] != (ServingRelease{Workspace: theirs.ID, Instance: gone}) {
+			t.Fatalf("released = %+v, want only %s from %s", released, theirs.ID, gone)
+		}
+	})
+	t.Run("a row naming another instance is cleared", func(t *testing.T) {
+		if owners[theirs.ID] != nil {
+			t.Fatalf("serving = %q, want none", *owners[theirs.ID])
+		}
+	})
+	t.Run("this daemon's own row stands", func(t *testing.T) {
+		if owners[mine.ID] == nil || *owners[mine.ID] != self {
+			t.Fatalf("serving = %v, want %s", owners[mine.ID], self)
+		}
+	})
+	t.Run("an unserved row stays unserved", func(t *testing.T) {
+		if owners[unserved.ID] != nil {
+			t.Fatalf("serving = %q, want none", *owners[unserved.ID])
+		}
+	})
+	t.Run("a second release finds nothing left", func(t *testing.T) {
+		again, err := s.ReleaseOthersServing(ctx, self)
+		if err != nil || len(again) != 0 {
+			t.Fatalf("ReleaseOthersServing again = (%+v, %v), want nothing", again, err)
+		}
+	})
+}
+
+func TestReleaseOthersServingRefusesNoInstance(t *testing.T) {
+	// Arrange
+	ctx := context.Background()
+	s, log := testStore(t)
+	ws := testWorkspace(t, s)
+	gone := NewInstanceID()
+	if err := s.ClaimServing(ctx, ws.ID, gone); err != nil {
+		t.Fatalf("ClaimServing: %v", err)
+	}
+
+	// Act
+	_, err := s.ReleaseOthersServing(ctx, "")
+
+	// Assert
+	if !errors.Is(err, errEmptyInstance) {
+		t.Fatalf("ReleaseOthersServing = %v, want errEmptyInstance", err)
+	}
+	if !loggedOperation(log, "daemon.wsm.release_others_serving", "error") {
+		t.Fatalf("the refusal was not logged at error: %v", log.Records())
+	}
+	owner, err := s.Serving(ctx, ws.ID)
+	if err != nil || owner == nil || *owner != gone {
+		t.Fatalf("serving after the refusal = (%v, %v), want %s kept", owner, err, gone)
+	}
+}
