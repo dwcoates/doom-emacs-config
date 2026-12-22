@@ -3,10 +3,7 @@ import { type Control } from "../../../src/control.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import { Code } from "@connectrpc/connect";
-import {
-  KillWorkspaceErrorSchema,
-  KillWorkspaceResponseSchema,
-} from "../../../../proto/gen/ts/agentrepl/v1/endpoint_kill_workspace_pb";
+import { FinishWorkspaceResponseSchema } from "../../../../proto/gen/ts/agentrepl/v1/endpoint_finish_workspace_pb";
 import {
   SetWorkspaceBackloggedErrorSchema,
   SetWorkspaceBackloggedResponseSchema,
@@ -36,9 +33,7 @@ import {
   heldPromptsPhrase,
   scopeLabel,
   scopeName,
-  workspaceVerbFromGate,
 } from "../../../src/feed/asks/cold-gate.js";
-import { KILL_WORKSPACE_SENTENCES } from "../../../src/sidebar/verbs.js";
 import {
   publishCompactionProgress,
   resetCompactionProgress,
@@ -52,10 +47,7 @@ import { shellHTML } from "../../shell-html.js";
 import { orderFor } from "../../feed-order.js";
 import { stopClocks } from "../../../src/feed/ticking.js";
 import { recordingFailures } from "../../failure-sink.js";
-import { createLogger } from "../../../src/log.js";
 import { spyLog } from "../../log-spy.js";
-
-const log = createLogger("webapp.test.feed.asks.cold-gate");
 
 type InitState = MessageInitShape<typeof FeedColdGateSchema>["state"];
 
@@ -305,7 +297,7 @@ describe("the standing gate", () => {
       COLD_GATE_COPY.clear.hint,
       COLD_GATE_COPY.pay.hint,
       COLD_GATE_COPY.hide.hint,
-      COLD_GATE_COPY.kill.hint,
+      COLD_GATE_COPY.close.hint,
     ]);
   });
 
@@ -321,7 +313,7 @@ describe("the standing gate", () => {
       COLD_GATE_COPY.clear.label,
       COLD_GATE_COPY.pay.label,
       COLD_GATE_COPY.hide.label,
-      COLD_GATE_COPY.kill.label,
+      COLD_GATE_COPY.close.label,
     ]);
   });
 
@@ -1085,7 +1077,7 @@ describe("the compact-and-resume button", () => {
       COLD_GATE_COPY.clear.label,
       COLD_GATE_COPY.pay.label,
       COLD_GATE_COPY.hide.label,
-      COLD_GATE_COPY.kill.label,
+      COLD_GATE_COPY.close.label,
     ]);
   });
 
@@ -1181,19 +1173,19 @@ describe("the hide workspace button", () => {
     return create(SetWorkspaceBackloggedResponseSchema, { result: { case: "error", value: { cause } } });
   }
 
-  it("sits between pay and kill", () => {
+  it("sits between pay and close", () => {
     const el = drawFeedColdGate(gate(standing()), askHarness().rc);
     const row = [...(el.querySelector(".cold-gate-buttons")?.children ?? [])];
     expect(row.slice(-3).map((b) => b.textContent)).toEqual([
       COLD_GATE_COPY.pay.label,
       "hide workspace",
-      COLD_GATE_COPY.kill.label,
+      COLD_GATE_COPY.close.label,
     ]);
   });
 
-  it("sits left of kill on a gate that offers no compaction", () => {
+  it("sits left of close on a gate that offers no compaction", () => {
     const el = drawFeedColdGate(gate(standing({ noCompact: true })), askHarness().rc);
-    expect(hideButton(el)?.nextElementSibling).toBe(el.querySelector("[data-cold-gate-kill]"));
+    expect(hideButton(el)?.nextElementSibling).toBe(el.querySelector("[data-cold-gate-close]"));
   });
 
   it("is labelled \"hide workspace\"", () => {
@@ -1316,6 +1308,21 @@ describe("the hide workspace button", () => {
     expect(el.querySelector(".cold-gate-actions .refusal")).toBeNull();
   });
 
+  it("reports an unreadable answer under the hide's malformed-refusal operation", async () => {
+    // Arrange
+    const error = spyLog("error");
+    const hide = create(SetWorkspaceBackloggedResponseSchema, { result: { case: "error", value: {} } });
+    const el = drawFeedColdGate(gate(standing()), askHarness({ hide }).rc);
+    // Act
+    hideButton(el)?.click();
+    await settle();
+    // Assert
+    expect(error.mock.calls.map(([, rec]) => (rec as { operation: string }).operation)).toContain(
+      "feed.asks.cold-gate.hide.malformed-refusal",
+    );
+    error.mockRestore();
+  });
+
   it("logs the hide with the workspace it hides", async () => {
     // Arrange
     const info = spyLog("info");
@@ -1332,213 +1339,104 @@ describe("the hide workspace button", () => {
   });
 });
 
-describe("the kill workspace button", () => {
-  /** The kill button, as the card drew it. */
-  function killButton(el: HTMLElement): Control | null {
-    return el.querySelector<Control>("[data-cold-gate-kill]");
+describe("the close workspace button", () => {
+  /** The close button, as the card drew it. */
+  function closeButton(el: HTMLElement): Control | null {
+    return el.querySelector<Control>("[data-cold-gate-close]");
   }
 
-  /** A refused kill carrying CAUSE. */
-  function refusedKill(cause: MessageInitShape<typeof KillWorkspaceErrorSchema>["cause"]) {
-    return create(KillWorkspaceResponseSchema, { result: { case: "error", value: { cause } } });
+  /** The finish choice the button opens. */
+  function choice(el: HTMLElement): HTMLElement {
+    return el.querySelector<HTMLElement>(".sb-confirm-finish") as HTMLElement;
+  }
+
+  /** One outcome's button in the choice. */
+  function outcomeButton(el: HTMLElement, outcome: "delivered" | "abandoned"): Control {
+    return choice(el).querySelector<Control>(`[data-outcome="${outcome}"]`) as Control;
   }
 
   it("ends the row, past hide", () => {
     const el = drawFeedColdGate(gate(standing()), askHarness().rc);
-    expect(el.querySelector(".cold-gate-buttons > :last-child")).toBe(killButton(el));
+    expect(el.querySelector(".cold-gate-buttons > :last-child")).toBe(closeButton(el));
   });
 
   it("ends the row on a gate that offers no compaction", () => {
     const el = drawFeedColdGate(gate(standing({ noCompact: true })), askHarness().rc);
-    expect(el.querySelector(".cold-gate-buttons > :last-child")).toBe(killButton(el));
+    expect(el.querySelector(".cold-gate-buttons > :last-child")).toBe(closeButton(el));
   });
 
-  it("is labelled \"kill workspace\"", () => {
+  it("is labelled \"close workspace\"", () => {
     const el = drawFeedColdGate(gate(standing()), askHarness().rc);
-    expect(killButton(el)?.textContent).toBe("kill workspace");
+    expect(closeButton(el)?.textContent).toBe("close workspace");
   });
 
   it("is not a remediation the gate answers with", () => {
     const el = drawFeedColdGate(gate(standing()), askHarness().rc);
-    expect(killButton(el)?.hasAttribute("data-cold-gate")).toBe(false);
+    expect(closeButton(el)?.hasAttribute("data-cold-gate")).toBe(false);
   });
 
-  it("kills the gate's own workspace synchronously", async () => {
+  it("draws the finish choice closed", () => {
+    const el = drawFeedColdGate(gate(standing()), askHarness().rc);
+    expect(choice(el).hidden).toBe(true);
+  });
+
+  it("opens the finish choice on a click without finishing anything", async () => {
     const h = askHarness();
     const el = drawFeedColdGate(gate(standing()), h.rc);
-    killButton(el)?.click();
+    closeButton(el)?.click();
     await settle();
-    expect(h.calls.kill.map((r) => [r.workspace?.id, r.opId])).toEqual([[WORKSPACE.id, undefined]]);
+    expect([choice(el).hidden, h.calls.finish]).toEqual([false, []]);
+  });
+
+  it("closes the finish choice on a second click", () => {
+    const el = drawFeedColdGate(gate(standing()), askHarness().rc);
+    closeButton(el)?.click();
+    closeButton(el)?.click();
+    expect(choice(el).hidden).toBe(true);
+  });
+
+  it.each(["delivered", "abandoned"] as const)("finishes the gate's own workspace as %s", async (outcome) => {
+    const h = askHarness();
+    const el = drawFeedColdGate(gate(standing()), h.rc);
+    closeButton(el)?.click();
+    outcomeButton(el, outcome).click();
+    await settle();
+    expect(h.calls.finish.map((r) => [r.workspace?.id, r.outcome.case])).toEqual([[WORKSPACE.id, outcome]]);
   });
 
   it("answers nothing about the gate", async () => {
     const h = askHarness();
     const el = drawFeedColdGate(gate(standing()), h.rc);
-    killButton(el)?.click();
+    outcomeButton(el, "abandoned").click();
     await settle();
     expect(h.calls.coldGate).toEqual([]);
   });
 
-  it("latches every button inert while the kill is in flight", () => {
-    const el = drawFeedColdGate(gate(standing({ heldPrompts: 1 })), askHarness().rc);
-    killButton(el)?.click();
-    expect([...el.querySelectorAll<Control>("ar-button")].every((b) => b.disabled)).toBe(true);
-  });
-
-  it("draws nothing on success and keeps the buttons latched", async () => {
-    const el = drawFeedColdGate(gate(standing()), askHarness().rc);
-    killButton(el)?.click();
-    await settle();
-    expect([el.querySelector(".refusal"), killButton(el)?.disabled]).toEqual([null, true]);
-  });
-
-  it("words a refused kill as every other control does, at the buttons", async () => {
-    const h = askHarness({ kill: refusedKill({ case: "unknownWorkspace", value: {} }) });
-    const el = drawFeedColdGate(gate(standing()), h.rc);
-    killButton(el)?.click();
-    await settle();
-    const drawn = el.querySelector(".cold-gate-actions .refusal");
-    expect([drawn?.getAttribute("data-arm"), drawn?.textContent]).toEqual([
-      "unknownWorkspace",
-      "the daemon does not know this workspace",
-    ]);
-  });
-
-  it("gives the buttons back after a refused kill", async () => {
-    const h = askHarness({ kill: refusedKill({ case: "notYetAdopted", value: {} }) });
-    const el = drawFeedColdGate(gate(standing()), h.rc);
-    killButton(el)?.click();
-    await settle();
-    expect([...el.querySelectorAll<Control>("ar-button")].every((b) => !b.disabled)).toBe(true);
-  });
-
-  it("draws a transport failure at the buttons when the daemon was not reached", async () => {
-    const h = askHarness({ fail: true, failCode: Code.Unavailable });
-    const el = drawFeedColdGate(gate(standing()), h.rc);
-    killButton(el)?.click();
-    await settle();
-    expect(el.querySelector(".cold-gate-actions .refusal")?.getAttribute("data-arm")).toBe("transport");
-  });
-
-  it("gives the buttons back after a kill that threw", async () => {
-    const h = askHarness({ fail: true });
-    const el = drawFeedColdGate(gate(standing()), h.rc);
-    killButton(el)?.click();
-    await settle();
-    expect([...el.querySelectorAll<Control>("ar-button")].every((b) => !b.disabled)).toBe(true);
-  });
-
-  it("refuses an accepted answer to a kill that sent no op id as a malformed view", async () => {
-    const h = askHarness({
-      kill: create(KillWorkspaceResponseSchema, { result: { case: "accepted", value: { opId: "op-1" } } }),
+  it("draws a refused finish at the choice and gives its button back", async () => {
+    const finish = create(FinishWorkspaceResponseSchema, {
+      result: { case: "error", value: { cause: { case: "repositoryLead", value: {} } } },
     });
-    const el = drawFeedColdGate(gate(standing()), h.rc);
-    killButton(el)?.click();
+    const el = drawFeedColdGate(gate(standing()), askHarness({ finish }).rc);
+    outcomeButton(el, "delivered").click();
     await settle();
-    expect(el.querySelector(".cold-gate-actions .refusal")).toBeNull();
+    expect([
+      choice(el).querySelector(".refusal")?.getAttribute("data-arm"),
+      outcomeButton(el, "delivered").disabled,
+    ]).toEqual(["repositoryLead", false]);
   });
 
-  it("logs the kill with the workspace it kills", async () => {
+  it("logs the close with the workspace and outcome", async () => {
     // Arrange
     const info = spyLog("info");
     const el = drawFeedColdGate(gate(standing()), askHarness().rc);
     // Act
-    killButton(el)?.click();
+    outcomeButton(el, "abandoned").click();
     await settle();
     // Assert
-    expect(info).toHaveBeenCalledWith("killing the workspace from a cold gate", {
-      operation: "feed.asks.cold-gate.kill",
-      context: { workspace: WORKSPACE.id },
+    expect(info).toHaveBeenCalledWith("closing the workspace from a cold gate", {
+      operation: "feed.asks.cold-gate.close",
+      context: { workspace: WORKSPACE.id, outcome: "abandoned" },
     });
-    info.mockRestore();
-  });
-});
-
-describe("workspaceVerbFromGate", () => {
-  /** A row of one button, as the card latches them, and the actions it sits in. */
-  function gateRow(): { actions: HTMLElement; buttons: Control[] } {
-    const el = drawFeedColdGate(gate(standing()), askHarness().rc);
-    return {
-      actions: el.querySelector<HTMLElement>(".cold-gate-actions") as HTMLElement,
-      buttons: [...el.querySelectorAll<Control>("ar-button")],
-    };
-  }
-
-  /** A kill spec answering ANSWER. */
-  function killSpec(answer: ReturnType<typeof create<typeof KillWorkspaceResponseSchema>>) {
-    return {
-      verb: "kill" as const,
-      message: log.message("acting on the workspace"),
-      rpc: "KillWorkspace",
-      call: async () => answer,
-      schema: KillWorkspaceResponseSchema,
-      own: KILL_WORKSPACE_SENTENCES,
-    };
-  }
-
-  it.each(["hide", "kill"] as const)("logs a %s under the verb's own operation with the workspace", async (verb) => {
-    // Arrange
-    const info = spyLog("info");
-    const { actions, buttons } = gateRow();
-    const spec = { ...killSpec(create(KillWorkspaceResponseSchema, { result: { case: "success", value: {} } })), verb };
-    // Act
-    await workspaceVerbFromGate(askHarness().rc, actions, buttons, spec);
-    // Assert
-    expect(info).toHaveBeenCalledWith("acting on the workspace", {
-      operation: `feed.asks.cold-gate.${verb}`,
-      context: { workspace: WORKSPACE.id },
-    });
-    info.mockRestore();
-  });
-
-  it("words a cross-cutting refusal at the buttons", async () => {
-    const { actions, buttons } = gateRow();
-    await workspaceVerbFromGate(
-      askHarness().rc,
-      actions,
-      buttons,
-      killSpec(create(KillWorkspaceResponseSchema, { result: { case: "error", value: { cause: { case: "notYetAdopted", value: {} } } } })),
-    );
-    expect(actions.querySelector(".refusal")?.getAttribute("data-arm")).toBe("notYetAdopted");
-  });
-
-  it("reports an unreadable answer under the verb's malformed-refusal operation", async () => {
-    // Arrange
-    const error = spyLog("error");
-    const { actions, buttons } = gateRow();
-    // Act
-    await workspaceVerbFromGate(
-      askHarness().rc,
-      actions,
-      buttons,
-      killSpec(create(KillWorkspaceResponseSchema, { result: { case: "accepted", value: { opId: "op-1" } } })),
-    );
-    // Assert
-    expect(error.mock.calls.map(([, rec]) => (rec as { operation: string }).operation)).toContain(
-      "feed.asks.cold-gate.kill.malformed-refusal",
-    );
-    error.mockRestore();
-  });
-
-  it("is the one path both workspace buttons take, so both log the shared shape", async () => {
-    // Arrange
-    const info = spyLog("info");
-    // Act
-    for (const hook of ["data-cold-gate-hide", "data-cold-gate-kill"]) {
-      const el = drawFeedColdGate(gate(standing()), askHarness().rc);
-      el.querySelector<Control>(`[${hook}]`)?.click();
-    }
-    await settle();
-    // Assert
-    expect(
-      info.mock.calls
-        .map(([, rec]) => rec as { operation: string; context: unknown })
-        .filter((rec) => rec.operation.startsWith("feed.asks.cold-gate."))
-        .map((rec) => [rec.operation, rec.context]),
-    ).toEqual([
-      ["feed.asks.cold-gate.hide", { workspace: WORKSPACE.id }],
-      ["feed.asks.cold-gate.kill", { workspace: WORKSPACE.id }],
-    ]);
     info.mockRestore();
   });
 });

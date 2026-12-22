@@ -296,7 +296,7 @@ const FINISH_OUTCOME_LABELS: Readonly<Record<FinishOutcome, string>> = {
  * THE FINISH CHOICE: what finishing does, and one button per outcome, each
  * sending FinishWorkspace with that outcome. There is no default: the reader
  * picks one. Every control that finishes a workspace draws this (the rail's
- * Finish, the footer's child X).
+ * Finish, the footer's child X, the cold gate's close).
  */
 export function drawFinishChoice(
   sc: Pick<SidebarContext, "ctx">,
@@ -747,14 +747,14 @@ function stderrSuffix(stderr: string): string {
 /**
  * KillWorkspace's own arms: none. A kill leaves the workspace open, so no
  * family rule refuses it, and every arm it answers is one of the cross-cutting
- * four. A table, because the feed's cold gate offers the same kill and words
- * its refusal from the same table.
+ * four.
  */
-export const KILL_WORKSPACE_SENTENCES = {} satisfies SentenceTable;
+const KILL_WORKSPACE_SENTENCES = {} satisfies SentenceTable;
 
 /**
  * SetWorkspaceBacklogged's own arms: the family rules a hide and a show keep. A
- * table, for the cold gate's hide as for KILL_WORKSPACE_SENTENCES.
+ * table, because the feed's cold gate offers the same hide and words its
+ * refusal from it.
  */
 export const SET_WORKSPACE_BACKLOGGED_SENTENCES = {
   hasOpenChildren: (v: WorkspaceHasOpenChildren) =>
@@ -953,7 +953,7 @@ export function buildRevertMergeRequest(workspace: WorkspaceRef): OpenWorkspaceR
 
 /**
  * The one FinishWorkspace call every finish control runs, for OUTCOME: the
- * rail's Finish choice and the footer's child X.
+ * rail's Finish choice, the footer's child X and the cold gate's close.
  */
 export function finishWorkspaceCall(
   sc: Pick<SidebarContext, "ctx">,
