@@ -356,6 +356,7 @@ deploy_stamp_system_files() {
         shim-store)          deploy_stamp_go_files "$repo" "$mod/agent-shim/shim-store" . ;;
         shim-claude-sidecar) deploy_stamp_go_files "$repo" "$mod/agent-shim/claude/shim-sidecar" . ;;
         shim-lock)           deploy_stamp_go_files "$repo" "$mod/agent-shim/shim-lock" . ;;
+        vendor-holder)       deploy_stamp_go_files "$repo" "$mod/agent-shim/vendor-holder" . ;;
         sockethold)          deploy_stamp_go_files "$repo" "$mod/agent-shim/sockethold" . ;;
         zettel)              deploy_stamp_go_files "$repo" "$mod/zettel" . ;;
         agent-repl-tests)    deploy_stamp_go_files "$repo" "$mod/testservice" . ;;

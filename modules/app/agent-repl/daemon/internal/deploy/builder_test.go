@@ -602,13 +602,19 @@ func TestAFailedBuildStepIsTimedAsFailedAndItsSiblingsAsTheirOwn(t *testing.T) {
 	}
 }
 
-func TestTheBuildStagesTheSocketHolder(t *testing.T) {
-	// Act
-	staged := slices.Contains(Targets, HolderBinary)
+func TestTheBuildStagesTheHolders(t *testing.T) {
+	// The fresh daemon's requests need the one, a fresh shim's vendor child the
+	// other.
+	for _, holder := range []string{HolderBinary, VendorHolderBinary} {
+		t.Run(holder, func(t *testing.T) {
+			// Act
+			staged := slices.Contains(Targets, holder)
 
-	// Assert: a deploy builds the holder its fresh daemon's requests need.
-	if !staged {
-		t.Fatalf("Targets = %v, want %s staged", Targets, HolderBinary)
+			// Assert
+			if !staged {
+				t.Fatalf("Targets = %v, want %s staged", Targets, holder)
+			}
+		})
 	}
 }
 

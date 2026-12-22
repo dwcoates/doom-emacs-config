@@ -2317,7 +2317,7 @@ free, and the stale address it left behind is what the boot overwrites."
   "An artifact that is not there cannot be fresh."
   (agent-repl-test-daemon--with-harness
     ;; Arrange
-    (agent-repl-test-daemon--mark-fresh "shim" "webapp" "lock")
+    (agent-repl-test-daemon--mark-fresh "shim" "webapp" "lock" "vendor-holder")
     ;; Act / Assert: `daemon' has no artifact mtime, so it alone is stale.
     (should (equal (agent-repl-daemon--stale-targets nil) '("daemon")))))
 
@@ -2332,6 +2332,14 @@ free, and the stale address it left behind is what the boot overwrites."
       (push (cons "/webapp/src/app.ts" 200.0) agent-repl-test-daemon--mtimes))
     ;; Act / Assert
     (should (equal (agent-repl-daemon--stale-targets nil) '("webapp")))))
+
+(ert-deftest agent-repl-test-daemon-default-build-covers-the-vendor-holder ()
+  "A vendor holder that was never built is stale in a default build."
+  (agent-repl-test-daemon--with-harness
+    ;; Arrange
+    (agent-repl-test-daemon--mark-fresh "shim" "webapp" "daemon" "lock")
+    ;; Act / Assert
+    (should (equal (agent-repl-daemon--stale-targets nil) '("vendor-holder")))))
 
 ;; The proto helper module is compiled into both Go readers of the roster, so
 ;; a change there must make both stale, not only whichever named it.

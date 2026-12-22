@@ -282,6 +282,7 @@ var Programs = []Program{
 	{Name: "shim-store", Owner: "store", Module: "agent-shim/shim-store", Package: "."},
 	{Name: "shim-claude-sidecar", Owner: "sidecar", Module: "agent-shim/claude/shim-sidecar", Package: "."},
 	{Name: "shim-lock", Owner: "lock", Module: "agent-shim/shim-lock", Package: "."},
+	{Name: "vendor-holder", Owner: "vendor-holder", Module: "agent-shim/vendor-holder", Package: "."},
 	{Name: "zettel", Owner: "zettel", Module: "zettel", Package: "."},
 	{Name: "agent-repl-tests", Owner: "testservice", Module: "testservice", Package: "."},
 	{Name: "agent-repl-wifi", Owner: "daemon", Module: "daemon", Package: "./cmd/agent-repl-wifi"},
@@ -298,7 +299,7 @@ var Programs = []Program{
 // baseline measures: each one's statement coverage, every tier together, is
 // the reference a test removal is held to (testrun/coverage-baseline.json).
 // The generated protobufs, the test tooling and the e2e harness are not.
-var CoverageSystems = []string{"daemon", "sidecar", "store", "lock", "logging", "protohelpers", "webapp", "shim"}
+var CoverageSystems = []string{"daemon", "sidecar", "store", "lock", "vendor-holder", "logging", "protohelpers", "webapp", "shim"}
 
 // LookupProgram answers the program named name.
 func LookupProgram(name string) (Program, bool) {
@@ -536,22 +537,24 @@ var Suites = []Suite{
 			"proto/gen/ts/", "proto/ts/", "proto/vocab/", "agent-shim/logging/ts/", "images/",
 			"bin/ensure-deps.sh", "bin/lib-node-store.sh", "bin/background.sh", "bin/require-background.mjs", "bin/vite-server.mjs",
 		}, Generated: []string{"webapp/node_modules/", "webapp/.vite-cache/", "webapp/dist/"}}},
-	// The shim's integration files spawn its bundle and its lock helper
-	// (dist/main.js, dist/shim-lock): `pretest:integration` builds both, as
+	// The shim's integration files spawn its bundle, its lock helper and its
+	// vendor holder (dist/main.js, dist/shim-lock, dist/vendor-holder):
+	// `pretest:integration` builds all three, as
 	// `npm run test:integration` always has. The bundle is compiled from
 	// build.mjs's entry src/main.ts, so each integration file reads both
-	// graphs (IntegrationEntries); the lock helper is built from
-	// agent-shim/shim-lock/ and agent-shim/logging/go/, among the suite's
-	// Inputs.
+	// graphs (IntegrationEntries), and build.mjs reads the carry's shape
+	// through scripts/carry-shape.mjs; the helpers are built from
+	// agent-shim/shim-lock/, agent-shim/vendor-holder/ and
+	// agent-shim/logging/go/, among the suite's Inputs.
 	{Name: "shim", Kind: Vitest, Path: "agent-shim/claude/shim", IntegrationConfig: "vitest.integration.config.ts",
 		IntegrationBuild:   []string{"npm", "run", "pretest:integration"},
 		IntegrationEntries: []string{"build.mjs", "src/main.ts"},
 		Reuse: &Reuse{Inputs: append([]string{
-			// The vocabulary, the lock helper its integration build compiles
-			// with the logging module it imports,
+			// The vocabulary, the helpers its integration build compiles
+			// with the logging module they import,
 			// the metaprompt its suite reads back, and the scripts its npm
 			// hooks run. What it imports is each file's import graph.
-			"proto/vocab/", "agent-shim/shim-lock/", "agent-shim/logging/go/", "testdata/",
+			"proto/vocab/", "agent-shim/shim-lock/", "agent-shim/vendor-holder/", "agent-shim/logging/go/", "testdata/",
 			"bin/ensure-deps.sh", "bin/lib-node-store.sh", "bin/background.sh", "bin/require-background.mjs",
 			// The capture script's tests run the fake git, which builds its model.
 			"bin/fake-git.sh", "bin/fake-git.go",

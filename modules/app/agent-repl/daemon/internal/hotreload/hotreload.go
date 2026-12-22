@@ -129,6 +129,7 @@ var specs = []serviceSpec{
 var buildTargets = map[string]struct{ service, step string }{
 	"shim":            {ServiceShim, stepBuild},
 	"lock":            {ServiceShim, "build shim-lock"},
+	"vendor-holder":   {ServiceShim, "build vendor-holder"},
 	"webapp":          {ServiceWebapp, stepBuild},
 	"daemon":          {ServiceDaemon, stepBuild},
 	"wifi":            {ServiceDaemon, "build Wi-Fi helper"},

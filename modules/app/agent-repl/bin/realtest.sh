@@ -834,14 +834,19 @@ scan_unguarded_shims() {
         fi
     done
 
-    for pid in $(pgrep -f 'agent-repl/bin/shim-lock' 2>/dev/null || true); do
-        ps -Eww -o command= -p "$pid" >/dev/null 2>&1 || continue
-        if ! process_carries_guard "$pid"; then
-            UNGUARDED="$UNGUARDED
-  shim-lock pid $pid"
-            UNGUARDED_SHIM_PIDS+=("$pid")
-            UNGUARDED_SHIM_SOCKETS+=("")
-        fi
+    # The shim's helpers inherit its environment. A vendor-holder holds a REAL
+    # vendor child, so an unguarded one is the thing this scan is about.
+    local helper
+    for helper in shim-lock vendor-holder; do
+        for pid in $(pgrep -f "agent-repl/bin/$helper" 2>/dev/null || true); do
+            ps -Eww -o command= -p "$pid" >/dev/null 2>&1 || continue
+            if ! process_carries_guard "$pid"; then
+                UNGUARDED="$UNGUARDED
+  $helper pid $pid"
+                UNGUARDED_SHIM_PIDS+=("$pid")
+                UNGUARDED_SHIM_SOCKETS+=("")
+            fi
+        done
     done
 }
 

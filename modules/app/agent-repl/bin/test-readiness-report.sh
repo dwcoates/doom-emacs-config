@@ -92,7 +92,7 @@ system_source_file() {
         webapp)                      printf 'webapp/src/main.ts' ;;
         agent-shim/claude/shim)      printf 'agent-shim/claude/shim/src/main.ts' ;;
         launcher)                    printf 'launcher/Sources/Zettel/main.swift' ;;
-        agent-shim/claude/shim-sidecar|agent-shim/shim-store|agent-shim/shim-lock|zettel)
+        agent-shim/claude/shim-sidecar|agent-shim/shim-store|agent-shim/shim-lock|agent-shim/vendor-holder|zettel)
                                      printf '%s/main.go' "$1" ;;
     esac
 }
@@ -121,7 +121,7 @@ make_repo() {
              "$root/agent-shim/shim-store" \
              "$root/agent-shim/claude/shim/dist" \
              "$root/agent-shim/claude/shim-sidecar" \
-             "$root/agent-shim/shim-lock" "$root/zettel" "$root/launcher" \
+             "$root/agent-shim/shim-lock" "$root/agent-shim/vendor-holder" "$root/zettel" "$root/launcher" \
              "$root/webapp/dist" "$root/home/.cache/agent-repl/bin"
     cp "$SCRIPT_UNDER_TEST" "$root/bin/readiness-report.sh"
     cp "$LIB_UNDER_TEST" "$root/bin/lib-deploy-stamp.sh"
@@ -138,7 +138,7 @@ make_repo() {
     # `replace` lines say which modules it compiles from, as the real ones do.
     for d in proto agent-shim/shim-store \
              agent-shim/claude/shim agent-shim/claude/shim-sidecar \
-             agent-shim/shim-lock zettel launcher webapp daemon; do
+             agent-shim/shim-lock agent-shim/vendor-holder zettel launcher webapp daemon; do
         f="$(system_source_file "$d")"
         mkdir -p "$(dirname "$root/$f")"
         echo "rev0" > "$root/$f"

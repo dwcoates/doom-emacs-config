@@ -6,8 +6,8 @@
 # WHAT IT DOES, IN ORDER:
 #
 #   1. BUILDS everything in place in this checkout: the protobufs, then the
-#      shim, webapp, daemon, store, sidecar and lock (`bin/build-frontend.sh
-#      --force`). The store, sidecar and lock binaries are installed into
+#      shim, webapp, daemon, store, sidecar, lock and vendor-holder (`bin/build-frontend.sh
+#      --force`). The store, sidecar, lock and vendor-holder binaries are installed into
 #      ~/.cache/agent-repl/bin, where launchd runs the services from. The
 #      webapp is built and never "deployed": Emacs serves the checkout's dist,
 #      so every webview opened from now on loads the new one. A FAILED BUILD
@@ -81,7 +81,7 @@ build() {
         return
     fi
     make -C "$ROOT/proto" all
-    bash "$ROOT/bin/build-frontend.sh" --force shim webapp daemon store sidecar lock
+    bash "$ROOT/bin/build-frontend.sh" --force shim webapp daemon store sidecar lock vendor-holder
 }
 
 log "building every component in $ROOT ..."

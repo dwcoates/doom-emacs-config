@@ -36,7 +36,7 @@ func TestSelectSuitesNarrowsByBlastRadius(t *testing.T) {
 		{
 			name:  "the shared logging module selects its consumers and the cross-system suite",
 			paths: []string{"modules/app/agent-repl/agent-shim/logging/go/log.go"},
-			want:  []string{"daemon", "sidecar", "store", "lock", "sockethold", "zettel", "testservice", "shim", "webapp", "webapp-rules", "webapp-webkit", "build-frontend-harness", "testrun", "logging", "logging-density", "e2e-kit", "e2e", "repo-scans"},
+			want:  []string{"daemon", "sidecar", "store", "lock", "vendor-holder", "sockethold", "zettel", "testservice", "shim", "webapp", "webapp-rules", "webapp-webkit", "build-frontend-harness", "testrun", "logging", "logging-density", "e2e-kit", "e2e", "repo-scans"},
 		},
 		{
 			name:  "an ordinary bin script selects the script harnesses",
@@ -287,6 +287,20 @@ func TestSelectSuitesMapsShimLockToItsSuiteAndTheShims(t *testing.T) {
 	want := strings.Join(inRosterOrder(setOf([]string{"lock", "shim", "sidecar", "e2e", "repo-scans"})), ",")
 	if got.Full || strings.Join(got.Suites, ",") != want {
 		t.Fatalf("shim-lock selected %v (full=%v), want %s", got.Suites, got.Full, want)
+	}
+}
+
+// TestSelectSuitesMapsTheVendorHolderToItsSuiteAndTheShims covers the vendor
+// holder: its own suite, the shim's, whose integration files hold a scripted
+// child with the real one, and the scans.
+func TestSelectSuitesMapsTheVendorHolderToItsSuiteAndTheShims(t *testing.T) {
+	// Act.
+	got := SelectSuites([]string{"modules/app/agent-repl/agent-shim/vendor-holder/main.go"})
+
+	// Assert.
+	want := strings.Join(inRosterOrder(setOf([]string{"vendor-holder", "shim", "repo-scans"})), ",")
+	if got.Full || strings.Join(got.Suites, ",") != want {
+		t.Fatalf("vendor-holder selected %v (full=%v), want %s", got.Suites, got.Full, want)
 	}
 }
 
