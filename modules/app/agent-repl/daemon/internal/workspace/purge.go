@@ -147,21 +147,17 @@ var errHasChildren = errors.New("workspace: other workspaces still name it as th
 // removal is forced: the workspace is finished, so whatever its tree still
 // holds was left behind with it.
 func (v *verbs) removeLeftTree(ctx context.Context, log dlog.Logger, record wsm.Workspace) error {
-	present, err := dirPresent(record.Dir)
+	tree, err := v.linkedTreeOf(ctx, log, opPurge, record,
+		logsite.Msg("could not tell whether the worktree is present; nothing more was purged"),
+		logsite.Msg("could not resolve the repository to remove the worktree from; nothing more was purged"))
 	if err != nil {
-		log.Error(opPurge, "could not tell whether the worktree is present; nothing more was purged", dlog.Context{"dir": record.Dir, "cause": err.Error()})
-		return fmt.Errorf("purge %q: stat the worktree: %w", record.ID, err)
-	}
-	if !present {
-		return nil
-	}
-	repo, err := v.repoDirOf(ctx, record)
-	if err != nil {
-		log.Error(opPurge, "could not resolve the repository to remove the worktree from; nothing more was purged", dlog.Context{"cause": err.Error()})
 		return fmt.Errorf("purge %q: %w", record.ID, err)
 	}
-	if err := v.deps.Git.RemoveWorktree(ctx, repo, record.Dir); err != nil {
-		log.Error(opPurge, "could not remove the worktree left behind; nothing more was purged", dlog.Context{"repo": repo, "dir": record.Dir, "cause": err.Error()})
+	if tree == nil {
+		return nil
+	}
+	if err := v.removeLinkedTree(ctx, *tree, v.deps.Git.RemoveWorktree); err != nil {
+		log.Error(opPurge, "could not remove the worktree left behind; nothing more was purged", dlog.Context{"repo": tree.repo, "dir": tree.dir, "cause": err.Error()})
 		return fmt.Errorf("purge %q: remove the worktree: %w", record.ID, err)
 	}
 	log.Info(opPurge, "removed the worktree the finished workspace had left on disk", dlog.Context{"dir": record.Dir})

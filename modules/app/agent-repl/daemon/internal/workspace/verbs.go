@@ -114,7 +114,7 @@ type verbs struct {
 	// tree that is being removed.
 	dirGates keyedmutex.Set[ids.WorkspaceID]
 	// repoTreeRemovals serialize, per repository directory, the removals of
-	// finished workspaces' worktrees (finish.go removeFinishedTree).
+	// finished workspaces' worktrees (linkedtree.go removeLinkedTree).
 	repoTreeRemovals keyedmutex.Set[string]
 	// treeRemovals counts the finished workspaces whose worktree is still
 	// being removed (finish.go leaveTreeBehind), so whoever must know a

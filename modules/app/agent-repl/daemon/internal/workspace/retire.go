@@ -39,7 +39,7 @@ func (v *verbs) retireTree(ctx context.Context, log dlog.Logger, op string, reco
 		return fmt.Errorf("retire %q: stat the worktree: %w", ws, err)
 	}
 	if present {
-		if err := v.deps.Git.RemoveCleanWorktree(ctx, repoDir, record.Dir); err != nil {
+		if err := v.removeLinkedTree(ctx, linkedTree{repo: repoDir, dir: record.Dir, branch: record.Branch}, v.deps.Git.RemoveCleanWorktree); err != nil {
 			log.Error(op, "could not remove the workspace's worktree; it is finished and its worktree is kept", dlog.WithCause(fields, err))
 			return fmt.Errorf("retire %q: remove the worktree: %w", ws, err)
 		}
