@@ -9,8 +9,10 @@ import { beforeEach, describe, expect, it } from "vitest";
 // press `installQueueDrag` takes (a module mock would not hold in a worker
 // that already loaded `drag.ts`, since the unit suite shares its modules).
 const pressed: string[] = [];
-const recordPress = (_arrange: unknown, spec: { item: HTMLElement }): void => {
+let pressedSpec: DragSpec | null = null;
+const recordPress = (_arrange: unknown, spec: DragSpec): void => {
   pressed.push(spec.item.getAttribute("data-roster-row") ?? "");
+  pressedSpec = spec;
 };
 import { DiscardMergeResponseSchema } from "../../../proto/gen/ts/agentrepl/v1/endpoint_discard_merge_pb";
 import { RequeueMergeResponseSchema } from "../../../proto/gen/ts/agentrepl/v1/endpoint_requeue_merge_pb";
@@ -26,6 +28,7 @@ import {
 } from "../../../proto/gen/ts/frontend/v1/sidebar_pb";
 import { UpdateSidebarViewResponseSchema } from "../../../proto/gen/ts/agentrepl/v1/endpoint_update_sidebar_view_pb";
 import { SelectInEditorResponseSchema } from "../../../proto/gen/ts/agentrepl/v1/endpoint_select_in_editor_pb";
+import type { DragSpec } from "../../src/drag.js";
 import { MERGE_GLYPH } from "../../src/merge-glyph.js";
 import { MalformedView } from "../../src/rpc/malformed.js";
 import {
@@ -37,18 +40,21 @@ import {
   queueMemberMarkOf,
   queuePausedValue,
   queueSwitchOf,
+  renumberWaiting,
   QUEUE_LAST_MERGE_AGE_CLASS,
   QUEUE_LAST_MERGE_CLASS,
   QUEUE_MERGES_TODAY_CLASS,
   QUEUE_PAUSED_ATTRIBUTE,
+  QUEUE_PLACE_CLASS,
   QUEUE_WAITING_ATTRIBUTE,
   QUEUE_WORD_ATTRIBUTE,
 } from "../../src/sidebar/queue-space.js";
+import { createArrangeHold } from "../../src/sidebar/arrange.js";
 import { drawRosterRow } from "../../src/sidebar/row.js";
 import { NO_MARKERS, rosterRowMark } from "../../src/sidebar/tones.js";
 import { formatAge } from "../../src/duration.js";
 import { cascadedValue, inRail } from "../stylesheet.js";
-import { appContext, fakeTicker, row, sidebarContext } from "./harness.js";
+import { appContext, fakeTicker, roster, row, sidebarContext } from "./harness.js";
 
 const MERGE = { id: "w-merge", dir: "/repos/one/w-merge" };
 
@@ -640,6 +646,85 @@ describe("installQueueDrag", () => {
 
     // Assert
     expect(pressed).toEqual(want);
+  });
+
+  /** A queue whose third waiting member was dropped ahead of its first, the daemon answering RESULT; the roster revisions drawn since. */
+  function dropThirdFirst(result: MessageInitShape<typeof UpdateMergeQueueResponseSchema>["result"]) {
+    const sc = sidebarContext(appContext({ updateMergeQueue: () => create(UpdateMergeQueueResponseSchema, { result }) }));
+    const drawn: number[] = [];
+    sc.arrange.hold = createArrangeHold((streams) => drawn.push(Number(streams.revision)));
+    sc.arrange.hold.offer(roster({ revision: 6n }));
+    document.createElement("div").append(sc.arrange.status);
+    const box = document.createElement("div");
+    const body = document.createElement("div");
+    box.append(body);
+    const rows = [1, 2, 3].map((place) => drawRosterRow(queued(`w-${place}`, waiting(place)), sc, "r"));
+    body.append(drawRosterRow(queued("w-head", active("testing")), sc, "r"), ...rows);
+    installQueueDrag(box, body, sc, recordPress);
+    press(rows[2].querySelector(".row") as HTMLElement);
+    body.insertBefore(rows[2], rows[0]);
+    pressedSpec?.dropped(body, rows[0]);
+    return { sc, body, drawn };
+  }
+
+  /** Each member of BODY in order, with the place it draws. */
+  const placesOf = (body: HTMLElement): (string | null | undefined)[][] =>
+    [...body.children].map((el) => [el.getAttribute("data-roster-row"), el.querySelector(`.${QUEUE_PLACE_CLASS}`)?.textContent]);
+
+  it("shows the new places the instant a merge is dropped, before the daemon answers", () => {
+    // Act
+    const { body } = dropThirdFirst({ case: "success", value: { rosterRevision: 7n } });
+
+    // Assert
+    expect(placesOf(body)).toEqual([["w-head", undefined], ["w-3", "1"], ["w-1", "2"], ["w-2", "3"]]);
+  });
+
+  it("holds the drawing past the answer until the roster it names arrives", async () => {
+    // Arrange
+    const { sc, drawn } = dropThirdFirst({ case: "success", value: { rosterRevision: 7n } });
+    await settle();
+
+    // Act
+    const before = [...drawn];
+    sc.arrange.hold.offer(roster({ revision: 7n }));
+
+    // Assert
+    expect([before, drawn]).toEqual([[6], [6, 7]]);
+  });
+
+  it("draws the daemon's own places again when the move is refused", async () => {
+    // Arrange / Act
+    const { sc, drawn } = dropThirdFirst({ case: "error", value: { cause: { case: "unknownWorkspace", value: {} } } });
+    await settle();
+
+    // Assert
+    expect([drawn, sc.arrange.hold.holding()]).toEqual([[6, 6], false]);
+  });
+});
+
+describe("renumberWaiting", () => {
+  /** Rows drawing PLACES, in order. */
+  const rowsOf = (places: number[]) => places.map((place) => drawRosterRow(queued(`w-${place}`, waiting(place)), sidebarContext(), "r"));
+  const numbersOf = (rows: HTMLElement[]) => rows.map((el) => el.querySelector(`.${QUEUE_PLACE_CLASS}`)?.textContent);
+
+  it.each([
+    { name: "orders places by number, never as text", places: [10, 9, 11], want: ["9", "10", "11"] },
+    { name: "keeps the places held, gaps included", places: [5, 2], want: ["2", "5"] },
+    { name: "leaves a lone waiting member as it is", places: [3], want: ["3"] },
+  ])("$name", ({ places, want }) => {
+    // Arrange
+    const rows = rowsOf(places);
+
+    // Act
+    renumberWaiting(rows);
+
+    // Assert
+    expect(numbersOf(rows)).toEqual(want);
+  });
+
+  it("refuses a row that draws no place", () => {
+    const row = drawRosterRow(queued("w-1", active("testing")), sidebarContext(), "r");
+    expect(() => renumberWaiting([row])).toThrow("invariant: a waiting member's row draws its place");
   });
 });
 
