@@ -17,6 +17,7 @@ import {
   withMeasurements,
   type Wait,
 } from "../../src/engine/measurements.js";
+import { overTheWire } from "../over-the-wire.js";
 import { conversationv1, shimv1 } from "../../src/proto.js";
 import { MAIN_AGENT } from "../../src/engine/vendor-spend.js";
 
@@ -474,5 +475,25 @@ describe("the vendor spend", () => {
     // Assert
     expect(nameOf(following.value as shimv1.WatchSessionResponse)).toBe("after");
     await stream.return(undefined);
+  });
+});
+
+describe("measurements carried between shims", () => {
+  it("goes on counting from where the last shim stopped", () => {
+    // Arrange
+    const last = new Measurements(() => 1_700_000_000_000, fixedHeap);
+    last.observeFirstOutput(1);
+    const next = new Measurements(() => 1_800_000_000_000, fixedHeap);
+
+    // Act
+    next.adopt(overTheWire(last.carry()));
+    next.observeFirstOutput(2);
+
+    // Assert
+    const snapshot = next.snapshot();
+    expect(snapshot.countedSinceUnixMs).toBe(BigInt(last.countedSinceMs));
+    expect(snapshot.latencies[0]?.count).toBe(2n);
+    expect(snapshot.latencies[0]?.sumSeconds).toBeCloseTo(3);
+    expect(next.version).toBe(last.version + 1);
   });
 });

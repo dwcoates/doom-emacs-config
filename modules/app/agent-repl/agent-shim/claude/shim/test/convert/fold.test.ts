@@ -9,6 +9,7 @@
 import { writeSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import { logRecordsDuring, logRecordsSince, logSinkMark } from "../log-records.js";
+import { overTheWire } from "../over-the-wire.js";
 import { create } from "@bufbuild/protobuf";
 import { conversationv1 } from "../../src/proto.js";
 import { EMPTY_FOLD_OUTPUT, createFold, type FoldOutput } from "../../src/convert/fold.js";
@@ -3477,5 +3478,29 @@ describe("a task notification whose start only a predecessor process saw", () =>
 
     // Act, Assert.
     expect(fold.taskAwaitingCall(notification, foldContext())).toBeUndefined();
+  });
+});
+
+describe("a fold carried between shims", () => {
+  it.each(captureNames())("produces the rows of %s that one fold does, carried before every message", (scenario) => {
+    // Arrange
+    const whole = createFold();
+    const wholeContext = goldenContext(scenario);
+    let carried = createFold();
+    const carriedContext = goldenContext(scenario);
+    const expected: FoldOutput[] = [];
+    const produced: FoldOutput[] = [];
+
+    // Act
+    for (const message of sdkMessages(scenario)) {
+      expected.push(whole.onSdkMessage(message, wholeContext));
+      const next = createFold();
+      next.adopt(overTheWire(carried.carry()));
+      carried = next;
+      produced.push(carried.onSdkMessage(message, carriedContext));
+    }
+
+    // Assert
+    expect(produced).toEqual(expected);
   });
 });

@@ -342,3 +342,21 @@ describe("PeerAdmissions", () => {
     expect([await settled(admitted), vi.getTimerCount()]).toEqual(["pending", 0]);
   });
 });
+
+describe("peer admissions and a hand-over", () => {
+  it("have nothing in the way while no send waits", () => {
+    expect(new PeerAdmissions().uncarried).toBeUndefined();
+  });
+
+  it("name a send the vendor has not queued as in the way, until it does", async () => {
+    // Arrange
+    const admissions = new PeerAdmissions();
+    const admitted = admissions.expect(UUID, "turn-1", "agent-repl:parser-fix");
+
+    // Act / Assert
+    expect(admissions.uncarried).toBe("an agent's prompt waits for the vendor to queue it");
+    admissions.observe(lifecycle("queued"));
+    await admitted;
+    expect(admissions.uncarried).toBeUndefined();
+  });
+});

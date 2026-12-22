@@ -19,6 +19,7 @@ import {
   type Send,
   type SendVerdict,
 } from "../../src/engine/sends.js";
+import { overTheWire } from "../over-the-wire.js";
 import type { SdkMessage } from "../../src/sdk/types.js";
 
 const FIRST: Send = { uuid: "00000000-0000-4000-8000-000000000001", turnId: "turn-1", keepalive: false };
@@ -1114,5 +1115,39 @@ describe("the send ledger's skipped sends", () => {
 
     // Assert
     expect(verdict.absorbed).toEqual([{ kind: "vendor" }]);
+  });
+});
+
+describe("a send ledger carried between shims", () => {
+  it("times a first reply across two processes whose clocks share no zero", () => {
+    // Arrange: sent at 1,000 on a clock that reads 2,000 at the hand-off.
+    let first = 1_000;
+    const last = new SendLedger(() => undefined, () => first);
+    last.sent(FIRST);
+    first = 2_000;
+    const replies: number[] = [];
+    let second = 50;
+    const next = new SendLedger((_send, seconds) => replies.push(seconds), () => second);
+
+    // Act
+    next.adopt(overTheWire(last.carry()));
+    second = 550;
+    next.attribute(streamEvent(stamp(FIRST.uuid)));
+
+    // Assert: a second before the hand-off and half a second after it.
+    expect(replies).toEqual([1.5]);
+  });
+
+  it("attributes the rest of a running turn to the send the last shim made", () => {
+    // Arrange
+    const last = ledgerWith(FIRST);
+    last.attribute(streamEvent(stamp(FIRST.uuid)));
+    const next = new SendLedger();
+
+    // Act
+    next.adopt(overTheWire(last.carry()));
+
+    // Assert
+    expect(turnOf(next.attribute(streamEvent()))).toBe("send:turn-1");
   });
 });

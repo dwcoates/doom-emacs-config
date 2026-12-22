@@ -5,6 +5,7 @@
  * No network and no clock: the probe is scripted, the scheduler is fired by
  * hand (or vitest's fake timers drive the real one), and `nowMs` is a variable.
  */
+import { overTheWire } from "../over-the-wire.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   NETWORK_RESUME_PROBE_INTERVAL_MS,
@@ -2092,5 +2093,77 @@ describe("networkChangedResponse", () => {
 
     // Assert.
     expect(response.outcome.case).toBe(arm);
+  });
+});
+
+describe("the network resume carried between shims", () => {
+  it("knows the runs the last shim saw start", async () => {
+    // Arrange
+    const last = harness();
+    last.resume.observe(taskStarted("a1", "toolu_spawn"));
+    last.resume.observe(subagentError("toolu_spawn", "server_error", ENOTFOUND_NOTICE));
+    const next = harness();
+
+    // Act
+    next.resume.adopt(overTheWire(last.resume.carry()));
+    next.resume.observe(notification("a1", "failed", ENOTFOUND_SUMMARY));
+
+    // Assert
+    expect(lastSet(next)?.map((wait) => wait.work)).toEqual(["toolu_spawn"]);
+    await next.resume.tick();
+    expect(next.prompts).toHaveLength(1);
+  });
+
+  it("goes on probing for a network fault the last shim stood", async () => {
+    // Arrange
+    const last = harness();
+    last.resume.faultOpened();
+    const next = harness();
+
+    // Act
+    next.resume.adopt(overTheWire(last.resume.carry()));
+    await next.resume.tick();
+
+    // Assert
+    expect(next.recovered).toHaveLength(1);
+  });
+
+  it("runs no loop when the last shim had nothing to probe for", () => {
+    // Arrange
+    const next = harness();
+
+    // Act
+    next.resume.adopt(overTheWire(harness().resume.carry()));
+
+    // Assert
+    expect(next.resume.looping()).toBe(false);
+  });
+
+  it("has nothing in the way of a hand-over while it waits on nothing", () => {
+    expect(harness().resume.uncarried).toBeUndefined();
+  });
+
+  it("names a subagent waiting for the network as in the way", () => {
+    // Arrange
+    const h = harness();
+
+    // Act
+    failWithOutage(h, "a1", "toolu_spawn");
+
+    // Assert
+    expect(h.resume.uncarried).toBe("a subagent waits for the network to be resumed");
+  });
+
+  it("names a probe under way as in the way", async () => {
+    // Arrange
+    const h = harness();
+    h.resume.faultOpened();
+
+    // Act
+    const probing = h.resume.tick();
+
+    // Assert
+    expect(h.resume.uncarried).toBe("the network is being probed");
+    await probing;
   });
 });
