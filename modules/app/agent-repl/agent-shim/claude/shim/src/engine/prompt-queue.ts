@@ -27,6 +27,11 @@ export class PromptQueue implements AsyncIterable<SdkUserMessage> {
     this.queued.push(message);
   }
 
+  /** Prompts pushed that the query has not taken yet. */
+  get pending(): number {
+    return this.queued.length;
+  }
+
   close(): void {
     this.done = true;
     if (this.waiting !== undefined) {

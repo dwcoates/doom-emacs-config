@@ -167,6 +167,12 @@ export function validateStartSessionRequest(request: shimv1.StartSessionRequest)
         });
         return;
       }
+      case "attach": {
+        if ((request.source.value.detached?.carryPath ?? "") === "") {
+          throw invalidArgument("start_session.attach.detached names no carry; only DetachSession's own answer can be attached to");
+        }
+        return;
+      }
       default:
         throw unsetOneof("start_session.source");
     }
@@ -294,6 +300,22 @@ export function validateSendKeepaliveRequest(request: shimv1.SendKeepaliveReques
 /** `shim.v1.KillSessionRequest` — `force` is a primitive with a legal false. */
 export function validateKillSessionRequest(_request: shimv1.KillSessionRequest): void {
   // `force` is a bool: false is a legitimate value, not an absence.
+}
+
+/** `shim.v1.DetachSessionRequest` — the shape the successor reads, which the refusal compares. */
+export function validateDetachSessionRequest(request: shimv1.DetachSessionRequest): void {
+  try {
+    if (request.successor === undefined || request.successor.value === "") {
+      throw invalidArgument("detach_session.successor is unset; a session is let go only for a successor whose state shape is named");
+    }
+  } catch (err) {
+    refuse("DetachSession", err);
+  }
+}
+
+/** `shim.v1.DescribeCarryRequest` — empty by design. */
+export function validateDescribeCarryRequest(_request: shimv1.DescribeCarryRequest): void {
+  // No fields. Nothing to refuse.
 }
 
 /**

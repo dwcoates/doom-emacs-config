@@ -212,6 +212,8 @@ export class SkillSetWatch {
   /** Ends the liveness probe while it waits; undefined once it has settled. */
   private endProbe: (() => void) | undefined;
   private abandoned = false;
+  /** The skills as an earlier shim left them, when there was one. */
+  private carried: readonly Inventory[] | undefined;
 
   constructor(
     roots: readonly string[],
@@ -226,7 +228,21 @@ export class SkillSetWatch {
     if (this.started) return;
     this.started = true;
     for (const root of this.roots) root.arm();
-    this.awaitLive(this.roots.map((root) => root.inventory()));
+    this.awaitLive(this.carried ?? this.roots.map((root) => root.inventory()));
+  }
+
+  /** Every root's skills as they stand, which a detaching shim hands over (engine/carry.ts). */
+  carry(): readonly Inventory[] {
+    return this.roots.map((root) => root.inventory());
+  }
+
+  /**
+   * Compare against the skills as the shim before this one left them, once the
+   * watch is live: a skill that changed while no shim watched is then reported
+   * as any other change is. Called before {@link start}.
+   */
+  adopt(carried: readonly Inventory[]): void {
+    this.carried = carried;
   }
 
   /**
@@ -348,7 +364,7 @@ export class SkillSetWatch {
  * (the directory itself, each entry, each skill's file), by a stamp that
  * moves whenever what it names does.
  */
-type Inventory = ReadonlyMap<string, string>;
+export type Inventory = ReadonlyMap<string, string>;
 
 /** Every path whose stamp differs between BEFORE and AFTER, either side's alone included. */
 export function changedPaths(before: Inventory, after: Inventory): string[] {

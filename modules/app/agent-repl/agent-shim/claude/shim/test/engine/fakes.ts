@@ -40,6 +40,7 @@ import { PersistenceError, REPAINT } from "../../src/store/persistence.js";
 import type { DetachedWorkAnswer } from "../../src/store/detached-work.js";
 import type { PeerDeliveryAnswer } from "../../src/store/peer-delivery.js";
 import type { VendorTaskAnswer } from "../../src/store/locator.js";
+import { createFold, type CarriedFold } from "../../src/convert/fold.js";
 import type { TaskAgentKnowledge, TaskAwaitingKind } from "../../src/convert/detached.js";
 import type { EngineFold, EngineFoldOutput, FoldContext } from "../../src/engine/fold-context.js";
 import type { KeepaliveScheduler } from "../../src/engine/keepalive.js";
@@ -825,6 +826,10 @@ export class RecordingFold implements EngineFold {
   readonly seen: SdkMessage[] = [];
   readonly contexts: FoldContext[] = [];
   entriesFor: (message: SdkMessage) => PersistEntry[] = () => [];
+  /** The state a carry of it holds: a real fold's, since the scripted one keeps none. */
+  private readonly held = createFold();
+  readonly carry = () => this.held.carry();
+  readonly adopt = (carried: CarriedFold) => this.held.adopt(carried);
   /** Every `endQuery` the engine called, by its stated reason. */
   readonly queryEnds: string[] = [];
   /** When it answers a detail, the fold REFUSED this message and says so. */

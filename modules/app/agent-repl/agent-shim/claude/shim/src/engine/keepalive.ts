@@ -805,6 +805,11 @@ export class KeepaliveScope {
     this.spawnedTasks.clear();
   }
 
+  /** What keeps this from being handed over now, or absence: a keep-alive's end is awaited by this process. */
+  get uncarried(): string | undefined {
+    return this.send === undefined ? undefined : "a keep-alive is running";
+  }
+
   /** The state a detaching shim hands over (engine/carry.ts). */
   carry() {
     return { running: this.running, stoppedByRewind: this.stoppedByRewind, afterRewind: this.afterRewind, spawns: this.spawns, spawnedTasks: this.spawnedTasks };

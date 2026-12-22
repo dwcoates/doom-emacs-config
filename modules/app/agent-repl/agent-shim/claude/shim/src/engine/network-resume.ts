@@ -997,14 +997,34 @@ export class NetworkResume {
     }
   }
 
+  /** What keeps this from being handed over now, or absence: a wait whose resume is a timer or a prompt of this process. */
+  get uncarried(): string | undefined {
+    if (this.waiting.size > 0 || this.chains.size > 0) return "a subagent waits for the network to be resumed";
+    return this.probing ? "the network is being probed" : undefined;
+  }
+
   /** The state a detaching shim hands over (engine/carry.ts). */
   carry() {
-    return { runs: this.runs, evidence: this.evidence, nextWaitId: this.nextWaitId };
+    return {
+      runs: this.runs,
+      evidence: this.evidence,
+      nextWaitId: this.nextWaitId,
+      faultStanding: this.faultStanding,
+      unanswered: this.unanswered,
+    };
   }
 
   /** Take over the state {@link carry} answered in the shim before this one. */
   adopt(carried: ReturnType<NetworkResume["carry"]>): void {
-    ({ runs: this.runs, evidence: this.evidence, nextWaitId: this.nextWaitId } = carried);
+    ({
+      runs: this.runs,
+      evidence: this.evidence,
+      nextWaitId: this.nextWaitId,
+      faultStanding: this.faultStanding,
+      unanswered: this.unanswered,
+    } = carried);
+    // THE LOOP IS WHAT ENDS EITHER, when no request does.
+    if (this.faultStanding || this.unanswered !== undefined) this.ensureLoop();
   }
 }
 

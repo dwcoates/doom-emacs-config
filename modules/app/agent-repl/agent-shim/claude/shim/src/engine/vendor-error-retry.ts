@@ -756,6 +756,11 @@ export class VendorErrorRetry {
     this.deps.state(undefined);
   }
 
+  /** What keeps this from being handed over now, or absence: a chain's next step is a timer of this process. */
+  get uncarried(): string | undefined {
+    return this.chain === undefined ? undefined : "a failed turn waits for its retry";
+  }
+
   /** The state a detaching shim hands over (engine/carry.ts). */
   carry() {
     return { nextChainId: this.nextChainId };

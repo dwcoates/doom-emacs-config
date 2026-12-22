@@ -105,6 +105,12 @@ export interface Engine {
   /** End the session and everything live in it; refuses unless forced. */
   killSession(request: shimv1.KillSessionRequest): Promise<shimv1.KillSessionResponse>;
 
+  /** Let go of the running session for another shim, ending nothing in it. */
+  detachSession(request: shimv1.DetachSessionRequest): Promise<shimv1.DetachSessionResponse>;
+
+  /** The shape of the state this build reads when it attaches. */
+  describeCarry(request: shimv1.DescribeCarryRequest): Promise<shimv1.DescribeCarryResponse>;
+
   // ---- Agent: start a turn, watch any agent, speak to it, end the turn ----
 
   /**
@@ -276,6 +282,14 @@ export class NotImplementedEngine implements Engine {
 
   killSession(): Promise<shimv1.KillSessionResponse> {
     return Promise.reject(unimplemented("KillSession"));
+  }
+
+  detachSession(): Promise<shimv1.DetachSessionResponse> {
+    return Promise.reject(unimplemented("DetachSession"));
+  }
+
+  describeCarry(): Promise<shimv1.DescribeCarryResponse> {
+    return Promise.reject(unimplemented("DescribeCarry"));
   }
 
   startTurn(): Promise<shimv1.StartTurnResponse> {

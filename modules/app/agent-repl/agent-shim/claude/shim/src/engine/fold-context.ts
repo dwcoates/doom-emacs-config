@@ -23,6 +23,7 @@
  * two can be built in parallel and the dependency is stated rather than
  * implied. The record plane's `Fold` satisfies this structurally.
  */
+import type { CarriedFold } from "../convert/fold.js";
 import { conversationv1 } from "../proto.js";
 import type { PersistEntry } from "../store/persistence.js";
 import type { SdkMessage } from "../sdk/types.js";
@@ -210,6 +211,10 @@ export interface EngineFold {
    * records it did not store (convert/fold.ts `reportDroppedHooks`).
    */
   reportDroppedHooks(why: string): void;
+  /** Everything the fold holds of the conversation, for the shim that takes the session over (engine/carry.ts). */
+  carry(): CarriedFold;
+  /** Take over what {@link carry} answered in the shim before this one, before the first message. */
+  adopt(carried: CarriedFold): void;
   /**
    * The vendor task whose agent the STORE must name before `message` is
    * folded — a subagent resumed by a call that is not its spawn, whose spawn

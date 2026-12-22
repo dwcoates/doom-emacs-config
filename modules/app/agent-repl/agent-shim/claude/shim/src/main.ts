@@ -78,6 +78,7 @@ import {
   type InferenceSpec,
   type QuerySpec,
   type SessionEngine,
+  type SessionLeft,
 } from "./engine/session.js";
 import { createFold } from "./convert/fold.js";
 import { createStoreClient } from "./store/client.js";
@@ -97,6 +98,7 @@ import type { QueryLike } from "./sdk/types.js";
 import { createFakeQuery } from "./fake/index.js";
 import { forkFakeSession } from "./fake/fork.js";
 import { forkRealSession } from "./sdk/real-fork.js";
+import { carryShape } from "./engine/carry.js";
 import type { ForkVendorSession } from "./engine/fork-session.js";
 import {
   createFakeReachabilityProbe,
@@ -906,6 +908,7 @@ export function queryFactory(
           ...(spec.onStderr === undefined ? {} : { onStderr: spec.onStderr }),
           ...(spec.onChildExit === undefined ? {} : { onChildExit: spec.onChildExit }),
           ...(spec.onChildSpawn === undefined ? {} : { onChildSpawn: spec.onChildSpawn }),
+          ...(spec.heldChild === undefined ? {} : { heldChild: spec.heldChild }),
           ...(spec.resumeSessionAt === undefined ? {} : { resumeSessionAt: spec.resumeSessionAt }),
           ...(spec.resumeDropsTurn === undefined ? {} : { resumeDropsTurn: spec.resumeDropsTurn }),
           ...(spec.replayUserMessages === true ? { replayUserMessages: true } : {}),
@@ -1085,7 +1088,7 @@ export async function main(deps: MainDeps = PRODUCTION_MAIN_DEPS): Promise<void>
   // placeholder name no replay could absorb against.
   // Filled the moment the listener exists; `KillSession` cannot fire before
   // then, because it arrives over that listener.
-  let endProcess: (code: number) => void = (code) => {
+  let endProcess: (code: number, how?: SessionLeft) => void = (code) => {
     deps.lifecycle.error(
       { outcome: "exit_before_serving", exit_code: code, detail: "the listener did not exist when process exit was requested" },
       "a session end was requested before the listener existed; exiting immediately",
@@ -1093,9 +1096,10 @@ export async function main(deps: MainDeps = PRODUCTION_MAIN_DEPS): Promise<void>
     process.exit(code);
   };
 
+  const shape = carryShape();
   const engine: SessionEngine = deps.createEngine({
-    endProcess: (code) => {
-      endProcess(code);
+    endProcess: (code, how) => {
+      endProcess(code, how);
     },
     persistence: deps.createPersistence({
       client: deps.createStoreClient(environment.storeSocket),
@@ -1114,7 +1118,9 @@ export async function main(deps: MainDeps = PRODUCTION_MAIN_DEPS): Promise<void>
     eventLoopSampling: { wait: backgroundTimerWait, monoMs: () => performance.now(), signal: new AbortController().signal },
     ...(coldGateLaterMs === undefined ? {} : { coldGateLaterMs }),
     ...(watcherConclusionBudgetMs === undefined ? {} : { watcherConclusionBudgetMs }),
-    ...(args.fake ? { skipMcpSettle: true } : {}),
+    // THE MOCKED VENDOR IS NO PROCESS, so there is no child to hold.
+    ...(args.fake ? { skipMcpSettle: true } : { holdVendorChild: true }),
+    ...(shape === undefined ? {} : { carryShape: shape }),
     probeApiReachable,
     ...(networkResumeIntervalMs === undefined ? {} : { networkResumeIntervalMs }),
     ...(networkResumeWindowMs === undefined ? {} : { networkResumeWindowMs }),
@@ -1130,13 +1136,17 @@ export async function main(deps: MainDeps = PRODUCTION_MAIN_DEPS): Promise<void>
   // and NO BOUND on it: a daemon that dies closes its sockets in the kernel,
   // and one that never hangs up stops this process itself.
   let ending = false;
-  endProcess = (code): void => {
+  endProcess = (code, how = "killed"): void => {
     if (ending) return;
     ending = true;
     void (async (): Promise<void> => {
       try {
         await server.hungUp();
         await server.close();
+        if (how === "handed_over") {
+          deps.lifecycle.info({ outcome: "session_handed_over_exit", exit_code: code }, "the session went on to another shim; the process is ending");
+          process.exit(code);
+        }
         const fields = {
           outcome: code === 0 ? "session_killed_exit" : "session_killed_exit_lost_writes",
           exit_code: code,

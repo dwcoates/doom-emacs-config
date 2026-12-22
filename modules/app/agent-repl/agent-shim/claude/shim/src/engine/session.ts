@@ -40,7 +40,10 @@ import {
 } from "../locks.js";
 import type { LockRelease } from "../locks.js";
 import { workspaceLockKey } from "../locks.js";
-import { recordAgentBinaryVersion, requireSessionRuntime } from "../build-identity.js";
+import { adoptAgentBinary, carryAgentBinary, recordAgentBinaryVersion, requireSessionRuntime } from "../build-identity.js";
+import { barrierToken, endLeftoverChild, heldChildRecord, type HeldChildControl, type HeldChildCut, type HeldChildRequest } from "../sdk/held-child.js";
+import { CarryUnreadableError, copyCarry, dropCarries, heldChildFile, takeCarry, writeCarry, type CarryFile, type SessionCarry } from "./carry.js";
+import { controlBlocker, SessionDetach } from "./detach.js";
 import { isAgentTaskType, taskKindOf } from "../convert/detached.js";
 import { appliedEffortOf, effortLevelOf, vendorEffortLevel } from "../convert/effort.js";
 import { boundaryChange } from "./boundary-change.js";
@@ -118,6 +121,9 @@ import {
   sendKeepaliveSkipped,
   sendKeepaliveSubmitFailed,
   type SendKeepaliveSkipReason,
+  carryDescribed,
+  detachSessionDetached,
+  detachSessionRefused,
   killSessionClosed,
   killSessionRefused,
   rollBackSessionRefused,
@@ -338,6 +344,12 @@ export interface QuerySpec {
    */
   readonly onChildExit?: (exit: VendorEnd) => void;
   /**
+   * Have the child held outside this shim, so the session can be handed to the
+   * shim that replaces it (sdk/held-child.ts). Set for the session's own query
+   * and for no side query.
+   */
+  readonly heldChild?: HeldChildRequest;
+  /**
    * The vendor child was SPAWNED: from here on its end is owed through
    * `onChildExit`, and a query that replaces this one waits for it
    * (`replaceQuery`). Optional: the mocked vendor has no child, so nothing
@@ -372,6 +384,8 @@ const UNSPAWNABLE_ERRNOS: ReadonlySet<string> = new Set(["ENOENT", "EACCES"]);
 /** A session query's vendor child, as its spawner reported it. */
 interface VendorChild {
   spawned: boolean;
+  /** What lets the child go, when it is held outside this shim. */
+  held?: HeldChildControl;
   readonly ended: Settleable<VendorEnd>;
 }
 
@@ -560,7 +574,17 @@ interface EngineDeps {
    * Unset in a suite that drives the engine directly, where the process is the
    * test runner and must survive.
    */
-  readonly endProcess?: (exitCode: number) => void;
+  readonly endProcess?: (exitCode: number, how?: SessionLeft) => void;
+  /**
+   * Whether the session's vendor child is held outside this shim
+   * (sdk/held-child.ts). Unset under `--fake`, whose vendor is no process, and
+   * in a suite that drives a scripted query.
+   */
+  readonly holdVendorChild?: boolean;
+  /** The shape of the state this build hands over and takes (engine/carry.ts); unset when it was never bundled. */
+  readonly carryShape?: string;
+  /** How long a detach looks for an instant to happen at ({@link DETACH_BUSY_BOUND_MS}). */
+  readonly detachBusyBoundMs?: number;
 }
 
 /**
@@ -575,7 +599,7 @@ interface OpenWatcher {
 
 /** One open `WatchBash` stream, held so the teardown can wait for its terminal. */
 /** A prompt sent to join the send slot's turn, waiting for the vendor to decide its fate. */
-interface Join {
+export interface Join {
   readonly turn: OpenTurn;
   readonly prompt: conversationv1.AgentPrompt;
   /** The send slot's turn it waits to join. */
@@ -788,7 +812,7 @@ const REMOTE_CONTROL_COMPONENT = "vendor-remote-control";
 const REMOTE_PROMPTS_WAITING_BOUND = 16;
 
 /** A prompt typed on claude.ai, as its echo stated it (engine/replays.ts). */
-interface RemotePrompt {
+export interface RemotePrompt {
   readonly uuid: string;
   readonly said: conversationv1.UserSaid;
   /** The echo itself: the transcript record the prompt is filed as. */
@@ -858,6 +882,9 @@ const VENDOR_EXIT_MEASURED_MS = 254;
 
 /** What a message loop's read answers when the shim let its query go first. */
 const LOOP_STOPPED: unique symbol = Symbol("the shim let the query go");
+
+/** How the session left the process that is ending: ended with it, or gone on to another shim. */
+export type SessionLeft = "killed" | "handed_over";
 
 /** The engine, plus the hooks tests and main.ts drive it with. */
 export interface SessionEngine extends Engine {
@@ -1255,6 +1282,19 @@ export function createEngine(deps: EngineDeps): SessionEngine {
    * Undefined when no restart is under way. It never rejects.
    */
   let restartSettling: Promise<void> | undefined;
+  /** The verbs running now, by name: a detach waits for each, since its answer is owed from here. */
+  const verbsRunning = new Map<symbol, string>();
+  /**
+   * WHAT THE ENGINE STARTED AND AWAITS NOWHERE ELSE, by name. A detach waits
+   * for each: its continuation would write into a session this shim let go.
+   */
+  const backgroundRunning = new Map<symbol, string>();
+  /** Run WORK, which nothing awaits, as background work named WHAT. WORK never rejects. */
+  function inBackground(what: string, work: Promise<void>): void {
+    const key = Symbol(what);
+    backgroundRunning.set(key, what);
+    void work.finally(() => backgroundRunning.delete(key));
+  }
   /** The most recent rollback's settle, restated on every new session watch. */
   let lastRollbackSettled: conversationv1.SessionRollbackSettled | undefined;
   /**
@@ -3735,7 +3775,7 @@ export function createEngine(deps: EngineDeps): SessionEngine {
         (message as { fast_mode_disabled_reason?: unknown }).fast_mode_disabled_reason,
       );
       if (identity !== undefined && message.session_id !== identity.vendorSessionId) {
-        void rotate(message.session_id);
+        inBackground("a rotation of the conversation's id", rotate(message.session_id));
       }
       startResolve?.();
       return;
@@ -4209,7 +4249,7 @@ export function createEngine(deps: EngineDeps): SessionEngine {
   function withdrawJoinsForAsk(): void {
     const active = query;
     if (active === undefined || joins.length === 0) return;
-    for (const join of joins) void withdrawJoin(active, join);
+    for (const join of joins) inBackground("a prompt's withdrawal", withdrawJoin(active, join));
   }
 
   /**
@@ -4854,6 +4894,11 @@ export function createEngine(deps: EngineDeps): SessionEngine {
           }
           if (next.done === true) break;
           const message = next.value;
+          const barrier = barrierToken(message);
+          if (barrier !== undefined) {
+            detach.barrierRead(barrier);
+            continue;
+          }
           cadence.received();
           const named = messageKind(message);
           try {
@@ -5722,12 +5767,27 @@ export function createEngine(deps: EngineDeps): SessionEngine {
    * StartTurn registers its start synchronously, and a keep-alive that fires
    * between the call and an await here would beat while a start is in flight.
    */
-  function afterRestart<A extends unknown[], R>(fn: (...args: A) => R | Promise<R>): (...args: A) => Promise<R> {
+  function afterRestart<A extends unknown[], R>(fn: (...args: A) => R | Promise<R>, name: string = fn.name): (...args: A) => Promise<R> {
     return (...args: A) => {
       const settling = restartSettling;
-      if (settling === undefined) return Promise.resolve(fn(...args));
-      return settling.then(() => fn(...args));
+      if (settling === undefined) return admitted(name, () => fn(...args));
+      return settling.then(() => admitted(name, () => fn(...args)));
     };
+  }
+
+  /**
+   * CALL, run as the verb NAME of a session this shim holds: at once, or once a
+   * detach under way has settled (engine/detach.ts). It is counted while it
+   * runs, so no detach copies the session's state from under it.
+   */
+  function admitted<R>(name: string, call: () => R | Promise<R>): Promise<R> {
+    const served = detach.served;
+    if (served !== undefined) return served.then(() => admitted(name, call));
+    const key = Symbol(name);
+    verbsRunning.set(key, name);
+    // SYNCHRONOUS UP TO CALL'S OWN FIRST AWAIT, as afterRestart's callers need.
+    const running = (async (): Promise<R> => call())();
+    return running.finally(() => verbsRunning.delete(key));
   }
 
   /** The prompt uuid the guard is armed with, or absence, logging why it is not armed. */
@@ -6028,15 +6088,17 @@ export function createEngine(deps: EngineDeps): SessionEngine {
       resumeDropsTurn?: string;
       keepsAnchor?: boolean;
       beforeLoop?: (created: QueryLike) => void;
+      /** Take over this running child instead of starting one: the vendor is where it was, so nothing it holds is reset. */
+      attach?: HeldChildCut;
     } = {},
   ): Promise<QueryLike> {
-    const { resumeSessionAt, resumeDropsTurn, beforeLoop } = options;
+    const { resumeSessionAt, resumeDropsTurn, beforeLoop, attach } = options;
     // EVERY QUERY BINDING THAT IS NOT ITSELF THE REWIND DROPS THE ANCHOR. A
     // session's opening, a cold-gate answer, a rotation, a restart, a
     // rollback's cut and a plain replacement all put the vendor somewhere the
     // remembered uuid may not exist; carrying it across one is how a dead uuid
     // reaches `resumeSessionAt`.
-    if (options.keepsAnchor !== true) {
+    if (options.keepsAnchor !== true && attach === undefined) {
       rewind.clearAnchor("the query was replaced without a rewind");
       rewindWatch = undefined;
     }
@@ -6062,8 +6124,19 @@ export function createEngine(deps: EngineDeps): SessionEngine {
       },
       onChildExit: (exit) => {
         noteVendorExit(exit);
+        if (child.held !== undefined) childRecord.forget(child.held.ref);
         child.ended.resolve(exit);
       },
+      ...(deps.holdVendorChild === true
+        ? {
+            heldChild: {
+              source: attach === undefined ? { kind: "spawn", record: childRecord.keep } : { kind: "attach", cut: attach },
+              onHeld: (held) => {
+                child.held = held;
+              },
+            },
+          }
+        : {}),
       ...(effectiveModel === "" ? {} : { model: effectiveModel }),
       ...(resumeSessionAt === undefined ? {} : { resumeSessionAt }),
       ...(resumeDropsTurn === undefined ? {} : { resumeDropsTurn }),
@@ -6076,7 +6149,7 @@ export function createEngine(deps: EngineDeps): SessionEngine {
     release = released;
     // A NEW QUERY RUNS NO VENDOR TURN YET: whatever the last one was midway
     // through ended with it.
-    keepaliveScope.queryBound();
+    if (attach === undefined) keepaliveScope.queryBound();
     // BEFORE THE LOOP READS ANYTHING: the stop a rewind causes may be the new
     // query's first word.
     if (options.keepsAnchor === true) keepaliveScope.rewound();
@@ -6088,7 +6161,9 @@ export function createEngine(deps: EngineDeps): SessionEngine {
     // the same claude.ai session (engine/remote-control.ts). Not awaited: the
     // bridge is the vendor's own connection, and nothing the query does next
     // waits on it.
-    if (remoteControl.enabled) void reapplyRemoteControl(created, "a new vendor process");
+    if (remoteControl.enabled && attach === undefined) {
+      inBackground("Remote Control's put-back", reapplyRemoteControl(created, "a new vendor process"));
+    }
     return created;
   }
 
@@ -6158,7 +6233,7 @@ export function createEngine(deps: EngineDeps): SessionEngine {
     if (owed === undefined) return;
     bridgeOwedToNetwork = undefined;
     LOGGER.info({ why, bridge_session_id: remoteControl.bridgeSessionId ?? "" }, "the network is restored; the Remote Control bridge it refused is asked for again");
-    void reapplyRemoteControl(owed, "the network was restored");
+    inBackground("Remote Control's put-back", reapplyRemoteControl(owed, "the network was restored"));
   }
 
   /** The remote prompts still waiting for a turn are let go with the query they came on. */
@@ -6439,6 +6514,75 @@ export function createEngine(deps: EngineDeps): SessionEngine {
     return outcome.value.result.case === "success" ? "started" : "refused";
   }
 
+  /**
+   * Take both kernel claims a session needs on INFORCE, or answer the refusal:
+   * the session's, then the workspace's. With the workspace claimed, a vendor
+   * child a dead shim left behind is ended and its carries dropped, unless
+   * TAKING names the child this start takes over.
+   */
+  async function claimSession(inForce: string, taking?: HeldChildCut): Promise<shimv1.StartSessionResponse | undefined> {
+    try {
+      releaseLock = await acquireLock(inForce);
+    } catch (err) {
+      if (err instanceof LockHolderUnavailableError) return lockHolderUnavailable(err);
+      // ONLY A GENUINE OWNER IS conversation_owned. Anything else the claim
+      // threw is not a refusal this contract names, and is raised loudly.
+      if (!(err instanceof LockHeldError)) throw err;
+      LOGGER.debug(
+        { vendor_session_id: inForce, cause: err.message },
+        "refused StartSession: another shim holds this conversation's session lock",
+      );
+      return startSessionRefused(
+        { kind: "conversationOwned" },
+        `another process already owns vendor session ${JSON.stringify(inForce)}`,
+      );
+    }
+    // THE WORKSPACE CLAIM, taken with the session claim and in the same fixed
+    // order the lock module documents (session first, then workspace), so two
+    // shims racing for the pair cannot take them in opposite orders. It lands
+    // HERE rather than at process start because an inert shim owns no
+    // conversation and must not exclude the live one it will replace.
+    try {
+      releaseWorkspaceLock = await acquireWorkspace(deps.env.cwd);
+    } catch (err) {
+      await releaseLock?.();
+      releaseLock = undefined;
+      if (err instanceof LockHolderUnavailableError) return lockHolderUnavailable(err);
+      if (!(err instanceof LockHeldError)) throw err;
+      LOGGER.debug(
+        {
+          workspace_dir: deps.env.cwd,
+          lock_path: workspaceLockPath(deps.env.cwd),
+          cause: err.message,
+        },
+        "refused StartSession: another shim holds this workspace's lock",
+      );
+      return startSessionRefused(
+        { kind: "conversationOwned" },
+        `another process already owns this workspace (${workspaceLockPath(deps.env.cwd)})`,
+      );
+    }
+    if (taking !== undefined) return undefined;
+    try {
+      await childRecord.endLeftover();
+      const dropped = dropCarries(deps.env.stateDir, workspaceKey);
+      if (dropped > 0) LOGGER.info({ dropped }, "dropped the state another shim left for one that never attached; this start replaces it");
+    } catch (err) {
+      LOGGER.error({ cause: err, vendor_session_id: inForce }, "what an earlier shim left behind could not be cleared; the start is given up");
+      await releaseClaims();
+      throw err;
+    }
+    return undefined;
+  }
+
+  /** Give both claims back. */
+  async function releaseClaims(): Promise<void> {
+    await releaseLock?.();
+    releaseLock = undefined;
+    await releaseWorkspaceLock?.();
+    releaseWorkspaceLock = undefined;
+  }
+
   /** One start of this shim's session, run only through {@link startSession}. */
   async function runStartSession(
     request: shimv1.StartSessionRequest,
@@ -6453,6 +6597,7 @@ export function createEngine(deps: EngineDeps): SessionEngine {
     if (source.case === undefined) {
       throw new Error("shim session: StartSession reached the engine with no source");
     }
+    if (source.case === "attach") return attachSession(request, source.value);
     // THE NAME IS RECORDED BEFORE ANY QUERY: every query this session creates
     // states it in the system prompt.
     workspaceName = request.workspaceName;
@@ -6573,47 +6718,8 @@ export function createEngine(deps: EngineDeps): SessionEngine {
       }
     }
     const inForce = clearedTo ?? vendorSessionId;
-    try {
-      releaseLock = await acquireLock(inForce);
-    } catch (err) {
-      if (err instanceof LockHolderUnavailableError) return lockHolderUnavailable(err);
-      // ONLY A GENUINE OWNER IS conversation_owned. Anything else the claim
-      // threw is not a refusal this contract names, and is raised loudly.
-      if (!(err instanceof LockHeldError)) throw err;
-      LOGGER.debug(
-        { vendor_session_id: inForce, cause: err.message },
-        "refused StartSession: another shim holds this conversation's session lock",
-      );
-      return startSessionRefused(
-        { kind: "conversationOwned" },
-        `another process already owns vendor session ${JSON.stringify(inForce)}`,
-      );
-    }
-    // THE WORKSPACE CLAIM, taken with the session claim and in the same fixed
-    // order the lock module documents (session first, then workspace), so two
-    // shims racing for the pair cannot take them in opposite orders. It lands
-    // HERE rather than at process start because an inert shim owns no
-    // conversation and must not exclude the live one it will replace.
-    try {
-      releaseWorkspaceLock = await acquireWorkspace(deps.env.cwd);
-    } catch (err) {
-      await releaseLock?.();
-      releaseLock = undefined;
-      if (err instanceof LockHolderUnavailableError) return lockHolderUnavailable(err);
-      if (!(err instanceof LockHeldError)) throw err;
-      LOGGER.debug(
-        {
-          workspace_dir: deps.env.cwd,
-          lock_path: workspaceLockPath(deps.env.cwd),
-          cause: err.message,
-        },
-        "refused StartSession: another shim holds this workspace's lock",
-      );
-      return startSessionRefused(
-        { kind: "conversationOwned" },
-        `another process already owns this workspace (${workspaceLockPath(deps.env.cwd)})`,
-      );
-    }
+    const unclaimed = await claimSession(inForce);
+    if (unclaimed !== undefined) return unclaimed;
     const brandNew = source.case === "fresh" || facts === undefined;
     // WHETHER THIS WORKSPACE ALREADY HAD AN IDENTITY, read BEFORE one is
     // settled. It is the only thing that tells an identity this attempt minted
@@ -6762,10 +6868,7 @@ export function createEngine(deps: EngineDeps): SessionEngine {
         closeQuery(orphan);
         LOGGER.info({ vendor_session_id: inForce }, "closed the vendor query the failed start had opened");
       }
-      await releaseLock?.();
-      releaseLock = undefined;
-      await releaseWorkspaceLock?.();
-      releaseWorkspaceLock = undefined;
+      await releaseClaims();
       // ...UNLESS THE VENDOR ALREADY SPOKE. `startQuery` returning means the
       // query is live, and everything it emitted before the refusal went
       // through the converter's `persist` — a `SessionStart` hook that blocks
@@ -6840,19 +6943,7 @@ export function createEngine(deps: EngineDeps): SessionEngine {
     // push the next beat past the cache's expiry (engine/keepalive.ts).
     // Judged on the cold gate's clock, because it is the transcript's instants
     // it judges.
-    cadence = new KeepaliveCadence(
-      () => void keepaliveBeat(),
-      (lapsesAtMs, contextTokens, lastRequestAtMs, cacheTtlMs) =>
-        void pushes.push(
-          create(conversationv1.SessionUpdateSchema, {
-            update: { case: "cacheLapse", value: sessionCacheLapse(lapsesAtMs, contextTokens, lastRequestAtMs, cacheTtlMs) },
-          }),
-        ),
-      () => live.all(),
-      coldNowMs,
-      KEEPALIVE_INTERVAL_MS,
-      deps.scheduler ?? REAL_SCHEDULER,
-    );
+    cadence = newCadence();
     const cacheAnchor = startingCacheAnchor(facts, clearedTo, coldCompacted);
     // THE MAIN LOOP'S LAST CALL IS THE TRANSCRIPT'S, so the session's first
     // call is judged against the request it resumes after, not as a first call.
@@ -7777,7 +7868,7 @@ export function createEngine(deps: EngineDeps): SessionEngine {
       { task_id: vendorTaskId, bound_ms: NESTED_SPAWN_RECORD_BOUND_MS },
       "waiting for the store to record a subagent whose spawn this process never saw",
     );
-    void deps.persistence
+    const recorded = deps.persistence
       .awaitAgentByVendorTask(requireIdentity().agentId, vendorTaskId, NESTED_SPAWN_RECORD_BOUND_MS)
       .then((answer) => {
         deps.fold.learnTaskAgent(vendorTaskId, answer);
@@ -7798,6 +7889,7 @@ export function createEngine(deps: EngineDeps): SessionEngine {
           "the store did not record a subagent's spawn within its bound; its frames restate no commission",
         );
       });
+    inBackground("a subagent's commission read from the store", recorded);
   }
 
   /**
@@ -8128,6 +8220,23 @@ export function createEngine(deps: EngineDeps): SessionEngine {
       anchor: transcriptCacheAnchor(facts),
       reason: "a resumed conversation, anchored at the transcript's last request",
     };
+  }
+
+  /** The session's cadence, not yet started: its beats, its projected lapse, and the work it spares. */
+  function newCadence(): KeepaliveCadence {
+    return new KeepaliveCadence(
+      () => void keepaliveBeat(),
+      (lapsesAtMs, contextTokens, lastRequestAtMs, cacheTtlMs) =>
+        void pushes.push(
+          create(conversationv1.SessionUpdateSchema, {
+            update: { case: "cacheLapse", value: sessionCacheLapse(lapsesAtMs, contextTokens, lastRequestAtMs, cacheTtlMs) },
+          }),
+        ),
+      () => live.all(),
+      coldNowMs,
+      KEEPALIVE_INTERVAL_MS,
+      deps.scheduler ?? REAL_SCHEDULER,
+    );
   }
 
   /**
@@ -9195,7 +9304,7 @@ export function createEngine(deps: EngineDeps): SessionEngine {
    * the exit is already requested when the handler resolves; `main.ts` is the
    * half that waits for the daemon to hang up before actually exiting.
    */
-  function endProcess(): void {
+  function endProcess(how?: SessionLeft): void {
     const code = lostRowsAtStandDown > 0 ? 1 : 0;
     if (deps.endProcess === undefined) {
       LOGGER.info(
@@ -9204,7 +9313,7 @@ export function createEngine(deps: EngineDeps): SessionEngine {
       );
       return;
     }
-    deps.endProcess(code);
+    deps.endProcess(code, how);
   }
 
   /**
@@ -9330,10 +9439,7 @@ export function createEngine(deps: EngineDeps): SessionEngine {
     // 20ms, so the teardown only stops the watch reporting (skill-watch.ts).
     skillWatch.abandon();
     pushes.standDown();
-    await releaseLock?.();
-    releaseLock = undefined;
-    await releaseWorkspaceLock?.();
-    releaseWorkspaceLock = undefined;
+    await releaseClaims();
   }
 
   /**
@@ -9652,6 +9758,319 @@ export function createEngine(deps: EngineDeps): SessionEngine {
     return response;
   }
 
+  // -- handing the session to another shim (engine/detach.ts) ----------------
+
+  /**
+   * What is in progress that only this process can finish, or absence. Each is
+   * a promise, a timer or a caller of this shim's own, which no copy carries.
+   */
+  function detachBlocker(): string | undefined {
+    const active = query;
+    if (active === undefined || standingDeath !== undefined) return "the session has no vendor query";
+    if (standingDown) return "the session is standing down";
+    if (rollingBack || restartSettling !== undefined || rollbackBoot !== undefined) return "a rollback is settling";
+    if (verbsRunning.size > 0) return `calls to this shim are being answered: ${[...verbsRunning.values()].join(", ")}`;
+    if (backgroundRunning.size > 0) return `the shim is still settling ${[...backgroundRunning.values()].join(", ")}`;
+    if (stopCommand !== undefined || stopBound !== undefined) return "a stopped turn waits for its result";
+    if (open?.keepalive === true || parkedBeatsInFlight > 0) return "a keep-alive is running";
+    if (rewindWatch !== undefined) return "a keep-alive's rewind has not been answered";
+    if (prompts !== undefined && prompts.pending > 0) return "the vendor has not taken a prompt sent to it";
+    const child = childOf.get(active)?.held;
+    return (
+      keepaliveScope.uncarried ??
+      peerAdmissions.uncarried ??
+      networkResume.uncarried ??
+      vendorErrorRetry.uncarried ??
+      (child === undefined ? undefined : controlBlocker(child, gate.pendingCount))
+    );
+  }
+
+  /** Everything this shim knows about the session, as it stands (engine/carry.ts). */
+  function carried(): SessionCarry {
+    if (profile === undefined || workspaceName === undefined || announcedStart === undefined || cadence === undefined) {
+      throw new Error("shim session: a session that never started was asked for its state");
+    }
+    return {
+      identity: requireIdentity().carry(),
+      agentBinary: carryAgentBinary(),
+      engine: {
+        bridgeOwedToNetwork: bridgeOwedToNetwork !== undefined,
+        remotePromptsWaiting,
+        skillsStale,
+        recordedOriginalVendorSessionId,
+        open,
+        adopted,
+        joins,
+        failedCompactionError,
+        stopConcluded,
+        lastRollbackSettled,
+        rolledBackTurns,
+        inheritedBooks,
+        effectiveModel,
+        profile,
+        autoCompaction,
+        permissionMode,
+        modelCatalog,
+        workspaceName,
+        announcedStart,
+        keepaliveCount,
+        vendorStderrTail,
+        coldCompactionFigures,
+        coldCompactionRequestedModel,
+        announcedAgents,
+        lastChange,
+        converterDegraded,
+        converterDefectThisTurn,
+        catalogCommands,
+        catalogSkillFiles,
+        rateLimitReadings,
+        lastMainRecordMs,
+        lastLevelKey,
+        vendorBusy,
+        servedVendorBusyLast,
+      },
+      parts: {
+        pushes: pushes.carry(),
+        live: live.carry(),
+        shellRunStarts: shellRunStarts.carry(),
+        foreground: foreground.carry(),
+        openActivity: openActivity.carry(),
+        rewind: rewind.carry(),
+        forkPoints: forkPoints.carry(),
+        keepaliveScope: keepaliveScope.carry(),
+        cadence: cadence.carry(),
+        measurements: measurements.carry(),
+        sends: sends.carry(),
+        responseWait: responseWait.carry(),
+        ownSends: ownSends.carry(),
+        remoteControl: remoteControl.carry(),
+        peerAdmissions: peerAdmissions.carry(),
+        networkResume: networkResume.carry(),
+        vendorErrorRetry: vendorErrorRetry.carry(),
+        skillWatch: skillWatch.carry(),
+        gate: gate.carry(),
+        turns: turns.carry(),
+        liveCompaction: liveCompaction.carry(),
+        fold: deps.fold.carry(),
+      },
+    };
+  }
+
+  /**
+   * Take over everything {@link carried} answered in the shim before this one.
+   * Before the query exists, so the first message it brings finds the session
+   * exactly as the last one left it.
+   */
+  function adopt(carry: SessionCarry): void {
+    const { engine, parts } = carry;
+    identity = SessionIdentity.carried(identityStore, carry.identity);
+    adoptAgentBinary(carry.agentBinary);
+    remotePromptsWaiting = engine.remotePromptsWaiting;
+    skillsStale = engine.skillsStale;
+    recordedOriginalVendorSessionId = engine.recordedOriginalVendorSessionId;
+    open = engine.open;
+    adopted = engine.adopted;
+    joins = engine.joins;
+    failedCompactionError = engine.failedCompactionError;
+    for (const turn of engine.stopConcluded) stopConcluded.add(turn);
+    lastRollbackSettled = engine.lastRollbackSettled;
+    for (const turn of engine.rolledBackTurns) rolledBackTurns.add(turn);
+    inheritedBooks = engine.inheritedBooks;
+    effectiveModel = engine.effectiveModel;
+    autoCompaction = engine.autoCompaction;
+    permissionMode = engine.permissionMode;
+    modelCatalog = engine.modelCatalog;
+    keepaliveCount = engine.keepaliveCount;
+    vendorStderrTail = engine.vendorStderrTail;
+    coldCompactionFigures = engine.coldCompactionFigures;
+    coldCompactionRequestedModel = engine.coldCompactionRequestedModel;
+    for (const agent of engine.announcedAgents) announcedAgents.add(agent);
+    lastChange = engine.lastChange;
+    converterDegraded = engine.converterDegraded;
+    converterDefectThisTurn = engine.converterDefectThisTurn;
+    catalogCommands = engine.catalogCommands;
+    catalogSkillFiles = engine.catalogSkillFiles;
+    for (const [name, reading] of engine.rateLimitReadings) rateLimitReadings.set(name, reading);
+    lastMainRecordMs = engine.lastMainRecordMs;
+    lastLevelKey = engine.lastLevelKey;
+    vendorBusy = engine.vendorBusy;
+    servedVendorBusyLast = engine.servedVendorBusyLast;
+    // THE RUNTIME IS THIS PROCESS'S; the agent binary is the child's.
+    announcedStart = create(conversationv1.SessionStartedSchema, {
+      ...engine.announcedStart,
+      runtime: create(conversationv1.SessionRuntimeSchema, {
+        shimBuildSha: deps.runtime.shimBuildSha,
+        sdkVersion: deps.runtime.sdkVersion,
+        agentBinaryVersion: requireSessionRuntime().agentBinaryVersion,
+      }),
+    });
+    pushes.adopt(parts.pushes);
+    live.adopt(parts.live);
+    shellRunStarts.adopt(parts.shellRunStarts);
+    foreground.adopt(parts.foreground);
+    openActivity.adopt(parts.openActivity);
+    rewind.adopt(parts.rewind);
+    forkPoints.adopt(parts.forkPoints);
+    keepaliveScope.adopt(parts.keepaliveScope);
+    measurements.adopt(parts.measurements);
+    sends.adopt(parts.sends);
+    responseWait.adopt(parts.responseWait);
+    ownSends.adopt(parts.ownSends);
+    remoteControl.adopt(parts.remoteControl);
+    peerAdmissions.adopt(parts.peerAdmissions);
+    networkResume.adopt(parts.networkResume);
+    vendorErrorRetry.adopt(parts.vendorErrorRetry);
+    skillWatch.adopt(parts.skillWatch);
+    gate.adopt(parts.gate);
+    turns.adopt(parts.turns);
+    liveCompaction.adopt(parts.liveCompaction);
+    deps.fold.adopt(parts.fold);
+    // LAST: it reads the live table to schedule its beat.
+    cadence = newCadence();
+    cadence.adopt(parts.cadence);
+  }
+
+  const childRecord = heldChildRecord(heldChildFile(deps.env.stateDir, workspaceKey));
+
+  const detach = new SessionDetach(
+    {
+      refuses: () => (started ? undefined : "no_session"),
+      blocker: detachBlocker,
+      child: () => (query === undefined ? undefined : childOf.get(query)?.held),
+      copy: () => copyCarry(carried()),
+      flush: async () => (await deps.persistence.flush()).lostRows,
+      write: (shape, copy, cut) => writeCarry({ stateDir: deps.env.stateDir, workspaceKey }, shape, copy, cut),
+      letGo,
+    },
+    deps.detachBusyBoundMs,
+  );
+
+  /**
+   * The session is another shim's: end this one's hold on it without ending
+   * anything in it. The query is closed only as a client; its child is let go
+   * already, so the close reaches nobody.
+   */
+  async function letGo(): Promise<void> {
+    standingDown = true;
+    const active = query;
+    query = undefined;
+    prompts = undefined;
+    cadence?.stop();
+    letQueryGo();
+    if (active !== undefined) closeQuery(active);
+    // EVERY TAIL IS SERVED THROUGH WHAT THIS SHIM WROTE, then ends: the reader
+    // opens it again on the next shim from there.
+    await concludeWatchers();
+    skillWatch.abandon();
+    pushes.standDown();
+    await releaseClaims();
+  }
+
+  /** Let go of the running session for the shim that replaces this one, or answer why not. */
+  async function detachSession(request: shimv1.DetachSessionRequest): Promise<shimv1.DetachSessionResponse> {
+    const outcome = await detach.detach(request.successor?.value ?? "", deps.carryShape);
+    switch (outcome.kind) {
+      case "detached":
+        endProcess("handed_over");
+        return detachSessionDetached(outcome.carryPath);
+      case "no_session":
+        return detachSessionRefused({ kind: "noSession" }, outcome.detail);
+      case "shape_differs":
+        return detachSessionRefused({ kind: "shapeDiffers", own: deps.carryShape }, outcome.detail);
+      case "busy":
+        return detachSessionRefused({ kind: "busy" }, outcome.detail);
+      case "handoff_failed":
+        return detachSessionRefused({ kind: "handoffFailed" }, outcome.detail);
+    }
+  }
+
+  /**
+   * Take over the running session another shim let go of (StartSession's
+   * `attach` source), and answer it as it stands.
+   *
+   * A FAILED ATTACH ENDS THE CHILD AND THEN THIS SHIM. The session's state is
+   * already taken over by then, so what the child had in flight is concluded as
+   * a stand-down concludes it, and no later start finds this process holding
+   * half a session: the daemon resumes the conversation on another shim.
+   */
+  async function attachSession(
+    request: shimv1.StartSessionRequest,
+    source: shimv1.StartSessionAttach,
+  ): Promise<shimv1.StartSessionResponse> {
+    const beganMs = performance.now();
+    let file: CarryFile;
+    try {
+      file = takeCarry(source.detached?.carryPath ?? "", deps.carryShape);
+    } catch (err) {
+      const left = err instanceof CarryUnreadableError ? err.cut : undefined;
+      return failAttach(err, () => (left === undefined ? childRecord.endLeftover() : endLeftoverChild(left.child).then(() => undefined)));
+    }
+    const { session: carry, cut } = file;
+    const refused = await claimSession(carry.identity.vendorSessionId, cut);
+    if (refused !== undefined) {
+      // WHOEVER HOLDS THE CLAIM IS NOT RUNNING THIS CHILD, so it is ended here.
+      await endLeftoverChild(cut.child);
+      return refused;
+    }
+    const readMs = performance.now();
+    let created: QueryLike | undefined;
+    try {
+      profile = profileFromProto(request.profile);
+      workspaceName = request.workspaceName;
+      deps.persistence.setProducer(carry.identity.originalVendorSessionId);
+      adopt(carry);
+      setClaudeSessionId(carry.identity.vendorSessionId);
+      skillWatch.start();
+      created = await startQuery({ kind: "resume", resumeSessionId: carry.identity.vendorSessionId }, { attach: cut });
+      if (carry.engine.bridgeOwedToNetwork) bridgeOwedToNetwork = created;
+      const adoptedMs = performance.now();
+      const askedAtMs = deps.nowMs();
+      modelCatalog = modelOptions(await withinBound(created.supportedModels(), deps.liveSignalTimeoutMs ?? LIVE_SIGNAL_TIMEOUT_MS, "supportedModels"));
+      // THE VENDOR PUTS ITS OPEN ASKS TO A NEW CLIENT IN THE SAME ANSWER that
+      // let this call through, so by the next turn of the event loop the gate
+      // has heard every one it still waits on.
+      await new Promise((resolve) => setImmediate(resolve));
+      const withdrawn = gate.rejoined("the vendor put every ask it still waits on to this shim");
+      started = true;
+      LOGGER.info(
+        {
+          vendor_session_id: carry.identity.vendorSessionId,
+          holder_pid: cut.child.holderPid,
+          undelivered_bytes: cut.undelivered.length,
+          turn_in_flight: servedOpenTurn()?.id.value ?? "",
+          live_work: live.announceable().length,
+          open_asks: gate.pendingCount,
+          withdrawn_asks: withdrawn,
+          claim_ms: Math.round(readMs - beganMs),
+          adopt_ms: Math.round(adoptedMs - readMs),
+          answered_ms: deps.nowMs() - askedAtMs,
+          ...profileFacts(profile),
+        },
+        "took over a running session; its vendor child, turn and detached work go on",
+      );
+      const session = await reannounceStart();
+      if (session === undefined) throw new Error("the carried session was never announced");
+      return startSessionStarted(session);
+    } catch (err) {
+      return failAttach(err, async () => {
+        started = false;
+        await teardown("the running session could not be taken over");
+        // A QUERY THAT WAS NEVER OPENED left the child to its holder.
+        if (created === undefined) await endLeftoverChild(cut.child);
+        else await awaitChildExit(created);
+      });
+    }
+  }
+
+  /** The attach failed with ERR: end the child with END, then answer and end this shim. */
+  async function failAttach(err: unknown, end: () => Promise<void>): Promise<shimv1.StartSessionResponse> {
+    const detail = withVendorStderr(err instanceof Error ? err.message : String(err));
+    LOGGER.error({ cause: err, ...vendorDeathFields() }, "the running session could not be taken over; its vendor child is ended, and this shim with it");
+    await end();
+    endProcess();
+    return startSessionRefused({ kind: "attachFailed" }, detail);
+  }
+
   const engine: SessionEngine = {
     pushes,
     onSdkMessage,
@@ -9682,14 +10101,17 @@ export function createEngine(deps: EngineDeps): SessionEngine {
     retryVendorErrorNow: afterRestart(retryVendorErrorNow),
     networkChanged: () => Promise.resolve(networkChanged()),
     killSession: afterRestart(killSession),
-    startTurn: afterRestart((request: shimv1.StartTurnRequest, signal?: AbortSignal) => turns.startTurn(request, signal)),
+    // NOT COUNTED AS A VERB: it is what waits for them.
+    detachSession,
+    describeCarry: () => Promise.resolve(carryDescribed(deps.carryShape)),
+    startTurn: afterRestart((request: shimv1.StartTurnRequest, signal?: AbortSignal) => turns.startTurn(request, signal), "startTurn"),
     watchAgent: (request, signal) => turns.watchAgent(request, signal),
-    updateAgent: afterRestart((request: shimv1.UpdateAgentRequest) => turns.updateAgent(request)),
-    killTurn: afterRestart((request: shimv1.KillTurnRequest) => turns.killTurn(request)),
+    updateAgent: afterRestart((request: shimv1.UpdateAgentRequest) => turns.updateAgent(request), "updateAgent"),
+    killTurn: afterRestart((request: shimv1.KillTurnRequest) => turns.killTurn(request), "killTurn"),
     rollBackSession: afterRestart(rollBackSession),
     watchBash: (request) => turns.watchBash(request),
-    stopBash: afterRestart((request: shimv1.StopBashRequest) => turns.stopBash(request)),
-    detachForeground: afterRestart((request: shimv1.DetachForegroundRequest) => turns.detachForeground(request)),
+    stopBash: afterRestart((request: shimv1.StopBashRequest) => turns.stopBash(request), "stopBash"),
+    detachForeground: afterRestart((request: shimv1.DetachForegroundRequest) => turns.detachForeground(request), "detachForeground"),
     readTranscripts: () => Promise.resolve(readTranscriptsHere()),
     resolvePeerDelivery: (request) => resolvePeerDeliveryHere(request),
     resolveVendorTask: (request) => resolveVendorTaskHere(request),
@@ -9699,6 +10121,10 @@ export function createEngine(deps: EngineDeps): SessionEngine {
     resetKeepalives: afterRestart(resetKeepalives),
     standDown: async (reason: string) => {
       if (restartSettling !== undefined) await restartSettling;
+      // A DETACH UNDER WAY SETTLES FIRST: past its outcome the session is
+      // either whole here again or another shim's, never half of each.
+      await detach.settled;
+      if (detach.detached) return 0;
       await teardown(reason);
       return lostRowsAtStandDown > 0 ? 1 : 0;
     },

@@ -441,6 +441,11 @@ export class PeerAdmissions {
     }
   }
 
+  /** What keeps this from being handed over now, or absence: a StartTurn of this process waits on each. */
+  get uncarried(): string | undefined {
+    return this.waiting.size === 0 ? undefined : "an agent's prompt waits for the vendor to queue it";
+  }
+
   /** The state a detaching shim hands over (engine/carry.ts). */
   carry() {
     return { settled: this.settled };
