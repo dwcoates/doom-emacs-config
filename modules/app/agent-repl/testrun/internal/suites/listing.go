@@ -44,18 +44,20 @@ func (Lister) GoTests(dir, tags string) ([]string, error) {
 // FILES (relative to DIR, the package), under CONFIG ("" is the default):
 // each a test's describe blocks and its own name joined by " > ", as vitest
 // matches a `-t` pattern against it (VitestNamePattern). A file it collects
-// nothing in is absent.
+// nothing in is absent. The files are collected by running them, never by
+// reading their source (vitestListFlags), so a computed title (a template in
+// a loop, an it.each row) is listed as the run names it.
 func (Lister) VitestNames(module, dir, config string, files []string) (map[string][]string, error) {
 	if err := runEnsure(fmt.Sprintf("ensure the npm deps of %s", dir), filepath.Join(module, "bin", "ensure-deps.sh"), dir); err != nil {
 		return nil, err
 	}
-	workers, err := vitestListWorkers(dir)
+	flags, err := vitestListFlags(dir)
 	if err != nil {
 		return nil, err
 	}
 	// A config that collects none of FILES lists nothing, which is no
 	// failure.
-	args := append([]string{"vitest", "list", "--json", "--passWithNoTests"}, workers...)
+	args := append([]string{"vitest", "list", "--json", "--passWithNoTests"}, flags...)
 	if config != "" {
 		args = append(args, "--config", config)
 	}
@@ -69,12 +71,18 @@ func (Lister) VitestNames(module, dir, config string, files []string) (map[strin
 	return parseVitestNames(dir, out)
 }
 
-// vitestListWorkers answers the worker flags `vitest list` takes in DIR, by
-// the vitest the package installs: one worker, since listing runs no test.
-// Vitest before 5 needs its floor set too, or the pool's default floor
-// conflicts with the one-worker ceiling; vitest 5 has no floor, and its
-// `list` refuses the flag.
-func vitestListWorkers(dir string) ([]string, error) {
+// vitestListFlags answers the flags `vitest list` takes in DIR, by the
+// vitest the package installs.
+//
+// One worker, since listing runs no test. Vitest before 5 needs its floor set
+// too, or the pool's default floor conflicts with the one-worker ceiling;
+// vitest 5 has no floor, and its `list` refuses the flag.
+//
+// Vitest 5's `list` reads titles from the source text by default
+// (--staticParse), which answers a computed title as its unexpanded template,
+// so a rerun would drop a test the tree still holds (2026-12-22: 14 such
+// cases of webapp/test/login/login.test.ts). It is turned off.
+func vitestListFlags(dir string) ([]string, error) {
 	path := filepath.Join(dir, "node_modules", "vitest", "package.json")
 	data, err := os.ReadFile(path)
 	if err != nil {
@@ -92,7 +100,7 @@ func vitestListWorkers(dir string) ([]string, error) {
 		return nil, fmt.Errorf("suites: %s names no vitest version (%q)", path, pkg.Version)
 	}
 	if n >= 5 {
-		return []string{"--maxWorkers=1"}, nil
+		return []string{"--maxWorkers=1", "--staticParse=false"}, nil
 	}
 	return []string{"--maxWorkers=1", "--minWorkers=1"}, nil
 }
