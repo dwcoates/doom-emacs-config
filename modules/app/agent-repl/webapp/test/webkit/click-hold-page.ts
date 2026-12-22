@@ -8,7 +8,10 @@
  * body grid's: the main column holding the scroll zone, and the gate dock in
  * the row under it at the input window's height. The rows are synthetic
  * blocks of known height, the last of them a card holding an option button,
- * as a question or permission card at the feed's tail is drawn.
+ * as a question or permission card at the feed's tail is drawn. A click in
+ * the feed's LAST row under a standing follow takes no hold (owner ruling,
+ * 2026-11-20), so a case about the hold puts a row below the card
+ * (`addRowBelow`).
  *
  * WHAT IT MEASURES IS WHAT IS PAINTED: every sample is a painted frame's
  * (`paintedFrames`, painted-frames.ts), the frame the reader sees.
@@ -23,6 +26,8 @@ const ROWS = 30;
 const ROW_PX = 120;
 /** The tail card's height before an answer shrinks it. */
 const CARD_PX = 400;
+/** The row `addRowBelow` puts under the tail card, shorter than any shrink. */
+const BELOW_PX = 40;
 /** The two final responses of the run `selectInRun` ends the feed on. */
 const RUN_FIRST_PX = 400;
 const RUN_SECOND_PX = 200;
@@ -33,6 +38,8 @@ export const DOCK_PX = 210;
 export interface ClickHoldPage {
   /** Park the feed at its tail, as a first paint does, and let it settle. */
   park(): Promise<void>;
+  /** Append a row below the tail card and park again, so the card is not the last row. */
+  addRowBelow(): Promise<void>;
   /**
    * The reader answers the tail card (CLICK) or does not, and its redraw
    * lands a task later, PX shorter. Answers the largest painted move of the
@@ -138,6 +145,16 @@ window.clickHold = {
   async park() {
     tail.initialPlacement();
     for (let i = 0; i < 8; i++) await frame(() => null);
+  },
+  async addRowBelow() {
+    const item = document.createElement("div");
+    item.className = "feed-item";
+    item.dataset.feedRow = "below";
+    const block = document.createElement("div");
+    block.style.height = `${BELOW_PX.toString()}px`;
+    item.append(block);
+    host.append(item);
+    await this.park();
   },
   async answerTailCard(click, px, frames) {
     const before = await frame(() => {
