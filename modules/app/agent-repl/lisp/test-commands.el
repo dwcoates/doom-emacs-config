@@ -1845,11 +1845,10 @@ the user interacted with, most recent first.  CURRENT is shown.  Binds
                 (lambda () (cl-remove-if (lambda (name) (member name ,hidden)) ,tabs)))
                ;; Every workspace of the Open section is open, HIDDEN (a fold
                ;; hides it, so it holds no tab) included.
-               ((symbol-function 'agent-repl-roster-selectable-entries)
-                (lambda (_conn _pages)
+               ((symbol-function 'agent-repl-roster-unmerged-entries)
+                (lambda ()
                   (mapcar (lambda (name) (list :name name :ref (list :id name) :section :repository))
                           ,tabs)))
-               ((symbol-function 'agent-repl-verbs--conn) (lambda (&optional _ws) 'conn))
                ((symbol-function 'agent-repl-roster-last-interacted-ms)
                 (lambda (ws) (agent-repl-test-commands--history-ms history ws)))
                ((symbol-function 'agent-repl--ws-current-name) (lambda () ,current))
