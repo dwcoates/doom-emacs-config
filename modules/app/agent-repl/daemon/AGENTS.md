@@ -2684,10 +2684,9 @@ first is silent (`internal/resolve/feed/finalanswer.go`, `turnended.go`).
 4. **Presentation is the FOOTER ONLY.** The bubble is never marked: the prose on
    screen is exactly what the agent said, and a turn whose answer the workspace
    cannot POINT AT is a fact about the workspace, not about the prose. The
-   fault draws through the fault chip every other kind draws through
-   (`FooterStatusActivityFault`, kind + a terse detail line composed by
-   `answerFaultLine`); no new visual treatment. The kind is NON-ESCALATING
-   (`health/footer.go`): the session is serving, and `disconnected` would close
+   kind is NON-ESCALATING
+   (`health/footer.go`), so it stands in its record, the log and the topbar's
+   warnings and takes no footer line: the session is serving, and `disconnected` would close
    the composer over a session that is perfectly healthy. Its three cases are
    told apart by `why`, carried in
    `SessionFaultFinalAnswerUnresolved`, never by the footer's substatus cell —
@@ -3220,30 +3219,22 @@ Owner ruling, 2026-10-06 (`internal/promptqueue/vendorblock.go`,
   by nothing but a session start or a vendor verdict waits for the user's
   next send (the try-now above) or a restart.
 
-## The footer's activity cell has three tiers, and the daemon picks the one line
+## The footer's activity cell has one source per status, and the daemon composes it
 
-Design record `docs/protobuf-design/footer-activity-tiers.md` ("THE PLAN",
-landed changes 1-5; `internal/resolve/footer`).
+The rule is `../AGENTS.md` "Each footer status shows exactly one activity
+source"; `internal/resolve/footer/activity.go` composes it.
 
-- **SALIENT, TRANSIENT, ENDURING.** A salient line stands while a condition
-  blocks the turn or the user, and only its own end signal clears it (a timer
-  never does); a transient carries its own expiry, which the client applies;
-  the enduring line is the usage allowances, or `unobserved` before any figure
-  is read. The salient kinds are shared across status arms.
-- **NO LINE IS COMPOSED FROM A LANDED FEED ITEM.** The quiet tier, which
-  worded a line from the feed item that landed last, is retired (owner ruling,
-  2026-10-01; `docs/protobuf-design/2026-10-02-ui-lifecycle-wave.md`
-  decision 1). `workstep.go` reads the feed's items for the `working` step
-  alone, and the feed resolver tells the footer nothing about the rows it
-  draws.
-- **A PROMPT'S DELIVERY IS A `submitting` TRANSIENT PER STAGE**: held (its
-  place in the queue), classifying, interrupting the turn, after this tool
-  call, coalesced, sent.
-- **A RETRIED API CALL COUNTS AS THE VENDOR DOES** (landed change 5): the
-  `retrying` line carries the vendor's attempt, its limit and the instant of
-  its next try, which the client counts down and then shows overdue, so a
-  vendor that stalls reads as a stall. The retried call's first response ends
-  the line and raises `api_restored`.
+- **NO LINE IS COMPOSED FROM A LANDED FEED ITEM.** `workstep.go` reads the
+  feed's items for the `working` step alone, and the feed resolver tells the
+  footer nothing about the rows it draws.
+- **WHAT THE FOOTER NO LONGER DRAWS IT STILL RECORDS.** An event that once had
+  a line of its own (a hook, a task move, a session change, a concluded
+  compaction, the API answering again) is logged with what it said, by the
+  mutation that takes it.
+- **A RETRIED API CALL COUNTS AS THE VENDOR DOES**: the `retrying` line carries
+  the vendor's attempt, its limit and the instant of its next try, which the
+  client counts down and holds at zero. The retried call's first response ends
+  the line.
 
 ## A deferred prompt is held for the turn's end, never classified, and durable
 

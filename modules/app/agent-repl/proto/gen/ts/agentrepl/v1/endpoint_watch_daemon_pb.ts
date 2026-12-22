@@ -207,7 +207,7 @@ export type WatchDaemonResponse = Message<"agentrepl.v1.WatchDaemonResponse"> & 
   } | {
     /**
      * A drain is scheduled and standing: clients draw the page-wide
-     * restart banner from it until cancelled or the shutdown fires.
+     * restart line from it until cancelled or the shutdown fires.
      *
      * @generated from field: agentrepl.v1.DaemonDrainScheduled drain_scheduled = 2;
      */
@@ -215,7 +215,7 @@ export type WatchDaemonResponse = Message<"agentrepl.v1.WatchDaemonResponse"> & 
     case: "drainScheduled";
   } | {
     /**
-     * The standing drain schedule was cancelled; take the banner down.
+     * The standing drain schedule was cancelled; take the line down.
      *
      * @generated from field: agentrepl.v1.DaemonDrainCancelled drain_cancelled = 3;
      */
@@ -900,7 +900,7 @@ export type DaemonDrainScheduled = Message<"agentrepl.v1.DaemonDrainScheduled"> 
   atMs: bigint;
 
   /**
-   * Why — what every client's banner names.
+   * Why — what every client's restart line names.
    *
    * @generated from field: agentrepl.v1.DrainReason reason = 2;
    */

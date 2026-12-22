@@ -14,34 +14,35 @@ import (
 
 // TestFaultFooterCellPartitionsEverySessionKind is the partition itself, one
 // row per session-scoped fault kind. It is the test the owner's ruling asks
-// for: every daemon fault kind reaches the footer, and this states where.
+// for: every daemon fault kind is placed, and this states where. The cause
+// each states is TestEveryEscalatingFaultStatesACause's.
 func TestFaultFooterCellPartitionsEverySessionKind(t *testing.T) {
 	tests := []struct {
 		name string
 		kind string
 		want FaultCell
 	}{
-		{"a shim that would not come up", KindShimStartFailed, FaultCell{FaultStatusAgentReplFault, FaultSubStatusStartFailed}},
-		{"a resume the shim refused", KindResumeFailed, FaultCell{FaultStatusAgentReplFault, FaultSubStatusStartFailed}},
-		{"the legacy relaunch spelling of the same class", KindRelaunchResumeFailed, FaultCell{FaultStatusAgentReplFault, FaultSubStatusStartFailed}},
-		{"an adoption window nobody claimed", KindAdoptionWindowExpired, FaultCell{FaultStatusAgentReplFault, FaultSubStatusStartFailed}},
-		{"a cold gate whose re-open failed", KindColdGateReopenFailed, FaultCell{FaultStatusAgentReplFault, FaultSubStatusStartFailed}},
-		{"a vendor start being retried", KindVendorStartRetrying, FaultCell{FaultStatusVendorFault, FaultSubStatusVendorRetry}},
-		{"a vendor start the vendor refused", KindVendorStartRejected, FaultCell{FaultStatusVendorFault, FaultSubStatusVendorRejection}},
-		{"a vendor start that failed for the whole window", KindVendorStartFailed, FaultCell{FaultStatusVendorFault, FaultSubStatusVendorFailed}},
-		{"a shim that exited while serving", KindShimDied, FaultCell{FaultStatusAgentReplFault, FaultSubStatusDead}},
-		{"a bounce whose replacement died", KindBounceDied, FaultCell{FaultStatusAgentReplFault, FaultSubStatusDead}},
-		{"a workspace with no live session", KindSessionAbsent, FaultCell{FaultStatusAgentReplFault, FaultSubStatusDead}},
-		{"a link that stopped serving", KindLinkSevered, FaultCell{FaultStatusAgentReplFault, FaultSubStatusSevered}},
-		{"a watch open the shim refused", KindWatchOpenRefused, FaultCell{FaultStatusAgentReplFault, FaultSubStatusSevered}},
-		{"a state client that will not answer", KindStateUnreadable, FaultCell{FaultStatusAgentReplFault, FaultSubStatusDaemonImpaired}},
-		{"the network the shim could not reach", KindNetworkUnreachable, FaultCell{FaultStatusNetworkFault, FaultSubStatusOffline}},
-		{"a fault the shim reported about itself", KindShimReported, FaultCell{FaultStatusNone, ""}},
-		{"a headless classifier run that failed", KindClassifierFailed, FaultCell{FaultStatusNone, ""}},
-		{"a bounce disposition needing a human", KindBounceUnknown, FaultCell{FaultStatusNone, ""}},
-		{"a conversation a fresh bring-up left behind", KindConversationAbandoned, FaultCell{FaultStatusNone, ""}},
-		{"a turn whose answer did not land", KindFinalAnswerUnresolved, FaultCell{FaultStatusNone, ""}},
-		{"a keep-alive the keeper did not deliver", KindKeepaliveUndelivered, FaultCell{FaultStatusNone, ""}},
+		{"a shim that would not come up", KindShimStartFailed, FaultCell{Status: FaultStatusAgentReplFault, SubStatus: FaultSubStatusStartFailed}},
+		{"a resume the shim refused", KindResumeFailed, FaultCell{Status: FaultStatusAgentReplFault, SubStatus: FaultSubStatusStartFailed}},
+		{"the legacy relaunch spelling of the same class", KindRelaunchResumeFailed, FaultCell{Status: FaultStatusAgentReplFault, SubStatus: FaultSubStatusStartFailed}},
+		{"an adoption window nobody claimed", KindAdoptionWindowExpired, FaultCell{Status: FaultStatusAgentReplFault, SubStatus: FaultSubStatusStartFailed}},
+		{"a cold gate whose re-open failed", KindColdGateReopenFailed, FaultCell{Status: FaultStatusAgentReplFault, SubStatus: FaultSubStatusStartFailed}},
+		{"a vendor start being retried", KindVendorStartRetrying, FaultCell{Status: FaultStatusVendorFault, SubStatus: FaultSubStatusVendorRetry}},
+		{"a vendor start the vendor refused", KindVendorStartRejected, FaultCell{Status: FaultStatusVendorFault, SubStatus: FaultSubStatusVendorRejection}},
+		{"a vendor start that failed for the whole window", KindVendorStartFailed, FaultCell{Status: FaultStatusVendorFault, SubStatus: FaultSubStatusVendorFailed}},
+		{"a shim that exited while serving", KindShimDied, FaultCell{Status: FaultStatusAgentReplFault, SubStatus: FaultSubStatusDead}},
+		{"a bounce whose replacement died", KindBounceDied, FaultCell{Status: FaultStatusAgentReplFault, SubStatus: FaultSubStatusDead}},
+		{"a workspace with no live session", KindSessionAbsent, FaultCell{Status: FaultStatusAgentReplFault, SubStatus: FaultSubStatusDead}},
+		{"a link that stopped serving", KindLinkSevered, FaultCell{Status: FaultStatusAgentReplFault, SubStatus: FaultSubStatusSevered}},
+		{"a watch open the shim refused", KindWatchOpenRefused, FaultCell{Status: FaultStatusAgentReplFault, SubStatus: FaultSubStatusSevered}},
+		{"a state client that will not answer", KindStateUnreadable, FaultCell{Status: FaultStatusAgentReplFault, SubStatus: FaultSubStatusDaemonImpaired}},
+		{"the network the shim could not reach", KindNetworkUnreachable, FaultCell{Status: FaultStatusNetworkFault, SubStatus: FaultSubStatusOffline}},
+		{"a fault the shim reported about itself", KindShimReported, FaultCell{}},
+		{"a headless classifier run that failed", KindClassifierFailed, FaultCell{}},
+		{"a bounce disposition needing a human", KindBounceUnknown, FaultCell{}},
+		{"a conversation a fresh bring-up left behind", KindConversationAbandoned, FaultCell{}},
+		{"a turn whose answer did not land", KindFinalAnswerUnresolved, FaultCell{}},
+		{"a keep-alive the keeper did not deliver", KindKeepaliveUndelivered, FaultCell{}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -52,6 +53,7 @@ func TestFaultFooterCellPartitionsEverySessionKind(t *testing.T) {
 			if !ok {
 				t.Fatalf("FaultFooterCell(%q) has no footer cell; every fault kind reaches the footer", tt.kind)
 			}
+			got.Cause = ""
 			if got != tt.want {
 				t.Fatalf("FaultFooterCell(%q) = %+v, want %+v", tt.kind, got, tt.want)
 			}
@@ -73,7 +75,7 @@ func TestFaultFooterCellPartitionsEveryDaemonKind(t *testing.T) {
 		{"a state client that will not answer", KindStateUnreadable},
 		{"a handover nobody claimed", KindAdoptionWindowExpired},
 	}
-	want := FaultCell{FaultStatusAgentReplFault, FaultSubStatusDaemonImpaired}
+	want := FaultCell{Status: FaultStatusAgentReplFault, SubStatus: FaultSubStatusDaemonImpaired}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			// Arrange, Act
@@ -83,6 +85,7 @@ func TestFaultFooterCellPartitionsEveryDaemonKind(t *testing.T) {
 			if !ok {
 				t.Fatalf("FaultFooterCell(%q, daemon) has no footer cell", tt.kind)
 			}
+			got.Cause = ""
 			if got != want {
 				t.Fatalf("FaultFooterCell(%q, daemon) = %+v, want %+v", tt.kind, got, want)
 			}
@@ -91,7 +94,7 @@ func TestFaultFooterCellPartitionsEveryDaemonKind(t *testing.T) {
 }
 
 // TestFaultFooterCellLeavesTheStatusToAFailedDeploy: the daemon that ran the
-// deploy keeps serving, so the fault claims the activity line alone.
+// deploy keeps serving, so the fault claims nothing on the strip.
 func TestFaultFooterCellLeavesTheStatusToAFailedDeploy(t *testing.T) {
 	// Arrange, Act
 	got, ok := FaultFooterCell(KindDeployFailed, true)
@@ -106,7 +109,7 @@ func TestFaultFooterCellLeavesTheStatusToAFailedDeploy(t *testing.T) {
 }
 
 // TestFaultFooterCellLeavesTheStatusToAStoppedKeeper: every session serves,
-// so a keeper that stopped claims the activity line alone.
+// so a keeper that stopped claims nothing on the strip.
 func TestFaultFooterCellLeavesTheStatusToAStoppedKeeper(t *testing.T) {
 	// Arrange, Act
 	got, ok := FaultFooterCell(KindKeepaliveDriveStopped, true)
@@ -139,6 +142,48 @@ func TestFaultFooterCellRefusesTheAccountingKind(t *testing.T) {
 	// Assert
 	if ok {
 		t.Fatalf("bounce_disposition claims a footer cell; it is opened and closed in one breath and never stands")
+	}
+}
+
+// TestEveryEscalatingFaultStatesACause: a fault that takes the status says
+// why, and one that takes nothing says nothing.
+func TestEveryEscalatingFaultStatesACause(t *testing.T) {
+	for scope, table := range map[string]map[string]FaultCell{"session": sessionFaultCells, "daemon": daemonFaultCells} {
+		for kind, cell := range table {
+			t.Run(scope+"/"+kind, func(t *testing.T) {
+				// Act
+				escalates, states := cell.Status != FaultStatusNone, cell.Cause != ""
+
+				// Assert
+				if escalates != states {
+					t.Fatalf("cell = %+v, want a cause exactly when a status is claimed", cell)
+				}
+			})
+		}
+	}
+}
+
+func TestSubStatusCauseSaysWhatTheLinkAloneShows(t *testing.T) {
+	tests := []struct {
+		name      string
+		subStatus string
+		want      string
+	}{
+		{"a session that never came up", FaultSubStatusStartFailed, "the agent process could not start"},
+		{"a session whose process is gone", FaultSubStatusDead, "the agent process died"},
+		{"a severed link", FaultSubStatusSevered, "the connection to the agent process was lost"},
+		{"a step the link never claims", FaultSubStatusDaemonImpaired, ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Act
+			got := SubStatusCause(tt.subStatus)
+
+			// Assert
+			if got != tt.want {
+				t.Fatalf("SubStatusCause(%q) = %q, want %q", tt.subStatus, got, tt.want)
+			}
+		})
 	}
 }
 
@@ -248,7 +293,7 @@ func TestObserveFaultsTellsTheSinkWhereAnOpenedFaultLands(t *testing.T) {
 	got := sink.opened[0]
 	want := FaultLine{
 		ID: "fault-1", Kind: KindResumeFailed,
-		Cell:   FaultCell{FaultStatusAgentReplFault, FaultSubStatusStartFailed},
+		Cell:   FaultCell{Status: FaultStatusAgentReplFault, SubStatus: FaultSubStatusStartFailed, Cause: "the session could not be resumed"},
 		Detail: "the shim refused", At: fixedNow, Record: fault,
 	}
 	if got.ws != ws || !reflect.DeepEqual(got.line, want) {
@@ -273,7 +318,7 @@ func TestObserveFaultsDeliversADaemonScopedFaultWithNoWorkspace(t *testing.T) {
 	if len(sink.opened) != 1 || sink.opened[0].ws != "" {
 		t.Fatalf("sink saw %+v, want one fault with an empty workspace", sink.opened)
 	}
-	if want := (FaultCell{FaultStatusAgentReplFault, FaultSubStatusDaemonImpaired}); sink.opened[0].line.Cell != want {
+	if want := (FaultCell{Status: FaultStatusAgentReplFault, SubStatus: FaultSubStatusDaemonImpaired, Cause: "the daemon's prompt files are missing"}); sink.opened[0].line.Cell != want {
 		t.Fatalf("cell = %+v, want %+v", sink.opened[0].line.Cell, want)
 	}
 }

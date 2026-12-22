@@ -3527,10 +3527,8 @@ it; a subagent's calls and detached work never do. The daemon's footer resolver
 reads it (`daemon/internal/resolve/footer/workstep.go`).
 
 The activity cell never carries a line composed from the feed item that landed
-last (`✅ Bash finished — handling result...`, `✅ Prompt delivered — awaiting
-response...`). That was the QUIET tier, and it is RETIRED (owner ruling,
-2026-10-01: too chatty, next to no information). Between two feed items the
-cell draws whatever the three tiers below resolve to.
+last (owner ruling, 2026-10-01: too chatty, next to no information). What it
+shows is "Each footer status shows exactly one activity source", below.
 
 ## "Fresh input" is the one token quantity every spend figure counts
 
@@ -3613,13 +3611,11 @@ The three statuses are the three fault domains ("The three fault domains",
 above): `agent_repl_fault` and `network_fault` are blue, `vendor_fault` is
 turquoise, ranked in that order when several stand.
 
-The activity cell is `FooterStatusActivityFault{kind, detail}` in every case but
-two. `shim_start_failed` keeps `FooterStatusActivityStartFailed`, which now
-carries only the cause: a failed bring-up never drops held prompts any more.
-The three vendor-start kinds use `FooterStatusActivityVendorStart{text}`, a line
-the daemon composes whole and the clients draw verbatim ("Claude SDK did not
-start (attempt N): <cause> · retrying", "Claude SDK refused to start: <cause> ·
-restart: SPC o C-c", "Claude SDK failed to start · restart: SPC o C-c").
+The activity cell under a fault is its kind's one fixed plain English cause
+(`health.FaultCell.Cause`, the third column of the same table), never the
+record's own detail: "Claude did not start and is being tried again", "Claude
+could not start · restart: SPC o C-c". The record keeps the raw cause, exit
+status and output, in the state store and the log.
 
 **A VENDOR START THAT FAILS IS RETRIED, AND THE FOOTER SAYS WHICH OF THREE
 THINGS STANDS.** `vendor_retry` is a retryable failure on the daemon's capped
@@ -3650,8 +3646,8 @@ stale shim, a page out of sync), not a routine action: a fresh shim or page may
 speak an API the older running daemon does not. The user-facing account is in
 `docs/USER-GUIDE.md`, "Restarting a stuck workspace".
 
-**THE FOUR NON-ESCALATING KINDS LEAVE THE STATUS ALONE** and take the activity
-cell only. The shim ANSWERED in every one of them: a shim that pushed a
+**THE NON-ESCALATING KINDS LEAVE THE STATUS ALONE** and draw nothing in the
+footer: each stands in its record, the log, and the topbar's warning strip. The shim ANSWERED in every one of them: a shim that pushed a
 diagnostic is alive, a classifier run is a headless side errand, an undetermined
 bounce disposition is an accounting question for a human, and an abandoned
 conversation is what a SUCCESSFUL fresh bring-up left behind. It is not a
@@ -3688,55 +3684,70 @@ and how long it stood. Do NOT list kinds at a call site: add the kind's row to
 the table. `lifetime_test.go` fails a kind with no lifetime and an edge with no
 production caller.
 
-## Footer activity lines are salient, transient, or enduring
+## Each footer status shows exactly one activity source
 
-The owner's rulings of 2026-09-28 through 2026-10-01 (the design records are
-`docs/protobuf-design/footer-activity-tiers.md` and, for the quiet tier's
-retirement, `docs/protobuf-design/2026-10-02-ui-lifecycle-wave.md` decision 1). The strip's activity cell is
-meant to be ACTIVE: continual feedback that the session is doing something,
-never a line that stands for an hour because nothing arrived to clear it, and
-never an empty cell. It is always exactly ONE line, cut off with an ellipsis
-when it would overflow. Every activity kind belongs to exactly ONE of three
-tiers, and the tier is defined by WHAT ENDS the line:
+The owner's rulings of 2026-12-22 (design record:
+`docs/protobuf-design/2026-12-22-footer-one-source-per-status.md`), which
+replaced the salient, transient and enduring tiers. The strip's activity cell is
+always exactly ONE line, cut off with an ellipsis when it would overflow, and
+never empty. Its source is decided by the status, and each status's arm in
+`frontend.v1.FooterStatus` can carry that source and nothing else, so a second
+line is unrepresentable rather than ranked:
 
-| tier | ends when | examples |
-| --- | --- | --- |
-| **salient** | the condition it describes stops being true — never a timer | escalating faults (a severed link, a failed bring-up, an impaired daemon); anything waiting on the user (a gated call, a question batch, the cold gate, the agent's `PushNotification` message, which ends at the next prompt); an act in progress with its own end signal (a compaction running, an interrupt, a refused close, a deploy, a pending wakeup, a retry until the response lands); the dead-query line (ends at the next prompt) |
-| **transient** | its 5 s display window (`frontend.v1.FooterTransientWindow`) lapses, or a newer transient replaces it | task-tracker moves; hook starts; injected context; a concluded compaction; every non-blocking error or warning (non-escalating faults, daemon Warn/Error records); session changes; a finished deploy; network-resume edges; a detached run finishing while the session is `background`; the editor's composer notices (`editor_notice`) |
-| **enduring** | never — it is always true, so the cell is never empty | the ACCOUNT's usage: its weekly windows and overage; `unobserved` until anything is read, drawn in words, fed by the vendor's rate-limit events, which stand no salient line of their own (owner rulings, 2026-10-01 and 2026-10-06) |
+| statuses | the one source |
+| --- | --- |
+| `idle`, `interrupted`, `merged`, `background` (and `turn_failed`) | the workspace's own activity sentence (`agent-repld workspace activity`), or the account's usage while none is set |
+| `working` | the account's usage, or, once a response has stalled, how long the vendor has been silent |
+| `permission`, `question`, `starting`, `loading`, `updating` | the account's usage |
+| `waiting` | the wakeup's countdown and reason, or the interrupt landing; the usage where the step has no line |
+| `merging` | the running step's own line; the usage where the step has none |
+| `finishing` | what blocks the finish |
+| `vendor_fault` | the cause, with its retry instant; or the retry in progress |
+| `agent_repl_fault`, `network_fault`, `degraded`, `merge_failed` | the cause |
 
-**PRECEDENCE IS BY TIER, ALWAYS:** salient, then transient, then enduring. A
-transient never covers a salient line; it covers only the enduring line, and
-when it lapses the enduring line shows again. Within the
-salient tier the contract's precedence decides (the kind that explains the
-standing step first, then a fault, then a deploy's progress, and so on);
-within the transient tier the NEWEST wins, so a newer event replaces
-whatever transient stood.
+**WHAT STANDS OVER THE STATUS'S OWN LINE,** first to last. Each replaces the
+line whole and gives it back when it ends:
 
-**NO LINE WARNS THAT THE CONTEXT IS NEARLY FULL** (owner ruling, 2026-10-06).
-The salient `context_budget` kind is retired from every status arm's salient
-oneof (its tags are reserved), and with it `AgentUpdate.context_budget_warning`:
-the real Claude CLI never writes the attachment it was read from, so the shim
-and the sidecar keep such a record as residue. A failed compaction raises no
+1. THE WORKSPACE'S MOVE to another daemon, the page's last line before it goes.
+2. AN EDITOR NOTICE, for five seconds, over everything else
+   (`EDITOR_NOTICE_WINDOW_MS`, `webapp/src/footer/editor-notice.ts`).
+3. THE HOVERED BUBBLE'S FIGURES, while the pointer is on it.
+4. A DAEMON RESTART, scheduled or under way, until it is over
+   (`webapp/src/footer/restart-line.ts`). The page draws it from
+   `WatchDaemon`, because a daemon about to stop cannot. No banner tops the
+   feed any more. A deploy's restart raises none: the next line says it.
+5. A DEPLOY'S PROGRESS (`frontend.v1.FooterStrip.deploy`), which moves under
+   every status.
+
+**A FAULT SAYS ONE FIXED PLAIN ENGLISH CAUSE.** No error text, exit status,
+process output or kind name is drawn, and the contract has no field for one. A
+new fault kind lands with its sentence in the `health` table, and a new turn
+failure with `turnfault.Words.Plain` when the feed's sentence is technical.
+
+**NOTHING FLASHES THROUGH THE CELL.** There is no line for an event: task moves,
+hook starts, injected context, session changes, a concluded compaction, the API
+answering again, a finished deploy, a daemon warning or error, a non-escalating
+fault. Each is in the daemon's log with what it said, which is where an agent
+remediating a defect reads it; the feed or the topbar shows the ones a user acts
+on. Do NOT add a timed line for a new event.
+
+**AN EDITOR NOTICE SAYS A REFUSAL, A REJECTION OR A FAILURE, AND NOTHING ELSE.**
+The composer has no mode line (owner ruling, 2026-10-31), so Emacs hands these
+to the page through its web view (`agent-repl--input-notify`, the page message
+`editorNotice`), because most happen while the daemon cannot be reached. A
+prompt held, a held-prompt edit beginning, and a prompt already submitted went
+as asked: they are logged and draw nothing.
+
+**A STANDING LINE ENDS WITH ITS CONDITION, never on a timer.** The editor
+notice is the one timed line. A line that outlives its condition is a missing
+end signal, and the fix is the end signal.
+
+**NO LINE WARNS THAT THE CONTEXT IS NEARLY FULL** (owner ruling, 2026-10-06);
+the topbar's context chip carries the fill. A failed compaction raises no
 footer line either; it is recorded at WARN and drawn as the feed's outcome
 marker alone.
 
-**A TOOL CALL AND A PROMPT'S DELIVERY DRAW NO ACTIVITY LINE** (owner ruling,
-2026-10-06). The `tool_call` and `submitting` transients are retired (tags 6
-and 8 of `FooterActivityTransient` are reserved): the status cell already
-states the step, drawn as the status (`executing`, `reading`, `submitting`,
-and the rest under `working`), so the activity line repeating it added
-nothing. The prompt
-queue still reports each delivery stage to the footer, which records it and
-ends the agent's push notification on it, but raises no line.
-
-**NO LINE IS COMPOSED FROM A LANDED FEED ITEM.** A fourth, QUIET tier once
-stood a line worded from the feed item that landed last until the next one
-surfaced. It is retired (owner ruling, 2026-10-01), end to end: the contract
-has no shape for it, the daemon composes nothing of the kind, and the webapp
-holds nothing back for it.
-
-**THE ENDURING LINE IS THE USAGE, AND ONLY ITS PERCENTAGES ARE COLORED.**
+**THE USAGE LINE COLORS ONLY ITS PERCENTAGES.**
 The line draws the weekly allowances (and overage when present) the vendor's
 rate-limit events have figured. An account with no figure reads "usage not
 yet seen for this account". The line is
@@ -3748,9 +3759,9 @@ windows ALWAYS stand in one fixed order, weekly, overage, left to
 right, whatever their figures say (owner ruling, 2026-10-08;
 `orderedAllowances`, `webapp/src/footer/activity.ts`): which window sits on
 which side of the blue "|" never changes. The
-line draws no reading age: it is enduring, so when it was read does not
-matter. The context window's fill is not an enduring line (owner ruling,
-2026-09-30); the topbar's context chip carries it.
+line draws no reading age: it is always true, so when it was read does not
+matter. The tokens panel carries the same figures
+(`frontend.v1.FooterExpandedTokens.usage`) whatever the strip shows.
 
 **THE USAGE IS THE ACCOUNT'S, AND IT OUTLIVES THE DAEMON** (owner ruling,
 2026-10-06). The footer keeps one usage record per account root (Claude
@@ -3770,35 +3781,6 @@ sample (2026-10-30) left the scan on, which is what cost each idle session's
 CLI about 18 CPU-seconds every five minutes, and with only the events left a
 weekly figure stood as "reset since last seen" most of the week. The
 five-hour window is not drawn (owner ruling, 2026-10-30: the plan has none).
-
-**A TIMER MAY END ONLY A TRANSIENT.** A salient line with no clearing
-event is a missing end signal, and the fix is the end signal, not an expiry.
-The transient window is a presentation choice, which is why it alone is timed,
-and it is never shortened or lengthened by what arrives next: the next event
-may never come.
-
-**THE COMPOSER'S NOTICES ARE THE EDITOR'S TRANSIENTS.** The composer has no
-mode line (owner ruling, 2026-10-31). A refused or unanswered send, a
-held-prompt edit beginning, and the count of prompts waiting for the daemon
-are handed by Emacs to the page through its web view
-(`agent-repl--input-notify`, the page message `editorNotice`), because most of them happen
-while the daemon cannot be reached. The page composes the
-`frontend.v1.FooterActivityTransientEditorNotice` transient itself, stamped
-with its arrival and the one window, and it joins the transient tier like any
-other: the newest wins, a salient line outranks it.
-
-**THE DAEMON DECIDES THE EXPIRY; THE CLIENT APPLIES IT.** Every push carries
-the standing transient WITH its expiry instant, AND the enduring line beneath
-it. The client draws the transient until its clock passes the expiry, then the
-enduring line — the same
-client-side ticking from a shipped instant the turn clock already does. The
-daemon runs no expiry timer and pushes nothing when a transient lapses, so
-what is drawn is a pure function of the last push and the client's clock.
-
-**NON-BLOCKING ERRORS AND WARNINGS ARE TRANSIENT.** Only a condition the user
-must see until it ends is salient; a non-escalating fault announces as a
-transient, and its standing record lives elsewhere (the topbar's warning
-strip, the status panel), never as a line pinned over the session's feedback.
 
 ## One park: a session stood down while idle, whatever stood it down
 

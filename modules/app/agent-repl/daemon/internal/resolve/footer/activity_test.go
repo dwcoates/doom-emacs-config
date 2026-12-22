@@ -8,6 +8,7 @@ import (
 	"google.golang.org/protobuf/encoding/prototext"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/reflect/protoreflect"
+	"google.golang.org/protobuf/reflect/protoregistry"
 
 	conversationv1 "agentrepl/proto/conversation/v1"
 	frontendv1 "agentrepl/proto/frontend/v1"
@@ -18,7 +19,6 @@ import (
 	"agent-repld/internal/health"
 	"agent-repld/internal/ratelimittest"
 	"agent-repld/internal/shimclient"
-	"agent-repld/internal/wsm"
 )
 
 // ptr is the address of a value, which is how an optional scalar is set.
@@ -39,9 +39,9 @@ func TestAMidTurnApiFailureDrawsTheRetryLine(t *testing.T) {
 	})
 
 	// Assert
-	retry := h.view(t).GetStrip().GetStatus().GetVendorFault().GetActivity().GetSalient().GetRetrying()
-	if retry.GetAttempt() != 2 || retry.GetStatus() != "overloaded" {
-		t.Fatalf("retry = %+v, want attempt 2 with the vendor's summary", retry)
+	retry := h.view(t).GetStrip().GetStatus().GetVendorFault().GetActivity().GetRetrying()
+	if retry.GetAttempt() != 2 {
+		t.Fatalf("retry = %+v, want attempt 2", retry)
 	}
 }
 
@@ -57,38 +57,19 @@ func TestASecondApiFailureCountsTheNextAttempt(t *testing.T) {
 	h.r.OnApiError(testWS, mainAgent, failed)
 
 	// Assert
-	retry := h.view(t).GetStrip().GetStatus().GetVendorFault().GetActivity().GetSalient().GetRetrying()
+	retry := h.view(t).GetStrip().GetStatus().GetVendorFault().GetActivity().GetRetrying()
 	if retry.GetAttempt() != 3 {
 		t.Fatalf("attempt = %d, want 3 after two recorded failures", retry.GetAttempt())
 	}
 }
 
-func TestTheWaitingActivityIsAlwaysPresent(t *testing.T) {
-	// Arrange
-	h := newHarness(t)
-	connected(h)
-
-	// Act: a waiting state with nothing composable of its own.
-	h.r.SetColdGate(testWS, ColdGate{Standing: true})
-
-	// Assert
-	if h.view(t).GetStrip().GetStatus().GetWaiting().GetActivity().GetSalient().GetKind() == nil {
-		t.Fatalf("the waiting activity is REQUIRED and must never be unset")
-	}
-}
-
-// startFailedLine is the drawn bring-up failure arm, nil when the disconnected
-// activity draws something else or nothing.
-func startFailedLine(t *testing.T, h *harness) *frontendv1.FooterStatusActivityStartFailed {
+// agentReplLine is the cause drawn under an agent-repl fault.
+func agentReplLine(t *testing.T, h *harness) string {
 	t.Helper()
-	return h.view(t).GetStrip().GetStatus().GetAgentReplFault().GetActivity().GetSalient().GetStartFailed()
+	return h.view(t).GetStrip().GetStatus().GetAgentReplFault().GetActivity().GetText()
 }
 
-func TestTheBringUpFailureLineDrawsTheCauseItWasGiven(t *testing.T) {
-	// The resolver never composes the cause: the site that opens the
-	// shim_start_failed fault composes it out of that fault's own evidence, so
-	// a spawn death and an adoption refusal reach the strip the same way and
-	// differ only in what they say.
+func TestABringUpFailureStatesAPlainCauseWhateverItsOwnAccount(t *testing.T) {
 	cases := []struct {
 		name   string
 		detail string
@@ -106,9 +87,8 @@ func TestTheBringUpFailureLineDrawsTheCauseItWasGiven(t *testing.T) {
 			h.r.OnLink(testWS, shimclient.LinkDead)
 
 			// Assert
-			line := startFailedLine(t, h)
-			if line.GetDetail() != tc.detail {
-				t.Fatalf("detail = %q, want %q", line.GetDetail(), tc.detail)
+			if got := agentReplLine(t, h); got != "the agent process could not start" {
+				t.Fatalf("cause = %q, want the plain one", got)
 			}
 		})
 	}
@@ -140,12 +120,12 @@ func TestASuccessfulLinkClearsTheBringUpFailureLine(t *testing.T) {
 	h.r.OnLink(testWS, shimclient.LinkDead)
 
 	// Assert
-	if line := startFailedLine(t, h); line != nil {
-		t.Fatalf("start_failed line = %+v, want it spent once the session served", line)
+	if got := agentReplLine(t, h); got != "the agent process died" {
+		t.Fatalf("cause = %q, want the bring-up's spent once the session served", got)
 	}
 }
 
-func TestTheBringUpFailureLineIsRecordedOnceWhenItIsComposed(t *testing.T) {
+func TestTheBringUpFailuresOwnAccountIsRecordedOnce(t *testing.T) {
 	// Arrange
 	h := newHarness(t)
 	h.r.SetStartFailed(testWS, &StartFailed{Detail: "exit 1: boom"})
@@ -155,8 +135,9 @@ func TestTheBringUpFailureLineIsRecordedOnceWhenItIsComposed(t *testing.T) {
 	h.r.OnLink(testWS, shimclient.LinkDead)
 
 	// Assert
-	if got := countOf(h.log.Records(), dlog.LevelInfo, "daemon.footer.start_failed_activity"); got != 1 {
-		t.Fatalf("start_failed_activity records = %d, want exactly 1 for one standing line", got)
+	recs := dlog.FilterRecords(h.log.Records(), dlog.RecordQuery{Level: dlog.LevelInfo, Operation: "daemon.footer.start_failed_activity"})
+	if len(recs) != 1 || recs[0].Context["detail"] != "exit 1: boom" {
+		t.Fatalf("start_failed_activity records = %+v, want exactly one carrying the failure's detail", recs)
 	}
 }
 
@@ -165,7 +146,7 @@ func countOf(records []dlog.Record, level, operation string) int {
 	return len(dlog.FilterRecords(records, dlog.RecordQuery{Level: level, Operation: operation}))
 }
 
-// ---- the tier each status arm resolves ------------------------------------
+// ---- the source each status arm shows ------------------------------------
 
 // queryDiedUpdate is the session's own statement that its vendor query died.
 func queryDiedUpdate() *conversationv1.SessionUpdate {
@@ -177,10 +158,10 @@ func deploying(h *harness) {
 	h.r.SetDeployProgress(&deployprogress.Progress{Phase: deployprogress.Building})
 }
 
-// lineName is the published view's activity line as the record names it.
-func lineName(t *testing.T, h *harness) string {
+// lineNow is the activity line the last published view carries.
+func lineNow(t *testing.T, h *harness) activityLine {
 	t.Helper()
-	return activityLineOf(h.view(t).GetStrip().GetStatus()).name()
+	return activityLineOf(h.view(t).GetStrip())
 }
 
 // rejectedFiveHour is the vendor refusing the five-hour allowance.
@@ -188,41 +169,11 @@ func rejectedFiveHour() *conversationv1.SessionUpdate {
 	return ratelimittest.Update(ratelimittest.Rejected(ratelimittest.FiveHour()))
 }
 
-func TestANonEscalatingFaultIsNeverSalient(t *testing.T) {
-	// Arrange
-	h := newHarness(t)
-	connected(h)
-
-	// Act
-	h.r.OpenFault(testWS, faultOf(t, "f-1", health.KindClassifierFailed, false))
-
-	// Assert
-	if got := lineName(t, h); got != "transient.fault" {
-		t.Fatalf("activity = %q, want the transient fault line", got)
-	}
-}
-
-func TestEverySalientLineCarriesItsStandingInstant(t *testing.T) {
-	// Arrange
-	h := newHarness(t)
-	connected(h)
-	h.r.SetTurn(testWS, &TurnStarted{At: instant})
-	h.clock.Advance(time.Minute)
-
-	// Act
-	h.r.OnSessionUpdate(testWS, vendorCompacting())
-
-	// Assert
-	at := h.view(t).GetStrip().GetStatus().GetWorking().GetActivity().GetSalient().GetAt()
-	if at.GetAtMs() != instant.Add(time.Minute).UnixMilli() {
-		t.Fatalf("at = %d, want the instant the line began standing", at.GetAtMs())
-	}
-}
-
-func TestThePermissionLineStandsFromWhenItsAskOpened(t *testing.T) {
+func TestAMergeStandingOnThePermissionStandsFromWhenItsAskOpened(t *testing.T) {
 	// Arrange: the ask opens, then an unrelated fact re-renders later.
 	h := newHarness(t)
 	connected(h)
+	h.r.SetMerge(testWS, MergeFacts{State: "merging", Step: StepConflictResolution})
 	h.r.OnPermission(testWS, mainAgent, permissionStart("p-1", "rm -rf"))
 	h.clock.Advance(time.Minute)
 
@@ -230,7 +181,7 @@ func TestThePermissionLineStandsFromWhenItsAskOpened(t *testing.T) {
 	h.r.SetParked(testWS, false)
 
 	// Assert
-	at := h.view(t).GetStrip().GetStatus().GetPermission().GetActivity().GetSalient().GetAt()
+	at := h.view(t).GetStrip().GetStatus().GetMerging().GetActivity().GetStep().GetAt()
 	if at.GetAtMs() != instant.UnixMilli() {
 		t.Fatalf("at = %d, want the instant the ask opened, not the render's", at.GetAtMs())
 	}
@@ -281,7 +232,7 @@ func TestTheRetryLineSurvivesAToolCallWithNoUsage(t *testing.T) {
 	h.r.OnActivity(testWS, mainAgent, subagentProgress("u-1", 10))
 
 	// Assert
-	if h.view(t).GetStrip().GetStatus().GetVendorFault().GetActivity().GetSalient().GetRetrying() == nil {
+	if h.view(t).GetStrip().GetStatus().GetVendorFault().GetActivity().GetRetrying() == nil {
 		t.Fatalf("the retry line ended on a frame that proves no response")
 	}
 }
@@ -297,7 +248,7 @@ func TestAnotherAgentsResponseDoesNotEndTheRetry(t *testing.T) {
 	h.r.OnActivity(testWS, &conversationv1.AgentId{Value: "agent-other"}, thinkingActivity("th-9"))
 
 	// Assert
-	if h.view(t).GetStrip().GetStatus().GetVendorFault().GetActivity().GetSalient().GetRetrying() == nil {
+	if h.view(t).GetStrip().GetStatus().GetVendorFault().GetActivity().GetRetrying() == nil {
 		t.Fatalf("another agent's reasoning ended the main agent's retry line")
 	}
 }
@@ -313,8 +264,8 @@ func TestTheNextTurnEndsTheRetryLine(t *testing.T) {
 	h.r.SetTurn(testWS, &TurnStarted{At: instant})
 
 	// Assert
-	if got := lineName(t, h); got != "enduring" {
-		t.Fatalf("activity = %q, want the retry gone at the next turn", got)
+	if got := lineNow(t, h); got != usageLine {
+		t.Fatalf("activity = %+v, want the retry gone at the next turn", got)
 	}
 }
 
@@ -326,122 +277,11 @@ func subagentStartWithUsage() *conversationv1.AgentActivity {
 	return act
 }
 
-// ---- the dead-query line's lifetime ---------------------------------------
-
-func TestTheDeadQueryLineStandsUntilTheNextTurnOpens(t *testing.T) {
-	// Arrange
-	h := newHarness(t)
-	connected(h)
-	h.r.SetTurn(testWS, &TurnStarted{At: instant})
-	h.r.OnSessionUpdate(testWS, queryDiedUpdate())
-
-	// Act
-	h.r.SetTurn(testWS, &TurnStarted{At: instant})
-
-	// Assert
-	if got := lineName(t, h); got != "enduring" {
-		t.Fatalf("activity = %q, want the dead-query line gone once the next turn opened", got)
-	}
-}
-
-// THE RESTART THE DEATH ASKED FOR LIFTS THE LINE: the replacement shim's
-// session start is a live query again.
-func TestTheDeadQueryLineComesDownWhenTheSessionStartsAgain(t *testing.T) {
-	// Arrange
-	h := newHarness(t)
-	connected(h)
-	h.r.SetTurn(testWS, &TurnStarted{At: instant})
-	h.r.OnSessionUpdate(testWS, queryDiedUpdate())
-
-	// Act
-	h.r.OnSessionStarted(testWS, &conversationv1.SessionStarted{VendorSessionId: "vendor-1"})
-
-	// Assert
-	if got := lineName(t, h); got == "salient.query_died" {
-		t.Fatalf("activity = %q, want the dead-query line gone once the session started again", got)
-	}
-}
-
-// AN ADOPTED SHIM RE-ANNOUNCES ITS START, THEN ITS DEATH: the line stands.
-func TestADeathReannouncedAfterTheStartRaisesTheLine(t *testing.T) {
-	// Arrange
-	h := newHarness(t)
-	connected(h)
-	h.r.OnSessionStarted(testWS, &conversationv1.SessionStarted{VendorSessionId: "vendor-1"})
-
-	// Act
-	h.r.OnSessionUpdate(testWS, queryDiedUpdate())
-
-	// Assert
-	if got := lineName(t, h); got != "salient.query_died" {
-		t.Fatalf("activity = %q, want the re-announced death's line", got)
-	}
-}
-
-func TestTheDeadQueryLineSaysTheSessionIsRestarting(t *testing.T) {
-	// Assert
-	if deadQueryLine != "vendor query died — restarting the session" {
-		t.Fatalf("deadQueryLine = %q, want it to say the daemon is restarting the session", deadQueryLine)
-	}
-}
-
-func TestTheDeadQueryLineOutlivesATransient(t *testing.T) {
-	// Arrange
-	h := newHarness(t)
-	connected(h)
-	h.r.SetTurn(testWS, &TurnStarted{At: instant})
-	h.r.OnSessionUpdate(testWS, queryDiedUpdate())
-
-	// Act
-	h.r.OnActivity(testWS, mainAgent, notificationFrame("hello"))
-
-	// Assert
-	if got := lineName(t, h); got != "salient.query_died" {
-		t.Fatalf("activity = %q, want the dead-query line over the transient", got)
-	}
-}
-
 // ---- the recorded line ------------------------------------------------------
-
-func TestActivityLineOfNamesTheTierAndKind(t *testing.T) {
-	tests := []struct {
-		name    string
-		arrange func(h *harness)
-		want    activityLine
-	}{
-		{"the enduring line", func(h *harness) {}, activityLine{tier: "enduring"}},
-		{"a salient line", func(h *harness) {
-			h.r.SetTurn(testWS, &TurnStarted{At: instant})
-			h.r.OnSessionUpdate(testWS, vendorCompacting())
-		}, activityLine{tier: "salient", kind: "compaction", text: "compacting the context…"}},
-		{"a transient line", func(h *harness) {
-			h.r.OnActivity(testWS, mainAgent, hookFrame("hello", true))
-		}, activityLine{tier: "transient", kind: "hook", text: "name:\"hello\""}},
-		{"the waiting cell, which has no tier oneof", func(h *harness) {
-			h.r.OnPermission(testWS, mainAgent, permissionStart("p-1", "rm -rf"))
-		}, activityLine{tier: "salient", kind: "gated_call", text: "Bash: rm -rf"}},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			// Arrange
-			h := newHarness(t)
-			connected(h)
-			tt.arrange(h)
-
-			// Act
-			got := activityLineOf(h.view(t).GetStrip().GetStatus())
-
-			// Assert
-			if got != tt.want {
-				t.Fatalf("activityLineOf = %+v, want %+v", got, tt.want)
-			}
-		})
-	}
-}
 
 func TestActivityLineOfReadsNothingFromAnUnsetStatus(t *testing.T) {
 	// Arrange, Act
-	got := activityLineOf(&frontendv1.FooterStatus{})
+	got := activityLineOf(&frontendv1.FooterStrip{})
 
 	// Assert
 	if got.name() != "none" {
@@ -449,38 +289,65 @@ func TestActivityLineOfReadsNothingFromAnUnsetStatus(t *testing.T) {
 	}
 }
 
-func TestActivityLineOfRendersATextlessKindsFields(t *testing.T) {
-	// Arrange
-	h := newHarness(t)
-	connected(h)
-	h.r.SetTurn(testWS, &TurnStarted{At: instant})
-	h.r.OnApiError(testWS, mainAgent, &conversationv1.ApiRequestFailed{Message: "overloaded"})
+func TestEveryStatusActivityIsNamedInTheRecord(t *testing.T) {
+	arms := (&frontendv1.FooterStatus{}).ProtoReflect().Descriptor().Oneofs().ByName("status").Fields()
+	for i := range arms.Len() {
+		field := arms.Get(i).Message().Fields().ByName("activity")
+		if field == nil {
+			t.Fatalf("the %s arm has no activity", arms.Get(i).Name())
+		}
+		for name, activity := range everyLineOf(t, field.Message()) {
+			t.Run(string(arms.Get(i).Name())+"/"+name, func(t *testing.T) {
+				// Act
+				got := lineOfActivity(activity)
 
-	// Act
-	got := activityLineOf(h.view(t).GetStrip().GetStatus())
-
-	// Assert
-	if got.kind != "retrying" || !contains(got.text, "overloaded") {
-		t.Fatalf("activityLineOf = %+v, want the retrying kind with its fields rendered", got)
+				// Assert
+				if got.kind == "" || got.kind == string(field.Message().Name()) {
+					t.Fatalf("lineOfActivity = %+v, want a kind of its own", got)
+				}
+			})
+		}
 	}
 }
 
-func TestATransientLineChangeIsRecordedAtDebug(t *testing.T) {
+// everyLineOf is one message of DESC per line it can carry, the line set and
+// otherwise empty, by the line's name; the bare message when it has no oneof.
+func everyLineOf(t *testing.T, desc protoreflect.MessageDescriptor) map[string]proto.Message {
+	t.Helper()
+	kind, err := protoregistry.GlobalTypes.FindMessageByName(desc.FullName())
+	if err != nil {
+		t.Fatalf("no Go type for %s: %v", desc.FullName(), err)
+	}
+	lines := map[string]proto.Message{}
+	for i := range desc.Oneofs().Len() {
+		fields := desc.Oneofs().Get(i).Fields()
+		for j := range fields.Len() {
+			if desc.Oneofs().Get(i).IsSynthetic() {
+				continue
+			}
+			m := kind.New()
+			m.Set(fields.Get(j), m.NewField(fields.Get(j)))
+			lines[string(fields.Get(j).Name())] = m.Interface()
+		}
+	}
+	if len(lines) == 0 {
+		lines["whole"] = kind.New().Interface()
+	}
+	return lines
+}
+
+func TestALineChangeIsRecordedWithItsKindAndWords(t *testing.T) {
 	// Arrange
 	h := newHarness(t)
 	connected(h)
 
 	// Act
-	h.r.OnActivity(testWS, mainAgent, hookFrame("hello", true))
+	h.r.SetWorkspaceActivity(testWS, "Fixed the footer.")
 
 	// Assert
-	for _, rec := range lineChanges(h.log.Records()) {
-		if rec.Context["kind"] == "transient.hook" && rec.Level != "debug" {
-			t.Fatalf("a transient line change was recorded at %s, want debug", rec.Level)
-		}
-	}
-	if !hasLevel(h.log.Records(), "debug", "daemon.footer.activity_line_changed") {
-		t.Fatalf("no debug activity_line_changed record for the transient")
+	changes := lineChanges(h.log.Records())
+	if len(changes) == 0 || changes[len(changes)-1].Context["kind"] != "sentence" || changes[len(changes)-1].Context["text"] != "Fixed the footer." {
+		t.Fatalf("records = %+v, want the last to name the sentence", changes)
 	}
 }
 
@@ -504,7 +371,7 @@ func TestTheRetryLineCountsAttemptsAsTheVendorDoes(t *testing.T) {
 	h.r.OnApiError(testWS, mainAgent, scheduledFailure(8, 10, instant.Add(32*time.Second)))
 
 	// Assert: attempt 9 of 11, as the request's own count runs.
-	retry := h.view(t).GetStrip().GetStatus().GetVendorFault().GetActivity().GetSalient().GetRetrying()
+	retry := h.view(t).GetStrip().GetStatus().GetVendorFault().GetActivity().GetRetrying()
 	if retry.GetAttempt() != 9 || retry.GetMaxAttempt() != 11 {
 		t.Fatalf("retry = %+v, want attempt 9 of 11", retry)
 	}
@@ -532,7 +399,7 @@ func TestTheRetryLineDrawsOnlyALimitTheRetryIsWithin(t *testing.T) {
 			h.r.OnApiError(testWS, mainAgent, scheduledFailure(tt.attempt, tt.max, instant.Add(32*time.Second)))
 
 			// Assert
-			retry := h.view(t).GetStrip().GetStatus().GetVendorFault().GetActivity().GetSalient().GetRetrying()
+			retry := h.view(t).GetStrip().GetStatus().GetVendorFault().GetActivity().GetRetrying()
 			if (retry.MaxAttempt != nil) != tt.wantMaxAttempt {
 				t.Fatalf("max attempt = %v, want drawn %v", retry.MaxAttempt, tt.wantMaxAttempt)
 			}
@@ -562,7 +429,7 @@ func TestTheRetryLineCountsDownOnlyToAnInstantStillAhead(t *testing.T) {
 			h.r.OnApiError(testWS, mainAgent, scheduledFailure(1, 0, tt.next))
 
 			// Assert
-			retry := h.view(t).GetStrip().GetStatus().GetVendorFault().GetActivity().GetSalient().GetRetrying()
+			retry := h.view(t).GetStrip().GetStatus().GetVendorFault().GetActivity().GetRetrying()
 			if (retry.GetNextAttempt() != nil) != tt.wantNext {
 				t.Fatalf("next attempt = %v, want drawn %v", retry.GetNextAttempt(), tt.wantNext)
 			}
@@ -581,7 +448,7 @@ func TestTheRetryLineCarriesTheNextAttemptsInstant(t *testing.T) {
 	h.r.OnApiError(testWS, mainAgent, scheduledFailure(8, 10, next))
 
 	// Assert
-	retry := h.view(t).GetStrip().GetStatus().GetVendorFault().GetActivity().GetSalient().GetRetrying()
+	retry := h.view(t).GetStrip().GetStatus().GetVendorFault().GetActivity().GetRetrying()
 	if retry.GetNextAttempt().GetAtMs() != next.UnixMilli() {
 		t.Fatalf("next attempt = %v, want the vendor's stated instant", retry.GetNextAttempt())
 	}
@@ -599,7 +466,7 @@ func TestAFurtherFailureMovesTheNextAttempt(t *testing.T) {
 	h.r.OnApiError(testWS, mainAgent, scheduledFailure(2, 10, later))
 
 	// Assert
-	retry := h.view(t).GetStrip().GetStatus().GetVendorFault().GetActivity().GetSalient().GetRetrying()
+	retry := h.view(t).GetStrip().GetStatus().GetVendorFault().GetActivity().GetRetrying()
 	if retry.GetAttempt() != 3 || retry.GetNextAttempt().GetAtMs() != later.UnixMilli() {
 		t.Fatalf("retry = %+v, want attempt 3 due at the later instant", retry)
 	}
@@ -615,13 +482,13 @@ func TestAnUnscheduledFailureCarriesNoNextAttempt(t *testing.T) {
 	h.r.OnApiError(testWS, mainAgent, &conversationv1.ApiRequestFailed{Message: "overloaded"})
 
 	// Assert
-	retry := h.view(t).GetStrip().GetStatus().GetVendorFault().GetActivity().GetSalient().GetRetrying()
+	retry := h.view(t).GetStrip().GetStatus().GetVendorFault().GetActivity().GetRetrying()
 	if retry.GetNextAttempt() != nil || retry.MaxAttempt != nil {
 		t.Fatalf("retry = %+v, want no schedule the vendor never stated", retry)
 	}
 }
 
-func TestTheRetriedCallsResponseAnnouncesTheRestoredAPI(t *testing.T) {
+func TestTheRetriedCallsResponseIsRecordedAsTheRestoredAPI(t *testing.T) {
 	// Arrange
 	h := newHarness(t)
 	connected(h)
@@ -631,147 +498,95 @@ func TestTheRetriedCallsResponseAnnouncesTheRestoredAPI(t *testing.T) {
 	// Act
 	h.r.OnActivity(testWS, mainAgent, thinkingActivity("th-1"))
 
-	// Assert: the salient line ended, and a transient says the API answered.
+	// Assert: the retry ended, and the record says the API answered.
 	if got := h.view(t).GetStrip().GetStatus().GetVendorFault(); got != nil {
 		t.Fatalf("status = blocked %+v, want the retry ended", got)
 	}
-	if restored := transientOf(t, h).GetApiRestored(); restored.GetFailedAttempts() != 8 {
-		t.Fatalf("transient = %v, want api_restored after 8 failed attempts", transientOf(t, h))
+	if got := eventsOf(h, eventAPIRestored); len(got) != 1 || got[0].said != "the API answered after 8 failed attempts" {
+		t.Fatalf("events = %+v, want the API restored after 8 failed attempts", got)
 	}
 }
 
-func TestEachArmResolvesItsSalientKindsInPrecedenceThenUnpinnedWithNoStoppedMerge(t *testing.T) {
+func TestEachStatusShowsItsOneSource(t *testing.T) {
+	const sentence = "Fixed the footer."
+	interruptedTurn := func(h *harness) {
+		turn := testTurnID
+		h.r.SetTurn(testWS, &TurnStarted{At: instant})
+		h.r.OnAgentTerminal(testWS, mainAgent, &turn, interruptedByUserStop(), nil)
+	}
+	said := activityLine{kind: "sentence", text: sentence}
+	why := func(text string) activityLine { return activityLine{kind: "cause", text: text} }
 	tests := []struct {
 		name    string
 		arrange func(h *harness)
 		arm     string
-		want    string
+		want    activityLine
 	}{
-		{"idle, nothing salient", func(h *harness) {}, "idle", "enduring"},
-		{"idle under a deploy", deploying, "idle", "salient.update"},
-		{"idle after a dead query with no turn", func(h *harness) {
-			h.r.OnSessionUpdate(testWS, queryDiedUpdate())
-		}, "idle", "salient.query_died"},
-		{"a turn the query's death ended outranks a deploy with its cause", func(h *harness) {
-			deploying(h)
+		{"idle", func(h *harness) {}, "idle", said},
+		{"interrupted", interruptedTurn, "interrupted", said},
+		{"merged", func(h *harness) { h.r.SetMerge(testWS, MergeFacts{State: "merged"}) }, "merged", said},
+		{"background", func(h *harness) {
+			h.r.OnLiveWorkChanged(testWS, liveSet(nil, []string{"shell-1"}, nil))
+		}, "background", said},
+		{"working", func(h *harness) { h.r.SetTurn(testWS, &TurnStarted{At: instant}) }, "working", usageLine},
+		{"working on a compaction", func(h *harness) {
 			h.r.SetTurn(testWS, &TurnStarted{At: instant})
-			h.r.OnSessionUpdate(testWS, queryDiedUpdate())
-			h.r.SetTurnEnded(testWS, wsm.CloseFailed)
-		}, "agent_repl_fault", "salient.turn_ended"},
-		{"a turn the vendor ended outranks a deploy with its cause", func(h *harness) {
-			deploying(h)
-			h.r.SetTurn(testWS, &TurnStarted{At: instant})
-			failTurn(h, &conversationv1.AgentFailure{Failure: &conversationv1.AgentFailure_MaxTurns{MaxTurns: &conversationv1.AgentMaxTurnsReached{}}})
-		}, "vendor_fault", "salient.turn_ended"},
-		{"degraded shares the idle cell", func(h *harness) {
-			deploying(h)
-			h.r.SetStateUnreported(testWS, true)
-		}, "degraded", "salient.update"},
-		{"working, nothing salient", func(h *harness) {
-			h.r.SetTurn(testWS, &TurnStarted{At: instant})
-		}, "working", "enduring"},
-		{"working under a deploy", func(h *harness) {
-			deploying(h)
-			h.r.SetTurn(testWS, &TurnStarted{At: instant})
-		}, "working", "salient.update"},
-		{"a retry blocks the turn and outranks a deploy", func(h *harness) {
-			deploying(h)
-			h.r.SetTurn(testWS, &TurnStarted{At: instant})
-			h.r.OnApiError(testWS, mainAgent, &conversationv1.ApiRequestFailed{Message: "overloaded"})
-		}, "vendor_fault", "salient.retrying"},
-		{"a retry blocks a compacting turn", func(h *harness) {
-			h.r.SetTurn(testWS, &TurnStarted{At: instant})
-			h.r.OnApiError(testWS, mainAgent, &conversationv1.ApiRequestFailed{Message: "overloaded"})
 			h.r.OnSessionUpdate(testWS, vendorCompacting())
-		}, "vendor_fault", "salient.retrying"},
-		{"interrupted, nothing salient", func(h *harness) {
-			turn := testTurnID
+		}, "working", usageLine},
+		{"permission", func(h *harness) { h.r.OnPermission(testWS, mainAgent, permissionStart("p-1", "rm -rf")) }, "permission", usageLine},
+		{"question", func(h *harness) { h.r.OnQuestion(testWS, mainAgent, questionStart("q-1", "which?")) }, "question", usageLine},
+		{"starting", func(h *harness) { h.r.OnLink(testWS, shimclient.LinkDialing) }, "starting", usageLine},
+		{"loading", func(h *harness) {
 			h.r.SetTurn(testWS, &TurnStarted{At: instant})
-			h.r.OnAgentTerminal(testWS, mainAgent, &turn, interruptedByUserStop(), nil)
-		}, "interrupted", "enduring"},
-		{"interrupted under a deploy", func(h *harness) {
-			turn := testTurnID
-			deploying(h)
-			h.r.SetTurn(testWS, &TurnStarted{At: instant})
-			h.r.OnAgentTerminal(testWS, mainAgent, &turn, interruptedByUserStop(), nil)
-		}, "interrupted", "salient.update"},
-		{"merging, nothing salient", func(h *harness) {
+			h.r.OnActivity(testWS, mainAgent, memoryInjection("CLAUDE.md"))
+		}, "loading", usageLine},
+		{"waiting at a cold gate", func(h *harness) { h.r.SetColdGate(testWS, ColdGate{Standing: true}) }, "waiting", usageLine},
+		{"merging on a step with no line", func(h *harness) {
 			h.r.SetMerge(testWS, MergeFacts{State: "merging", Step: StepTesting})
-		}, "merging", "enduring"},
-		{"merging under a deploy", func(h *harness) {
-			deploying(h)
-			h.r.SetMerge(testWS, MergeFacts{State: "merging", Step: StepTesting})
-		}, "merging", "salient.update"},
-		{"the merge step's line outranks a deploy", func(h *harness) {
-			deploying(h)
-			h.r.SetMerge(testWS, MergeFacts{State: "merging", Step: StepCommitting, LineAt: instant, Line: &frontendv1.FooterStatusActivityMergeStep{
-				Step: &frontendv1.FooterStatusActivityMergeStep_Committing{Committing: &frontendv1.FooterMergeStepCommitting{Subject: "merge(main): fix"}}}})
-		}, "merging", "salient.merge_step"},
-		{"merge_failed shares the merging cell", func(h *harness) {
-			deploying(h)
-			h.r.SetMerge(testWS, MergeFacts{State: "failed", FailedArea: FailedConflicts})
-		}, "merge_failed", "salient.update"},
-		{"merged shares the merging cell", func(h *harness) { h.r.SetMerge(testWS, MergeFacts{State: "merged"}) }, "merged", "enduring"},
-		{"background, nothing salient", func(h *harness) {
-			h.r.OnLiveWorkChanged(testWS, liveSet(nil, []string{"shell-1"}, nil))
-		}, "background", "enduring"},
-		{"background under a deploy", func(h *harness) {
-			deploying(h)
-			h.r.OnLiveWorkChanged(testWS, liveSet(nil, []string{"shell-1"}, nil))
-		}, "background", "salient.update"},
-		{"blocked on the account, the enduring usage figures explain it", func(h *harness) {
-			h.r.OnSessionUpdate(testWS, rejectedFiveHour())
-		}, "vendor_fault", "enduring"},
-		{"blocked on the account under a deploy", func(h *harness) {
-			deploying(h)
-			h.r.OnSessionUpdate(testWS, rejectedFiveHour())
-		}, "vendor_fault", "salient.update"},
-		{"an impaired daemon's fault outranks a deploy", func(h *harness) {
-			deploying(h)
-			h.r.OpenFault(testWS, faultOf(t, "f-1", health.KindStateUnreadable, false))
-		}, "agent_repl_fault", "salient.fault"},
-		{"the vendor-start line outranks a deploy", func(h *harness) {
-			deploying(h)
-			h.r.OpenFault(testWS, vendorFaultOf(t, "f-1", health.KindVendorStartRetrying))
-		}, "vendor_fault", "salient.vendor_start"},
-		{"the offline line outranks a deploy", func(h *harness) {
-			deploying(h)
-			h.r.OpenFault(testWS, faultOf(t, "f-1", health.KindNetworkUnreachable, false))
-		}, "network_fault", "salient.offline"},
-		{"a severed link with no fault, nothing salient", func(h *harness) {
-			h.r.OnLink(testWS, shimclient.LinkRedialing)
-		}, "agent_repl_fault", "enduring"},
-		{"a severed link under a deploy", func(h *harness) {
-			deploying(h)
-			h.r.OnLink(testWS, shimclient.LinkRedialing)
-		}, "agent_repl_fault", "salient.update"},
-		{"an escalating agent-repl fault outranks a deploy", func(h *harness) {
-			deploying(h)
-			h.r.OpenFault(testWS, faultOf(t, "f-1", health.KindShimDied, false))
-		}, "agent_repl_fault", "salient.fault"},
-		{"the bring-up failure outranks a fault", func(h *harness) {
-			h.r.OpenFault(testWS, faultOf(t, "f-1", health.KindShimDied, false))
-			h.r.SetStartFailed(testWS, &StartFailed{Detail: "exit 1"})
-		}, "agent_repl_fault", "salient.start_failed"},
-		{"a refused close outranks a deploy", func(h *harness) {
-			deploying(h)
+		}, "merging", usageLine},
+		{"finishing", func(h *harness) {
 			h.r.SetFinishing(testWS, &FinishBlocked{Reason: "turn_in_flight", Detail: "a turn is in flight"})
-		}, "finishing", "salient.finish_blocked"},
-		{"loading, the injected item is the transient", func(h *harness) {
+		}, "finishing", activityLine{kind: "blockers", text: "a turn is in flight"}},
+		{"degraded on a state the shim has not reported", func(h *harness) { h.r.SetStateUnreported(testWS, true) }, "degraded", why(causeStateUnreported)},
+		{"merge_failed on its tests", func(h *harness) {
+			h.r.SetMerge(testWS, MergeFacts{State: "failed", FailedArea: FailedTests})
+		}, "merge_failed", why(causeMergeTests)},
+		{"a turn the vendor ended", func(h *harness) {
 			h.r.SetTurn(testWS, &TurnStarted{At: instant})
-			h.r.OnActivity(testWS, mainAgent, memoryInjection("CLAUDE.md"))
-		}, "loading", "transient.context_injected"},
-		{"loading under a deploy", func(h *harness) {
-			deploying(h)
+			failTurn(h, maxTurns())
+		}, "vendor_fault", why("stopped at the turn limit")},
+		{"an account past its limit", func(h *harness) { h.r.OnSessionUpdate(testWS, rejectedFiveHour()) }, "vendor_fault", why("the account has reached its usage limit")},
+		{"a vendor that did not start", func(h *harness) {
+			h.r.OpenFault(testWS, vendorFaultOf(t, "f-1", health.KindVendorStartRetrying))
+		}, "vendor_fault", why("Claude did not start and is being tried again")},
+		{"offline", func(h *harness) {
+			h.r.OpenFault(testWS, faultOf(t, "f-1", health.KindNetworkUnreachable, false))
+		}, "network_fault", why(causeOffline)},
+		{"a turn the query's death ended", func(h *harness) {
 			h.r.SetTurn(testWS, &TurnStarted{At: instant})
-			h.r.OnActivity(testWS, mainAgent, memoryInjection("CLAUDE.md"))
-		}, "loading", "salient.update"},
+			failTurn(h, queryDiedFailure())
+		}, "agent_repl_fault", why("Claude stopped unexpectedly in the middle of the turn")},
+		{"an impaired daemon", func(h *harness) {
+			h.r.OpenFault(testWS, faultOf(t, "f-1", health.KindStateUnreadable, false))
+		}, "agent_repl_fault", why("the daemon cannot read its stored state")},
+		{"a severed link with no fault recorded", func(h *harness) {
+			h.r.OnLink(testWS, shimclient.LinkRedialing)
+		}, "agent_repl_fault", why("the connection to the agent process was lost")},
+		{"a recorded fault of the drawn step", func(h *harness) {
+			h.r.OpenFault(testWS, faultOf(t, "f-1", health.KindWatchOpenRefused, false))
+		}, "agent_repl_fault", why("the daemon and the agent process disagree about what is running")},
+		{"a failed bring-up over a recorded fault", func(h *harness) {
+			h.r.OnLink(testWS, shimclient.LinkRedialing)
+			h.r.OpenFault(testWS, faultOf(t, "f-1", health.KindBounceDied, false))
+			h.r.SetStartFailed(testWS, &StartFailed{Detail: "exit 1"})
+		}, "agent_repl_fault", why("the agent process could not start")},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			// Arrange
 			h := newHarness(t)
 			connected(h)
+			h.r.SetWorkspaceActivity(testWS, sentence)
 
 			// Act
 			tt.arrange(h)
@@ -780,8 +595,63 @@ func TestEachArmResolvesItsSalientKindsInPrecedenceThenUnpinnedWithNoStoppedMerg
 			if got := h.status(t); got != tt.arm {
 				t.Fatalf("status = %q, want %q", got, tt.arm)
 			}
-			if got := lineName(t, h); got != tt.want {
-				t.Fatalf("activity = %q, want %q", got, tt.want)
+			if got := lineNow(t, h); got != tt.want {
+				t.Fatalf("activity = %+v, want %+v", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestASettledStatusShowsTheUsageWithNoActivitySet(t *testing.T) {
+	tests := []struct {
+		name string
+		act  func(h *harness)
+	}{
+		{"never set", func(h *harness) {}},
+		{"retracted", func(h *harness) {
+			h.r.SetWorkspaceActivity(testWS, "Fixed the footer.")
+			h.r.SetWorkspaceActivity(testWS, "")
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			h := newHarness(t)
+			connected(h)
+
+			// Act
+			tt.act(h)
+
+			// Assert
+			if got := lineNow(t, h); got != usageLine {
+				t.Fatalf("activity = %+v, want the usage", got)
+			}
+		})
+	}
+}
+
+func TestADeploysProgressStandsOverEveryStatusesOwnLine(t *testing.T) {
+	tests := []struct {
+		name string
+		act  func(h *harness)
+	}{
+		{"idle", func(h *harness) {}},
+		{"working", func(h *harness) { h.r.SetTurn(testWS, &TurnStarted{At: instant}) }},
+		{"a fault", func(h *harness) { h.r.OnLink(testWS, shimclient.LinkRedialing) }},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			h := newHarness(t)
+			connected(h)
+			tt.act(h)
+
+			// Act
+			deploying(h)
+
+			// Assert
+			if got := lineNow(t, h); got.kind != deployLineKind {
+				t.Fatalf("activity = %+v, want the deploy's progress", got)
 			}
 		})
 	}
@@ -799,18 +669,17 @@ func TestTheMergeStepsLineStandsWithTheInstantItBegan(t *testing.T) {
 	h.r.SetMerge(testWS, MergeFacts{State: "merging", Step: StepRebasing, Replayed: 0, Total: 2, Line: line, LineAt: instant})
 
 	// Assert
-	salient := h.view(t).GetStrip().GetStatus().GetMerging().GetActivity().GetSalient()
-	if got := salient.GetMergeStep().GetRebasing().GetRunning().GetText(); got != "pick 1a2b3c fix the loop" {
+	step := h.view(t).GetStrip().GetStatus().GetMerging().GetActivity().GetStep()
+	if got := step.GetMergeStep().GetRebasing().GetRunning().GetText(); got != "pick 1a2b3c fix the loop" {
 		t.Fatalf("merge step line = %q, want the rebase command", got)
 	}
-	if salient.GetAt() == nil {
-		t.Fatalf("salient = %+v, want the instant the line began standing", salient)
+	if step.GetAt().GetAtMs() != instant.UnixMilli() {
+		t.Fatalf("step = %+v, want the instant the line began standing", step)
 	}
 }
 
-// THE QUIET TIER IS RETIRED (owner ruling, 2026-10-01): no line is composed
-// from a feed item that landed, so a landing leaves the activity cell exactly
-// as it stood before it.
+// No line is composed from a feed item that landed (owner ruling, 2026-10-01),
+// so a landing leaves the activity cell exactly as it stood before it.
 func TestALandedFeedItemLeavesTheWorkingCellAsItWas(t *testing.T) {
 	tests := []struct {
 		name  string
@@ -839,19 +708,6 @@ func TestALandedFeedItemLeavesTheWorkingCellAsItWas(t *testing.T) {
 				t.Fatalf("activity = %v, want it unchanged from %v: a landing composes no line", after, before)
 			}
 		})
-	}
-}
-
-func TestADeliveredPromptComposesNoWorkingLine(t *testing.T) {
-	// Arrange
-	h := newHarness(t)
-
-	// Act
-	inTurn(h)
-
-	// Assert
-	if got := activityLineOf(h.view(t).GetStrip().GetStatus()); got.tier != "enduring" {
-		t.Fatalf("activity line = %+v, want the enduring line: a delivery composes no line", got)
 	}
 }
 

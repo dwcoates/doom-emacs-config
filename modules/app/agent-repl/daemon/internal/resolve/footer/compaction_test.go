@@ -5,7 +5,6 @@ import (
 	"time"
 
 	conversationv1 "agentrepl/proto/conversation/v1"
-	frontendv1 "agentrepl/proto/frontend/v1"
 
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/ids"
@@ -106,7 +105,7 @@ func TestTheVendorsAutoCompactionDrawsTheCompactionLine(t *testing.T) {
 	})
 
 	// Assert.
-	got := h.view(t).GetStrip().GetStatus().GetWorking().GetActivity().GetSalient().GetCompaction().GetText()
+	got := h.view(t).GetCompactionProgress().GetText()
 	if got != "compacting the context…" {
 		t.Fatalf("activity = %q, want the vendor compaction line", got)
 	}
@@ -123,7 +122,7 @@ func TestARelayedPhaseBecomesTheThinkingActivity(t *testing.T) {
 		progress(conversationv1.SessionCompactionPhase_SESSION_COMPACTION_PHASE_RESUMING, 101_600, 12_400, "")))
 
 	// Assert.
-	got := h.view(t).GetStrip().GetStatus().GetWorking().GetActivity().GetSalient().GetCompaction().GetText()
+	got := h.view(t).GetCompactionProgress().GetText()
 	if got != "resuming the session from the summary…" {
 		t.Fatalf("activity = %q, want the relayed phase's line", got)
 	}
@@ -174,7 +173,7 @@ func TestAnAnsweredColdGateThinksRatherThanWaits(t *testing.T) {
 	// lands, and the answer must outrank it.
 	h := newHarness(t)
 	connected(h)
-	h.r.SetColdGate(testWS, ColdGate{Standing: true, Cost: FiguredLine{Lead: "the conversation is cold"}})
+	h.r.SetColdGate(testWS, ColdGate{Standing: true})
 
 	// Act.
 	h.r.SetColdGateAnswer(testWS, &ColdGateAnswer{Choice: ChoiceCompact, Request: "compaction requested"})
@@ -190,13 +189,13 @@ func TestAnAnsweredColdGateDrawsTheDaemonsOwnLine(t *testing.T) {
 	// Arrange.
 	h := newHarness(t)
 	connected(h)
-	h.r.SetColdGate(testWS, ColdGate{Standing: true, Cost: FiguredLine{Lead: "the conversation is cold"}})
+	h.r.SetColdGate(testWS, ColdGate{Standing: true})
 
 	// Act.
 	h.r.SetColdGateAnswer(testWS, &ColdGateAnswer{Choice: ChoiceCompact, Request: "compaction requested"})
 
 	// Assert.
-	got := h.view(t).GetStrip().GetStatus().GetWorking().GetActivity().GetSalient().GetCompaction().GetText()
+	got := h.view(t).GetCompactionProgress().GetText()
 	if got != "compaction requested" {
 		t.Fatalf("activity = %q, want the answer's own line", got)
 	}
@@ -206,7 +205,7 @@ func TestACompactAndResumeGateAnswerTakesTheCompactingStep(t *testing.T) {
 	// Arrange.
 	h := newHarness(t)
 	connected(h)
-	h.r.SetColdGate(testWS, ColdGate{Standing: true, Cost: FiguredLine{Lead: "the conversation is cold"}})
+	h.r.SetColdGate(testWS, ColdGate{Standing: true})
 
 	// Act.
 	h.r.SetColdGateAnswer(testWS, &ColdGateAnswer{Choice: ChoiceCompactAndResume, Request: "compaction requested"})
@@ -231,7 +230,7 @@ func TestAClearedGateAnswerTakesTheClearingStep(t *testing.T) {
 	// Arrange.
 	h := newHarness(t)
 	connected(h)
-	h.r.SetColdGate(testWS, ColdGate{Standing: true, Cost: FiguredLine{Lead: "the conversation is cold"}})
+	h.r.SetColdGate(testWS, ColdGate{Standing: true})
 
 	// Act.
 	h.r.SetColdGateAnswer(testWS, &ColdGateAnswer{Choice: ChoiceClear, Request: "clearing the context"})
@@ -247,7 +246,7 @@ func TestAPaidGateAnswerTakesTheSubmittingStep(t *testing.T) {
 	// Arrange.
 	h := newHarness(t)
 	connected(h)
-	h.r.SetColdGate(testWS, ColdGate{Standing: true, Cost: FiguredLine{Lead: "the conversation is cold"}})
+	h.r.SetColdGate(testWS, ColdGate{Standing: true})
 
 	// Act.
 	h.r.SetColdGateAnswer(testWS, &ColdGateAnswer{Choice: ChoicePay, Request: "resuming and paying"})
@@ -263,7 +262,7 @@ func TestClearingTheAnswerGivesTheStandingGateBackTheStrip(t *testing.T) {
 	// Arrange.
 	h := newHarness(t)
 	connected(h)
-	h.r.SetColdGate(testWS, ColdGate{Standing: true, Cost: FiguredLine{Lead: "the conversation is cold"}})
+	h.r.SetColdGate(testWS, ColdGate{Standing: true})
 	h.r.SetColdGateAnswer(testWS, &ColdGateAnswer{Choice: ChoiceCompact, Request: "compaction requested"})
 
 	// Act. The re-open failed, so the gate is still the question.
@@ -286,8 +285,7 @@ func TestClearingTheAnswerRetiresItsProgressLine(t *testing.T) {
 	h.r.SetColdGateAnswer(testWS, nil)
 
 	// Assert. No stale progress sentence survives the act it narrated.
-	var empty *frontendv1.FooterStatusActivityCompaction
-	if got := h.view(t).GetStrip().GetStatus().GetWorking().GetActivity().GetSalient().GetCompaction(); got != empty {
+	if got := h.view(t).GetCompactionProgress(); got != nil {
 		t.Fatalf("activity = %+v, want no compaction line", got)
 	}
 }
@@ -297,11 +295,12 @@ func TestClearingTheAnswerRetiresItsProgressLine(t *testing.T) {
 // outlivedTurn is the operation of the invariant-violation record.
 const outlivedTurn = "daemon.footer.compaction_line_outlived_turn"
 
-// drawnCompaction is the compaction line the published view draws, empty when
+// drawnCompaction is the compaction line the published view carries for the
+// cold gate's card, empty when
 // none stands.
 func drawnCompaction(t *testing.T, h *harness) string {
 	t.Helper()
-	return h.view(t).GetStrip().GetStatus().GetWorking().GetActivity().GetSalient().GetCompaction().GetText()
+	return h.view(t).GetCompactionProgress().GetText()
 }
 
 // endTurn delivers the main thread's ordinary terminal for turn.
@@ -514,12 +513,11 @@ func TestTheRepeatedVendorSignal(t *testing.T) {
 			h.r.OnSessionUpdate(testWS, vendorCompacting())
 
 			// Assert
-			activity := h.view(t).GetStrip().GetStatus().GetWorking().GetActivity()
-			if got := activity.GetSalient().GetCompaction().GetText(); got != tt.wantText {
-				t.Fatalf("activity = %q, want %q", got, tt.wantText)
+			if got := drawnCompaction(t, h); got != tt.wantText {
+				t.Fatalf("progress = %q, want %q", got, tt.wantText)
 			}
-			if got := activity.GetSalient().GetAt().GetAtMs(); got != epochMs(tt.wantAt) {
-				t.Fatalf("at = %d, want %d", got, epochMs(tt.wantAt))
+			if got := h.r.states[testWS].compaction.at; !got.Equal(tt.wantAt) {
+				t.Fatalf("standing since %v, want %v", got, tt.wantAt)
 			}
 		})
 	}
@@ -540,7 +538,7 @@ func TestADeadQueryEndsTheCompaction(t *testing.T) {
 	// Assert: the restarting turn draws neither the step nor the line.
 	h.r.SetTurn(testWS, &TurnStarted{At: instant, Act: ActPrompt})
 	thinking := h.view(t).GetStrip().GetStatus().GetWorking()
-	if thinking.GetCompacting() != nil || thinking.GetActivity().GetSalient().GetCompaction() != nil {
+	if thinking.GetCompacting() != nil || drawnCompaction(t, h) != "" {
 		t.Fatalf("thinking = %+v, want no compaction on the restarting turn", thinking)
 	}
 }
@@ -595,7 +593,7 @@ func TestTheColdGateAnswersLine(t *testing.T) {
 			// Arrange: the gate's verb relayed its concluded phase.
 			h := newHarness(t)
 			connected(h)
-			h.r.SetColdGate(testWS, ColdGate{Standing: true, Cost: FiguredLine{Lead: "the conversation is cold"}})
+			h.r.SetColdGate(testWS, ColdGate{Standing: true})
 			h.r.SetColdGateAnswer(testWS, &ColdGateAnswer{Choice: ChoiceCompact, Request: "compacted and resumed"})
 
 			// Act
@@ -621,7 +619,7 @@ var concludedPhases = []struct {
 	{"failed", conversationv1.SessionCompactionPhase_SESSION_COMPACTION_PHASE_FAILED},
 }
 
-func TestAConcludedPhaseEndsTheSalientLineAtOnce(t *testing.T) {
+func TestAConcludedPhaseEndsTheLineAtOnce(t *testing.T) {
 	for _, tt := range concludedPhases {
 		t.Run(tt.name, func(t *testing.T) {
 			// Arrange
@@ -635,13 +633,13 @@ func TestAConcludedPhaseEndsTheSalientLineAtOnce(t *testing.T) {
 
 			// Assert
 			if got := drawnCompaction(t, h); got != "" {
-				t.Fatalf("salient compaction = %q, want none once the compaction concluded", got)
+				t.Fatalf("compaction = %q, want none once the compaction concluded", got)
 			}
 		})
 	}
 }
 
-func TestACompletedCompactionIsAnnouncedAsCompactionConcluded(t *testing.T) {
+func TestAConcludedCompactionIsRecorded(t *testing.T) {
 	// Arrange
 	h := newHarness(t)
 	connected(h)
@@ -652,24 +650,8 @@ func TestACompletedCompactionIsAnnouncedAsCompactionConcluded(t *testing.T) {
 		progress(conversationv1.SessionCompactionPhase_SESSION_COMPACTION_PHASE_STARTED, 101_600, 12_400, "")))
 
 	// Assert
-	if got := transientOf(t, h).GetCompactionConcluded().GetText(); got != "compacted and resumed (101.6k → 12.4k)" {
-		t.Fatalf("compaction_concluded = %q, want the composed outcome line", got)
-	}
-}
-
-func TestAFailedCompactionPhaseRaisesNoSalientLine(t *testing.T) {
-	// Arrange
-	h := newHarness(t)
-	connected(h)
-	h.r.SetTurn(testWS, &TurnStarted{At: instant, Act: ActPrompt})
-
-	// Act
-	h.r.OnSessionUpdate(testWS, sessionCompactionProgress(
-		progress(conversationv1.SessionCompactionPhase_SESSION_COMPACTION_PHASE_FAILED, 0, 0, "the summary was empty")))
-
-	// Assert
-	if got := activityLineOf(h.view(t).GetStrip().GetStatus()); got.tier == "salient" {
-		t.Fatalf("activity = %+v, want no salient line: a failed compaction is the feed's marker alone", got)
+	if got := eventsOf(h, eventCompactionConcluded); len(got) != 1 || got[0].said != "compacted and resumed (101.6k → 12.4k)" {
+		t.Fatalf("events = %+v, want the composed outcome", got)
 	}
 }
 
@@ -688,7 +670,7 @@ func TestAConcludedCompactionArmsNoTimer(t *testing.T) {
 			// Act
 			h.r.OnSessionUpdate(testWS, sessionCompactionProgress(progress(tt.phase, 101_600, 12_400, "")))
 
-			// Assert: no timer may end a salient line, and a transient's expiry is the client's.
+			// Assert: no timer ends the line.
 			if n := h.clock.Pending() - before; n != 0 {
 				t.Fatalf("%d timers armed by the conclusion, want none", n)
 			}
@@ -696,22 +678,20 @@ func TestAConcludedCompactionArmsNoTimer(t *testing.T) {
 	}
 }
 
-func TestAConclusionUnderAColdGateAnswerStillRaisesItsTransient(t *testing.T) {
+func TestAConclusionUnderAColdGateAnswerIsRecorded(t *testing.T) {
 	// Arrange
 	h := newHarness(t)
 	connected(h)
-	h.r.SetColdGate(testWS, ColdGate{Standing: true, Cost: FiguredLine{Lead: "the conversation is cold"}})
+	h.r.SetColdGate(testWS, ColdGate{Standing: true})
 	h.r.SetColdGateAnswer(testWS, &ColdGateAnswer{Choice: ChoiceCompact, Request: "resuming the session from the summary…"})
+
+	// Act
 	h.r.OnSessionUpdate(testWS, sessionCompactionProgress(
 		progress(conversationv1.SessionCompactionPhase_SESSION_COMPACTION_PHASE_STARTED, 101_600, 12_400, "")))
 
-	// Act: the answer's verb is done.
-	h.r.SetColdGateAnswer(testWS, nil)
-	h.r.SetColdGate(testWS, ColdGate{Standing: false})
-
 	// Assert
-	if transientOf(t, h).GetCompactionConcluded() == nil {
-		t.Fatalf("transient = %+v, want the conclusion beneath once the answer cleared", transientOf(t, h))
+	if got := eventsOf(h, eventCompactionConcluded); len(got) != 1 {
+		t.Fatalf("events = %+v, want the conclusion recorded", got)
 	}
 }
 
@@ -924,9 +904,6 @@ func TestARestatedCutLeavesNoViolationAtTheTerminal(t *testing.T) {
 
 // ---- what the gate's compaction spent --------------------------------------
 
-// spentWindow is the window the spend tests' gate measured its figure against.
-const spentWindow = 1_000_000
-
 // spent is a phase stating what its summarizer spent.
 func spent(phase conversationv1.SessionCompactionPhase, model string, tokens uint64) *conversationv1.SessionCompactionProgress {
 	p := progress(phase, 101_600, 12_400, "")
@@ -936,50 +913,9 @@ func spent(phase conversationv1.SessionCompactionPhase, model string, tokens uin
 	return p
 }
 
-// gateStanding stands a cold gate measured against spentWindow.
+// gateStanding stands a cold gate.
 func gateStanding(h *harness) {
-	h.r.SetColdGate(testWS, ColdGate{Standing: true, Cost: FiguredLine{Lead: "the conversation is cold"}, Window: spentWindow})
-}
-
-// partsOf flattens a wire line's parts for comparison.
-func partsOf(p *frontendv1.FooterColdGateFiguredLine) []any {
-	return []any{p.GetLead(), p.GetFigure().GetText(), p.GetFigure().GetWindowFill(), p.GetTail()}
-}
-
-func TestCompactionSpendLine(t *testing.T) {
-	tests := []struct {
-		name   string
-		tokens uint64
-		window int64
-		want   FiguredLine
-	}{
-		{
-			name: "a spend in thousands is scaled as the line's other figures are", tokens: 104_300, window: 1_000_000,
-			want: FiguredLine{Lead: "compacted · claude-sonnet-5 spent ", Figure: "104.3k", Tail: " tokens", WindowFill: 0.1043},
-		},
-		{
-			name: "a spend under a thousand is drawn whole", tokens: 950, window: 1_000_000,
-			want: FiguredLine{Lead: "compacted · claude-sonnet-5 spent ", Figure: "950", Tail: " tokens", WindowFill: 0.00095},
-		},
-		{
-			name: "a spend beyond the window fills it and no further", tokens: 300_000, window: 200_000,
-			want: FiguredLine{Lead: "compacted · claude-sonnet-5 spent ", Figure: "300k", Tail: " tokens", WindowFill: 1},
-		},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			// Arrange
-			spend := &conversationv1.SessionCompactionSpend{Model: &conversationv1.AgentModel{Name: "claude-sonnet-5"}, Tokens: tt.tokens}
-
-			// Act
-			got := compactionSpendLine("compacted", spend, tt.window)
-
-			// Assert
-			if got != tt.want {
-				t.Fatalf("compactionSpendLine = %+v, want %+v", got, tt.want)
-			}
-		})
-	}
+	h.r.SetColdGate(testWS, ColdGate{Standing: true})
 }
 
 func TestARunningPhaseWithItsSpendNamesTheSummarizerAndItsTokens(t *testing.T) {
@@ -998,46 +934,7 @@ func TestARunningPhaseWithItsSpendNamesTheSummarizerAndItsTokens(t *testing.T) {
 	}
 }
 
-func TestARunningPhaseWithItsSpendCarriesTheSpendAsTheGatesFigure(t *testing.T) {
-	// Arrange
-	h := newHarness(t)
-	connected(h)
-	gateStanding(h)
-
-	// Act
-	h.r.SetColdGateAnswer(testWS, &ColdGateAnswer{Choice: ChoiceCompact,
-		Progress: spent(conversationv1.SessionCompactionPhase_SESSION_COMPACTION_PHASE_RESUMING, "claude-sonnet-5", 104_300)})
-
-	// Assert
-	line := h.view(t).GetStrip().GetStatus().GetWorking().GetActivity().GetSalient().GetCompaction()
-	got := partsOf(line.GetParts())
-	want := []any{"resuming the session from the summary… · claude-sonnet-5 spent ", "104.3k", 0.1043, " tokens"}
-	for i := range want {
-		if got[i] != want[i] {
-			t.Fatalf("parts = %v, want %v", got, want)
-		}
-	}
-}
-
-func TestARunningPhaseWithItsSpendIsExactlyItsParts(t *testing.T) {
-	// Arrange
-	h := newHarness(t)
-	connected(h)
-	gateStanding(h)
-
-	// Act
-	h.r.SetColdGateAnswer(testWS, &ColdGateAnswer{Choice: ChoiceCompact,
-		Progress: spent(conversationv1.SessionCompactionPhase_SESSION_COMPACTION_PHASE_SUMMARIZED, "claude-sonnet-5", 104_300)})
-
-	// Assert
-	line := h.view(t).GetStrip().GetStatus().GetWorking().GetActivity().GetSalient().GetCompaction()
-	parts := line.GetParts()
-	if whole := parts.GetLead() + parts.GetFigure().GetText() + parts.GetTail(); whole != line.GetText() {
-		t.Fatalf("text = %q, want lead+figure+tail %q", line.GetText(), whole)
-	}
-}
-
-func TestARunningPhaseWithoutASpendCarriesNoParts(t *testing.T) {
+func TestARunningPhaseWithoutASpendIsThePlainSentence(t *testing.T) {
 	// Arrange
 	h := newHarness(t)
 	connected(h)
@@ -1048,13 +945,12 @@ func TestARunningPhaseWithoutASpendCarriesNoParts(t *testing.T) {
 		Progress: progress(conversationv1.SessionCompactionPhase_SESSION_COMPACTION_PHASE_SUMMARIZING, 101_600, 0, "")})
 
 	// Assert
-	line := h.view(t).GetStrip().GetStatus().GetWorking().GetActivity().GetSalient().GetCompaction()
-	if line.GetParts() != nil || line.GetText() != "summarizing the conversation (101.6k)…" {
-		t.Fatalf("line = %+v, want the plain sentence and no parts", line)
+	if got := drawnCompaction(t, h); got != "summarizing the conversation (101.6k)…" {
+		t.Fatalf("progress = %q, want the plain sentence", got)
 	}
 }
 
-func TestTheConcludedCompactionNamesTheSummarizersSpendInParts(t *testing.T) {
+func TestTheConcludedCompactionsRecordNamesTheSummarizersSpend(t *testing.T) {
 	// Arrange
 	h := newHarness(t)
 	connected(h)
@@ -1069,16 +965,9 @@ func TestTheConcludedCompactionNamesTheSummarizersSpendInParts(t *testing.T) {
 	h.r.SetColdGateAnswer(testWS, nil)
 
 	// Assert
-	concluded := transientOf(t, h).GetCompactionConcluded()
-	got := append([]any{concluded.GetText()}, partsOf(concluded.GetParts())...)
-	want := []any{
-		"compacted and resumed (101.6k → 12.4k) · claude-sonnet-5 spent 104.3k tokens",
-		"compacted and resumed (101.6k → 12.4k) · claude-sonnet-5 spent ", "104.3k", 0.1043, " tokens",
-	}
-	for i := range want {
-		if got[i] != want[i] {
-			t.Fatalf("compaction_concluded = %v, want %v", got, want)
-		}
+	want := "compacted and resumed (101.6k → 12.4k) · claude-sonnet-5 spent 104.3k tokens"
+	if got := eventsOf(h, eventCompactionConcluded); len(got) != 1 || got[0].said != want {
+		t.Fatalf("events = %+v, want %q", got, want)
 	}
 }
 
@@ -1097,22 +986,14 @@ func TestAPhaseOnTheSessionStreamNamesItsSpendAsTheAnswersDoes(t *testing.T) {
 	h.r.SetColdGate(testWS, ColdGate{Standing: false})
 
 	// Assert
-	line := h.view(t).GetStrip().GetStatus().GetWorking().GetActivity().GetSalient().GetCompaction()
-	got := append([]any{line.GetText()}, partsOf(line.GetParts())...)
-	want := []any{
-		"resuming the session from the summary… · claude-haiku-4-5 spent 2k tokens",
-		"resuming the session from the summary… · claude-haiku-4-5 spent ", "2k", 0.002, " tokens",
-	}
-	for i := range want {
-		if got[i] != want[i] {
-			t.Fatalf("line = %v, want %v", got, want)
-		}
+	if got, want := drawnCompaction(t, h), "resuming the session from the summary… · claude-haiku-4-5 spent 2k tokens"; got != want {
+		t.Fatalf("progress = %q, want %q", got, want)
 	}
 }
 
 func TestASpendWithNoGateStanding(t *testing.T) {
 	// The owner's ruling of 2026-11-21: the violation is an ERROR record,
-	// never a daemon crash; the line names the spend without the gate's color.
+	// never a daemon crash; the line still names the spend.
 	tests := []struct {
 		name   string
 		assert func(t *testing.T, h *harness)
@@ -1130,19 +1011,10 @@ func TestASpendWithNoGateStanding(t *testing.T) {
 		{
 			name: "draws the spend in the line's text",
 			assert: func(t *testing.T, h *harness) {
-				got := h.view(t).GetStrip().GetStatus().GetWorking().GetActivity().GetSalient().GetCompaction().GetText()
+				got := h.view(t).GetCompactionProgress().GetText()
 				want := "the summary is written; the context is cut · claude-sonnet-5 spent 104.3k tokens"
 				if got != want {
 					t.Fatalf("line = %q, want %q", got, want)
-				}
-			},
-		},
-		{
-			name: "colors no figure",
-			assert: func(t *testing.T, h *harness) {
-				line := h.view(t).GetStrip().GetStatus().GetWorking().GetActivity().GetSalient().GetCompaction()
-				if line.GetParts() != nil {
-					t.Fatalf("parts = %v, want none", partsOf(line.GetParts()))
 				}
 			},
 		},

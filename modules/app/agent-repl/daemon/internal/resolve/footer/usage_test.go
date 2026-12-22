@@ -53,7 +53,7 @@ func TestAnAllowancePastTheThresholdIsNewsworthy(t *testing.T) {
 	h.r.OnSessionUpdate(testWS, rateLimitStatus(ratelimittest.Overage(), 12, 3*time.Hour))
 
 	// Assert
-	report := h.view(t).GetStrip().GetStatus().GetIdle().GetActivity().GetUnpinned().GetEnduring().GetUsage()
+	report := figuresOf(t, h)
 	if !report.GetWeekly().GetOverall().GetNewsworthy() {
 		t.Fatalf("weekly allowance = %+v, want newsworthy at 90%%", report.GetWeekly().GetOverall())
 	}
@@ -71,7 +71,7 @@ func TestTheNewsworthyThresholdIsInjectable(t *testing.T) {
 	fileWeekly(h, 10)
 
 	// Assert
-	report := h.view(t).GetStrip().GetStatus().GetIdle().GetActivity().GetUnpinned().GetEnduring().GetUsage()
+	report := figuresOf(t, h)
 	if !report.GetWeekly().GetOverall().GetNewsworthy() {
 		t.Fatalf("weekly allowance = %+v, want newsworthy under a 5%% threshold", report.GetWeekly().GetOverall())
 	}
@@ -86,7 +86,7 @@ func TestAnAllowanceIsCarriedAsAFractionAndEpochSeconds(t *testing.T) {
 	fileWeekly(h, 90)
 
 	// Assert
-	got := enduringUsageOf(h).GetWeekly().GetOverall()
+	got := figuresOf(t, h).GetWeekly().GetOverall()
 	if got.GetUtilization() != 0.9 {
 		t.Fatalf("utilization = %v, want the 0..1 fraction the contract carries", got.GetUtilization())
 	}
@@ -106,7 +106,7 @@ func TestAnAllowanceCopiesTheVendorsStatusArm(t *testing.T) {
 	h.r.OnSessionUpdate(testWS, rateLimitStatus(ratelimittest.SevenDay(), 95, 5*time.Hour))
 
 	// Assert
-	got := enduringUsageOf(h).GetWeekly().GetOverall()
+	got := figuresOf(t, h).GetWeekly().GetOverall()
 	if got.GetAllowed() == nil {
 		t.Fatalf("status = %+v, want the vendor's allowed arm copied", got.GetStatus())
 	}
@@ -126,7 +126,7 @@ func TestAnAllowanceWarningStatusIsCopied(t *testing.T) {
 	h.r.OnSessionUpdate(testWS, update)
 
 	// Assert
-	got := enduringUsageOf(h).GetWeekly().GetOverall()
+	got := figuresOf(t, h).GetWeekly().GetOverall()
 	if got.GetAllowedWarning() == nil {
 		t.Fatalf("status = %+v, want the vendor's allowed_warning arm copied", got.GetStatus())
 	}
@@ -145,8 +145,8 @@ func TestARejectedAllowanceStatusIsCopied(t *testing.T) {
 
 	// Assert
 	// A rejected verdict blocks the session (ladder.RateLimitRejections), so the
-	// allowance line stands under the block.
-	got := enduringUsageOf(h).GetWeekly().GetOverall()
+	// strip says why and draws no figure.
+	got := figuresNow(h).GetWeekly().GetOverall()
 	if got.GetRejected() == nil {
 		t.Fatalf("status = %+v, want the vendor's rejected arm copied", got.GetStatus())
 	}
@@ -164,7 +164,7 @@ func TestAStatusTheVendorLeftUnsetDrawsNoArm(t *testing.T) {
 	h.r.OnSessionUpdate(testWS, update)
 
 	// Assert
-	got := enduringUsageOf(h).GetWeekly().GetOverall()
+	got := figuresOf(t, h).GetWeekly().GetOverall()
 	if got.GetStatus() != nil {
 		t.Fatalf("status = %+v, want no arm; an absent status is never defaulted", got.GetStatus())
 	}
@@ -202,7 +202,7 @@ func TestEveryRateLimitWindowMatchesItsAllowance(t *testing.T) {
 			h.r.OnSessionUpdate(testWS, rateLimitStatus(tc.window, 95, 5*time.Hour))
 
 			// Assert
-			line := h.view(t).GetStrip().GetStatus().GetIdle().GetActivity().GetUnpinned().GetEnduring().GetUsage()
+			line := figuresOf(t, h)
 			drawn := map[string]*frontendv1.FooterAllowance{
 				"weekly":        line.GetWeekly().GetOverall(),
 				"weekly_opus":   line.GetWeekly().GetModels().GetOpus(),
@@ -257,7 +257,7 @@ func TestTheWeeklyElementCarriesThePerModelWindows(t *testing.T) {
 			fileWeeklyWindows(h, tc.sevenDay, tc.opus, tc.sonnet)
 
 			// Assert
-			weekly := enduringUsageOf(h).GetWeekly()
+			weekly := figuresOf(t, h).GetWeekly()
 			if (weekly.GetOverall() != nil) != tc.wantOverallSet || weekly.GetOverall().GetUtilization() != tc.wantOverall {
 				t.Fatalf("overall = %+v, want set=%v at %v", weekly.GetOverall(), tc.wantOverallSet, tc.wantOverall)
 			}
@@ -295,7 +295,7 @@ func TestAVerdictLapsesWithTheWindowInstanceItWasAbout(t *testing.T) {
 			h.clock.Advance(tc.advance)
 
 			// Assert
-			got := enduringUsageOf(h).GetWeekly().GetOverall().GetRejected() != nil
+			got := figuresNow(h).GetWeekly().GetOverall().GetRejected() != nil
 			if got != tc.want {
 				t.Fatalf("rejected drawn = %v, want %v", got, tc.want)
 			}
@@ -318,7 +318,7 @@ func TestAVerdictNamingNoResetLapsesWithTheFiguresItWasFiledAgainst(t *testing.T
 	h.clock.Advance(week + time.Minute)
 
 	// Assert
-	if got := enduringUsageOf(h).GetWeekly().GetOverall(); got.GetStatus() != nil {
+	if got := figuresOf(t, h).GetWeekly().GetOverall(); got.GetStatus() != nil {
 		t.Fatalf("weekly status = %+v, want the verdict lapsed with the week it was filed against", got.GetStatus())
 	}
 }
@@ -336,7 +336,7 @@ func TestTheOverageWindowCarriesItsOwnFigures(t *testing.T) {
 	h.r.OnSessionUpdate(testWS, rateLimitStatus(ratelimittest.Overage(), 42, 3*time.Hour))
 
 	// Assert
-	got := h.view(t).GetStrip().GetStatus().GetIdle().GetActivity().GetUnpinned().GetEnduring().GetUsage().GetOverage()
+	got := figuresOf(t, h).GetOverage()
 	wantResetsAtS := instant.Add(3*time.Hour).UnixMilli() / 1000
 	if got.GetUtilization() != 0.42 || got.GetResetsAtS() != wantResetsAtS {
 		t.Fatalf("overage = %+v, want utilization 0.42 and reset %d", got, wantResetsAtS)
@@ -355,7 +355,7 @@ func TestAnUnreportedOverageWindowDrawsNoAllowance(t *testing.T) {
 	fileWeekly(h, 90)
 
 	// Assert
-	line := h.view(t).GetStrip().GetStatus().GetIdle().GetActivity().GetUnpinned().GetEnduring().GetUsage()
+	line := figuresOf(t, h)
 	if line.GetOverage() != nil {
 		t.Fatalf("overage = %+v, want no allowance for a window the vendor never reported", line.GetOverage())
 	}
@@ -374,7 +374,7 @@ func TestTheLastEventsFigureIsDrawn(t *testing.T) {
 	h.r.OnSessionUpdate(testWS, rateLimitStatus(ratelimittest.SevenDay(), 99, 5*time.Hour))
 
 	// Assert
-	got := enduringUsageOf(h).GetWeekly().GetOverall()
+	got := figuresOf(t, h).GetWeekly().GetOverall()
 	if got.GetUtilization() != 0.99 {
 		t.Fatalf("utilization = %v, want the last event's 0.99", got.GetUtilization())
 	}
@@ -387,15 +387,15 @@ func TestAnEventAloneFiguresAWeeklyWindow(t *testing.T) {
 	tests := []struct {
 		name   string
 		window *conversationv1.SessionRateLimitType
-		drawn  func(*frontendv1.FooterActivityEnduringUsage) *frontendv1.FooterAllowance
+		drawn  func(*frontendv1.FooterActivityUsageFigures) *frontendv1.FooterAllowance
 	}{
-		{"seven day", ratelimittest.SevenDay(), func(u *frontendv1.FooterActivityEnduringUsage) *frontendv1.FooterAllowance {
+		{"seven day", ratelimittest.SevenDay(), func(u *frontendv1.FooterActivityUsageFigures) *frontendv1.FooterAllowance {
 			return u.GetWeekly().GetOverall()
 		}},
-		{"seven day opus", ratelimittest.SevenDayOpus(), func(u *frontendv1.FooterActivityEnduringUsage) *frontendv1.FooterAllowance {
+		{"seven day opus", ratelimittest.SevenDayOpus(), func(u *frontendv1.FooterActivityUsageFigures) *frontendv1.FooterAllowance {
 			return u.GetWeekly().GetModels().GetOpus()
 		}},
-		{"seven day sonnet", ratelimittest.SevenDaySonnet(), func(u *frontendv1.FooterActivityEnduringUsage) *frontendv1.FooterAllowance {
+		{"seven day sonnet", ratelimittest.SevenDaySonnet(), func(u *frontendv1.FooterActivityUsageFigures) *frontendv1.FooterAllowance {
 			return u.GetWeekly().GetModels().GetSonnet()
 		}},
 	}
@@ -409,7 +409,7 @@ func TestAnEventAloneFiguresAWeeklyWindow(t *testing.T) {
 			h.r.OnSessionUpdate(testWS, rateLimitStatus(tc.window, 50, 5*time.Hour))
 
 			// Assert
-			if got := tc.drawn(enduringUsageOf(h)).GetUtilization(); got != 0.5 {
+			if got := tc.drawn(figuresOf(t, h)).GetUtilization(); got != 0.5 {
 				t.Fatalf("utilization = %v, want the event's 0.5", got)
 			}
 		})
@@ -426,15 +426,15 @@ func TestAPlanUsageReadFiguresEachWeeklyWindow(t *testing.T) {
 	tests := []struct {
 		name  string
 		read  *conversationv1.SessionUpdate
-		drawn func(*frontendv1.FooterActivityEnduringUsage) *frontendv1.FooterAllowance
+		drawn func(*frontendv1.FooterActivityUsageFigures) *frontendv1.FooterAllowance
 	}{
-		{"seven day", ratelimittest.PlanUsage(planWeek(8), nil, nil), func(u *frontendv1.FooterActivityEnduringUsage) *frontendv1.FooterAllowance {
+		{"seven day", ratelimittest.PlanUsage(planWeek(8), nil, nil), func(u *frontendv1.FooterActivityUsageFigures) *frontendv1.FooterAllowance {
 			return u.GetWeekly().GetOverall()
 		}},
-		{"seven day opus", ratelimittest.PlanUsage(nil, planWeek(8), nil), func(u *frontendv1.FooterActivityEnduringUsage) *frontendv1.FooterAllowance {
+		{"seven day opus", ratelimittest.PlanUsage(nil, planWeek(8), nil), func(u *frontendv1.FooterActivityUsageFigures) *frontendv1.FooterAllowance {
 			return u.GetWeekly().GetModels().GetOpus()
 		}},
-		{"seven day sonnet", ratelimittest.PlanUsage(nil, nil, planWeek(8)), func(u *frontendv1.FooterActivityEnduringUsage) *frontendv1.FooterAllowance {
+		{"seven day sonnet", ratelimittest.PlanUsage(nil, nil, planWeek(8)), func(u *frontendv1.FooterActivityUsageFigures) *frontendv1.FooterAllowance {
 			return u.GetWeekly().GetModels().GetSonnet()
 		}},
 	}
@@ -448,7 +448,7 @@ func TestAPlanUsageReadFiguresEachWeeklyWindow(t *testing.T) {
 			h.r.OnSessionUpdate(testWS, tc.read)
 
 			// Assert
-			got := tc.drawn(enduringUsageOf(h))
+			got := tc.drawn(figuresOf(t, h))
 			if got.GetUtilization() != 0.08 || got.GetResetsAtS() != instant.Add(week).Unix() {
 				t.Fatalf("allowance = %+v, want the read's 0.08 resetting in a week", got)
 			}
@@ -466,7 +466,7 @@ func TestAPlanUsageReadRetiresAWindowItLeavesUnset(t *testing.T) {
 	h.r.OnSessionUpdate(testWS, ratelimittest.PlanUsage(planWeek(8), nil, nil))
 
 	// Assert
-	if models := enduringUsageOf(h).GetWeekly().GetModels(); models != nil {
+	if models := figuresOf(t, h).GetWeekly().GetModels(); models != nil {
 		t.Fatalf("models = %+v, want none: the read stated no per-model window", models)
 	}
 }
@@ -481,8 +481,8 @@ func TestAPlanUsageReadStatingNoWindowDrawsUnobserved(t *testing.T) {
 	h.r.OnSessionUpdate(testWS, ratelimittest.PlanUsage(nil, nil, nil))
 
 	// Assert
-	if got := enduringOf(t, h); got.GetUnobserved() == nil {
-		t.Fatalf("enduring = %+v, want unobserved: no window is figured", got)
+	if got := usageOf(t, h); got.GetUnobserved() == nil {
+		t.Fatalf("usage = %+v, want unobserved: no window is figured", got)
 	}
 }
 
@@ -496,7 +496,7 @@ func TestAPlanUsageReadKeepsTheEventsVerdict(t *testing.T) {
 	h.r.OnSessionUpdate(testWS, ratelimittest.PlanUsage(planWeek(99), nil, nil))
 
 	// Assert
-	got := enduringUsageOf(h).GetWeekly().GetOverall()
+	got := figuresNow(h).GetWeekly().GetOverall()
 	if got.GetUtilization() != 0.99 || got.GetRejected() == nil {
 		t.Fatalf("allowance = %+v, want the read's 0.99 under the event's rejection", got)
 	}
@@ -512,7 +512,7 @@ func TestAPlanUsageReadLeavesTheOverageWindow(t *testing.T) {
 	h.r.OnSessionUpdate(testWS, ratelimittest.PlanUsage(planWeek(8), nil, nil))
 
 	// Assert
-	if got := enduringUsageOf(h).GetOverage().GetUtilization(); got != 0.12 {
+	if got := figuresOf(t, h).GetOverage().GetUtilization(); got != 0.12 {
 		t.Fatalf("overage utilization = %v, want the event's 0.12 untouched", got)
 	}
 }
@@ -538,7 +538,7 @@ func TestTheNewerOfAnEventAndAPlanUsageReadIsDrawn(t *testing.T) {
 			h.r.OnSessionUpdate(testWS, tc.second)
 
 			// Assert
-			if got := enduringUsageOf(h).GetWeekly().GetOverall().GetUtilization(); got != tc.want {
+			if got := figuresOf(t, h).GetWeekly().GetOverall().GetUtilization(); got != tc.want {
 				t.Fatalf("utilization = %v, want the newer's %v", got, tc.want)
 			}
 		})
@@ -554,7 +554,7 @@ func TestAnEventNeverFiguresTheFiveHourWindow(t *testing.T) {
 	h.r.OnSessionUpdate(testWS, rateLimitStatus(ratelimittest.FiveHour(), 50, 5*time.Hour))
 
 	// Assert
-	if got := enduringUsageOf(h); got != nil {
+	if got := figuresOf(t, h); got != nil {
 		t.Fatalf("usage = %+v, want none: the five-hour window is not drawn", got)
 	}
 }
@@ -633,7 +633,7 @@ func TestAStatusNamingNoWindowIsDropped(t *testing.T) {
 	h.r.OnSessionUpdate(testWS, rateLimitStatus(nil, 99, 5*time.Hour))
 
 	// Assert
-	line := h.view(t).GetStrip().GetStatus().GetIdle().GetActivity().GetUnpinned().GetEnduring().GetUsage()
+	line := figuresOf(t, h)
 	if line.GetWeekly().GetOverall().GetStatus() != nil || line.GetWeekly().GetOverall().GetUtilization() != 0.9 {
 		t.Fatalf("weekly = %+v, want a windowless status filed nowhere", line.GetWeekly().GetOverall())
 	}
@@ -660,7 +660,7 @@ func TestAnAllowanceIsNewsworthyOnlyAboveTheThresholdOnceTheScalesAgree(t *testi
 			fileWeekly(h, tc.weekly)
 
 			// Assert
-			weekly := enduringUsageOf(h).GetWeekly().GetOverall()
+			weekly := figuresOf(t, h).GetWeekly().GetOverall()
 			if weekly.GetNewsworthy() != tc.wantNewsworthy {
 				t.Fatalf("weekly newsworthy = %v, want %v (allowance = %+v)", weekly.GetNewsworthy(), tc.wantNewsworthy, weekly)
 			}
@@ -668,19 +668,26 @@ func TestAnAllowanceIsNewsworthyOnlyAboveTheThresholdOnceTheScalesAgree(t *testi
 	}
 }
 
-// enduringOf is the idle cell's enduring line.
-// enduringUsageOf is the usage the enduring line would draw now, read off the
-// resolver's state: a standing rate-limit event pins the cell salient, so the
-// pushed view carries no enduring line while it stands.
-func enduringUsageOf(h *harness) *frontendv1.FooterActivityEnduringUsage {
-	h.r.mu.Lock()
-	defer h.r.mu.Unlock()
-	return h.r.enduringUsage(h.r.stateLocked(testWS))
+// figuresOf is the figures the idle cell's usage draws, nil when the account
+// was never observed.
+func figuresOf(t *testing.T, h *harness) *frontendv1.FooterActivityUsageFigures {
+	t.Helper()
+	return usageOf(t, h).GetFigures()
 }
 
-func enduringOf(t *testing.T, h *harness) *frontendv1.FooterActivityEnduring {
+// usageOf is the usage the idle cell draws.
+func usageOf(t *testing.T, h *harness) *frontendv1.FooterActivityUsage {
 	t.Helper()
-	return h.view(t).GetStrip().GetStatus().GetIdle().GetActivity().GetUnpinned().GetEnduring()
+	return h.view(t).GetStrip().GetStatus().GetIdle().GetActivity().GetUsage()
+}
+
+// figuresNow is the figures the footer would draw now, read off the resolver's
+// state: a standing block says why in the cell, and a window's reset pushes
+// nothing.
+func figuresNow(h *harness) *frontendv1.FooterActivityUsageFigures {
+	h.r.mu.Lock()
+	defer h.r.mu.Unlock()
+	return h.r.usageFigures(h.r.stateLocked(testWS))
 }
 
 // contextUsage is one context-usage report against a window.
@@ -699,13 +706,13 @@ func TestAnUnremarkableAllowanceIsStillDrawn(t *testing.T) {
 	h.r.OnSessionUpdate(testWS, rateLimitStatus(ratelimittest.Overage(), 5, 3*time.Hour))
 
 	// Assert
-	usage := enduringOf(t, h).GetUsage()
+	usage := figuresOf(t, h)
 	if usage.GetOverage() == nil || usage.GetWeekly() == nil || usage.GetOverage().GetNewsworthy() || usage.GetWeekly().GetOverall().GetNewsworthy() {
 		t.Fatalf("usage = %+v, want both allowances drawn and neither newsworthy", usage)
 	}
 }
 
-func TestTheEnduringLineIsUnobservedBeforeAnyUsageFigure(t *testing.T) {
+func TestTheUsageLineIsUnobservedBeforeAnyUsageFigure(t *testing.T) {
 	// Arrange
 	h := newHarness(t)
 
@@ -713,19 +720,19 @@ func TestTheEnduringLineIsUnobservedBeforeAnyUsageFigure(t *testing.T) {
 	connected(h)
 
 	// Assert
-	if enduringOf(t, h).GetUnobserved() == nil {
-		t.Fatalf("enduring = %+v, want unobserved before any usage figure", enduringOf(t, h))
+	if usageOf(t, h).GetUnobserved() == nil {
+		t.Fatalf("usage = %+v, want unobserved before any usage figure", usageOf(t, h))
 	}
 }
 
-func TestAContextReportNeverClaimsTheEnduringLine(t *testing.T) {
+func TestAContextReportNeverClaimsTheUsageLine(t *testing.T) {
 	tests := []struct {
 		name    string
 		arrange func(h *harness)
 		want    string
 	}{
 		{name: "no usage figure: still unobserved", arrange: func(*harness) {}, want: "unobserved"},
-		{name: "a usage figure: still usage", arrange: func(h *harness) { fileWeekly(h, 10) }, want: "usage"},
+		{name: "a usage figure: still the figures", arrange: func(h *harness) { fileWeekly(h, 10) }, want: "figures"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -738,9 +745,9 @@ func TestAContextReportNeverClaimsTheEnduringLine(t *testing.T) {
 			h.r.OnSessionUpdate(testWS, contextUsage(190_000, 200_000))
 
 			// Assert
-			enduring := enduringOf(t, h)
-			if got := string(enduring.ProtoReflect().WhichOneof(enduring.ProtoReflect().Descriptor().Oneofs().ByName("line")).Name()); got != tt.want {
-				t.Fatalf("enduring line = %s, want %s", got, tt.want)
+			drawn := usageOf(t, h)
+			if got := string(drawn.ProtoReflect().WhichOneof(drawn.ProtoReflect().Descriptor().Oneofs().ByName("line")).Name()); got != tt.want {
+				t.Fatalf("usage line = %s, want %s", got, tt.want)
 			}
 		})
 	}
@@ -774,7 +781,7 @@ func TestAPlanUsageReadDrawsTheMonthlySpend(t *testing.T) {
 			h.r.OnSessionUpdate(testWS, planSpend(tc.spend))
 
 			// Assert
-			got := enduringUsageOf(h).GetMonthlySpend()
+			got := figuresOf(t, h).GetMonthlySpend()
 			if got.GetSpent().GetAmountMinor() != tc.spend.GetSpent().GetAmountMinor() || got.GetSpent().GetCurrency() != "USD" {
 				t.Fatalf("spent = %+v, want the read's %+v", got.GetSpent(), tc.spend.GetSpent())
 			}
@@ -802,9 +809,9 @@ func TestAMonthlySpendAloneDrawsTheUsageLine(t *testing.T) {
 	h.r.OnSessionUpdate(testWS, planSpend(ratelimittest.CappedSpend(199_396, 1_200_000)))
 
 	// Assert
-	got := enduringOf(t, h).GetUsage()
+	got := figuresOf(t, h)
 	if got == nil || got.GetWeekly() != nil || got.GetMonthlySpend() == nil {
-		t.Fatalf("enduring usage = %+v, want the spend alone", got)
+		t.Fatalf("usage = %+v, want the spend alone", got)
 	}
 }
 
@@ -818,7 +825,7 @@ func TestAMonthlySpendDrawsBesideTheWeeklyWindow(t *testing.T) {
 		ratelimittest.PlanUsage(planWeek(40), nil, nil), ratelimittest.UncappedSpend(500)))
 
 	// Assert
-	got := enduringUsageOf(h)
+	got := figuresOf(t, h)
 	if got.GetWeekly().GetOverall().GetUtilization() != 0.4 || got.GetMonthlySpend().GetSpent().GetAmountMinor() != 500 {
 		t.Fatalf("usage = %+v, want the weekly 40%% beside the spend", got)
 	}
@@ -834,8 +841,8 @@ func TestAPlanUsageReadStatingNoSpendRetiresIt(t *testing.T) {
 	h.r.OnSessionUpdate(testWS, ratelimittest.PlanUsage(nil, nil, nil))
 
 	// Assert
-	if got := enduringOf(t, h); got.GetUnobserved() == nil {
-		t.Fatalf("enduring = %+v, want unobserved: the read retired the spend", got)
+	if got := usageOf(t, h); got.GetUnobserved() == nil {
+		t.Fatalf("usage = %+v, want unobserved: the read retired the spend", got)
 	}
 }
 

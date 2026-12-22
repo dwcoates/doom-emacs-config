@@ -1,5 +1,5 @@
 /**
- * merge-step — the salient line a merge's current step stands on, under the
+ * merge-step — the line a merge's current step stands on, under the
  * `merging` status.
  *
  * THE ARM IS THE STEP (footer.proto, `FooterStatusActivityMergeStep`), so a
@@ -118,23 +118,33 @@ export function drawMergeStepPrompt(u: FooterMergeStepPrompt): HTMLElement {
 }
 
 /**
- * The rebase's line for the current commit: the command running, or the
- * failure it hit, verbatim. The arm is stamped as `data-line`.
+ * What a failed rebase command says. Its raw error is the merge's own record's
+ * and never reaches the footer.
+ */
+export const REBASE_FAILURE_TEXT = "a rebase command failed";
+
+/**
+ * The rebase's line for the current commit: the command running, verbatim, or
+ * that one failed. The arm is stamped as `data-line`.
  */
 export function drawMergeStepRebasing(u: FooterMergeStepRebasing, path: string): HTMLElement {
   const line = requireCase(u.line, `${path}.line`);
   switch (line.case) {
     case "running":
-    case "failed": {
-      const el = textLine("footer-merge-step-rebasing", line.value.text);
-      el.setAttribute("data-line", line.case);
-      return el;
-    }
+      return rebasingLine(line.case, line.value.text);
+    case "failed":
+      return rebasingLine(line.case, REBASE_FAILURE_TEXT);
     default: {
       const other: { case: string } = line;
       return unreachableArm(`${path}.line`, other.case);
     }
   }
+}
+
+function rebasingLine(arm: string, text: string): HTMLElement {
+  const el = textLine("footer-merge-step-rebasing", text);
+  el.setAttribute("data-line", arm);
+  return el;
 }
 
 /** The conflicting commit and how many files: "fix the reconnect loop: 3 files". */

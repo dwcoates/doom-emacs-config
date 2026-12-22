@@ -148,14 +148,7 @@ func TestAnEmacsConnectingOnOlderElispIsPushedTheReloadAsItsVerdict(t *testing.T
 // footerUpdatePhase names the update line's phase arm on a pushed footer, ""
 // when the strip carries none.
 func footerUpdatePhase(v *frontendv1.FooterView) string {
-	var update *frontendv1.FooterStatusActivityUpdate
-	switch arm := v.GetStrip().GetStatus().GetStatus().(type) {
-	case *frontendv1.FooterStatus_Idle:
-		update = arm.Idle.GetActivity().GetSalient().GetUpdate()
-	case *frontendv1.FooterStatus_Working:
-		update = arm.Working.GetActivity().GetSalient().GetUpdate()
-	}
-	switch update.GetPhase().(type) {
+	switch v.GetStrip().GetDeploy().GetPhase().(type) {
 	case *frontendv1.FooterStatusActivityUpdate_Building:
 		return "building"
 	case *frontendv1.FooterStatusActivityUpdate_Installing:
@@ -171,13 +164,7 @@ func footerUpdatePhase(v *frontendv1.FooterView) string {
 	}
 }
 
-// footerUpdated answers the finished deploy's transient on an idle strip, nil
-// when none is live.
-func footerUpdated(v *frontendv1.FooterView) *frontendv1.FooterActivityTransientUpdated {
-	return v.GetStrip().GetStatus().GetIdle().GetActivity().GetUnpinned().GetTransient().GetUpdated()
-}
-
-func TestADeployShowsItsPhasesOnTheFooterAndAnnouncesUpdated(t *testing.T) {
+func TestADeployShowsItsPhasesOnTheFooterAndLeavesItWhenDone(t *testing.T) {
 	t.Parallel()
 	// Arrange
 	// A daemon of its own: a deploy is the daemon's one, and another case's
@@ -191,15 +178,15 @@ func TestADeployShowsItsPhasesOnTheFooterAndAnnouncesUpdated(t *testing.T) {
 	// Act
 	deployOutcomes(t, f.d, false)
 
-	// Assert: every phase arrives in order, then the finished deploy takes the
-	// salient line down and is announced as the transient updated.
+	// Assert: every phase arrives in order, then the finished deploy leaves
+	// the strip.
 	for _, want := range []string{"building", "installing"} {
 		awaitFooter(t, f, footer, "the "+want+" line", func(v *frontendv1.FooterView) bool {
 			return footerUpdatePhase(v) == want
 		})
 	}
-	awaitFooter(t, f, footer, "the updated transient", func(v *frontendv1.FooterView) bool {
-		return footerUpdatePhase(v) == "" && footerUpdated(v) != nil
+	awaitFooter(t, f, footer, "the deploy leaving the strip", func(v *frontendv1.FooterView) bool {
+		return v.GetStrip().GetDeploy() == nil
 	})
 }
 
@@ -227,7 +214,7 @@ func TestADeployHandoverShowsTheWaitingWorkspaceAndItsSuccessorSaysUpdated(t *te
 	waiting := awaitFooter(t, f, footer, "the waiting line", func(v *frontendv1.FooterView) bool {
 		return footerUpdatePhase(v) == "waiting"
 	})
-	counts := waiting.GetStrip().GetStatus().GetWorking().GetActivity().GetSalient().GetUpdate().GetWaiting()
+	counts := waiting.GetStrip().GetDeploy().GetWaiting()
 	if counts.GetTurns() != 1 || counts.GetBackground() != 0 {
 		t.Fatalf("waiting = %+v, want the one turn in flight", counts)
 	}
@@ -258,12 +245,12 @@ func TestADeployHandoverShowsTheWaitingWorkspaceAndItsSuccessorSaysUpdated(t *te
 	}
 
 	// Assert: the SUCCESSOR ends the story once the incumbent is gone: its
-	// footer announces the transient updated on every strip.
+	// footer records the workspace updated.
 	d.AwaitRunLogRecordFromAnyProcess("the successor's updated line", func(r harness.LogRecord) bool {
 		return r.PID != d.PID() && r.Operation == "daemon.footer.deploy_progress" && r.Context["phase"] == "updated"
 	})
-	d.AwaitWorkspaceLogRecord(f.ws.GetDir(), "the updated transient on this workspace's strip", func(r harness.LogRecord) bool {
-		return r.PID != d.PID() && r.Operation == "daemon.footer.transient_raised" && r.Context["kind"] == "updated"
+	d.AwaitWorkspaceLogRecord(f.ws.GetDir(), "the updated event on this workspace", func(r harness.LogRecord) bool {
+		return r.PID != d.PID() && r.Operation == "daemon.footer.event" && r.Context["event"] == "updated"
 	})
 }
 

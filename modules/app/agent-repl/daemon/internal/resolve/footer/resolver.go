@@ -11,6 +11,7 @@ import (
 	conversationv1 "agentrepl/proto/conversation/v1"
 	frontendv1 "agentrepl/proto/frontend/v1"
 
+	"agent-repld/internal/deployprogress"
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/ids"
 	"agent-repld/internal/publish"
@@ -37,7 +38,7 @@ type resolver struct {
 	// deploy is the DEPLOY'S PROGRESS, resolver-wide like the daemon-scoped
 	// faults: a deploy moves what serves every workspace, so its line stands
 	// on every strip. Nil when no deploy is in flight. See update.go.
-	deploy *deployState
+	deploy *deployprogress.Progress
 	states map[ids.WorkspaceID]*wsState
 	// keepalives is the cache keeper's next scheduled keep-alive per
 	// workspace (wsm.NextKeepalives), under mu.
@@ -71,16 +72,12 @@ func newResolver(colors vocab.RenderColors, log dlog.Surfaces, opts ...Option) (
 		vendorWaitGrace: colors.VendorWaitGrace.Duration(),
 		alarmTokens:     DefaultTokenAlarmThreshold,
 		rateNewsworth:   DefaultRateLimitNewsworthyThreshold,
-		transientWindow: DefaultTransientWindow,
 	}
 	for _, apply := range opts {
 		apply(&o)
 	}
 	if o.clock == nil {
 		return nil, fmt.Errorf("footer resolver needs a clock")
-	}
-	if o.transientWindow <= 0 {
-		return nil, fmt.Errorf("footer resolver needs a positive transient window, got %s", o.transientWindow)
 	}
 	accounts := map[string]*accountUsage{}
 	for _, rec := range o.usages {
@@ -263,36 +260,6 @@ func (r *resolver) resolveUnboundLocked(ws ids.WorkspaceID, s *wsState) (dlog.Lo
 // view. Every sink method and every setter goes through it, so there is
 // exactly one publication site.
 func (r *resolver) mutate(ws ids.WorkspaceID, operation string, message logsite.Message, ctx dlog.Context, apply func(*wsState)) {
-	r.mutateTelling(ws, operation, message, ctx, apply, true)
-}
-
-// awaitersLocked lists the workspaces whose merge waits for ws to fall free
-// from another workspace (MergeFacts.AwaitOther). Called under r.mu.
-func (r *resolver) awaitersLocked(ws ids.WorkspaceID) []ids.WorkspaceID {
-	var out []ids.WorkspaceID
-	for other, st := range r.states {
-		if other != ws && st.merge.Step == StepAwaitingFree && st.merge.AwaitOther == ws {
-			out = append(out, other)
-		}
-	}
-	return out
-}
-
-// mutateLine is mutate for a change that moves the activity line ALONE — a
-// daemon warning or error teed onto the strip. It tells no status edge, and
-// records the status moving as the invariant violation it is.
-//
-// THIS IS WHAT LETS THE ROSTER REDRAW IN LINE. The tee runs on whatever
-// goroutine logged the record, which may hold the roster's lock (a roster
-// record), and the status edge redraws the roster under that lock: telling
-// it from here would take the roster's lock twice. A line moves no status, so
-// nothing is withheld by not telling it.
-func (r *resolver) mutateLine(ws ids.WorkspaceID, operation string, message logsite.Message, ctx dlog.Context, apply func(*wsState)) {
-	r.mutateTelling(ws, operation, message, ctx, apply, false)
-}
-
-// mutateTelling is mutate, telling the status edge only when tell is set.
-func (r *resolver) mutateTelling(ws ids.WorkspaceID, operation string, message logsite.Message, ctx dlog.Context, apply func(*wsState), tell bool) {
 	r.mu.Lock()
 	s := r.stateLocked(ws)
 	s.seen = true
@@ -364,23 +331,19 @@ func (r *resolver) mutateTelling(ws ids.WorkspaceID, operation string, message l
 		r.tellVendorServes(operation, []vendorServed{served})
 	}
 	pubs := append(append([]publication{own}, peers...), awaiters...)
-	if tell {
-		r.tellStatusChanged(pubs)
-		return
-	}
-	// A workspace's FIRST view is no move: the status it publishes is the one
-	// Status already resolved from the same state.
-	for _, p := range pubs {
-		if p.rosterMoved() && p.previousArm != "none" {
-			p.logger.Error("daemon.footer.line_moved_status",
-				"a change to the activity line alone moved the status or the turn clock, and the roster was not told", dlog.Context{
-					"cause": operation, "arm": p.arm, "previous_arm": p.previousArm, "substatus": p.sub,
-					"clock_moved":         p.clockChanged,
-					"invariant_violation": "only a fact moves the status or the turn clock; a line never does",
-					"remediation":         "route the change through mutate, or keep it off the status tree and the clock",
-				})
+	r.tellStatusChanged(pubs)
+}
+
+// awaitersLocked lists the workspaces whose merge waits for ws to fall free
+// from another workspace (MergeFacts.AwaitOther). Called under r.mu.
+func (r *resolver) awaitersLocked(ws ids.WorkspaceID) []ids.WorkspaceID {
+	var out []ids.WorkspaceID
+	for other, st := range r.states {
+		if other != ws && st.merge.Step == StepAwaitingFree && st.merge.AwaitOther == ws {
+			out = append(out, other)
 		}
 	}
+	return out
 }
 
 // publication is one workspace's view as published under the lock, with what
@@ -598,21 +561,11 @@ func logSubstatusChange(log dlog.Logger, operation, arm, sub string, changed boo
 // replaced or cleared — and only then. A line that stands longer than its act
 // is diagnosable from the log alone only if the log says when it began
 // standing, what put it there, and when (and by what) it went.
-//
-// A TRANSIENT LINE IS RECORDED AT DEBUG: it moves with every line of streamed
-// reasoning and prose, ends on the client's clock, and its raise is already
-// recorded (daemon.footer.transient_raised). Every other change — a salient
-// line standing or going, the cell falling back to the enduring line — is
-// INFO.
 func logLineChange(log dlog.Logger, operation, arm string, line activityLine, changed bool, previous activityLine) {
 	if !changed {
 		return
 	}
-	record := log.Info
-	if line.tier == "transient" {
-		record = log.Debug
-	}
-	record("daemon.footer.activity_line_changed", "the footer published a new activity line",
+	log.Info("daemon.footer.activity_line_changed", "the footer published a new activity line",
 		dlog.Context{
 			"arm":           arm,
 			"kind":          line.name(),
@@ -668,9 +621,11 @@ func (r *resolver) render(ws ids.WorkspaceID, s *wsState) *frontendv1.FooterView
 			Clock:    r.clockCell(s),
 			Tokens:   s.tok.cell(s.turn != nil),
 			LiveWork: r.chips(s),
+			Deploy:   r.updateLine(s),
 		},
-		Expanded: r.expanded(ws, s),
-		Focus:    focusView(s.focus),
+		Expanded:           r.expanded(ws, s),
+		Focus:              focusView(s.focus),
+		CompactionProgress: compactionProgress(s),
 	}
 }
 
@@ -750,27 +705,20 @@ func (r *resolver) OnTurnOpened(ws ids.WorkspaceID, turn ids.TurnID) {
 		})
 }
 
-// SetTurn installs the accepted turn. A delivered prompt is a next prompt, so
-// it ends the agent's push notification. The delivery draws no activity line:
+// SetTurn installs the accepted turn. The delivery draws no activity line:
 // the `submitting` substatus states the step (owner ruling, 2026-10-06).
 func (r *resolver) SetTurn(ws ids.WorkspaceID, turn *TurnStarted) {
 	r.mutate(ws, "daemon.footer.set_turn", logsite.Msg("the footer took the accepted turn"),
 		dlog.Context{"in_flight": turn != nil}, func(s *wsState) {
 			r.applyTurnStarted(ws, s, turn)
-			if turn != nil {
-				r.endNotification(ws, s, "daemon.footer.set_turn")
-			}
 		})
 }
 
-// OnSubmission takes one move of a prompt's delivery and ends the agent's push
-// notification: the prompt is the next prompt the notification stood until.
-// The move draws no activity line (owner ruling, 2026-10-06); it is recorded.
+// OnSubmission takes one move of a prompt's delivery. The move draws no activity line (owner ruling, 2026-10-06); it is recorded.
 func (r *resolver) OnSubmission(ws ids.WorkspaceID, sub Submission) {
 	stage, declared := stageName(sub.Stage)
 	r.mutate(ws, "daemon.footer.on_submission", logsite.Msg("the footer took a move of a prompt's delivery"),
 		dlog.Context{"stage": stage, "position": sub.Position, "queued": sub.Queued}, func(s *wsState) {
-			r.endNotification(ws, s, "daemon.footer.on_submission")
 			if !declared {
 				r.logOf(ws, s).Error("daemon.footer.on_submission", "a submission names no stage the footer declares",
 					dlog.Context{"stage": int(sub.Stage), "invariant_violation": "every submission names one of the declared stages"})
@@ -918,7 +866,6 @@ func (r *resolver) applyTurnStarted(ws ids.WorkspaceID, s *wsState, turn *TurnSt
 	s.sawActivity = false
 	s.blocked = nil
 	s.rateLimits.Clear()
-	s.queryDied = nil
 	s.interrupted = nil
 	// COMPACTING IS OR-ED IN, NEVER ASSIGNED. `SessionUpdate.compacting` is the
 	// vendor's own start signal and it lands BEFORE the turn-open edge it
@@ -960,7 +907,20 @@ func liveDetachedAgents(s *wsState) map[string]struct{} {
 func (r *resolver) SetMerge(ws ids.WorkspaceID, facts MergeFacts) {
 	r.mutate(ws, "daemon.footer.set_merge", logsite.Msg("the footer took the merge facts"),
 		dlog.Context{"state": facts.State, "step": string(facts.Step), "failed_area": string(facts.FailedArea)},
-		func(s *wsState) { s.merge = facts })
+		func(s *wsState) {
+			failed := ladder.MergeClaim(s.merge.State) == ladder.MergeFailed && s.merge.FailedArea == facts.FailedArea
+			if ladder.MergeClaim(facts.State) == ladder.MergeFailed && !failed {
+				s.mergeFailedAt = r.opts.clock.Now()
+			}
+			s.merge = facts
+		})
+}
+
+// SetWorkspaceActivity installs the workspace's activity sentence, empty to
+// clear it.
+func (r *resolver) SetWorkspaceActivity(ws ids.WorkspaceID, sentence string) {
+	r.mutate(ws, "daemon.footer.set_workspace_activity", logsite.Msg("the footer took the workspace's activity sentence"),
+		dlog.Context{"standing": sentence != ""}, func(s *wsState) { s.sentence = sentence })
 }
 
 // SetBringingUp raises, or lowers, the fact that a bring-up of the session is
@@ -1020,7 +980,12 @@ func (r *resolver) SetAwaiting(ws ids.WorkspaceID, awaitedName string) {
 // lifts it too (OnSessionStarted), which is the re-report it waits for.
 func (r *resolver) SetStateUnreported(ws ids.WorkspaceID, unreported bool) {
 	r.mutate(ws, "daemon.footer.set_state_unreported", logsite.Msg("the footer took whether the shim's session state is unreported"),
-		dlog.Context{"unreported": unreported}, func(s *wsState) { s.stateUnreported = unreported })
+		dlog.Context{"unreported": unreported}, func(s *wsState) {
+			if unreported && !s.stateUnreported {
+				s.stateUnreportedAt = r.opts.clock.Now()
+			}
+			s.stateUnreported = unreported
+		})
 }
 
 // SetFinishing installs a close refusal.
@@ -1060,11 +1025,6 @@ func (r *resolver) SetStartFailed(ws ids.WorkspaceID, failure *StartFailed) {
 func (r *resolver) SetColdGate(ws ids.WorkspaceID, gate ColdGate) {
 	r.mutate(ws, "daemon.footer.set_cold_gate", logsite.Msg("the footer took the cold gate"),
 		dlog.Context{"standing": gate.Standing}, func(s *wsState) {
-			// The gate's line stands from when the gate OPENED; restating a
-			// standing gate keeps that instant.
-			if gate.Standing && !s.coldGate.Standing {
-				s.coldGateAt = r.opts.clock.Now()
-			}
 			s.coldGate = gate
 		})
 }
@@ -1086,7 +1046,7 @@ func (r *resolver) SetColdGateAnswer(ws ids.WorkspaceID, answer *ColdGateAnswer)
 			}
 			r.standCompaction(ws, s, r.coldAnswerLine(ws, s, answer), "daemon.footer.set_cold_gate_answer")
 			// THE ANSWER'S COMPACTION CONCLUDING IS AN OUTCOME like the
-			// vendor's own: announced beneath the answer's line that its verb
+			// vendor's own: recorded beneath the answer's line that its verb
 			// ends.
 			if answer.Progress != nil && concludedPhase(answer.Progress.GetPhase()) {
 				r.concludeCompaction(ws, s, answer.Progress)
@@ -1121,7 +1081,7 @@ func lineOf(answer *ColdGateAnswer) string {
 // phase. An answer setting both, or neither, breaks ColdGateAnswer's
 // contract; it is recorded at ERROR and the resolver fails hard rather than
 // pick one.
-func (r *resolver) coldAnswerLine(ws ids.WorkspaceID, s *wsState, answer *ColdGateAnswer) compactionText {
+func (r *resolver) coldAnswerLine(ws ids.WorkspaceID, s *wsState, answer *ColdGateAnswer) string {
 	if (answer.Request == "") == (answer.Progress == nil) {
 		r.logOf(ws, s).Error("daemon.footer.cold_gate_answer_malformed",
 			"a cold gate's answer set both or neither of its request line and its relayed phase",
@@ -1137,16 +1097,13 @@ func (r *resolver) coldAnswerLine(ws ids.WorkspaceID, s *wsState, answer *ColdGa
 	if answer.Progress != nil {
 		return r.compactionLine(ws, s, answer.Progress)
 	}
-	return plainCompaction(answer.Request)
+	return answer.Request
 }
 
 // SetInterrupting fires waiting·interrupting the moment an interrupt registers.
 func (r *resolver) SetInterrupting(ws ids.WorkspaceID, on bool) {
 	r.mutate(ws, "daemon.footer.set_interrupting", logsite.Msg("the footer took the interrupt registration"),
 		dlog.Context{"interrupting": on}, func(s *wsState) {
-			if on && !s.interrupting {
-				s.interruptingAt = r.opts.clock.Now()
-			}
 			s.interrupting = on
 		})
 }
@@ -1186,6 +1143,9 @@ func (r *resolver) retireMomentary(ws ids.WorkspaceID) {
 func (r *resolver) OnLink(ws ids.WorkspaceID, link sessionwatcher.LinkState) {
 	r.mutate(ws, "daemon.footer.on_link", logsite.Msg("the footer took a link state"),
 		dlog.Context{"link": linkName(link)}, func(s *wsState) {
+			if !s.linkSeen || s.link != link {
+				s.linkAt = r.opts.clock.Now()
+			}
 			s.link = link
 			s.linkSeen = true
 			if link == shimclient.LinkConnected {
@@ -1214,8 +1174,7 @@ func (r *resolver) OnLink(ws ids.WorkspaceID, link sessionwatcher.LinkState) {
 		})
 }
 
-// OnSessionStarted lifts a standing vendor or account block and a dead-query
-// line: a session that has (re)started is one the vendor served, which is the
+// OnSessionStarted lifts a standing vendor or account block: a session that has (re)started is one the vendor served, which is the
 // roster's rule for its vendor_blocked on the same event, so the strip and
 // the dot lift together.
 func (r *resolver) OnSessionStarted(ws ids.WorkspaceID, started *conversationv1.SessionStarted) {
@@ -1229,11 +1188,6 @@ func (r *resolver) OnSessionStarted(ws ids.WorkspaceID, started *conversationv1.
 			s.rateLimits.Clear()
 			// THE SCHEDULE IS THE SESSION'S: a (re)started one states its own.
 			s.vendorRetry = nil
-			// A STARTED SESSION HAS A LIVE QUERY: the restart the death asked
-			// for has landed, so its line comes down. An adopted shim whose
-			// query had died re-announces the death after its start, which
-			// raises the line again.
-			s.queryDied = nil
 			s.stateUnreported = false
 		})
 }
@@ -1248,13 +1202,6 @@ func (r *resolver) OnSessionUpdate(ws ids.WorkspaceID, update *conversationv1.Se
 		dlog.Context{"arm": arm}, apply)
 }
 
-// deadQueryLine is the strip's sentence for a vendor query that died and has
-// not been restarted, worded as footer.proto's FooterStatusActivityQueryDied
-// arm words it. The daemon replaces the shim the moment the death is told
-// (the lifecycle sink's OnQueryDied), and the session's next start lifts the
-// line.
-const deadQueryLine = "vendor query died — restarting the session"
-
 // sessionArm names the update's arm and returns what it changes. Every arm has
 // a branch, including the ones the footer deliberately draws nothing from.
 func (r *resolver) sessionArm(ws ids.WorkspaceID, update *conversationv1.SessionUpdate) (string, func(*wsState)) {
@@ -1262,14 +1209,13 @@ func (r *resolver) sessionArm(ws ids.WorkspaceID, update *conversationv1.Session
 	case *conversationv1.SessionUpdate_QueryDied:
 		return "query_died", func(s *wsState) {
 			r.logSessionArm(ws, s, "query_died")
-			now := r.opts.clock.Now()
-			s.queryDied = &standing{text: deadQueryLine, at: now}
+			r.noteEvent(ws, s, eventQueryDied, "", "the vendor query died; the session is restarted")
 			// A DEAD QUERY IS AGENT-REPL'S FAULT, NOT A BLOCK (owner rulings,
 			// 2026-09-28 and 2026-10-06): the daemon restarts it, and nothing
 			// about the vendor or the account refuses the session. A turn the
 			// death cut is recorded as dying of it, and its close raises the
 			// `turn_died` fault; with no turn in flight, the last turn's end
-			// stands as it was, under the dead-query line.
+			// stands as it was.
 			if s.turn != nil {
 				s.recordQueryDeath(u.QueryDied)
 			}
@@ -1320,7 +1266,7 @@ func (r *resolver) sessionArm(ws ids.WorkspaceID, update *conversationv1.Session
 			// fact this arm carries — no phase, no figure — so the line says
 			// exactly that and nothing it does not know (owner ruling,
 			// 2026-09-14: both compactions read the same).
-			r.standCompaction(ws, s, plainCompaction(vendorCompactionLine), "daemon.footer.on_session_update.compacting")
+			r.standCompaction(ws, s, vendorCompactionLine, "daemon.footer.on_session_update.compacting")
 			if s.compaction.compaction == "" {
 				s.compaction.compaction = id
 			}
@@ -1334,7 +1280,7 @@ func (r *resolver) sessionArm(ws ids.WorkspaceID, update *conversationv1.Session
 			// A CONCLUDED PHASE IS THE END OF THE COMPACTION, not a
 			// compaction still running: `failed` cut nothing and `started`
 			// is the resumed session up. Every other phase is one still in
-			// flight, and stands as the salient line.
+			// flight, and stands as the progress line.
 			if concludedPhase(progress.GetPhase()) {
 				s.compacting = false
 				r.concludeCompaction(ws, s, progress)
@@ -1346,18 +1292,21 @@ func (r *resolver) sessionArm(ws ids.WorkspaceID, update *conversationv1.Session
 	case *conversationv1.SessionUpdate_Diagnostics:
 		return "diagnostics", func(s *wsState) {
 			r.logSessionArm(ws, s, "diagnostics")
-			s.degraded = ladder.DegradedWindowOpen(u.Diagnostics)
+			open := ladder.DegradedWindowOpen(u.Diagnostics)
+			if open && !s.degraded {
+				s.degradedAt = r.opts.clock.Now()
+			}
+			s.degraded = open
 		}
 	case *conversationv1.SessionUpdate_ModelChanged,
 		*conversationv1.SessionUpdate_PermissionModeChanged,
 		*conversationv1.SessionUpdate_McpServer:
-		// A SESSION SETTING CHANGED: announced as the transient
-		// `session_change` line, composed here.
+		// A SESSION SETTING CHANGED: recorded, in the words composed here.
 		arm := sessionChangeArm(update)
 		return arm, func(s *wsState) {
 			r.logSessionArm(ws, s, arm)
 			if text, ok := sessionChangeText(update); ok {
-				r.raiseSessionChange(ws, s, text)
+				r.noteEvent(ws, s, eventSessionChange, "", text)
 			}
 		}
 	case *conversationv1.SessionUpdate_NetworkResumeWaits:
@@ -1635,7 +1584,7 @@ func gatedCall(prompt *conversationv1.AgentPermissionPrompt) string {
 	return "consent is needed to continue"
 }
 
-// OnApiError is mid-turn evidence the footer draws as the salient `retrying`
+// OnApiError is mid-turn evidence the footer draws as the `retrying`
 // line: the turn cannot advance while its call fails. It stands until the
 // retried call's response lands (clearRetry) or the next turn opens.
 func (r *resolver) OnApiError(ws ids.WorkspaceID, agent *conversationv1.AgentId, failed *conversationv1.ApiRequestFailed) {
@@ -1643,11 +1592,10 @@ func (r *resolver) OnApiError(ws ids.WorkspaceID, agent *conversationv1.AgentId,
 		return
 	}
 	r.mutate(ws, "daemon.footer.on_api_error", logsite.Msg("the footer took mid-turn api failure evidence"),
-		dlog.Context{"kind": turnfault.OfApiFailure(failed).Cause, "agent_id": agent.GetValue()}, func(s *wsState) {
+		dlog.Context{"kind": turnfault.OfApiFailure(failed).Cause, "agent_id": agent.GetValue(), "status": failed.GetMessage()}, func(s *wsState) {
 			next := &retryState{
-				agent:  agent.GetValue(),
-				status: truncate(failed.GetMessage(), DefaultWarningRowWidth),
-				at:     r.opts.clock.Now(),
+				agent: agent.GetValue(),
+				at:    r.opts.clock.Now(),
 			}
 			// THE VENDOR'S OWN SCHEDULE WHEN IT STATED ONE: its retry count,
 			// its limit and the instant its next try starts. Counting failures
@@ -1680,9 +1628,9 @@ func (r *resolver) OnApiError(ws ids.WorkspaceID, agent *conversationv1.AgentId,
 		})
 }
 
-// line is the retrying state as the footer's salient line.
+// line is the retrying state as the footer draws it.
 func (rs *retryState) line() *frontendv1.FooterStatusActivityRetrying {
-	out := &frontendv1.FooterStatusActivityRetrying{Attempt: rs.attempt, Status: rs.status}
+	out := &frontendv1.FooterStatusActivityRetrying{Attempt: rs.attempt}
 	switch {
 	case rs.now:
 		out.Next = &frontendv1.FooterStatusActivityRetrying_RetryingNow{RetryingNow: &frontendv1.FooterStatusActivityRetryingNow{}}
@@ -1710,12 +1658,7 @@ func (r *resolver) clearRetry(ws ids.WorkspaceID, s *wsState, agent string, act 
 		dlog.Context{"agent_id": agent, "attempt": s.retrying.attempt})
 	failed := s.retrying.attempt - 1
 	s.retrying = nil
-	// RECOVERY IS ANNOUNCED, not only the failure: the line that stood while
-	// the API was unreachable gives way to a transient saying it answered.
-	r.raiseTransient(ws, s, "", &frontendv1.FooterActivityTransient{
-		Kind: &frontendv1.FooterActivityTransient_ApiRestored{
-			ApiRestored: &frontendv1.FooterActivityTransientApiRestored{FailedAttempts: failed}},
-	})
+	r.noteEvent(ws, s, eventAPIRestored, s.agentLabel(agent), fmt.Sprintf("the API answered after %d failed attempts", failed))
 }
 
 // without removes one id from an order slice, preserving the rest.
@@ -1857,6 +1800,7 @@ func (r *resolver) SetParticipants(ws ids.WorkspaceID, host, web bool) {
 			// A NEW HOP-DOWN starts with no evidence of work over it.
 			if !wasDown && host != web {
 				s.servedOverBrokenHop = false
+				s.hopDownAt = r.opts.clock.Now()
 			}
 		})
 }

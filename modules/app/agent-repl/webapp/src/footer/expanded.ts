@@ -37,6 +37,7 @@ import { armButtonRole, createControl } from "../control.js";
 import { drawFinishChoice } from "../sidebar/verbs.js";
 import type { WorkspaceRef } from "../../../proto/gen/ts/workspace/v1/workspace_pb";
 import type {
+  FooterActivityUsage,
   FooterAgentRow,
   FooterAgentRowDescription,
   FooterAgentRowLabel,
@@ -96,10 +97,8 @@ import { stopControlHasAnswer, type StopControls } from "./stop.js";
 import {
   drawLabelledAllowance,
   drawGivesUpCountdown,
-  enduringUsage,
   footerCountdownSpan,
   orderedAllowances,
-  type FooterActivity,
 } from "./activity.js";
 
 const log = createLogger("webapp.footer.expanded");
@@ -203,15 +202,6 @@ export interface ExpandedDeps {
   readonly notices: JumpNotices;
   /** Redraw the footer from its last view, so a click's outcome is drawn. */
   readonly redraw: () => void;
-  /**
-   * The activity cell the strip is drawing right now.
-   *
-   * NOT A SECOND RESOLUTION OF IT — the same message, handed across — so the
-   * tokens sheet's usage rows and the strip's enduring line can never disagree
-   * about a figure. The sheet expands the strip's line; the strip is where it
-   * lives.
-   */
-  readonly activity?: FooterActivity;
   /**
    * The footer's stop controls, built once per mount.
    *
@@ -348,11 +338,17 @@ export function drawFooterExpanded(
   }, { shown });
 
   switch (shown) {
-    case "tokens":
+    case "tokens": {
+      const tokens = requireMessage(u.tokens, `${path}.tokens`);
       return panel(shown, [
-        ...drawFooterExpandedTokens(requireMessage(u.tokens, `${path}.tokens`), `${path}.tokens`),
-        ...drawFooterUsageRows(deps.activity, deps.ctx, "FooterStatus.activity"),
+        ...drawFooterExpandedTokens(tokens, `${path}.tokens`),
+        ...drawFooterUsageRows(
+          requireMessage(tokens.usage, `${path}.tokens.usage`),
+          deps.ctx,
+          `${path}.tokens.usage`,
+        ),
       ]);
+    }
     case "agents":
       return panel(
         shown,
@@ -593,39 +589,30 @@ export function drawFooterTokensLineVerdict(
 // ---- the usage rows, under the tokens panel -------------------------------
 
 /**
- * THE USAGE CONTENT THE STRIP CANNOT FIT, drawn in full.
+ * THE ACCOUNT'S USAGE, DRAWN IN FULL, under every status.
  *
- * The strip is one line capped at the response bubble's width and its
- * enduring line is routinely wider than that, so an allowance window was in
- * the DOM and never on the glass. It belongs somewhere a reader can reach it,
- * and this sheet -- the one the tokens cell opens, already the sheet about what
- * the account is spending -- is that place.
+ * The strip draws the usage only under the statuses that have nothing else to
+ * say, on one line that ellipsizes. This sheet -- the one the tokens cell
+ * opens, already the sheet about what the account is spending -- is where a
+ * reader can always reach it, so the daemon ships it here on every push.
  *
- * IT IS THE STRIP'S OWN ENDURING USAGE, not a second resolution of it: the
- * same message the strip's cell carries, drawn again without a width to fight.
  * The allowance cells are the strip's own drawing (`drawLabelledAllowance`) in
  * the strip's own order (`orderedAllowances`), so a reader who opens the sheet
- * finds the figures they were reading rather than a rearranged list.
- *
- * THE UNPINNED CELL ONLY. The enduring line is shipped beneath the transient
- * whenever no salient line stands, and not at all while one does; a cell with
- * no usage read yet, or none shipped, draws nothing here, as does an absent
- * activity.
+ * finds the figures they were reading rather than a rearranged list. An
+ * account whose usage was never read draws nothing here.
  */
 export function drawFooterUsageRows(
-  activity: FooterActivity | undefined,
+  usage: FooterActivityUsage,
   ctx: AppContext,
   path: string,
 ): HTMLElement[] {
-  if (activity === undefined) return [];
-  const usage = enduringUsage(activity, path);
-  if (usage === undefined) return [];
-  const usagePath = `${path}.unpinned.enduring.usage`;
+  const line = requireCase(usage.line, `${path}.line`);
+  if (line.case === "unobserved") return [];
   const rows: HTMLElement[] = [usageHeader("account usage")];
-  for (const allowance of orderedAllowances(usage)) {
+  for (const allowance of orderedAllowances(line.value)) {
     const row = usageRow("allowance");
     row.setAttribute("data-usage-allowance", allowance.label);
-    row.appendChild(drawLabelledAllowance(allowance, { ctx }, usagePath));
+    row.appendChild(drawLabelledAllowance(allowance, { ctx }, `${path}.figures`));
     rows.push(row);
   }
   return rows;
@@ -724,7 +711,7 @@ export function drawFooterAgentRow(
 /**
  * An agent waiting for the API: "waiting for the API · gives up in 24m",
  * the deadline ticking down from the shim's shipped instant through the same
- * countdown the network-resume transient draws.
+ * countdown `drawGivesUpCountdown` draws.
  */
 export function drawFooterAgentRowWaitingForApi(
   u: FooterAgentRowWaitingForApi,

@@ -168,24 +168,6 @@ func TestASessionCompactingArmStartsCompacting(t *testing.T) {
 	}
 }
 
-func TestAPermissionGateCarriesTheGatedCallLine(t *testing.T) {
-	// Arrange
-	h := newHarness(t)
-	connected(h)
-
-	// Act
-	h.r.OnPermission(testWS, mainAgent, permissionStart("ask-1", "Claude wants to run rm -rf build"))
-
-	// Assert
-	permission := h.view(t).GetStrip().GetStatus().GetPermission()
-	if permission == nil {
-		t.Fatalf("status = %q, want permission", h.status(t))
-	}
-	if got := permission.GetActivity().GetSalient().GetGatedCall().GetText(); got == "" {
-		t.Fatalf("the required permission activity carries no gated-call line")
-	}
-}
-
 // mustColor is the color the REAL render-colors vocabulary paints a footer
 // status arm, for the assertions that hold a status to the owner's color.
 func mustColor(t *testing.T, arm string) string {
@@ -287,22 +269,6 @@ func TestADeniedPermissionLeavesItsTurnWorkingUntilItsOwnTerminal(t *testing.T) 
 	}
 }
 
-func TestAQuestionGateComposesTheBatchLead(t *testing.T) {
-	// Arrange
-	h := newHarness(t)
-	connected(h)
-
-	// Act
-	h.r.OnQuestion(testWS, mainAgent, questionStart("q-1", "Which approach?", "Ship it?"))
-
-	// Assert
-	question := h.view(t).GetStrip().GetStatus().GetQuestion()
-	got := question.GetActivity().GetSalient().GetQuestionLead().GetText()
-	if got != "2 questions · Which approach?" {
-		t.Fatalf("lead = %q, want the count and the first question", got)
-	}
-}
-
 func TestPermissionOutranksQuestion(t *testing.T) {
 	// Arrange
 	h := newHarness(t)
@@ -332,8 +298,8 @@ func TestInterruptingOutranksEveryOtherWaitingStep(t *testing.T) {
 	if waiting.GetInterrupting() == nil {
 		t.Fatalf("substatus = %+v, want interrupting", waiting.GetSubstatus())
 	}
-	if waiting.GetActivity().GetSalient().GetInterrupting().GetText() == "" {
-		t.Fatalf("the interrupting status carries no composed line")
+	if waiting.GetActivity().GetInterrupting() == nil {
+		t.Fatalf("activity = %+v, want the interrupt landing", waiting.GetActivity())
 	}
 }
 
@@ -366,15 +332,12 @@ func TestTheColdGateIsAWaitingStep(t *testing.T) {
 	connected(h)
 
 	// Act
-	h.r.SetColdGate(testWS, ColdGate{Standing: true, Cost: FiguredLine{Lead: "context cold — 182k tokens to re-read"}})
+	h.r.SetColdGate(testWS, ColdGate{Standing: true})
 
 	// Assert
 	waiting := h.view(t).GetStrip().GetStatus().GetWaiting()
 	if waiting.GetColdGate() == nil {
 		t.Fatalf("substatus = %+v, want cold_gate", waiting.GetSubstatus())
-	}
-	if waiting.GetActivity().GetSalient().GetColdGateCost().GetText() == "" {
-		t.Fatalf("the cold gate's composed cost line is missing")
 	}
 }
 
@@ -396,7 +359,7 @@ func TestTheColdGateDrawsOverItsStoodDownShim(t *testing.T) {
 			tt.setup(h)
 
 			// Act
-			h.r.SetColdGate(testWS, ColdGate{Standing: true, Cost: FiguredLine{Lead: "context cold — 182k tokens to re-read"}})
+			h.r.SetColdGate(testWS, ColdGate{Standing: true})
 
 			// Assert
 			status := h.view(t).GetStrip().GetStatus()
@@ -413,7 +376,7 @@ func TestAFailedAnswersFaultDrawsOverTheGateStandingAgain(t *testing.T) {
 	h := newHarness(t)
 	connected(h)
 	h.r.OnLink(testWS, shimclient.LinkDead)
-	h.r.SetColdGate(testWS, ColdGate{Standing: true, Cost: FiguredLine{Lead: "context cold — 182k tokens to re-read"}})
+	h.r.SetColdGate(testWS, ColdGate{Standing: true})
 
 	// Act
 	h.r.OpenFault(testWS, faultOf(t, "fault-1", health.KindColdGateReopenFailed, false))
@@ -421,42 +384,6 @@ func TestAFailedAnswersFaultDrawsOverTheGateStandingAgain(t *testing.T) {
 	// Assert
 	if h.view(t).GetStrip().GetStatus().GetAgentReplFault() == nil {
 		t.Fatalf("status = %+v, want the recorded fault drawn over the gate", h.view(t).GetStrip().GetStatus())
-	}
-}
-
-func TestTheColdGatesCostLineCarriesItsParts(t *testing.T) {
-	// Arrange
-	h := newHarness(t)
-	connected(h)
-	cost := FiguredLine{Lead: "the conversation is cold at ", Figure: "409,051", Tail: " context tokens", WindowFill: 0.41}
-
-	// Act
-	h.r.SetColdGate(testWS, ColdGate{Standing: true, Cost: cost})
-
-	// Assert
-	line := h.view(t).GetStrip().GetStatus().GetWaiting().GetActivity().GetSalient().GetColdGateCost()
-	got := []any{line.GetLead(), line.GetFigure().GetText(), line.GetFigure().GetWindowFill(), line.GetTail()}
-	want := []any{"the conversation is cold at ", "409,051", 0.41, " context tokens"}
-	for i := range want {
-		if got[i] != want[i] {
-			t.Fatalf("cost line parts = %v, want %v", got, want)
-		}
-	}
-}
-
-func TestTheColdGatesCostLineIsExactlyItsParts(t *testing.T) {
-	// Arrange
-	h := newHarness(t)
-	connected(h)
-	cost := FiguredLine{Lead: "the conversation is cold at ", Figure: "409,051", Tail: " context tokens", WindowFill: 0.41}
-
-	// Act
-	h.r.SetColdGate(testWS, ColdGate{Standing: true, Cost: cost})
-
-	// Assert
-	line := h.view(t).GetStrip().GetStatus().GetWaiting().GetActivity().GetSalient().GetColdGateCost()
-	if parts := line.GetLead() + line.GetFigure().GetText() + line.GetTail(); line.GetText() != parts {
-		t.Fatalf("text = %q, want lead+figure+tail %q", line.GetText(), parts)
 	}
 }
 
@@ -488,7 +415,7 @@ func TestTheWakeupFallbackStandsWhereTheFooterWouldReadIdle(t *testing.T) {
 	if waiting.GetWakeup() == nil {
 		t.Fatalf("substatus = %+v, want the wakeup fallback", waiting.GetSubstatus())
 	}
-	if got, want := waiting.GetActivity().GetSalient().GetWakeup().GetWakeAtMs(), instant.Add(300*1000*1000*1000).UnixMilli(); got != want {
+	if got, want := waiting.GetActivity().GetWakeup().GetWakeAtMs(), instant.Add(300*1000*1000*1000).UnixMilli(); got != want {
 		t.Fatalf("the wakeup countdown's deadline = %d, want exactly the scheduled instant %d", got, want)
 	}
 }
@@ -581,7 +508,7 @@ func TestARevisionInFlightReadsUpdating(t *testing.T) {
 	}
 }
 
-func TestTheUpdatingCellIsUnpinnedWhenNothingSalientStands(t *testing.T) {
+func TestTheUpdatingCellIsTheUsage(t *testing.T) {
 	// Arrange
 	h := newHarness(t)
 	connected(h)
@@ -590,8 +517,8 @@ func TestTheUpdatingCellIsUnpinnedWhenNothingSalientStands(t *testing.T) {
 	h.r.SetUpdating(testWS, true)
 
 	// Assert
-	if h.view(t).GetStrip().GetStatus().GetUpdating().GetActivity().GetUnpinned() == nil {
-		t.Fatalf("updating activity = %+v, want the unpinned tier", h.view(t).GetStrip().GetStatus().GetUpdating().GetActivity())
+	if h.view(t).GetStrip().GetStatus().GetUpdating().GetActivity().GetLine() == nil {
+		t.Fatalf("updating activity = %+v, want the account's usage", h.view(t).GetStrip().GetStatus().GetUpdating().GetActivity())
 	}
 }
 
@@ -689,7 +616,7 @@ func TestAQueryDeathWithNoTurnDoesNotBlock(t *testing.T) {
 	}
 }
 
-func TestAQueryDeathWithNoTurnStandsTheDeadQueryLine(t *testing.T) {
+func TestAQueryDeathWithNoTurnIsRecordedAndDrawsNothing(t *testing.T) {
 	// Arrange
 	h := newHarness(t)
 	connected(h)
@@ -698,8 +625,8 @@ func TestAQueryDeathWithNoTurnStandsTheDeadQueryLine(t *testing.T) {
 	h.r.OnSessionUpdate(testWS, queryDied())
 
 	// Assert
-	if h.view(t).GetStrip().GetStatus().GetIdle().GetActivity().GetSalient().GetQueryDied().GetText() == "" {
-		t.Fatalf("the dead-query line is missing")
+	if got := lineNow(t, h); got != usageLine || len(eventsOf(h, eventQueryDied)) != 1 {
+		t.Fatalf("activity = %+v, events = %+v; want the usage and one recorded death", got, eventsOf(h, eventQueryDied))
 	}
 }
 
@@ -714,9 +641,9 @@ func TestATurnDiedFaultCarriesTheQueryDeathsSentence(t *testing.T) {
 	h.r.SetTurnEnded(testWS, wsm.CloseFailed)
 
 	// Assert
-	got := h.view(t).GetStrip().GetStatus().GetAgentReplFault().GetActivity().GetSalient().GetTurnEnded().GetText()
-	if want := turnfault.OfQueryDeath(&conversationv1.SessionQueryDied{}).Sentence; got != want {
-		t.Fatalf("turn_ended line = %q, want %q", got, want)
+	got := agentReplLine(t, h)
+	if want := turnfault.OfQueryDeath(&conversationv1.SessionQueryDied{}).Plainly(); got != want {
+		t.Fatalf("cause = %q, want %q", got, want)
 	}
 }
 
@@ -834,7 +761,7 @@ func TestABlockingLimitBlocksOnUsage(t *testing.T) {
 	}
 }
 
-// A model error is TRANSIENT (owner ruling, 2026-09-28): the workspace stays
+// A model error PASSES (owner ruling, 2026-09-28): the workspace stays
 // usable, so it raises no block, only the vendor turn fault (owner ruling,
 // 2026-10-06).
 func TestAModelErrorRaisesTheVendorErrorTurnFault(t *testing.T) {
@@ -1366,7 +1293,7 @@ func TestABlockedCloseComposesItsReasons(t *testing.T) {
 	if closing.GetBlocked() == nil {
 		t.Fatalf("substatus = %+v, want blocked", closing.GetSubstatus())
 	}
-	got := closing.GetActivity().GetSalient().GetFinishBlocked().GetText()
+	got := closing.GetActivity().GetBlockers().GetText()
 	if got != "a turn is in flight; 2 subagents and a shell are running" {
 		t.Fatalf("close-blocked text = %q, want the composed reasons", got)
 	}
@@ -1697,61 +1624,6 @@ func TestAnUnreportedStateOutranksAnObservationWindow(t *testing.T) {
 	}
 }
 
-// TestEveryWaitingLineStandsFromWhenItsConditionOpened: the salient line's
-// instant is the condition's, so a later render does not re-stamp it.
-func TestEveryWaitingLineStandsFromWhenItsConditionOpened(t *testing.T) {
-	waitingAt := func(status *frontendv1.FooterStatus) *frontendv1.FooterStatusActivityAt {
-		return status.GetWaiting().GetActivity().GetSalient().GetAt()
-	}
-	tests := []struct {
-		name string
-		open func(h *harness)
-		at   func(status *frontendv1.FooterStatus) *frontendv1.FooterStatusActivityAt
-	}{
-		{name: "a question batch", open: func(h *harness) { h.r.OnQuestion(testWS, mainAgent, questionStart("q-1", "Which?")) },
-			at: func(status *frontendv1.FooterStatus) *frontendv1.FooterStatusActivityAt {
-				return status.GetQuestion().GetActivity().GetSalient().GetAt()
-			}},
-		{name: "a cold gate", open: func(h *harness) { h.r.SetColdGate(testWS, ColdGate{Standing: true, Cost: FiguredLine{Lead: "cold"}}) }, at: waitingAt},
-		{name: "an interrupt", open: func(h *harness) { h.r.SetInterrupting(testWS, true) }, at: waitingAt},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			// Arrange
-			h := newHarness(t)
-			connected(h)
-			tt.open(h)
-			h.clock.Advance(time.Minute)
-
-			// Act
-			h.r.SetParked(testWS, false)
-
-			// Assert
-			at := tt.at(h.view(t).GetStrip().GetStatus())
-			if at.GetAtMs() != instant.UnixMilli() {
-				t.Fatalf("at = %d, want the instant the condition opened", at.GetAtMs())
-			}
-		})
-	}
-}
-
-func TestARestatedColdGateKeepsItsInstant(t *testing.T) {
-	// Arrange
-	h := newHarness(t)
-	connected(h)
-	h.r.SetColdGate(testWS, ColdGate{Standing: true, Cost: FiguredLine{Lead: "cold"}})
-	h.clock.Advance(time.Minute)
-
-	// Act
-	h.r.SetColdGate(testWS, ColdGate{Standing: true, Cost: FiguredLine{Lead: "still cold"}})
-
-	// Assert
-	at := h.view(t).GetStrip().GetStatus().GetWaiting().GetActivity().GetSalient().GetAt()
-	if at.GetAtMs() != instant.UnixMilli() {
-		t.Fatalf("at = %d, want the instant the gate first opened", at.GetAtMs())
-	}
-}
-
 func TestTheCloseRefusalStandsFromWhenItWasRefused(t *testing.T) {
 	// Arrange
 	h := newHarness(t)
@@ -1763,7 +1635,7 @@ func TestTheCloseRefusalStandsFromWhenItWasRefused(t *testing.T) {
 	h.r.SetParked(testWS, false)
 
 	// Assert
-	at := h.view(t).GetStrip().GetStatus().GetFinishing().GetActivity().GetSalient().GetAt()
+	at := h.view(t).GetStrip().GetStatus().GetFinishing().GetActivity().GetAt()
 	if at.GetAtMs() != instant.UnixMilli() {
 		t.Fatalf("at = %d, want the instant the close was refused", at.GetAtMs())
 	}
@@ -2057,7 +1929,7 @@ func TestAMergeWaitingOnAPermissionDrawsTheGatedCall(t *testing.T) {
 	h.r.OnPermission(testWS, mainAgent, permissionStart("p-1", "rm -rf build"))
 
 	// Assert
-	line := h.view(t).GetStrip().GetStatus().GetMerging().GetActivity().GetSalient().GetGatedCall().GetText()
+	line := h.view(t).GetStrip().GetStatus().GetMerging().GetActivity().GetStep().GetGatedCall().GetText()
 	if line != "Bash: rm -rf build" {
 		t.Fatalf("activity = %q, want the gated call", line)
 	}
@@ -2073,7 +1945,7 @@ func TestAMergeWaitingOnAQuestionDrawsItsLead(t *testing.T) {
 	h.r.OnQuestion(testWS, mainAgent, questionStart("q-1", "Which approach?"))
 
 	// Assert
-	line := h.view(t).GetStrip().GetStatus().GetMerging().GetActivity().GetSalient().GetQuestionLead().GetText()
+	line := h.view(t).GetStrip().GetStatus().GetMerging().GetActivity().GetStep().GetQuestionLead().GetText()
 	if line != "1 question · Which approach?" {
 		t.Fatalf("activity = %q, want the batch's lead", line)
 	}
@@ -2292,8 +2164,8 @@ func TestAPromptOpeningATurnDuringARetryIsWorkingWithNoRetryLine(t *testing.T) {
 	if working.GetSubmitting() == nil {
 		t.Fatalf("working = %v, want the submitting step", working)
 	}
-	if line := lineName(t, h); line == "salient.retrying" {
-		t.Fatalf("activity = %q, want no retry line while the new turn works", line)
+	if line := lineNow(t, h); line.kind == "retrying" {
+		t.Fatalf("activity = %+v, want no retry line while the new turn works", line)
 	}
 }
 
@@ -2564,7 +2436,7 @@ func TestAStandingCloseDrawsTheClosingWaitingStep(t *testing.T) {
 	if closing.GetWaiting() == nil {
 		t.Fatalf("status = %q, substatus %+v; want closing · waiting", h.status(t), closing.GetSubstatus())
 	}
-	if got := closing.GetActivity().GetSalient().GetFinishBlocked().GetText(); got != standingClose.Detail {
+	if got := closing.GetActivity().GetBlockers().GetText(); got != standingClose.Detail {
 		t.Fatalf("activity = %q, want the composed reasons %q", got, standingClose.Detail)
 	}
 }

@@ -10,7 +10,7 @@ import { describe, expect, it } from "vitest";
 import ACTIVITY_SOURCE from "../../src/footer/activity.ts?raw";
 import { sourceNamesIn } from "../files-under.js";
 
-describe("the enduring line", () => {
+describe("the usage line", () => {
   it("draws the divider between the allowances through the one helper", () => {
     expect(ACTIVITY_SOURCE).not.toMatch(
       /append\([^)]*drawFooterRateSeparator\(\)/,

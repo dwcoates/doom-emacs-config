@@ -22,9 +22,10 @@
  * THE ACTIVITY CELL always absorbs the strip's free width, footer.proto's rule,
  * stated there once and implemented here once.
  *
- * THE ACTIVITY CELL IS ITS OWN MODULE (`activity.ts`): the tiered line — the
- * salient line, or the transient over the enduring line — and every kind's
- * drawing live there. This module hands it the arm's cell.
+ * THE ACTIVITY CELL IS ITS OWN MODULE (`activity.ts`): each status arm carries
+ * the one source it shows, and every kind's drawing lives there. This module
+ * hands it the arm's activity, or, while a deploy runs, the deploy's progress
+ * (`FooterStrip.deploy`), which stands over every status's own line.
  *
  * COLOUR ON TYPED DATUMS. A statically typed datum inside a cell — a queue
  * position here, and the activity line's own figures there — is drawn as its
@@ -48,6 +49,7 @@ import type {
   FooterClock,
   FooterLiveWorkChips,
   FooterStatus,
+  FooterStatusActivityUpdate,
   FooterStatusBackground,
   FooterStatusVendorFault,
   FooterStatusNetworkFault,
@@ -82,7 +84,7 @@ import { createLogger } from "../log.js";
 import { MalformedView } from "../rpc/malformed.js";
 import { heatColor } from "../heat.js";
 import { msOf, requireCase, requireMessage, unreachableArm } from "../rpc/strict.js";
-import { drawFooterStatusActivity, type ActivityDeps, type FooterActivity } from "./activity.js";
+import { drawFooterDeployActivity, drawFooterStatusActivity, type ActivityDeps, type FooterActivity } from "./activity.js";
 import { activityCell } from "./activity-cell.js";
 import { CHIP_PANELS, SUBSCRIPTION_GLYPH, type FooterChipPanel, type FooterPanel } from "./expanded.js";
 import { statusCellWord, textLine } from "./parts.js";
@@ -97,8 +99,8 @@ const log = createLogger("webapp.footer.strip");
 export const IDLE_CLOCK_LABEL = "--";
 
 /**
- * What the strip needs beyond the view: the context and the expiry timer its
- * activity cell draws with (`ActivityDeps`), and the panel selection.
+ * What the strip needs beyond the view: the context its activity cell draws
+ * with (`ActivityDeps`), and the panel selection.
  */
 export interface StripDeps extends ActivityDeps {
   /** Which panel is open right now, or null. Webview-local, never on the wire. */
@@ -129,7 +131,7 @@ export function drawFooterStrip(u: FooterStrip, deps: StripDeps): HTMLElement {
   const row = document.createElement("div");
   row.className = "pfooter-cells footer-strip";
 
-  for (const cell of drawFooterStatus(requireMessage(u.status, `${path}.status`), deps)) {
+  for (const cell of drawFooterStatus(requireMessage(u.status, `${path}.status`), deps, u.deploy)) {
     row.appendChild(cell);
   }
   row.appendChild(drawFooterClock(requireMessage(u.clock, `${path}.clock`), deps));
@@ -219,24 +221,13 @@ type SubStatusOneof =
   | FooterStatusMergeFailed["substatus"]
   | FooterStatusDegraded["substatus"];
 
-/**
- * The activity cell a status carries.
- *
- * ALWAYS SET on every arm (footer.proto: the enduring tier guarantees the cell
- * has something to draw under every status), so an unset one is malformed.
- * The sheet and the compaction publisher read the SAME cell the strip draws,
- * and this is the one walk that knows which arm parks it where.
- */
-export function footerStatusActivity(u: FooterStatus): FooterActivity {
-  const path = "FooterStatus.status";
-  const status = requireCase(u.status, path);
-  return requireMessage(statusParts(status, path).activity, `${path}.${status.case}.activity`);
-}
-
 /** One status arm's parts, as the arm carries them. */
 export interface StatusParts {
   substatus: SubStatusOneof | undefined;
-  /** Required by the schema; `undefined` only on a malformed push. */
+  /**
+   * The one source the status shows. ALWAYS SET on every arm (footer.proto), so
+   * `undefined` only on a malformed push.
+   */
   activity: FooterActivity | undefined;
   /**
    * Set when the contract says the substatus is ALWAYS set (merge failed's
@@ -251,9 +242,15 @@ export interface StatusParts {
  * The arm switch is exhaustive over `FooterStatus.status`; each case says only
  * WHAT that arm carries, and the drawing beneath is shared, because the cells
  * are drawn identically whichever arm produced them. The step, when the arm
- * sets one, is drawn AS the status (`drawFooterStatusWord`).
+ * sets one, is drawn AS the status (`drawFooterStatusWord`). DEPLOY, while one
+ * runs, takes the activity cell from the status's own line, which is required
+ * all the same.
  */
-export function drawFooterStatus(u: FooterStatus, deps: StripDeps): HTMLElement[] {
+export function drawFooterStatus(
+  u: FooterStatus,
+  deps: StripDeps,
+  deploy?: FooterStatusActivityUpdate,
+): HTMLElement[] {
   const path = "FooterStatus.status";
   const status = requireCase(u.status, path);
   const parts = statusParts(status, path);
@@ -272,7 +269,9 @@ export function drawFooterStatus(u: FooterStatus, deps: StripDeps): HTMLElement[
   const held = status.case === "merging" && status.value.held !== undefined;
   return [
     drawFooterStatusWord(status.case, step, held),
-    drawFooterStatusActivity(activity, deps, activityPath),
+    deploy === undefined
+      ? drawFooterStatusActivity(activity, deps, activityPath)
+      : drawFooterDeployActivity(deploy, deps, "FooterStrip.deploy"),
   ];
 }
 
@@ -453,7 +452,7 @@ function statusParts(
     case "permission":
     case "question":
       // A GATE NAMES ITSELF (owner ruling, 2026-10-08): the status word is the
-      // gate's kind and the activity line names the ask, so the arm declares
+      // gate's kind and its card names the ask, so the arm declares
       // no substatus oneof and its word stands the same way.
       return {
         substatus: undefined,

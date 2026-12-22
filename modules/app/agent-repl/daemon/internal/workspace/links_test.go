@@ -618,7 +618,7 @@ func TestOpenFeedLinkRelaysNothingForAFileNowhere(t *testing.T) {
 	}
 }
 
-func TestOpenFeedLinkRaisesATransientUnknownFileLine(t *testing.T) {
+func TestOpenFeedLinkRaisesANonEscalatingUnknownFileFault(t *testing.T) {
 	// Arrange.
 	f, _ := linkFixture(t)
 
@@ -631,7 +631,7 @@ func TestOpenFeedLinkRaisesATransientUnknownFileLine(t *testing.T) {
 	}
 	got := f.footer.faults[0]
 	if got.Kind != FaultKindUnknownFile || got.Status != "" || got.Detail != "nowhere.md" {
-		t.Fatalf("footer fault = %+v, want a transient unknown_file naming nowhere.md", got)
+		t.Fatalf("footer fault = %+v, want a non-escalating unknown_file naming nowhere.md", got)
 	}
 }
 

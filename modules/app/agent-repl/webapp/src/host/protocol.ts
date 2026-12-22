@@ -152,11 +152,11 @@ interface HeldIngressMessage {
 }
 
 /**
- * host -> page: a notice from the editor's composer (a refused or unanswered
- * send, a held-prompt edit beginning, the count of prompts waiting for the
- * daemon). The composer has no mode line; the footer draws the notice as a
- * transient line (footer/editor-notice.ts). Never replayed on hello: a
- * transient is over once its window passes.
+ * host -> page: a notice from the editor's composer (a send that was
+ * refused, rejected or failed, never one that went as asked). The composer has
+ * no mode line; the footer draws the notice over its activity line for five
+ * seconds (footer/editor-notice.ts). Never replayed on hello: a notice is over
+ * once its window passes.
  */
 interface EditorNoticeMessage {
   readonly channel: typeof HOST_CHANNEL;

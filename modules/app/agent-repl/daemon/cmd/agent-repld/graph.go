@@ -659,11 +659,6 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 		deployCheck.began(deployStartedAt(at, recorded, time.Now))
 	}
 	deployEdges := deployprogress.NewEdges(footerResolver, deployBegan, deployCheck.ended)
-	// THE DAEMON'S WORKSPACE WARNINGS AND ERRORS REACH THE STRIP through ONE
-	// tee at dlog's workspace-logger emit point, never a hook beside a call
-	// site: every Warn and Error a workspace logger writes is handed to the
-	// footer, which draws it as a transient line (and skips its own records).
-	p.Surfaces.BindRecordTee(footerResolver)
 	// THE TOPBAR IS BUILT BEFORE THE FEED, which raises onto its warning chip
 	// every row it cannot place, and before the fault hook, which raises the
 	// faults the topbar carries (a failed deploy) onto every strip.
@@ -1008,11 +1003,12 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 	// THE WORKSPACE SUMMARIES' KEEPER rides the fleet's own session-watch
 	// sinks (a /clear drops the summary), so it is built before the fleet. It
 	// draws each summary in the topbar and reads the note asking a workspace
-	// for one from the prompt corpus. Each workspace's activity is only
-	// stored: status reads answer it, and no view draws it.
+	// for one from the prompt corpus. Each workspace's activity is
+	// stored for the status reads and drawn on the settled footer.
 	summaries := wssummary.New(wssummary.Deps{
 		Store:      p.DB,
 		Topbar:     summaryFan{topbar: topbarResolver, children: childrenRef},
+		Footer:     footerResolver,
 		PromptsDir: paths.PromptsDir,
 		Log:        log,
 	})
@@ -2957,6 +2953,7 @@ func (f *faultSurfaces) FaultOpened(ws ids.WorkspaceID, line health.FaultLine) {
 		Kind:      line.Kind,
 		Status:    string(line.Cell.Status),
 		SubStatus: line.Cell.SubStatus,
+		Cause:     line.Cell.Cause,
 		Detail:    line.Detail,
 		At:        line.At,
 	})

@@ -97,12 +97,8 @@ type surfaces struct {
 	// case-folding volume.
 	canonical func(string) (string, error)
 
-	// tee is the bound record tee, read on every workspace Warn and Error
-	// without taking mu: a record can be emitted by a caller that the tee's
-	// own consumer is waiting on, so the read must never contend.
-	tee atomic.Pointer[teeBox]
 	// counter is the bound record counter, read on every Warn and Error
-	// record without taking mu, as tee is.
+	// record without taking mu, so the read never contends.
 	counter atomic.Pointer[counterBox]
 	// beforePrune is what every removal of log files runs first
 	// (BindBeforePrune); nil when unbound.
@@ -372,21 +368,11 @@ func (s *surfaces) Workspace(dir string) (Logger, error) {
 	// directory that cannot host a sink, which is the contract this surface's
 	// callers depend on.
 	return &logger{
-		s:           s,
-		dest:        workspaceDest{s: s, dir: ws.dir, name: "daemon"},
-		runtime:     RuntimeDaemon,
-		base:        Context{KeyWorkspaceDir: ws.dir, KeyWorkspaceID: ws.id, KeyWorkspaceDirHash: ws.dirHash},
-		workspaceID: ws.id,
+		s:       s,
+		dest:    workspaceDest{s: s, dir: ws.dir, name: "daemon"},
+		runtime: RuntimeDaemon,
+		base:    Context{KeyWorkspaceDir: ws.dir, KeyWorkspaceID: ws.id, KeyWorkspaceDirHash: ws.dirHash},
 	}, nil
-}
-
-// teeBox holds the bound record tee so it can be swapped atomically.
-type teeBox struct{ tee RecordTee }
-
-// BindRecordTee installs the record tee every workspace logger hands its Warn
-// and Error records to. A nil tee unbinds it.
-func (s *surfaces) BindRecordTee(tee RecordTee) {
-	s.tee.Store(&teeBox{tee: tee})
 }
 
 // counterBox holds the bound record counter so it can be swapped atomically.

@@ -26,22 +26,25 @@
  * entries and collapses it if none does (`arrivalPanel`). A page the host
  * showed before the footer mounted arrives on its first push.
  *
- * THE ONE TIMER IS THE TRANSIENT'S EXPIRY. A drawn transient lapses on the
- * client's clock with no push to say so, so the draw that picked it schedules
- * one re-render at its expiry instant (`expiry.ts`), and every draw cancels the
- * last one's first — a newer push replaces it, never stacks beside it.
+ * THE PAGE HAS LINES OF ITS OWN, drawn in the activity cell in place of the
+ * daemon's (`pageLine`), one at a time, in this order:
  *
- * THE HOVERED BUBBLE'S STAMP STANDS IN FOR THE ACTIVITY LINE (owner requests,
- * 2026-10-25 and 2026-11-19). While the pointer is on a bubble the daemon
- * stamped, the feed hands its hover stamp over (`showHoverStamp`), and every
- * draw puts it in the activity cell (src/footer/hover-stamp.ts) until it is
- * handed null. It is the reader's, like the open panel, and never reaches the
- * daemon.
+ *   1. the workspace's move (moved.ts, owner request, 2026-11-25): the page
+ *      went quiet, and nothing updates after it;
+ *   2. a live editor notice (editor-notice.ts): a send that was refused or
+ *      failed, for five seconds;
+ *   3. the hovered bubble's stamp (hover-stamp.ts, owner requests, 2026-10-25
+ *      and 2026-11-19), while the pointer is on a bubble the daemon stamped;
+ *      the feed hands it over (`showHoverStamp`);
+ *   4. a daemon restart, scheduled or under way (restart-line.ts, owner ruling,
+ *      2026-12-22), until it is over.
  *
- * THE WORKSPACE'S MOVE STANDS OVER EVERY ACTIVITY LINE (owner request,
- * 2026-11-25). When the page goes quiet because its workspace moved to a
- * daemon serving another webapp build, the activity cell says where it went
- * (src/footer/moved.ts), over the hover stamp too: nothing updates after it.
+ * With none standing the strip draws a deploy's progress, else the status's own
+ * line. None of the four ever reaches the daemon.
+ *
+ * THE ONE TIMER IS THE EDITOR NOTICE'S END. A notice ends on the client's clock
+ * with no push to say so, so the draw that picked it schedules one re-render at
+ * that instant (`expiry.ts`), and every draw cancels the last one's first.
  *
  * `onStatus` EXISTS FOR THE COMPOSERS. R7 disables a bubble composer while the
  * footer reads merging, finishing or disconnected, and the footer's stream is the
@@ -83,18 +86,20 @@ import {
   WORK_ID_ATTRIBUTE,
   type FooterPanel,
 } from "./expanded.js";
-import { salientKind } from "./activity.js";
-import { createTransientExpiry } from "./expiry.js";
-import { liveEditorNotice, TRANSIENT_WINDOW_MS, type EditorNotices } from "./editor-notice.js";
-import { publishCompactionProgress } from "./progress.js";
+import { replaceActivityCell } from "./activity-cell.js";
+import { createNoticeExpiry } from "./expiry.js";
 import {
-  drawClientDisconnectedStrip,
-  drawFooterStrip,
-  footerStatusActivity,
-} from "./strip.js";
+  drawEditorNoticeActivity,
+  EDITOR_NOTICE_WINDOW_MS,
+  liveEditorNotice,
+  type EditorNotices,
+} from "./editor-notice.js";
+import { publishCompactionProgress } from "./progress.js";
+import { drawClientDisconnectedStrip, drawFooterStrip } from "./strip.js";
 import { createStopControls } from "./stop.js";
-import { overlayHoverStamp } from "./hover-stamp.js";
-import { drawMovedActivity, overlayMoved, type WorkspaceMove } from "./moved.js";
+import { drawHoverStampActivity } from "./hover-stamp.js";
+import { drawMovedActivity, type WorkspaceMove } from "./moved.js";
+import { drawRestartActivity, type RestartStanding } from "./restart-line.js";
 
 const log = createLogger("webapp.footer.footer");
 
@@ -108,10 +113,12 @@ export interface FooterDeps {
   readonly selectDetachedWork: (id: FeedId) => Promise<boolean>;
   /** Whether the host shows this page (`presence.ts`): its shows are switches. */
   readonly presence: Pick<Presence, "shown" | "onChange" | "embedded">;
-  /** The editor's composer notices, drawn as transient lines (editor-notice.ts). */
+  /** The editor's composer notices, drawn over the activity line (editor-notice.ts). */
   readonly editorNotices: Pick<EditorNotices, "current" | "subscribe">;
   /** Where the workspace moved, drawn as the standing activity line (moved.ts). */
   readonly workspaceMove: Pick<WorkspaceMove, "current" | "subscribe">;
+  /** The daemon restart in play, drawn until it is over (restart-line.ts). */
+  readonly restart: Pick<RestartStanding, "current" | "subscribe">;
 }
 
 export interface FooterHandle extends Handle {
@@ -191,12 +198,12 @@ export function mountFooter(
     arrivalPending = true;
     redraw("footer.arrival-redraw-undecodable");
   });
-  // THE FOURTH: the one pending re-render at the drawn transient's expiry.
-  const expiry = createTransientExpiry(ctx.ticker, () => {
+  // THE FOURTH: the one pending re-render at the drawn editor notice's end.
+  const expiry = createNoticeExpiry(ctx.ticker, () => {
     redraw("footer.expiry-redraw-undecodable");
   });
-  // A NEW EDITOR NOTICE IS A NEW TRANSIENT: nothing else redraws this
-  // component between pushes, and the notices come mostly while no push can.
+  // A NEW EDITOR NOTICE REDRAWS: nothing else redraws this component between
+  // pushes, and the notices come mostly while no push can.
   const unsubscribeFromEditorNotices = deps.editorNotices.subscribe(() => {
     redraw("footer.editor-notice-redraw-undecodable");
   });
@@ -204,6 +211,10 @@ export function mountFooter(
   // move itself redraws.
   const unsubscribeFromMove = deps.workspaceMove.subscribe(() => {
     redraw("footer.moved-redraw-undecodable");
+  });
+  // SO DOES A RESTART: it is announced by a daemon about to stop pushing.
+  const unsubscribeFromRestart = deps.restart.subscribe(() => {
+    redraw("footer.restart-redraw-undecodable");
   });
   // THE FIFTH: the hovered bubble's stamp, standing in for the activity
   // line while the pointer is on its bubble (`showHoverStamp`).
@@ -258,6 +269,7 @@ export function mountFooter(
       unsubscribeFromPresence();
       unsubscribeFromEditorNotices();
       unsubscribeFromMove();
+      unsubscribeFromRestart();
       expiry.cancel();
       watch.cancel();
       // The page's compaction line belongs to the stream that just stopped.
@@ -289,21 +301,27 @@ export function mountFooter(
   }
 
   /**
-   * The client-verdict strip's activity line: a live editor notice over the
-   * verdict's own line, since the notice is the newer event (the transient
-   * tier's rule), scheduling the one re-render at its expiry.
+   * The page's own line for the activity cell, or null when none stands: the
+   * first of the move, a live editor notice, the hovered bubble's stamp and a
+   * daemon restart. A notice schedules the one re-render at its end.
    */
-  function verdictActivity(activity: string): string {
+  function pageLine(): HTMLElement | null {
+    const movedTo = deps.workspaceMove.current();
+    if (movedTo !== null) return drawMovedActivity(movedTo, ctx.ticker);
     const notice = liveEditorNotice(deps.editorNotices.current(), ctx.ticker.now());
-    if (notice === null) return activity;
-    expiry.schedule(notice.atMs + TRANSIENT_WINDOW_MS);
-    return notice.text;
+    if (notice !== null) {
+      expiry.schedule(notice.atMs + EDITOR_NOTICE_WINDOW_MS);
+      return drawEditorNoticeActivity(notice, ctx.ticker);
+    }
+    if (hovered !== null) return drawHoverStampActivity(hovered, ctx.ticker);
+    const restart = deps.restart.current();
+    return restart === null ? null : drawRestartActivity(restart, ctx.ticker);
   }
 
   /** The body of `draw`: the strip, divider and panel for the last view. */
   function drawView(): void {
     // Whatever the last draw scheduled belongs to the view it drew; this draw
-    // schedules its own if it picks a live transient.
+    // schedules its own if it draws a live editor notice.
     expiry.cancel();
     // WHILE A CLIENT VERDICT STANDS IT WINS, and the daemon's last pushed view
     // is not drawn at all. A push landing under a standing verdict is not
@@ -311,19 +329,19 @@ export function mountFooter(
     // different calls -- so the verdict is lifted by `clearClientFailures`,
     // never by a redraw. See `src/rpc/link.ts`.
     const verdict = standingClientFailure();
-    const movedTo = deps.workspaceMove.current();
+    const line = pageLine();
     if (view === null) {
       // NOTHING PUSHED YET. With a verdict standing the strip is the client's
-      // three cells alone, and a move alone is its activity cell alone;
+      // two cells alone, and a page line alone is its activity cell alone;
       // without either there is nothing to draw at all.
       let row: HTMLElement;
       if (verdict !== null) {
-        row = drawClientDisconnectedStrip(verdict.substatus, verdictActivity(verdict.activity));
-        if (movedTo !== null) overlayMoved(row, movedTo);
-      } else if (movedTo !== null) {
+        row = drawClientDisconnectedStrip(verdict.substatus, verdict.activity);
+        if (line !== null) replaceActivityCell(row, line);
+      } else if (line !== null) {
         row = document.createElement("div");
         row.className = "pfooter-cells footer-strip";
-        row.appendChild(drawMovedActivity(movedTo));
+        row.appendChild(line);
       } else {
         return;
       }
@@ -343,6 +361,9 @@ export function mountFooter(
     }
     const strip = requireMessage(view.strip, "FooterView.strip");
     const expanded = requireMessage(view.expanded, "FooterView.expanded");
+    // READ BEFORE ANYTHING IS DRAWN, so a view with no status is refused whole
+    // under a client verdict too, whose strip draws no status of the daemon's.
+    const status = requireCase(requireMessage(strip.status, "FooterStrip.status").status, "FooterStatus.status");
 
     if (arrivalPending) applyArrival(expanded);
     const resolved = shownPanel(expanded, selection, stops);
@@ -353,9 +374,6 @@ export function mountFooter(
       }, { resolved: resolved ?? "no", selection: selection ?? "none" });
     }
     shown = resolved;
-    // THE SHEET IS HANDED THE STRIP'S OWN ACTIVITY. The tokens sheet expands
-    // the usage line the strip is drawing, and handing the message across is
-    // what keeps the two from disagreeing about a figure.
     const panel = drawFooterExpanded(
       expanded,
       shown,
@@ -365,24 +383,20 @@ export function mountFooter(
         notices,
         redraw: draw,
         selectDetachedWork: deps.selectDetachedWork,
-        activity: footerStatusActivity(
-          requireMessage(strip.status, `FooterStrip.status`),
-        ),
       },
       section,
     );
     section = panel;
     notices.prune(drawnRowKeys(panel));
-    const stripDeps = { ctx, selection: shown, onSelect: select, stops, expiry, editorNotice: deps.editorNotices.current() };
+    const stripDeps = { ctx, selection: shown, onSelect: select, stops };
     const stripEl =
       verdict === null
         ? drawFooterStrip(strip, stripDeps)
-        : drawClientDisconnectedStrip(verdict.substatus, verdictActivity(verdict.activity), {
+        : drawClientDisconnectedStrip(verdict.substatus, verdict.activity, {
             strip,
             deps: stripDeps,
           });
-    if (movedTo !== null) overlayMoved(stripEl, movedTo);
-    else if (hovered !== null) overlayHoverStamp(stripEl, hovered, ctx.ticker);
+    if (line !== null) replaceActivityCell(stripEl, line);
 
     const target = dock ?? createDock();
     if (verdict !== null)
@@ -408,14 +422,13 @@ export function mountFooter(
     if (verdict !== null) {
       drawnStatus.note(ctx.workspace.id, verdictDrawnStatus(verdict));
     } else {
-      const arm = requireCase(requireMessage(strip.status, "FooterStrip.status").status, "FooterStatus.status");
-      drawnStatus.note(ctx.workspace.id, { arm: arm.case, substatus: substatusOf(arm.value), source: "daemon" });
+      drawnStatus.note(ctx.workspace.id, { arm: status.case, substatus: substatusOf(status.value), source: "daemon" });
     }
   }
 
   /**
-   * Redraw from the last view OUTSIDE a push: a verdict raised or lifted, or
-   * the drawn transient lapsing.
+   * Redraw from the last view OUTSIDE a push: a verdict raised or lifted, or a
+   * page line starting or ending.
    *
    * A REDRAW OF AN UNREADABLE LAST VIEW IS ONE UNREADABLE FRAME, and it gets
    * the treatment `watchStream` gives one: logged once under OPERATION, filed,
@@ -530,25 +543,15 @@ export function mountFooter(
    * the compaction rather than reading the strip.
    *
    * The cold gate's "compact and resume" latches its card inert for as long as
-   * the compaction runs, and the daemon's own phase line is already arriving
-   * here. Publishing it is what lets that card draw the daemon's sentence
-   * instead of composing one of its own or saying nothing at all. Any other
-   * line — another salient kind, or the unpinned tiers beneath the salient one
-   * — publishes `null`: the subscriber then shows nothing.
-   *
-   * Called AFTER `draw()`, which has already walked the same view, so a
-   * malformed strip is reported by the drawing rather than here.
+   * the compaction runs, and the daemon ships its phase line on this view
+   * (`FooterView.compaction_progress`), which the strip never draws. Publishing
+   * it is what lets that card draw the daemon's sentence instead of composing
+   * one of its own or saying nothing at all. Unset publishes `null`: the
+   * subscriber then shows nothing.
    */
   function publishProgress(): void {
     if (view === null) return;
-    const strip = requireMessage(view.strip, "FooterView.strip");
-    const activity = footerStatusActivity(
-      requireMessage(strip.status, "FooterStrip.status"),
-    );
-    const kind = salientKind(activity, "FooterStatus.activity");
-    publishCompactionProgress(
-      kind?.case === "compaction" ? kind.value.text : null,
-    );
+    publishCompactionProgress(view.compactionProgress?.text ?? null);
   }
 }
 

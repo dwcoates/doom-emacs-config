@@ -1,116 +1,64 @@
 /**
  * activity — the strip's activity cell: the one elastic segment, and the one
- * place the footer's three activity TIERS are drawn.
+ * place the daemon's activity is drawn.
  *
- * THE DAEMON RESOLVES THE TIER (footer.proto, the status family's rules): each
- * status arm's activity is a `oneof tier` holding EITHER that arm's salient
- * line OR the unpinned tiers beneath it: the transient over the enduring line.
- * The waiting arm and the two gate arms (permission, question) have no
- * unpinned branch at all, because a session parked on the user always stands
- * on a salient line. This module walks what it was pushed and
- * ranks nothing.
+ * EACH STATUS HAS ONE SOURCE (footer.proto, the status family's rules): its
+ * arm's `activity` message holds the one thing that status shows, so nothing
+ * here ranks a line against another. Idle, interrupted, merged, background and
+ * turn failed show the workspace's activity sentence or, with none set, the
+ * account's usage; a running or gated turn shows the usage, or how long the
+ * vendor has been silent; waiting shows its wakeup; merging its step;
+ * finishing what blocks it; and every fault its one plain-English cause.
  *
- * THE ONE DECISION THIS CLIENT TAKES is the clock comparison inside the
- * unpinned tiers: the transient is drawn while the clock is before its
- * `expiry.expires_at_ms`, and the enduring line otherwise. A draw that picks
- * the transient asks the mount for exactly one re-render at that instant
- * (`expiry.ts`); nothing here polls, and the daemon pushes nothing at the
- * lapse.
+ * WHAT STANDS OVER THIS LINE IS NOT HERE. A deploy's progress is the strip's
+ * own field, drawn in the cell in place of the status's line
+ * (`drawFooterDeployActivity`), and the page's own lines (a daemon restart, an
+ * editor notice, a hovered bubble, the workspace's move) are the footer's
+ * (footer.ts, `pageLine`).
  *
  * COLOUR ON TYPED DATUMS. A statically typed datum inside an activity — a sha,
- * a retry attempt, a count, an allowance percentage, the subagent a transient
- * came from — is drawn as its own coloured span (`tones.ts`), because those are
- * the figures a reader tracks across pushes and the composed prose around them
- * is not.
+ * a retry attempt, a count, an allowance percentage — is drawn as its own
+ * coloured span (`tones.ts`), because those are the figures a reader tracks
+ * across pushes and the composed prose around them is not.
  *
- * TEXT IS NEVER CUT HERE. The grow cell ellipsizes by CSS (`.pfooter-grow`);
- * the daemon caps a streamed tail from its end, and this module draws what it
- * was sent, whole.
+ * TEXT IS NEVER CUT HERE. The grow cell ellipsizes by CSS (`.pfooter-grow`),
+ * and this module draws what it was sent, whole.
  *
  * CLOCKS TICK HERE, NOT ON THE WIRE. A wakeup, a give-up deadline and a
- * usage reset count down to their instants, and a line's age and a usage
- * reading's age count up from theirs — all off the shared ticker, and none of
- * them is ever pushed.
+ * usage reset count down to their instants, and a line's age counts up from
+ * its own — all off the shared ticker, and none of them is ever pushed.
  */
 import type {
-  FooterActivityEnduring,
-  FooterActivityEnduringUsage,
+  FooterActivityCause,
+  FooterActivitySettled,
+  FooterActivityUsage,
+  FooterActivityUsageFigures,
+  FooterAllowance,
   FooterMoney,
   FooterMonthlySpend,
-  FooterActivityTransient,
-  FooterActivityTransientApiRestored,
-  FooterActivityTransientCompactionConcluded,
-  FooterColdGateFiguredLine,
-  FooterActivityTransientContextInjected,
-  FooterActivityTransientDaemonError,
-  FooterActivityTransientDaemonWarning,
-  FooterActivityTransientEditorNotice,
-  FooterActivityTransientHook,
-  FooterActivityTransientNetworkResume,
-  FooterActivityTransientOverEnduring,
-  FooterActivityTransientSessionChange,
-  FooterActivityTransientTask,
-  FooterActivityTransientUpdated,
-  FooterAllowance,
-  FooterWeeklyAllowance,
-  FooterWeeklyModelAllowances,
   FooterStatusActivityAt,
-  FooterStatusActivityAuthenticating,
-  FooterStatusActivityBlockedOnUser,
-  FooterStatusActivityFinishBlocked,
-  FooterStatusActivityColdGateCost,
-  FooterStatusActivityCompaction,
-  FooterStatusActivityFault,
   FooterStatusActivityGatedCall,
-  FooterStatusActivityInterrupting,
-  FooterStatusActivityNotification,
-  FooterStatusActivityQueryDied,
   FooterStatusActivityQuestionLead,
   FooterStatusActivityRetrying,
-  FooterStatusActivityVendorSilence,
-  FooterStatusActivityStartFailed,
-  FooterStatusActivityTurnEnded,
-  FooterStatusActivityVendorStart,
   FooterStatusActivityUpdate,
   FooterStatusActivityUpdateComponent,
   FooterStatusActivityUpdateNote,
   FooterStatusActivityUpdateWaiting,
+  FooterStatusActivityVendorSilence,
   FooterStatusActivityWakeup,
-  FooterStatusBackgroundActivity,
-  FooterStatusBackgroundSalient,
-  FooterStatusVendorFaultActivity,
-  FooterStatusVendorFaultSalient,
-  FooterStatusNetworkFaultActivity,
-  FooterStatusNetworkFaultSalient,
-  FooterStatusActivityNetworkOffline,
   FooterStatusFinishingActivity,
-  FooterStatusFinishingSalient,
-  FooterStatusAgentReplFaultActivity,
-  FooterStatusStartingActivity,
-  FooterStatusAgentReplFaultSalient,
-  FooterStatusStartingSalient,
-  FooterStatusIdleActivity,
-  FooterStatusIdleSalient,
-  FooterStatusInterruptedActivity,
-  FooterStatusInterruptedSalient,
-  FooterStatusLoadingActivity,
-  FooterStatusLoadingSalient,
-  FooterStatusUpdatingActivity,
-  FooterStatusUpdatingSalient,
   FooterStatusMergingActivity,
-  FooterStatusMergingSalient,
-  FooterStatusWorkingActivity,
-  FooterStatusWorkingSalient,
+  FooterStatusMergingLine,
+  FooterStatusNetworkFaultActivity,
+  FooterStatusVendorFaultActivity,
+  FooterStatusVendorFaultCause,
   FooterStatusWaitingActivity,
-  FooterStatusWaitingSalient,
-  FooterStatusPermissionActivity,
-  FooterStatusPermissionSalient,
-  FooterStatusQuestionActivity,
-  FooterStatusQuestionSalient,
+  FooterStatusWorkingActivity,
+  FooterWeeklyAllowance,
+  FooterWeeklyModelAllowances,
 } from "../../../proto/gen/ts/frontend/v1/footer_pb";
 import { formatAge, formatCountdown, formatTickedElapsed } from "../duration.js";
 import type { Ticker } from "../clock.js";
-import { tick } from "../feed/ticking.js";
 import { createLogger } from "../log.js";
 import type { AppContext } from "../rpc/context.js";
 import {
@@ -119,648 +67,289 @@ import {
   requireMessage,
   unreachableArm,
 } from "../rpc/strict.js";
-import { activityCell } from "./activity-cell.js";
-import type { TransientExpirySchedule } from "./expiry.js";
-import { withEditorNotice, type EditorNotice } from "./editor-notice.js";
+import { lineCell, type DrawnLine } from "./activity-cell.js";
 import { footerAgeSpan, footerClockSpan } from "./clock-span.js";
 import { drawFooterStatusActivityMergeStep } from "./merge-step.js";
-import { coldGateFiguredLine, statusWords, textLine } from "./parts.js";
+import { statusWords, textLine } from "./parts.js";
 import { paceColor, pressurePercentColor } from "../pressure-color.js";
 import { MalformedView } from "../rpc/malformed.js";
 import { activityDatumClass } from "./tones.js";
-import { pluralNoun } from "../count-noun.js";
 
 const log = createLogger("webapp.footer.activity");
 
-/**
- * What a clocked piece of the cell needs: the ticker its figure rides.
- *
- * Narrower than `ActivityDeps` because the tokens sheet draws the same
- * allowance cells and has no expiry to schedule — one drawing of an allowance,
- * on both surfaces, rather than a second one that could word it differently.
- */
-export interface AllowanceDeps {
+/** What a line needs to draw: the page, for the ticker its figures ride. */
+export interface ActivityDeps {
   ctx: AppContext;
 }
 
-/** What the activity cell needs: the ticker, and the mount's one expiry timer. */
-export interface ActivityDeps extends AllowanceDeps {
-  /** Asks for the one re-render at a drawn transient's expiry instant. */
-  readonly expiry: TransientExpirySchedule;
-  /**
-   * The editor's newest composer notice, which joins the transient tier
-   * (editor-notice.ts); null when the editor never raised one.
-   */
-  readonly editorNotice: EditorNotice | null;
-}
-
-// ---- the tier walk --------------------------------------------------------
-
-/** Every per-status activity cell, as one type to walk. */
+/** Every status arm's activity message, as one type to walk. */
 export type FooterActivity =
-  | FooterStatusIdleActivity
+  | FooterActivitySettled
+  | FooterActivityUsage
+  | FooterActivityCause
   | FooterStatusWorkingActivity
   | FooterStatusWaitingActivity
-  | FooterStatusPermissionActivity
-  | FooterStatusQuestionActivity
-  | FooterStatusInterruptedActivity
   | FooterStatusMergingActivity
-  | FooterStatusBackgroundActivity
   | FooterStatusVendorFaultActivity
-  | FooterStatusAgentReplFaultActivity
-  | FooterStatusStartingActivity
   | FooterStatusNetworkFaultActivity
-  | FooterStatusFinishingActivity
-  | FooterStatusLoadingActivity
-  | FooterStatusUpdatingActivity;
-
-/** Every per-status salient line, as one type to walk. */
-export type FooterSalient =
-  | FooterStatusIdleSalient
-  | FooterStatusWorkingSalient
-  | FooterStatusWaitingSalient
-  | FooterStatusPermissionSalient
-  | FooterStatusQuestionSalient
-  | FooterStatusInterruptedSalient
-  | FooterStatusMergingSalient
-  | FooterStatusBackgroundSalient
-  | FooterStatusVendorFaultSalient
-  | FooterStatusAgentReplFaultSalient
-  | FooterStatusStartingSalient
-  | FooterStatusNetworkFaultSalient
-  | FooterStatusFinishingSalient
-  | FooterStatusLoadingSalient
-  | FooterStatusUpdatingSalient;
-
-/** The tier the daemon resolved for a cell. */
-export type ActivityTier =
-  | { readonly case: "salient"; readonly value: FooterSalient }
-  | {
-      readonly case: "unpinned";
-      readonly value: FooterActivityTransientOverEnduring;
-    };
-
-/**
- * The tier a cell carries.
- *
- * THE CELLS OF A SESSION PARKED ON THE USER HAVE NO ONEOF: the waiting,
- * permission and question cells hold their salient line directly, so each is
- * read as the salient tier by construction. Every other cell's `tier` is
- * switched exhaustively, and an unset one is malformed.
- */
-export function activityTier(
-  activity: FooterActivity,
-  path: string,
-): ActivityTier {
-  if (
-    activity.$typeName === "frontend.v1.FooterStatusWaitingActivity" ||
-    activity.$typeName === "frontend.v1.FooterStatusPermissionActivity" ||
-    activity.$typeName === "frontend.v1.FooterStatusQuestionActivity"
-  ) {
-    return {
-      case: "salient",
-      value: requireMessage(activity.salient, `${path}.salient`),
-    };
-  }
-  const tier = requireCase(activity.tier, `${path}.tier`);
-  switch (tier.case) {
-    case "salient":
-      return { case: "salient", value: tier.value };
-    case "unpinned":
-      return { case: "unpinned", value: tier.value };
-    default: {
-      const other: { case: string } = tier;
-      return unreachableArm(`${path}.tier`, other.case);
-    }
-  }
-}
-
-/**
- * The salient kind a cell is drawing, or undefined when it is unpinned.
- *
- * For a reader of the SALIENT line alone — the cold gate's card waits on the
- * compaction's own line — which must not reach into the transient pair.
- */
-export function salientKind(
-  activity: FooterActivity,
-  path: string,
-): (FooterSalient["kind"] & { case: string }) | undefined {
-  const tier = activityTier(activity, path);
-  if (tier.case !== "salient") return undefined;
-  return requireCase(tier.value.kind, `${path}.salient.kind`);
-}
-
-/**
- * The enduring usage a cell carries, or undefined.
- *
- * Set only while the cell is unpinned and the daemon chose the usage line by
- * the 80% rule: a standing salient line ships no enduring line at all, and an
- * enduring line the context window claimed carries no usage.
- */
-export function enduringUsage(
-  activity: FooterActivity,
-  path: string,
-): FooterActivityEnduringUsage | undefined {
-  const tier = activityTier(activity, path);
-  if (tier.case !== "unpinned") return undefined;
-  const line = requireMessage(
-    tier.value.enduring,
-    `${path}.unpinned.enduring`,
-  ).line;
-  return line.case === "usage" ? line.value : undefined;
-}
+  | FooterStatusFinishingActivity;
 
 // ---- the cell ---------------------------------------------------------------
 
 /**
- * The activity cell: the salient line, the live transient, or the enduring
- * line, with the tier stamped on the cell as `data-tier` and the drawn kind as
- * `data-arm`.
+ * The activity cell for a status's one source, with the kind of line drawn
+ * stamped on it as `data-arm`.
  */
 export function drawFooterStatusActivity(
   activity: FooterActivity,
   deps: ActivityDeps,
   path: string,
 ): HTMLElement {
-  const cell = activityCell();
-  const drawn = drawTier(activityTier(activity, path), deps, path);
-  cell.setAttribute("data-tier", drawn.tier);
-  cell.setAttribute("data-arm", drawn.arm);
-  log.debug("drawing the {tier} activity line: {arm}", {
+  const drawn = drawActivity(activity, deps, path);
+  log.debug("drawing the activity line: {arm}", {
     operation: "footer.strip.activity",
     context: {},
-  }, { tier: drawn.tier, arm: drawn.arm });
-  cell.appendChild(drawn.line);
-  if (drawn.age !== null) cell.appendChild(drawn.age);
-  // THE WHOLE LINE AS THE CELL'S HOVER. The cell is the strip's one elastic
-  // segment and ellipsizes by design, so whatever it cannot fit is otherwise
-  // reachable only by opening a sheet. The title is read off the DRAWN line
-  // rather than recomposed, so it can never say something the cell does not,
-  // and it rides the shared ticker so a countdown in it stays honest as it
-  // counts. Registered AFTER the line's own clocks, so it reads their newest
-  // text and not the previous second's.
-  const line = drawn.line;
-  tick(cell, deps.ctx.ticker, () => {
-    cell.title = line.textContent ?? "";
-  });
-  return cell;
+  }, { arm: drawn.arm });
+  return lineCell(drawn, deps.ctx.ticker);
 }
 
-/** One drawn line: which tier and kind it is, the line, and its age if any. */
-interface DrawnLine {
-  readonly tier: "salient" | "transient" | "enduring";
-  readonly arm: string;
-  readonly line: HTMLElement;
-  readonly age: HTMLElement | null;
-}
-
-/** The line a resolved tier draws. */
-function drawTier(
-  tier: ActivityTier,
+/** The activity cell for a deploy's progress, which stands over the status's line. */
+export function drawFooterDeployActivity(
+  deploy: FooterStatusActivityUpdate,
   deps: ActivityDeps,
   path: string,
-): DrawnLine {
-  switch (tier.case) {
-    case "salient": {
-      const salientPath = `${path}.salient`;
-      const kind = requireCase(tier.value.kind, `${salientPath}.kind`);
-      const at = requireMessage(tier.value.at, `${salientPath}.at`);
-      // THE VENDOR'S SILENCE IS ITS OWN AGE: the line reads "no API response
-      // for 1m 12s" off the same instant, so a trailing "· 1m 12s ago" would
-      // say it twice.
-      if (kind.case === "vendorSilence") {
-        return {
-          tier: "salient",
-          arm: kind.case,
-          line: drawFooterStatusActivityVendorSilence(kind.value, at, deps, `${salientPath}.${kind.case}`),
-          age: null,
-        };
-      }
-      return {
-        tier: "salient",
-        arm: kind.case,
-        line: drawSalientKind(kind, deps, `${salientPath}.${kind.case}`),
-        age: drawFooterStatusActivityAt(at, deps, `${salientPath}.at`),
-      };
+): HTMLElement {
+  log.debug("drawing the deploy's progress as the activity line", { operation: "footer.strip.deploy", context: {} });
+  return lineCell(
+    { arm: "deploy", line: drawFooterStatusActivityUpdate(deploy, path), age: null },
+    deps.ctx.ticker,
+  );
+}
+
+/** The one line an activity message draws. */
+function drawActivity(activity: FooterActivity, deps: ActivityDeps, path: string): DrawnLine {
+  switch (activity.$typeName) {
+    case "frontend.v1.FooterActivityUsage":
+      return usageLine(activity, deps, path);
+    case "frontend.v1.FooterActivitySettled":
+      return settledLine(activity, deps, path);
+    case "frontend.v1.FooterActivityCause":
+      return causeLine(activity, deps, path);
+    case "frontend.v1.FooterStatusWorkingActivity":
+      return workingLine(activity, deps, path);
+    case "frontend.v1.FooterStatusWaitingActivity":
+      return waitingLine(activity, deps, path);
+    case "frontend.v1.FooterStatusMergingActivity":
+      return mergingLine(activity, deps, path);
+    case "frontend.v1.FooterStatusVendorFaultActivity":
+      return vendorFaultLine(activity, deps, path);
+    case "frontend.v1.FooterStatusNetworkFaultActivity":
+      return networkFaultLine(activity, deps, path);
+    case "frontend.v1.FooterStatusFinishingActivity":
+      return finishingLine(activity, deps, path);
+    default: {
+      const other: { $typeName: string } = activity;
+      return unreachableArm(path, other.$typeName);
     }
-    case "unpinned":
-      return drawUnpinned(tier.value, deps, `${path}.unpinned`);
   }
+}
+
+/** The account's usage: always true while it stands, so it carries no age. */
+function usageLine(u: FooterActivityUsage, deps: ActivityDeps, path: string): DrawnLine {
+  return { arm: "usage", line: drawFooterActivityUsage(u, deps, path), age: null };
 }
 
 /**
- * THE ONE CLOCK DECISION: the transient while the clock is before its expiry
- * instant, then the enduring line.
- *
- * The transient is validated whether or not it is drawn, so a malformed one
- * is refused on the push that carried it rather than silently outlived. A
- * drawn transient schedules the one re-render at its expiry.
+ * The workspace's own activity sentence, verbatim, or the usage with none set.
+ * The sentence says what the last turn did and stands until the next one
+ * replaces it, so it carries no age.
  */
-function drawUnpinned(
-  pushed: FooterActivityTransientOverEnduring,
-  deps: ActivityDeps,
-  path: string,
-): DrawnLine {
-  // THE EDITOR'S NOTICE COMPETES IN THE SAME TIER: the newer of it and the
-  // daemon's transient is the one drawn, by the same clock decision below.
-  const u = withEditorNotice(pushed, deps.editorNotice);
-  const enduring = requireMessage(u.enduring, `${path}.enduring`);
-  if (u.transient !== undefined) {
-    const transientPath = `${path}.transient`;
-    const transient = u.transient;
-    const expiry = requireMessage(transient.expiry, `${transientPath}.expiry`);
-    const expiresAtMs = msOf(
-      expiry.expiresAtMs,
-      `${transientPath}.expiry.expires_at_ms`,
-    );
-    const at = requireMessage(transient.at, `${transientPath}.at`);
-    const kind = requireCase(transient.kind, `${transientPath}.kind`);
-    const nowMs = deps.ctx.ticker.now();
-    if (nowMs < expiresAtMs) {
-      log.debug(
-        "the transient {case} is live; drawing it until it lapses",
-        {
-          operation: "footer.strip.transient-live",
-          context: {
-            kind: kind.case,
-            expires_at_ms: expiresAtMs,
-            now_ms: nowMs,
-          },
-        }, { case: kind.case },
-      );
-      deps.expiry.schedule(expiresAtMs);
-      return {
-        tier: "transient",
-        arm: kind.case,
-        line: drawFooterActivityTransient(transient, deps, transientPath),
-        age: drawFooterStatusActivityAt(at, deps, `${transientPath}.at`),
-      };
+function settledLine(u: FooterActivitySettled, deps: ActivityDeps, path: string): DrawnLine {
+  const source = requireCase(u.source, `${path}.source`);
+  switch (source.case) {
+    case "sentence":
+      return { arm: source.case, line: textLine("footer-activity-sentence", source.value.text), age: null };
+    case "usage":
+      return usageLine(source.value, deps, `${path}.usage`);
+    default: {
+      const other: { case: string } = source;
+      return unreachableArm(`${path}.source`, other.case);
     }
-    log.debug(
-      "the transient {case} has lapsed; drawing the enduring line",
-      {
-        operation: "footer.strip.transient-lapsed",
-        context: { kind: kind.case, expires_at_ms: expiresAtMs, now_ms: nowMs },
-      }, { case: kind.case },
-    );
   }
+}
+
+/** A fault's one plain-English cause, verbatim, and how long it has stood. */
+function causeLine(u: FooterActivityCause, deps: ActivityDeps, path: string): DrawnLine {
   return {
-    tier: "enduring",
-    arm: "enduring",
-    line: drawFooterActivityEnduring(enduring, deps, `${path}.enduring`),
-    age: null,
+    arm: "cause",
+    line: textLine("footer-activity-cause", u.text),
+    age: drawFooterStatusActivityAt(requireMessage(u.at, `${path}.at`), deps, `${path}.at`),
   };
 }
 
-// ---- the salient tier -------------------------------------------------------
+/** A running turn: the usage, or how long the vendor has said nothing. */
+function workingLine(u: FooterStatusWorkingActivity, deps: ActivityDeps, path: string): DrawnLine {
+  const line = requireCase(u.line, `${path}.line`);
+  switch (line.case) {
+    case "usage":
+      return usageLine(line.value, deps, `${path}.usage`);
+    case "vendorSilence":
+      // THE VENDOR'S SILENCE IS ITS OWN AGE: the line reads "no API response
+      // for 1m 12s", so a trailing "· 1m 12s ago" would say it twice.
+      return {
+        arm: line.case,
+        line: drawFooterStatusActivityVendorSilence(line.value, deps, `${path}.vendor_silence`),
+        age: null,
+      };
+    default: {
+      const other: { case: string } = line;
+      return unreachableArm(`${path}.line`, other.case);
+    }
+  }
+}
 
-/** The one standing salient line, by kind. */
-function drawSalientKind(
-  kind: FooterSalient["kind"] & { case: string },
-  deps: ActivityDeps,
-  path: string,
-): HTMLElement {
-  switch (kind.case) {
-    case "update":
-      return drawFooterStatusActivityUpdate(kind.value, path);
-    case "queryDied":
-      return drawFooterStatusActivityQueryDied(kind.value);
-    case "compaction":
-      return drawFooterStatusActivityCompaction(kind.value);
-    case "retrying":
-      return drawFooterStatusActivityRetrying(kind.value, deps, path);
+/** What the client says while an interrupt lands. */
+export const INTERRUPTING_TEXT = "stopping the current turn…";
+
+/** A parked session: its wakeup, the interrupt landing, or the usage. */
+function waitingLine(u: FooterStatusWaitingActivity, deps: ActivityDeps, path: string): DrawnLine {
+  const line = requireCase(u.line, `${path}.line`);
+  switch (line.case) {
     case "wakeup":
-      return drawFooterStatusActivityWakeup(kind.value, deps, path);
-    case "gatedCall":
-      return drawFooterStatusActivityGatedCall(kind.value);
-    case "questionLead":
-      return drawFooterStatusActivityQuestionLead(kind.value);
-    case "blockedOnUser":
-      return drawFooterStatusActivityBlockedOnUser(kind.value);
-    case "coldGateCost":
-      return drawFooterStatusActivityColdGateCost(kind.value);
+      return { arm: line.case, line: drawFooterStatusActivityWakeup(line.value, deps, `${path}.wakeup`), age: null };
     case "interrupting":
-      return drawFooterStatusActivityInterrupting(kind.value);
+      return { arm: line.case, line: textLine("footer-activity-interrupting", INTERRUPTING_TEXT), age: null };
+    case "usage":
+      return usageLine(line.value, deps, `${path}.usage`);
+    default: {
+      const other: { case: string } = line;
+      return unreachableArm(`${path}.line`, other.case);
+    }
+  }
+}
+
+/** A merge in flight: its step's own line, or the usage for a step with none. */
+function mergingLine(u: FooterStatusMergingActivity, deps: ActivityDeps, path: string): DrawnLine {
+  const line = requireCase(u.line, `${path}.line`);
+  switch (line.case) {
+    case "step": {
+      const at = `${path}.step.at`;
+      const step = drawMergingStep(line.value, `${path}.step`);
+      return { ...step, age: drawFooterStatusActivityAt(requireMessage(line.value.at, at), deps, at) };
+    }
+    case "usage":
+      return usageLine(line.value, deps, `${path}.usage`);
+    default: {
+      const other: { case: string } = line;
+      return unreachableArm(`${path}.line`, other.case);
+    }
+  }
+}
+
+/** The step's line: the step itself, or the ask the merge's own agent waits on. */
+function drawMergingStep(u: FooterStatusMergingLine, path: string): Pick<DrawnLine, "arm" | "line"> {
+  const line = requireCase(u.line, `${path}.line`);
+  switch (line.case) {
     case "mergeStep":
-      return drawFooterStatusActivityMergeStep(kind.value, path);
-    case "authenticating":
-      return drawFooterStatusActivityAuthenticating(kind.value);
-    case "fault":
-      return drawFooterStatusActivityFault(kind.value);
-    case "startFailed":
-      return drawFooterStatusActivityStartFailed(kind.value);
-    case "vendorStart":
-      return drawFooterStatusActivityVendorStart(kind.value);
-    case "turnEnded":
-      return drawFooterStatusActivityTurnEnded(kind.value, deps, path);
-    case "offline":
-      return drawFooterStatusActivityNetworkOffline(kind.value);
-    case "finishBlocked":
-      return drawFooterStatusActivityFinishBlocked(kind.value);
-    case "notification":
-      return drawFooterStatusActivityNotification(kind.value);
+      return { arm: line.case, line: drawFooterStatusActivityMergeStep(line.value, `${path}.merge_step`) };
+    case "gatedCall":
+      return { arm: line.case, line: drawFooterStatusActivityGatedCall(line.value) };
+    case "questionLead":
+      return { arm: line.case, line: drawFooterStatusActivityQuestionLead(line.value) };
     default: {
-      const other: { case: string } = kind;
-      return unreachableArm(path, other.case);
+      const other: { case: string } = line;
+      return unreachableArm(`${path}.line`, other.case);
+    }
+  }
+}
+
+/** A vendor that cannot serve: why, or the retry in progress. */
+function vendorFaultLine(u: FooterStatusVendorFaultActivity, deps: ActivityDeps, path: string): DrawnLine {
+  const line = requireCase(u.line, `${path}.line`);
+  switch (line.case) {
+    case "cause":
+      return vendorCauseLine(line.value, deps, `${path}.cause`);
+    case "retrying":
+      return { arm: line.case, line: drawFooterStatusActivityRetrying(line.value, deps, `${path}.retrying`), age: null };
+    default: {
+      const other: { case: string } = line;
+      return unreachableArm(`${path}.line`, other.case);
     }
   }
 }
 
 /**
- * What the shim observed of the unreachable network, verbatim, then the
- * pending retry when one waits for the network: a failed turn agent-repl
- * retries draws no failure in the feed, so this line is where it is
- * accounted for (owner ruling, 2026-11-15).
+ * Why the vendor cannot serve. A rate limit or an overload that stated a wait
+ * counts down to its end beside the cause, then says the wait is over.
  */
-export function drawFooterStatusActivityNetworkOffline(u: FooterStatusActivityNetworkOffline): HTMLElement {
-  const line = textLine("footer-activity-network-offline", u.text);
+function vendorCauseLine(u: FooterStatusVendorFaultCause, deps: ActivityDeps, path: string): DrawnLine {
+  const cause = causeLine(requireMessage(u.cause, `${path}.cause`), deps, `${path}.cause`);
+  if (u.retryAt === undefined) return cause;
+  const atMs = msOf(u.retryAt.atMs, `${path}.retry_at.at_ms`);
+  cause.line.append(
+    " · ",
+    footerClockSpan(deps.ctx.ticker, "countdown", "footer-turn-retry", (span, nowMs) => {
+      const remaining = atMs - nowMs;
+      span.toggleAttribute("data-ready", remaining <= 0);
+      span.textContent = remaining > 0 ? `retry in ${remainingLabel(remaining)}` : "ready to retry";
+    }),
+  );
+  return cause;
+}
+
+/**
+ * The unreachable network, then the pending retry when one waits for it: a
+ * failed turn agent-repl retries draws no failure in the feed, so this line is
+ * where it is accounted for (owner ruling, 2026-11-15).
+ */
+function networkFaultLine(u: FooterStatusNetworkFaultActivity, deps: ActivityDeps, path: string): DrawnLine {
+  const cause = causeLine(requireMessage(u.cause, `${path}.cause`), deps, `${path}.cause`);
   if (u.retry !== undefined) {
-    line.appendChild(textLine("footer-activity-network-offline-retry", " · retrying when the network returns"));
+    cause.line.append(textLine("footer-activity-network-retry", " · retrying when the network returns"));
   }
-  return line;
+  return cause;
 }
 
-/** The agent's push notification, verbatim. */
-export function drawFooterStatusActivityNotification(
-  u: FooterStatusActivityNotification,
-): HTMLElement {
-  return textLine("footer-activity-notification", u.text);
+/** What blocks the workspace's finish, verbatim, and since when. */
+function finishingLine(u: FooterStatusFinishingActivity, deps: ActivityDeps, path: string): DrawnLine {
+  const blockers = requireMessage(u.blockers, `${path}.blockers`);
+  return {
+    arm: "blockers",
+    line: textLine("footer-activity-blockers", blockers.text),
+    age: drawFooterStatusActivityAt(requireMessage(u.at, `${path}.at`), deps, `${path}.at`),
+  };
 }
 
-// ---- the transient tier -----------------------------------------------------
+// ---- the account's usage ----------------------------------------------------
+
+/** The usage line before anything is known of the account's usage. */
+export const USAGE_UNOBSERVED_TEXT = "usage not yet seen for this account";
 
 /**
- * One transient line, with the subagent it came from in front when it came
- * from one: "Explore · write the tests · 3/7". The label is an identity, so it wears
- * the identity colour; the main agent's work carries no prefix.
- */
-export function drawFooterActivityTransient(
-  u: FooterActivityTransient,
-  deps: AllowanceDeps,
-  path: string,
-): HTMLElement {
-  const kind = requireCase(u.kind, `${path}.kind`);
-  const body = drawTransientKind(kind, deps, `${path}.${kind.case}`);
-  if (u.agent === undefined) return body;
-  const line = document.createElement("span");
-  line.className = "footer-activity-transient";
-  const agent = document.createElement("span");
-  agent.className = `footer-activity-agent ${activityDatumClass("agent")}`;
-  agent.setAttribute("data-datum", "agent");
-  agent.textContent = u.agent.label;
-  line.appendChild(agent);
-  line.appendChild(document.createTextNode(" · "));
-  line.appendChild(body);
-  return line;
-}
-
-/** One transient's line, by kind. */
-function drawTransientKind(
-  kind: FooterActivityTransient["kind"] & { case: string },
-  deps: AllowanceDeps,
-  path: string,
-): HTMLElement {
-  switch (kind.case) {
-    case "task":
-      return drawFooterActivityTransientTask(kind.value);
-    case "hook":
-      return drawFooterActivityTransientHook(kind.value);
-    case "contextInjected":
-      return drawFooterActivityTransientContextInjected(kind.value);
-    case "fault":
-      return drawFooterStatusActivityFault(kind.value);
-    case "daemonWarning":
-      return drawFooterActivityTransientDaemonWarning(kind.value);
-    case "daemonError":
-      return drawFooterActivityTransientDaemonError(kind.value);
-    case "sessionChange":
-      return drawFooterActivityTransientSessionChange(kind.value);
-    case "updated":
-      return drawFooterActivityTransientUpdated(kind.value, path);
-    case "networkResume":
-      return drawFooterActivityTransientNetworkResume(kind.value, deps, path);
-    case "compactionConcluded":
-      return drawFooterActivityTransientCompactionConcluded(kind.value);
-    case "apiRestored":
-      return drawFooterActivityTransientApiRestored(kind.value);
-    case "editorNotice":
-      return drawFooterActivityTransientEditorNotice(kind.value);
-    default: {
-      const other: { case: string } = kind;
-      return unreachableArm(path, other.case);
-    }
-  }
-}
-
-/**
- * The task tracker moving: the task's subject, then the tracker's progress
- * "3/7" as the figure it is — the tasks chip's own fraction.
- */
-export function drawFooterActivityTransientTask(
-  u: FooterActivityTransientTask,
-): HTMLElement {
-  const line = document.createElement("span");
-  line.className = "footer-activity-task";
-  line.appendChild(document.createTextNode(`${u.subject} · `));
-  const progress = document.createElement("span");
-  progress.className = activityDatumClass("count");
-  progress.setAttribute("data-datum", "count");
-  progress.textContent = `${u.completed}/${u.total}`;
-  line.appendChild(progress);
-  return line;
-}
-
-/** The running hook's name. */
-export function drawFooterActivityTransientHook(
-  u: FooterActivityTransientHook,
-): HTMLElement {
-  return textLine("footer-activity-hook", u.name);
-}
-
-/** The injected item's composed line, verbatim. */
-export function drawFooterActivityTransientContextInjected(
-  u: FooterActivityTransientContextInjected,
-): HTMLElement {
-  return textLine("footer-activity-context-injected", u.text);
-}
-
-/** A daemon warning: the operation its record names, then its message. */
-export function drawFooterActivityTransientDaemonWarning(
-  u: FooterActivityTransientDaemonWarning,
-): HTMLElement {
-  return textLine(
-    "footer-activity-daemon-warning",
-    `${u.operation} · ${u.message}`,
-  );
-}
-
-/** A daemon error that blocks nothing: the operation, then its message. */
-export function drawFooterActivityTransientDaemonError(
-  u: FooterActivityTransientDaemonError,
-): HTMLElement {
-  return textLine(
-    "footer-activity-daemon-error",
-    `${u.operation} · ${u.message}`,
-  );
-}
-
-/**
- * A compaction's concluded outcome ("compacted and resumed (101.6k → 12.4k) ·
- * claude-sonnet-5 spent 104.3k tokens"), in the running compaction line's own
- * class, so the outcome reads as that line's last word rather than a new kind
- * of line. Drawn from its parts when it names the summarizer's spend, so the
- * spend takes the cold gate's gradient; verbatim otherwise.
- */
-export function drawFooterActivityTransientCompactionConcluded(
-  u: FooterActivityTransientCompactionConcluded,
-): HTMLElement {
-  return compactionLine(u.text, u.parts, "FooterActivityTransientCompactionConcluded.parts");
-}
-
-/** A session setting's change, as the daemon composed it. */
-export function drawFooterActivityTransientSessionChange(
-  u: FooterActivityTransientSessionChange,
-): HTMLElement {
-  return textLine("footer-activity-session-change", u.text);
-}
-
-/**
- * A FINISHED DEPLOY: "agent-repl hot reloaded", then what it left for later on this
- * workspace — the deploy line's own shape and hooks (`.footer-activity-update`,
- * `data-phase="updated"`), since it is that line's last word, now announced by
- * the successor as a transient.
- */
-/** The finished deploy's words (owner ruling 2026-10-06: "updated" alone named nothing). */
-export const UPDATED_TEXT = "agent-repl hot reloaded";
-
-export function drawFooterActivityTransientUpdated(
-  u: FooterActivityTransientUpdated,
-  path: string,
-): HTMLElement {
-  const line = document.createElement("span");
-  line.className = "footer-activity-update";
-  line.setAttribute("data-phase", "updated");
-  line.appendChild(document.createTextNode(UPDATED_TEXT));
-  appendUpdateNotes(line, u.notes, path);
-  return line;
-}
-
-/**
- * The retried vendor call answering: "API answering again after 8 failed
- * attempts", the count the retrying line last stood at.
- */
-export function drawFooterActivityTransientApiRestored(
-  u: FooterActivityTransientApiRestored,
-): HTMLElement {
-  return textLine(
-    "footer-activity-api-restored",
-    `API answering again after ${u.failedAttempts} failed ${pluralNoun(u.failedAttempts, "attempt")}`,
-  );
-}
-
-/**
- * An edge of a background subagent's wait for the API: "network resume ·
- * waiting · gives up in 24m", "network resume · resumed", "network resume ·
- * gave up", "network resume · abandoned · <the shim's reason>".
- *
- * EVERY WORD IS AN ARM NAME, lowercase with spaces — the kind's, then the
- * edge's — by the rule the deploy line already follows; the give-up deadline
- * is shipped as an instant and counts down here.
- */
-export function drawFooterActivityTransientNetworkResume(
-  u: FooterActivityTransientNetworkResume,
-  deps: AllowanceDeps,
-  path: string,
-): HTMLElement {
-  const edge = requireCase(u.edge, `${path}.edge`);
-  const line = document.createElement("span");
-  line.className = "footer-activity-network-resume";
-  line.setAttribute("data-edge", edge.case);
-  line.appendChild(
-    document.createTextNode(
-      `${statusWords("networkResume")} · ${statusWords(edge.case)}`,
-    ),
-  );
-  switch (edge.case) {
-    case "waiting":
-      line.appendChild(document.createTextNode(" · "));
-      line.appendChild(
-        drawGivesUpCountdown(
-          edge.value.givesUpAtMs,
-          deps,
-          `${path}.waiting.gives_up_at_ms`,
-        ),
-      );
-      return line;
-    case "abandoned":
-      line.appendChild(document.createTextNode(` · ${edge.value.reason}`));
-      return line;
-    case "resumed":
-    case "gaveUp":
-      return line;
-    default: {
-      const other: { case: string } = edge;
-      return unreachableArm(`${path}.edge`, other.case);
-    }
-  }
-}
-
-/**
- * "gives up in 24m", ticking down to the shim's give-up instant at minute
- * resolution — the usage resets' countdown, since the wait runs for minutes.
- * Shared by the network-resume transient and the agents panel's waiting row,
- * which say the same deadline.
- */
-export function drawGivesUpCountdown(
-  givesUpAtMs: bigint,
-  deps: AllowanceDeps,
-  path: string,
-): HTMLElement {
-  const deadlineMs = msOf(givesUpAtMs, path);
-  return footerClockSpan(
-    deps.ctx.ticker,
-    "countdown",
-    "footer-gives-up",
-    (span, nowMs) => {
-      span.textContent = `gives up in ${formatCountdown(deadlineMs - nowMs)}`;
-    },
-  );
-}
-
-// ---- the enduring tier ------------------------------------------------------
-
-/**
- * THE ENDURING LINE: the account's usage. Its allowances read "weekly 12% ·
- * resets in 3d | overage 4% · resets in 2h 5m", and an account billed by its
- * spend reads "$1,993.96 of $12,000 this month". It is always true while it
- * stands, so it carries no age.
+ * THE ACCOUNT'S USAGE. Its allowances read "weekly 12% · resets in 3d |
+ * overage 4% · resets in 2h 5m", and an account billed by its spend reads
+ * "$1,993.96 of $12,000 this month".
  *
  * IT IS NEVER EMPTY (owner ruling, 2026-10-06): an account never observed
  * reads "usage not yet seen for this account".
  * The figures ellipsize (in the fixed order of `orderedAllowances`) inside an
  * inline flex box no wider than the cell.
  */
-export function drawFooterActivityEnduring(
-  u: FooterActivityEnduring,
-  deps: AllowanceDeps,
+export function drawFooterActivityUsage(
+  u: FooterActivityUsage,
+  deps: ActivityDeps,
   path: string,
 ): HTMLElement {
   const line = document.createElement("span");
-  line.className = "footer-activity-enduring";
+  line.className = "footer-activity-usage";
   const chosen = requireCase(u.line, `${path}.line`);
   line.setAttribute("data-line", chosen.case);
   switch (chosen.case) {
-    case "usage":
-      for (const part of drawFooterActivityEnduringUsage(
-        chosen.value,
-        deps,
-        `${path}.usage`,
-      )) {
-        line.appendChild(part);
-      }
+    case "figures":
+      line.append(...drawFooterActivityUsageFigures(chosen.value, deps, `${path}.figures`));
       break;
     case "unobserved":
-      line.textContent = ENDURING_UNOBSERVED_TEXT;
+      line.textContent = USAGE_UNOBSERVED_TEXT;
       break;
     default: {
       const other: { case: string } = chosen;
@@ -770,38 +359,32 @@ export function drawFooterActivityEnduring(
   return line;
 }
 
-/** The enduring line before anything is known of the account's usage. */
-export const ENDURING_UNOBSERVED_TEXT = "usage not yet seen for this account";
-
 /**
- * The usage line: EVERY window the vendor figured, in the fixed order of
- * `orderedAllowances`.
+ * The usage line's figures: EVERY window the vendor figured, in the fixed
+ * order of `orderedAllowances`.
  *
  * AN ALLOWANCE THE PRODUCER LEFT UNSET IS DRAWN ABSENT, never required: a
  * figure nobody reported is never drawn. The overage window is drawn beside
  * the other two when the vendor reported one, which most accounts never do,
  * and the monthly spend when a plan-usage read stated one.
  *
- * THE STRIP DRAWS THE FIGURES LAST READ AND THE AGE OF THAT READING, never a
- * "usage unread" caveat (owner ruling of 2026-09-15).
+ * THE STRIP DRAWS THE FIGURES LAST READ, never a "usage unread" caveat (owner
+ * ruling of 2026-09-15).
  */
-export function drawFooterActivityEnduringUsage(
-  u: FooterActivityEnduringUsage,
-  deps: AllowanceDeps,
+export function drawFooterActivityUsageFigures(
+  u: FooterActivityUsageFigures,
+  deps: ActivityDeps,
   path: string,
 ): HTMLElement[] {
-  const parts: HTMLElement[] = [];
   const ordered = orderedAllowances(u);
-  if (ordered.length > 0) {
-    const figures = document.createElement("span");
-    figures.className = "footer-rate-figures";
-    ordered.forEach((allowance, index) => {
-      if (index > 0) figures.append(...drawFooterRateDivider());
-      figures.appendChild(drawLabelledAllowance(allowance, deps, path));
-    });
-    parts.push(figures);
-  }
-  return parts;
+  if (ordered.length === 0) return [];
+  const figures = document.createElement("span");
+  figures.className = "footer-rate-figures";
+  ordered.forEach((allowance, index) => {
+    if (index > 0) figures.append(...drawFooterRateDivider());
+    figures.appendChild(drawLabelledAllowance(allowance, deps, path));
+  });
+  return [figures];
 }
 
 /**
@@ -812,7 +395,7 @@ export function drawFooterActivityEnduringUsage(
 export const FOOTER_RATE_SEPARATOR_GAP = "\u00a0".repeat(3);
 
 /**
- * Everything drawn between two allowances on the enduring usage line: the
+ * Everything drawn between two allowances on the usage line: the
  * gap, the "|", the gap. The one place the divider is composed, so no caller
  * can space it differently.
  */
@@ -825,7 +408,7 @@ export function drawFooterRateDivider(): [string, HTMLElement, string] {
 }
 
 /**
- * The "|" between two allowances on the enduring usage line, drawn blue
+ * The "|" between two allowances on the usage line, drawn blue
  * (`--footer-rate-separator`) and bold so the figures it divides read as
  * separate windows (owner rulings, 2026-09-30 and 2026-10-02). The gaps around
  * it stay the line's (`drawFooterRateDivider`).
@@ -881,7 +464,7 @@ export type LabelledAllowance =
  * `drawLabelledAllowance`.
  */
 export function orderedAllowances(
-  u: FooterActivityEnduringUsage,
+  u: FooterActivityUsageFigures,
 ): LabelledAllowance[] {
   const present: LabelledAllowance[] = [];
   if (u.weekly !== undefined)
@@ -900,7 +483,7 @@ export function orderedAllowances(
  */
 export function drawLabelledAllowance(
   allowance: LabelledAllowance,
-  deps: AllowanceDeps,
+  deps: ActivityDeps,
   path: string,
 ): HTMLElement {
   const at = `${path}.${allowance.label}`;
@@ -920,7 +503,7 @@ export function drawLabelledAllowance(
 
 /**
  * The space between the spent figure and the words after it: a NO-BREAK
- * space, because the enduring line is an inline flex box and an ordinary space
+ * space, because the usage line is an inline flex box and an ordinary space
  * leading the text after the figure is collapsed away (the same reason
  * `FOOTER_RATE_SEPARATOR_GAP` is one).
  */
@@ -991,36 +574,6 @@ export function formatMoney(m: FooterMoney, path: string): string {
 
 // ---- the kinds' lines -------------------------------------------------------
 
-/**
- * The compaction's own progress line, verbatim.
- *
- * BOTH COMPACTIONS SPEAK THROUGH IT — the vendor's auto-compaction and the cold
- * gate's "compact and resume" — and both draw under the existing
- * `working · compacting` step. The daemon composes the sentence out of the
- * phase it is in; this end adds no word of its own. It stands only while the
- * compaction RUNS: the concluded outcome is the transient
- * `compaction_concluded` (`drawFooterActivityTransientCompactionConcluded`).
- */
-export function drawFooterStatusActivityCompaction(
-  u: FooterStatusActivityCompaction,
-): HTMLElement {
-  return compactionLine(u.text, u.parts, "FooterStatusActivityCompaction.parts");
-}
-
-/**
- * A compaction line, running or concluded: from its parts when it names what
- * the summary cost, so the spend wears the cold gate's gradient; verbatim when
- * it names no spend.
- */
-function compactionLine(
-  text: string,
-  parts: FooterColdGateFiguredLine | undefined,
-  path: string,
-): HTMLElement {
-  if (parts === undefined) return textLine("footer-activity-compaction", text);
-  return coldGateFiguredLine("footer-activity-compaction", text, parts, path);
-}
-
 /** The gated call's composed line, verbatim. */
 export function drawFooterStatusActivityGatedCall(
   u: FooterStatusActivityGatedCall,
@@ -1035,116 +588,11 @@ export function drawFooterStatusActivityQuestionLead(
   return textLine("footer-activity-question-lead", u.text);
 }
 
-/** The vendor's requires-action detail, verbatim. */
-export function drawFooterStatusActivityBlockedOnUser(
-  u: FooterStatusActivityBlockedOnUser,
-): HTMLElement {
-  return textLine("footer-activity-blocked-on-user", u.detail);
-}
-
-/**
- * The cold gate's composed cost line, drawn from its parts so the token figure
- * takes its color: the cold-gate gradient over its window fill
- * (`coldGateFigureColor`, the same call the docked gate's figure makes). The
- * parts must make exactly the composed line; a line that does not is refused.
- */
-export function drawFooterStatusActivityColdGateCost(
-  u: FooterStatusActivityColdGateCost,
-): HTMLElement {
-  return coldGateFiguredLine("footer-activity-cold-gate-cost", u.text, u, "FooterStatusActivityColdGateCost");
-}
-
-/** The interrupting line, verbatim. */
-export function drawFooterStatusActivityInterrupting(
-  u: FooterStatusActivityInterrupting,
-): HTMLElement {
-  return textLine("footer-activity-interrupting", u.text);
-}
-
-/** The dead-query line, verbatim. */
-export function drawFooterStatusActivityQueryDied(
-  u: FooterStatusActivityQueryDied,
-): HTMLElement {
-  return textLine("footer-activity-query-died", u.text);
-}
-
-/**
- * The bring-up failure: the daemon's composed cause, verbatim. A failed
- * bring-up never drops held prompts any more (they wait "after reconnect"), so
- * the line says only what failed.
- */
-export function drawFooterStatusActivityStartFailed(
-  u: FooterStatusActivityStartFailed,
-): HTMLElement {
-  return textLine("footer-activity-start-failed", u.detail);
-}
-
-/**
- * The vendor's start standing: retrying, refused, or given up. The daemon
- * composes the whole line (attempt, cause, and the restart binding where one
- * applies), so it is drawn verbatim.
- */
-/**
- * A TURN FAULT'S LINE (owner ruling, 2026-10-06): the daemon's per-cause
- * sentence for how the last turn ended, verbatim, the same sentence the feed's
- * turn-end row carries. A rate limit or an overload that stated a wait counts
- * down to it beside the sentence, then says the wait is over.
- */
-export function drawFooterStatusActivityTurnEnded(
-  u: FooterStatusActivityTurnEnded,
-  deps: AllowanceDeps,
-  path: string,
-): HTMLElement {
-  const line = document.createElement("span");
-  line.className = "footer-activity-turn-ended";
-  line.append(document.createTextNode(u.text));
-  if (u.retryAt !== undefined) {
-    const atMs = msOf(u.retryAt.atMs, `${path}.retry_at.at_ms`);
-    line.append(document.createTextNode(" · "));
-    line.append(
-      footerClockSpan(deps.ctx.ticker, "countdown", "footer-turn-retry", (span, nowMs) => {
-        const remaining = atMs - nowMs;
-        span.toggleAttribute("data-ready", remaining <= 0);
-        span.textContent = remaining > 0 ? `retry in ${remainingLabel(remaining)}` : "ready to retry";
-      }),
-    );
-  }
-  return line;
-}
-
-export function drawFooterStatusActivityVendorStart(
-  u: FooterStatusActivityVendorStart,
-): HTMLElement {
-  return textLine("footer-activity-vendor-start", u.text);
-}
-
-/**
- * A STANDING DAEMON FAULT: the kind, then what it says.
- *
- * Drawn in the same cell and the same style as the bring-up failure beside it,
- * because it is the same thing said about the other eighteen fault kinds — the
- * owner's ruling of 2026-09-13 is that every one of them reaches the strip.
- *
- * THE KIND IS RENDERED LOWERCASE WITH SPACES, footer.proto's rule for the arm
- * cells applied to the one activity field that carries an arm's name. The
- * detail is the daemon's own composed sentence, drawn verbatim; a kind whose
- * name says the whole thing carries none, and the line is then the kind alone
- * rather than a dangling separator.
- */
-export function drawFooterStatusActivityFault(
-  u: FooterStatusActivityFault,
-): HTMLElement {
-  const kind = u.kind.replace(/_/g, " ");
-  if (u.detail === "") return textLine("footer-activity-fault", kind);
-  return textLine("footer-activity-fault", `${kind} · ${u.detail}`);
-}
-
 /**
  * A DEPLOY'S PROGRESS: the phase, then what it acts on, then what the deploy
  * left for later on this workspace — "building · shim, webapp, daemon",
- * "waiting · 1 turn, 2 background · shim when idle". A FINISHED deploy is not
- * a phase of this standing line but the transient `updated` kind
- * (`drawFooterActivityTransientUpdated`), which ends in the same notes.
+ * "waiting · 1 turn, 2 background · shim when idle". A FINISHED deploy is
+ * not drawn: the daemon clears the strip's deploy field with it.
  *
  * Every word is an arm NAME, rendered lowercase with spaces by the same rule
  * the status cells follow (footer.proto); the daemon composes no sentence for
@@ -1192,8 +640,7 @@ export function drawFooterStatusActivityUpdate(
 
 /**
  * " · shim when idle" — what a deploy left for later on this workspace, by arm
- * name. The standing deploy line and the finished deploy's transient both end
- * in it.
+ * name.
  */
 function appendUpdateNotes(
   line: HTMLElement,
@@ -1242,23 +689,8 @@ function appendWaitingCounts(
   }
 }
 
-/** The finish-blocked reasons, verbatim. */
-export function drawFooterStatusActivityFinishBlocked(
-  u: FooterStatusActivityFinishBlocked,
-): HTMLElement {
-  return textLine("footer-activity-finish-blocked", u.text);
-}
-
-/** The auth prompt line, verbatim. */
-export function drawFooterStatusActivityAuthenticating(
-  u: FooterStatusActivityAuthenticating,
-): HTMLElement {
-  return textLine("footer-activity-authenticating", u.line);
-}
-
 /**
- * The vendor call being retried: "attempt 9 of 11 · next try in 12s ·
- * overloaded". The attempt is the request's own count, the first retry its
+ * The vendor call being retried: "attempt 9 of 11 · next try in 12s". The attempt is the request's own count, the first retry its
  * second attempt, and the limit the vendor's own, drawn only when it stated
  * one. It read "retry #2" for the first retry until 2026-10-21: an attempt
  * number under a retry's name.
@@ -1272,7 +704,7 @@ export function drawFooterStatusActivityAuthenticating(
  */
 export function drawFooterStatusActivityRetrying(
   u: FooterStatusActivityRetrying,
-  deps: AllowanceDeps,
+  deps: ActivityDeps,
   path: string,
 ): HTMLElement {
   const line = document.createElement("span");
@@ -1307,24 +739,22 @@ export function drawFooterStatusActivityRetrying(
     case undefined:
       break;
   }
-  line.appendChild(document.createTextNode(` · ${u.status}`));
   return line;
 }
 
 /**
  * The vendor's silence under the `waiting` step: "no API response for 1m 12s
  * · response not started · last heard: read finished". The silence counts up
- * from the salient's instant, the moment the vendor was last heard from, on
+ * from `heard_at`, the moment the vendor was last heard from, on
  * the shared ticker. Where the response stands is the arm the daemon set; what
  * was last heard is the daemon's words, drawn verbatim.
  */
 export function drawFooterStatusActivityVendorSilence(
   u: FooterStatusActivityVendorSilence,
-  at: FooterStatusActivityAt,
-  deps: AllowanceDeps,
+  deps: ActivityDeps,
   path: string,
 ): HTMLElement {
-  const heardMs = msOf(at.atMs, `${path}.at.at_ms`);
+  const heardMs = msOf(requireMessage(u.heardAt, `${path}.heard_at`).atMs, `${path}.heard_at.at_ms`);
   const response = requireCase(u.response, `${path}.response`);
   let stage: string;
   switch (response.case) {
@@ -1360,7 +790,7 @@ export function drawFooterStatusActivityVendorSilence(
  */
 function drawNextAttempt(
   u: FooterStatusActivityAt,
-  deps: AllowanceDeps,
+  deps: ActivityDeps,
   path: string,
 ): HTMLElement {
   return footerCountdownSpan(
@@ -1378,7 +808,7 @@ function drawNextAttempt(
  */
 export function drawFooterStatusActivityWakeup(
   u: FooterStatusActivityWakeup,
-  deps: AllowanceDeps,
+  deps: ActivityDeps,
   path: string,
 ): HTMLElement {
   const line = document.createElement("span");
@@ -1422,7 +852,7 @@ export function drawFooterStatusActivityWakeup(
 export function drawFooterAllowance(
   u: FooterAllowance,
   label: string,
-  deps: AllowanceDeps,
+  deps: ActivityDeps,
   path: string,
 ): HTMLElement {
   return drawAllowanceCell(u, label, [], false, deps, path);
@@ -1446,7 +876,7 @@ export function drawFooterAllowance(
  */
 export function drawFooterWeeklyAllowance(
   u: FooterWeeklyAllowance,
-  deps: AllowanceDeps,
+  deps: ActivityDeps,
   path: string,
 ): HTMLElement {
   const models =
@@ -1481,7 +911,7 @@ export const WEEKLY_OVERALL_TEXT = " (overall)";
  */
 function drawWeeklyModels(
   u: FooterWeeklyModelAllowances,
-  deps: AllowanceDeps,
+  deps: ActivityDeps,
   path: string,
 ): HTMLElement {
   const present: [string, FooterAllowance][] = [];
@@ -1505,7 +935,7 @@ function drawWeeklyModels(
 function drawWeeklyModel(
   u: FooterAllowance,
   model: string,
-  deps: AllowanceDeps,
+  deps: ActivityDeps,
   path: string,
 ): HTMLElement {
   const span = document.createElement("span");
@@ -1581,7 +1011,7 @@ function drawAllowanceCell(
   label: string,
   between: Node[],
   paced: boolean,
-  deps: AllowanceDeps,
+  deps: ActivityDeps,
   path: string,
 ): HTMLElement {
   const span = document.createElement("span");
@@ -1692,7 +1122,7 @@ function allowanceStatusTitle(
  */
 export function drawFooterStatusActivityAt(
   u: FooterStatusActivityAt,
-  deps: AllowanceDeps,
+  deps: ActivityDeps,
   path: string,
 ): HTMLElement {
   return footerAgeSpan(deps.ctx.ticker, msOf(u.atMs, `${path}.at_ms`));
@@ -1727,12 +1157,23 @@ export function footerCountdownSpan(
   });
 }
 
-/** The editor's composer notice, verbatim, as the composer's mode line used to say it. */
-export function drawFooterActivityTransientEditorNotice(
-  u: FooterActivityTransientEditorNotice,
+/**
+ * "gives up in 24m", ticking down to the shim's give-up instant at minute
+ * resolution — the usage resets' countdown, since the wait runs for minutes.
+ * Drawn on the agents panel's waiting row.
+ */
+export function drawGivesUpCountdown(
+  givesUpAtMs: bigint,
+  deps: ActivityDeps,
+  path: string,
 ): HTMLElement {
-  const line = document.createElement("span");
-  line.className = "footer-activity-editor-notice";
-  line.textContent = u.text;
-  return line;
+  const deadlineMs = msOf(givesUpAtMs, path);
+  return footerClockSpan(
+    deps.ctx.ticker,
+    "countdown",
+    "footer-gives-up",
+    (span, nowMs) => {
+      span.textContent = `gives up in ${formatCountdown(deadlineMs - nowMs)}`;
+    },
+  );
 }

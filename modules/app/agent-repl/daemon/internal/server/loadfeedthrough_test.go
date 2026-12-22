@@ -119,10 +119,10 @@ func TestLoadFeedThroughNotFoundIsAFooterFaultLine(t *testing.T) {
 	// Act.
 	h.loadThrough(t, feedIDFor(testWorkspaceID))
 
-	// Assert: non-escalating, so a transient line.
+	// Assert: non-escalating, so it claims no status.
 	faults := h.Footer.openedFaults()
 	if len(faults) != 1 || faults[0].Kind != faultFeedEntryNotFound || faults[0].Status != "" {
-		t.Fatalf("footer faults = %+v, want one transient feed_entry_not_found", faults)
+		t.Fatalf("footer faults = %+v, want one non-escalating feed_entry_not_found", faults)
 	}
 }
 

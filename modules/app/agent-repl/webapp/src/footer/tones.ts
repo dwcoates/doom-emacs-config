@@ -73,13 +73,12 @@ export function stepWithinGrace(step: { case: string; value?: unknown } | undefi
 }
 
 /** The typed datums an activity line colours. */
-export type ActivityDatum = "sha" | "agent" | "attempt" | "count" | "position";
+export type ActivityDatum = "sha" | "attempt" | "count" | "position";
 
 /**
  * The colour a typed datum takes inside an activity line.
  *
- * A sha and a transient's subagent label NAME something and take the identity
- * blue; every other datum is a FIGURE the reader is watching move (a retry's
+ * A sha NAMES something and takes the identity blue; every other datum is a FIGURE the reader is watching move (a retry's
  * attempt, a queue place) and takes the figure yellow, so the line reads as
  * one kind of thing with one exception rather than as five competing colours.
  * A percentage is the exception to the table: its colour says how full it is
@@ -87,7 +86,6 @@ export type ActivityDatum = "sha" | "agent" | "attempt" | "count" | "position";
  */
 const ACTIVITY_DATUM_COLOR: Readonly<Record<ActivityDatum, Color>> = Object.freeze({
   sha: "blue",
-  agent: "blue",
   attempt: "yellow",
   count: "yellow",
   position: "yellow",

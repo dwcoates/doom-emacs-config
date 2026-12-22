@@ -9,14 +9,13 @@ import (
 
 	"agent-repld/internal/dlog"
 	"agent-repld/internal/ids"
-	"agent-repld/internal/resolve/topbar"
 )
 
 // The compaction's progress lines, composed HERE and nowhere else.
 //
-// WHY THE DAEMON WORDS THEM. Every surface draws the footer's activity text
-// verbatim, so a compaction that read one way in the strip and another in the
-// gate card would be two accounts of one act. The producers state PHASES (the
+// ONLY THE COLD GATE'S CARD DRAWS THEM (FooterView.compaction_progress): the
+// strip says `compacting` in its step and shows the account's usage. The
+// producers state PHASES (the
 // shim's `SessionUpdate.compaction_progress`) and figures; the sentence is
 // this file's.
 //
@@ -30,71 +29,48 @@ import (
 // and no figure, and this line says nothing it does not know.
 const vendorCompactionLine = "compacting the context…"
 
-// compactionText is one compaction line as the footer draws it: the sentence,
-// and its parts when it names a figure that takes the cold gate's gradient.
-type compactionText struct {
-	text  string
-	parts *FiguredLine
-}
-
-// plainCompaction is a compaction line that names no colored figure.
-func plainCompaction(text string) compactionText {
-	return compactionText{text: text}
-}
-
 // compactionLine words one relayed phase, for both of the routes a phase
 // reaches the footer by: the session stream and the cold gate's answer. A
-// phase that states what its summary cost names the summarizer and its spend,
-// the spend measured against the window the standing gate's own figure was
-// (ColdGate.Window), so it takes the gate's gradient.
+// phase that states what its summary cost names the summarizer and its spend.
 //
 // A SPEND WITH NO GATE STANDING IS AN INVARIANT VIOLATION. Only the cold
 // gate's remediation runs a summarizer, and the gate is lifted only after its
-// re-open lands, so every spend arrives while the gate's window is known. A
-// spend measured against no window would be a color invented here, so the
-// violation is recorded at ERROR and the line names the spend uncolored.
+// re-open lands, so the violation is recorded at ERROR and the line still
+// names the spend.
 //
 // IT DOES NOT CRASH THE DAEMON. A footer line is one workspace's drawing; a
 // panic here ran on a session watcher goroutine and took every workspace
 // down with it (owner's report, 2026-11-21: the daemon died at 15:15:05 on
 // this check, as it had at 23:48:48 the night before). The ERROR record is
 // the violation's loud surface.
-func (r *resolver) compactionLine(ws ids.WorkspaceID, s *wsState, p *conversationv1.SessionCompactionProgress) compactionText {
+func (r *resolver) compactionLine(ws ids.WorkspaceID, s *wsState, p *conversationv1.SessionCompactionProgress) string {
 	sentence := compactionSentence(p)
 	spend := p.GetSpend()
 	if spend == nil {
-		return plainCompaction(sentence)
+		return sentence
 	}
-	if !s.coldGate.Standing || s.coldGate.Window <= 0 {
+	if !s.coldGate.Standing {
 		r.logOf(ws, s).Error("daemon.footer.compaction_spend_without_gate",
-			"a compaction stated its summarizer's spend with no cold gate standing to measure it against",
+			"a compaction stated its summarizer's spend with no cold gate standing",
 			dlog.Context{
 				"phase":               p.GetPhase().String(),
 				"summarizer_model":    spend.GetModel().GetName(),
 				"summarizer_tokens":   spend.GetTokens(),
 				"gate_standing":       s.coldGate.Standing,
-				"gate_window":         s.coldGate.Window,
 				"invariant_violation": "a summarizer's spend arrives only while its cold gate stands",
-				"remediation":         "find what lifted the gate, or zeroed its window, before the compaction concluded",
+				"remediation":         "find what lifted the gate before the compaction concluded",
 			})
-		return plainCompaction(fmt.Sprintf("%s · %s spent %s tokens",
-			sentence, spend.GetModel().GetName(), tokenFigure(spend.GetTokens())))
 	}
-	parts := compactionSpendLine(sentence, spend, s.coldGate.Window)
-	return compactionText{text: parts.Text(), parts: &parts}
+	return fmt.Sprintf("%s · %s spent %s tokens", sentence, spend.GetModel().GetName(), tokenFigure(spend.GetTokens()))
 }
 
-// compactionSpendLine is a phase's sentence followed by what its summary
-// cost: "compacted and resumed (101.6k → 12.4k) · claude-sonnet-5 spent
-// 104.3k tokens", the spend as the colored figure.
-func compactionSpendLine(sentence string, spend *conversationv1.SessionCompactionSpend, window int64) FiguredLine {
-	tokens := spend.GetTokens()
-	return FiguredLine{
-		Lead:       sentence + " · " + spend.GetModel().GetName() + " spent ",
-		Figure:     tokenFigure(tokens),
-		Tail:       " tokens",
-		WindowFill: topbar.WindowFill(int64(tokens), window),
+// compactionProgress is the running compaction's progress as the gate's card
+// draws it, or nil when none stands.
+func compactionProgress(s *wsState) *frontendv1.FooterCompactionProgress {
+	if s.compaction == nil {
+		return nil
 	}
+	return &frontendv1.FooterCompactionProgress{Text: s.compaction.text}
 }
 
 // compactionSentence composes one phase's sentence, before any spend.
@@ -165,12 +141,8 @@ func CompactionRequestLine(choice, detail string) string {
 //     age, and the line is ended, because the terminal IS the end of the act —
 //     the record exposes the missing cut, the clearing is not a fallback;
 //   - a CONCLUDED PHASE (`started`, `failed`): the act is over, so its line
-//     ends at once and the conclusion is announced as a TRANSIENT —
-//     `compaction_concluded` ("compacted and resumed (…)"); a failure raises
-//     no footer line, the feed's outcome marker is its whole account (owner
-//     ruling, 2026-10-06). NO TIMER ends
-//     the salient line (owner ruling, 2026-09-28: a timer may end only a
-//     transient);
+//     ends at once and the conclusion is recorded; the feed's outcome marker
+//     is its whole account. NO TIMER ends the line;
 //   - the vendor query DYING: no turn survives it, so no compaction does;
 //   - the COLD GATE'S ANSWER being cleared. While an answer is in flight the
 //     line is the answer's own (owner ruling, 2026-09-14): the answer's verb
@@ -188,13 +160,13 @@ func CompactionRequestLine(choice, detail string) string {
 // `compacting` signal about every thirty seconds while it compacts, and the
 // strip's age — and a violation record's — is the age of the ACT, not of the
 // latest re-send.
-func (r *resolver) standCompaction(ws ids.WorkspaceID, s *wsState, line compactionText, cause string) {
-	if s.compaction != nil && s.compaction.text == line.text {
+func (r *resolver) standCompaction(ws ids.WorkspaceID, s *wsState, text string, cause string) {
+	if s.compaction != nil && s.compaction.text == text {
 		return
 	}
-	s.compaction = &standing{text: line.text, parts: line.parts, at: r.opts.clock.Now()}
+	s.compaction = &standing{text: text, at: r.opts.clock.Now()}
 	r.logOf(ws, s).Debug("daemon.footer.compaction_line_stood", "the footer stood a compaction line",
-		dlog.Context{"text": line.text, "cause": cause})
+		dlog.Context{"text": text, "cause": cause})
 }
 
 // endCompaction ends the standing compaction line, if any, and records which
@@ -209,29 +181,15 @@ func (r *resolver) endCompaction(ws ids.WorkspaceID, s *wsState, cause string) {
 }
 
 // concludeCompaction ends a compaction at its CONCLUDED phase: the running
-// compaction's salient line goes. A compaction that SUCCEEDED is announced as
-// the `compaction_concluded` transient ("compacted and resumed (…)"); a
-// failure raises no footer line at all (owner ruling, 2026-10-06): the feed's
-// outcome marker is its whole account. While a cold gate's answer is in
-// flight the running line is the ANSWER's, which its verb ends; the outcome
-// is recorded beneath it all the same.
+// compaction's line goes, and how it concluded is recorded; the feed's outcome
+// marker is its whole account. While a cold gate's answer is in flight the
+// running line is the ANSWER's, which its verb ends.
 func (r *resolver) concludeCompaction(ws ids.WorkspaceID, s *wsState, progress *conversationv1.SessionCompactionProgress) {
 	const cause = "daemon.footer.on_session_update.compaction_progress"
 	if s.coldAnswer == nil {
 		r.endCompaction(ws, s, cause)
 	}
-	if progress.GetPhase() == conversationv1.SessionCompactionPhase_SESSION_COMPACTION_PHASE_FAILED {
-		r.logOf(ws, s).Debug("daemon.footer.compaction_failed_no_line",
-			"a compaction failed; the footer raises no line, the feed's outcome marker carries it",
-			dlog.Context{"text": compactionSentence(progress), "cause": cause})
-		return
-	}
-	line := r.compactionLine(ws, s, progress)
-	r.raiseTransient(ws, s, "", &frontendv1.FooterActivityTransient{
-		Kind: &frontendv1.FooterActivityTransient_CompactionConcluded{
-			CompactionConcluded: &frontendv1.FooterActivityTransientCompactionConcluded{
-				Text: line.text, Parts: line.parts.wire()}},
-	})
+	r.noteEvent(ws, s, eventCompactionConcluded, "", r.compactionLine(ws, s, progress))
 }
 
 // endCompactionAtTerminal ends the line at the main turn's terminal, recording

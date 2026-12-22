@@ -175,7 +175,7 @@ func (r *resolver) vendorSilent(s *wsState) bool {
 // vendor-silence line, standing since the vendor was last heard from.
 func silenceActivity(s *wsState) *frontendv1.FooterStatusWorkingActivity {
 	heard := &frontendv1.FooterStatusActivityVendorSilenceLastHeard{Text: s.heard.text}
-	line := &frontendv1.FooterStatusActivityVendorSilence{}
+	line := &frontendv1.FooterStatusActivityVendorSilence{HeardAt: stamp(s.heardAt)}
 	if s.heard.stalled {
 		line.Response = &frontendv1.FooterStatusActivityVendorSilence_Stalled{
 			Stalled: &frontendv1.FooterStatusActivityVendorSilenceStalled{LastHeard: heard}}
@@ -183,9 +183,5 @@ func silenceActivity(s *wsState) *frontendv1.FooterStatusWorkingActivity {
 		line.Response = &frontendv1.FooterStatusActivityVendorSilence_NotStarted{
 			NotStarted: &frontendv1.FooterStatusActivityVendorSilenceNotStarted{LastHeard: heard}}
 	}
-	return &frontendv1.FooterStatusWorkingActivity{Tier: &frontendv1.FooterStatusWorkingActivity_Salient{
-		Salient: &frontendv1.FooterStatusWorkingSalient{
-			At:   stamp(s.heardAt),
-			Kind: &frontendv1.FooterStatusWorkingSalient_VendorSilence{VendorSilence: line},
-		}}}
+	return &frontendv1.FooterStatusWorkingActivity{Line: &frontendv1.FooterStatusWorkingActivity_VendorSilence{VendorSilence: line}}
 }

@@ -3,40 +3,41 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createTicker } from "../../src/clock.js";
 import { create } from "@bufbuild/protobuf";
 import {
+  FooterActivityUsageFiguresSchema,
   FooterAllowanceSchema,
   FooterMoneySchema,
   FooterMonthlySpendSchema,
+  FooterStatusActivityUpdateSchema,
   FooterStatusSchema,
+  type FooterActivityUsageFigures,
 } from "../../../proto/gen/ts/frontend/v1/footer_pb";
 import { MalformedView } from "../../src/rpc/malformed.js";
 import {
-  ENDURING_UNOBSERVED_TEXT,
   FOOTER_RATE_SEPARATOR_GAP,
+  INTERRUPTING_TEXT,
   MONTHLY_SPEND_GAP,
+  USAGE_UNOBSERVED_TEXT,
+  drawFooterDeployActivity,
   drawFooterMonthlySpend,
   drawFooterRateDivider,
   drawFooterStatusActivity,
   drawLabelledAllowance,
-  enduringUsage,
   footerCountdownSpan,
   formatMoney,
   orderedAllowances,
-  salientKind,
   weeklyPace,
   type FooterActivity,
 } from "../../src/footer/activity.js";
-import { TRANSIENT_WINDOW_MS, type EditorNotice } from "../../src/footer/editor-notice.js";
-import { footerStatusActivity } from "../../src/footer/strip.js";
 import { cascadedValue, installStylesheet } from "../stylesheet.js";
-import { FOOTER_STATUS_CASES, activityDatumClass } from "../../src/footer/tones.js";
-import { coldGatePercentColor, pressurePercentColor } from "../../src/pressure-color.js";
+import { activityDatumClass } from "../../src/footer/tones.js";
+import { pressurePercentColor } from "../../src/pressure-color.js";
 
 /**
  * Every `FooterAllowance.status` arm, read off the generated schema.
  *
  * Read directly here rather than through `src/footer/tones.ts`: the colour
  * chain that once lived there (`ALLOWANCE_ARM_CLASS`) was removed as dead
- * code once the salient rate-limit line stopped painting an allowance
+ * code once the rate-limit line stopped painting an allowance
  * colour, but this suite still needs the arm set itself to parametrize its
  * assertions about `drawFooterAllowance`.
  */
@@ -52,7 +53,7 @@ function paintedAs(percent: number): string {
   return probe.style.color;
 }
 import { harness } from "./harness.js";
-import { enduringLine } from "./enduring-line.js";
+import { SETTLED_ARMS, USAGE_BEARING_ARMS, usageActivity, type UsageFixture } from "./usage-line.js";
 
 /** Every test's clock reads from here, so a countdown's arithmetic is exact. */
 const NOW = 1_800_000_000_000;
@@ -68,130 +69,72 @@ afterEach(() => {
 // ---- fixtures ---------------------------------------------------------------
 
 /**
- * The status arms whose cell has NO unpinned branch: a session parked on the
- * user always stands on a salient line.
+ * The activity message of STATUSCASE carrying INIT, built through the status
+ * arm so its type is the generated one. The one cast: the arm is named at run
+ * time, so there is no static type to build it under.
  */
-const SALIENT_ONLY_ARMS: readonly string[] = ["waiting", "permission", "question"];
-
-/** Every status arm whose cell has an unpinned branch. */
-const UNPINNED_ARMS: readonly string[] = FOOTER_STATUS_CASES.filter(
-  (arm) => !SALIENT_ONLY_ARMS.includes(arm),
-);
-
-/**
- * The activity cell of STATUSCASE carrying INIT, built through the status arm
- * so the per-arm container is the generated one. The one cast: the arm is
- * named at run time, so there is no static type to build it under.
- */
-function activityOf(
-  statusCase: string,
-  init: Record<string, unknown>,
-): FooterActivity {
+function activityOf(statusCase: string, init: Record<string, unknown>): FooterActivity {
   const status = create(FooterStatusSchema, {
     status: { case: statusCase, value: { activity: init } },
-  } as never);
-  return footerStatusActivity(status);
+  } as never).status;
+  const activity = (status.value as { activity?: FooterActivity } | undefined)?.activity;
+  if (activity === undefined) throw new Error(`no fixture: the ${statusCase} status carries no activity`);
+  return activity;
 }
 
-/** A salient line of KINDCASE, in the shape STATUSCASE's cell holds it. */
-function salientInit(
-  statusCase: string,
-  kindCase: string,
-  value: Record<string, unknown>,
-  atMs: bigint = BigInt(NOW),
-): Record<string, unknown> {
-  const salient = { at: { atMs }, kind: { case: kindCase, value } };
-  return SALIENT_ONLY_ARMS.includes(statusCase)
-    ? { salient }
-    : { tier: { case: "salient", value: salient } };
-}
-
-/** What a test varies about a transient. */
-interface TransientInit {
-  atMs?: bigint;
-  expiresAtMs?: bigint;
-  agent?: string;
-}
-
-/** One transient of KINDCASE, live for ten seconds from NOW unless told otherwise. */
-function transientInit(
-  kindCase: string,
-  value: Record<string, unknown>,
-  init: TransientInit = {},
-): Record<string, unknown> {
-  return {
-    at: { atMs: init.atMs ?? BigInt(NOW) },
-    expiry: { expiresAtMs: init.expiresAtMs ?? BigInt(NOW + 10_000) },
-    ...(init.agent === undefined ? {} : { agent: { label: init.agent } }),
-    kind: { case: kindCase, value },
-  };
-}
-
-/** An unpinned cell: TRANSIENT (if any) over ENDURING (empty unless given). */
-function unpinnedInit(
-  transient?: Record<string, unknown>,
-  enduring: Record<string, unknown> = {},
-): Record<string, unknown> {
-  return {
-    tier: {
-      case: "unpinned",
-      value: {
-        ...(transient === undefined ? {} : { transient }),
-        enduring: enduringLine(enduring),
-      },
-    },
-  };
-}
-
-interface Drawn {
-  cell: HTMLElement;
-  /** Every instant the cell asked the mount to re-render at. */
-  scheduled: number[];
-}
-
-/** Draw ACTIVITY's cell, recording the expiry re-renders it asks for. */
-function draw(activity: FooterActivity, editorNotice: EditorNotice | null = null): Drawn {
-  const scheduled: number[] = [];
-  const h = harness();
-  const cell = drawFooterStatusActivity(
-    activity,
-    { ctx: h.ctx, expiry: { schedule: (atMs) => scheduled.push(atMs) }, editorNotice },
-    "FooterStatus.activity",
-  );
-  return { cell, scheduled };
+/** Draw ACTIVITY's cell. */
+function draw(activity: FooterActivity): HTMLElement {
+  return drawFooterStatusActivity(activity, { ctx: harness().ctx }, "FooterStatus.activity");
 }
 
 /** Draw STATUSCASE's cell carrying INIT. */
-function drawCell(
-  statusCase: string,
-  init: Record<string, unknown>,
-  editorNotice: EditorNotice | null = null,
-): Drawn {
-  return draw(activityOf(statusCase, init), editorNotice);
+function drawCell(statusCase: string, init: Record<string, unknown>): HTMLElement {
+  return draw(activityOf(statusCase, init));
 }
 
-/** The idle cell's salient line of KINDCASE. */
-function salientCell(
-  kindCase: string,
-  value: Record<string, unknown>,
-  statusCase = "idle",
-): HTMLElement {
-  return drawCell(statusCase, salientInit(statusCase, kindCase, value)).cell;
+/** The idle cell drawing the account's usage. */
+function usageCell(fixture: UsageFixture = {}): HTMLElement {
+  return drawCell("idle", usageActivity("idle", fixture));
 }
 
-/** The idle cell drawing a live transient of KINDCASE. */
-function transientCell(
-  kindCase: string,
-  value: Record<string, unknown>,
-  init: TransientInit = {},
-): HTMLElement {
-  return drawCell("idle", unpinnedInit(transientInit(kindCase, value, init)))
-    .cell;
+/** FIGURES as the generated message. */
+function usageFigures(figures: Record<string, unknown>): FooterActivityUsageFigures {
+  return create(FooterActivityUsageFiguresSchema, figures as never);
 }
 
-/** The idle cell drawing the enduring line ENDURING. */
-function enduringCell(enduring: Record<string, unknown>): HTMLElement {
-  return drawCell("idle", unpinnedInit(undefined, enduring)).cell;
+/** A cause line standing since ATMS. */
+function causeOf(text: string, atMs: bigint = BigInt(NOW)): Record<string, unknown> {
+  return { at: { atMs }, text };
+}
+
+/** The merging cell on its step's LINECASE line. */
+function mergingCell(lineCase: string, value: Record<string, unknown>): HTMLElement {
+  return drawCell("merging", {
+    line: { case: "step", value: { at: { atMs: BigInt(NOW) }, line: { case: lineCase, value } } },
+  });
+}
+
+/** The vendor fault's cell on the retry in progress. */
+function retryingCell(retrying: Record<string, unknown>): HTMLElement {
+  return drawCell("vendorFault", { line: { case: "retrying", value: retrying } });
+}
+
+/** The vendor fault's cell on its cause, with the wait it stated, if any. */
+function vendorCauseCell(text: string, retryAtMs?: number): HTMLElement {
+  return drawCell("vendorFault", {
+    line: {
+      case: "cause",
+      value: {
+        cause: causeOf(text),
+        ...(retryAtMs === undefined ? {} : { retryAt: { atMs: BigInt(retryAtMs) } }),
+      },
+    },
+  });
+}
+
+/** The waiting cell on its wakeup. */
+function wakeupCell(wakeup: Record<string, unknown>): HTMLElement {
+  return drawCell("waiting", { line: { case: "wakeup", value: wakeup } });
 }
 
 /** An allowance resetting RESETINMS from NOW. */
@@ -219,687 +162,280 @@ function cappedSpend(spent: bigint, limit: bigint, utilization: number): Record<
   return { spent: usd(spent), limit: { case: "capped", value: { limit: usd(limit), utilization } } };
 }
 
-// ---- the tier walk ------------------------------------------------------------
+// ---- each status's one source ----------------------------------------------------
 
-describe("drawFooterStatusActivity: the tier the daemon resolved", () => {
-  it("draws a salient line as the salient tier", () => {
-    const cell = salientCell("queryDied", {
-      text: "the next prompt restarts it",
-    });
-    expect(cell.getAttribute("data-tier")).toBe("salient");
+describe("the workspace's activity sentence", () => {
+  it.each(SETTLED_ARMS)("draws the sentence verbatim under %s", (arm) => {
+    const cell = drawCell(arm, { source: { case: "sentence", value: { text: "Moved the footer's stall detail." } } });
+    expect([cell.getAttribute("data-arm"), cell.textContent]).toEqual(["sentence", "Moved the footer's stall detail."]);
   });
 
-  it("names the salient kind on the cell", () => {
-    const cell = salientCell("queryDied", { text: "x" });
-    expect(cell.getAttribute("data-arm")).toBe("queryDied");
+  it.each(SETTLED_ARMS)("draws the usage under %s when no sentence is set", (arm) => {
+    const cell = drawCell(arm, usageActivity(arm));
+    expect([cell.getAttribute("data-arm"), cell.textContent]).toEqual(["usage", USAGE_UNOBSERVED_TEXT]);
   });
 
-  it.each([
-    ["waiting", "interrupting", { text: "stopping the turn…" }],
-    ["permission", "gatedCall", { text: "Bash: rm -rf …" }],
-    ["question", "questionLead", { text: "2 questions · which?" }],
-  ])("reads the %s cell, which has no tier oneof, as salient", (statusCase, kind, value) => {
-    const cell = salientCell(kind, value, statusCase);
-    expect(cell.getAttribute("data-tier")).toBe("salient");
+  it("draws a long sentence whole, leaving the cut to the stylesheet", () => {
+    const text = "x".repeat(500);
+    expect(drawCell("idle", { source: { case: "sentence", value: { text } } }).textContent).toBe(text);
   });
 
-  it("draws a live transient as the transient tier", () => {
-    const cell = transientCell("hook", { name: "done." });
-    expect(cell.getAttribute("data-tier")).toBe("transient");
+  it("titles the cell with the whole sentence", () => {
+    const text = "a long sentence the cell may cut";
+    expect(drawCell("idle", { source: { case: "sentence", value: { text } } }).title).toBe(text);
   });
 
-  it("names the transient kind on the cell", () => {
-    const cell = transientCell("hook", { name: "done." });
-    expect(cell.getAttribute("data-arm")).toBe("hook");
-  });
-
-  it("draws the enduring line when no transient was raised", () => {
-    const cell = enduringCell({});
-    expect(cell.getAttribute("data-tier")).toBe("enduring");
-  });
-
-  it("names the enduring line on the cell", () => {
-    expect(enduringCell({}).getAttribute("data-arm")).toBe("enduring");
-  });
-
-  it("refuses a cell whose tier oneof sets no arm", () => {
+  it("refuses a settled activity with no source", () => {
     expect(() => drawCell("idle", {})).toThrow(MalformedView);
   });
 
-  it("refuses a waiting cell with no salient line", () => {
-    expect(() => drawCell("waiting", {})).toThrow(MalformedView);
-  });
-
-  it("refuses a salient line whose kind sets no arm", () => {
-    expect(() =>
-      drawCell("idle", {
-        tier: { case: "salient", value: { at: { atMs: BigInt(NOW) } } },
-      }),
-    ).toThrow(MalformedView);
-  });
-
-  it("refuses a salient line with no standing instant", () => {
-    expect(() =>
-      drawCell("idle", {
-        tier: {
-          case: "salient",
-          value: { kind: { case: "queryDied", value: { text: "x" } } },
-        },
-      }),
-    ).toThrow(MalformedView);
-  });
-
-  it("refuses an unpinned pair with no enduring line", () => {
-    expect(() =>
-      drawCell("idle", { tier: { case: "unpinned", value: {} } }),
-    ).toThrow(MalformedView);
-  });
-
-  it("refuses a salient KIND the bundle cannot name", () => {
-    // ARRANGE — a legal cell, then the arm a NEWER daemon set, poked in: the
+  it("refuses a source the bundle cannot name", () => {
+    // Arrange: a legal cell, then the arm a NEWER daemon set, poked in: the
     // generated `create` drops a case its descriptors do not know.
-    const activity = activityOf(
-      "idle",
-      salientInit("idle", "queryDied", { text: "x" }),
-    );
-    const tier = (activity as unknown as { tier: { value: { kind: unknown } } })
-      .tier;
-    tier.value.kind = { case: "teleporting", value: {} };
-    // ACT / ASSERT
+    const activity = activityOf("idle", usageActivity("idle"));
+    (activity as unknown as { source: unknown }).source = { case: "teleporting", value: {} };
+    // Act / Assert
+    expect(() => draw(activity)).toThrow(MalformedView);
+  });
+});
+
+describe("the usage under a running or gated turn", () => {
+  it.each(USAGE_BEARING_ARMS)("draws the usage under %s", (arm) => {
+    expect(drawCell(arm, usageActivity(arm)).getAttribute("data-arm")).toBe("usage");
+  });
+
+  it("refuses a usage-only status whose usage is unset", () => {
+    expect(() => drawCell("permission", {})).toThrow(MalformedView);
+  });
+
+  it.each(["working", "waiting", "merging", "vendorFault"])("refuses a %s activity with no line", (arm) => {
+    expect(() => drawCell(arm, {})).toThrow(MalformedView);
+  });
+
+  it.each(["working", "waiting", "merging"])("refuses a %s line the bundle cannot name", (arm) => {
+    // Arrange
+    const activity = activityOf(arm, usageActivity(arm));
+    (activity as unknown as { line: unknown }).line = { case: "teleporting", value: {} };
+    // Act / Assert
     expect(() => draw(activity)).toThrow(MalformedView);
   });
 
-  it("refuses a TIER the bundle cannot name", () => {
-    const activity = activityOf("idle", unpinnedInit());
-    (activity as unknown as { tier: unknown }).tier = {
-      case: "pinned",
-      value: {},
-    };
+  it("refuses an activity message the bundle cannot name", () => {
+    const activity = { $typeName: "frontend.v1.FooterTeleportingActivity" } as unknown as FooterActivity;
     expect(() => draw(activity)).toThrow(MalformedView);
   });
-
-  it("titles the cell with the whole drawn line", () => {
-    const cell = transientCell(
-      "hook",
-      { name: "a long line the cell may cut" },
-      { agent: "Explore" },
-    );
-    expect(cell.title).toBe("Explore · a long line the cell may cut");
-  });
 });
 
-// ---- the one clock decision ---------------------------------------------------
-
-describe("the transient's expiry: the client's one clock decision", () => {
-  it("draws the transient while the clock is before its expiry", () => {
-    const cell = transientCell(
-      "hook",
-      { name: "still here" },
-      { expiresAtMs: BigInt(NOW + 1) },
-    );
-    expect(cell.querySelector(".footer-activity-hook")?.textContent).toBe(
-      "still here",
-    );
+describe("a fault's cause", () => {
+  it.each(["agentReplFault", "degraded", "mergeFailed"])("draws the %s cause verbatim", (arm) => {
+    const cell = drawCell(arm, causeOf("the session could not be resumed"));
+    expect([cell.getAttribute("data-arm"), cell.querySelector(".footer-activity-cause")?.textContent]).toEqual([
+      "cause",
+      "the session could not be resumed",
+    ]);
   });
 
-  it("draws the enduring line once the clock reaches the expiry", () => {
-    const cell = transientCell(
-      "hook",
-      { name: "gone" },
-      { expiresAtMs: BigInt(NOW) },
-    );
-    expect(cell.getAttribute("data-tier")).toBe("enduring");
+  it("draws the vendor fault's cause verbatim", () => {
+    const cell = vendorCauseCell("the vendor API is overloaded");
+    expect(cell.querySelector(".footer-activity-cause")?.textContent).toBe("the vendor API is overloaded");
   });
 
-  it("draws nothing of a lapsed transient", () => {
-    const cell = transientCell(
-      "hook",
-      { name: "gone" },
-      { expiresAtMs: BigInt(NOW - 1) },
-    );
-    expect(cell.textContent).not.toContain("gone");
+  it("draws the network fault's cause alone while no retry waits for the network", () => {
+    const cell = drawCell("networkFault", { cause: causeOf("the network is unreachable") });
+    expect(cell.querySelector(".footer-activity-cause")?.textContent).toBe("the network is unreachable");
   });
 
-  it("schedules exactly one re-render at a drawn transient's expiry", () => {
-    const { scheduled } = drawCell(
-      "idle",
-      unpinnedInit(
-        transientInit(
-          "hook",
-          { name: "x" },
-          { expiresAtMs: BigInt(NOW + 7_000) },
-        ),
-      ),
-    );
-    expect(scheduled).toEqual([NOW + 7_000]);
-  });
-
-  it("schedules nothing for a lapsed transient", () => {
-    const { scheduled } = drawCell(
-      "idle",
-      unpinnedInit(
-        transientInit("hook", { name: "x" }, { expiresAtMs: BigInt(NOW - 1) }),
-      ),
-    );
-    expect(scheduled).toEqual([]);
-  });
-
-  it("schedules nothing for the enduring line alone", () => {
-    expect(drawCell("idle", unpinnedInit()).scheduled).toEqual([]);
-  });
-
-  it("schedules nothing for a salient line", () => {
-    expect(
-      drawCell("idle", salientInit("idle", "queryDied", { text: "x" }))
-        .scheduled,
-    ).toEqual([]);
-  });
-
-  it("refuses a lapsed transient whose kind sets no arm, drawn or not", () => {
-    const transient = transientInit(
-      "hook",
-      { name: "x" },
-      { expiresAtMs: BigInt(NOW - 1) },
-    );
-    delete transient.kind;
-    expect(() => drawCell("idle", unpinnedInit(transient))).toThrow(
-      MalformedView,
+  it("says the failed turn is retried when the network returns", () => {
+    const cell = drawCell("networkFault", { cause: causeOf("the network is unreachable"), retry: { attempt: 1 } });
+    expect(cell.querySelector(".footer-activity-cause")?.textContent).toBe(
+      "the network is unreachable · retrying when the network returns",
     );
   });
 
-  it("refuses a transient with no expiry", () => {
-    const transient = transientInit("hook", { name: "x" });
-    delete transient.expiry;
-    expect(() => drawCell("idle", unpinnedInit(transient))).toThrow(
-      MalformedView,
-    );
+  it("counts a stated wait down beside the cause", () => {
+    const cell = vendorCauseCell("rate limited by the vendor", NOW + 42_000);
+    expect(cell.querySelector(".footer-activity-cause")?.textContent).toBe("rate limited by the vendor · retry in 42s");
   });
 
-  it("refuses a transient with no event instant", () => {
-    const transient = transientInit("hook", { name: "x" });
-    delete transient.at;
-    expect(() => drawCell("idle", unpinnedInit(transient))).toThrow(
-      MalformedView,
-    );
-  });
-
-  it.each(UNPINNED_ARMS.map((arm) => [arm]))(
-    "draws a transient under the %s arm",
-    (arm) => {
-      const { cell } = drawCell(
-        arm,
-        unpinnedInit(transientInit("hook", { name: "fmt" })),
-      );
-      expect(cell.querySelector(".footer-activity-hook")?.textContent).toBe(
-        "fmt",
-      );
-    },
-  );
-});
-
-// ---- the salient tier -----------------------------------------------------------
-
-describe("the unpinned tiers under working and background", () => {
-  // THE QUIET TIER IS RETIRED (owner ruling, 2026-10-01): these statuses carry
-  // the same transient-over-enduring cell every other status does.
-  it.each(["working", "background"])(
-    "draws a live transient under %s",
-    (statusCase) => {
-      const { cell } = drawCell(
-        statusCase,
-        unpinnedInit(transientInit("hook", { name: "fmt" })),
-      );
-      expect(cell.getAttribute("data-tier")).toBe("transient");
-    },
-  );
-
-  it.each(["working", "background"])(
-    "draws the enduring line once the transient under %s lapses",
-    (statusCase) => {
-      const { cell } = drawCell(
-        statusCase,
-        unpinnedInit(
-          transientInit(
-            "hook",
-            { name: "fmt" },
-            { expiresAtMs: BigInt(NOW) },
-          ),
-        ),
-      );
-      expect(cell.getAttribute("data-tier")).toBe("enduring");
-    },
-  );
-
-  it.each(["working", "background"])(
-    "draws the enduring line under %s with no transient",
-    (statusCase) => {
-      const { cell } = drawCell(statusCase, unpinnedInit());
-      expect(cell.getAttribute("data-tier")).toBe("enduring");
-    },
-  );
-});
-
-describe("the salient kinds", () => {
-  it.each([
-    ["permission", "gatedCall", { text: "Bash: rm -rf …" }, "Bash: rm -rf …"],
-    [
-      "question",
-      "questionLead",
-      { text: "2 questions · which?" },
-      "2 questions · which?",
-    ],
-    [
-      "waiting",
-      "blockedOnUser",
-      { detail: "requires action" },
-      "requires action",
-    ],
-    [
-      "waiting",
-      "coldGateCost",
-      { text: "cold at 182k tokens", lead: "cold at ", figure: { text: "182k", windowFill: 0.2 }, tail: " tokens" },
-      "cold at 182k tokens",
-    ],
-    [
-      "waiting",
-      "interrupting",
-      { text: "stopping the turn…" },
-      "stopping the turn…",
-    ],
-    [
-      "working",
-      "compaction",
-      { text: "compacting · 412 of 900" },
-      "compacting · 412 of 900",
-    ],
-    ["vendorFault", "authenticating", { line: "open the login" }, "open the login"],
-    // A dead query is a FAILED TURN (owner ruling, 2026-09-28): its line
-    // stands in the idle cell the turn_failed arm shares.
-    [
-      "turnFailed",
-      "queryDied",
-      { text: "the next prompt restarts it" },
-      "the next prompt restarts it",
-    ],
-    [
-      "finishing",
-      "finishBlocked",
-      { text: "a turn is in flight" },
-      "a turn is in flight",
-    ],
-    [
-      "agentReplFault",
-      "fault",
-      { kind: "resume_failed", detail: "the shim refused" },
-      "resume failed · the shim refused",
-    ],
-    [
-      "agentReplFault",
-      "fault",
-      { kind: "prompts_dir_missing", detail: "no prompts" },
-      "prompts dir missing · no prompts",
-    ],
-    [
-      "networkFault",
-      "offline",
-      { text: "cannot reach api.anthropic.com: no route to host" },
-      "cannot reach api.anthropic.com: no route to host",
-    ],
-    [
-      "idle",
-      "notification",
-      { text: "the agent addressed you" },
-      "the agent addressed you",
-    ],
-  ])("draws the %s cell's %s line", (statusCase, kindCase, value, expected) => {
-    expect(salientCell(kindCase, value, statusCase).textContent).toContain(
-      expected,
-    );
-  });
-
-  it("draws the bring-up failure's cause verbatim", () => {
-    const cell = salientCell(
-      "startFailed",
-      { detail: "exit 1: no module" },
-      "agentReplFault",
-    );
-    expect(
-      cell.querySelector(".footer-activity-start-failed")?.textContent,
-    ).toBe("exit 1: no module");
-  });
-
-  it.each([
-    "Claude SDK did not start (attempt 3): timed out · retrying",
-    "Claude SDK refused to start: auth rejected · restart: SPC o C-c",
-    "Claude SDK failed to start · restart: SPC o C-c",
-  ])("draws the daemon's vendor-start line verbatim: %s", (text) => {
-    const cell = salientCell("vendorStart", { text }, "vendorFault");
-    expect(
-      cell.querySelector(".footer-activity-vendor-start")?.textContent,
-    ).toBe(text);
-  });
-
-  it.each([
-    ["vendorFault", "the vendor API is overloaded"],
-    ["agentReplFault", "the agent process died, and the turn it was running ended with it"],
-  ])("draws a %s turn fault's per-cause sentence verbatim", (status, text) => {
-    const cell = salientCell("turnEnded", { text }, status);
-    expect(cell.querySelector(".footer-activity-turn-ended")?.textContent).toBe(text);
-  });
-
-  it("counts a turn fault's stated wait down beside its sentence", () => {
-    const cell = salientCell(
-      "turnEnded",
-      { text: "rate limited by the vendor", retryAt: { atMs: BigInt(NOW + 42_000) } },
-      "vendorFault",
-    );
-    expect(cell.querySelector(".footer-activity-turn-ended")?.textContent).toBe(
-      "rate limited by the vendor · retry in 42s",
-    );
-  });
-
-  it("says a turn fault's wait is over once it has passed", () => {
-    const cell = salientCell(
-      "turnEnded",
-      { text: "rate limited by the vendor", retryAt: { atMs: BigInt(NOW - 1_000) } },
-      "vendorFault",
-    );
+  it("says the wait is over once it has passed", () => {
+    const cell = vendorCauseCell("rate limited by the vendor", NOW - 1_000);
     expect(cell.querySelector(".footer-turn-retry")?.textContent).toBe("ready to retry");
   });
 
-  it("draws no countdown for a turn fault that stated no wait", () => {
-    const cell = salientCell("turnEnded", { text: "stopped at the turn limit" }, "vendorFault");
-    expect(cell.querySelector(".footer-turn-retry")).toBeNull();
+  it("draws no countdown for a cause that stated no wait", () => {
+    expect(vendorCauseCell("stopped at the turn limit").querySelector(".footer-turn-retry")).toBeNull();
   });
 
-  it("colours the retry ATTEMPT as its own datum", () => {
-    const cell = salientCell(
-      "retrying",
-      { attempt: 2, status: "overloaded" },
-      "working",
-    );
-    expect(cell.querySelector('[data-datum="attempt"]')?.textContent).toBe(
-      "2",
-    );
-  });
-
-  it("draws the retry's status verbatim beside the attempt", () => {
-    const cell = salientCell(
-      "retrying",
-      { attempt: 2, status: "overloaded" },
-      "working",
-    );
-    expect(cell.querySelector(".footer-activity-retrying")?.textContent).toBe(
-      "attempt 2 · overloaded",
-    );
-  });
-
-  it("draws the vendor's attempt limit after the attempt", () => {
-    const cell = salientCell(
-      "retrying",
-      { attempt: 9, status: "overloaded", maxAttempt: 11 },
-      "working",
-    );
-    expect(cell.querySelector(".footer-activity-retrying")?.textContent).toBe(
-      "attempt 9 of 11 · overloaded",
-    );
-  });
-
-  it("counts down to the vendor's next attempt at second resolution", () => {
-    const cell = salientCell(
-      "retrying",
-      {
-        attempt: 9,
-        status: "overloaded",
-        next: { case: "nextAttempt", value: { atMs: BigInt(NOW + 12_000) } },
-      },
-      "working",
-    );
-    expect(cell.querySelector(".footer-activity-retrying")?.textContent).toBe(
-      "attempt 9 · next try in 12s · overloaded",
-    );
-  });
-
-  it("draws agent-repl's retry being made as retrying now", () => {
-    const cell = salientCell(
-      "retrying",
-      { attempt: 2, status: "overloaded", next: { case: "retryingNow", value: {} } },
-      "working",
-    );
-    expect(cell.querySelector(".footer-activity-retrying")?.textContent).toBe(
-      "attempt 2 · retrying now · overloaded",
-    );
-  });
-
-  it("draws the offline line alone while no retry waits for the network", () => {
-    const cell = salientCell("offline", { text: "cannot reach api.anthropic.com" }, "networkFault");
-    expect(cell.querySelector(".footer-activity-network-offline")?.textContent).toBe(
-      "cannot reach api.anthropic.com",
-    );
-  });
-
-  it("draws the offline line saying the failed turn is retried when the network returns", () => {
-    const cell = salientCell(
-      "offline",
-      { text: "cannot reach api.anthropic.com", retry: { attempt: 1 } },
-      "networkFault",
-    );
-    expect(cell.querySelector(".footer-activity-network-offline")?.textContent).toBe(
-      "cannot reach api.anthropic.com · retrying when the network returns",
-    );
-  });
-
-  it("draws agent-repl's retry waiting for the network with no countdown", () => {
-    const cell = salientCell(
-      "retrying",
-      { attempt: 3, status: "ENOTFOUND", next: { case: "awaitingNetwork", value: {} } },
-      "working",
-    );
-    expect(cell.querySelector(".footer-activity-retrying")?.textContent).toBe(
-      "attempt 3 · waits for the network · ENOTFOUND",
-    );
-  });
-
-  it("re-reads the next-attempt countdown on the shared tick", () => {
-    const cell = salientCell(
-      "retrying",
-      {
-        attempt: 9,
-        status: "overloaded",
-        next: { case: "nextAttempt", value: { atMs: BigInt(NOW + 12_000) } },
-      },
-      "working",
-    );
+  it("keeps the cell's title on the ticking countdown", () => {
+    const cell = vendorCauseCell("rate limited", NOW + 42_000);
     vi.advanceTimersByTime(1000);
-    expect(cell.querySelector("[data-countdown]")?.textContent).toBe(
-      "next try in 11s",
-    );
+    expect(cell.title).toBe("rate limited · retry in 41s");
   });
 
-  it("holds a next attempt that has already passed at zero", () => {
-    const cell = salientCell(
-      "retrying",
-      {
-        attempt: 9,
-        status: "overloaded",
-        next: { case: "nextAttempt", value: { atMs: BigInt(NOW - 120_000) } },
-      },
-      "working",
-    );
-    expect(cell.querySelector("[data-countdown]")?.textContent).toBe(
-      "next try in 0s",
-    );
-  });
-
-  it("keeps counting down, never up, once the promised instant passes", () => {
-    const cell = salientCell(
-      "retrying",
-      {
-        attempt: 9,
-        status: "overloaded",
-        next: { case: "nextAttempt", value: { atMs: BigInt(NOW + 1000) } },
-      },
-      "working",
-    );
-    vi.advanceTimersByTime(3000);
-    expect(cell.querySelector("[data-countdown]")?.textContent).toBe(
-      "next try in 0s",
-    );
-  });
-
-  it("draws a merge's step line as the salient line under merging", () => {
-    const cell = salientCell(
-      "mergeStep",
-      {
-        step: {
-          case: "committing",
-          value: { subject: "Merge branch 'fix-reconnect'" },
-        },
-      },
-      "merging",
-    );
-    expect(cell.querySelector(".footer-activity-merge-step")?.textContent).toBe(
-      "Merge branch 'fix-reconnect'",
-    );
-  });
-
-  it("names the merge step line's arm on the cell", () => {
-    const cell = salientCell(
-      "mergeStep",
-      {
-        step: {
-          case: "committing",
-          value: { subject: "Merge branch 'fix-reconnect'" },
-        },
-      },
-      "merging",
-    );
-    expect(cell.getAttribute("data-arm")).toBe("mergeStep");
-  });
-
-  it("counts a wakeup down at second resolution", () => {
-    const cell = salientCell(
-      "wakeup",
-      { wakeAtMs: BigInt(NOW + 252_000) },
-      "waiting",
-    );
-    expect(cell.querySelector("[data-countdown]")?.textContent).toBe(
-      "wakes in 4m 12s",
-    );
-  });
-
-  it("re-reads the wakeup countdown on the shared tick", () => {
-    const cell = salientCell(
-      "wakeup",
-      { wakeAtMs: BigInt(NOW + 252_000) },
-      "waiting",
-    );
-    vi.advanceTimersByTime(1000);
-    expect(cell.querySelector("[data-countdown]")?.textContent).toBe(
-      "wakes in 4m 11s",
-    );
-  });
-
-  it("draws the wakeup's reason when the agent gave one", () => {
-    const cell = salientCell(
-      "wakeup",
-      { wakeAtMs: BigInt(NOW + 60_000), reason: { text: "check the deploy" } },
-      "waiting",
-    );
-    expect(
-      cell.querySelector(".footer-activity-wakeup")?.textContent,
-    ).toContain("check the deploy");
-  });
-
-  it("floors a wakeup whose deadline has passed rather than counting backwards", () => {
-    const cell = salientCell(
-      "wakeup",
-      { wakeAtMs: BigInt(NOW - 5000) },
-      "waiting",
-    );
-    expect(cell.querySelector("[data-countdown]")?.textContent).toBe(
-      "wakes in 0s",
-    );
-  });
-
-  it("ticks the salient line's relative age", () => {
-    const { cell } = drawCell(
-      "idle",
-      salientInit("idle", "queryDied", { text: "x" }, BigInt(NOW - 120_000)),
-    );
+  it("ticks the cause's age", () => {
+    const cell = drawCell("agentReplFault", causeOf("x", BigInt(NOW - 120_000)));
     expect(cell.querySelector("[data-age]")?.textContent).toBe(" · 2m ago");
   });
 
   it("reads the nearest second when a tick samples just short of one", () => {
-    const { cell } = drawCell(
-      "idle",
-      salientInit("idle", "queryDied", { text: "x" }, BigInt(NOW - 4920)),
-    );
+    const cell = drawCell("agentReplFault", causeOf("x", BigInt(NOW - 4920)));
     expect(cell.querySelector("[data-age]")?.textContent).toBe(" · 5s ago");
   });
 
   it("re-reads the age on the shared tick", () => {
-    const { cell } = drawCell(
-      "idle",
-      salientInit("idle", "queryDied", { text: "x" }, BigInt(NOW - 120_000)),
-    );
+    const cell = drawCell("agentReplFault", causeOf("x", BigInt(NOW - 120_000)));
     vi.advanceTimersByTime(60_000);
     expect(cell.querySelector("[data-age]")?.textContent).toBe(" · 3m ago");
   });
+
+  it("refuses a cause with no standing instant", () => {
+    expect(() => drawCell("agentReplFault", { text: "x" })).toThrow(MalformedView);
+  });
+
+  it("refuses a vendor cause that carries none", () => {
+    expect(() => drawCell("vendorFault", { line: { case: "cause", value: {} } })).toThrow(MalformedView);
+  });
+
+  it("refuses a network fault with no cause", () => {
+    expect(() => drawCell("networkFault", {})).toThrow(MalformedView);
+  });
+
+  it("refuses a vendor fault line the bundle cannot name", () => {
+    // Arrange
+    const activity = activityOf("vendorFault", { line: { case: "retrying", value: { attempt: 1 } } });
+    (activity as unknown as { line: unknown }).line = { case: "teleporting", value: {} };
+    // Act / Assert
+    expect(() => draw(activity)).toThrow(MalformedView);
+  });
 });
 
-describe("the fault line", () => {
-  it("draws the kind lowercase with spaces, never underscores", () => {
-    const cell = salientCell(
-      "fault",
-      { kind: "watch_open_refused", detail: "handle 7" },
-      "agentReplFault",
-    );
-    expect(cell.textContent).not.toContain("_");
-  });
-
-  it("draws the kind alone when the fault carries no detail", () => {
-    const cell = salientCell(
-      "fault",
-      { kind: "session_absent", detail: "" },
-      "agentReplFault",
-    );
-    expect(cell.querySelector(".footer-activity-fault")?.textContent).toBe(
-      "session absent",
-    );
-  });
-
-  // A NON-ESCALATING fault is a TRANSIENT (footer.proto, THE FAULT
-  // PARTITION): the session is serving, so it is announced, never pinned.
-  it("draws a non-escalating fault as a transient", () => {
-    const cell = transientCell("fault", {
-      kind: "deploy_failed",
-      detail: "build webapp: error TS2322",
-    });
-    expect(cell.querySelector(".footer-activity-fault")?.textContent).toBe(
-      "deploy failed · build webapp: error TS2322",
-    );
+describe("the vendor call being retried", () => {
+  it("colours the attempt as its own datum", () => {
+    const attempt = retryingCell({ attempt: 2 }).querySelector('[data-datum="attempt"]');
+    expect([attempt?.textContent, attempt?.className]).toEqual(["2", activityDatumClass("attempt")]);
   });
 
   it.each([
-    ["the turn named no answering response"],
-    ["the named answer has no drawn row"],
-  ])("draws the unresolved final answer with its detail %s", (detail) => {
-    const cell = transientCell("fault", {
-      kind: "final_answer_unresolved",
-      detail,
-    });
-    expect(cell.querySelector(".footer-activity-fault")?.textContent).toBe(
-      `final answer unresolved · ${detail}`,
-    );
+    ["the attempt alone", { attempt: 2 }, "attempt 2"],
+    ["the vendor's attempt limit", { attempt: 9, maxAttempt: 11 }, "attempt 9 of 11"],
+    [
+      "a countdown to the next attempt",
+      { attempt: 9, next: { case: "nextAttempt", value: { atMs: BigInt(NOW + 12_000) } } },
+      "attempt 9 · next try in 12s",
+    ],
+    ["agent-repl's retry being made", { attempt: 2, next: { case: "retryingNow", value: {} } }, "attempt 2 · retrying now"],
+    [
+      "a retry waiting for the network",
+      { attempt: 3, next: { case: "awaitingNetwork", value: {} } },
+      "attempt 3 · waits for the network",
+    ],
+  ])("draws %s", (_name, retrying, expected) => {
+    expect(retryingCell(retrying).querySelector(".footer-activity-retrying")?.textContent).toBe(expected);
+  });
+
+  it.each([
+    ["re-reads the countdown on the shared tick", 12_000, 1000, "next try in 11s"],
+    ["holds a next attempt already past at zero", -120_000, 0, "next try in 0s"],
+    ["never counts up once the promised instant passes", 1000, 3000, "next try in 0s"],
+  ])("%s", (_name, inMs, advanceMs, expected) => {
+    // Arrange
+    const cell = retryingCell({ attempt: 9, next: { case: "nextAttempt", value: { atMs: BigInt(NOW + inMs) } } });
+    // Act
+    vi.advanceTimersByTime(advanceMs);
+    // Assert
+    expect(cell.querySelector("[data-countdown]")?.textContent).toBe(expected);
   });
 });
 
-describe("the update line: a deploy's progress", () => {
+describe("the merge's line", () => {
+  it.each([
+    [
+      "mergeStep",
+      { step: { case: "committing", value: { subject: "Merge branch 'fix-reconnect'" } } },
+      ".footer-activity-merge-step",
+      "Merge branch 'fix-reconnect'",
+    ],
+    ["gatedCall", { text: "Bash: git push" }, ".footer-activity-gated-call", "Bash: git push"],
+    ["questionLead", { text: "2 questions · which?" }, ".footer-activity-question-lead", "2 questions · which?"],
+  ])("draws the %s line and names it on the cell", (lineCase, value, selector, expected) => {
+    const cell = mergingCell(lineCase, value);
+    expect([cell.getAttribute("data-arm"), cell.querySelector(selector)?.textContent]).toEqual([lineCase, expected]);
+  });
+
+  it("draws the step's age", () => {
+    const cell = mergingCell("gatedCall", { text: "x" });
+    vi.advanceTimersByTime(3000);
+    expect(cell.querySelector("[data-age]")?.textContent).toBe(" · 3s ago");
+  });
+
+  it("refuses a step with no standing instant", () => {
+    const step = { line: { case: "gatedCall", value: { text: "x" } } };
+    expect(() => drawCell("merging", { line: { case: "step", value: step } })).toThrow(MalformedView);
+  });
+
+  it("refuses a step that names no line", () => {
+    const step = { at: { atMs: BigInt(NOW) } };
+    expect(() => drawCell("merging", { line: { case: "step", value: step } })).toThrow(MalformedView);
+  });
+});
+
+describe("the finish's blockers", () => {
+  it("draws what blocks the finish verbatim", () => {
+    const cell = drawCell("finishing", { at: { atMs: BigInt(NOW) }, blockers: { text: "a turn is in flight" } });
+    expect([cell.getAttribute("data-arm"), cell.querySelector(".footer-activity-blockers")?.textContent]).toEqual([
+      "blockers",
+      "a turn is in flight",
+    ]);
+  });
+
+  it("refuses a finish that names no blockers", () => {
+    expect(() => drawCell("finishing", { at: { atMs: BigInt(NOW) } })).toThrow(MalformedView);
+  });
+
+  it("refuses a finish with no standing instant", () => {
+    expect(() => drawCell("finishing", { blockers: { text: "x" } })).toThrow(MalformedView);
+  });
+});
+
+describe("the waiting line", () => {
+  it("says an interrupt is landing", () => {
+    const cell = drawCell("waiting", { line: { case: "interrupting", value: {} } });
+    expect([cell.getAttribute("data-arm"), cell.textContent]).toEqual(["interrupting", INTERRUPTING_TEXT]);
+  });
+
+  it("counts a wakeup down at second resolution", () => {
+    const cell = wakeupCell({ wakeAtMs: BigInt(NOW + 252_000) });
+    expect(cell.querySelector("[data-countdown]")?.textContent).toBe("wakes in 4m 12s");
+  });
+
+  it("re-reads the wakeup countdown on the shared tick", () => {
+    const cell = wakeupCell({ wakeAtMs: BigInt(NOW + 252_000) });
+    vi.advanceTimersByTime(1000);
+    expect(cell.querySelector("[data-countdown]")?.textContent).toBe("wakes in 4m 11s");
+  });
+
+  it("draws the wakeup's reason when the agent gave one", () => {
+    const cell = wakeupCell({ wakeAtMs: BigInt(NOW + 60_000), reason: { text: "check the deploy" } });
+    expect(cell.querySelector(".footer-activity-wakeup")?.textContent).toBe("wakes in 1m · check the deploy");
+  });
+
+  it("floors a wakeup whose deadline has passed rather than counting backwards", () => {
+    const cell = wakeupCell({ wakeAtMs: BigInt(NOW - 5000) });
+    expect(cell.querySelector("[data-countdown]")?.textContent).toBe("wakes in 0s");
+  });
+});
+
+describe("the deploy line: a deploy's progress", () => {
+  const deployCell = (update: Record<string, unknown>): HTMLElement =>
+    drawFooterDeployActivity(
+      create(FooterStatusActivityUpdateSchema, update as never),
+      { ctx: harness().ctx },
+      "FooterStrip.deploy",
+    );
   const updateText = (
     update: Record<string, unknown>,
   ): string | null | undefined =>
-    salientCell("update", update).querySelector(".footer-activity-update")
+    deployCell(update).querySelector(".footer-activity-update")
       ?.textContent;
 
   it("draws the building phase with the components it builds", () => {
@@ -949,7 +485,7 @@ describe("the update line: a deploy's progress", () => {
   });
 
   it("colours the waiting counts as figures", () => {
-    const cell = salientCell("update", {
+    const cell = deployCell({
       phase: { case: "waiting", value: { turns: 0, background: 3 } },
     });
     const figures = cell.querySelectorAll(
@@ -968,7 +504,7 @@ describe("the update line: a deploy's progress", () => {
   });
 
   it("stamps the phase arm on the line", () => {
-    const cell = salientCell("update", {
+    const cell = deployCell({
       phase: { case: "installing", value: {} },
     });
     expect(
@@ -977,12 +513,12 @@ describe("the update line: a deploy's progress", () => {
   });
 
   it("refuses an update line whose phase is unset", () => {
-    expect(() => salientCell("update", {})).toThrow(MalformedView);
+    expect(() => deployCell({})).toThrow(MalformedView);
   });
 
   it("refuses a component whose arm is unset", () => {
     expect(() =>
-      salientCell("update", {
+      deployCell({
         phase: { case: "building", value: { components: [{}] } },
       }),
     ).toThrow(MalformedView);
@@ -990,259 +526,38 @@ describe("the update line: a deploy's progress", () => {
 
   it("refuses a note whose arm is unset", () => {
     expect(() =>
-      salientCell("update", {
+      deployCell({
         phase: { case: "installing", value: {} },
         notes: [{}],
       }),
     ).toThrow(MalformedView);
   });
 
-  it.each(FOOTER_STATUS_CASES.map((arm) => [arm]))(
-    "stands under the %s arm",
-    (arm) => {
-      const cell = salientCell(
-        "update",
-        { phase: { case: "installing", value: {} } },
-        arm,
-      );
-      expect(cell.querySelector(".footer-activity-update")?.textContent).toBe(
-        "installing",
-      );
-    },
-  );
-});
-
-// ---- the transient tier ---------------------------------------------------------
-
-describe("the transient kinds", () => {
-  it.each([
-    [
-      "task",
-      { subject: "port the footer", completed: 3, total: 7 },
-      ".footer-activity-task",
-      "port the footer · 3/7",
-    ],
-    [
-      "hook",
-      { name: "protect-master" },
-      ".footer-activity-hook",
-      "protect-master",
-    ],
-    [
-      "contextInjected",
-      { text: "webapp/CLAUDE.md" },
-      ".footer-activity-context-injected",
-      "webapp/CLAUDE.md",
-    ],
-    [
-      "daemonWarning",
-      { operation: "feed.row-order-changed", message: "kept in place" },
-      ".footer-activity-daemon-warning",
-      "feed.row-order-changed · kept in place",
-    ],
-    [
-      "daemonError",
-      { operation: "store.write", message: "disk full" },
-      ".footer-activity-daemon-error",
-      "store.write · disk full",
-    ],
-    [
-      "sessionChange",
-      { text: "model → opus" },
-      ".footer-activity-session-change",
-      "model → opus",
-    ],
-    ["updated", {}, ".footer-activity-update", "agent-repl hot reloaded"],
-    [
-      "updated",
-      { notes: [{ note: { case: "shimWhenIdle", value: {} } }] },
-      ".footer-activity-update",
-      "agent-repl hot reloaded · shim when idle",
-    ],
-    [
-      "compactionConcluded",
-      { text: "compacted and resumed (101.6k → 12.4k)" },
-      ".footer-activity-compaction",
-      "compacted and resumed (101.6k → 12.4k)",
-    ],
-    [
-      "apiRestored",
-      { failedAttempts: 8 },
-      ".footer-activity-api-restored",
-      "API answering again after 8 failed attempts",
-    ],
-    [
-      "apiRestored",
-      { failedAttempts: 1 },
-      ".footer-activity-api-restored",
-      "API answering again after 1 failed attempt",
-    ],
-    [
-      "networkResume",
-      { edge: { case: "resumed", value: {} } },
-      ".footer-activity-network-resume",
-      "network resume · resumed",
-    ],
-    [
-      "networkResume",
-      { edge: { case: "gaveUp", value: {} } },
-      ".footer-activity-network-resume",
-      "network resume · gave up",
-    ],
-    [
-      "networkResume",
-      { edge: { case: "abandoned", value: { reason: "the shim stood down" } } },
-      ".footer-activity-network-resume",
-      "network resume · abandoned · the shim stood down",
-    ],
-  ])("draws the %s transient %j", (kindCase, value, selector, expected) => {
-    expect(
-      transientCell(kindCase, value).querySelector(selector)?.textContent,
-    ).toBe(expected);
-  });
-
-  it("names a concluded compaction's kind on the cell", () => {
-    const cell = transientCell("compactionConcluded", { text: "compacted" });
-    expect(cell.getAttribute("data-arm")).toBe("compactionConcluded");
-  });
-
-  it("colours the task tracker's progress as a figure", () => {
-    const cell = transientCell("task", {
-      subject: "port",
-      completed: 3,
-      total: 7,
-    });
-    expect(cell.querySelector('[data-datum="count"]')?.className).toBe(
-      activityDatumClass("count"),
-    );
-  });
-
-  it("stamps the finished deploy's line with the updated phase", () => {
-    const cell = transientCell("updated", {});
-    expect(
-      cell.querySelector(".footer-activity-update")?.getAttribute("data-phase"),
-    ).toBe("updated");
-  });
-
-  it("draws a wait's opening edge with its give-up countdown", () => {
-    const cell = transientCell("networkResume", {
-      edge: {
-        case: "waiting",
-        value: { givesUpAtMs: BigInt(NOW + 30 * 60_000) },
-      },
-    });
-    expect(
-      cell.querySelector(".footer-activity-network-resume")?.textContent,
-    ).toBe("network resume · waiting · gives up in 30m");
-  });
-
-  it("ticks the give-up countdown down on the shared clock", () => {
-    const cell = transientCell("networkResume", {
-      edge: {
-        case: "waiting",
-        value: { givesUpAtMs: BigInt(NOW + 30 * 60_000) },
-      },
-    });
-    vi.advanceTimersByTime(1000);
-    expect(cell.querySelector("[data-countdown]")?.textContent).toBe(
-      "gives up in 29m",
-    );
-  });
-
-  it("stamps the wait's edge on the line", () => {
-    const cell = transientCell("networkResume", {
-      edge: { case: "gaveUp", value: {} },
-    });
-    expect(
-      cell
-        .querySelector(".footer-activity-network-resume")
-        ?.getAttribute("data-edge"),
-    ).toBe("gaveUp");
-  });
-
-  it("refuses a network-resume transient whose edge sets no arm", () => {
-    expect(() => transientCell("networkResume", {})).toThrow(MalformedView);
-  });
-
-  it("refuses a transient KIND the bundle cannot name", () => {
-    const activity = activityOf(
-      "idle",
-      unpinnedInit(transientInit("hook", { name: "fmt" })),
-    );
-    const pair = (
-      activity as unknown as {
-        tier: { value: { transient: { kind: unknown } } };
-      }
-    ).tier.value;
-    pair.transient.kind = { case: "teleporting", value: {} };
-    expect(() => draw(activity)).toThrow(MalformedView);
-  });
-
-  it("prefixes the subagent's label when the transient came from one", () => {
-    const cell = transientCell(
-      "hook",
-      { name: "fmt" },
-      { agent: "Explore" },
-    );
-    expect(cell.querySelector(".footer-activity-transient")?.textContent).toBe(
-      "Explore · fmt",
-    );
-  });
-
-  it("colours the subagent's label as an identity", () => {
-    const cell = transientCell(
-      "hook",
-      { name: "fmt" },
-      { agent: "Explore" },
-    );
-    expect(cell.querySelector('[data-datum="agent"]')?.className).toContain(
-      activityDatumClass("agent"),
-    );
-  });
-
-  it("draws no prefix for the main agent's work", () => {
-    const cell = transientCell("hook", { name: "fmt" });
-    expect(cell.querySelector('[data-datum="agent"]')).toBeNull();
-  });
-
-  it("draws a long line whole, leaving the cut to the stylesheet", () => {
-    const name = "x".repeat(500);
-    expect(
-      transientCell("hook", { name }).querySelector(".footer-activity-hook")
-        ?.textContent,
-    ).toBe(name);
-  });
-
-  it("ticks the transient's relative age", () => {
-    const cell = transientCell(
-      "hook",
-      { name: "fmt" },
-      { atMs: BigInt(NOW - 3000) },
-    );
-    expect(cell.querySelector("[data-age]")?.textContent).toBe(" · 3s ago");
+  it("names the deploy on the cell", () => {
+    expect(deployCell({ phase: { case: "installing", value: {} } }).getAttribute("data-arm")).toBe("deploy");
   });
 });
 
-// ---- the enduring tier ------------------------------------------------------------
+// ---- the account's usage ---------------------------------------------------------
 
-describe("the enduring line", () => {
+describe("the usage line", () => {
   // THE CELL IS NEVER EMPTY (owner ruling, 2026-10-06): the unobserved arm
   // once drew an empty line, and the ruling replaced that with words.
   it("draws words when nothing is known of the account's usage", () => {
     expect(
-      enduringCell({}).querySelector(".footer-activity-enduring")?.textContent,
-    ).toBe(ENDURING_UNOBSERVED_TEXT);
+      usageCell({}).querySelector(".footer-activity-usage")?.textContent,
+    ).toBe(USAGE_UNOBSERVED_TEXT);
   });
 
-  it.each(UNPINNED_ARMS)(
+  it.each(USAGE_BEARING_ARMS)(
     "never draws an empty %s cell on an account never observed",
     (arm) => {
-      expect(drawCell(arm, unpinnedInit()).cell.textContent).not.toBe("");
+      expect(drawCell(arm, usageActivity(arm)).textContent).not.toBe("");
     },
   );
 
   it("draws an allowance whose reset has passed as reset since last seen", () => {
-    const cell = enduringCell({
+    const cell = usageCell({
       usage: { overage: allowance(0.97, true, -60_000, "rejected") },
     });
     expect(cell.querySelector('[data-allowance="overage"]')?.textContent).toBe(
@@ -1251,7 +566,7 @@ describe("the enduring line", () => {
   });
 
   it("draws no percentage for an allowance whose reset has passed", () => {
-    const cell = enduringCell({
+    const cell = usageCell({
       usage: { overage: allowance(0.97, true, -60_000) },
     });
     expect(
@@ -1260,7 +575,7 @@ describe("the enduring line", () => {
   });
 
   it("drops the verdict of an allowance whose reset has passed", () => {
-    const cell = enduringCell({
+    const cell = usageCell({
       usage: { overage: allowance(0.97, true, -60_000, "rejected") },
     });
     const overage = cell.querySelector<HTMLElement>('[data-allowance="overage"]');
@@ -1272,7 +587,7 @@ describe("the enduring line", () => {
   });
 
   it("lapses an allowance when the clock passes its reset", () => {
-    const cell = enduringCell({
+    const cell = usageCell({
       usage: { overage: allowance(0.4, false, 60_000) },
     });
     vi.advanceTimersByTime(60_000);
@@ -1284,19 +599,19 @@ describe("the enduring line", () => {
   });
 
   it("draws the weekly and overage allowances as percentages", () => {
-    const cell = enduringCell({
+    const cell = usageCell({
       usage: {
         weekly: { overall: allowance(0.31, false, 259_200_000, "allowed") },
         overage: allowance(0.72, true, 3_900_000, "allowedWarning"),
       },
     });
-    expect(cell.querySelector(".footer-activity-enduring")?.textContent).toBe(
+    expect(cell.querySelector(".footer-activity-usage")?.textContent).toBe(
       `weekly 31% · pace 0.54x · resets in 3d${FOOTER_RATE_SEPARATOR_GAP}|${FOOTER_RATE_SEPARATOR_GAP}overage 72% · resets in 1h 5m`,
     );
   });
 
   it("draws the overage window beside the weekly one when the vendor reported one", () => {
-    const cell = enduringCell({
+    const cell = usageCell({
       usage: {
         weekly: { overall: allowance(0.3, false, 259_200_000) },
         overage: allowance(0.1, false, 7_200_000),
@@ -1307,18 +622,12 @@ describe("the enduring line", () => {
     );
   });
 
-  it("refuses an enduring line that sets no line", () => {
-    const activity = activityOf("idle", unpinnedInit());
-    const pair = (
-      activity as unknown as {
-        tier: { value: { enduring: { line: unknown } } };
-      }
-    ).tier.value;
-    pair.enduring.line = { case: undefined };
-    expect(() => draw(activity)).toThrow(MalformedView);
+  it("refuses a usage message that sets no line", () => {
+    expect(() => drawCell("idle", { source: { case: "usage", value: {} } })).toThrow(MalformedView);
   });
+
   it("colours an allowance's percent by how full it is", () => {
-    const cell = enduringCell({
+    const cell = usageCell({
       usage: { overage: allowance(0.85, true, 60_000) },
     });
     const percent = cell.querySelector<HTMLElement>(
@@ -1329,7 +638,7 @@ describe("the enduring line", () => {
   });
 
   it("emphasizes the newsworthy allowance", () => {
-    const cell = enduringCell({
+    const cell = usageCell({
       usage: { overage: allowance(0.85, true, 60_000) },
     });
     expect(
@@ -1340,7 +649,7 @@ describe("the enduring line", () => {
   });
 
   it("leaves an allowance that is not newsworthy unemphasized", () => {
-    const cell = enduringCell({
+    const cell = usageCell({
       usage: { overage: allowance(0.2, false, 60_000) },
     });
     expect(
@@ -1352,7 +661,7 @@ describe("the enduring line", () => {
 
   it("keeps weekly left of the separator and overage right of it when only overage is newsworthy", () => {
     // Arrange
-    const cell = enduringCell({
+    const cell = usageCell({
       usage: {
         weekly: { overall: allowance(0.31, false, 60_000) },
         overage: allowance(0.91, true, 60_000),
@@ -1370,7 +679,7 @@ describe("the enduring line", () => {
   });
 
   it("draws one blue-classed separator between two allowances", () => {
-    const cell = enduringCell({
+    const cell = usageCell({
       usage: {
         weekly: { overall: allowance(0.2, false, 60_000) },
         overage: allowance(0.31, false, 60_000),
@@ -1383,14 +692,14 @@ describe("the enduring line", () => {
   });
 
   it("draws no separator beside a single allowance", () => {
-    const cell = enduringCell({
+    const cell = usageCell({
       usage: { overage: allowance(0.31, false, 60_000) },
     });
     expect(cell.querySelector(".footer-rate-separator")).toBeNull();
   });
 
   it("keeps the gaps around the separator in the line's own color", () => {
-    const cell = enduringCell({
+    const cell = usageCell({
       usage: {
         weekly: { overall: allowance(0.2, false, 60_000) },
         overage: allowance(0.31, false, 60_000),
@@ -1404,7 +713,7 @@ describe("the enduring line", () => {
   });
 
   it("spaces the separator with exactly three spaces on each side", () => {
-    const cell = enduringCell({
+    const cell = usageCell({
       usage: {
         weekly: { overall: allowance(0.2, false, 60_000) },
         overage: allowance(0.31, false, 60_000),
@@ -1438,7 +747,7 @@ describe("the enduring line", () => {
   it("sets the separator bold in the stylesheet", () => {
     // Arrange
     const teardown = installStylesheet();
-    const cell = enduringCell({
+    const cell = usageCell({
       usage: {
         weekly: { overall: allowance(0.2, false, 60_000) },
         overage: allowance(0.31, false, 60_000),
@@ -1456,7 +765,7 @@ describe("the enduring line", () => {
   });
 
   it("ticks an allowance's reset countdown on the shared clock", () => {
-    const cell = enduringCell({
+    const cell = usageCell({
       usage: { overage: allowance(0.2, false, 3_600_000) },
     });
     vi.advanceTimersByTime(60_000);
@@ -1467,18 +776,18 @@ describe("the enduring line", () => {
   });
 
   it.each([
-    ["usage", { usage: { overage: allowance(0.2, false, 60_000) } }],
+    ["figures", { usage: { overage: allowance(0.2, false, 60_000) } }],
     ["unobserved", {}],
-  ] as const)("stamps the %s line on the enduring line", (line, figures) => {
+  ] as const)("stamps the %s line on the usage line", (line, figures) => {
     expect(
-      enduringCell(figures)
-        .querySelector(".footer-activity-enduring")
+      usageCell(figures)
+        .querySelector(".footer-activity-usage")
         ?.getAttribute("data-line"),
     ).toBe(line);
   });
 
   it("draws no reading age beside the usage figures", () => {
-    const cell = enduringCell({
+    const cell = usageCell({
       usage: { overage: allowance(0.41, false, 60_000) },
     });
     expect(cell.querySelector("[data-age]")).toBeNull();
@@ -1500,13 +809,13 @@ describe("the enduring line", () => {
     },
   );
 
-  it("draws no age for the enduring line itself", () => {
-    expect(enduringCell({}).querySelector(".footer-activity-age")).toBeNull();
+  it("draws no age for the usage line itself", () => {
+    expect(usageCell({}).querySelector(".footer-activity-age")).toBeNull();
   });
 
-  /** An enduring line whose OVERAGE allowance stands at ARM. */
+  /** A usage line whose OVERAGE allowance stands at ARM. */
   const armCell = (arm: string): Element | null =>
-    enduringCell({
+    usageCell({
       usage: { overage: allowance(0.5, true, 60_000, arm) },
     }).querySelector('[data-allowance="overage"]');
 
@@ -1525,7 +834,7 @@ describe("the enduring line", () => {
   );
 
   it("paints no verdict colour before the vendor has given one", () => {
-    const cell = enduringCell({
+    const cell = usageCell({
       usage: { overage: allowance(0.5, true, 60_000) },
     });
     expect(cell.querySelector('[data-allowance="overage"]')?.className).toBe(
@@ -1534,7 +843,7 @@ describe("the enduring line", () => {
   });
 
   it("marks no arm on an allowance with no vendor verdict yet", () => {
-    const cell = enduringCell({
+    const cell = usageCell({
       usage: { overage: allowance(0.5, true, 60_000) },
     });
     expect(
@@ -1545,51 +854,12 @@ describe("the enduring line", () => {
   });
 });
 
-// ---- the readers of one tier ------------------------------------------------------
-
-describe("salientKind", () => {
-  it("names the salient kind of a pinned cell", () => {
-    const activity = activityOf(
-      "working",
-      salientInit("working", "compaction", { text: "x" }),
-    );
-    expect(salientKind(activity, "p")?.case).toBe("compaction");
-  });
-
-  it("says nothing of an unpinned cell", () => {
-    expect(
-      salientKind(activityOf("working", unpinnedInit()), "p"),
-    ).toBeUndefined();
-  });
-});
-
-describe("enduringUsage", () => {
-  it("hands over the usage an unpinned cell carries", () => {
-    const activity = activityOf(
-      "idle",
-      unpinnedInit(undefined, {
-        usage: { overage: allowance(0.1, false, 1000) },
-      }),
-    );
-    expect(enduringUsage(activity, "p")?.overage?.utilization).toBe(0.1);
-  });
-
-  it("says nothing of a pinned cell", () => {
-    expect(
-      enduringUsage(
-        activityOf("idle", salientInit("idle", "queryDied", { text: "x" })),
-        "p",
-      ),
-    ).toBeUndefined();
-  });
-});
-
 describe("drawFooterWeeklyAllowance", () => {
   const WEEK = 259_200_000;
 
   it("labels the overall figure and draws the per-model ones in parentheses", () => {
     // Arrange + Act
-    const cell = enduringCell({
+    const cell = usageCell({
       usage: {
         weekly: {
           overall: allowance(0.4, false, WEEK),
@@ -1606,7 +876,7 @@ describe("drawFooterWeeklyAllowance", () => {
 
   it("draws no (overall) label when no per-model window stands", () => {
     // Arrange + Act
-    const cell = enduringCell({ usage: { weekly: { overall: allowance(0.4, false, WEEK) } } });
+    const cell = usageCell({ usage: { weekly: { overall: allowance(0.4, false, WEEK) } } });
 
     // Assert
     expect(cell.querySelector('[data-allowance="weekly"]')?.textContent).toBe(
@@ -1616,7 +886,7 @@ describe("drawFooterWeeklyAllowance", () => {
 
   it("draws only the model windows the vendor reported", () => {
     // Arrange + Act
-    const cell = enduringCell({
+    const cell = usageCell({
       usage: { weekly: { overall: allowance(0.4, false, WEEK), models: { opus: allowance(0.12, false, WEEK) } } },
     });
 
@@ -1628,7 +898,7 @@ describe("drawFooterWeeklyAllowance", () => {
 
   it("draws the per-model windows alone, with no countdown, when no overall figure stands", () => {
     // Arrange + Act
-    const cell = enduringCell({
+    const cell = usageCell({
       usage: {
         weekly: { models: { opus: allowance(0.12, false, WEEK), sonnet: allowance(0.3, false, WEEK) } },
       },
@@ -1642,7 +912,7 @@ describe("drawFooterWeeklyAllowance", () => {
 
   it("colors each model's percentage by how full it is", () => {
     // Arrange + Act
-    const cell = enduringCell({
+    const cell = usageCell({
       usage: { weekly: { overall: allowance(0.4, false, WEEK), models: { opus: allowance(0.95, true, WEEK) } } },
     });
     const percent = cell.querySelector<HTMLElement>('[data-weekly-model="opus"] [data-datum="percent"]');
@@ -1653,7 +923,7 @@ describe("drawFooterWeeklyAllowance", () => {
 
   it("wears a model window's own verdict on its figure, not on the overall one", () => {
     // Arrange + Act
-    const cell = enduringCell({
+    const cell = usageCell({
       usage: {
         weekly: {
           overall: allowance(0.4, false, WEEK, "allowed"),
@@ -1677,7 +947,7 @@ describe("drawFooterWeeklyAllowance", () => {
 
   it("lapses a model window whose reset has passed on its own", () => {
     // Arrange
-    const cell = enduringCell({
+    const cell = usageCell({
       usage: {
         weekly: {
           overall: allowance(0.4, false, WEEK),
@@ -1702,7 +972,7 @@ describe("drawFooterWeeklyAllowance", () => {
 
   it("lapses the whole element, models with it, when the overall window resets", () => {
     // Arrange
-    const cell = enduringCell({
+    const cell = usageCell({
       usage: {
         weekly: { overall: allowance(0.4, false, 60_000), models: { opus: allowance(0.12, false, WEEK) } },
       },
@@ -1721,63 +991,14 @@ describe("drawFooterWeeklyAllowance", () => {
 
   it("refuses a weekly element carrying neither an overall nor a model window", () => {
     // Arrange + Act + Assert
-    expect(() => enduringCell({ usage: { weekly: {} } })).toThrow(MalformedView);
+    expect(() => usageCell({ usage: { weekly: {} } })).toThrow(MalformedView);
   });
 
   it("refuses a models element carrying no model window", () => {
     // Arrange + Act + Assert
     expect(() =>
-      enduringCell({ usage: { weekly: { overall: allowance(0.4, false, WEEK), models: {} } } }),
+      usageCell({ usage: { weekly: { overall: allowance(0.4, false, WEEK), models: {} } } }),
     ).toThrow(MalformedView);
-  });
-});
-
-// ---- the editor's composer notice ---------------------------------------------
-
-describe("the editor's composer notice joins the transient tier", () => {
-  it("draws the notice verbatim as a transient line", () => {
-    // Arrange / Act
-    const { cell } = drawCell("idle", unpinnedInit(), { text: "send: no daemon connection", atMs: NOW });
-
-    // Assert
-    expect(cell.getAttribute("data-tier")).toBe("transient");
-    expect(cell.querySelector(".footer-activity-editor-notice")?.textContent).toBe("send: no daemon connection");
-  });
-
-  it("schedules the one re-render one transient window after the notice", () => {
-    // Arrange / Act
-    const { scheduled } = drawCell("idle", unpinnedInit(), { text: "n", atMs: NOW });
-
-    // Assert
-    expect(scheduled).toEqual([NOW + TRANSIENT_WINDOW_MS]);
-  });
-
-  it("draws the enduring line once the notice's window has passed", () => {
-    // Arrange / Act
-    const { cell } = drawCell("idle", unpinnedInit(), { text: "gone", atMs: NOW - TRANSIENT_WINDOW_MS });
-
-    // Assert
-    expect(cell.getAttribute("data-tier")).toBe("enduring");
-  });
-
-  it("gives way to a newer daemon transient", () => {
-    // Arrange / Act
-    const { cell } = drawCell(
-      "idle",
-      unpinnedInit(transientInit("hook", { name: "newer" }, { atMs: BigInt(NOW) })),
-      { text: "older notice", atMs: NOW - 1 },
-    );
-
-    // Assert
-    expect(cell.querySelector(".footer-activity-hook")?.textContent).toBe("newer");
-  });
-
-  it("is outranked by a standing salient line", () => {
-    // Arrange / Act
-    const { cell } = drawCell("idle", salientInit("idle", "queryDied", { text: "x" }), { text: "notice", atMs: NOW });
-
-    // Assert
-    expect(cell.getAttribute("data-tier")).toBe("salient");
   });
 });
 
@@ -1875,17 +1096,10 @@ describe("orderedAllowances", () => {
     { name: "both are newsworthy", weekly: true, overage: true },
   ])("keeps weekly, overage when $name", ({ weekly, overage }) => {
     // Arrange
-    const activity = activityOf(
-      "idle",
-      unpinnedInit(undefined, {
-        usage: {
-          weekly: { overall: allowance(weekly ? 0.9 : 0.1, weekly, 1000) },
-          overage: allowance(overage ? 0.9 : 0.1, overage, 1000),
-        },
-      }),
-    );
-    const usage = enduringUsage(activity, "p");
-    if (usage === undefined) throw new Error("no usage");
+    const usage = usageFigures({
+      weekly: { overall: allowance(weekly ? 0.9 : 0.1, weekly, 1000) },
+      overage: allowance(overage ? 0.9 : 0.1, overage, 1000),
+    });
 
     // Act
     const labels = orderedAllowances(usage).map((a) => a.label);
@@ -1896,18 +1110,11 @@ describe("orderedAllowances", () => {
 
   it("draws the monthly spend last", () => {
     // Arrange
-    const activity = activityOf(
-      "idle",
-      unpinnedInit(undefined, {
-        usage: {
-          weekly: { overall: allowance(0.1, false, 1000) },
-          overage: allowance(0.1, false, 1000),
-          monthlySpend: cappedSpend(1n, 2n, 0.5),
-        },
-      }),
-    );
-    const usage = enduringUsage(activity, "p");
-    if (usage === undefined) throw new Error("no usage");
+    const usage = usageFigures({
+      weekly: { overall: allowance(0.1, false, 1000) },
+      overage: allowance(0.1, false, 1000),
+      monthlySpend: cappedSpend(1n, 2n, 0.5),
+    });
 
     // Act
     const labels = orderedAllowances(usage).map((a) => a.label);
@@ -1918,7 +1125,7 @@ describe("orderedAllowances", () => {
 
   it("draws a monthly spend alone on the usage line", () => {
     // Act
-    const cell = enduringCell({ usage: { monthlySpend: cappedSpend(199_396n, 1_200_000n, 0.166) } });
+    const cell = usageCell({ usage: { monthlySpend: cappedSpend(199_396n, 1_200_000n, 0.166) } });
 
     // Assert
     expect(cell.querySelector(".footer-rate-figures")?.textContent).toBe(
@@ -1931,19 +1138,12 @@ describe("orderedAllowances", () => {
   // that drifted from the sheet's fails here.
   it("draws every strip cell exactly as drawLabelledAllowance draws its entry", () => {
     // Arrange
-    const activity = activityOf(
-      "idle",
-      unpinnedInit(undefined, {
-        usage: {
-          weekly: { overall: allowance(0.5, false, 1000), models: { sonnet: allowance(0.2, false, 1000) } },
-          overage: allowance(0.1, false, 1000, "allowed"),
-          monthlySpend: cappedSpend(199_396n, 1_200_000n, 0.166),
-        },
-      }),
-    );
-    const usage = enduringUsage(activity, "p");
-    if (usage === undefined) throw new Error("no usage");
-    const { cell } = draw(activity);
+    const usage = usageFigures({
+      weekly: { overall: allowance(0.5, false, 1000), models: { sonnet: allowance(0.2, false, 1000) } },
+      overage: allowance(0.1, false, 1000, "allowed"),
+      monthlySpend: cappedSpend(199_396n, 1_200_000n, 0.166),
+    });
+    const cell = usageCell({ usage });
 
     // Act
     const strip = [...cell.querySelectorAll(".footer-rate-figures > [data-allowance]")].map((e) => e.outerHTML);
@@ -1953,116 +1153,6 @@ describe("orderedAllowances", () => {
 
     // Assert
     expect(strip).toEqual(shared);
-  });
-});
-
-describe("the cold gate's cost line", () => {
-  const cost = {
-    text: "the conversation is cold at 409,051 context tokens",
-    lead: "the conversation is cold at ",
-    figure: { text: "409,051", windowFill: 0.41 },
-    tail: " context tokens",
-  };
-
-  /** The color PERCENT paints on the cold-gate gradient, as the DOM normalizes it. */
-  function painted(percent: number): string {
-    const probe = document.createElement("span");
-    probe.style.color = coldGatePercentColor(percent);
-    return probe.style.color;
-  }
-
-  it("draws the figure in its own span between the lead and the tail", () => {
-    // Act
-    const cell = salientCell("coldGateCost", cost, "waiting");
-    // Assert
-    expect(cell.querySelector(".footer-cold-gate-figure")?.textContent).toBe("409,051");
-  });
-
-  it("colors the figure by its window fill on the cold-gate gradient", () => {
-    // Act
-    const cell = salientCell("coldGateCost", cost, "waiting");
-    // Assert
-    expect(cell.querySelector<HTMLElement>(".footer-cold-gate-figure")?.style.color).toBe(painted(41));
-  });
-
-  it("refuses parts that do not make the composed line", () => {
-    // Arrange
-    const broken = { ...cost, tail: " tokens" };
-    // Act / Assert
-    expect(() => salientCell("coldGateCost", broken, "waiting")).toThrow(MalformedView);
-  });
-});
-
-describe("the compaction line's summarizer spend", () => {
-  const sentence = "compacted and resumed (101.6k → 12.4k) · claude-sonnet-5 spent 104.3k tokens";
-  const parts = {
-    lead: "compacted and resumed (101.6k → 12.4k) · claude-sonnet-5 spent ",
-    figure: { text: "104.3k", windowFill: 0.41 },
-    tail: " tokens",
-  };
-
-  /** The color PERCENT paints on the cold-gate gradient, as the DOM normalizes it. */
-  function painted(percent: number): string {
-    const probe = document.createElement("span");
-    probe.style.color = coldGatePercentColor(percent);
-    return probe.style.color;
-  }
-
-  it("colors a running line's spend on the cold-gate gradient", () => {
-    // Act
-    const cell = salientCell("compaction", { text: sentence, parts }, "working");
-    // Assert
-    expect(cell.querySelector<HTMLElement>(".footer-activity-compaction .footer-cold-gate-figure")?.style.color).toBe(
-      painted(41),
-    );
-  });
-
-  it("draws a running line with no spend verbatim, with no figure", () => {
-    // Act
-    const cell = salientCell("compaction", { text: "summarizing the conversation (101.6k)…" }, "working");
-    // Assert
-    expect([
-      cell.querySelector(".footer-activity-compaction")?.textContent,
-      cell.querySelector(".footer-cold-gate-figure"),
-    ]).toEqual(["summarizing the conversation (101.6k)…", null]);
-  });
-
-  it("refuses a running line whose parts do not make its text", () => {
-    // Act / Assert
-    expect(() => salientCell("compaction", { text: sentence, parts: { ...parts, tail: " toks" } }, "working")).toThrow(
-      MalformedView,
-    );
-  });
-
-  it("colors a concluded compaction's spend on the cold-gate gradient", () => {
-    // Act
-    const cell = transientCell("compactionConcluded", { text: sentence, parts });
-    // Assert
-    expect(cell.querySelector<HTMLElement>(".footer-activity-compaction .footer-cold-gate-figure")?.style.color).toBe(
-      painted(41),
-    );
-  });
-
-  it("reads a concluded compaction with its spend exactly as its text", () => {
-    // Act
-    const cell = transientCell("compactionConcluded", { text: sentence, parts });
-    // Assert
-    expect(cell.querySelector(".footer-activity-compaction")?.textContent).toBe(sentence);
-  });
-
-  it("draws the spend's figure exactly as the cold gate's cost line draws its own", () => {
-    // Arrange: one drawer serves every cold-gate figure, so a spend and a
-    // gate cost of the same fill wear one figure shape and one color.
-    const cost = { text: "cold at 409,051 tokens", lead: "cold at ", figure: { text: "409,051", windowFill: 0.41 }, tail: " tokens" };
-
-    // Act
-    const spend = salientCell("compaction", { text: sentence, parts }, "working").querySelector<HTMLElement>(
-      ".footer-cold-gate-figure",
-    );
-    const gate = salientCell("coldGateCost", cost, "waiting").querySelector<HTMLElement>(".footer-cold-gate-figure");
-
-    // Assert
-    expect([spend?.tagName, spend?.style.color]).toEqual([gate?.tagName, gate?.style.color]);
   });
 });
 
@@ -2099,10 +1189,8 @@ describe("footerCountdownSpan", () => {
 describe("the vendor's silence line", () => {
   /** The working cell's vendor-silence line, last heard SILENTMS before NOW. */
   function silenceCell(response: Record<string, unknown>, silentMs = 72_000): HTMLElement {
-    return drawCell(
-      "working",
-      salientInit("working", "vendorSilence", { response }, BigInt(NOW - silentMs)),
-    ).cell;
+    const heardAt = { atMs: BigInt(NOW - silentMs) };
+    return drawCell("working", { line: { case: "vendorSilence", value: { heardAt, response } } });
   }
 
   it("draws a response that never started with what was last heard", () => {
@@ -2144,12 +1232,17 @@ describe("the vendor's silence line", () => {
   it("refuses a silence line with nothing last heard", () => {
     expect(() => silenceCell({ case: "stalled", value: {} })).toThrow(MalformedView);
   });
+
+  it("refuses a silence line with no instant last heard", () => {
+    const value = { response: { case: "stalled", value: { lastHeard: { text: "thinking" } } } };
+    expect(() => drawCell("working", { line: { case: "vendorSilence", value } })).toThrow(MalformedView);
+  });
 });
 
 describe("the weekly pace", () => {
   const DAY = 86_400_000;
   const paceOf = (utilization: number, remainingMs: number): Element | null =>
-    enduringCell({ usage: { weekly: { overall: allowance(utilization, false, remainingMs) } } }).querySelector(
+    usageCell({ usage: { weekly: { overall: allowance(utilization, false, remainingMs) } } }).querySelector(
       ".footer-weekly-pace",
     );
   const figureOf = (pace: Element | null): HTMLElement =>
@@ -2185,7 +1278,7 @@ describe("the weekly pace", () => {
 
   it("sits between the weekly percentage and the reset countdown", () => {
     // Arrange + Act
-    const cell = enduringCell({ usage: { weekly: { overall: allowance(3 / 7, false, 4 * DAY) } } });
+    const cell = usageCell({ usage: { weekly: { overall: allowance(3 / 7, false, 4 * DAY) } } });
 
     // Assert
     expect(cell.querySelector('[data-allowance="weekly"]')?.textContent).toBe(
@@ -2195,7 +1288,7 @@ describe("the weekly pace", () => {
 
   it("draws no pace on the overage allowance", () => {
     // Arrange + Act
-    const cell = enduringCell({ usage: { overage: allowance(0.5, false, 3 * DAY) } });
+    const cell = usageCell({ usage: { overage: allowance(0.5, false, 3 * DAY) } });
 
     // Assert
     expect(cell.querySelector(".footer-weekly-pace")).toBeNull();

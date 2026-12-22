@@ -8,10 +8,8 @@ import { createTicker } from "../../src/clock.js";
 import type { HoverStamp } from "../../src/feed/hover-stamp.js";
 import {
   HOVER_STAMP_ARM,
-  HOVER_STAMP_TIER,
   drawHoverStampActivity,
   hoverDuration,
-  overlayHoverStamp,
 } from "../../src/footer/hover-stamp.js";
 import { captureLogRecords, forwardedRecord } from "../log-capture.js";
 
@@ -40,28 +38,16 @@ function stamp(label: string, atMs: number | null, startedAtMs: number | null = 
   return { label, tokens: null, atMs, startedAtMs };
 }
 
-/** A strip holding the given cells' classes, in order. */
-function stripOf(...classes: string[]): HTMLElement {
-  const strip = document.createElement("div");
-  for (const className of classes) {
-    const cell = document.createElement("div");
-    cell.className = className;
-    strip.append(cell);
-  }
-  return strip;
-}
-
 describe("drawHoverStampActivity", () => {
-  it("is an activity cell of its own tier and kind", () => {
+  it("is an activity cell of its own kind", () => {
     // Act
     const cell = drawHoverStampActivity(usage(0), createTicker(1000));
     // Assert
     expect([
       cell.classList.contains("footer-activity"),
       cell.classList.contains("pfooter-grow"),
-      cell.getAttribute("data-tier"),
       cell.getAttribute("data-arm"),
-    ]).toEqual([true, true, HOVER_STAMP_TIER, HOVER_STAMP_ARM]);
+    ]).toEqual([true, true, HOVER_STAMP_ARM]);
   });
 
   it("draws the figure in its heat's color", () => {
@@ -168,48 +154,5 @@ describe("hoverDuration", () => {
   ])("states %s", (_name, u, want) => {
     // Act / Assert
     expect(hoverDuration(u)).toBe(want);
-  });
-});
-
-describe("overlayHoverStamp", () => {
-  it("puts the stamp in the strip's activity cell, in its place", () => {
-    // Arrange
-    const strip = stripOf("footer-status", "pfooter-cell pfooter-grow footer-activity", "footer-clock");
-    // Act
-    overlayHoverStamp(strip, usage(0), createTicker(1000));
-    // Assert
-    expect([...strip.children].map((c) => c.getAttribute("data-arm") ?? c.className)).toEqual([
-      "footer-status",
-      HOVER_STAMP_ARM,
-      "footer-clock",
-    ]);
-  });
-
-  it.each([
-    ["no activity cell", stripOf("footer-status")],
-    ["two activity cells", stripOf("footer-activity", "footer-activity")],
-  ])("refuses a strip with %s", (_name, strip) => {
-    // Act / Assert
-    expect(() => overlayHoverStamp(strip, usage(0), createTicker(1000))).toThrow(/activity cells, not one/);
-  });
-
-  it("records the refusal at error, with how many cells it found", async () => {
-    // Arrange
-    const capture = captureLogRecords();
-    // Act
-    expect(() => overlayHoverStamp(stripOf("footer-status"), usage(0), createTicker(1000))).toThrow();
-    // Assert
-    const record = await forwardedRecord(capture, "footer.hover-stamp.no-cell");
-    expect([record.level.case, record.context?.cells]).toEqual(["error", 0]);
-  });
-
-  it("leaves the strip as it was when it refuses", () => {
-    // Arrange
-    const strip = stripOf("footer-status");
-    const before = strip.innerHTML;
-    // Act
-    expect(() => overlayHoverStamp(strip, usage(0), createTicker(1000))).toThrow();
-    // Assert
-    expect(strip.innerHTML).toBe(before);
   });
 });

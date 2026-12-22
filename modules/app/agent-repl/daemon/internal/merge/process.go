@@ -853,7 +853,7 @@ func (r *run) replayed(ctx context.Context, p *replay, done bool) {
 // command that failed outright, with its first error line.
 func (r *run) rebaseFailed(ctx context.Context, p *replay, err error) {
 	line := failureLine(err)
-	r.updateFacts(func(f *footer.MergeFacts) { f.Line = rebaseFailureLine(line) })
+	r.updateFacts(func(f *footer.MergeFacts) { f.Line = rebaseFailureLine() })
 	const summary = "the rebase failed"
 	now := r.o.nowMS()
 	if len(p.commits) > 0 {

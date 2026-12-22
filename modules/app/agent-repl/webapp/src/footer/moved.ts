@@ -10,24 +10,21 @@
  * may need: if the host does not reload the view, this is what tells them (or
  * whoever debugs it) where the workspace actually went.
  *
- * IT IS TERMINAL, SO IT STANDS OVER EVERY OTHER LINE: the daemon's tiers, the
- * client's verdict and the hovered bubble's stamp alike. Nothing on the page
- * updates after it, so any line it covered would be stale.
+ * IT IS TERMINAL, SO IT STANDS OVER EVERY OTHER LINE: the daemon's, the
+ * client's verdict and the page's own alike (footer.ts, `pageLine`). Nothing on
+ * the page updates after it, so any line it covered would be stale.
  *
- * It is the page's own line, not a daemon tier: the cell wears
- * `data-tier="moved"`, and nothing about it is ever pushed. The lifecycle is
- * mounted before the footer, so the move is held here (`createWorkspaceMove`)
- * and the footer reads it on every draw.
+ * It is the page's own line, and nothing about it is ever pushed. The lifecycle
+ * is mounted before the footer, so the move is held here
+ * (`createWorkspaceMove`) and the footer reads it on every draw.
  */
 import { createListeners } from "../listeners.js";
 import { createLogger } from "../log.js";
-import { activityCell, replaceActivityCell } from "./activity-cell.js";
+import type { Ticker } from "../clock.js";
+import { lineCell } from "./activity-cell.js";
 import { textLine } from "./parts.js";
 
 const log = createLogger("webapp.footer.moved");
-
-/** The tier the moved line's cell wears, beside the daemon's three. */
-export const MOVED_TIER = "moved";
 
 /** The kind the moved line's cell wears as its `data-arm`. */
 export const MOVED_ARM = "workspace-moved";
@@ -63,21 +60,11 @@ export function createWorkspaceMove(): WorkspaceMove {
 }
 
 /** The activity cell saying the workspace moved to ADDRESS. */
-export function drawMovedActivity(address: string): HTMLElement {
-  const text = `workspace moved to ${address}`;
-  const cell = activityCell();
-  cell.setAttribute("data-tier", MOVED_TIER);
-  cell.setAttribute("data-arm", MOVED_ARM);
+export function drawMovedActivity(address: string, ticker: Ticker): HTMLElement {
+  const cell = lineCell(
+    { arm: MOVED_ARM, line: textLine("footer-activity-moved", `workspace moved to ${address}`), age: null },
+    ticker,
+  );
   cell.setAttribute("data-moved", address);
-  cell.appendChild(textLine("footer-activity-moved", text));
-  cell.title = text;
   return cell;
-}
-
-/**
- * Put the moved line for ADDRESS in STRIP's activity cell, which every strip
- * draws exactly once. A strip with none, or with more than one, is a defect.
- */
-export function overlayMoved(strip: HTMLElement, address: string): void {
-  replaceActivityCell(strip, drawMovedActivity(address), "footer.moved.no-cell", { address });
 }

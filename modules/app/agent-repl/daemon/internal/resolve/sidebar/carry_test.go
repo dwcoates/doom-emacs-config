@@ -64,7 +64,7 @@ func TestAHandoverThatChangesNothingChangesNoRow(t *testing.T) {
 			adoption: func(t *testing.T, r sidebarResolver) {
 				r.SetBringingUp(theWS, true)
 				r.SettleFacts(theWS)
-				footerOf(t, r).SetColdGate(theWS, footer.ColdGate{Standing: true, Cost: footer.FiguredLine{Lead: "cold"}})
+				footerOf(t, r).SetColdGate(theWS, footer.ColdGate{Standing: true})
 				r.FooterStatusChanged(theWS)
 				r.SetBringingUp(theWS, false)
 			},
@@ -78,7 +78,7 @@ func TestAHandoverThatChangesNothingChangesNoRow(t *testing.T) {
 			adoption: func(t *testing.T, r sidebarResolver) {
 				turnFinished(r, theWS)
 				r.SetBringingUp(theWS, true)
-				footerOf(t, r).SetColdGate(theWS, footer.ColdGate{Standing: true, Cost: footer.FiguredLine{Lead: "cold"}})
+				footerOf(t, r).SetColdGate(theWS, footer.ColdGate{Standing: true})
 				r.FooterStatusChanged(theWS)
 				r.SetBringingUp(theWS, false)
 				r.SettleFacts(theWS)

@@ -21,10 +21,6 @@ import (
 type standing struct {
 	// text is the composed line, drawn verbatim.
 	text string
-	// parts is the line in the parts a client draws it in, when it names a
-	// figure that takes the cold gate's gradient; nil otherwise. Its Text()
-	// is exactly `text`.
-	parts *FiguredLine
 	// at is when the line began standing.
 	at time.Time
 	// compaction is the identity of the compaction a vendor compaction's
@@ -183,8 +179,6 @@ const (
 type blockedState struct {
 	// kind is which substatus arm stands.
 	kind blockedKind
-	// line is the composed activity line, empty when the step has none.
-	line string
 	// at is when the block was observed.
 	at time.Time
 }
@@ -376,7 +370,7 @@ type cronRow struct {
 // it began standing. A failed bring-up drops no held prompt (they stay held
 // under the reconnect hold), so there is no cost to count.
 type startFailedState struct {
-	// detail is the composed cause, drawn verbatim.
+	// detail is the failure's own account, recorded once with the line.
 	detail string
 	// at is when the failure began standing.
 	at time.Time
@@ -512,15 +506,17 @@ type wsState struct {
 	// one naming a concluded compaction is stale, never a new compaction.
 	concludedCompactions []string
 
+	// linkAt, hopDownAt, stateUnreportedAt, degradedAt and mergeFailedAt are
+	// when each condition a fault's cause states with no fault recorded began:
+	// the link took its state, one of the two client streams went down alone,
+	// the shim's state went unreported, the observation window opened, and the
+	// merge failed in the area it names.
+	linkAt, hopDownAt, stateUnreportedAt, degradedAt, mergeFailedAt time.Time
+
 	// interrupting is the registered-interrupt flag SetInterrupting installs.
 	interrupting bool
-	// interruptingAt is when the interrupt registered: the instant its
-	// salient line began standing.
-	interruptingAt time.Time
 	// coldGate is the standing cold-context gate.
 	coldGate ColdGate
-	// coldGateAt is when the standing gate began standing.
-	coldGateAt time.Time
 	// coldAnswer is the gate answer in flight, nil when none is being spent.
 	// It OUTRANKS coldGate: the gate stays standing until the re-open lands,
 	// and drawing the question over the answer is what made the answer look
@@ -600,11 +596,9 @@ type wsState struct {
 	// says the vendor answered, so its turns draw no such wait.
 	responseWaitStated bool
 
-	// transient is THE NEWEST TRANSIENT: the one slot every transient source
-	// fills, each raise replacing the last (transient.go). It carries its own
-	// event instant and expiry, and nothing ever clears it — the client's
-	// clock retires it at its expiry. Nil until the first transient.
-	transient *frontendv1.FooterActivityTransient
+	// sentence is the workspace's activity sentence, what its last turn did in
+	// its agent's own words; empty while none stands.
+	sentence string
 	// account is the account root (Claude config dir) the workspace's
 	// session spends from, empty until SetAccount binds it.
 	account string
@@ -612,11 +606,6 @@ type wsState struct {
 	// to the same root (account.go). Never nil: an unbound workspace holds a
 	// private one until SetAccount binds it.
 	usage *accountUsage
-	// notification is the agent's standing push notification, nil when none
-	// stands. It stands until the next prompt (salient.go).
-	notification *standing
-	// contextWindow is the main agent's last readable context-usage report,
-	// nil until one arrives. The enduring line draws it.
 	// retrying is the standing mid-turn retry evidence. It stands until the
 	// retried call's response lands (ladder.RetryAnswered), the turn ends, or
 	// the next turn opens; while it stands with a turn in flight the status is
@@ -626,18 +615,6 @@ type wsState struct {
 	// failed, as the shim last stated it (vendorretry.go); nil while none is
 	// scheduled.
 	vendorRetry *retryState
-	// authLine is the standing auth prompt line.
-	authLine *standing
-	// queryDied is the standing dead-query line. It is SESSION-scoped, not
-	// part of the block: the vendor's query death and the turn's terminal are
-	// two facts about the same event arriving separately, and a terminal whose
-	// failure does not say the query died respells the block without knowing
-	// it — so keeping the line on the block let such a terminal erase the only
-	// sentence the strip had about the death. Either statement of the death
-	// stands it (the push, or the terminal's query_died arm), and it stands
-	// until the next prompt opens a turn.
-	queryDied *standing
-
 	// tok is the turn's token accumulation.
 	tok tokenState
 	// spent is the spend of the main turn that just ended, set at its
@@ -892,7 +869,7 @@ func (s *wsState) observeSubstatus(view *frontendv1.FooterView) (sub string, cha
 // observeLine folds the published view's activity line in, answering the line,
 // whether it CHANGED, and the line it replaced.
 func (s *wsState) observeLine(view *frontendv1.FooterView) (line activityLine, changed bool, previous activityLine) {
-	line = activityLineOf(view.GetStrip().GetStatus())
+	line = activityLineOf(view.GetStrip())
 	previous = s.lastLine
 	if line == previous {
 		return line, false, previous

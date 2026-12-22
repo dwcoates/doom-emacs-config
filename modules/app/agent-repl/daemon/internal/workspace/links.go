@@ -178,8 +178,9 @@ func within(dir, path string) bool {
 // sends its workspace (prompts/feed-link-unresolved.md).
 const BriefLinkUnresolved = "feed-link-unresolved"
 
-// FaultKindUnknownFile is the transient footer line an unresolved feed link
-// raises: a non-escalating fault kind, so the status stands as it was.
+// FaultKindUnknownFile is the fault an unresolved feed link is recorded as: a
+// non-escalating fault kind, so the footer's status and its line stand as they
+// were.
 const FaultKindUnknownFile = "unknown_file"
 
 // feedLinkResolverSite names this file's resolver for the question an

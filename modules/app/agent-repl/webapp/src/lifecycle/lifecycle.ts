@@ -42,12 +42,12 @@
  * behind it (`DaemonContext.awaitAdopted`, rpc/context.ts); a call made with
  * none held goes out at once.
  *
- * THE BANNER IS ONE HOST WITH TWO STANDING NOTICES, in precedence order:
- * restarting (an announced outage) and the scheduled drain. They share a host
- * because they are the same sentence to the reader — "this page's daemon is
- * going away" — at two distances, and the two stacked would read as two
- * separate restarts. THE MOVE IS NOT A BANNER (owner request, 2026-11-25): it
- * is the footer's activity line, and a page gone quiet draws no banner at all.
+ * A DAEMON RESTART IS THE FOOTER'S LINE (owner ruling, 2026-12-22), never a
+ * banner over the feed: this module keeps the one restart in play and hands it
+ * to the footer (src/footer/restart-line.ts), in precedence order an announced
+ * outage, then the scheduled drain. They are the same sentence to the reader —
+ * "this page's daemon is going away" — at two distances, so one is said at a
+ * time. A page gone quiet says neither: its line is where the workspace moved.
  *
  * THE PAGE'S LOG IDENTITY COMES FROM THE LINK STREAM (landing 15). A browser
  * has no durable sink, so every diagnostic this page raises is written by the
@@ -90,6 +90,7 @@ import { msOf, requireCase, requireMessage, unreachableArm, unreachablePushArm }
 import type { RevealRelay } from "./reveal-relay.js";
 import type { PromptEcho } from "../prompt-echo.js";
 import type { WorkspaceMove } from "../footer/moved.js";
+import type { RestartLine, RestartStanding } from "../footer/restart-line.js";
 import { watchStream } from "../rpc/streams.js";
 import { callUnary } from "../rpc/unary.js";
 import { readWebappBuild } from "../webapp-build.js";
@@ -102,8 +103,8 @@ export interface Handle {
 }
 
 export interface LifecycleDeps {
-  /** The page-wide banner host (`[data-component="drain-banner"]`). */
-  drainBannerHost: HTMLElement;
+  /** Where the daemon restart in play is held, for the footer to draw. */
+  restart: Pick<RestartStanding, "stand">;
   /** The news digest overlay the daemon stream's `news_digest` standing is drawn on. */
   newsDigest: Pick<NewsDigestHandle, "apply">;
   /** Where the web stream's `reveal_row` asks go until the feed reveals them. */
@@ -112,7 +113,7 @@ export interface LifecycleDeps {
   promptEcho: Pick<PromptEcho, "echoed">;
   /**
    * The sidebar rail, whose title pulses for as long as a deploy is in
-   * flight (`data-deploying`, styles.css). A deploy draws no banner.
+   * flight (`data-deploying`, styles.css). A deploy draws no restart line.
    */
   deployPulseHost: HTMLElement;
   /** Where a move to another webapp build is drawn: the footer's activity line. */
@@ -180,7 +181,7 @@ export function startLifecycle(ctx: AppContext, deps: LifecycleDeps): Handle {
   // into, rather than re-parsed from the DOM on every reconnect.
   const webappBuild = readWebappBuild();
 
-  const banner = mountBanner(deps.drainBannerHost, ctx, (deploying) => {
+  const restarts = createRestartNotices(deps.restart, (deploying) => {
     deps.deployPulseHost.toggleAttribute("data-deploying", deploying);
   });
 
@@ -191,9 +192,9 @@ export function startLifecycle(ctx: AppContext, deps: LifecycleDeps): Handle {
   const goQuiet = (address: string): void => {
     // THE TERMINAL STATE. The footer's line goes up first, so the reader has
     // the successor's address in front of them before every stream on the
-    // page stops; the banner's notices come down, since nothing follows them.
+    // page stops; the restart line comes down, since nothing follows it.
     deps.workspaceMove.moved(address);
-    banner.goQuiet();
+    restarts.goQuiet();
     ctx.quiesce();
   };
   const onMoved = (address: string): void => {
@@ -255,10 +256,8 @@ export function startLifecycle(ctx: AppContext, deps: LifecycleDeps): Handle {
   // IT IS A STREAM COMING BACK, NEVER MERELY A FRAME. The announcing daemon
   // goes on pushing on its standing streams until it exits -- the drain's own
   // lease change republishes views -- and a notice cleared by any frame was
-  // taken down by the very daemon that announced it (webapp layer, roster:
-  // "the drain banner was never drawn", the host still reading
-  // drain-scheduled).
-  const unsubscribeFromRestored = ctx.onLinkRestored(() => banner.clearRestarting());
+  // taken down by the very daemon that announced it.
+  const unsubscribeFromRestored = ctx.onLinkRestored(() => restarts.clearRestarting());
 
   const webLink = watchStream(ctx, {
     name: "WatchWebWorkspace",
@@ -303,13 +302,13 @@ export function startLifecycle(ctx: AppContext, deps: LifecycleDeps): Handle {
       const push = requireCase(response.push, "WatchDaemonResponse.push");
       switch (push.case) {
         case "drainScheduled":
-          banner.showDrain(push.value);
+          restarts.showDrain(push.value);
           return;
         case "drainCancelled":
-          banner.clearDrain();
+          restarts.clearDrain();
           return;
         case "shutdownAnnounced":
-          announceShutdown(ctx, banner, push.value);
+          announceShutdown(ctx, restarts, push.value);
           return;
         case "newsDigest":
           deps.newsDigest.apply(push.value);
@@ -331,30 +330,29 @@ export function startLifecycle(ctx: AppContext, deps: LifecycleDeps): Handle {
       unsubscribeFromRestored();
       webLink.cancel();
       daemon.cancel();
-      banner.dispose();
+      restarts.dispose();
     },
   };
 }
 
 /**
  * Read the announcement: size the quiet window, mute the expected failure, and
- * draw the restarting notice — unless the announcement is a DEPLOY'S HANDOVER.
+ * raise the restarting notice.
  *
  * WITH `address` SET this is a handover, and the per-workspace `transferred`
- * push is what actually moves the page — so only the notice is drawn here.
+ * push is what actually moves the page — so only the notice is raised here.
  * WITHOUT it this is a plain bounce: the streams will die, the rpc core's own
  * reconnect handles it, and the notice clears on the first push after.
  *
- * A DEPLOY'S HANDOVER DRAWS NO BANNER (owner request, 2026-09-27): its
- * progress is the footer's update line, which the daemon publishes on every
- * workspace's strip and the successor finishes with `updated`. The expected
- * `daemonUnreachable` is still muted for the announced window, because the
- * link does drop at the transfer. Every other announcement — an unplanned
- * restart, a scheduled drain firing, a plain bounce — keeps the banner.
+ * A DEPLOY'S RESTART RAISES NO LINE (owner request, 2026-09-27;
+ * `createRestartNotices`): its progress is the strip's own deploy line, which
+ * the daemon publishes on every workspace. The expected `daemonUnreachable` is
+ * still muted for the announced window, because the link does drop at the
+ * transfer.
  */
 export function announceShutdown(
   ctx: AppContext,
-  banner: BannerHandle,
+  restarts: RestartNotices,
   announced: DaemonShutdownAnnounced,
 ): void {
   const nowMs = ctx.ticker.now();
@@ -376,28 +374,7 @@ export function announceShutdown(
       operation: "lifecycle.suppress-unavailable",
     });
   }
-  if (isDeployHandover(announced)) {
-    log.info("a deploy's handover: its progress is on the footer, so no banner is drawn", {
-      operation: "lifecycle.deploy-handover",
-      context: { address: announced.address ?? "" },
-    });
-    // No notice is drawn, but the sidebar title's pulse stands until the page moves.
-    banner.showRestarting(announced, nowMs + quietMs);
-    return;
-  }
-  banner.showRestarting(announced, nowMs + quietMs);
-}
-
-/**
- * Whether an announcement is a DEPLOY'S HANDOVER: the rollout cause with a
- * successor's address. The daemon hands over only for a deploy, and the same
- * cause WITHOUT an address is a plain bounce (a layout restart), which keeps
- * its banner. A causeless announcement is malformed and refused here.
- */
-export function isDeployHandover(announced: DaemonShutdownAnnounced): boolean {
-  const cause = requireMessage(announced.cause, "DaemonShutdownAnnounced.cause");
-  const arm = requireCase(cause.kind, "DaemonShutdownCause.kind");
-  return arm.case === "selfMergeRollout" && announced.address !== undefined;
+  restarts.showRestarting(announced, nowMs + quietMs);
 }
 
 /**
@@ -415,10 +392,10 @@ export function quietWindowMs(announced: DaemonShutdownAnnounced, nowMs: number)
 }
 
 // ---------------------------------------------------------------------------
-// THE BANNER
+// THE RESTART IN PLAY
 // ---------------------------------------------------------------------------
 
-export interface BannerHandle {
+export interface RestartNotices {
   /** The terminal state: the page went quiet, so no notice and no pulse stand. */
   goQuiet(): void;
   /** An announced outage, expected to end at UNTILMS. */
@@ -433,65 +410,45 @@ export interface BannerHandle {
 }
 
 /**
- * The banner host, owning at most one notice.
+ * The daemon stream's two notices, resolved to at most one line on RESTART.
  *
- * Precedence is fixed rather than last-write-wins: a quiet page draws nothing
+ * Precedence is fixed rather than last-write-wins: a quiet page says nothing
  * ever again, and an announced restart is nearer than a schedule that has not
  * fired.
  */
-export function mountBanner(
-  host: HTMLElement,
-  ctx: AppContext,
+export function createRestartNotices(
+  restart: Pick<RestartStanding, "stand">,
   onDeploying: (deploying: boolean) => void = () => {},
-): BannerHandle {
+): RestartNotices {
   let quiet = false;
   let restarting: { announced: DaemonShutdownAnnounced; untilMs: number } | null = null;
   let drain: DaemonDrainScheduled | null = null;
-  /** The ticker subscription the CURRENT notice owns. */
-  let untick: (() => void) | null = null;
 
-  const redraw = (): void => {
-    untick?.();
-    untick = null;
-    // A DEPLOY DRAWS NO BANNER: the sidebar title's pulse says it instead, for
-    // exactly as long as the deploy's restart or drain stands. A quiet page is
-    // going away, so the pulse stops with it.
+  const resolve = (): void => {
+    // A DEPLOY SAYS NOTHING HERE: the strip's deploy line and the sidebar
+    // title's pulse say it instead, the pulse for exactly as long as the
+    // deploy's restart or drain stands. A quiet page is going away, so the
+    // pulse stops with it.
     const deploying =
       !quiet &&
       ((restarting !== null && isDeployShutdown(restarting.announced)) ||
         (drain !== null && isDeployDrain(drain)));
     onDeploying(deploying);
-    if (quiet) {
-      host.replaceChildren();
-      return;
-    }
-    if (restarting !== null && !isDeployShutdown(restarting.announced)) {
-      const { element, tick } = drawRestartingNotice(restarting.announced, restarting.untilMs);
-      host.replaceChildren(element);
-      tick(ctx.ticker.now());
-      untick = ctx.ticker.subscribe(tick);
-      return;
-    }
-    if (drain !== null && !isDeployDrain(drain)) {
-      const { element, tick } = drawDrainNotice(drain);
-      host.replaceChildren(element);
-      tick(ctx.ticker.now());
-      untick = ctx.ticker.subscribe(tick);
-      return;
-    }
-    host.replaceChildren();
+    if (quiet) restart.stand(null);
+    else if (restarting !== null && !isDeployShutdown(restarting.announced)) {
+      restart.stand(restartingLine(restarting.announced, restarting.untilMs));
+    } else if (drain !== null && !isDeployDrain(drain)) restart.stand(drainLine(drain));
+    else restart.stand(null);
   };
-
-  redraw();
 
   return {
     goQuiet(): void {
       quiet = true;
-      redraw();
+      resolve();
     },
     showRestarting(announced: DaemonShutdownAnnounced, untilMs: number): void {
       restarting = { announced, untilMs };
-      redraw();
+      resolve();
     },
     clearRestarting(): void {
       if (restarting === null) return;
@@ -499,27 +456,25 @@ export function mountBanner(
         operation: "lifecycle.restart-over",
       });
       restarting = null;
-      redraw();
+      resolve();
     },
     showDrain(scheduled: DaemonDrainScheduled): void {
       drain = scheduled;
-      redraw();
+      resolve();
     },
     clearDrain(): void {
       if (drain === null) return;
-      log.info("the drain schedule was cancelled; taking the banner down", {
+      log.info("the drain schedule was cancelled; taking the restart line down", {
         operation: "lifecycle.drain-cancelled",
       });
       drain = null;
-      redraw();
+      resolve();
     },
     dispose(): void {
-      untick?.();
-      untick = null;
       quiet = false;
       restarting = null;
       drain = null;
-      host.replaceChildren();
+      restart.stand(null);
     },
   };
 }
@@ -553,81 +508,30 @@ export function isDeployShutdown(announced: DaemonShutdownAnnounced): boolean {
   }
 }
 
-/** The base element every notice wears, so the two read as one register. */
-function notice(): HTMLElement {
-  const element = document.createElement("div");
-  element.className = "lifecycle-banner";
-  element.setAttribute("role", "status");
-  // Every notice in this host says a restart is in play, near or far, so the
-  // integration suite's one marker covers both.
-  element.setAttribute("data-restarting", "");
-  return element;
-}
-
-/**
- * "daemon restarting · rollout · expected back in 8s", ticking to UNTILMS.
- *
- * Past the window it reads "any moment now" rather than counting up: the
- * daemon's estimate has run out, which says nothing new about when it returns.
- */
-export function drawRestartingNotice(
-  announced: DaemonShutdownAnnounced,
-  untilMs: number,
-): { element: HTMLElement; tick: (nowMs: number) => void } {
+/** An announced restart as the footer's line: its cause, and the daemon back by UNTILMS. */
+export function restartingLine(announced: DaemonShutdownAnnounced, untilMs: number): RestartLine {
   const cause = requireMessage(announced.cause, "DaemonShutdownAnnounced.cause");
-  const armCase = requireCase(cause.kind, "DaemonShutdownCause.kind").case;
-  const element = notice();
-  element.classList.add("lifecycle-restarting");
-  element.setAttribute("data-shutdown-cause", armCase);
-  const words = shutdownCauseText(cause);
-  const tick = (nowMs: number): void => {
-    const remaining = untilMs - nowMs;
-    element.textContent =
-      remaining > 0
-        ? `daemon restarting · ${words} · expected back in ${formatElapsed(remaining)}`
-        : `daemon restarting · ${words} · any moment now`;
+  return {
+    arm: "restarting",
+    cause: requireCase(cause.kind, "DaemonShutdownCause.kind").case,
+    words: shutdownCauseText(cause),
+    atMs: untilMs,
   };
-  return { element, tick };
 }
 
-/**
- * "daemon restart scheduled · deploy · in 4m 12s", ticking to `at_ms`.
- */
-export function drawDrainNotice(scheduled: DaemonDrainScheduled): {
-  element: HTMLElement;
-  tick: (nowMs: number) => void;
-} {
+/** A standing drain schedule as the footer's line: its reason, and when it fires. */
+export function drainLine(scheduled: DaemonDrainScheduled): RestartLine {
   const reason = requireMessage(scheduled.reason, "DaemonDrainScheduled.reason");
-  const atMs = msOf(scheduled.atMs, "DaemonDrainScheduled.at_ms");
-  const element = notice();
-  element.classList.add("lifecycle-drain");
-  element.setAttribute("data-drain-scheduled", "");
-  const words = drainReasonText(reason, "DaemonDrainScheduled.reason");
-  // THE ARM RIDES THE REASON, drawn as its own element: the words are the
-  // daemon's sentence, and the arm is the fact behind them.
-  const lead = document.createElement("span");
-  lead.className = "lifecycle-banner-lead";
-  const reasonElement = document.createElement("span");
-  reasonElement.className = "lifecycle-banner-reason";
-  reasonElement.setAttribute(
-    "data-arm",
-    requireCase(reason.kind, "DaemonDrainScheduled.reason.kind").case,
-  );
-  reasonElement.textContent = words;
-  const when = document.createElement("span");
-  when.className = "lifecycle-banner-when";
-  lead.textContent = "daemon restart scheduled · ";
-  element.append(lead, reasonElement, when);
-  const tick = (nowMs: number): void => {
-    const remaining = atMs - nowMs;
-    when.textContent =
-      remaining > 0 ? ` · in ${formatElapsed(remaining)}` : " · any moment now";
+  return {
+    arm: "restartScheduled",
+    cause: requireCase(reason.kind, "DaemonDrainScheduled.reason.kind").case,
+    words: drainReasonText(reason, "DaemonDrainScheduled.reason"),
+    atMs: msOf(scheduled.atMs, "DaemonDrainScheduled.at_ms"),
   };
-  return { element, tick };
 }
 
 /**
- * What a shutdown cause says in the banner.
+ * What a shutdown cause says in the footer's restart line.
  *
  * The two scheduled arms carry a `DrainReason` and say what IT says, so a
  * deploy-triggered drain and a deploy-triggered immediate shutdown read the

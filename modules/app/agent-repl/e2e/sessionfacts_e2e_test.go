@@ -10,11 +10,11 @@
 //     vendor's reason"), `mcp_server` (SessionMcpServer, "THE ARM IS THE
 //     HEALTH"), and `rate_limit_status` (SessionRateLimitStatus, "a STREAM-ONLY
 //     event... the footer's allowance cell draws it").
-//   - proto/src/frontend/v1/footer.proto — the ENDURING usage line
-//     (FooterActivityEnduringUsage, always drawn when nothing covers it)
+//   - proto/src/frontend/v1/footer.proto — the usage line
+//     (FooterActivityUsageFigures, drawn whenever no other source is)
 //     with its FooterAllowance cells (`newsworthy`,
 //     `resets_at_s`, `utilization`, the typed verdict). A vendor rate-limit
-//     event stands no salient line: it feeds these figures (owner ruling,
+//     event draws no line of its own: it feeds these figures (owner ruling,
 //     2026-10-01).
 //   - proto/src/frontend/v1/mcp_panel.proto — McpPanelView/McpPanelRow, the
 //     surface the MCP healths are drawn on (driven here through /mcp, the
@@ -28,10 +28,10 @@
 //
 // ONE DISPUTE IS RECORDED HERE RATHER THAN PAPERED OVER:
 //
-//  1. A VENDOR RATE-LIMIT EVENT FEEDS THE ENDURING USAGE LINE (owner
-//     ruling, 2026-10-01, superseding the 2026-09-30 ruling that made it
-//     salient): the event's figure and verdict land on the allowance it
-//     names, and no salient line stands. `!rate-limit-seven-day` and
+//  1. A VENDOR RATE-LIMIT EVENT FEEDS THE USAGE LINE (owner
+//     ruling, 2026-10-01, superseding the 2026-09-30 ruling that gave it a
+//     line of its own): the event's figure and verdict land on the allowance it
+//     names, and no other line stands. `!rate-limit-seven-day` and
 //     `!rate-limit` each send an `allowed_warning`, so each draws that
 //     verdict on its allowance. The five-hour window is not drawn (owner
 //     ruling, 2026-10-30). The fake's plan-usage read follows the events it
@@ -175,12 +175,12 @@ func testRateLimitSevenDayWindowFeedsTheWeeklyAllowance(t *testing.T) {
 
 	ctx, cancel := grantedclock.WithBound(w.Ctx(), stack.DefaultTimeout)
 	defer cancel()
-	view := sfAwaitEventAllowance(t, ctx, footer.Stream, "the weekly allowance", func(u *frontendv1.FooterActivityEnduringUsage) *frontendv1.FooterAllowance {
+	view := sfAwaitEventAllowance(t, ctx, footer.Stream, "the weekly allowance", func(u *frontendv1.FooterActivityUsageFigures) *frontendv1.FooterAllowance {
 		return u.GetWeekly().GetOverall()
 	}, 0.91)
 
 	// Assert
-	sfAssertEventFeedsAllowance(t, view, footerEnduringUsage(view).GetWeekly().GetOverall(), 0.91)
+	sfAssertEventFeedsAllowance(t, footerUsageFigures(view).GetWeekly().GetOverall(), 0.91)
 	sfAwaitSessionArmRecords(t, w, workspaceDir, sfFooterSessionUpdate, "rate_limit_status", before+1)
 }
 
@@ -196,13 +196,13 @@ func testRateLimitSevenDayWindowFeedsTheWeeklyAllowance(t *testing.T) {
 // `daemon.footer.rate_limit_overage` warning stays gone.
 // ===========================================================================
 
-// sfAwaitEventAllowance awaits the footer view whose enduring usage line
+// sfAwaitEventAllowance awaits the footer view whose usage line
 // draws the allowance PICK with a rate-limit event's `allowed_warning`
 // verdict AND its figure WANT, within half a point.
-func sfAwaitEventAllowance(t *testing.T, ctx context.Context, footer *harness.Stream[*frontendv1.FooterView], what string, pick func(*frontendv1.FooterActivityEnduringUsage) *frontendv1.FooterAllowance, want float64) *frontendv1.FooterView {
+func sfAwaitEventAllowance(t *testing.T, ctx context.Context, footer *harness.Stream[*frontendv1.FooterView], what string, pick func(*frontendv1.FooterActivityUsageFigures) *frontendv1.FooterAllowance, want float64) *frontendv1.FooterView {
 	t.Helper()
-	return harness.AwaitView(t, ctx, footer, what+"'s warning at the account's figure on the enduring usage line", func(v *frontendv1.FooterView) bool {
-		allowance := pick(footerEnduringUsage(v))
+	return harness.AwaitView(t, ctx, footer, what+"'s warning at the account's figure on the usage line", func(v *frontendv1.FooterView) bool {
+		allowance := pick(footerUsageFigures(v))
 		got := allowance.GetUtilization()
 		return allowance.GetAllowedWarning() != nil && got >= want-0.005 && got <= want+0.005
 	})
@@ -210,13 +210,9 @@ func sfAwaitEventAllowance(t *testing.T, ctx context.Context, footer *harness.St
 
 // sfAssertEventFeedsAllowance asserts one rate-limit event's figures landed on
 // ALLOWANCE: its utilization as a 0..1 fraction within half a point of WANT,
-// and its reset instant in epoch SECONDS. It also asserts VIEW stands no
-// salient line, because the event is never one (owner ruling, 2026-10-01).
-func sfAssertEventFeedsAllowance(t *testing.T, view *frontendv1.FooterView, allowance *frontendv1.FooterAllowance, want float64) {
+// and its reset instant in epoch SECONDS.
+func sfAssertEventFeedsAllowance(t *testing.T, allowance *frontendv1.FooterAllowance, want float64) {
 	t.Helper()
-	if salient := footerTier(view, "salient"); salient != nil {
-		t.Errorf("footer stands salient line %v, want none: a rate-limit event feeds the enduring usage line only", salient)
-	}
 	if got := allowance.GetUtilization(); got < want-0.005 || got > want+0.005 {
 		t.Errorf("FooterAllowance.utilization = %v, want the event's %v as a 0..1 fraction", got, want)
 	}

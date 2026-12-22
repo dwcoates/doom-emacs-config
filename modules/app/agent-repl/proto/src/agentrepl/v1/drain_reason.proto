@@ -1,6 +1,6 @@
 // drain_reason.proto — the typed drain-reason vocabulary, shared by
 // UpdateShutdownSchedule (the request states why), the WatchDaemon
-// drain-scheduled push (clients draw the standing banner from it), and
+// drain-scheduled push (clients draw the standing restart line from it), and
 // the shutdown announcement's cause arms. THE ARM IS THE REASON — never a
 // bare string; detail strings live only inside the arm that owns them.
 

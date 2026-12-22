@@ -93,10 +93,7 @@ func testARetriedRateLimitDrawsNoErrorRowAndTheFooterCountsDown(t *testing.T) {
 			t.Fatalf("the retried turn drew a vendor notice %v, want it withheld with the failure", row)
 		}
 	}
-	view := pfAwaitView(t, w, footer.Stream, "the footer counting down to the retry", func(v *frontendv1.FooterView) bool {
-		return v.GetStrip().GetStatus().GetVendorFault().GetActivity().GetSalient().GetRetrying().GetNextAttempt() != nil
+	pfAwaitView(t, w, footer.Stream, "the footer counting down to the retry", func(v *frontendv1.FooterView) bool {
+		return v.GetStrip().GetStatus().GetVendorFault().GetActivity().GetRetrying().GetNextAttempt() != nil
 	})
-	if status := view.GetStrip().GetStatus().GetVendorFault().GetActivity().GetSalient().GetRetrying().GetStatus(); status == "" {
-		t.Fatalf("the retrying line names no failure, want the vendor's words: %v", view.GetStrip().GetStatus())
-	}
 }

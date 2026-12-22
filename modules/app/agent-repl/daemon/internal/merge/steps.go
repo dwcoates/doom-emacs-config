@@ -13,11 +13,11 @@ import (
 )
 
 // This file is a running merge's FOOTER FACTS: the step it is on (the merging
-// substatus), the step's own salient activity line, and the merge tests
+// substatus), the step's own activity line, and the merge tests
 // panel's rows.
 //
 // THE ACTIVITY LINE BELONGS TO ITS STEP (owner, 2026-09-29): it is the step's
-// own salient detail and it is cleared when the step ends, so every step change
+// own detail and it is cleared when the step ends, so every step change
 // starts from no line and the step supplies its own. Footer text is for a
 // human user: plain words, never an identifier spelling.
 
@@ -154,12 +154,12 @@ func rebaseCommandLine(text string) *frontendv1.FooterStatusActivityMergeStep {
 			Running: &frontendv1.FooterMergeStepRebaseCommand{Text: text}}}}}
 }
 
-// rebaseFailureLine is the rebase's line once a command failed: its first
-// error line.
-func rebaseFailureLine(text string) *frontendv1.FooterStatusActivityMergeStep {
+// rebaseFailureLine is the rebase's line once a command failed. What it said
+// is recorded, never drawn (rebaseFailed).
+func rebaseFailureLine() *frontendv1.FooterStatusActivityMergeStep {
 	return &frontendv1.FooterStatusActivityMergeStep{Step: &frontendv1.FooterStatusActivityMergeStep_Rebasing{
 		Rebasing: &frontendv1.FooterMergeStepRebasing{Line: &frontendv1.FooterMergeStepRebasing_Failed{
-			Failed: &frontendv1.FooterMergeStepRebaseFailure{Text: text}}}}}
+			Failed: &frontendv1.FooterMergeStepRebaseFailure{}}}}}
 }
 
 // conflictLine is conflict resolution's line: the commit that conflicted and

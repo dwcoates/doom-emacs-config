@@ -6,25 +6,23 @@ import (
 	"agent-repld/internal/wsm"
 )
 
-// THE ENDURING TIER: facts that are always true, drawn beneath every other
-// tier so the activity cell is never empty (footer.proto "The enduring tier").
-// It is ONE line: the account's usage allowances. Being always true, it
-// carries no age (owner ruling, 2026-09-30).
+// THE ACCOUNT'S USAGE: the line a status with nothing more specific to say
+// shows (activity.go), and the tokens panel's usage. It is the ACCOUNT'S
+// (account.go), and being always true it carries no age (owner ruling,
+// 2026-09-30).
 
-// enduring composes the enduring line: the account's allowances, or the
-// unobserved arm before any figure has been observed.
-//
-// THE LINE IS THE ACCOUNT'S (account.go), and it is NEVER EMPTY: each arm is
+// usage composes the usage line: the account's allowances, or the unobserved
+// arm before any figure has been observed. It is NEVER EMPTY: each arm is
 // drawn in words.
-func (r *resolver) enduring(s *wsState) *frontendv1.FooterActivityEnduring {
-	if usage := r.enduringUsage(s); usage != nil {
-		return &frontendv1.FooterActivityEnduring{Line: &frontendv1.FooterActivityEnduring_Usage{Usage: usage}}
+func (r *resolver) usage(s *wsState) *frontendv1.FooterActivityUsage {
+	if figures := r.usageFigures(s); figures != nil {
+		return &frontendv1.FooterActivityUsage{Line: &frontendv1.FooterActivityUsage_Figures{Figures: figures}}
 	}
-	return &frontendv1.FooterActivityEnduring{Line: &frontendv1.FooterActivityEnduring_Unobserved{
-		Unobserved: &frontendv1.FooterActivityEnduringUnobserved{}}}
+	return &frontendv1.FooterActivityUsage{Line: &frontendv1.FooterActivityUsage_Unobserved{
+		Unobserved: &frontendv1.FooterActivityUsageUnobserved{}}}
 }
 
-// enduringUsage is the account's usage allowances, or nil before any figure
+// usageFigures is the account's usage allowances, or nil before any figure
 // has been observed. EVERY FIGURE ON HAND IS DRAWN, WHETHER OR NOT ANY IS NEAR
 // ITS LIMIT: the line is always true, so the reader always knows how close the
 // account is. `newsworthy` only colors an allowance; it never decides whether
@@ -33,7 +31,7 @@ func (r *resolver) enduring(s *wsState) *frontendv1.FooterActivityEnduring {
 // A window the vendor never reported (a weekly allowance the account does not
 // have, an overage window most accounts never see) is drawn ABSENT rather than
 // synthesized.
-func (r *resolver) enduringUsage(s *wsState) *frontendv1.FooterActivityEnduringUsage {
+func (r *resolver) usageFigures(s *wsState) *frontendv1.FooterActivityUsageFigures {
 	nowS := r.opts.clock.Now().Unix()
 	rate := &s.usage.rate
 	weekly := r.weeklyAllowance(rate, nowS)
@@ -42,7 +40,7 @@ func (r *resolver) enduringUsage(s *wsState) *frontendv1.FooterActivityEnduringU
 	if weekly == nil && overage == nil && spend == nil {
 		return nil
 	}
-	return &frontendv1.FooterActivityEnduringUsage{
+	return &frontendv1.FooterActivityUsageFigures{
 		Weekly:       weekly,
 		Overage:      overage,
 		MonthlySpend: spend,

@@ -1,6 +1,7 @@
 package footer
 
 import (
+	"fmt"
 	"sort"
 	"time"
 
@@ -17,10 +18,10 @@ import (
 )
 
 // OnActivity advances the status tree, the token accounting, the live-work
-// chips and the activity cell's transient line. Every arm the footer draws
-// anything from has a branch; the rest are recorded as observed and change
-// nothing. Work a SUBAGENT does raises its transients under that subagent's
-// label, so its lines are never mistaken for the main agent's.
+// chips. Every arm the footer draws anything from has a branch; the rest are
+// recorded as observed and change nothing. An event of a SUBAGENT's work is
+// recorded under that subagent's label, so it is never mistaken for the main
+// agent's.
 func (r *resolver) OnActivity(ws ids.WorkspaceID, agent *conversationv1.AgentId, act *conversationv1.AgentActivity) {
 	if act == nil {
 		return
@@ -84,7 +85,7 @@ func activityArm(act *conversationv1.AgentActivity) string {
 }
 
 // applyActivity folds one activity frame into the accumulation. `label` is the
-// subagent label the frame's transients carry, empty for the main agent.
+// subagent label the frame's events carry, empty for the main agent.
 func (r *resolver) applyActivity(ws ids.WorkspaceID, s *wsState, agent *conversationv1.AgentId, label, unit string, act *conversationv1.AgentActivity) {
 	switch item := act.GetItem().(type) {
 	case *conversationv1.AgentActivity_Response:
@@ -98,7 +99,7 @@ func (r *resolver) applyActivity(ws ids.WorkspaceID, s *wsState, agent *conversa
 	case *conversationv1.AgentActivity_Hook:
 		r.logOf(ws, s).Debug("daemon.footer.transition_decision", "selected a footer state branch: case *conversationv1.AgentActivity_Hook", dlog.Context{"function": "chips", "branch": "case *conversationv1.AgentActivity_Hook"})
 		if start := item.Hook.GetStart(); start != nil {
-			r.raiseHook(ws, s, label, start.GetHookName())
+			r.noteEvent(ws, s, eventHook, label, start.GetHookName())
 		}
 	case *conversationv1.AgentActivity_Subagent:
 		r.logOf(ws, s).Debug("daemon.footer.transition_decision", "selected a footer state branch: case *conversationv1.AgentActivity_Subagent", dlog.Context{"function": "chips", "branch": "case *conversationv1.AgentActivity_Subagent"})
@@ -109,7 +110,8 @@ func (r *resolver) applyActivity(ws ids.WorkspaceID, s *wsState, agent *conversa
 	case *conversationv1.AgentActivity_TaskAct:
 		r.logOf(ws, s).Debug("daemon.footer.transition_decision", "selected a footer state branch: case *conversationv1.AgentActivity_TaskAct", dlog.Context{"function": "chips", "branch": "case *conversationv1.AgentActivity_TaskAct"})
 		if subject, moved := r.applyTaskAct(ws, s, item.TaskAct); moved {
-			r.raiseTask(ws, s, label, subject)
+			done, total := s.taskCounts()
+			r.noteEvent(ws, s, eventTask, label, fmt.Sprintf("%s (%d of %d done)", subject, done, total))
 		}
 	case *conversationv1.AgentActivity_Monitor:
 		r.logOf(ws, s).Debug("daemon.footer.transition_decision", "selected a footer state branch: case *conversationv1.AgentActivity_Monitor", dlog.Context{"function": "chips", "branch": "case *conversationv1.AgentActivity_Monitor"})
@@ -126,7 +128,7 @@ func (r *resolver) applyActivity(ws ids.WorkspaceID, s *wsState, agent *conversa
 	case *conversationv1.AgentActivity_PushNotification:
 		r.logOf(ws, s).Debug("daemon.footer.transition_decision", "selected a footer state branch: case *conversationv1.AgentActivity_PushNotification", dlog.Context{"function": "chips", "branch": "case *conversationv1.AgentActivity_PushNotification"})
 		if start := item.PushNotification.GetStart(); start != nil {
-			r.standNotification(ws, s, start.GetMessage())
+			r.noteEvent(ws, s, eventPushNotification, label, truncate(start.GetMessage(), DefaultWarningRowWidth))
 		}
 	}
 }
@@ -288,7 +290,7 @@ func (r *resolver) applyBash(s *wsState, unit string, bash *conversationv1.Agent
 //
 // IT ANSWERS THE MOVED TASK'S SUBJECT, and whether the tracker MOVED at all: a
 // refused act changed nothing, and an act the checklist could not hold moved
-// nothing the reader can see, so neither raises the `task` transient.
+// nothing the reader can see, so neither is recorded as a `task` event.
 func (r *resolver) applyTaskAct(ws ids.WorkspaceID, s *wsState, act *conversationv1.AgentTaskAct) (string, bool) {
 	id := act.GetTask().GetValue()
 	state := act.GetState()
@@ -427,8 +429,8 @@ func (r *resolver) applyWakeup(s *wsState, wakeup *conversationv1.AgentScheduleW
 	}
 }
 
-// applyInjection raises the MOMENTARY loading status and announces the item
-// taken on as the transient `context_injected` line. The kind is derived from
+// applyInjection raises the MOMENTARY loading status and records the item
+// taken on. The kind is derived from
 // what the injection carries: a memory file is `memory`; ONE skill with
 // content is an `invoked` skill; several with content are `discovered`; and
 // content-free entries are a `listing`.
@@ -464,7 +466,7 @@ func (r *resolver) applyInjection(ws ids.WorkspaceID, s *wsState, label string, 
 		r.logOf(ws, s).Debug("daemon.footer.transition_decision", "selected a footer state branch: default (skills listed, none with content)", dlog.Context{"function": "chips", "branch": "default"})
 		return
 	}
-	r.raiseContextInjected(ws, s, label, s.loading.line)
+	r.noteEvent(ws, s, eventContextInjected, label, s.loading.line)
 	r.armMomentary(ws, s)
 }
 
@@ -489,13 +491,8 @@ func (r *resolver) OnAgentTerminal(ws ids.WorkspaceID, agent *conversationv1.Age
 			// go together (compaction.go, "the line's lifetime").
 			s.compacting = false
 			r.endCompactionAtTerminal(ws, s, *turn)
-			// A QUERY-DIED TERMINAL IS THE DEATH ITSELF, so it stands the
-			// dead-query line as the session's push does: the two arrive by
-			// independent channels in no fixed order, and the strip must not
-			// depend on which came first. A line the push already stood keeps
-			// its own instant.
-			if _, died := failure.GetFailure().(*conversationv1.AgentFailure_QueryDied); died && s.queryDied == nil {
-				s.queryDied = &standing{text: deadQueryLine, at: r.opts.clock.Now()}
+			if _, died := failure.GetFailure().(*conversationv1.AgentFailure_QueryDied); died {
+				r.noteEvent(ws, s, eventQueryDied, "", "the turn ended with the vendor query's death")
 			}
 			// HOW THE TURN FAILED IS RECORDED, NOT YET RAISED: the turn's
 			// close raises its fault (SetTurnEnded), the same close the roster
@@ -561,8 +558,7 @@ func (r *resolver) blockFor(failure *conversationv1.AgentFailure) *blockedState 
 	now := r.opts.clock.Now()
 	switch item := failure.GetFailure().(type) {
 	case *conversationv1.AgentFailure_ApiRequestFailed:
-		return &blockedState{kind: apiBlockKind(item.ApiRequestFailed), at: now,
-			line: item.ApiRequestFailed.GetMessage()}
+		return &blockedState{kind: apiBlockKind(item.ApiRequestFailed), at: now}
 	case *conversationv1.AgentFailure_BlockingLimit,
 		*conversationv1.AgentFailure_RapidRefillBreaker:
 		return &blockedState{kind: blockedUsageLimit, at: now}
@@ -808,7 +804,7 @@ func (row *agentRow) addressedBy(id string) bool {
 
 // subagentRow answers the live subagent row addressed by this id — under the
 // key it is held by or any identity it is addressed by — or nil. It is the ONE
-// lookup of a live row by id: the usage attribution, a transient's agent
+// lookup of a live row by id: the usage attribution, an event's agent
 // label, a wait's row and the live-work reconciliation all ask it.
 func (s *wsState) subagentRow(id string) *agentRow {
 	if id == "" {
@@ -911,7 +907,7 @@ func (r *resolver) chips(s *wsState) *frontendv1.FooterLiveWorkChips {
 // because the selection is webview-local and the daemon never learns it.
 func (r *resolver) expanded(ws ids.WorkspaceID, s *wsState) *frontendv1.FooterExpanded {
 	return &frontendv1.FooterExpanded{
-		Tokens:        s.tok.panel(),
+		Tokens:        r.tokensPanel(s),
 		Agents:        r.agentsPanel(ws, s),
 		Tasks:         r.tasksPanel(s),
 		Shells:        r.shellsPanel(ws, s),
@@ -920,6 +916,14 @@ func (r *resolver) expanded(ws ids.WorkspaceID, s *wsState) *frontendv1.FooterEx
 		Children:      s.childrenPanel(),
 		Subscriptions: s.subscriptionsPanel(),
 	}
+}
+
+// tokensPanel renders the tokens panel: the turn's token accounting, and the
+// account's usage, whatever the strip shows.
+func (r *resolver) tokensPanel(s *wsState) *frontendv1.FooterExpandedTokens {
+	panel := s.tok.panel()
+	panel.Usage = r.usage(s)
+	return panel
 }
 
 // agentsPanel renders the ⚙ panel: one jump-target row per live subagent, and

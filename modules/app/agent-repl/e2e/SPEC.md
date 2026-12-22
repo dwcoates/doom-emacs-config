@@ -800,7 +800,7 @@ docs. File-per-area grouping is given in section E.
     RETIRED (owner ruling, 2026-10-06): no footer line warns that the
     context is nearly full. The scenario, the arm and this test are gone;
     `TestCompactionFailed` instead guards that a failed compaction raises no
-    footer salient line.
+    footer line.
 
 ### Subagents — sync / detached / nested (`subagents_e2e_test.go`)
 

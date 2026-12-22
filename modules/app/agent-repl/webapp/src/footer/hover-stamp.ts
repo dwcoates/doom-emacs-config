@@ -15,20 +15,16 @@
  * feed margin's (owner request, 2026-11-21), not the footer's. The
  * pointer leaving gives the cell back to the daemon's line on the next draw.
  *
- * It is the page's own line, not a daemon tier: the cell wears
- * `data-tier="hover"`, and nothing about it is ever pushed.
+ * It is the page's own line, and nothing about it is ever pushed.
  */
 import type { Ticker } from "../clock.js";
 import type { HoverStamp } from "../feed/hover-stamp.js";
 import { createLogger } from "../log.js";
 import { formatDurationCeil, formatTickedElapsed } from "../duration.js";
-import { activityCell, replaceActivityCell } from "./activity-cell.js";
+import { lineCell } from "./activity-cell.js";
 import { footerClockSpan } from "./clock-span.js";
 
 const log = createLogger("webapp.footer.hover-stamp");
-
-/** The tier the hover line's cell wears, beside the daemon's three. */
-export const HOVER_STAMP_TIER = "hover";
 
 /** The kind the hover line's cell wears as its `data-arm`. */
 export const HOVER_STAMP_ARM = "hover-stamp";
@@ -52,9 +48,6 @@ export function hoverDuration(stamp: HoverStamp): string | null {
 export function drawHoverStampActivity(stamp: HoverStamp, ticker: Ticker): HTMLElement {
   const { atMs, startedAtMs } = stamp;
   const duration = hoverDuration(stamp);
-  const cell = activityCell();
-  cell.setAttribute("data-tier", HOVER_STAMP_TIER);
-  cell.setAttribute("data-arm", HOVER_STAMP_ARM);
   const line = document.createElement("span");
   line.className = "footer-hover-stamp";
   line.append(stamp.label);
@@ -77,7 +70,6 @@ export function drawHoverStampActivity(stamp: HoverStamp, ticker: Ticker): HTMLE
       }),
     );
   }
-  cell.append(line);
   log.debug("drawing the hovered bubble's stamp in the activity cell", {
     operation: "footer.hover-stamp",
     context: {
@@ -88,15 +80,5 @@ export function drawHoverStampActivity(stamp: HoverStamp, ticker: Ticker): HTMLE
       duration,
     },
   });
-  return cell;
-}
-
-/**
- * Put the hovered bubble's STAMP in STRIP's activity cell, which every strip
- * draws exactly once. A strip with none, or with more than one, is a defect.
- */
-export function overlayHoverStamp(strip: HTMLElement, stamp: HoverStamp, ticker: Ticker): void {
-  replaceActivityCell(strip, drawHoverStampActivity(stamp, ticker), "footer.hover-stamp.no-cell", {
-    label: stamp.label,
-  });
+  return lineCell({ arm: HOVER_STAMP_ARM, line, age: null }, ticker);
 }

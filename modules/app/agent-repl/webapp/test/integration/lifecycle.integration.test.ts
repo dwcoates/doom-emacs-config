@@ -7,7 +7,7 @@
  * loses whatever arrives in the gap. Two fake daemons and their two call logs
  * are how that ordering is made assertable rather than assumed.
  *
- * The rest is the drain banner and the quiet window: a shutdown announcement
+ * The rest is the footer's restart line and the quiet window: a shutdown announcement
  * carries an expected outage, and the client must NOT cry `daemonUnreachable`
  * during it — shortened by however long the announcement took to arrive, since
  * the daemon minted it before the socket died.
@@ -48,6 +48,10 @@ bootColdOnce();
 afterEach(async () => {
   await harness?.stop();
 });
+
+/** The footer's line for a restart scheduled and for one under way. */
+const SCHEDULED = '.footer-activity[data-arm="restartScheduled"]';
+const RESTARTING = '.footer-activity[data-arm="restarting"]';
 
 describe("arm coverage", () => {
   it("covers every WatchDaemon push", () => {
@@ -177,9 +181,9 @@ describe("a WatchDaemon push arm this build has no case for", () => {
     // Act
     harness.fake.pushMutationProgress("op-1");
     await harness.settle();
-    // Assert: the banner is the only thing this stream draws, and this arm is
-    // not one of its.
-    expect(harness.$('[data-component="drain-banner"]')?.textContent?.trim() ?? "").toBe("");
+    // Assert: a restart is the only thing this stream draws, and this arm is
+    // not one.
+    expect(harness.$(SCHEDULED)).toBeNull();
   });
 
   it("leaves the stream standing, so the next push it DOES know still lands", async () => {
@@ -192,7 +196,7 @@ describe("a WatchDaemon push arm this build has no case for", () => {
     harness.fake.scheduleDrain(60_000n, drainReason("maintenance"));
     await harness.settle();
     // Assert
-    expect(harness.$('[data-component="drain-banner"] [data-arm]')?.dataset.arm).toBe("maintenance");
+    expect(harness.$(SCHEDULED)?.dataset.restartCause).toBe("maintenance");
   });
 });
 
@@ -221,7 +225,7 @@ describe("a reload_elisp push reaching a webview", () => {
     harness.fake.scheduleDrain(60_000n, drainReason("maintenance"));
     await harness.settle();
     // Assert
-    expect(harness.$('[data-component="drain-banner"] [data-arm]')?.dataset.arm).toBe("maintenance");
+    expect(harness.$(SCHEDULED)?.dataset.restartCause).toBe("maintenance");
   });
 });
 
@@ -256,11 +260,11 @@ describe.each(EMACS_ONLY_PUSHES)("a %s push reaching a webview", (_arm, push) =>
     harness.fake.scheduleDrain(60_000n, drainReason("maintenance"));
     await harness.settle();
     // Assert
-    expect(harness.$('[data-component="drain-banner"] [data-arm]')?.dataset.arm).toBe("maintenance");
+    expect(harness.$(SCHEDULED)?.dataset.restartCause).toBe("maintenance");
   });
 });
 
-describe("the drain banner", () => {
+describe("the scheduled restart line", () => {
   it.each(DRAIN_REASON_ARMS.filter((arm) => arm !== "deploy"))("draws a scheduled drain for the %s reason", async (arm) => {
     // Arrange
     harness = await startHarness();
@@ -269,10 +273,10 @@ describe("the drain banner", () => {
     harness.fake.scheduleDrain(60_000n, drainReason(arm));
     await harness.settle();
     // Assert
-    expect(harness.$('[data-component="drain-banner"] [data-arm]')?.dataset.arm).toBe(arm);
+    expect(harness.$(SCHEDULED)?.dataset.restartCause).toBe(arm);
   });
 
-  it("draws no banner for the deploy reason, pulsing the sidebar title instead", async () => {
+  it("draws no line for the deploy reason, pulsing the sidebar title instead", async () => {
     // Arrange
     harness = await startHarness();
     await harness.fake.awaitStream("watchDaemon");
@@ -280,7 +284,7 @@ describe("the drain banner", () => {
     harness.fake.scheduleDrain(60_000n, drainReason("deploy"));
     await harness.settle();
     // Assert
-    expect(harness.$('[data-component="drain-banner"]')?.textContent?.trim() ?? "").toBe("");
+    expect(harness.$(SCHEDULED)).toBeNull();
     expect(harness.shell.sidebar.hasAttribute("data-deploying")).toBe(true);
   });
 
@@ -292,7 +296,7 @@ describe("the drain banner", () => {
     harness.fake.scheduleDrain(60_000n, drainReason("operator"));
     await harness.settle();
     // Assert
-    expect(harness.$('[data-component="drain-banner"]')?.textContent).toContain("the operator asked");
+    expect(harness.$(SCHEDULED)?.textContent).toContain("the operator asked");
   });
 
   it("counts down to the served instant", async () => {
@@ -301,42 +305,31 @@ describe("the drain banner", () => {
     await harness.fake.awaitStream("watchDaemon");
     harness.fake.scheduleDrain(60_000n, drainReason("maintenance"));
     await harness.settle();
-    const before = harness.$('[data-component="drain-banner"]')?.textContent;
+    const before = harness.$(SCHEDULED)?.textContent;
     // Act
     await harness.tick(10_000);
     // Assert
-    expect(harness.$('[data-component="drain-banner"]')?.textContent).not.toBe(before);
+    expect(harness.$(SCHEDULED)?.textContent).not.toBe(before);
   });
 
-  it("stands page-wide rather than per-workspace", async () => {
+  it("comes down on a cancellation", async () => {
     // Arrange
     harness = await startHarness();
     await harness.fake.awaitStream("watchDaemon");
-    // Act
-    harness.fake.scheduleDrain(60_000n, drainReason("deploy"));
-    await harness.settle();
-    // Assert: the banner's host is outside the feed's scroll zone.
-    expect(harness.shell.feedScroll.contains(harness.shell.drainBanner)).toBe(false);
-  });
-
-  it("removes the banner on a cancellation", async () => {
-    // Arrange
-    harness = await startHarness();
-    await harness.fake.awaitStream("watchDaemon");
-    harness.fake.scheduleDrain(60_000n, drainReason("deploy"));
+    harness.fake.scheduleDrain(60_000n, drainReason("maintenance"));
     await harness.settle();
     // Act
     harness.fake.cancelDrain();
     await harness.settle();
     // Assert
-    expect(harness.$('[data-component="drain-banner"]')?.textContent?.trim() ?? "").toBe("");
+    expect(harness.$(SCHEDULED)).toBeNull();
   });
 
-  it("draws no banner before any drain is scheduled", async () => {
+  it("draws nothing before any drain is scheduled", async () => {
     // Arrange / Act
     harness = await startHarness();
     // Assert
-    expect(harness.$('[data-component="drain-banner"]')?.textContent?.trim() ?? "").toBe("");
+    expect(harness.$(SCHEDULED)).toBeNull();
   });
 });
 
@@ -436,7 +429,7 @@ describe("a plain bounce", () => {
     harness.fake.announceShutdown({ expectedOutageMs: 4_000n, mintedAtMs: BigInt(Date.now()) });
     await harness.settle();
     // Assert
-    expect(harness.$("[data-restarting]")).not.toBeNull();
+    expect(harness.$(RESTARTING)).not.toBeNull();
   });
 
   it("does not open a second transport for an address-less announcement", async () => {
@@ -465,7 +458,7 @@ describe("a plain bounce", () => {
     harness.fake.setFooter(WORKSPACE_ID, footerView({ status: "idle" }));
     await harness.settle();
     // Assert
-    expect(harness.$("[data-restarting]")).toBeNull();
+    expect(harness.$(RESTARTING)).toBeNull();
   });
 
   it("keeps the restarting notice while the announcing daemon's streams still push", async () => {
@@ -479,7 +472,7 @@ describe("a plain bounce", () => {
     harness.fake.setFooter(WORKSPACE_ID, footerView({ status: "idle" }));
     await harness.settle();
     // Assert
-    expect(harness.$("[data-restarting]")).not.toBeNull();
+    expect(harness.$(RESTARTING)).not.toBeNull();
   });
 });
 
@@ -496,7 +489,7 @@ describe.each(SHUTDOWN_CAUSE_ARMS)("a %s shutdown cause", (cause) => {
     });
     await harness.settle();
     // Assert
-    expect(harness.$(`[data-shutdown-cause="${cause}"]`)).not.toBeNull();
+    expect(harness.$(`[data-restart-cause="${cause}"]`)).not.toBeNull();
   });
 });
 

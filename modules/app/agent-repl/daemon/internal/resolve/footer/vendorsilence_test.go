@@ -14,14 +14,13 @@ import (
 
 // silenceLine reads the published working arm's vendor-silence line, failing
 // when the cell carries another line.
-func silenceLine(t *testing.T, h *harness) (*frontendv1.FooterStatusWorkingSalient, *frontendv1.FooterStatusActivityVendorSilence) {
+func silenceLine(t *testing.T, h *harness) *frontendv1.FooterStatusActivityVendorSilence {
 	t.Helper()
-	salient := working(t, h).GetActivity().GetSalient()
-	line := salient.GetVendorSilence()
+	line := working(t, h).GetActivity().GetVendorSilence()
 	if line == nil {
 		t.Fatalf("activity = %v, want the vendor-silence line", working(t, h).GetActivity())
 	}
-	return salient, line
+	return line
 }
 
 // silenceRecords is every record of the step turning to waiting: the
@@ -95,9 +94,9 @@ func TestTheWaitingStepStandsWithTheVendorSilenceLine(t *testing.T) {
 			if got := stepName(working(t, h)); got != "waiting" {
 				t.Fatalf("step = %q, want waiting", got)
 			}
-			salient, line := silenceLine(t, h)
-			if salient.GetAt().GetAtMs() != heardAt.UnixMilli() {
-				t.Fatalf("at = %d, want the last-heard instant %d", salient.GetAt().GetAtMs(), heardAt.UnixMilli())
+			line := silenceLine(t, h)
+			if line.GetHeardAt().GetAtMs() != heardAt.UnixMilli() {
+				t.Fatalf("heard at = %d, want the last-heard instant %d", line.GetHeardAt().GetAtMs(), heardAt.UnixMilli())
 			}
 			var lastHeard string
 			if tt.wantStalled {
@@ -118,20 +117,6 @@ func TestTheWaitingStepStandsWithTheVendorSilenceLine(t *testing.T) {
 	}
 }
 
-func TestTheVendorSilenceLineOutranksTheSharedSalientLines(t *testing.T) {
-	// Arrange: a deploy's progress stands, which would otherwise be the line.
-	h := newHarness(t)
-	inTurn(h)
-	deploying(h)
-	h.r.OnActivity(testWS, mainAgent, itemFrame(t, "u-1", "response", "start"))
-
-	// Act
-	h.clock.Advance(DefaultVendorSilence)
-
-	// Assert
-	silenceLine(t, h)
-}
-
 func TestTheThinkingStepCarriesNoVendorSilenceLine(t *testing.T) {
 	// Arrange
 	h := newHarness(t)
@@ -142,7 +127,7 @@ func TestTheThinkingStepCarriesNoVendorSilenceLine(t *testing.T) {
 	h.clock.Advance(DefaultVendorSilence - time.Second)
 
 	// Assert
-	if got := working(t, h).GetActivity().GetSalient().GetVendorSilence(); got != nil {
+	if got := working(t, h).GetActivity().GetVendorSilence(); got != nil {
 		t.Fatalf("activity carries the vendor-silence line under %q", stepName(working(t, h)))
 	}
 }
@@ -267,9 +252,9 @@ func TestAnAnsweredAskStartsTheSilenceClockAgainFromItsAnswer(t *testing.T) {
 			}
 			answered := h.clock.Now()
 			h.clock.Advance(DefaultVendorSilence + time.Second)
-			salient, line := silenceLine(t, h)
-			if salient.GetAt().GetAtMs() != answered.UnixMilli() || line.GetNotStarted().GetLastHeard().GetText() != "the answer went out" {
-				t.Fatalf("silence line at %d (%v), want it from the answer at %d", salient.GetAt().GetAtMs(), line, answered.UnixMilli())
+			line := silenceLine(t, h)
+			if line.GetHeardAt().GetAtMs() != answered.UnixMilli() || line.GetNotStarted().GetLastHeard().GetText() != "the answer went out" {
+				t.Fatalf("silence line at %d (%v), want it from the answer at %d", line.GetHeardAt().GetAtMs(), line, answered.UnixMilli())
 			}
 		})
 	}

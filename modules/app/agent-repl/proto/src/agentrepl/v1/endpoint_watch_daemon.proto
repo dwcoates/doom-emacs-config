@@ -100,9 +100,9 @@ message WatchDaemonResponse {
     // bounce (address unset). See the message.
     DaemonShutdownAnnounced shutdown_announced = 1;
     // A drain is scheduled and standing: clients draw the page-wide
-    // restart banner from it until cancelled or the shutdown fires.
+    // restart line from it until cancelled or the shutdown fires.
     DaemonDrainScheduled drain_scheduled = 2;
-    // The standing drain schedule was cancelled; take the banner down.
+    // The standing drain schedule was cancelled; take the line down.
     DaemonDrainCancelled drain_cancelled = 3;
     // Staged progress for an in-flight workspace mutation, keyed on the
     // client-minted op_id it echoes. Unlike the drain and shutdown arms —
@@ -367,7 +367,7 @@ message DaemonShutdownImmediate {
 message DaemonDrainScheduled {
   // The drain-then-exit instant.
   int64 at_ms = 1;
-  // Why — what every client's banner names.
+  // Why — what every client's restart line names.
   DrainReason reason = 2;
 }
 

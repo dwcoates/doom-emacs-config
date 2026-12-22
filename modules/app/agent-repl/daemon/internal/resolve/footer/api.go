@@ -81,7 +81,7 @@ type MergeFacts struct {
 	// FailedArea is WHERE a failed merge failed, the merge_failed substatus;
 	// empty for any other state.
 	FailedArea MergeFailedArea
-	// Line is the step's own salient activity line, nil when none stands. The
+	// Line is the step's own activity line, nil when none stands. The
 	// orchestrator composes it; its arm is the step it narrates.
 	Line *frontendv1.FooterStatusActivityMergeStep
 	// LineAt is when Line began standing.
@@ -229,15 +229,19 @@ type Fault struct {
 	// ID is the fault record's id; CloseFault retracts it by this.
 	ID string
 	// Kind is the fault kind, spelled as the daemon's fault vocabulary spells
-	// it. It is drawn in the activity cell.
+	// it.
 	Kind string
 	// Status is the footer status the fault CLAIMS: "disconnected", "blocked",
-	// or EMPTY for a non-escalating fault, which leaves the status exactly as
-	// it stands and takes the activity cell alone.
+	// or EMPTY for a non-escalating fault, which leaves the strip exactly as
+	// it stands and is recorded.
 	Status string
 	// SubStatus is the bucket within that status, empty when Status is.
 	SubStatus string
-	// Detail is the composed line, drawn verbatim. Empty is legal.
+	// Cause is why the status stands, the one fixed plain English sentence the
+	// activity cell draws (health.FaultCell.Cause). Never empty for a fault
+	// that claims a status.
+	Cause string
+	// Detail is the fault's own account, for the record. Empty is legal.
 	Detail string
 	// At is when the fault began standing.
 	At time.Time
@@ -248,36 +252,6 @@ type Fault struct {
 type ColdGate struct {
 	// Standing reports whether a gate is open.
 	Standing bool
-	// Cost is the gate's composed cost line, in the parts it is drawn in.
-	Cost FiguredLine
-	// Window is the context window the gate's figure was measured against
-	// (Cost.WindowFill). The gate's compaction measures what its summarizer
-	// spent against the SAME window, so the spend of re-reading a count
-	// wears the color the gate gave that count. Positive while Standing.
-	Window int64
-}
-
-// FiguredLine is a composed line around ONE cold-gate token figure, in the
-// parts it is drawn in, so a client colors the figure alone through the cold
-// gate's gradient: the gate's cost line ("the conversation is cold at 409,051
-// context tokens", footer.proto FooterStatusActivityColdGateCost) and every
-// line that measures a figure the way the gate does.
-type FiguredLine struct {
-	// Lead is the words before the figure.
-	Lead string
-	// Figure is the token count as drawn ("409,051").
-	Figure string
-	// Tail is the words after the figure.
-	Tail string
-	// WindowFill is how full the model's context window the count is, in
-	// [0, 1]: the figure's color.
-	WindowFill float64
-}
-
-// Text is the whole line, exactly Lead + Figure + Tail. It is DERIVED, never
-// stored beside the parts, so the line and its parts cannot disagree.
-func (c FiguredLine) Text() string {
-	return c.Lead + c.Figure + c.Tail
 }
 
 // ColdGateAnswer is a standing cold gate's answer BEING SPENT — the whole
@@ -289,8 +263,9 @@ func (c FiguredLine) Text() string {
 // IT REUSES THE EXISTING VOCABULARY AND ADDS NONE (owner ruling, 2026-09-14):
 // the status is `thinking`, the step is the one the chosen remediation already
 // has — `compacting` for a compaction, `clearing` for a clear, `submitting` for
-// a paid resume — and the line is the daemon's own progress sentence for the
-// phase the producer last stated. It OUTRANKS the standing gate it is
+// a paid resume — and the gate's card draws the daemon's own progress sentence
+// for the phase the producer last stated (FooterView.compaction_progress). It
+// OUTRANKS the standing gate it is
 // answering, because the gate is not lifted until the re-open succeeds and the
 // user must see the answer being spent rather than the question again.
 type ColdGateAnswer struct {
@@ -311,9 +286,9 @@ type ColdGateAnswer struct {
 	// Progress is the compaction phase the shim last relayed. The RESOLVER
 	// words it, exactly as it words the same phase arriving on the session
 	// stream, so the two cannot read differently. A CONCLUDED phase is the
-	// compaction's outcome: success is announced as `compaction_concluded`,
-	// and failure raises no footer line (the feed's outcome marker is its
-	// whole account), exactly as the vendor's own compaction's outcome does.
+	// compaction's outcome, which is recorded and never drawn here (the feed's
+	// outcome marker is its whole account), exactly as the vendor's own
+	// compaction's outcome is.
 	Progress *conversationv1.SessionCompactionProgress
 }
 
@@ -383,8 +358,7 @@ const (
 
 // Submission is one move of a prompt's delivery, as the prompt queue reports
 // it. The footer records each move and draws none of them (owner ruling,
-// 2026-10-06: the `submitting` substatus states the step); the first of them
-// is the next prompt that ends the agent's push notification.
+// 2026-10-06: the `submitting` substatus states the step).
 type Submission struct {
 	// Stage is where the delivery stands.
 	Stage SubmissionStage
@@ -409,12 +383,10 @@ type Resolver interface {
 	// Sink is the ONE entry point a deploy's progress reaches the footer
 	// through: the update line, stood on every workspace's strip (update.go).
 	deployprogress.Sink
-	// RecordTee is how a workspace's daemon Warn and Error records reach the
-	// strip as the `daemon_warning` and `daemon_error` transients: dlog's ONE
-	// tee at the workspace-logger emit point, bound at boot
-	// (dlog.Surfaces.BindRecordTee), never a hook beside a call site. The
-	// footer's own records are excluded, so the tee cannot feed back.
-	dlog.RecordTee
+	// SetWorkspaceActivity installs the workspace's activity sentence, what its
+	// last turn did in its agent's own words, empty when none stands. Its sole
+	// producer is the summary keeper (internal/wssummary).
+	SetWorkspaceActivity(ws ids.WorkspaceID, sentence string)
 
 	// SetParticipants states the OTHER TWO HOPS of connectivity truth: whether
 	// this workspace's WatchHostWorkspace and WatchWebWorkspace streams are
@@ -603,7 +575,6 @@ type options struct {
 	vendorWaitGrace time.Duration
 	alarmTokens     uint64
 	rateNewsworth   float64
-	transientWindow time.Duration
 	// vendorServes is told when a mid-session vendor block stops standing
 	// (WithVendorServes); nil tells no one.
 	vendorServes func(ws ids.WorkspaceID, was string)
@@ -700,11 +671,6 @@ func WithVendorSilence(d time.Duration) Option { return func(o *options) { o.ven
 // color before it turns blue; tests compress the vocabulary's grace with it.
 func WithVendorWaitGrace(d time.Duration) Option { return func(o *options) { o.vendorWaitGrace = d } }
 
-// WithTransientWindow sets how long a transient line is drawn: its expiry is
-// the event's instant plus this window. The daemon only STAMPS the expiry; the
-// client's clock retires the line, and no daemon timer runs.
-func WithTransientWindow(d time.Duration) Option { return func(o *options) { o.transientWindow = d } }
-
 // WithTokenAlarmThreshold sets the uncached-input figure a turn must exceed
 // for the expensive-turn alarm to trip.
 func WithTokenAlarmThreshold(n uint64) Option { return func(o *options) { o.alarmTokens = n } }
@@ -724,12 +690,6 @@ const (
 	// "when this exceeds, say, 45 seconds without an update from the
 	// vendor").
 	DefaultVendorSilence = 45 * time.Second
-	// DefaultTransientWindow is how long a transient line is drawn before the
-	// enduring line beneath it shows again: the ONE window the proto declares
-	// (frontend.v1.FooterTransientWindow, 5 s by the owner's ruling of
-	// 2026-10-31), which the page also reads for an editor notice, so the two
-	// can never disagree.
-	DefaultTransientWindow = time.Duration(frontendv1.FooterTransientWindow_FOOTER_TRANSIENT_WINDOW_MS) * time.Millisecond
 	// DefaultTokenAlarmThreshold is the uncached-input figure that trips the
 	// expensive-turn alarm.
 	DefaultTokenAlarmThreshold uint64 = 20_000

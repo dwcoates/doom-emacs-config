@@ -23,7 +23,7 @@ func faultOf(t *testing.T, id, kind string, daemonScope bool) Fault {
 	}
 	record := wsm.Fault{Kind: kind, Detail: "the record's own prose"}
 	return Fault{
-		ID: id, Kind: kind, Status: string(cell.Status), SubStatus: cell.SubStatus,
+		ID: id, Kind: kind, Status: string(cell.Status), SubStatus: cell.SubStatus, Cause: cell.Cause,
 		Detail: health.FaultLineDetail(record), At: instant,
 	}
 }
@@ -117,32 +117,18 @@ func TestEveryFaultKindReachesTheStrip(t *testing.T) {
 	}
 }
 
-// TestEveryFaultKindDrawsItsActivityLine is the third resolution level: the
-// activity cell names the kind and carries its detail, under whatever status
-// the fault landed on.
-func TestEveryFaultKindDrawsItsActivityLine(t *testing.T) {
+// TestAStandingFaultStatesItsPlainCause: the activity cell says the kind's
+// fixed cause and never the fault's own account of itself.
+func TestAStandingFaultStatesItsPlainCause(t *testing.T) {
 	tests := []struct {
 		name        string
 		kind        string
 		daemonScope bool
-		line        func(*frontendv1.FooterStatus) *frontendv1.FooterStatusActivityFault
+		want        string
 	}{
-		{"a resume the shim refused", health.KindResumeFailed, false,
-			func(s *frontendv1.FooterStatus) *frontendv1.FooterStatusActivityFault {
-				return s.GetAgentReplFault().GetActivity().GetSalient().GetFault()
-			}},
-		{"a state client that will not answer", health.KindStateUnreadable, false,
-			func(s *frontendv1.FooterStatus) *frontendv1.FooterStatusActivityFault {
-				return s.GetAgentReplFault().GetActivity().GetSalient().GetFault()
-			}},
-		{"an absent prompts directory", health.KindPromptsDirMissing, true,
-			func(s *frontendv1.FooterStatus) *frontendv1.FooterStatusActivityFault {
-				return s.GetAgentReplFault().GetActivity().GetSalient().GetFault()
-			}},
-		{"a conversation a fresh bring-up left behind", health.KindConversationAbandoned, false,
-			func(s *frontendv1.FooterStatus) *frontendv1.FooterStatusActivityFault {
-				return s.GetIdle().GetActivity().GetUnpinned().GetTransient().GetFault()
-			}},
+		{"a resume the shim refused", health.KindResumeFailed, false, "the session could not be resumed"},
+		{"a state client that will not answer", health.KindStateUnreadable, false, "the daemon cannot read its stored state"},
+		{"an absent prompts directory", health.KindPromptsDirMissing, true, "the daemon's prompt files are missing"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -158,15 +144,8 @@ func TestEveryFaultKindDrawsItsActivityLine(t *testing.T) {
 			h.r.OpenFault(ws, faultOf(t, "fault-1", tt.kind, tt.daemonScope))
 
 			// Assert
-			line := tt.line(h.view(t).GetStrip().GetStatus())
-			if line == nil {
-				t.Fatalf("no fault activity was drawn for %q", tt.kind)
-			}
-			if line.GetKind() != tt.kind {
-				t.Fatalf("activity kind = %q, want %q", line.GetKind(), tt.kind)
-			}
-			if want := "the record's own prose"; line.GetDetail() != want {
-				t.Fatalf("activity detail = %q, want %q", line.GetDetail(), want)
+			if got := agentReplLine(t, h); got != tt.want {
+				t.Fatalf("cause = %q, want %q", got, tt.want)
 			}
 		})
 	}
@@ -207,9 +186,6 @@ func TestClosingAFaultReturnsTheStripToTheSessionsOwnStatus(t *testing.T) {
 			if got := statusName(view.GetStrip().GetStatus()); got != "idle" {
 				t.Fatalf("status after the fault closed = %q, want idle", got)
 			}
-			if view.GetStrip().GetStatus().GetIdle().GetActivity().GetSalient() != nil {
-				t.Fatalf("a retracted fault is still drawn")
-			}
 		})
 	}
 }
@@ -228,8 +204,8 @@ func TestTheStrongestStandingFaultIsTheOneDrawn(t *testing.T) {
 	if got := faultStep(view.GetStrip().GetStatus()); got != "dead" {
 		t.Fatalf("substatus = %q, want dead: the stronger fault claims the strip", got)
 	}
-	if got := view.GetStrip().GetStatus().GetAgentReplFault().GetActivity().GetSalient().GetFault().GetKind(); got != health.KindShimDied {
-		t.Fatalf("activity kind = %q, want %q", got, health.KindShimDied)
+	if got := agentReplLine(t, h); got != "the agent process died" {
+		t.Fatalf("cause = %q, want the stronger fault's", got)
 	}
 }
 
@@ -246,9 +222,8 @@ func TestAmongEqualFaultsTheNewestIsDrawn(t *testing.T) {
 	h.r.OpenFault(testWS, newer)
 
 	// Assert
-	got := h.view(t).GetStrip().GetStatus().GetAgentReplFault().GetActivity().GetSalient().GetFault().GetKind()
-	if got != health.KindBounceDied {
-		t.Fatalf("activity kind = %q, want %q: the newest evidence is the live one", got, health.KindBounceDied)
+	if got, want := agentReplLine(t, h), "the agent process died while it was being restarted"; got != want {
+		t.Fatalf("cause = %q, want %q: the newest evidence is the live one", got, want)
 	}
 }
 
@@ -265,9 +240,6 @@ func TestTheLinkStateOutranksAFaultForTheDisconnectedStep(t *testing.T) {
 	status := h.view(t).GetStrip().GetStatus()
 	if status.GetStarting() == nil {
 		t.Fatalf("status = %v, want starting: the link state is the live truth about the link", status)
-	}
-	if got := status.GetStarting().GetActivity().GetSalient().GetFault().GetKind(); got != health.KindShimDied {
-		t.Fatalf("starting line's fault = %q, want %q: the fault stands as the boot's line", got, health.KindShimDied)
 	}
 }
 
@@ -303,22 +275,21 @@ func TestAFaultReopenedUnderTheSameIdRefreshesItsLine(t *testing.T) {
 	first := faultOf(t, "fault-1", health.KindResumeFailed, false)
 	h.r.OpenFault(testWS, first)
 	second := first
-	second.Detail = "a second account of the same failure"
+	second.Cause = "a second cause of the same failure"
 
 	// Act
 	h.r.OpenFault(testWS, second)
 
 	// Assert
-	line := h.view(t).GetStrip().GetStatus().GetAgentReplFault().GetActivity().GetSalient().GetFault()
-	if line.GetDetail() != second.Detail {
-		t.Fatalf("detail = %q, want %q", line.GetDetail(), second.Detail)
+	if got := agentReplLine(t, h); got != second.Cause {
+		t.Fatalf("cause = %q, want %q", got, second.Cause)
 	}
 	if n := len(h.r.states[testWS].faults); n != 1 {
 		t.Fatalf("%d faults stand, want 1: the same record must not stand twice", n)
 	}
 }
 
-func TestANonEscalatingFaultIsAnnouncedAndNeverStands(t *testing.T) {
+func TestANonEscalatingFaultIsRecordedAndNeverStands(t *testing.T) {
 	// Arrange
 	h := newHarness(t)
 	connected(h)
@@ -327,34 +298,31 @@ func TestANonEscalatingFaultIsAnnouncedAndNeverStands(t *testing.T) {
 	h.r.OpenFault(testWS, faultOf(t, "fault-1", health.KindConversationAbandoned, false))
 
 	// Assert
-	if got := transientOf(t, h).GetFault().GetKind(); got != health.KindConversationAbandoned {
-		t.Fatalf("transient fault kind = %q, want %q", got, health.KindConversationAbandoned)
+	if got, want := eventsOf(h, eventFault), health.KindConversationAbandoned+": the record's own prose"; len(got) != 1 || got[0].said != want {
+		t.Fatalf("events = %+v, want %q", got, want)
 	}
 	if n := len(h.r.states[testWS].faults); n != 0 {
 		t.Fatalf("%d faults stand, want none: a non-escalating fault is an event", n)
 	}
 }
 
-func TestADaemonScopedNonEscalatingFaultIsAnnouncedOnEveryStrip(t *testing.T) {
+func TestADaemonScopedNonEscalatingFaultIsRecordedOnceAndNeverStands(t *testing.T) {
 	// Arrange
 	h := newHarness(t)
 	connected(h)
-	second := ids.WorkspaceID("ws-second")
-	if err := h.r.SetWorkspaceDir(second, t.TempDir()); err != nil {
-		t.Fatalf("SetWorkspaceDir: %v", err)
-	}
-	h.r.SetParticipants(second, true, true)
-	h.r.OnLink(second, shimclient.LinkConnected)
 
 	// Act
 	h.r.OpenFault("", faultOf(t, "fault-1", health.KindDeployFailed, true))
 
 	// Assert
-	for _, ws := range []ids.WorkspaceID{testWS, second} {
-		view, _ := h.r.Topic(ws).Latest()
-		if got := unpinnedOf(view.GetStrip().GetStatus()).GetTransient().GetFault().GetKind(); got != health.KindDeployFailed {
-			t.Fatalf("workspace %q transient fault = %q, want %q", ws, got, health.KindDeployFailed)
+	recorded := 0
+	for _, rec := range h.log.Records() {
+		if rec.Context["kind"] == health.KindDeployFailed && rec.Context["detail"] == "the record's own prose" {
+			recorded++
 		}
+	}
+	if recorded != 1 {
+		t.Fatalf("%d records of the fault with its detail, want 1", recorded)
 	}
 	if n := len(h.r.daemonFaults); n != 0 {
 		t.Fatalf("%d daemon faults stand, want none", n)
@@ -371,7 +339,7 @@ func vendorFaultOf(t *testing.T, id, kind string) Fault {
 		health.EvidenceCause:          "supportedModels did not answer in 3s",
 	}}
 	return Fault{
-		ID: id, Kind: kind, Status: string(cell.Status), SubStatus: cell.SubStatus,
+		ID: id, Kind: kind, Status: string(cell.Status), SubStatus: cell.SubStatus, Cause: cell.Cause,
 		Detail: health.FaultLineDetail(record), At: instant,
 	}
 }
@@ -382,9 +350,9 @@ func TestTheVendorStartLineIsDrawnUnderEachVendorStep(t *testing.T) {
 		kind string
 		want string
 	}{
-		{"retrying", health.KindVendorStartRetrying, "Claude SDK did not start (attempt 3): supportedModels did not answer in 3s · retrying"},
-		{"rejected", health.KindVendorStartRejected, "Claude SDK refused to start: supportedModels did not answer in 3s · restart: SPC o C-c"},
-		{"failed", health.KindVendorStartFailed, "Claude SDK failed to start · restart: SPC o C-c"},
+		{"retrying", health.KindVendorStartRetrying, "Claude did not start and is being tried again"},
+		{"rejected", health.KindVendorStartRejected, "Claude refused to start · restart: SPC o C-c"},
+		{"failed", health.KindVendorStartFailed, "Claude could not start · restart: SPC o C-c"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -396,9 +364,9 @@ func TestTheVendorStartLineIsDrawnUnderEachVendorStep(t *testing.T) {
 			h.r.OpenFault(testWS, vendorFaultOf(t, "fault-1", tt.kind))
 
 			// Assert
-			got := h.view(t).GetStrip().GetStatus().GetVendorFault().GetActivity().GetSalient().GetVendorStart().GetText()
+			got := h.view(t).GetStrip().GetStatus().GetVendorFault().GetActivity().GetCause().GetCause().GetText()
 			if got != tt.want {
-				t.Fatalf("vendor_start text = %q, want %q", got, tt.want)
+				t.Fatalf("cause = %q, want %q", got, tt.want)
 			}
 		})
 	}
@@ -483,32 +451,19 @@ func TestClosingTheNetworkFaultUncoversTheVendorFault(t *testing.T) {
 	}
 }
 
-func TestTheNetworkFaultDrawsTheShimsObservation(t *testing.T) {
-	tests := []struct {
-		name   string
-		detail string
-		want   string
-	}{
-		{name: "the shim's own words", detail: "cannot reach api.anthropic.com: no route to host", want: "cannot reach api.anthropic.com: no route to host"},
-		{name: "no words at all still draws a line", detail: "", want: "offline: this machine cannot reach the network"},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			// Arrange
-			h := newHarness(t)
-			connected(h)
-			f := faultOf(t, "net", health.KindNetworkUnreachable, false)
-			f.Detail = tt.detail
+func TestTheNetworkFaultStatesOneCauseWhateverTheShimObserved(t *testing.T) {
+	// Arrange
+	h := newHarness(t)
+	connected(h)
+	f := faultOf(t, "net", health.KindNetworkUnreachable, false)
+	f.Detail = "cannot reach api.anthropic.com: no route to host"
 
-			// Act
-			h.r.OpenFault(testWS, f)
+	// Act
+	h.r.OpenFault(testWS, f)
 
-			// Assert
-			got := h.view(t).GetStrip().GetStatus().GetNetworkFault().GetActivity().GetSalient().GetOffline().GetText()
-			if got != tt.want {
-				t.Fatalf("offline line = %q, want %q", got, tt.want)
-			}
-		})
+	// Assert
+	if got := h.view(t).GetStrip().GetStatus().GetNetworkFault().GetActivity().GetCause().GetText(); got != causeOffline {
+		t.Fatalf("cause = %q, want %q", got, causeOffline)
 	}
 }
 
