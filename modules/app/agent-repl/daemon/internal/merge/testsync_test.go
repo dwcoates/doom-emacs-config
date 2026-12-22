@@ -2,6 +2,8 @@ package merge
 
 import (
 	"context"
+	"errors"
+	"os"
 	"sync"
 	"testing"
 	"time"
@@ -12,6 +14,43 @@ import (
 // This file holds the synchronization every fake in the package shares: the
 // holds a test arms to park one call where it stands, and the bounded waits
 // a test makes on what it caused.
+
+// admissions owns every goroutine a test admits a merge on, so none outlives
+// its test: end cuts the context each runs under and waits for them all. A
+// merge parked in a gate is ended by that cut, while the directories it reads
+// still stand.
+type admissions struct {
+	ended   context.Context
+	cut     context.CancelFunc
+	running sync.WaitGroup
+}
+
+func newAdmissions() *admissions {
+	ended, cut := context.WithCancel(context.Background())
+	return &admissions{ended: ended, cut: cut}
+}
+
+// run runs ADMIT on a goroutine of its own, under a context that ends with CTX
+// or at end, whichever is first, and answers its error. The context is not
+// cancelled when ADMIT returns: what the merge left standing under it stands on
+// until the test ends.
+func (a *admissions) run(ctx context.Context, admit func(context.Context) error) <-chan error {
+	ctx, cancel := context.WithCancel(ctx)
+	context.AfterFunc(a.ended, cancel)
+	done := make(chan error, 1)
+	a.running.Add(1)
+	go func() {
+		defer a.running.Done()
+		done <- admit(ctx)
+	}()
+	return done
+}
+
+// end cuts every admission still running and returns once all have ended.
+func (a *admissions) end() {
+	a.cut()
+	a.running.Wait()
+}
 
 // holdSet parks the calls a test names. Each hold armed for a key parks
 // exactly one call made with that key, in the order the holds were armed. The
@@ -255,6 +294,91 @@ func TestLiveGoneClosesOnceEveryCountedGoroutineEnds(t *testing.T) {
 
 	// Assert
 	receiveWithin(t, gone, "the counted goroutines ending")
+}
+
+func TestAnAdmissionsContextEndsAtEndOrWithItsCaller(t *testing.T) {
+	cases := []struct {
+		name string
+		cut  func(a *admissions, caller context.CancelFunc)
+	}{
+		{name: "at end", cut: func(a *admissions, _ context.CancelFunc) { a.cut() }},
+		{name: "with its caller", cut: func(_ *admissions, caller context.CancelFunc) { caller() }},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			a := newAdmissions()
+			t.Cleanup(a.end)
+			ctx, cancel := context.WithCancel(context.Background())
+			t.Cleanup(cancel)
+			done := a.run(ctx, func(ctx context.Context) error { <-ctx.Done(); return ctx.Err() })
+
+			// Act
+			tc.cut(a, cancel)
+
+			// Assert
+			if err := receiveWithin(t, done, "the admission ending"); !errors.Is(err, context.Canceled) {
+				t.Fatalf("the admission ended on %v, want its context cancelled", err)
+			}
+		})
+	}
+}
+
+func TestEndingAdmissionsWaitsForEveryOneStillRunning(t *testing.T) {
+	// Arrange: an admission that goes on past its cut until it is released.
+	a := newAdmissions()
+	cut, release, ended := make(chan struct{}), make(chan struct{}), make(chan struct{})
+	a.run(context.Background(), func(ctx context.Context) error {
+		<-ctx.Done()
+		close(cut)
+		<-release
+		return nil
+	})
+
+	// Act
+	go func() { defer close(ended); a.end() }()
+	receiveWithin(t, cut, "the admission being cut")
+	select {
+	case <-ended:
+		t.Fatal("end returned while an admission still runs")
+	default:
+	}
+	close(release)
+
+	// Assert
+	receiveWithin(t, ended, "end returning")
+}
+
+func TestAMergeStillHeldWhenItsTestEndsIsEndedAndWaitedForBeforeItsDirectoriesGo(t *testing.T) {
+	var done <-chan error
+	var repoRoot string
+	t.Run("a test that leaves its merge held", func(t *testing.T) {
+		// Arrange: the first TempDir registers the directories' removal, so
+		// this check runs after the harness's cleanup and before the removal.
+		t.TempDir()
+		t.Cleanup(func() {
+			// Assert
+			select {
+			case <-done:
+			default:
+				t.Error("the held merge still runs as its test's directories are removed")
+			}
+			if _, err := os.Stat(repoRoot); err != nil {
+				t.Errorf("the repository was removed before the merge ended: %v", err)
+			}
+		})
+		h := newHarness(t)
+		repoRoot = h.repoRoot
+		h.emacsRepo()
+		h.landsCleanly("abc123def4567")
+		h.git.changed = []string{"modules/app/agent-repl/daemon/x.go"}
+		inGate, _ := holdTheGate(h)
+		enqueue(t, h)
+
+		// Act: the test ends with the merge still held in its gate.
+		done = admitAsync(h, context.Background())
+		receiveWithin(t, inGate, "the merge reaching its gate")
+	})
 }
 
 // holdCase is one fake's hold: arm arms it for the call, answering its
