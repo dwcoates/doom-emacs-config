@@ -10,6 +10,7 @@ import path from "node:path";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { denyResult } from "../../src/engine/deny-result.js";
 import { logRecordsSince } from "../log-records.js";
+import { testTempDir } from "../temp-dir.js";
 import {
   asQueryLike,
   boundSessionId,
@@ -892,7 +893,7 @@ describe("the options' choice between the stderr callback and the spawner", () =
     // Arrange: a command that cannot run, so no holder is spawned.
     const held: unknown[] = [];
     const options = realQueryOptions(
-      spec({ onChildExit: () => undefined, heldChild: { source: { kind: "spawn", place: { dir: "/nowhere", workspace: "w" }, record: () => undefined }, onHeld: (child) => held.push(child) } }),
+      spec({ onChildExit: () => undefined, heldChild: { source: { kind: "spawn", place: { dir: testTempDir("held-"), workspace: "w" }, record: () => undefined }, onHeld: (child) => held.push(child) } }),
       NO_SERVERS,
     );
 
