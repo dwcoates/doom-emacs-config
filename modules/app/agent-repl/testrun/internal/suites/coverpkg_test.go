@@ -21,6 +21,7 @@ func systemTree(t *testing.T) Layout {
 		"agent-shim/claude/shim-sidecar": "module agentrepl/shim-claude-sidecar\n\nrequire agentrepl/shim-lock v0.0.0\n",
 		"agent-shim/shim-store":          "module agentrepl/shim-store\n",
 		"agent-shim/shim-lock":           "module agentrepl/shim-lock\n",
+		"agent-shim/vendor-holder":       "module agentrepl/vendor-holder\n",
 		"agent-shim/logging/go":          "module agentrepl/logging\n",
 		"proto/helpers/go":               "module agentrepl/protohelpers\n",
 		"zettel":                         "module agentrepl/zettel\n",
@@ -91,7 +92,7 @@ func TestSystemModulesMapsEveryGoCoverageSystem(t *testing.T) {
 	}
 	want := map[string]string{
 		"agent-repld": "daemon", "agentrepl/shim-claude-sidecar": "sidecar", "agentrepl/shim-store": "store",
-		"agentrepl/shim-lock": "lock", "agentrepl/logging": "logging", "agentrepl/protohelpers": "protohelpers",
+		"agentrepl/shim-lock": "lock", "agentrepl/vendor-holder": "vendor-holder", "agentrepl/logging": "logging", "agentrepl/protohelpers": "protohelpers",
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("SystemModules = %v\nwant %v", got, want)

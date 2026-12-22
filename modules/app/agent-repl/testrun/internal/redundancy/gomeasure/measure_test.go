@@ -639,7 +639,8 @@ func rootTree(t *testing.T) string {
 	mods := map[string]string{
 		"daemon": "agent-repld", "agent-shim/claude/shim-sidecar": "agentrepl/shim-claude-sidecar",
 		"agent-shim/shim-store": "agentrepl/shim-store", "agent-shim/shim-lock": "agentrepl/shim-lock",
-		"agent-shim/logging/go": "agentrepl/logging", "proto/helpers/go": "agentrepl/protohelpers",
+		"agent-shim/vendor-holder": "agentrepl/vendor-holder",
+		"agent-shim/logging/go":    "agentrepl/logging", "proto/helpers/go": "agentrepl/protohelpers",
 	}
 	for dir, mod := range mods {
 		if err := os.MkdirAll(filepath.Join(root, dir), 0o755); err != nil {
