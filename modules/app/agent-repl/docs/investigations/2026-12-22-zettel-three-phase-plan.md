@@ -47,6 +47,10 @@ leaves a running system. Only the last one changes repositories.
   (2026-12-03).
 - State is copied before a swap, never moved, so the old install can be
   started again (2026-12-03).
+- The pinned Emacs and the pinned Doom are dependencies the install provides.
+  Where they sit on disk is not part of the requirement (2026-12-22).
+- Everything Zettel installs or stores lives under one root outside the
+  repository (2026-12-22).
 
 ## Phase 1: rename
 
@@ -124,19 +128,26 @@ one.
   Swift in the launcher.
 - A source scan fails on a hardcoded state path or a hardcoded path to the
   doom checkout.
-- Every install has an identity, a hash of its clone path. Launchd labels, the
-  Emacs server name and the socket directory carry it, so two installs cannot
-  collide.
+- Everything Zettel installs or stores lives under one root, `ZETTEL_HOME`.
+  - It defaults to the platform's application data directory:
+    `~/Library/Application Support/Zettel` on macOS, `~/.local/share/zettel`
+    on Linux.
+  - It holds the Emacs build, the Doom checkout, the store, the events
+    database, the metrics, the logs and the caches.
+  - The repository folder holds only source, so moving or cloning it again
+    loses nothing and rebuilds nothing, and every worktree shares one Emacs
+    build.
+- A second install on one machine sets `ZETTEL_HOME` to another directory.
+  Launchd labels, the Emacs server name and the socket directory carry a hash
+  of the root, so two installs cannot collide.
 - Socket paths are asserted under the 104-byte macOS limit at startup, and the
-  socket directory is short whatever the clone path is.
-- Where user data lives is the open question below.
+  socket directory is short whatever the root is.
 
 ### Emacs and Doom
 
-- The install builds zettel-emacs at its pinned revision into the untracked
-  `.local/bin` of the clone.
-- The install fetches Doom at a pinned commit into `.local`, and `DOOMDIR` is
-  a tracked `doom/` directory.
+- The install builds zettel-emacs at its pinned revision into `ZETTEL_HOME`.
+- The install fetches Doom at a pinned commit into `ZETTEL_HOME`, and
+  `DOOMDIR` is a tracked `doom/` directory in the repository.
 - Every `package!` in the tracked `doom/packages.el` carries a `:pin`, and a
   scan fails on one that does not. Doom has no lockfile of its own.
 - The pins live in one file. `requirements.json` already pins Emacs, so the
@@ -180,9 +191,9 @@ one service among several, so a two-way split no longer describes the tree.
 
 ### Gate
 
-The full suite, then a fresh clone into a scratch directory, installed and
-launched by a script beside the running install. The per-install identity is
-what lets the two run at once.
+The full suite, then a fresh clone installed into a scratch `ZETTEL_HOME` and
+launched by a script beside the running install. Naming everything from the
+root is what lets the two run at once.
 
 ## Phase 3: extract
 
@@ -192,9 +203,9 @@ what lets the two run at once.
    hooks, the agent definitions). Check for large blobs before the first push.
 3. Push to `dwcoates/Zettel`, and set up its lifecycle file, its merge queue
    and CI on clean macOS and Linux runners.
-4. Install from the new clone beside the old install, with a copy of the
-   state. Check it, then stop the old install. The old state and the old tree
-   stay until the owner confirms.
+4. Install from the new clone into a second `ZETTEL_HOME` beside the old
+   install, with a copy of the state. Check it, then stop the old install.
+   The old root and the old tree stay until the owner confirms.
 5. Move each open workspace whose work is Zettel's.
    - Its branch is recreated from Zettel's main branch, since it was drained.
    - Its worktree is created at `<clone>-worktrees/<name>`.
@@ -208,12 +219,9 @@ what lets the two run at once.
 
 ## Open questions for the owner
 
-1. **Where user data lives.** Inside the clone's `.local`, or in a per-install
-   directory outside the clone. Recommended: outside, with only rebuildable
-   things (the Emacs build, the Doom checkout, caches) inside.
-2. **The command's name.** `zettel-workspaced` is only proposed.
-3. **The package name for `agentrepl.v1`.** `zettelworkspace.v1` is only
+1. **The command's name.** `zettel-workspaced` is only proposed.
+2. **The package name for `agentrepl.v1`.** `zettelworkspace.v1` is only
    proposed. `workspace.v1` is taken.
-4. **The license.**
-5. **Which Doom settings Zettel ships**, reviewed when the tracked `doom/` is
+3. **The license.**
+4. **Which Doom settings Zettel ships**, reviewed when the tracked `doom/` is
    written.
