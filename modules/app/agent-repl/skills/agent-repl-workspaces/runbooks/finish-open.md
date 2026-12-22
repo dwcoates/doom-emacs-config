@@ -31,8 +31,8 @@ a finished one.
   - **A delivered or abandoned finish needs quiet:** no turn in flight (other
     than the asking turn of a finish of `here`), no live detached work, no
     queued merge, and no open children or workspaces landing into it.
-  - **An undelivered held prompt never blocks a finish.** It stays held on the
-    finished workspace: reopening delivers it, and the purge drops it.
+  - **Held prompts never block a finish.** They stay held: reopening delivers
+    them, and the purge drops them.
   - **`-deparent-children`** finishes a delivered or abandoned WS ALONE over
     its open children: in the same write as the finish, each open child (and
     each open workspace beneath a finished child) loses its parent and stands
@@ -55,8 +55,7 @@ a finished one.
     blocker is its own asking turn answers `finishes_when_turn_ends`.
     agent-repl finishes the workspace the moment nothing blocks it any more,
     judging it again on every edge that can clear a blocker, and across a
-    daemon restart. So a workspace never promises to "finish again once the
-    child finishes"; its finish already stands.
+    daemon restart.
   - The request is withdrawn by `workspace finished WS -cancel`, by any prompt
     the user sends the workspace, and by the user releasing one of its held
     prompts. A notice or another agent's prompt does not withdraw it: the
