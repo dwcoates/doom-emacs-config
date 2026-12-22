@@ -435,9 +435,6 @@ type fakeDB struct {
 	forgottenRepositories []ids.RepoID
 	forgetRepositoryErr   error
 	lateWorkspaces        []ids.WorkspaceID
-	// spaceLeads are space leads' ids its report names beside the listed
-	// workspaces, as deleted and as space leads.
-	spaceLeads []ids.WorkspaceID
 	// owedNukes is every nuke OwePurge recorded, in order; oweNukeErr fails it.
 	owedNukes  []ids.WorkspaceID
 	oweNukeErr error
@@ -990,10 +987,13 @@ func (d *fakeDB) ReadArrangement(ctx context.Context) (wsm.Arrangement, error) {
 	if d.readArrangementErr != nil {
 		return wsm.Arrangement{}, d.readArrangementErr
 	}
-	workspaces, err := d.ListWorkspaces(ctx)
+	listed, err := d.ListWorkspaces(ctx)
 	if err != nil {
 		return wsm.Arrangement{}, err
 	}
+	// THE MEMBERS AND THE SPACE LEADS ARE DISJOINT, as the store reads them
+	// (wsm's listRosterMembers and listSpaceLeads).
+	workspaces := slices.DeleteFunc(slices.Clone(listed), func(ws wsm.Workspace) bool { return spaceLeadKind(ws.Leads) })
 	repositories, err := d.ListRepositories(ctx)
 	if err != nil {
 		return wsm.Arrangement{}, err
@@ -1789,8 +1789,6 @@ func (d *fakeDB) ForgetRepository(_ context.Context, id ids.RepoID) (wsm.RetireR
 		}
 	}
 	report.Workspaces = append(report.Workspaces, d.lateWorkspaces...)
-	report.Workspaces = append(report.Workspaces, d.spaceLeads...)
-	report.SpaceLeads = slices.Sorted(slices.Values(d.spaceLeads))
 	slices.Sort(report.Workspaces)
 	d.repositories = slices.DeleteFunc(d.repositories, func(r wsm.Repository) bool { return r.ID == id })
 	d.forgottenRepositories = append(d.forgottenRepositories, id)

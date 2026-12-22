@@ -515,7 +515,7 @@ func TestSettleMissingDirectoryCutsASpaceLeadsGoneBranchAgain(t *testing.T) {
 }
 
 // TestPublishRegistrySettlesASpaceLeadsMissingDirectory covers the leads the
-// listed workspaces leave out (wsm.Arrangement.SpaceLeads): an open
+// arrangement's members leave out (wsm.Arrangement.SpaceLeads): an open
 // subsection or one-shots lead whose directory is gone is settled by the
 // roster's publish, and one that still owes its worktree is left for its
 // owed create.
