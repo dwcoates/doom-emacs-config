@@ -61,6 +61,8 @@ afterEach(() => {
   // ones included -- when a later test reports a failure. Production disposes
   // its one footer; the suite does the same.
   while (mounted.length > 0) mounted.pop()?.dispose();
+  // Before the real clock is back: a spy on a timer put back later puts the fake one back.
+  vi.restoreAllMocks();
   vi.useRealTimers();
 });
 

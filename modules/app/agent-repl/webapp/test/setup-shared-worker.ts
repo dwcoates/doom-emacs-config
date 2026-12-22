@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, vi } from "vitest";
+import { restoreWorkerTimers } from "./worker-timers.js";
 
 /**
  * WORKER HYGIENE FOR THE UN-ISOLATED UNIT RUN — and only for it.
@@ -68,6 +69,9 @@ function pristine(doc: Document): Map<string | symbol, PropertyDescriptor> {
 }
 
 if (typeof document !== "undefined") pristine(document);
+
+// Once per file, as this one loads: the timers a previous file's spies left dead.
+restoreWorkerTimers();
 
 /**
  * Puts DOC's own properties back as the environment made them: a property a
