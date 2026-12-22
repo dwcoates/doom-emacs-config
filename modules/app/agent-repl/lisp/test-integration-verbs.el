@@ -222,24 +222,23 @@ Teardown is idempotent against the roster push that follows."
        nil "the finished workspace's tab to go away")
       (should-not (agent-repl--ws-live-p agent-repl-itest-verbs--ws)))))
 
-(ert-deftest agent-repl-itest-verbs-finish-blocked-keeps-the-tab ()
-  "A `blocked' finish keeps the tab and raises NO dialog.
-The refusal manifests in the WEBAPP FOOTER with daemon-composed reasons;
-the response carries only the blocked cause arm.  A finish REQUIRES QUIET —
-undelivered user intent may never be silently discarded."
+(ert-deftest agent-repl-itest-verbs-finish-blocked-and-declined-keeps-the-tab ()
+  "A `blocked' finish the user declines to force keeps the tab.
+Unfinished work is discarded only on the user's yes, so a no sends the
+daemon nothing more."
   ;; Arrange.
   (agent-repl-itest--with-fake-daemon daemon
     (agent-repl-itest--script daemon "FinishWorkspace"
                               '((error . ((blocked . ())))))
     (agent-repl-itest-verbs--with-workspace daemon ref
       (ignore ref)
-      ;; Act.
-      (agent-repl-verb-finish agent-repl-itest-verbs--ws :delivered)
-      (agent-repl-itest--await-call daemon "FinishWorkspace")
-      ;; Assert: the workspace survives, and the fact is logged rather than
-      ;; put in front of the user as an Emacs dialog.
-      (agent-repl-itest--await-log daemon "elisp.verbs.finish-blocked" "info")
-      (should (agent-repl--ws-live-p agent-repl-itest-verbs--ws)))))
+      (cl-letf (((symbol-function 'y-or-n-p) #'ignore))
+        ;; Act.
+        (agent-repl-verb-finish agent-repl-itest-verbs--ws :delivered)
+        (agent-repl-itest--await-log daemon "elisp.verbs.finish-force-declined" "info")
+        ;; Assert.
+        (should (agent-repl--ws-live-p agent-repl-itest-verbs--ws))
+        (should (= 1 (length (agent-repl-itest--calls daemon "FinishWorkspace"))))))))
 
 (ert-deftest agent-repl-itest-verbs-kill-echoes-the-ref ()
   "KillWorkspace sends the ref; it never blocks and never warns.
@@ -817,44 +816,44 @@ user learns from the ack."
            nil "the deploy success message")
           (should (member "deploy enqueued" messages)))))))
 
-;;;; ---- Finish `blocked' messaging, no dialog (audit finding 71) ----
+;;;; ---- Finish `blocked': asked once, then forced ----
 
-(ert-deftest agent-repl-itest-verbs-finish-blocked-messages-without-a-dialog ()
-  "A `blocked' finish messages the exact footer-pointer text and raises no dialog.
-Pins fanout \"Close `blocked' -> log INFO + `message \"finish blocked --
-see the workspace footer\"', no dialog\" (elisp-fanout.md §9);
-`y-or-n-p'/`yes-or-no-p' are wired to ERROR so any dialog attempt fails
-this test loudly rather than hanging a batch run."
+(ert-deftest agent-repl-itest-verbs-finish-blocked-and-confirmed-forces-once ()
+  "A yes to closing over unfinished work resends the finish with `force'.
+A forced finish the daemon still answers `blocked' messages the footer
+pointer and asks no second time."
   ;; Arrange.
   (agent-repl-itest--with-fake-daemon daemon
     (agent-repl-itest--script daemon "FinishWorkspace" '((error . ((blocked . ())))))
     (agent-repl-itest-verbs--with-workspace daemon ref
       (ignore ref)
-      (let (messages)
+      (let (messages prompts)
         (cl-letf (((symbol-function 'message)
                    (lambda (fmt &rest args)
                      (push (apply #'format fmt args) messages)
                      nil))
                   ((symbol-function 'y-or-n-p)
-                   (lambda (&rest _) (error "agent-repl-itest: a dialog was raised")))
-                  ((symbol-function 'yes-or-no-p)
-                   (lambda (&rest _) (error "agent-repl-itest: a dialog was raised"))))
+                   (lambda (prompt) (push prompt prompts) t)))
           ;; Act.
           (agent-repl-verb-finish agent-repl-itest-verbs--ws :delivered)
-          (agent-repl-itest--await-call daemon "FinishWorkspace")
-          ;; Assert: the exact footer-pointer text, and no dialog function ran
-          ;; (a run would have signalled out of the `cl-letf' stubs above).
           ;; WAIT FOR THE MESSAGE THIS TEST IS ABOUT, not for "some message":
           ;; every ladder rung below `agent-repl--error' emits through
           ;; `message' (quietly, via `agent-repl--emit-message'), so the
-          ;; `elisp.verbs.send' info record the finish itself writes is already in
-          ;; this list before the daemon has even been asked -- waiting on a
-          ;; non-empty list is therefore satisfied by the send log and races
-          ;; the refusal reply that produces the footer pointer.
+          ;; `elisp.verbs.send' info record the finish itself writes is already
+          ;; in this list before the daemon has even been asked.
           (agent-repl-itest--wait-until
            (lambda () (member "finish blocked -- see the workspace footer" messages))
-           nil "the finish-blocked message")
-          (should (member "finish blocked -- see the workspace footer" messages)))))))
+           nil "the finish-blocked message"))
+        ;; Assert.
+        (should (equal prompts
+                       (list (format "Workspace %s has unfinished work (see the workspace footer). Close anyway? "
+                                     agent-repl-itest-verbs--ws))))
+        (let ((raws (agent-repl-itest--call-raw-bodies daemon "FinishWorkspace")))
+          (should (= 2 (length raws)))
+          (should (string-match-p (regexp-quote "\"delivered\":{}") (nth 0 raws)))
+          (should (string-match-p (regexp-quote "\"delivered\":{\"force\":true}")
+                                  (nth 1 raws))))
+        (should (agent-repl--ws-live-p agent-repl-itest-verbs--ws))))))
 
 ;;;; ---- Raw-wire explicit-false assertions (audit findings 72, 73) ----
 
