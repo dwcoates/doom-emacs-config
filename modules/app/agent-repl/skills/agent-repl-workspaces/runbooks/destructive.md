@@ -9,7 +9,7 @@
   purges a finished workspace three days after its finish.
 - `workspace pass-gate WS` passes WS's standing cold gate by the Haiku
   summarizer's compaction of all its context; the prompts the user left held
-  at the gate stay held for the user. It takes no answer and no flags: paying
+  at the gate are sent once the compacted session is up. It takes no answer and no flags: paying
   the cold read and clearing the context are never offered to an agent and
   stay the user's answers on the gate card. `workspace status` names the gate.
   Refusal arms: `unknown_workspace`, `workspace_ref_mismatch`,

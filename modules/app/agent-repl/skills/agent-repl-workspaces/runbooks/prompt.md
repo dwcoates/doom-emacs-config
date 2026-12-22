@@ -33,12 +33,15 @@
 - **A prompt an agent sends to a workspace parked at a cold gate passes the
   gate for it.** The daemon passes the gate at once with the compaction
   `workspace pass-gate` makes (Haiku, the whole context; prompts the user left
-  held at the gate stay held for the user). The prompt waits at the gate and
+  held at the gate are sent once the compacted session is up). The prompt waits at the gate and
   is delivered when that compaction brings the session up. Prompts arriving
   together start one compaction. A prompt passes the gate at most once: if the
   compaction fails, the gate stands again, this workspace gets a notice that
   the pass failed, and the prompt stays waiting at the gate for the user's
-  answer on the gate card (it is not dropped; do not resend it). A prompt the
+  answer on the gate card (it is not dropped; do not resend it). The first
+  prompt of a workspace an agent created (`workspace create`) passes its cold
+  gate the same way; a user-created workspace's first prompt waits for the
+  user's answer to the gate. A prompt the
   user types is still refused by a cold gate, and daemon notices wait at a
   gate without passing it. `-as-user` changes none of this; it lifts only the
   fan-out cap in the next point.

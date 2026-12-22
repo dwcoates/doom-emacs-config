@@ -486,7 +486,7 @@
 - A parent may pass a child's cold gate without a prompt whenever its own work needs the child's session again, without asking me.
 - It passes the gate only by a Haiku compaction of all the child's context: `agent-repld workspace pass-gate <child>`.
   - The verb takes no answer, so the daemon chooses Haiku and the whole context itself.
-  - The prompts I left held at the gate stay held for me to send.
+  - The prompts held at the gate are sent once the gate is gone.
 - A parent never pays the cold read or clears a child's context.
   - The agent API offers neither, and both stay my answers on the gate card.
 - Any other workspace's cold gate is passed only when I ask for it.
