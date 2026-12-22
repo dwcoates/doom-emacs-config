@@ -131,14 +131,14 @@ func TestTheERTDriverListsTheTestsOfTheFilesItIsAsked(t *testing.T) {
 	}
 }
 
-func TestVitestListWorkersFollowsThePackagesVitest(t *testing.T) {
+func TestVitestListFlagsFollowThePackagesVitest(t *testing.T) {
 	tests := []struct {
 		name    string
 		pkg     string
 		want    []string
 		wantErr string
 	}{
-		{name: "vitest 5 takes a ceiling alone", pkg: `{"version":"5.1.1"}`, want: []string{"--maxWorkers=1"}},
+		{name: "vitest 5 takes a ceiling alone and collects by running", pkg: `{"version":"5.1.1"}`, want: []string{"--maxWorkers=1", "--staticParse=false"}},
 		{name: "vitest 2 takes a floor beside the ceiling", pkg: `{"version":"2.1.9"}`, want: []string{"--maxWorkers=1", "--minWorkers=1"}},
 		{name: "a version that names no major is refused", pkg: `{"version":"next"}`, wantErr: "names no vitest version"},
 		{name: "no vitest installed is refused", wantErr: "read the vitest version"},
@@ -152,17 +152,17 @@ func TestVitestListWorkersFollowsThePackagesVitest(t *testing.T) {
 			}
 
 			// Act
-			got, err := vitestListWorkers(dir)
+			got, err := vitestListFlags(dir)
 
 			// Assert
 			if tt.wantErr != "" {
 				if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
-					t.Fatalf("vitestListWorkers = %v, %v; want an error saying %q", got, err, tt.wantErr)
+					t.Fatalf("vitestListFlags = %v, %v; want an error saying %q", got, err, tt.wantErr)
 				}
 				return
 			}
 			if err != nil || !slices.Equal(got, tt.want) {
-				t.Fatalf("vitestListWorkers = %v, %v; want %v", got, err, tt.want)
+				t.Fatalf("vitestListFlags = %v, %v; want %v", got, err, tt.want)
 			}
 		})
 	}

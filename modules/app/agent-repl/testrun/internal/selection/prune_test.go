@@ -1,6 +1,7 @@
 package selection
 
 import (
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -315,6 +316,86 @@ func TestPruneFailsOnAListingThatFailsRatherThanDropping(t *testing.T) {
 			// Assert
 			if !errors.Is(err, list.err) || errors.Is(err, ErrNotOneCase) || kept != nil || dropped != nil {
 				t.Fatalf("Prune = %v, %v, %v; want the listing's failure and nothing kept or dropped", kept, dropped, err)
+			}
+		})
+	}
+}
+
+// vitest5Npx puts an `npx` on PATH answering `vitest list` as vitest 5 does
+// for one file of l's webapp: by default it reads the titles from the source,
+// so a computed one comes back unexpanded; with --staticParse=false it
+// collects the file, so each is named as the run names it.
+func vitest5Npx(t *testing.T, l suites.Layout, file string, parsed, collected []string) {
+	t.Helper()
+	webapp := filepath.Join(l.Module, "webapp")
+	bin := t.TempDir()
+	answer := func(names []string) string {
+		entries := []map[string]string{}
+		for _, name := range names {
+			entries = append(entries, map[string]string{"name": name, "file": filepath.Join(webapp, file)})
+		}
+		out, err := json.Marshal(entries)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(out)
+	}
+	for path, body := range map[string]string{
+		filepath.Join(bin, "parsed.json"):    answer(parsed),
+		filepath.Join(bin, "collected.json"): answer(collected),
+		filepath.Join(bin, "npx"): "#!/bin/sh\ncase \" $* \" in\n*\" --staticParse=false \"*) cat '" + bin + "/collected.json' ;;\n" +
+			"*) cat '" + bin + "/parsed.json' ;;\nesac\n",
+		filepath.Join(l.Module, "bin", "ensure-deps.sh"):                "#!/bin/sh\n",
+		filepath.Join(webapp, "node_modules", "vitest", "package.json"): `{"version":"5.1.1"}`,
+	} {
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(body), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+}
+
+// A COMPUTED TITLE IS NOT AN ABSENT ONE: the runner's own lister is judged
+// against a vitest whose source parse cannot name it.
+func TestPruneJudgesAVitestCaseByTheTitlesVitestCollects(t *testing.T) {
+	const file = "test/feed.test.ts"
+	parsed := []string{"feed > states the ${arm} refusal", "feed > names %s", "feed > scrolls"}
+	collected := []string{"feed > states the unknownWorkspace refusal", "feed > names submitPrompt", "feed > scrolls"}
+	tests := []struct {
+		name       string
+		want       string
+		wantDetail string // "" keeps the case
+	}{
+		{name: "a template title a loop computes is kept", want: "feed states the unknownWorkspace refusal"},
+		{name: "an it.each title is kept", want: "feed names submitPrompt"},
+		{name: "a removed literal title is dropped", want: "feed draws a row", wantDetail: `no longer defines "feed draws a row"`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			l := pruneTree(t)
+			vitest5Npx(t, l, file, parsed, collected)
+			sel := vitestNamed(mod+"webapp/"+file, tt.want)
+			req := &testrunv1.TestRunRequest{Selections: []*testrunv1.TestSelection{sel}, DropMissing: true}
+
+			// Act
+			kept, dropped, err := Prune(req, l, suites.Lister{})
+
+			// Assert
+			if err != nil {
+				t.Fatalf("Prune: %v", err)
+			}
+			if tt.wantDetail == "" {
+				if len(dropped) != 0 || len(kept.GetSelections()) != 1 || !proto.Equal(kept.GetSelections()[0], sel) {
+					t.Fatalf("kept %v, dropped %+v; want the case kept as sent", kept.GetSelections(), dropped)
+				}
+				return
+			}
+			if len(kept.GetSelections()) != 0 || len(dropped) != 1 || !strings.Contains(dropped[0].Detail, tt.wantDetail) {
+				t.Fatalf("kept %v, dropped %+v; want the case dropped, saying %q", kept.GetSelections(), dropped, tt.wantDetail)
 			}
 		})
 	}
