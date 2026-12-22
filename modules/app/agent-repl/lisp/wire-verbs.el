@@ -1712,9 +1712,9 @@ own deploy needs no version increment, and it never profiles its gate."
 
 (defun agent-repl-wire-encode-finish-workspace-stand (message value)
   "Encode MESSAGE, a delivered or abandoned finish, from plist VALUE.
-VALUE is (:stand S :deparent-children D :force F).  Only a TRUE field is written:
-false is each field\='s default, and the arm\='s presence is what says how
-the work ended.  D finishes the workspace alone, its open children
+VALUE is (:stand S :deparent-children D :force F).  Only a TRUE field is
+written: false is each field\='s default, and the arm\='s presence is what
+says how the work ended.  D finishes the workspace alone, its open children
 de-parented in the same write.  F closes the workspace over its unfinished
 work, once the user confirmed it."
   (ignore message)

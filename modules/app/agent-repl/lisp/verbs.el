@@ -789,7 +789,7 @@ is asked about its own unfinished work, so FORCE never passes to it."
      (lambda (value)
        ;; A REFUSED finish removed nothing, so the order above is withdrawn.
        (agent-repl--log-forget-workspace-departure ws)
-;; `blocked' and `uncommitted_changes' are unfinished work the user may
+       ;; `blocked' and `uncommitted_changes' are unfinished work the user may
        ;; close over.  Every arm not claimed here falls through to the generic
        ;; refusal handling.
        (let ((refusal (agent-repl-verbs--refusal-arm value))
