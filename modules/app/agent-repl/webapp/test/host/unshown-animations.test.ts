@@ -6,6 +6,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 
 import {
+  PAGE_SKIPPED_ATTRIBUTE,
   PAGE_UNSHOWN_ATTRIBUTE,
   animatedElements,
   insertedElements,
@@ -39,6 +40,8 @@ interface Page {
   clock: { ms: number };
   animated: FakeAnimated[];
   flushes: number;
+  /** Render COUNT frames, running what each was asked to run. */
+  render(count: number): void;
   /** A fresh animated element, not yet in the page. */
   make(): FakeAnimated;
   /** Report ELEMENTS inserted, as the observer would. */
@@ -61,7 +64,15 @@ function start(shown: boolean, count = 0): Page {
   const presence = createPresence(document, true);
   if (shown) presence.setShown(true);
   let observer: ((inserted: Iterable<Element>) => void) | null = null;
+  let frames: (() => void)[] = [];
   const p: Page = {
+    render: (times) => {
+      for (let i = 0; i < times; i++) {
+        const due = frames;
+        frames = [];
+        for (const fn of due) fn();
+      }
+    },
     presence,
     clock: { ms: 1000 },
     animated: [],
@@ -82,6 +93,9 @@ function start(shown: boolean, count = 0): Page {
     animated: () => [...p.animated],
     flush: () => {
       p.flushes += 1;
+    },
+    frame: (fn) => {
+      frames.push(fn);
     },
     observe: (fn) => {
       observer = fn;
@@ -145,6 +159,86 @@ describe("pausing a page the webhost does not show", () => {
 
     // Assert
     expect([paused(), p.animated[0].moves]).toEqual([false, []]);
+  });
+});
+
+const skipped = (): boolean => document.documentElement.hasAttribute(PAGE_SKIPPED_ATTRIBUTE);
+
+describe("skipping a page the webhost does not show", () => {
+  it("skips nothing before a frame has rendered under the pause", () => {
+    // Arrange
+    const p = start(true);
+    p.presence.setShown(false);
+
+    // Act
+    p.render(1);
+
+    // Assert
+    expect(skipped()).toBe(false);
+  });
+
+  it("skips the body's rendering once a frame has rendered under the pause", () => {
+    // Arrange
+    const p = start(true);
+    p.presence.setShown(false);
+
+    // Act
+    p.render(2);
+
+    // Assert
+    expect(skipped()).toBe(true);
+  });
+
+  it("renders the body again when the webhost shows the page", () => {
+    // Arrange
+    const p = start(false);
+    p.render(2);
+
+    // Act
+    p.presence.setShown(true);
+
+    // Assert
+    expect(skipped()).toBe(false);
+  });
+
+  it("skips nothing for a page shown before its frame rendered", () => {
+    // Arrange
+    const p = start(true);
+    p.presence.setShown(false);
+    p.presence.setShown(true);
+
+    // Act
+    p.render(2);
+
+    // Assert
+    expect(skipped()).toBe(false);
+  });
+
+  it("waits for its own frame when hidden again before an earlier hide's arrived", () => {
+    // Arrange
+    const p = start(true);
+    p.presence.setShown(false);
+    p.render(1);
+    p.presence.setShown(true);
+    p.presence.setShown(false);
+
+    // Act
+    p.render(1);
+
+    // Assert
+    expect(skipped()).toBe(false);
+  });
+
+  it("renders the body again when stopped", () => {
+    // Arrange
+    const p = start(false);
+    p.render(2);
+
+    // Act
+    p.stop();
+
+    // Assert
+    expect(skipped()).toBe(false);
   });
 });
 

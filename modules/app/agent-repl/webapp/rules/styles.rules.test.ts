@@ -6228,7 +6228,7 @@ describe("the stylesheet's real-height contract", () => {
     const selectors = declaringSelectors("content-visibility");
 
     // Assert
-    expect(selectors).toEqual(["html[data-page-unshown] body"]);
+    expect(selectors).toEqual(["html[data-page-skipped] body"]);
   });
 
   it("declares contain-intrinsic-size nowhere", () => {
@@ -7462,9 +7462,9 @@ describe("the walk's hold on the feed", () => {
 });
 
 describe("a page the webhost is not showing gives up its graphics layers", () => {
-  it("skips the body's rendering while the page is unshown", () => {
+  it("skips the body's rendering under the skip flag", () => {
     // Arrange / Act
-    const rule = rulesOfSelector("html[data-page-unshown] body");
+    const rule = rulesOfSelector("html[data-page-skipped] body");
 
     // Assert
     expect(rule).toMatch(/content-visibility:\s*hidden/);

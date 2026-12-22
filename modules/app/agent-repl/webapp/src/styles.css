@@ -3003,8 +3003,11 @@ pre {
    did, while every scroll position and every layout read survives, which
    `display: none` would lose. The body keeps its own `100vh` box, so the page
    keeps its size. The cost is paid on the show: that page painted its first
-   frame 48-57ms after its show, against 7-15ms with its layers kept. */
-html[data-page-unshown] body {
+   frame 48-57ms after its show, against 7-15ms with its layers kept.
+   `data-page-skipped` follows `data-page-unshown` by one rendered frame, so
+   the pause below lands before its subtree stops rendering
+   (host/unshown-animations.ts). */
+html[data-page-skipped] body {
   content-visibility: hidden;
 }
 /* A PAGE THE WEBHOST IS NOT SHOWING RUNS NO ANIMATIONS. Hidden in the webhost
