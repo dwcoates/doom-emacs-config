@@ -57,4 +57,26 @@ else
     fail "a run naming no pass prints the usage (exit $RC: $OUT)"
 fi
 
+# apply.sh refuses every tree it cannot rename, before it changes anything.
+TMP="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXXXXXX")"
+trap 'rm -rf "$TMP"' EXIT
+mkdir -p "$TMP/none" "$TMP/done/modules/app/zettel/daemon"
+refuses() { # NAME WANT [ARG...]
+    local name="$1" want="$2" out rc=0
+    shift 2
+    out="$("$THIS_DIR/apply.sh" "$@" 2>&1)" || rc=$?
+    if [ "$rc" -eq 2 ] && grep -q "$want" <<<"$out"; then pass "$name"; else fail "$name" "exit $rc: $out"; fi
+}
+refuses "apply: a run naming no worktree prints the usage" "usage: apply.sh WORKTREE"
+refuses "apply: a missing worktree is refused" "is no directory" "$TMP/missing"
+refuses "apply: a tree with nothing to rename is refused" "holds no modules/app/agent-repl" "$TMP/none"
+refuses "apply: a tree already renamed is refused" "is already renamed" "$TMP/done"
+
+# The docstring rewrap's own cases.
+if OUT="$(emacs -batch -Q -l "$THIS_DIR/reflow-docstrings.el" -l "$THIS_DIR/test-reflow-docstrings.el" -f ert-run-tests-batch-and-exit 2>&1)"; then
+    pass "the docstring rewrap's cases"
+else
+    fail "the docstring rewrap's cases" "$OUT"
+fi
+
 harness_finish
