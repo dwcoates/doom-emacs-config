@@ -258,7 +258,7 @@ func addPrograms(d Deps, set *InputSet, s roster.Suite) error {
 			names[p] = true
 		}
 	}
-	return addProgramGraphs(d, set, s, sortedKeys(names))
+	return addProgramGraphs(d, set, s, sortedKeys(names), AddGoPackages)
 }
 
 // RepoPath resolves a roster path (module-relative, or repository-relative
