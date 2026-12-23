@@ -1829,3 +1829,4 @@ commit and docs/REALTEST-JUDGEMENT-CALLS.md hold that.
 - 2026-12-23 zettel-extraction (landed in queue bypass mode): The spell dictionary installs again (its pinned checksums follow the publisher's 2026-12-03 build), and the changelog no longer trips the old-name scan.
 - 2026-12-23 zettel-extraction (landed in queue bypass mode): The health sweep asks the daemon for its health, where it looked for a socket file that no code creates.
 - 2026-12-23 zettel-extraction (landed in queue bypass mode): A branch cut before the rename is brought onto master by one script, which leaves only the branch's own conflicts
+- 2026-12-23 zettel-extraction (landed in queue bypass mode): Starting Emacs while the Backlog holds a workspace no longer raises an error about the recency walk
