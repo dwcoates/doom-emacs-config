@@ -140,7 +140,9 @@ type Suite struct {
 	// installed npm deps a Script suite's script reads. They are made to
 	// satisfy the package's lockfile before the unit starts, since a confined
 	// unit may write no dependency store and so can never install them itself.
-	// Empty is none; any other kind declares none (Check).
+	// The suite's input set then holds the package's lockfile, hashed, and its
+	// node_modules, readable. Empty is none; any other kind declares none
+	// (Check).
 	NpmDeps string
 	// Slots is a Script suite's width: the core slots its one unit holds.
 	// Zero is one slot. A wider suite is told its width in
@@ -333,7 +335,7 @@ var Suites = []Suite{
 	{Name: "push-release-harness", Kind: Script, Path: "bin/test-push-release.sh", Harness: true, Reuse: scripts(fakeGitScripts)},
 	{Name: "land-direct-harness", Kind: Script, Path: "bin/test-land-direct.sh", Harness: true, Reuse: scripts(fakeGitScripts)},
 	{Name: "slack-merged-reaction-harness", Kind: Script, Path: "bin/test-slack-merged-reaction.sh", Harness: true, Reuse: scripts(moduleScripts)},
-	{Name: "deploy-stamp-lib-harness", Kind: Script, Path: "bin/test-lib-deploy-stamp.sh", Harness: true, NpmDeps: "agent-shim/claude/shim", Reuse: scripts(fakeGitScripts, "agent-shim/claude/shim/package-lock.json")},
+	{Name: "deploy-stamp-lib-harness", Kind: Script, Path: "bin/test-lib-deploy-stamp.sh", Harness: true, NpmDeps: "agent-shim/claude/shim", Reuse: scripts(fakeGitScripts)},
 	{Name: "stat-lib-harness", Kind: Script, Path: "bin/test-lib-stat.sh", Harness: true, Reuse: scripts(moduleScripts)},
 	{Name: "build-launcher-harness", Kind: Script, Path: "bin/test-build-launcher.sh", Harness: true, Reuse: scripts(moduleScripts, "requirements.json", "launcher/Bundle/")},
 	{Name: "signing-lib-harness", Kind: Script, Path: "bin/test-lib-signing.sh", Harness: true, Reuse: scripts(moduleScripts, "requirements.json", "wifi-helper/")},

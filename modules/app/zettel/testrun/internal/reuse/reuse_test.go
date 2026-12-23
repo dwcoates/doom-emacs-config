@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"maps"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -886,6 +887,32 @@ func TestAScriptSuitesEnvelopeIsItsScriptAndItsDeclaredInputs(t *testing.T) {
 	}
 	if set.Contains(fixtureModule + "/prompts/p.md") {
 		t.Error("the envelope places what the suite never declared")
+	}
+}
+
+func TestAScriptSuitesEnvelopeHoldsTheNpmDepsItDeclares(t *testing.T) {
+	// Arrange
+	f := newFixture(t)
+	write(t, f.d.Repo, fixtureModule+"/web/package-lock.json", "{}")
+	write(t, f.d.Repo, fixtureModule+"/web/src/a.ts", "export {}")
+	s := harnessSuite
+	s.NpmDeps = "web"
+
+	// Act
+	set, err := SuiteInputs(f.d, s)
+
+	// Assert
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !set.Contains(fixtureModule + "/web/package-lock.json") {
+		t.Error("the envelope does not place the package's lockfile")
+	}
+	if got, want := set.Generated(), []string{fixtureModule + "/web/node_modules"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("generated = %v, want %v", got, want)
+	}
+	if set.Contains(fixtureModule + "/web/src/a.ts") {
+		t.Error("the envelope places the package's sources, which the suite never declared")
 	}
 }
 

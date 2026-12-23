@@ -126,6 +126,15 @@ func SuiteInputs(d Deps, s roster.Suite) (*InputSet, error) {
 				return nil, fmt.Errorf("reuse: %s's scripts: %w", s.Name, err)
 			}
 		}
+		if s.NpmDeps != "" {
+			deps := &roster.Reuse{
+				Inputs:    []string{s.NpmDeps + "/package-lock.json"},
+				Generated: []string{s.NpmDeps + "/node_modules/"},
+			}
+			if err := addDeclared(d, set, deps); err != nil {
+				return nil, fmt.Errorf("reuse: %s's npm deps: %w", s.Name, err)
+			}
+		}
 	case roster.GoModule, roster.E2E:
 		dir := roster.Resolve(d.Repo, d.Module, s.Path)
 		tagSets := []string{""}
