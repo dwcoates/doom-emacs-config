@@ -5,11 +5,8 @@ package integration
 import (
 	"testing"
 
-	"connectrpc.com/connect"
-
 	conversationv1 "zettel/proto/conversation/v1"
 	frontendv1 "zettel/proto/frontend/v1"
-	zettelv1 "zettel/proto/zettel/v1"
 
 	"zettel/daemon/integration/harness"
 )
@@ -44,14 +41,7 @@ func restarted(f *fixture, profile harness.ShimProfile, expect ...string) *fixtu
 	t := f.t
 	t.Helper()
 	expectSessionKillRecords(f.d)
-	if _, err := f.d.Client().UpdateShutdownSchedule(f.d.Ctx(), connect.NewRequest(&zettelv1.UpdateShutdownScheduleRequest{
-		Action: &zettelv1.UpdateShutdownScheduleRequest_Now{Now: &zettelv1.UpdateShutdownScheduleNow{
-			Reason: drainReasonOperator("the restart under test"),
-		}},
-	})); err != nil {
-		t.Fatalf("UpdateShutdownSchedule{now} = %v, want the immediate shutdown accepted", err)
-	}
-	f.d.AwaitExit()
+	shutdownNow(t, f.d)
 
 	// WRITTEN BEFORE THE SUCCESSOR STARTS: its boot spawns the shim that reads
 	// it, and the store holds the book before any shim of it is up.

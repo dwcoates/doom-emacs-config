@@ -567,14 +567,7 @@ func TestBootAnswersHealthWhileTheOpenWorkspacesSessionsComeUp(t *testing.T) {
 	// Arrange: one open workspace, then the daemon that served it stands down.
 	f := newOpened(t, harness.Opts{DurableState: true})
 	expectSessionKillRecords(f.d)
-	if _, err := f.d.Client().UpdateShutdownSchedule(f.d.Ctx(), connect.NewRequest(&zettelv1.UpdateShutdownScheduleRequest{
-		Action: &zettelv1.UpdateShutdownScheduleRequest_Now{Now: &zettelv1.UpdateShutdownScheduleNow{
-			Reason: drainReasonOperator("the replacement under test"),
-		}},
-	})); err != nil {
-		t.Fatalf("UpdateShutdownSchedule{now} = %v, want the immediate shutdown accepted", err)
-	}
-	f.d.AwaitExit()
+	shutdownNow(t, f.d)
 
 	// Arrange: the successor's shim withholds its opening diagnostics, so the
 	// session start its boot runs does not finish on its own. The profile is

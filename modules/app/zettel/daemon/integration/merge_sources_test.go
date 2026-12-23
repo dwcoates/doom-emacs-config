@@ -213,14 +213,7 @@ func TestARelaunchedDaemonReplaysARepairTurnInItsTabAlone(t *testing.T) {
 
 	// Act: relaunch; the resumed shim serves the repair turn from the store.
 	expectSessionKillRecords(s.d)
-	if _, err := s.d.Client().UpdateShutdownSchedule(s.d.Ctx(), connect.NewRequest(&zettelv1.UpdateShutdownScheduleRequest{
-		Action: &zettelv1.UpdateShutdownScheduleRequest_Now{Now: &zettelv1.UpdateShutdownScheduleNow{
-			Reason: drainReasonOperator("the late reader under test"),
-		}},
-	})); err != nil {
-		t.Fatalf("UpdateShutdownSchedule{now} = %v, want the immediate shutdown accepted", err)
-	}
-	s.d.AwaitExit()
+	shutdownNow(t, s.d)
 	s.d.WriteShimProfile(s.f.ws.GetDir(), harness.ShimProfile{
 		ResumeHistory: harness.EncodeHistory(t, &conversationv1.HistoryEntry{
 			Entry: &conversationv1.HistoryEntry_UserPrompt{UserPrompt: &conversationv1.AgentPrompt{
