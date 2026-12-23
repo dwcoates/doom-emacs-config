@@ -30,7 +30,7 @@ Custom modules are organized in the `modules/` directory with three main categor
 - **`javascript/`** - JavaScript development settings
 
 #### Application Modules (`modules/app/`)
-- **`chess/`** - Chess-related functionality
+- **`zettel/`** - Zettel, the Claude workspace app
 
 ## Key Features and Customizations
 

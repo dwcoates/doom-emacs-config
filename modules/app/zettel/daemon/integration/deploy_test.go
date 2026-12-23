@@ -12,7 +12,6 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
-	"sync"
 	"testing"
 
 	"zettel/logging/buildreport"
@@ -228,20 +227,8 @@ func TestADeployHandoverShowsTheWaitingWorkspaceAndItsSuccessorSaysUpdated(t *te
 		return r.GetTransferred() != nil
 	})
 	successor := drainDial(announced.GetAddress())
-	var wg sync.WaitGroup
-	var hostErr, webErr error
-	wg.Add(2)
-	go func() {
-		defer wg.Done()
-		_, hostErr = successor.AdoptHostWorkspace(d.Ctx(), connect.NewRequest(&zettelv1.AdoptHostWorkspaceRequest{Workspace: f.ws}))
-	}()
-	go func() {
-		defer wg.Done()
-		_, webErr = successor.AdoptWebWorkspace(d.Ctx(), connect.NewRequest(&zettelv1.AdoptWebWorkspaceRequest{Workspace: f.ws}))
-	}()
-	wg.Wait()
-	if hostErr != nil || webErr != nil {
-		t.Fatalf("AdoptHostWorkspace = %v, AdoptWebWorkspace = %v; want both to succeed", hostErr, webErr)
+	if o := adoptBothParticipants(d, successor, f.ws); o.hostErr != nil || o.webErr != nil {
+		t.Fatalf("AdoptHostWorkspace = %v, AdoptWebWorkspace = %v; want both to succeed", o.hostErr, o.webErr)
 	}
 
 	// Assert: the SUCCESSOR ends the story once the incumbent is gone: its
@@ -256,65 +243,59 @@ func TestADeployHandoverShowsTheWaitingWorkspaceAndItsSuccessorSaysUpdated(t *te
 
 // A MID-WORK HOLDOUT'S ROW ON THE SUCCESSOR READS THE INCUMBENT'S STATUS.
 // Emacs takes its whole roster from the successor during a handover, and the
-// successor's own footer state for a workspace the incumbent still serves is
-// frozen: on 2026-11-13 a holdout stayed `idle_async` in the sidebar while
-// the incumbent published `thinking` six times. The successor mirrors the
+// successor's own footer state for a workspace it has not adopted is frozen:
+// on 2026-11-13 a holdout stayed `idle_async` in the sidebar while the
+// incumbent published `thinking` six times. The successor mirrors the
 // incumbent's own row until it adopts the workspace (rollout.Join's one
 // exception, internal/rostermirror). Seam: the successor's WatchWorkspaceRoster
 // subscription on the incumbent, between two real daemons.
+//
+// THE GAP IS HELD OPEN (adoptAwaitsParticipantsEnv) AND THE ROSTER IS READ AT
+// THE SUCCESSOR'S OWN ADDRESS: a busy workspace moves mid-turn, so the gap
+// closes within milliseconds, and the shared address the announcement carries
+// is answered by whichever daemon is accepting. Read there, the roster was at
+// times the departing incumbent's, which ended it (2026-12-23).
 func TestADeployHandoverDrawsAMidWorkHoldoutsRowFromTheIncumbent(t *testing.T) {
 	t.Parallel()
-	// Arrange: a turn in flight, with both participants open so the
-	// workspace transfers only once it falls free and both have called.
-	d := harness.StartDaemon(t, harness.Opts{DurableState: true, Timeout: harness.HandoverChainTimeout})
+	// Arrange: a turn in flight, with both participants open.
+	d := harness.StartDaemon(t, harness.Opts{DurableState: true, Timeout: harness.HandoverChainTimeout,
+		ExtraEnv: []string{adoptAwaitsParticipantsEnv}})
 	f := drainOpenWorkspace(t, d)
 	f.shim.ExpectStartSession()
 	host := d.WatchHost(f.ws)
 	f.web = d.WatchWeb(f.ws)
 	harness.AwaitHostView(t, d.Ctx(), host, "the fresh host push")
 	openTurnOn(t, f, "k-holdout-mirror")
-	daemonStream := d.WatchDaemonStream()
 
-	// Act: an UNFORCED deploy announces its successor while the turn runs.
+	// Act: an UNFORCED deploy hands over while the turn runs.
 	d.StageDeployBuild(harness.DeployStaleDaemon)
 	if _, err := d.Client().Deploy(d.Ctx(), connect.NewRequest(&zettelv1.DeployRequest{})); err != nil {
 		t.Fatalf("Deploy = error %v, want the handover accepted", err)
 	}
-	announced := harness.AwaitView(t, d.Ctx(), daemonStream, "shutdown_announced", func(r *zettelv1.WatchDaemonResponse) bool {
-		return r.GetShutdownAnnounced() != nil
-	}).GetShutdownAnnounced()
-	successor := drainDial(announced.GetAddress())
+	successor := drainDial(successorOwnAddress(t, d))
 	roster := d.WatchRosterOn(successor)
 
 	// Assert: the successor's row is the incumbent's thinking, not its own.
-	harness.AwaitView(t, d.Ctx(), roster, "the holdout's row thinking on the successor", func(r *frontendv1.RosterPush) bool {
+	rowThinks := func(r *frontendv1.RosterPush) bool {
 		_, thinking := rosterRow(r, f.ws.GetId()).GetStatus().(*frontendv1.RosterRow_Thinking)
 		return thinking
-	})
+	}
+	harness.AwaitView(t, d.Ctx(), roster, "the holdout's row thinking on the successor", rowThinks)
 
-	// Act: the turn ends, so the workspace falls free and transfers.
-	f.shim.PushAgentFrame(mainAgent, successFrame(mainAgent, nil))
+	// Act: the participants adopt, and the turn ends on the successor's watch.
 	harness.AwaitView(t, d.Ctx(), host, "transferred", func(r *zettelv1.WatchHostWorkspaceResponse) bool {
 		return r.GetTransferred() != nil
 	})
-	var wg sync.WaitGroup
-	var hostErr, webErr error
-	wg.Add(2)
-	go func() {
-		defer wg.Done()
-		_, hostErr = successor.AdoptHostWorkspace(d.Ctx(), connect.NewRequest(&zettelv1.AdoptHostWorkspaceRequest{Workspace: f.ws}))
-	}()
-	go func() {
-		defer wg.Done()
-		_, webErr = successor.AdoptWebWorkspace(d.Ctx(), connect.NewRequest(&zettelv1.AdoptWebWorkspaceRequest{Workspace: f.ws}))
-	}()
-	wg.Wait()
+	if o := adoptBothParticipants(d, successor, f.ws); o.hostErr != nil || o.webErr != nil {
+		t.Fatalf("AdoptHostWorkspace = %v, AdoptWebWorkspace = %v; want both to succeed", o.hostErr, o.webErr)
+	}
+	f.shim.PushAgentFrame(mainAgent, successFrame(mainAgent, nil))
 
 	// Assert: the adopted row is the successor's own, and the mirror ended
 	// with the incumbent.
-	if hostErr != nil || webErr != nil {
-		t.Fatalf("AdoptHostWorkspace = %v, AdoptWebWorkspace = %v; want both to succeed", hostErr, webErr)
-	}
+	harness.AwaitView(t, d.Ctx(), roster, "the adopted row leaving thinking as its turn ends", func(r *frontendv1.RosterPush) bool {
+		return !rowThinks(r)
+	})
 	d.AwaitRunLogRecordFromAnyProcess("the successor's mirror ending with the handover", func(r harness.LogRecord) bool {
 		return r.PID != d.PID() && r.Operation == "daemon.rostermirror" &&
 			(r.Message == "the incumbent ended its roster stream; every row is this daemon's own" ||

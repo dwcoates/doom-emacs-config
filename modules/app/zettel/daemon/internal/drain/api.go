@@ -53,6 +53,13 @@ type Controller interface {
 	// once the push surface exists and before anything is served; nothing
 	// scheduled is not a refusal here — the boot simply has nothing to say.
 	Republish(ctx context.Context) error
+	// EndSpentSchedule clears the schedule this daemon fired and is exiting
+	// for, so the next daemon serves instead of shutting down for it again
+	// (2026-12-23: every daemon started after a scheduled shutdown did). It is
+	// the exit's call, once nothing is served: until then the hold on a prompt
+	// names the schedule. A schedule not fired here, or put in force since,
+	// stands.
+	EndSpentSchedule(ctx context.Context)
 	// ShutdownNow announces an immediate shutdown and exits once the in-flight
 	// writes are done. It is UpdateShutdownSchedule{now}.
 	ShutdownNow(ctx context.Context, reason *zettelv1.DrainReason) error

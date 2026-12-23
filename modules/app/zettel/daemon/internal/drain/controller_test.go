@@ -1498,3 +1498,72 @@ func TestReadFailedLevelsByTheCause(t *testing.T) {
 		})
 	}
 }
+
+// failingClearDB is a store that cannot clear the schedule in force.
+type failingClearDB struct{ wsm.DB }
+
+func (failingClearDB) ClearDrainSchedule(context.Context) error { return errFake }
+
+// TestEndSpentScheduleClearsOnlyTheScheduleTheExitIsFor: the next daemon must
+// not shut down for a schedule this one already carried out, and must still
+// carry out one nobody has.
+func TestEndSpentScheduleClearsOnlyTheScheduleTheExitIsFor(t *testing.T) {
+	spent := wsm.DrainSchedule{Reason: deployReason(t), Deadline: instant, SetAt: instant}
+	later := wsm.DrainSchedule{Reason: deployReason(t), Deadline: instant.Add(time.Hour), SetAt: instant.Add(time.Second)}
+	tests := []struct {
+		name      string
+		fire      bool
+		exitErr   error
+		since     *wsm.DrainSchedule
+		db        func(wsm.DB) wsm.DB
+		wantInDB  *wsm.DrainSchedule
+		wantLevel string
+	}{
+		{name: "the schedule the exit is for is cleared", fire: true, wantLevel: "info"},
+		{name: "a schedule not fired stands", wantInDB: &spent, wantLevel: "debug"},
+		{name: "a schedule put in force since stands", fire: true, since: &later, wantInDB: &later, wantLevel: "debug"},
+		{name: "a schedule whose exit could not start stands", fire: true, exitErr: errFake, wantInDB: &spent, wantLevel: "debug"},
+		{name: "a clear that fails is an error", fire: true, db: func(db wsm.DB) wsm.DB { return failingClearDB{db} }, wantInDB: &spent, wantLevel: "error"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			ctx := context.Background()
+			h := newHarness(t, func(d *Deps) {
+				if tt.db != nil {
+					d.DB = tt.db(d.DB)
+				}
+				d.Exit = func(context.Context) error { return tt.exitErr }
+			})
+			if err := h.c.Schedule(ctx, spent); err != nil {
+				t.Fatalf("Schedule: %v", err)
+			}
+			if tt.fire {
+				if err := h.c.fire(ctx, spent); !errors.Is(err, tt.exitErr) {
+					t.Fatalf("fire = %v, want %v", err, tt.exitErr)
+				}
+			}
+			if tt.since != nil {
+				if err := h.c.Schedule(ctx, *tt.since); err != nil {
+					t.Fatalf("Schedule: %v", err)
+				}
+			}
+
+			// Act
+			h.c.EndSpentSchedule(ctx)
+
+			// Assert
+			got, err := h.db.DrainSchedule(ctx)
+			if err != nil {
+				t.Fatalf("DrainSchedule: %v", err)
+			}
+			if (got == nil) != (tt.wantInDB == nil) || (got != nil && ScheduleID(*got) != ScheduleID(*tt.wantInDB)) {
+				t.Fatalf("schedule in force = %+v, want %+v", got, tt.wantInDB)
+			}
+			recorded := records(h.log, opSpent)
+			if len(recorded) != 1 || recorded[0].Level != tt.wantLevel {
+				t.Fatalf("records = %+v, want one at %s", recorded, tt.wantLevel)
+			}
+		})
+	}
+}

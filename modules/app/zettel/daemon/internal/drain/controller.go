@@ -27,6 +27,7 @@ const (
 	opCancel    = "daemon.drain.cancel"
 	opCurrent   = "daemon.drain.current"
 	opRepublish = "daemon.drain.republish"
+	opSpent     = "daemon.drain.spent"
 	opNow       = "daemon.drain.shutdown_now"
 	opFire      = "daemon.drain.fire"
 	opRefusal   = "daemon.drain.refusal"
@@ -85,6 +86,9 @@ type controller struct {
 	// fired records that the schedule already fired, so a second deadline pass
 	// does not announce twice.
 	fired bool
+	// spent is the schedule this daemon's exit was started for; empty until
+	// then.
+	spent string
 	// refusals is the rate-limited refusal record's state.
 	refusals refusalWindow
 	// scheduled are the drain holds taken when the schedule was put in force,
@@ -541,11 +545,43 @@ func (c *controller) fire(ctx context.Context, s wsm.DrainSchedule) error {
 		MintedAtMs: milliseconds(c.deps.Clock.Now()),
 	})
 	c.log.Info(opFire, "every workspace is quiet; announced the scheduled shutdown", fields)
+	c.mu.Lock()
+	c.spent = ScheduleID(s)
+	c.mu.Unlock()
 	if err := c.deps.Exit(ctx); err != nil {
+		c.mu.Lock()
+		c.spent = ""
+		c.mu.Unlock()
 		c.log.Error(opFire, "the orderly exit could not be started", dlog.WithCause(fields, err))
 		return fmt.Errorf("drain: fire: %w", err)
 	}
 	return nil
+}
+
+// EndSpentSchedule is Controller.EndSpentSchedule.
+func (c *controller) EndSpentSchedule(ctx context.Context) {
+	c.mu.Lock()
+	spent := c.spent
+	c.mu.Unlock()
+	if spent == "" {
+		c.log.Debug(opSpent, "this daemon is not exiting for a schedule; one in force stands", nil)
+		return
+	}
+	fields := dlog.Context{"schedule": spent}
+	current, err := c.deps.DB.DrainSchedule(ctx)
+	if err != nil {
+		c.log.Error(opSpent, "could not read the schedule this daemon is exiting for; the next daemon will shut down for it again", dlog.WithCause(fields, err))
+		return
+	}
+	if current == nil || ScheduleID(*current) != spent {
+		c.log.Debug(opSpent, "the schedule this daemon is exiting for is no longer in force", fields)
+		return
+	}
+	if err := c.deps.DB.ClearDrainSchedule(ctx); err != nil {
+		c.log.Error(opSpent, "could not clear the schedule this daemon is exiting for; the next daemon will shut down for it again", dlog.WithCause(fields, err))
+		return
+	}
+	c.log.Info(opSpent, "cleared the schedule this daemon is exiting for", fields)
 }
 
 // wake nudges Run without blocking, so a schedule change is noticed at once.

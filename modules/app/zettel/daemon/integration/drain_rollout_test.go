@@ -436,27 +436,14 @@ func TestHandoverTransfersAFreeWorkspaceThroughTheAdoptionRendezvous(t *testing.
 	}
 
 	// Act: both participants adopt, together.
-	var wg sync.WaitGroup
-	var hostAdopt *connect.Response[zettelv1.AdoptHostWorkspaceResponse]
-	var webAdopt *connect.Response[zettelv1.AdoptWebWorkspaceResponse]
-	var hostErr, webErr error
-	wg.Add(2)
-	go func() {
-		defer wg.Done()
-		hostAdopt, hostErr = successor.AdoptHostWorkspace(d.Ctx(), connect.NewRequest(&zettelv1.AdoptHostWorkspaceRequest{Workspace: f.ws}))
-	}()
-	go func() {
-		defer wg.Done()
-		webAdopt, webErr = successor.AdoptWebWorkspace(d.Ctx(), connect.NewRequest(&zettelv1.AdoptWebWorkspaceRequest{Workspace: f.ws}))
-	}()
-	wg.Wait()
+	o := adoptBothParticipants(d, successor, f.ws)
 
 	// Assert: both succeed together.
-	if hostErr != nil || hostAdopt.Msg.GetSuccess() == nil {
-		t.Fatalf("AdoptHostWorkspace = (%v, %v), want a success", hostAdopt, hostErr)
+	if o.hostErr != nil || o.host.Msg.GetSuccess() == nil {
+		t.Fatalf("AdoptHostWorkspace = (%v, %v), want a success", o.host, o.hostErr)
 	}
-	if webErr != nil || webAdopt.Msg.GetSuccess() == nil {
-		t.Fatalf("AdoptWebWorkspace = (%v, %v), want a success", webAdopt, webErr)
+	if o.webErr != nil || o.web.Msg.GetSuccess() == nil {
+		t.Fatalf("AdoptWebWorkspace = (%v, %v), want a success", o.web, o.webErr)
 	}
 
 	// Assert: the new daemon adopted the running fake shim rather than
@@ -857,17 +844,7 @@ func TestALateFactsRefusalIsOfferedAgainMidWork(t *testing.T) {
 		return r.GetTransferred() != nil
 	})
 	successor := drainDial(announced.GetAddress())
-	var wg sync.WaitGroup
-	wg.Add(2)
-	go func() {
-		defer wg.Done()
-		_, _ = successor.AdoptHostWorkspace(d.Ctx(), connect.NewRequest(&zettelv1.AdoptHostWorkspaceRequest{Workspace: f.ws}))
-	}()
-	go func() {
-		defer wg.Done()
-		_, _ = successor.AdoptWebWorkspace(d.Ctx(), connect.NewRequest(&zettelv1.AdoptWebWorkspaceRequest{Workspace: f.ws}))
-	}()
-	wg.Wait()
+	adoptBothParticipants(d, successor, f.ws)
 
 	// Assert: the incumbent offers the workspace again mid-work, at the
 	// gate that waits for no turn.
@@ -1258,6 +1235,39 @@ func TestDrainScheduleSurvivesARestartAndTheStandingBannerReappears(t *testing.T
 	})
 }
 
+// TestADaemonStartedAfterAScheduledShutdownServes: the shutdown a schedule
+// asked for happens once, so the daemon started after it has none in force.
+func TestADaemonStartedAfterAScheduledShutdownServes(t *testing.T) {
+	t.Parallel()
+	// Arrange: a scheduled shutdown carried out to its exit.
+	d1 := newDaemon(t, harness.Opts{DurableState: true})
+	if _, err := d1.Client().UpdateShutdownSchedule(d1.Ctx(), connect.NewRequest(&zettelv1.UpdateShutdownScheduleRequest{
+		Action: &zettelv1.UpdateShutdownScheduleRequest_Schedule{Schedule: &zettelv1.UpdateShutdownScheduleSchedule{
+			AtMs: time.Now().UnixMilli(), Reason: drainReasonDeploy(),
+		}},
+	})); err != nil {
+		t.Fatalf("UpdateShutdownSchedule{schedule} = error %v, want a success", err)
+	}
+	if code := d1.AwaitExit(); code != 0 {
+		t.Fatalf("the scheduled shutdown's exit code = %d, want an orderly 0", code)
+	}
+
+	// Act
+	d2 := harness.StartDaemon(t, harness.Opts{StateDir: d1.StateDir})
+	d2.ExpectWarnings("daemon.drain.cancel")
+	resp, err := d2.Client().UpdateShutdownSchedule(d2.Ctx(), connect.NewRequest(&zettelv1.UpdateShutdownScheduleRequest{
+		Action: &zettelv1.UpdateShutdownScheduleRequest_Cancel{Cancel: &zettelv1.UpdateShutdownScheduleCancel{}},
+	}))
+
+	// Assert: there is nothing to cancel.
+	if err != nil {
+		t.Fatalf("UpdateShutdownSchedule{cancel}: %v", err)
+	}
+	if resp.Msg.GetError() == nil {
+		t.Fatalf("UpdateShutdownSchedule{cancel} = %v, want it refused: no schedule is in force", resp.Msg)
+	}
+}
+
 // ---- Asset origin ----
 
 // ---- drain/rollout helpers (prefixed drain* so they cannot collide) ----
@@ -1373,6 +1383,22 @@ func drainDialPerRequest(addr string) zettelv1connect.ZettelClient {
 	return zettelv1connect.NewZettelClient(&http.Client{
 		Transport: &http.Transport{DisableKeepAlives: true},
 	}, "http://"+addr)
+}
+
+// successorOwnAddress answers the private address of the successor D is handing
+// over to, from D's record of the stand-down. The announcement a client reads
+// carries the SHARED address, which either daemon may answer while the
+// handover runs, so a test of what the successor itself serves dials this one.
+func successorOwnAddress(t *testing.T, d *harness.Daemon) string {
+	t.Helper()
+	r := d.AwaitRunLogRecordFromAnyProcess("the incumbent announcing its stand-down", func(r harness.LogRecord) bool {
+		return r.PID == d.PID() && r.Operation == "daemon.rollout.handover" && r.Message == "announced the stand-down and snapshotted the expected participants"
+	})
+	address, ok := r.Context["successor"].(string)
+	if !ok || address == "" {
+		t.Fatalf("the stand-down's record names no successor: %v", r.Context)
+	}
+	return address
 }
 
 // drainDial builds a raw Connect client against an arbitrary address, for the

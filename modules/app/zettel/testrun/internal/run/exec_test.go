@@ -77,6 +77,9 @@ func runHelper(mode string) int {
 		}
 		fmt.Fprintf(os.Stdout, "TMPDIR=%s\n", dir)
 		return 0
+	case "home":
+		fmt.Fprintf(os.Stdout, "HOMES=%s|%s\n", os.Getenv("ZETTEL_HOME"), os.Getenv("ZETTEL_STATE_DIR"))
+		return 0
 	case "unremovable":
 		// Leave a directory nobody can list, which RemoveAll cannot descend.
 		dir := filepath.Join(os.Getenv("TMPDIR"), "locked")
@@ -520,6 +523,40 @@ func TestOSExecLetsAUnitNameItsOwnTMPDIR(t *testing.T) {
 	// Assert
 	if got := tmpdirOf(t, out.String()); got != own {
 		t.Fatalf("TMPDIR = %s, want the unit's own %s", got, own)
+	}
+}
+
+func TestOSExecNamesNoRunningInstallToAUnit(t *testing.T) {
+	tests := []struct {
+		name string
+		env  []string
+		want string
+	}{
+		{name: "the runner's own install is left out", want: "HOMES=|\n"},
+		{name: "a unit's own home is kept", env: []string{"ZETTEL_HOME=/unit"}, want: "HOMES=/unit|\n"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			t.Setenv("ZETTEL_HOME", "/running")
+			t.Setenv("ZETTEL_STATE_DIR", "/running/state")
+			log, _ := newExecLog()
+			out := &bytes.Buffer{}
+
+			// Act
+			p, err := OSExec{Log: log, Grace: time.Second, TmpParent: t.TempDir()}.Start(helperSpec(append([]string{helperEnv + "=home"}, tt.env...)), out)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := waitBounded(t, p); err != nil {
+				t.Fatal(err)
+			}
+
+			// Assert
+			if out.String() != tt.want {
+				t.Fatalf("the unit saw %q, want %q", out.String(), tt.want)
+			}
+		})
 	}
 }
 

@@ -7,6 +7,8 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"slices"
+	"strings"
 	"syscall"
 	"time"
 )
@@ -90,6 +92,19 @@ func (e OSExec) Start(spec Spec, out *bytes.Buffer) (Process, error) {
 	return p, nil
 }
 
+// installEnv names the running install, which the daemon sets for every session
+// it starts. A unit that inherited them would test against the user's own
+// files, and as a second install wherever it sets a HOME of its own.
+var installEnv = map[string]bool{"ZETTEL_HOME": true, "ZETTEL_STATE_DIR": true}
+
+// withoutInstall is environ without installEnv.
+func withoutInstall(environ []string) []string {
+	return slices.DeleteFunc(environ, func(kv string) bool {
+		name, _, _ := strings.Cut(kv, "=")
+		return installEnv[name]
+	})
+}
+
 func (e OSExec) start(spec Spec, out *bytes.Buffer, root string) (Process, error) {
 	f, err := os.CreateTemp(root, "unit-output-*")
 	if err != nil {
@@ -103,7 +118,7 @@ func (e OSExec) start(spec Spec, out *bytes.Buffer, root string) (Process, error
 	cmd := exec.Command(argv[0], argv[1:]...)
 	cmd.Dir = spec.Dir
 	// The unit's own Env comes last, so a unit that names its TMPDIR keeps it.
-	cmd.Env = append(append(os.Environ(), "TMPDIR="+root), spec.Env...)
+	cmd.Env = append(append(withoutInstall(os.Environ()), "TMPDIR="+root), spec.Env...)
 	cmd.Stdout, cmd.Stderr = f, f
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	if err := cmd.Start(); err != nil {
