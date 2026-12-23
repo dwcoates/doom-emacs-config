@@ -119,6 +119,7 @@ import type { SdkMessage } from "../sdk/types.js";
 import { coverageContext, leftContextCached, type CacheCoverage, type CacheRequest, type TranscriptFacts } from "./cold.js";
 import type { SendVerdict } from "./sends.js";
 import { spawningCallOfMessage } from "../convert/fold-context.js";
+import { promptMarkerKind } from "./prompt-marker.js";
 
 const LOGGER = bindLog("shim.engine.keepalive", { component: "shim-engine-keepalive", operation: "shim.engine.keepalive" });
 
@@ -193,7 +194,7 @@ export function keepalivePromptText(counter: number): string {
 
 /** True when a prompt the shim is about to submit is one of its own keep-alives. */
 export function isKeepalivePrompt(text: string): boolean {
-  return text.startsWith(KEEPALIVE_PROMPT_MARKER);
+  return promptMarkerKind(text) === "keepalive";
 }
 
 /** What a rewind needs: the record to resume at, and why. */

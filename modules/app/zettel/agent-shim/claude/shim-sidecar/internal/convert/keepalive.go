@@ -59,7 +59,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"strings"
+	"regexp"
 )
 
 // KeepaliveMarker opens a prompt whose turn is never stored.
@@ -69,11 +69,15 @@ import (
 // must not have their own turn withheld.
 const KeepaliveMarker = "<!--zettel:keepalive-->"
 
+// keepaliveMarkerPattern matches the marker by its shape, whatever program name
+// it carries: a transcript outlives the name of the product that wrote it.
+var keepaliveMarkerPattern = regexp.MustCompile(`^<!--[a-z][a-z-]*:keepalive-->`)
+
 // keepaliveProbeNeedle is what a line must contain to be a keep-alive prompt at
-// all. It is the marker WITHOUT its angle brackets, so a writer that escapes
+// all. It is the marker WITHOUT its program name or angle brackets, so a writer that escapes
 // `<` and `>` in JSON strings still matches: the prefilter may only ever admit
 // more lines than the rule does, never fewer.
-var keepaliveProbeNeedle = []byte("zettel:keepalive")
+var keepaliveProbeNeedle = []byte(":keepalive")
 
 // keepaliveFacts is everything the rule reads from one record.
 type keepaliveFacts struct {
@@ -103,7 +107,7 @@ func keepaliveFactsOf(record map[string]any) keepaliveFacts {
 	}
 	text, prose := promptProse(obj(record["message"]))
 	facts.prompt = prose
-	facts.marked = prose && strings.HasPrefix(text, KeepaliveMarker)
+	facts.marked = prose && keepaliveMarkerPattern.MatchString(text)
 	return facts
 }
 

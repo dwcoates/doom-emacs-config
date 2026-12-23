@@ -7,6 +7,8 @@
  * may read it back to answer it, and must not pull the engine in to do so.
  */
 
+import { promptMarkerKind } from "./prompt-marker.js";
+
 /**
  * The marker the retry prompt opens with.
  *
@@ -27,5 +29,5 @@ export function vendorErrorRetryPrompt(attempt: number): string {
 
 /** Whether a prompt is the shim's own vendor-error retry prompt. */
 export function isVendorErrorRetryPrompt(text: string): boolean {
-  return text.trimStart().startsWith(VENDOR_ERROR_RETRY_MARKER);
+  return promptMarkerKind(text.trimStart()) === "vendor-error-retry";
 }

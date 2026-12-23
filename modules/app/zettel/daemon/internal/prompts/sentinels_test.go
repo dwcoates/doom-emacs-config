@@ -18,6 +18,16 @@ func TestStripSentinelsRemovesTheSpanAndTheWhitespaceItLeaves(t *testing.T) {
 			want: "plain text",
 		},
 		{
+			name: "a span stored under another program name is removed too",
+			in:   "before <!--earlier-name:meta-->injected<!--/earlier-name:meta--> after",
+			want: "before after",
+		},
+		{
+			name: "a marker naming no program is prose",
+			in:   "write <!--:meta--> here",
+			want: "write <!--:meta--> here",
+		},
+		{
 			name: "span alone leaves nothing",
 			in:   Wrap("injected"),
 			want: "",

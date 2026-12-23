@@ -143,6 +143,13 @@ func TestKeepaliveRecordsAreClassifiedByTheirLinks(t *testing.T) {
 			wantStored: false,
 		},
 		{
+			name: "a keep-alive prompt written under another program name",
+			lines: func(t *testing.T) []string {
+				return []string{kaPrompt(t, "k1", "", "pk", "<!--earlier-name:keepalive-->\n.")}
+			},
+			wantStored: false,
+		},
+		{
 			name: "the keep-alive's reply, parented on its prompt",
 			lines: func(t *testing.T) []string {
 				return []string{kaPrompt(t, "k1", "", "pk", ka), kaReply(t, "k2", "k1", "msg_k", ".")}
@@ -499,6 +506,9 @@ func TestTheSeedAndTheLivePathReadTheSameFacts(t *testing.T) {
 		name string
 		line func(t *testing.T) string
 	}{
+		{name: "a prompt marked under another program name", line: func(t *testing.T) string {
+			return kaPrompt(t, "k1", "a0", "pk", "<!--earlier-name:keepalive-->\n.")
+		}},
 		{name: "a marked prompt", line: func(t *testing.T) string { return kaPrompt(t, "k1", "a0", "pk", ka) }},
 		{name: "a prompt with no promptId", line: func(t *testing.T) string { return kaPrompt(t, "k1", "", "", ka) }},
 		{name: "a meta record", line: func(t *testing.T) string { return kaMeta(t, "m1", "k1", "pk", "reminder") }},

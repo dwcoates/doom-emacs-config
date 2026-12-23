@@ -7,6 +7,8 @@
  * would, and it must not pull the engine or the protos in to do so.
  */
 
+import { promptMarkerKind } from "./prompt-marker.js";
+
 /**
  * The marker the resume prompt opens with.
  *
@@ -50,7 +52,7 @@ export function networkResumePrompt(targets: readonly ResumeTarget[]): string {
 
 /** Whether a prompt is the shim's own network-resume prompt. */
 export function isNetworkResumePrompt(text: string): boolean {
-  return text.trimStart().startsWith(NETWORK_RESUME_MARKER);
+  return promptMarkerKind(text.trimStart()) === "network-resume";
 }
 
 /** The agent ids a resume prompt names, in order. */
