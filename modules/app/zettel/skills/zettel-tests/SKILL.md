@@ -263,6 +263,7 @@ for "waiting for CPU" (the run's events carry `waiting_for_cpu` and
   - Two inputs are not read by their bytes:
     - What git ignores (session state, build output) is never part of a key.
     - Generated protobuf code (`proto/gen/`) is read by its symbols: a unit's key holds the fingerprint of every message, enum and service its other inputs name, closed over what each holds, so a comment-only `.proto` edit re-runs nothing and a changed symbol re-runs only the units that name it (`testrun/internal/reuse/bindings.go`).
+  - What a whole-suite unit hands to a node tool it starts itself (the e2e suite's webapp layer) is named as `Reuse.Imports`, files or directories of them, and derived from their import graphs.
   - A scan of the checkout (`repo-scans`, `Reuse.SourcesOnly`) is refused what git ignores, so it lists files through `daemon/reposcans/internal/repofiles`, never `filepath.WalkDir`, `filepath.Glob` or `os.ReadDir`.
   - A script suite with `Reuse.Scripts` reads its script and, transitively, every script of those directories one it reads names, never a whole directory.
   - A unit that passed is recorded though its suite failed, so the rerun after a fix runs only the failed units and those whose inputs the fix touched.

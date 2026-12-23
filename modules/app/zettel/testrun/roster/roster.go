@@ -238,6 +238,12 @@ type Reuse struct {
 	// (reuse.addScriptGraph). A change to a script it never names runs it
 	// not, and a read of one it does not name is refused by its profile.
 	Scripts []string
+	// Imports are TypeScript and JavaScript files, or "/"-ended directories of
+	// them, whose import graphs every unit reads (reuse.ImportGraph): the
+	// files a suite hands to a node tool it starts itself, so what they import
+	// is derived rather than listed by hand. Only a suite that is one unit
+	// declares it (Check).
+	Imports []string
 	// SourcesOnly is a Go suite whose scans enumerate the trees it declares:
 	// they read git's sources alone. The unit's profile refuses every path
 	// git ignores (session state, build output, which no key reads), and the
@@ -646,8 +652,17 @@ var Suites = []Suite{
 				"daemon/integration/", "agent-shim/claude/shim/test/"},
 		}}},
 	{Name: "e2e", Kind: E2E, Path: "e2e", TestParallel: map[string]Parallel{".": {Tests: 8, Slots: 2}}, VetTags: []string{"perf", "realtest"},
-		Programs:    map[string][]string{".": {"zettel", "fakeshim", "git", "shim-store", "shim-claude-sidecar", "shim-lock", "learn", "zettel-tests", "zettel-wifi", "zettel-login", "zettel-chessboard", "zettel-newsdigest", "zettel-resources"}},
-		NeverReused: "its worlds build and run every system of the module from its source, every untracked build output in it included, so no input set short of the checkout covers it"},
+		Programs: map[string][]string{".": {"zettel", "fakeshim", "git", "shim-store", "shim-claude-sidecar", "shim-lock", "learn", "zettel-tests", "zettel-wifi", "zettel-login", "zettel-chessboard", "zettel-newsdigest", "zettel-resources"}},
+		// THE WHOLE SUITE IS ONE REUSE UNIT, keyed on the build graphs of the
+		// e2e module and of its Programs, and on what its worlds read beyond
+		// them. What the shim bundle and the webapp layer are built from is
+		// declared here, never their built output, which the suite builds
+		// itself (the bundle into its own temp directory).
+		Reuse: &Reuse{Inputs: e2eInputs,
+			// The webapp layer's own vitest run: what its tests and setup import.
+			Imports: []string{"webapp/test/webapp-layer/", "webapp/test/setup-shared-integration.ts"}, Generated: []string{
+				"agent-shim/claude/shim/node_modules/", "webapp/node_modules/", "webapp/.vite-cache/",
+			}}},
 }
 
 // ShellcheckRoots are the directories the shellcheck suite's script walks for
@@ -836,6 +851,29 @@ var daemonUnitInputs = map[string][]string{
 		"bin/push-release.sh", "bin/hooks/", "testdata/scenario-goldens/", "requirements.json"},
 }
 
+// e2eInputs is what the e2e suite's worlds read beyond its build graphs,
+// found by running the suite confined to them and declaring each read it was
+// refused.
+var e2eInputs = append([]string{
+	"e2e/",
+	// The shim the worlds spawn, bundled from its sources.
+	"agent-shim/claude/shim/src/", "agent-shim/claude/shim/build.mjs", "agent-shim/claude/shim/build-options.mjs",
+	"agent-shim/claude/shim/protobuf-runtime-aliases.ts", "agent-shim/claude/shim/package.json",
+	"agent-shim/claude/shim/package-lock.json", "agent-shim/claude/shim/tsconfig.json",
+	// The webapp layer: the real app under its own vitest config.
+	"webapp/src/", "webapp/test/webapp-layer/", "webapp/test/setup-shared-integration.ts", "webapp/index.html",
+	"webapp/app-layers.ts", "webapp/vite-cache.ts", "webapp/protobuf-runtime-aliases.ts", "webapp/vite.config.ts",
+	"webapp/vitest.webapp-layer.config.ts", "webapp/package.json", "webapp/package-lock.json", "webapp/tsconfig.json",
+	"proto/gen/ts/", "proto/ts/", "agent-shim/logging/ts/", "proto/vocab/", "images/",
+	// What a booted daemon and its sessions read: the briefs, the skills, the
+	// vocabulary, the manifest and the repository's lifecycle and hooks.
+	"prompts/", "skills/", "requirements.json", "testdata/", "/.zettel/", "/.githooks/reference-transaction",
+	// The scripts the worlds and the webapp layer run.
+	"bin/zettel", "bin/test-all.sh", "bin/deploy-landing.sh", "bin/push-release.sh", "bin/hooks/",
+	"bin/ensure-e2e-deps.sh", "bin/ensure-deps.sh", "bin/lib-node-store.sh", "bin/background.sh",
+	"bin/require-background.mjs", "bin/vite-server.mjs", "bin/fake-git.sh", "bin/fake-git.go",
+}, metapromptFiles...)
+
 // metapromptFiles are every metaprompt file the shim composes a session's
 // metaprompt from (agent-shim/claude/shim/src/metaprompt.ts): its suite reads
 // each back, so each is an input of the shim's and a region every run reads.
@@ -949,6 +987,9 @@ func Check(suites []Suite) error {
 		errs = append(errs, checkIntegrationBuild(s)...)
 		if s.Reuse == nil {
 			continue
+		}
+		if len(s.Reuse.Imports) > 0 && s.Kind != E2E && s.Kind != Script {
+			errs = append(errs, fmt.Errorf("roster: %s declares Imports, which only a suite that is one unit reads", s.Name))
 		}
 		if s.Reuse.SourcesOnly && s.Kind != GoModule {
 			errs = append(errs, fmt.Errorf("roster: %s declares SourcesOnly, but only a Go suite's tests are told what git ignores", s.Name))

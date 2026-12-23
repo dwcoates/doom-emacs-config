@@ -148,6 +148,7 @@ func SuiteInputs(d Deps, s roster.Suite) (*InputSet, error) {
 		if !inside {
 			return nil, fmt.Errorf("reuse: %s's module %s is outside the checkout", s.Name, dir)
 		}
+		tagSets = append(tagSets, s.VetTags...)
 		if err := AddPatternWalk(set, d.Repo, rel); err != nil {
 			return nil, err
 		}
@@ -195,8 +196,9 @@ func SuiteInputs(d Deps, s roster.Suite) (*InputSet, error) {
 		return nil, err
 	}
 	// The runner decides how every unit is built, split and run, so its own
-	// code is an input of every keyed suite.
-	runner, err := d.GoList(roster.Resolve(d.Repo, d.Module, "testrun"), "", false, ".")
+	// code is an input of every keyed suite, but for the roster, which keys a
+	// unit only through its suite's own entry (runnerPackages).
+	runner, err := runnerPackages(d)
 	if err != nil {
 		return nil, err
 	}
@@ -205,6 +207,9 @@ func SuiteInputs(d Deps, s roster.Suite) (*InputSet, error) {
 	}
 	if err := addDeclared(d, set, s.Reuse); err != nil {
 		return nil, fmt.Errorf("reuse: %s: %w", s.Name, err)
+	}
+	if err := addDeclaredImports(d, set, s.Reuse.Imports); err != nil {
+		return nil, fmt.Errorf("reuse: %s's imports: %w", s.Name, err)
 	}
 	for _, unit := range sortedKeys(s.Reuse.Units) {
 		if err := addInputs(d, set, s.Reuse.Units[unit]); err != nil {

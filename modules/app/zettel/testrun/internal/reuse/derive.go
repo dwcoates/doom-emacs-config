@@ -554,6 +554,48 @@ func addImportGraph(graph *ImportGraph, set *InputSet, roots []string) error {
 	return nil
 }
 
+// addDeclaredImports adds to set the import graph of the roster's Imports: a
+// file is its own root, and every script file under a "/"-ended directory is
+// one, but for what git ignores.
+func addDeclaredImports(d Deps, set *InputSet, imports []string) error {
+	var roots []string
+	for _, p := range imports {
+		rel, tree, err := RepoPath(d, p)
+		if err != nil {
+			return err
+		}
+		if !tree {
+			roots = append(roots, rel)
+			continue
+		}
+		before := len(roots)
+		err = filepath.WalkDir(filepath.Join(d.Repo, filepath.FromSlash(rel)), func(abs string, e fs.DirEntry, err error) error {
+			if err != nil {
+				return err
+			}
+			f, err := filepath.Rel(d.Repo, abs)
+			if err != nil {
+				return err
+			}
+			f = filepath.ToSlash(f)
+			switch {
+			case e.IsDir() && d.Ignored.Has(f+"/"):
+				return fs.SkipDir
+			case !e.IsDir() && !d.Ignored.Has(f) && scannedExts[path.Ext(f)]:
+				roots = append(roots, f)
+			}
+			return nil
+		})
+		if err != nil {
+			return fmt.Errorf("the imports directory %q: %w", p, err)
+		}
+		if len(roots) == before {
+			return fmt.Errorf("the imports directory %q holds no script file", p)
+		}
+	}
+	return addImportGraph(NewImportGraph(d.Repo), set, roots)
+}
+
 // VITEST. Each batch of test files (suites.BatchFiles) is one unit, named by
 // its batch, confined as a whole: its inputs are every member's import graph,
 // with its config's and the config's setup files', the package's manifests,
