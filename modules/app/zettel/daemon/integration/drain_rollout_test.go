@@ -1408,6 +1408,22 @@ func drainDialPerRequest(addr string) zettelv1connect.ZettelClient {
 	}, "http://"+addr)
 }
 
+// successorOwnAddress answers the private address of the successor D is handing
+// over to, from D's record of the stand-down. The announcement a client reads
+// carries the SHARED address, which either daemon may answer while the
+// handover runs, so a test of what the successor itself serves dials this one.
+func successorOwnAddress(t *testing.T, d *harness.Daemon) string {
+	t.Helper()
+	r := d.AwaitRunLogRecordFromAnyProcess("the incumbent announcing its stand-down", func(r harness.LogRecord) bool {
+		return r.PID == d.PID() && r.Operation == "daemon.rollout.handover" && r.Message == "announced the stand-down and snapshotted the expected participants"
+	})
+	address, ok := r.Context["successor"].(string)
+	if !ok || address == "" {
+		t.Fatalf("the stand-down's record names no successor: %v", r.Context)
+	}
+	return address
+}
+
 // drainDial builds a raw Connect client against an arbitrary address, for the
 // tests that must reach a handover successor before it is discoverable any
 // other way (its address rides the announcement, never a harness field).
