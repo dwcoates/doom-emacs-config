@@ -96,7 +96,6 @@
 (declare-function zettel-workspace-window--unharden "zettel-workspace-window" (win))
 (declare-function zettel-workspace-window--harden "zettel-workspace-window" (win &rest recipe))
 (declare-function zettel-workspace-window--input-height "zettel-workspace-window" (&optional frame ws))
-(declare-function zettel-workspace-window-sizes-note "window-sizes" (kind win))
 (declare-function zettel-workspace-window--apply-height "zettel-workspace-window" (win lines &optional ws))
 (declare-function zettel-workspace--panels-visible-p "zettel-workspace-panels" ())
 (declare-function zettel-workspace--call-in-background-workspace "workspace" (ws fn))
@@ -1306,7 +1305,6 @@ panels — the extra-windows-on-first-switch bug."
                                    :delete-protect t
                                    :preserve-size  'height)
         ;; No size-fix: the user resizes the composer (window-sizes.el stores it).
-        (zettel-workspace-window-sizes-note 'input input-win)
         (select-window input-win)
         (zettel-workspace--log ws "display-webview: mounted webview-window={webview_window} input-window={input_window} input-height={input_height}"
                          :webview_window win :input_window input-win :input_height actual-height))))
