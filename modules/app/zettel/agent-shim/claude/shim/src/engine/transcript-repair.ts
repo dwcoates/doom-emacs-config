@@ -67,11 +67,13 @@ export function fillEmptyErrorResults(text: string): { text: string; changes: Fi
 
 /**
  * Repair a conversation's transcript and its subagents' (a resume reads theirs
- * too). The caller guarantees no vendor process holds them. A transcript that
+ * too). The caller guarantees no vendor process holds them. `backup` is the
+ * conversation's transcript backup, carried with it (subagents' transcripts are
+ * never backed up). A transcript that
  * is not there is left to the resume that will refuse it. A file that cannot be
  * rewritten throws: resuming it would only fail every turn.
  */
-export function repairEmptyErrorResults(transcript: string): void {
+export function repairEmptyErrorResults(transcript: string, backup: string): void {
   if (!existsSync(transcript)) return;
   const sessionDir = sessionDirOf(transcript);
   const beside = existsSync(sessionDir) ? readdirSync(sessionDir, { recursive: true, encoding: "utf8" }) : [];
@@ -79,10 +81,10 @@ export function repairEmptyErrorResults(transcript: string): void {
   for (const file of [transcript, ...subagents]) {
     let filled: FilledResult[];
     try {
-      filled = rewriteTranscript(file, fillEmptyErrorResults);
+      filled = rewriteTranscript(file, file === transcript ? backup : null, fillEmptyErrorResults);
     } catch (err) {
       LOGGER.error(
-        { transcript: file, cause: err instanceof Error ? err.message : String(err) },
+        { transcript: file, backup: file === transcript ? backup : "", cause: err instanceof Error ? err.message : String(err) },
         "the transcript could not be checked and repaired before its resume",
       );
       throw err;

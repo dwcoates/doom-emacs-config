@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"zettel/daemon/reposcans/internal/repofiles"
 
 	"zettel/daemon/reposcans/internal/sourcescan"
 )
@@ -325,7 +326,7 @@ func TestEverySelectionInstallGoesThroughTheSharedFunctions(t *testing.T) {
 func TestEverySessionBroughtUpByItsIDGoesThroughLiveSession(t *testing.T) {
 	sourcescan.InPackage(t, internalResolveSidebarDir)
 	// Arrange
-	files, err := filepath.Glob("*_test.go")
+	files, err := repofiles.Glob("*_test.go")
 	if err != nil {
 		t.Fatalf("list the package's tests: %v", err)
 	}

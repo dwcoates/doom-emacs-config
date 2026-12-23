@@ -417,7 +417,8 @@ export function removeImport(imported: ParentImport, context: Record<string, str
  * nothing the request carries changes but the boundaries the vendor reads.
  */
 export function repairForkedTranscript(file: string): number {
-  return rewriteTranscript(file, (text) => {
+  // A new fork has never been backed up.
+  return rewriteTranscript(file, null, (text) => {
     const repaired = remapForkedCompactBoundaries(text);
     // One entry per remapped reference, so the rewrite's count is theirs.
     return { text: repaired.text, changes: Array.from({ length: repaired.remapped }, () => true) };

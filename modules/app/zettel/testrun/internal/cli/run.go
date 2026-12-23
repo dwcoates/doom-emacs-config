@@ -59,6 +59,9 @@ type Deps struct {
 	Self string
 	// Work is the run's scratch directory, which the caller removes.
 	Work string
+	// IgnoredList is the file naming what git ignores in the checkout
+	// (suites.Layout.IgnoredList).
+	IgnoredList string
 	// Pid names the run in the CSV.
 	Pid int
 	// Reuse cuts each selected suite into its units, decides which an
@@ -183,12 +186,13 @@ func Run(ctx context.Context, d Deps, a Args) int {
 		}
 	}
 	layout := suites.Layout{
-		Repo:      repoRoot(moduleRoot),
-		Module:    moduleRoot,
-		Work:      d.Work,
-		Self:      d.Self,
-		Coverage:  a.Coverage,
-		DebugInfo: a.DebugInfo,
+		Repo:        repoRoot(moduleRoot),
+		Module:      moduleRoot,
+		Work:        d.Work,
+		Self:        d.Self,
+		Coverage:    a.Coverage,
+		DebugInfo:   a.DebugInfo,
+		IgnoredList: d.IgnoredList,
 	}
 	csvPath := filepath.Join(moduleRoot, "test_time.csv")
 	if err := ValidateCSV(csvPath); err != nil {

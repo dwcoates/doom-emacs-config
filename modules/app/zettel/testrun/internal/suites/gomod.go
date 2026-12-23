@@ -11,6 +11,7 @@ import (
 	"zettel/testrun/internal/gobuild"
 	"zettel/testrun/internal/run"
 	"zettel/testrun/roster"
+	"zettel/testrun/testenv"
 )
 
 // goPackages is one pass's packages, as paths relative to the module ("."
@@ -193,8 +194,13 @@ func moduleBuild(l Layout, suite, dir, tags string, cover bool) GoBuild {
 // pkgOf is the package rel of suite s as this build makes it: its binary
 // under the build's directory, its units after the build, the build's tags.
 func (b GoBuild) pkgOf(l Layout, s roster.Suite, rel string) goPkg {
+	var env []string
+	if s.Reuse != nil && s.Reuse.SourcesOnly && l.IgnoredList != "" {
+		env = []string{testenv.IgnoredFile + "=" + l.IgnoredList}
+	}
 	return goPkg{
-		Suite: s.Name, Module: b.Options.Module, Rel: rel, Tags: b.Options.Tags, Parallel: s.TestParallel[rel],
+		ChunkEnv: env,
+		Suite:    s.Name, Module: b.Options.Module, Rel: rel, Tags: b.Options.Tags, Parallel: s.TestParallel[rel],
 		Bin: gobuild.BinPath(b.Options.BinDir, rel), Self: l.Self, After: b.ID,
 		Programs: s.Programs[rel], ProgramsDir: l.ProgramsDir(),
 		Counts: filepath.Join(l.Work, "log-records", s.Name),

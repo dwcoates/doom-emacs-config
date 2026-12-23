@@ -26,3 +26,29 @@ func TestAddAllPlacesEveryPlacementOfTheOtherSet(t *testing.T) {
 		t.Fatal("AddAll changed the other set")
 	}
 }
+
+func TestRefusedPathsTravelWithTheSet(t *testing.T) {
+	// Arrange
+	a, b := NewInputSet(), NewInputSet()
+	if err := b.Refuse(Ignored{"web/dist/", "bin/built"}); err != nil {
+		t.Fatal(err)
+	}
+
+	// Act
+	a.AddAll(b)
+
+	// Assert
+	if want := []string{"bin/built", "web/dist"}; !slices.Equal(a.Refused(), want) {
+		t.Fatalf("Refused = %v, want %v", a.Refused(), want)
+	}
+}
+
+func TestRefuseFailsOnAPathOutsideTheCheckout(t *testing.T) {
+	// Act
+	err := NewInputSet().Refuse(Ignored{"../elsewhere"})
+
+	// Assert
+	if err == nil {
+		t.Fatal("a path outside the checkout was accepted")
+	}
+}

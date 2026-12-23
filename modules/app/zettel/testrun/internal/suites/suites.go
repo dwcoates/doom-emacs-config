@@ -58,6 +58,10 @@ type Layout struct {
 	// DebugInfo links every test binary and program with its DWARF debug
 	// information, which the run otherwise drops (gobuild.LinkFlags).
 	DebugInfo bool
+	// IgnoredList is the file naming what git ignores in the checkout
+	// (testenv.WriteIgnored), handed to the tests of a suite that reads
+	// sources alone (roster.Reuse.SourcesOnly).
+	IgnoredList string
 }
 
 // Split is a splittable suite piece before the planner chunks it.

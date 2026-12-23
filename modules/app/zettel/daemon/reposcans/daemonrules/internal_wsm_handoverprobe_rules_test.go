@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"zettel/daemon/reposcans/internal/repofiles"
 
 	"zettel/daemon/reposcans/internal/sourcescan"
 )
@@ -294,7 +295,7 @@ func scanner() {}
 func TestEveryCorpusAreaRegistersThroughTheFrame(t *testing.T) {
 	sourcescan.InPackage(t, internalWsmDir)
 	// Arrange
-	areas, err := filepath.Glob("handoverprobe_*.go")
+	areas, err := repofiles.Glob("handoverprobe_*.go")
 	if err != nil {
 		t.Fatal(err)
 	}

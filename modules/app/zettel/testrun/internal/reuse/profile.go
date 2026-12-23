@@ -93,6 +93,12 @@ func Profile(repo string, denyRoots []string, set *InputSet) (string, error) {
 		fmt.Fprintf(&b, "(allow file-read-data (subpath %s))\n", quote(abs(p)))
 		note(p)
 	}
+	// A REFUSED PATH comes after every allowance, and names file-read-data, so
+	// it wins over them: its contents and its listing are refused, its
+	// metadata is not.
+	for _, p := range set.Refused() {
+		fmt.Fprintf(&b, "(deny file-read-data (subpath %s))\n", quote(abs(p)))
+	}
 	// Reaching a placed path means looking up every directory above it, which
 	// needs their metadata and nothing more: their listings stay refused.
 	var dirs []string

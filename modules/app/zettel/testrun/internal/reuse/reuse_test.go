@@ -932,6 +932,33 @@ func TestAnEnvelopeHoldsEveryUnitsDeclaredInputs(t *testing.T) {
 	}
 }
 
+func TestAnEnvelopeListsEachSharedProgramsGraphOnce(t *testing.T) {
+	// Arrange: two packages running the one program.
+	f := newFixture(t)
+	write(t, f.d.Repo, fixtureModule+"/learn/go.mod", "module learn")
+	write(t, f.d.Repo, fixtureModule+"/learn/main.go", "package main")
+	listed := 0
+	f.d.GoList = func(dir, tags string, tests bool, patterns ...string) ([]GoPackage, error) {
+		if filepath.Base(dir) == "learn" {
+			listed++
+		}
+		return fakeGoList(dir, tags, tests, patterns...)
+	}
+	s := lockSuite
+	s.Programs = map[string][]string{".": {"learn"}, "other": {"learn"}}
+
+	// Act
+	set, err := SuiteInputs(f.d, s)
+
+	// Assert
+	if err != nil {
+		t.Fatal(err)
+	}
+	if listed != 1 || !set.Contains(fixtureModule+"/learn/main.go") {
+		t.Fatalf("listed the program %d times, placed=%v, want once and placed", listed, set.Contains(fixtureModule+"/learn/main.go"))
+	}
+}
+
 func TestAVitestSuitesEnvelopeIsItsTreeAndTheRunnersReporter(t *testing.T) {
 	// Arrange
 	f := newFixture(t)
@@ -1107,5 +1134,149 @@ func TestADeclaredDirectoryWithoutItsSlashIsItsListingAlone(t *testing.T) {
 	}
 	if !set.Contains(fixtureModule + "/vocab/words.json") {
 		t.Fatal("a declared subtree is not placed whole")
+	}
+}
+
+// e2eSuite is a whole-suite e2e unit: the module e2e/, a tagged vet, a
+// program, and declared inputs of each kind.
+var e2eSuite = roster.Suite{Name: "e2e", Kind: roster.E2E, Path: "e2e", VetTags: []string{"perf"},
+	Programs: map[string][]string{".": {"learn"}},
+	Reuse:    &roster.Reuse{Inputs: []string{"e2e/", "web/src/", "web/package-lock.json", "prompts/"}, Generated: []string{"web/node_modules/"}}}
+
+func e2eFixture(t *testing.T) fixture {
+	t.Helper()
+	f := newFixture(t)
+	for p, body := range map[string]string{
+		"e2e/go.mod": "module e2e", "e2e/a_test.go": "package e2e", "learn/go.mod": "module learn", "learn/main.go": "package main",
+		"web/src/a.ts": "a", "web/package-lock.json": "{}", "web/node_modules/dep/i.js": "x", "web/node_modules/.package-lock.json": "{}", "web/dist/app.js": "built",
+	} {
+		write(t, f.d.Repo, fixtureModule+"/"+p, body)
+	}
+	f.d.Ignored = Ignored{fixtureModule + "/web/dist/", fixtureModule + "/e2e/out.log"}
+	return f
+}
+
+func TestAnE2ESuiteRerunsOnlyForAChangeToWhatItDeclares(t *testing.T) {
+	tests := []struct {
+		name   string
+		edit   string
+		reused bool
+	}{
+		{name: "nothing changed", reused: true},
+		{name: "an unrelated file", edit: "bin/lib-x.sh", reused: true},
+		{name: "ignored build output", edit: "web/dist/app.js", reused: true},
+		{name: "an ignored file among its sources", edit: "e2e/out.log", reused: true},
+		{name: "an installed dependency", edit: "web/node_modules/dep/i.js", reused: true},
+		{name: "an e2e source", edit: "e2e/a_test.go"},
+		{name: "a webapp source", edit: "web/src/a.ts"},
+		{name: "a lockfile", edit: "web/package-lock.json"},
+		{name: "a brief", edit: "prompts/p.md"},
+		{name: "a program's source", edit: "learn/main.go"},
+		{name: "the runner", edit: "testrun/main.go"},
+	}
+	units := harnessUnits
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			f := e2eFixture(t)
+			f.record(t, Reusing, run.Passed, f.decide(t, Reusing, e2eSuite, units()))
+			if tt.edit != "" {
+				write(t, f.d.Repo, fixtureModule+"/"+tt.edit, "edited")
+			}
+
+			// Act
+			v := f.decide(t, Reusing, e2eSuite, units())
+
+			// Assert
+			if got := v.Units[0].Reused != nil; got != tt.reused {
+				t.Fatalf("reused = %v, want %v (%s)", got, tt.reused, v.Units[0].Why)
+			}
+		})
+	}
+}
+
+func TestAnE2EEnvelopeListsItsTaggedFilesPackagesAndLeavesOutTheRoster(t *testing.T) {
+	// Arrange
+	f := e2eFixture(t)
+	write(t, f.d.Repo, fixtureModule+"/tagged/dep.go", "package dep")
+	write(t, f.d.Repo, fixtureModule+"/testrun/roster/roster.go", "package roster")
+	f.d.GoList = func(dir, tags string, tests bool, patterns ...string) ([]GoPackage, error) {
+		pkgs, err := fakeGoList(dir, tags, tests, patterns...)
+		mod := &GoModule{GoMod: filepath.Join(f.d.Module, "testrun", "go.mod")}
+		switch {
+		case tags == "perf":
+			pkgs = append(pkgs, GoPackage{ImportPath: "tagged", Dir: filepath.Join(f.d.Module, "tagged"), Module: mod})
+		case filepath.Base(dir) == "testrun":
+			pkgs = append(pkgs, GoPackage{ImportPath: rosterPackage, Dir: filepath.Join(f.d.Module, "testrun", "roster"), Module: mod})
+		}
+		return pkgs, err
+	}
+
+	// Act
+	set, err := SuiteInputs(f.d, e2eSuite)
+
+	// Assert
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !set.Contains(fixtureModule + "/tagged/dep.go") {
+		t.Error("the envelope does not place a tagged file's package")
+	}
+	if set.Contains(fixtureModule + "/testrun/roster/roster.go") {
+		t.Error("the envelope places the roster, which keys a suite only through its own entry")
+	}
+}
+
+func TestAnEnvelopeHoldsWhatItsDeclaredImportsImport(t *testing.T) {
+	tests := []struct {
+		name    string
+		imports []string
+		holds   []string
+		fails   string
+	}{
+		{name: "a directory's files and what they import", imports: []string{"web/layer/"},
+			holds: []string{"web/layer/a.ts", "web/other/helper.ts", "web/other/deeper.ts"}},
+		{name: "one file and what it imports", imports: []string{"web/other/helper.ts"},
+			holds: []string{"web/other/helper.ts", "web/other/deeper.ts"}},
+		{name: "a directory holding no script", imports: []string{"web/data/"}, fails: "holds no script file"},
+		{name: "a file that is not there", imports: []string{"web/layer/gone.ts"}, fails: "is not a file"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			f := e2eFixture(t)
+			for p, body := range map[string]string{
+				"web/layer/a.ts": `import "../other/helper.js";`, "web/layer/out/ignored.ts": `import "./gone.js";`,
+				"web/other/helper.ts": `export * from "./deeper.js";`, "web/other/deeper.ts": "export {};",
+				"web/data/a.json": "{}",
+			} {
+				write(t, f.d.Repo, fixtureModule+"/"+p, body)
+			}
+			f.d.Ignored = append(f.d.Ignored, fixtureModule+"/web/layer/out/")
+			suite := e2eSuite
+			suite.Reuse = &roster.Reuse{Imports: tt.imports}
+
+			// Act
+			set, err := SuiteInputs(f.d, suite)
+
+			// Assert
+			if tt.fails != "" {
+				if err == nil || !strings.Contains(err.Error(), tt.fails) {
+					t.Fatalf("err = %v, want it to say %q", err, tt.fails)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, p := range tt.holds {
+				if !set.Contains(fixtureModule + "/" + p) {
+					t.Errorf("the envelope does not hold %s", p)
+				}
+			}
+			if set.Contains(fixtureModule + "/web/layer/out/ignored.ts") {
+				t.Error("the envelope holds a file git ignores")
+			}
+		})
 	}
 }

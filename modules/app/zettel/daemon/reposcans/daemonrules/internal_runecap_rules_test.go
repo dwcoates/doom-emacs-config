@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"zettel/daemon/reposcans/internal/repofiles"
 
 	"zettel/daemon/reposcans/internal/sourcescan"
 )
@@ -24,7 +25,7 @@ func TestNoPackageHandRollsItsOwnRuneBound(t *testing.T) {
 	files := token.NewFileSet()
 
 	// Act
-	err := filepath.WalkDir("..", func(path string, entry fs.DirEntry, walkErr error) error {
+	err := repofiles.WalkDir("..", func(path string, entry fs.DirEntry, walkErr error) error {
 		if walkErr != nil {
 			return walkErr
 		}

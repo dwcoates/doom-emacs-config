@@ -45,11 +45,15 @@ type InputSet struct {
 	// reads them. They are readable and never hashed: what is in them is a
 	// function of hashed inputs (see roster.Reuse.Generated).
 	generated map[string]bool
+	// refused are paths the set's placements cover that the profile refuses
+	// all the same: what git ignores, for a suite that reads sources alone
+	// (roster.Reuse.SourcesOnly). No key reads an ignored path.
+	refused map[string]bool
 }
 
 // NewInputSet is an empty set.
 func NewInputSet() *InputSet {
-	return &InputSet{files: map[string]bool{}, dirs: map[string]bool{}, flats: map[string]bool{}, trees: map[string]bool{}, generated: map[string]bool{}}
+	return &InputSet{files: map[string]bool{}, dirs: map[string]bool{}, flats: map[string]bool{}, trees: map[string]bool{}, generated: map[string]bool{}, refused: map[string]bool{}}
 }
 
 // clean checks one repository-relative path and normalizes it. A path that
@@ -76,6 +80,27 @@ func (s *InputSet) AddTree(p string) error { return s.add(s.trees, p) }
 
 // AddGenerated places a subtree the suite's own run produces.
 func (s *InputSet) AddGenerated(p string) error { return s.add(s.generated, p) }
+
+// Refuse refuses every read of what git ignores, whatever placement covers
+// it.
+func (s *InputSet) Refuse(ignored Ignored) error {
+	for _, p := range ignored {
+		if err := s.add(s.refused, strings.TrimSuffix(p, "/")); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// Refused lists the paths the profile refuses within the placements, sorted.
+func (s *InputSet) Refused() []string {
+	out := make([]string, 0, len(s.refused))
+	for p := range s.refused {
+		out = append(out, p)
+	}
+	sort.Strings(out)
+	return out
+}
 
 func (s *InputSet) add(m map[string]bool, p string) error {
 	c, err := clean(p)
@@ -194,7 +219,7 @@ func (s *InputSet) Overlap() error {
 
 // AddAll places every placement of o in s.
 func (s *InputSet) AddAll(o *InputSet) {
-	for _, pair := range [][2]map[string]bool{{s.files, o.files}, {s.dirs, o.dirs}, {s.flats, o.flats}, {s.trees, o.trees}, {s.generated, o.generated}} {
+	for _, pair := range [][2]map[string]bool{{s.files, o.files}, {s.dirs, o.dirs}, {s.flats, o.flats}, {s.trees, o.trees}, {s.generated, o.generated}, {s.refused, o.refused}} {
 		for p := range pair[1] {
 			pair[0][p] = true
 		}

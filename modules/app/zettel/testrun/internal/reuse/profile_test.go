@@ -37,6 +37,10 @@ func TestTheProfileRefusesEveryReadOutsideTheInputSet(t *testing.T) {
 		{"the metadata of a file outside the set", func(root string) []string {
 			return []string{"/usr/bin/stat", filepath.Join(root, "other", "x.go")}
 		}, false},
+		{"a refused file in a tree", catOf("prompts/session/emacs.log"), false},
+		{"a refused directory's listing", lsOf("prompts/session"), false},
+		{"a refused file in a flat directory", catOf("pkg/built"), false},
+		{"the listing of the tree holding a refused directory", lsOf("prompts"), true},
 		{"a listed setuid tool", func(string) []string { return []string{"/bin/ps", "-o", "pid=", "-p", "1"} }, true},
 		{"a file outside the set, read by a child process", func(root string) []string {
 			return []string{"/bin/sh", "-c", "cat " + filepath.Join(root, "other", "x.go")}
@@ -48,8 +52,11 @@ func TestTheProfileRefusesEveryReadOutsideTheInputSet(t *testing.T) {
 			root := writeTree(t, baseFiles)
 			write(t, root, "pkg/listed/l.go", "package listed")
 			write(t, root, "pkg/inner/i.go", "package inner")
+			write(t, root, "pkg/built", "a binary")
+			write(t, root, "prompts/session/emacs.log", "one session")
 			set := baseSet(t)
-			for _, err := range []error{set.AddDir("pkg/listed"), set.AddFlatDir("pkg/inner")} {
+			for _, err := range []error{set.AddDir("pkg/listed"), set.AddFlatDir("pkg/inner"),
+				set.Refuse(Ignored{"prompts/session/", "pkg/built"})} {
 				if err != nil {
 					t.Fatal(err)
 				}

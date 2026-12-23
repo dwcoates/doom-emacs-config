@@ -7,6 +7,7 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+	"zettel/daemon/reposcans/internal/repofiles"
 )
 
 // handFoldedPushes answers every non-test Go source under ROOT that folds a
@@ -17,7 +18,7 @@ import (
 func handFoldedPushes(root string) ([]string, error) {
 	fold := regexp.MustCompile(`\.(Workspaces|MergeQueue|RecentlyMerged|Closed)\s*=\s*push\.`)
 	var out []string
-	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
+	err := repofiles.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}

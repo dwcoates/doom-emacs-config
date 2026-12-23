@@ -5,6 +5,8 @@ import (
 	"testing"
 
 	"zettel/daemon/internal/stateroot"
+
+	"zettel/logging/zettelhome"
 )
 
 func TestRootPrecedence(t *testing.T) {
@@ -85,6 +87,10 @@ func TestLayoutPaths(t *testing.T) {
 
 func TestCheckSocketPathBudget(t *testing.T) {
 	// The longest path under a root is "<root>/sock/<26 characters>".
+	macHome, err := zettelhome.From(func(string) string { return "" }, "darwin", "/Users/"+strings.Repeat("u", 23))
+	if err != nil {
+		t.Fatal(err)
+	}
 	const longest = 103 - len("/sock/") - 26
 	tests := []struct {
 		name    string
@@ -94,7 +100,7 @@ func TestCheckSocketPathBudget(t *testing.T) {
 		{name: "a short root fits", rootLen: len("/state"), fits: true},
 		{name: "the longest root whose shim sockets fit", rootLen: longest, fits: true},
 		{name: "one byte more overflows", rootLen: longest + 1},
-		{name: "the macOS default of a user with a 23 character name fits", rootLen: len("/Users//Library/Application Support/Zettel/state") + 23, fits: true},
+		{name: "the macOS default of a user with a 23 character name fits", rootLen: len(macHome.State()), fits: true},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {

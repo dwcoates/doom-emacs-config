@@ -7,11 +7,11 @@ import (
 	"go/token"
 	"maps"
 	"os"
-	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
 	"testing"
+	"zettel/daemon/reposcans/internal/repofiles"
 
 	"zettel/daemon/reposcans/internal/sourcescan"
 )
@@ -25,7 +25,7 @@ const internalServerDir = "internal/server"
 func TestTheUserRequesterIsSpelledOnce(t *testing.T) {
 	sourcescan.InPackage(t, internalServerDir)
 	// Arrange
-	names, err := filepath.Glob("*_test.go")
+	names, err := repofiles.Glob("*_test.go")
 	if err != nil {
 		t.Fatalf("glob: %v", err)
 	}
@@ -74,7 +74,7 @@ func TestNoTestHandBuildsTheSurfacesDeps(t *testing.T) {
 	sourcescan.InPackage(t, internalServerDir)
 	// Arrange.
 	handBuilt := regexp.MustCompile(`(:= |New\()Deps\{[^}]`)
-	files, err := filepath.Glob("*_test.go")
+	files, err := repofiles.Glob("*_test.go")
 	if err != nil {
 		t.Fatalf("glob: %v", err)
 	}
@@ -303,7 +303,7 @@ func TestPageTestsSubscribeThroughTheHelper(t *testing.T) {
 	// Arrange
 	helperDef := regexp.MustCompile(`(?s)\nfunc subscribePage\(.*?\n\}\n`)
 	handRolled := regexp.MustCompile(`if _, err := h\.Client\.SubscribePage\(ctx, connect\.NewRequest\([^;]*?\)\); err != nil \{\n\s*t\.Fatalf`)
-	names, err := filepath.Glob("*_test.go")
+	names, err := repofiles.Glob("*_test.go")
 	if err != nil {
 		t.Fatalf("glob: %v", err)
 	}
@@ -435,7 +435,7 @@ func funcBody(t *testing.T, src, header string) string {
 func TestEveryStreamReaderIsAPickOverReceivePush(t *testing.T) {
 	sourcescan.InPackage(t, internalServerDir)
 	// Arrange
-	files, err := filepath.Glob("*_test.go")
+	files, err := repofiles.Glob("*_test.go")
 	if err != nil {
 		t.Fatalf("glob: %v", err)
 	}
@@ -538,7 +538,7 @@ func TestEveryResolutionReadGoesThroughTheRegistryGate(t *testing.T) {
 func TestDetachedFailuresMapTheirRefusalOnlyThroughRefuseOnto(t *testing.T) {
 	sourcescan.InPackage(t, internalServerDir)
 	// Arrange.
-	entries, err := os.ReadDir(".")
+	entries, err := repofiles.ReadDir(".")
 	if err != nil {
 		t.Fatalf("read the package: %v", err)
 	}
@@ -663,7 +663,7 @@ func TestEveryWrapperIsOneCallToTheSharedBoundary(t *testing.T) {
 func TestEveryRolledBackUnansweredAnswerIsBuiltByTheHelper(t *testing.T) {
 	sourcescan.InPackage(t, internalServerDir)
 	// Arrange.
-	entries, err := os.ReadDir(".")
+	entries, err := repofiles.ReadDir(".")
 	if err != nil {
 		t.Fatalf("read the server's source: %v", err)
 	}
@@ -692,7 +692,7 @@ func TestEveryRolledBackUnansweredAnswerIsBuiltByTheHelper(t *testing.T) {
 func TestEveryComposerHandbackIsBuiltByTheHelper(t *testing.T) {
 	sourcescan.InPackage(t, internalServerDir)
 	// Arrange.
-	entries, err := os.ReadDir(".")
+	entries, err := repofiles.ReadDir(".")
 	if err != nil {
 		t.Fatalf("read the server's source: %v", err)
 	}
@@ -814,7 +814,7 @@ func TestEveryEndingStreamServesThroughServeThenEnd(t *testing.T) {
 func TestEveryHostStreamDialInTheseTestsGoesThroughTheHelpers(t *testing.T) {
 	sourcescan.InPackage(t, internalServerDir)
 	// Arrange.
-	files, err := filepath.Glob("*_test.go")
+	files, err := repofiles.Glob("*_test.go")
 	if err != nil {
 		t.Fatalf("list the test files: %v", err)
 	}

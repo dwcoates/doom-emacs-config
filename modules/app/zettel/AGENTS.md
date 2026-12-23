@@ -405,7 +405,7 @@ unit".
   A suite that starts running a new tool adds it there.
 - **Every suite declares its inputs**, or a written reason it never can be
   reused (`NeverReused`: a container's daemon reads outside any profile, a
-  scan walks the whole module, a latency measurement). `roster.Check`
+  harness walks the whole module, a latency measurement). `roster.Check`
   refuses a suite with neither, at the start of every run and in
   `TestEverySuiteDeclaresItsInputs`.
 - **Each unit's outcome is recorded on its own**, after a re-key: a passed
@@ -422,6 +422,13 @@ unit".
   line is the one the merge gate reads: `<suite>: reused a green run (inputs
   <key over its units' keys>, passed <newest> on <branch> <commit>)`. The run
   ends with its own tally, `reuse: <n> units, <r> reused, <k> run (...)`.
+- **A suite that reads sources alone never reads ignored files.** A GoModule
+  suite with `Reuse.SourcesOnly` (`repo-scans`) is refused every path git
+  ignores, so build output (`webapp/dist/`, `node_modules/`) can neither be
+  read nor change a verdict. The runner writes what git ignores to a file its
+  chunks are named (`testenv.IgnoredFile`), and every enumeration of its scans
+  goes through `daemon/reposcans/internal/repofiles`, which leaves those paths
+  out; `TestEveryScanEnumeratesThroughRepofiles` refuses any other.
 - **`--no-reuse` runs everything** and still records. `--record` and
   `--coverage` imply it. A targeted run, narrowed below whole units (a
   test-name filter), neither reuses nor records.

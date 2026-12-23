@@ -6,6 +6,7 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+	"zettel/daemon/reposcans/internal/repofiles"
 
 	"zettel/daemon/reposcans/internal/sourcescan"
 )
@@ -22,7 +23,7 @@ func TestNoHandRolledValidatedAskLoop(t *testing.T) {
 	root := filepath.Join("..", "..")
 	loop := regexp.MustCompile(`for attempt := 1; attempt <=`)
 	allowed := map[string]bool{filepath.Join("internal", "workspace", "namecall.go"): true, filepath.Join("internal", "headless", "ask.go"): true}
-	err := filepath.WalkDir(root, func(path string, d os.DirEntry, err error) error {
+	err := repofiles.WalkDir(root, func(path string, d os.DirEntry, err error) error {
 		if err != nil || d.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
 			return err
 		}

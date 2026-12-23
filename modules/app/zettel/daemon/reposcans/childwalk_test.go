@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"zettel/daemon/reposcans/internal/repofiles"
 )
 
 // childGetters reads the generated Go code under GENERATED and answers every
@@ -22,7 +23,7 @@ func childGetters(t *testing.T, generated string) map[string]bool {
 	t.Helper()
 	trees, lists := map[string]bool{}, map[string]bool{}
 	returns := map[string][]string{}
-	err := filepath.WalkDir(generated, func(path string, d os.DirEntry, err error) error {
+	err := repofiles.WalkDir(generated, func(path string, d os.DirEntry, err error) error {
 		if err != nil || d.IsDir() || !strings.HasSuffix(path, ".pb.go") {
 			return err
 		}

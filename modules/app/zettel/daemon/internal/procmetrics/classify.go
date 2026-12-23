@@ -151,7 +151,7 @@ func classify(platform Platform, ids map[int]Identity, self, daemon, emacs int, 
 			if ws, ok := shimWorkspace(argv, sockDir); ok {
 				out.groups[pid] = Group{Process: ProcessShim, Workspace: ws}
 				shims = append(shims, pid)
-			} else if ws, ok := socketWorkspace(argv, "--socket", holderDir); ok {
+			} else if ws, ok := socketWorkspace(argv, "--socket", holderDir, ""); ok {
 				out.groups[pid] = Group{Process: ProcessShimTools, Workspace: ws}
 				shims = append(shims, pid)
 			}
@@ -193,19 +193,19 @@ func claimDescendants(groups map[int]Group, children map[int][]int, root int, gr
 // shimWorkspace answers the workspace a shim's argv serves: the name of the
 // socket it listens on in sockDir, `<workspace>[.nN].sock`.
 func shimWorkspace(argv []string, sockDir string) (string, bool) {
-	return socketWorkspace(argv, "--listen", sockDir)
+	return socketWorkspace(argv, "--listen", sockDir, ".sock")
 }
 
 // socketWorkspace answers the workspace that the socket argv names under flag
-// belongs to, when that socket is in dir: the socket's name up to its first
-// dot.
-func socketWorkspace(argv []string, flag, dir string) (string, bool) {
+// belongs to, when that socket is in dir and named with suffix: the socket's
+// name up to its first dot.
+func socketWorkspace(argv []string, flag, dir, suffix string) (string, bool) {
 	for i := 0; i+1 < len(argv); i++ {
 		if argv[i] != flag {
 			continue
 		}
 		socket := argv[i+1]
-		if filepath.Dir(socket) != filepath.Clean(dir) {
+		if filepath.Dir(socket) != filepath.Clean(dir) || !strings.HasSuffix(socket, suffix) {
 			return "", false
 		}
 		ws, _, _ := strings.Cut(filepath.Base(socket), ".")

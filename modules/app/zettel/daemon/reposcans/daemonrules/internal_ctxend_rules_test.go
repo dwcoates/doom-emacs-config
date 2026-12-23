@@ -8,6 +8,7 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+	"zettel/daemon/reposcans/internal/repofiles"
 
 	"zettel/daemon/reposcans/internal/sourcescan"
 )
@@ -26,7 +27,7 @@ func TestNoSiteHandRollsTheClassification(t *testing.T) {
 	// Arrange.
 	var offenders []string
 	for _, dir := range []string{"..", "../../cmd"} {
-		err := filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
+		err := repofiles.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
 			if err != nil || d.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
 				return err
 			}
@@ -63,7 +64,7 @@ func TestNoSiteHandRollsTheLogSplit(t *testing.T) {
 	record := regexp.MustCompile(`^\s*\S+\.(Info|Debug|Error)\(.*\)$`)
 	var offenders []string
 	for _, dir := range []string{"..", "../../cmd"} {
-		err := filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
+		err := repofiles.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
 			if err != nil || d.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
 				return err
 			}
@@ -108,7 +109,7 @@ func TestNoSiteHandRollsTheLifetimeBinding(t *testing.T) {
 	// Arrange.
 	var offenders []string
 	for _, dir := range []string{"..", "../../cmd"} {
-		err := filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
+		err := repofiles.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
 			if err != nil || d.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
 				return err
 			}

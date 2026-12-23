@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"zettel/daemon/reposcans/internal/repofiles"
 
 	"zettel/daemon/reposcans/internal/sourcescan"
 )
@@ -24,7 +25,7 @@ func TestNoSiteResolvesANamedOneofByHand(t *testing.T) {
 	var offenders []string
 
 	// Act
-	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
+	err := repofiles.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
@@ -63,7 +64,7 @@ func TestNoSiteHandRollsARequiredOneofPanic(t *testing.T) {
 	var offenders []string
 
 	// Act
-	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
+	err := repofiles.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}

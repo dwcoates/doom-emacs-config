@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"zettel/daemon/reposcans/internal/repofiles"
 
 	"zettel/daemon/reposcans/internal/sourcescan"
 	"zettel/logging/procstat"
@@ -23,7 +24,7 @@ func TestOnlyProcgroupReadsAProcessState(t *testing.T) {
 	var offenders []string
 
 	// Act
-	err := filepath.WalkDir(filepath.Join("..", ".."), func(path string, d os.DirEntry, err error) error {
+	err := repofiles.WalkDir(filepath.Join("..", ".."), func(path string, d os.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
@@ -60,7 +61,7 @@ func TestEveryDaemonProcFileIsParsedByProcstat(t *testing.T) {
 	var offenders []string
 
 	// Act
-	err := filepath.WalkDir(root, func(path string, d os.DirEntry, err error) error {
+	err := repofiles.WalkDir(root, func(path string, d os.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}

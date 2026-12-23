@@ -184,7 +184,7 @@ type Suite struct {
 	Reuse *Reuse
 	// NeverReused is why the suite can never be reused: it runs whole in
 	// every run that selects it, unconfined, and is never recorded. Only a
-	// suite whose reads no profile can confine (a scan that walks the whole
+	// suite whose reads no profile can confine (a harness that walks the whole
 	// module) or whose verdict is not a function of its inputs (a latency
 	// measurement) is named here.
 	NeverReused string
@@ -238,6 +238,18 @@ type Reuse struct {
 	// (reuse.addScriptGraph). A change to a script it never names runs it
 	// not, and a read of one it does not name is refused by its profile.
 	Scripts []string
+	// Imports are TypeScript and JavaScript files, or "/"-ended directories of
+	// them, whose import graphs every unit reads (reuse.ImportGraph): the
+	// files a suite hands to a node tool it starts itself, so what they import
+	// is derived rather than listed by hand. Only a suite that is one unit
+	// declares it (Check).
+	Imports []string
+	// SourcesOnly is a Go suite whose scans enumerate the trees it declares:
+	// they read git's sources alone. The unit's profile refuses every path
+	// git ignores (session state, build output, which no key reads), and the
+	// run names those paths to the tests (testenv.IgnoredFile), whose walks
+	// leave them out. Only a GoModule suite declares it (Check).
+	SourcesOnly bool
 }
 
 // Parallel is how a wait-bound Go package's chunks overlap their tests.
@@ -491,8 +503,20 @@ var Suites = []Suite{
 	// dependencies, the mock-rule source scan, and the scans pinning that
 	// every Go reader goes through the proto helpers. Their own module, so no
 	// system's reuse key covers the other systems' trees.
+	// EACH PACKAGE DECLARES THE TREES ITS SCANS WALK. The root package's
+	// (gofmt, the selection checks, the cross-system scans) walk the whole
+	// module and the repository's script roots, so any change there reruns
+	// it; a scan of one tree is reused until that tree changes. The vet and
+	// the packages with temp-directory tests read their build graphs alone.
 	{Name: "repo-scans", Kind: GoModule, Path: "daemon/reposcans", Rules: true,
-		NeverReused: "its scans read the whole module, every untracked build output in it included, so no input set short of the checkout covers them"},
+		Reuse: &Reuse{SourcesOnly: true, Units: map[string][]string{
+			".": {"./", "/.githooks/", "/.claude/", "/bin/"},
+			// The daemon's sources, the briefs the merge queue's rule
+			// loads, and the local modules `go list` resolves for the
+			// service-isolation rule.
+			"daemonrules":         {"daemon/", "prompts/", "proto/gen/go/", "proto/helpers/go/", "agent-shim/logging/go/", "tree-sitter-tldr/"},
+			"internal/sourcescan": {"daemon/"},
+		}}},
 	{Name: "webapp", Kind: Vitest, Path: "webapp", IntegrationConfig: "vitest.integration.config.ts",
 		Reuse: &Reuse{Inputs: []string{
 			// The vocabulary and the glyph pictures its tests read as data, and
@@ -628,8 +652,20 @@ var Suites = []Suite{
 				"daemon/integration/", "agent-shim/claude/shim/test/"},
 		}}},
 	{Name: "e2e", Kind: E2E, Path: "e2e", TestParallel: map[string]Parallel{".": {Tests: 8, Slots: 2}}, VetTags: []string{"perf", "realtest"},
-		Programs:    map[string][]string{".": {"zettel", "fakeshim", "git", "shim-store", "shim-claude-sidecar", "shim-lock", "learn", "zettel-tests", "zettel-wifi", "zettel-login", "zettel-chessboard", "zettel-newsdigest", "zettel-resources"}},
-		NeverReused: "its worlds build and run every system of the module from its source, every untracked build output in it included, so no input set short of the checkout covers it"},
+		Programs: map[string][]string{".": {"zettel", "fakeshim", "git", "shim-store", "shim-claude-sidecar", "shim-lock", "learn", "zettel-tests", "zettel-wifi", "zettel-login", "zettel-chessboard", "zettel-newsdigest", "zettel-resources"}},
+		// THE WHOLE SUITE IS ONE REUSE UNIT, keyed on the build graphs of the
+		// e2e module and of its Programs, and on what its worlds read beyond
+		// them. What the shim bundle and the webapp layer are built from is
+		// declared here, never their built output, which the suite builds
+		// itself (the bundle into its own temp directory).
+		Reuse: &Reuse{Inputs: e2eInputs,
+			// The scripts and configs the suite hands to node, by what each
+			// imports: the shim's bundle build, the webapp's own config, and
+			// the webapp layer's vitest run with its tests and setup.
+			Imports: []string{"agent-shim/claude/shim/build.mjs", "webapp/vite.config.ts", "webapp/vitest.webapp-layer.config.ts",
+				"webapp/test/webapp-layer/", "webapp/test/setup-shared-integration.ts"}, Generated: []string{
+				"agent-shim/claude/shim/node_modules/", "webapp/node_modules/", "webapp/.vite-cache/",
+			}}},
 }
 
 // ShellcheckRoots are the directories the shellcheck suite's script walks for
@@ -818,19 +854,41 @@ var daemonUnitInputs = map[string][]string{
 		"bin/push-release.sh", "bin/hooks/", "testdata/scenario-goldens/", "requirements.json"},
 }
 
+// e2eInputs is what the e2e suite's worlds read beyond its build graphs and
+// its Imports (the build scripts and configs, with what they import), found by running the suite confined to them and declaring each read it was
+// refused.
+var e2eInputs = append([]string{
+	"e2e/",
+	// The shim the worlds spawn, bundled from its sources.
+	"agent-shim/claude/shim/src/",
+	"agent-shim/claude/shim/protobuf-runtime-aliases.ts", "agent-shim/claude/shim/package.json",
+	"agent-shim/claude/shim/package-lock.json", "agent-shim/claude/shim/tsconfig.json",
+	// The webapp layer: the real app under its own vitest config.
+	"webapp/src/", "webapp/test/webapp-layer/", "webapp/test/setup-shared-integration.ts", "webapp/index.html",
+	"webapp/package.json", "webapp/package-lock.json", "webapp/tsconfig.json",
+	"proto/gen/ts/", "proto/ts/", "agent-shim/logging/ts/", "proto/vocab/", "images/",
+	// What a booted daemon and its sessions read: the briefs, the skills, the
+	// vocabulary, the manifest and the repository's lifecycle and hooks.
+	"prompts/", "skills/", "requirements.json", "testdata/", "/.zettel/", "/.githooks/reference-transaction",
+	// The scripts the worlds and the webapp layer run.
+	"bin/zettel", "bin/test-all.sh", "bin/deploy-landing.sh", "bin/push-release.sh", "bin/hooks/",
+	"bin/ensure-e2e-deps.sh", "bin/ensure-deps.sh", "bin/lib-node-store.sh", "bin/background.sh",
+	"bin/fake-git.sh", "bin/fake-git.go",
+}, metapromptFiles...)
+
 // metapromptFiles are every metaprompt file the shim composes a session's
 // metaprompt from (agent-shim/claude/shim/src/metaprompt.ts): its suite reads
 // each back, so each is an input of the shim's and a region every run reads.
 var metapromptFiles = []string{"metaprompt.md", "metaprompt-merge-queue.md", "metaprompt-queue-bypass.md", "metaprompt-lead.md"}
 
-// AlwaysRunRegions are the parts of the repository that only suites which
-// ALWAYS run read: the end-to-end suites' tree and the scripts the harnesses
-// test. Spelled as Suite.Path is; a "/" suffix is a subtree. Every file of the
+// AlwaysRunRegions are the parts of the repository placed as a whole rather
+// than by a keyed suite's input set: chiefly what the never-reused suites
+// read, such as the scripts the harnesses test. Spelled as Suite.Path is; a "/" suffix is a subtree. Every file of the
 // repository is placed somewhere (a keyed suite's input set, a region here, or
 // ReadByNoSuite), or the run fails its placement check: a new directory is
 // unplaced until someone decides who tests it.
 var AlwaysRunRegions = append([]string{
-	// The module's scripts and what their harnesses and the e2e suites read.
+	// The module's scripts and what their harnesses read.
 	"bin/", "scripts/", "skills/", "hooks/", "services/", "images/", "testdata/",
 	// The metrics store's manifest and scrape config, which the requirements
 	// harness reads and installs, as it renders every service's definition
@@ -845,8 +903,7 @@ var AlwaysRunRegions = append([]string{
 	// tldr's binding through its build graph and the golden answers as
 	// declared data.
 	"tree-sitter-tldr/",
-	// The logging module's TS half is the Vitest suites' import, and they
-	// always run.
+	// The logging module's TS half, which the Vitest suites import.
 	"agent-shim/logging/",
 	// The Doom module files the ERT suite loads, the metaprompt the shim
 	// suite reads, the logging contract ERT reads, the requirement manifest
@@ -932,6 +989,12 @@ func Check(suites []Suite) error {
 		errs = append(errs, checkIntegrationBuild(s)...)
 		if s.Reuse == nil {
 			continue
+		}
+		if len(s.Reuse.Imports) > 0 && s.Kind != E2E && s.Kind != Script {
+			errs = append(errs, fmt.Errorf("roster: %s declares Imports, which only a suite that is one unit reads", s.Name))
+		}
+		if s.Reuse.SourcesOnly && s.Kind != GoModule {
+			errs = append(errs, fmt.Errorf("roster: %s declares SourcesOnly, but only a Go suite's tests are told what git ignores", s.Name))
 		}
 		var both []string
 		for unit, why := range s.Reuse.Never {

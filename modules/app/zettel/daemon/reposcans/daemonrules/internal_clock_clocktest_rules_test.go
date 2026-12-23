@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"zettel/daemon/reposcans/internal/repofiles"
 
 	"zettel/daemon/reposcans/internal/sourcescan"
 )
@@ -21,7 +22,7 @@ const internalClockClocktestDir = "internal/clock/clocktest"
 func TestTheMigratedSuitesShareTheScriptedClock(t *testing.T) {
 	sourcescan.InPackage(t, internalClockClocktestDir)
 	for _, dir := range []string{"..", "../../worktreereap", "../../newsdigest", "../../repodivergence"} {
-		files, err := filepath.Glob(filepath.Join(dir, "*_test.go"))
+		files, err := repofiles.Glob(filepath.Join(dir, "*_test.go"))
 		if err != nil || len(files) == 0 {
 			t.Fatalf("globbing %s's tests: %v (%d files)", dir, err, len(files))
 		}
@@ -54,7 +55,7 @@ func TestOptionalInstantComparisonsHaveOneHome(t *testing.T) {
 	var sites []string
 
 	// Act.
-	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
+	err := repofiles.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() || !strings.HasSuffix(path, ".go") {
 			return err
 		}

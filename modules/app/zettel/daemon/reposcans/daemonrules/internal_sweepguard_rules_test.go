@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"zettel/daemon/reposcans/internal/repofiles"
 
 	"zettel/daemon/reposcans/internal/sourcescan"
 )
@@ -27,7 +28,7 @@ func TestNoSweepHandRollsItsOwnGuard(t *testing.T) {
 	var offenders []string
 
 	// Act
-	err = filepath.WalkDir(internal, func(path string, d fs.DirEntry, err error) error {
+	err = repofiles.WalkDir(internal, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}

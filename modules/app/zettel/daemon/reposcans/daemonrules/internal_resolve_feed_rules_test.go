@@ -6,11 +6,11 @@ import (
 	"go/token"
 	"io/fs"
 	"os"
-	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
 	"testing"
+	"zettel/daemon/reposcans/internal/repofiles"
 
 	"zettel/daemon/reposcans/internal/sourcescan"
 )
@@ -286,7 +286,7 @@ func TestTheChosenLabelsAreOrderedThroughInServedOrder(t *testing.T) {
 func TestFeedTestsLookUpRowsThroughTheSharedHelper(t *testing.T) {
 	sourcescan.InPackage(t, internalResolveFeedDir)
 	// Arrange.
-	files, err := filepath.Glob("*_test.go")
+	files, err := repofiles.Glob("*_test.go")
 	if err != nil {
 		t.Fatalf("glob: %v", err)
 	}

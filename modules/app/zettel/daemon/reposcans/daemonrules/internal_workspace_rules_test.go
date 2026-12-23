@@ -14,6 +14,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"zettel/daemon/reposcans/internal/repofiles"
 
 	"zettel/daemon/reposcans/internal/sourcescan"
 )
@@ -103,7 +104,7 @@ func TestEveryCreateSpecBuilderGoesThroughNewCreateSpec(t *testing.T) {
 func createSpecBuilders(t *testing.T) (literals, callers []string) {
 	t.Helper()
 	root := filepath.Join("..", "..")
-	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
+	err := repofiles.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
@@ -353,7 +354,7 @@ func TestTheDaemonPostsToSlackOnlyWhenAnAgentAsks(t *testing.T) {
 	var spelling, posting []string
 
 	// Act
-	err = filepath.WalkDir(daemon, func(path string, d os.DirEntry, err error) error {
+	err = repofiles.WalkDir(daemon, func(path string, d os.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
@@ -476,7 +477,7 @@ func firstPageSites(t *testing.T, root string, watched map[string][]string) map[
 	t.Helper()
 	got := map[string][]string{}
 	fset := token.NewFileSet()
-	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
+	err := repofiles.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
@@ -594,7 +595,7 @@ func TestTheContextArmsAreBuiltOnlyByProto(t *testing.T) {
 	var offenders []string
 
 	// Act
-	err := filepath.WalkDir(filepath.Join("..", ".."), func(path string, d fs.DirEntry, err error) error {
+	err := repofiles.WalkDir(filepath.Join("..", ".."), func(path string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") ||
 			path == filepath.Join("..", "..", "internal", "workspace", "queuebypass.go") {
 			return err
@@ -797,7 +798,7 @@ func TestNoCallerHandRollsTheNoSessionCheck(t *testing.T) {
 func TestEveryShippedBriefLoadGoesThroughLoadShippedBrief(t *testing.T) {
 	sourcescan.InPackage(t, internalWorkspaceDir)
 	// Arrange.
-	files, err := filepath.Glob("*_test.go")
+	files, err := repofiles.Glob("*_test.go")
 	if err != nil {
 		t.Fatalf("Glob: %v", err)
 	}
@@ -828,7 +829,7 @@ func TestEveryShippedBriefLoadGoesThroughLoadShippedBrief(t *testing.T) {
 func TestEveryCarryCheckGoesThroughAssertCarries(t *testing.T) {
 	sourcescan.InPackage(t, internalWorkspaceDir)
 	// Arrange.
-	files, err := filepath.Glob("*_test.go")
+	files, err := repofiles.Glob("*_test.go")
 	if err != nil {
 		t.Fatalf("Glob: %v", err)
 	}
