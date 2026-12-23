@@ -326,7 +326,10 @@ func TestFakeRequirementsScriptAnswersEachVerbADeployRuns(t *testing.T) {
 		wantCode   int
 		wantExists bool
 		wantBody   string
+		// home is "default" for the platform's own home, else a named one.
+		home string
 	}{
+		{name: "define-service writes a missing definition of the platform's own home", verb: "define-service", home: "default", wantExists: true},
 		{name: "define-service writes a missing definition", verb: "define-service", wantExists: true},
 		{name: "ensure-service writes a missing definition", verb: "ensure-service", wantExists: true},
 		{name: "ensure-service never changes a definition that stands", verb: "ensure-service", standing: "<plist>standing</plist>", wantExists: true, wantBody: "<plist>standing</plist>"},
@@ -339,7 +342,10 @@ func TestFakeRequirementsScriptAnswersEachVerbADeployRuns(t *testing.T) {
 			dir := t.TempDir()
 			services := filepath.Join(dir, "services")
 			script := NewFakeRequirementsScript(t, filepath.Join(dir, "bin"))
-			installed := label + zettelhome.At("/z").LabelSuffix()
+			home, installed := "/z", label+zettelhome.At("/z").LabelSuffix()
+			if tc.home == "default" {
+				home, installed = "", label
+			}
 			definition := filepath.Join(services, installed+".plist")
 			if runtime.GOOS == "linux" {
 				definition = filepath.Join(services, installed+".service")
@@ -348,7 +354,7 @@ func TestFakeRequirementsScriptAnswersEachVerbADeployRuns(t *testing.T) {
 				writeFile(t, definition, tc.standing)
 			}
 			cmd := exec.Command(script, tc.verb, label)
-			cmd.Env = append(os.Environ(), "ZETTEL_HOME=/z", "ZETTEL_LAUNCH_AGENTS_DIR="+services, "ZETTEL_SYSTEMD_USER_DIR="+services)
+			cmd.Env = append(os.Environ(), "ZETTEL_HOME="+home, "ZETTEL_LAUNCH_AGENTS_DIR="+services, "ZETTEL_SYSTEMD_USER_DIR="+services)
 
 			// Act
 			out, err := cmd.CombinedOutput()

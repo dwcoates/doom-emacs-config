@@ -784,7 +784,7 @@ func NewFakeHostTools(t testing.TB, dir string) string {
 // NewFakeRequirementsScript writes the stand-in for bin/requirements.sh a
 // deploy runs (ZETTEL_REQUIREMENTS_SCRIPT), in DIR. `define-service
 // LABEL` leaves the label's definition (under the install's own suffix,
-// zettelhome.Home.LabelSuffix) in the harness's service directory
+// by the real script's own rule, bin/lib-home.sh) in the harness's service directory
 // as the real renderer would, creating it empty when missing and never
 // changing one that stands, so a restart finds it unchanged; `ensure-service
 // LABEL` leaves the definition the same way and builds nothing, as a harness
@@ -793,11 +793,16 @@ func NewFakeHostTools(t testing.TB, dir string) string {
 func NewFakeRequirementsScript(t testing.TB, dir string) string {
 	t.Helper()
 	path := filepath.Join(dir, "requirements.sh")
-	script := `#!/bin/sh
+	homeRule, err := os.ReadFile(filepath.Join(RepoRoot(t), "bin", "lib-home.sh"))
+	if err != nil {
+		t.Fatalf("harness: %v", err)
+	}
+	script := string(homeRule) + `
+set -e
 case "$1" in
   define-service|ensure-service)
-    if command -v shasum >/dev/null; then h="$(printf '%s' "$ZETTEL_HOME" | shasum -a 256)"; else h="$(printf '%s' "$ZETTEL_HOME" | sha256sum)"; fi
-    l="$2.$(printf '%s' "$h" | cut -c1-8)"
+    suffix="$(zettel_label_suffix)"
+    l="$2$suffix"
     if [ "$(uname)" = Linux ]; then d="$ZETTEL_SYSTEMD_USER_DIR"; f="$d/$l.service"; else d="$ZETTEL_LAUNCH_AGENTS_DIR"; f="$d/$l.plist"; fi
     mkdir -p "$d" && { [ -f "$f" ] || : >"$f"; } ;;
   ensure-holder) ;;
