@@ -1,7 +1,9 @@
 package main
 
 import (
+	"os"
 	"path/filepath"
+	"syscall"
 	"testing"
 
 	"zettel/logging/buildreport"
@@ -38,5 +40,36 @@ func TestRunLogIsBesideTheThawGuardsInTheStateRoot(t *testing.T) {
 	// Assert
 	if want := filepath.Join(layout.LogsDir(), "persistent-wifi.run.log"); got != want {
 		t.Fatalf("runLog() = %q, want %q", got, want)
+	}
+}
+
+func TestHoldMachineKeepsAFreeMachine(t *testing.T) {
+	// Act
+	release, err := holdMachine(t.TempDir(), make(chan os.Signal), dlog.NewTestLogger())
+
+	// Assert
+	if err != nil || release == nil {
+		t.Fatalf("holdMachine() = %v, %v; want a hold", release != nil, err)
+	}
+	release()
+}
+
+func TestASignalEndsTheWaitForTheMachine(t *testing.T) {
+	// Arrange: another keeper holds the machine.
+	dir := t.TempDir()
+	other, err := holdMachine(dir, make(chan os.Signal), dlog.NewTestLogger())
+	if err != nil || other == nil {
+		t.Fatalf("holdMachine() = %v, %v; want a hold", other != nil, err)
+	}
+	defer other()
+	sigc := make(chan os.Signal, 1)
+	sigc <- syscall.SIGTERM
+
+	// Act
+	release, err := holdMachine(dir, sigc, dlog.NewTestLogger())
+
+	// Assert
+	if err != nil || release != nil {
+		t.Fatalf("holdMachine() = %v, %v; want no hold and no error", release != nil, err)
 	}
 }

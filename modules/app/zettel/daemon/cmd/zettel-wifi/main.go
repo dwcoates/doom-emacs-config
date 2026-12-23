@@ -123,6 +123,17 @@ func run(o options) (err error) {
 	if err != nil {
 		return fmt.Errorf("zettel-wifi: resolve the persistent-wifi config: %w", err)
 	}
+	if cfg.FakeLid == "" {
+		userHome, err := os.UserHomeDir()
+		if err != nil {
+			return fmt.Errorf("zettel-wifi: resolve the home directory the one-keeper lock is on: %w", err)
+		}
+		release, err := holdMachine(userHome, sigc, log)
+		if err != nil || release == nil {
+			return err
+		}
+		defer release()
+	}
 	runner, err := scriptrunner.New(log)
 	if err != nil {
 		return fmt.Errorf("zettel-wifi: build the tool runner: %w", err)
@@ -192,6 +203,33 @@ func run(o options) (err error) {
 		{Name: "persistent_wifi_power_source", Run: controller.WatchPowerSource},
 		{Name: "network_watch", Run: network.Run},
 	}, ShutdownGrace: servicemain.ShutdownGrace, LoopsGrace: servicemain.StopGrace}, log)
+}
+
+// holdMachine makes this service the machine's one keeper
+// (persistentwifi.HoldMachine, whose lock is on userHome) before it reads or
+// sets anything. A nil release with no error says a termination signal ended
+// the wait, or came as it ended: the service then stops without serving. A
+// fake host is no machine, so a harness's service holds nothing.
+func holdMachine(userHome string, sigc <-chan os.Signal, log dlog.Logger) (release func(), err error) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	waited, watched := make(chan struct{}), make(chan struct{})
+	go func() {
+		defer close(watched)
+		select {
+		case <-sigc:
+			cancel()
+		case <-waited:
+		}
+	}()
+	release, err = persistentwifi.HoldMachine(ctx, userHome, log)
+	close(waited)
+	<-watched
+	if release != nil && ctx.Err() != nil {
+		release()
+		return nil, nil
+	}
+	return release, err
 }
 
 // service names this command to the auxiliary services' shared steps.

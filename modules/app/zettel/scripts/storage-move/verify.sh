@@ -11,9 +11,9 @@
 # repository would lead it to the running install's main checkout.
 #
 # The second install calls no model (the fake vendor answers), signs in to
-# nothing (its Claude config root is empty), and starts only the services one
-# session needs: the ones that act on the whole machine (Wi-Fi, the test
-# governor, the storage sweeps) stay the running install's alone.
+# nothing (its Claude config root is empty). Its Wi-Fi keeper only stands by:
+# this script holds the machine for as long as it runs, whatever build the
+# running install's keeper is (daemon/internal/persistentwifi/onekeeper.go).
 set -euo pipefail
 KEEP=
 [ "${1:-}" != --keep ] || KEEP=1
@@ -90,6 +90,10 @@ COMMIT="$(git -C "$SOURCE" rev-parse HEAD)"
 [ ! -e "$CHECK_HOME" ] || die "$CHECK_HOME exists; a check is running, or one was left standing"
 [ -z "$(check_labels)" ] || die "services of a second install are still defined"
 trap 'ended "$?"' EXIT
+# The descriptor is this shell's, so the kernel lets go of it at any exit; perl
+# takes the lock on it, since macOS has no flock program.
+exec 9<"$HOME"
+perl -e 'use Fcntl ":flock"; open(my $d, "<&=", 9) or die $!; flock($d, LOCK_EX | LOCK_NB) or $!{EWOULDBLOCK} or die $!'
 
 # ---- 1. build it ----
 mkdir -p "$CHECK_HOME/Applications" "$ZETTEL_DEFAULT_CONFIG_DIR"
