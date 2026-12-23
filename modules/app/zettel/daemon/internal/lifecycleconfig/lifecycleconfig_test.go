@@ -453,6 +453,40 @@ func TestZettelsOwnConfigIsTodaysPipeline(t *testing.T) {
 	}
 }
 
+// TestZettelsMediatorsRunOnOpus pins the model this repository's two standing
+// mediators run on: the alias opus, since the model catalog a live lead is
+// switched through lists no dated id.
+func TestZettelsMediatorsRunOnOpus(t *testing.T) {
+	tests := []struct {
+		name  string
+		model func(*repoconfigv1.LifecycleConfig) string
+	}{
+		{name: "the deploy mediator", model: func(c *repoconfigv1.LifecycleConfig) string {
+			return c.GetDeployChecks().GetAgent().GetModel()
+		}},
+		{name: "the production mediator", model: func(c *repoconfigv1.LifecycleConfig) string {
+			return c.GetProductionChecks().GetAgent().GetModel()
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			root := repoRoot(t)
+
+			// Act
+			cfg, err := OnDisk{}.Load(root)
+
+			// Assert
+			if err != nil {
+				t.Fatalf("Load(%s): %v", root, err)
+			}
+			if got := tt.model(cfg); got != "opus" {
+				t.Errorf("model = %q, want opus", got)
+			}
+		})
+	}
+}
+
 func TestPromptHookAndScriptHookAreCheckedHooks(t *testing.T) {
 	tests := []struct {
 		name  string

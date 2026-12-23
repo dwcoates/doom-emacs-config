@@ -52,7 +52,7 @@ deploy_checks:
   # How the deploy mediator's session runs (repoconfig.v1.MediatorAgent):
   # read at each brief, so an edit takes effect at the mediator's next one.
   agent:
-    model: fable
+    model: opus
 
 # The repository's PRODUCTION CHECKS
 # (repoconfig.v1.LifecycleConfig.production_checks;
@@ -65,4 +65,4 @@ production_checks:
   # How the production mediator's session runs: read at each brief. Its
   # children run on opus whatever it runs on.
   agent:
-    model: fable
+    model: opus

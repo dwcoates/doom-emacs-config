@@ -33,6 +33,7 @@ Autonomous mode uses the default order: concerns first, top-down by containment.
   - `repoconfig.v1.MediatorAgent` holds an optional model string and an optional `conversation.v1.AgentEffortLevel`.
   - Both `repoconfig.v1.DeployChecks.agent` and `repoconfig.v1.ProductionChecks.agent` hold a `repoconfig.v1.MediatorAgent`.
 - **Why.** The owner asked for both mediators' models to be configurable, with this repository setting both to `fable`, and ruled that effort is configurable beside the model.
+  - This repository now sets both to `opus`, which runs Claude Opus 5.6 (owner request, 2026-12-23).
 - **Why the model is a string.**
   - `conversation.v1.AgentModel` is a typed echo token that the daemon mints in served options, and a hand-written YAML file cannot echo a served token.
   - The string matches `zettel.v1.CreateWorkspaceRequest.model`, which is how a person names a model elsewhere.
