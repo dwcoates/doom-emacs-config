@@ -393,6 +393,11 @@ type DB interface {
 	// daemon holds one handle for its whole life, so on an incumbent's boot
 	// each of them is an orphan whose owning process is gone.
 	ForeignLeases(ctx context.Context) ([]Lease, error)
+	// HandOffLease leaves a lease this handle took for the process a handover
+	// gives it to: Close no longer releases it.
+	HandOffLease(id LeaseID)
+	// TakeBackLease undoes HandOffLease.
+	TakeBackLease(id LeaseID)
 	// SetLeasePolicy changes what a held lease projects onto new submissions
 	// (a merge moving from refusing to parked).
 	SetLeasePolicy(ctx context.Context, leaseID LeaseID, p LeasePolicy) error
