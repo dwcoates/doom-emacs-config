@@ -838,8 +838,9 @@ var daemonUnitInputs = map[string][]string{
 	"internal/lifecycleconfig": {"/.zettel/", "bin/test-all.sh", "bin/deploy-landing.sh", "bin/push-release.sh", "bin/hooks/"},
 	// The harness's deploy configuration reads the briefs and the landing
 	// script, and the pinned checkout copies the module's requirements
-	// manifest.
-	"integration/harness": {"prompts/", "bin/deploy-landing.sh", "requirements.json"},
+	// manifest. Its stand-in requirements script carries the shell's own rule
+	// for a service's label (bin/lib-home.sh).
+	"integration/harness": {"prompts/", "bin/deploy-landing.sh", "bin/lib-home.sh", "requirements.json"},
 	// prose holds the daemon's parse to the old webapp parser's golden
 	// answers, and to the webapp's parsed-prose fixture.
 	"internal/prose": {"tree-sitter-tldr/tldr/test/golden/golden.json", "webapp/test/fixtures/"},
@@ -852,7 +853,7 @@ var daemonUnitInputs = map[string][]string{
 	// boots reads the module's requirements manifest (requireManifest), which
 	// the pinned checkout links in.
 	"integration[integration]": {"daemon/internal/wsm/testdata/layout3.sql", "prompts/", "proto/vocab/", "skills/", "bin/zettel",
-		"/.githooks/reference-transaction", "/.zettel/", "bin/test-all.sh", "bin/deploy-landing.sh",
+		"/.githooks/reference-transaction", "/.zettel/", "bin/test-all.sh", "bin/deploy-landing.sh", "bin/lib-home.sh",
 		"bin/push-release.sh", "bin/hooks/", "testdata/scenario-goldens/", "requirements.json"},
 }
 
