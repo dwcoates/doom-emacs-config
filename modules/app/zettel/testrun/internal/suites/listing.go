@@ -48,7 +48,7 @@ func (Lister) GoTests(dir, tags string) ([]string, error) {
 // reading their source (vitestListFlags), so a computed title (a template in
 // a loop, an it.each row) is listed as the run names it.
 func (Lister) VitestNames(module, dir, config string, files []string) (map[string][]string, error) {
-	if err := runEnsure(fmt.Sprintf("ensure the npm deps of %s", dir), filepath.Join(module, "bin", "ensure-deps.sh"), dir); err != nil {
+	if err := ensureNpmDeps(module, dir); err != nil {
 		return nil, err
 	}
 	flags, err := vitestListFlags(dir)

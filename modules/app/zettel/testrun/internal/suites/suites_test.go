@@ -186,6 +186,52 @@ func TestScriptUnits(t *testing.T) {
 	}
 }
 
+func TestScriptUnitsInstallTheNpmDepsTheirScriptReads(t *testing.T) {
+	tests := []struct {
+		name    string
+		deps    string
+		ensure  string
+		wantRan string
+		wantErr string
+	}{
+		{name: "the declared package is installed first", deps: "pkg", ensure: "#!/bin/sh\necho \"$1\" > \"$(dirname \"$0\")/ran\"\n", wantRan: "pkg"},
+		{name: "a suite declaring none installs nothing", ensure: "#!/bin/sh\necho \"$1\" > \"$(dirname \"$0\")/ran\"\n"},
+		{name: "a failed install fails the suite", deps: "pkg", ensure: "#!/bin/sh\necho no network >&2\nexit 1\n", wantErr: "no network"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			dir := t.TempDir()
+			write(t, filepath.Join(dir, "bin", "r.sh"), "#!/bin/sh\n", 0o755)
+			write(t, filepath.Join(dir, "bin", "ensure-deps.sh"), tt.ensure, 0o755)
+
+			// Act
+			_, err := scriptUnits(Layout{Repo: dir, Module: dir}, roster.Suite{Name: "x", Kind: roster.Script, Path: "bin/r.sh", NpmDeps: tt.deps})
+
+			// Assert
+			if tt.wantErr != "" {
+				if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
+					t.Fatalf("err = %v, want it to mention %q", err, tt.wantErr)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			ran, err := os.ReadFile(filepath.Join(dir, "bin", "ran"))
+			if tt.wantRan == "" {
+				if !os.IsNotExist(err) {
+					t.Fatalf("installed %q (%v), want nothing installed", ran, err)
+				}
+				return
+			}
+			if want := filepath.Join(dir, tt.wantRan) + "\n"; string(ran) != want {
+				t.Fatalf("installed %q (%v), want %q", ran, err, want)
+			}
+		})
+	}
+}
+
 func TestScriptUnitsCarryTheirWidth(t *testing.T) {
 	tests := []struct {
 		name      string

@@ -22,7 +22,7 @@ import (
 // deps satisfy the lockfile through the one sanctioned path
 // (bin/ensure-deps.sh).
 func vitestFilesUnder(module, dir, config string) ([]string, error) {
-	if err := runEnsure(fmt.Sprintf("ensure the npm deps of %s", dir), filepath.Join(module, "bin", "ensure-deps.sh"), dir); err != nil {
+	if err := ensureNpmDeps(module, dir); err != nil {
 		return nil, err
 	}
 	args := []string{"vitest", "list", "--filesOnly", "--json"}

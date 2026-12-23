@@ -250,13 +250,22 @@ node_store_rename_over() {
 }
 
 # node_store_lock ENTRY — take ENTRY's exclusive repair lock, waiting for a
-# live holder and breaking a dead one's. Fails, loudly, when the wait times out.
+# live holder and breaking a dead one's. Fails, loudly, when the wait times out,
+# and at once when the lock cannot be made for any reason but a holder having
+# it: a directory this process may not write never becomes writable by waiting.
 node_store_lock() {
-    local entry="$1" lock holder waited=0 announced=0
+    local entry="$1" lock holder refusal waited=0 announced=0
     local limit="${ZETTEL_NODE_STORE_REPAIR_WAIT_SECS:-900}"
     lock="$(dirname "$entry")/.$(basename "$entry").lock"
     mkdir -p "$(dirname "$entry")"
-    while ! mkdir "$lock" 2>/dev/null; do
+    while ! refusal="$(LC_ALL=C mkdir "$lock" 2>&1)"; do
+        case "$refusal" in
+            *"File exists"*) ;;
+            *)
+                node_store_say "could not take the repair lock $lock: $refusal"
+                return 1
+                ;;
+        esac
         holder="$(cat "$lock/pid" 2>/dev/null || true)"
         if [ -n "$holder" ] && ! kill -0 "$holder" 2>/dev/null; then
             node_store_say "breaking $lock: its holder (pid $holder) is gone"

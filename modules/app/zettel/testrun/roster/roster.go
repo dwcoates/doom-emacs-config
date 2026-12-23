@@ -136,6 +136,12 @@ type Suite struct {
 	// is declared, and refused without it, on any kind but Vitest, or without
 	// an IntegrationConfig (Check).
 	IntegrationEntries []string
+	// NpmDeps is the package (relative to the Zettel module root) whose
+	// installed npm deps a Script suite's script reads. They are made to
+	// satisfy the package's lockfile before the unit starts, since a confined
+	// unit may write no dependency store and so can never install them itself.
+	// Empty is none; any other kind declares none (Check).
+	NpmDeps string
 	// Slots is a Script suite's width: the core slots its one unit holds.
 	// Zero is one slot. A wider suite is told its width in
 	// ZETTEL_UNIT_SLOTS and must cap itself to exactly that many cores.
@@ -327,7 +333,7 @@ var Suites = []Suite{
 	{Name: "push-release-harness", Kind: Script, Path: "bin/test-push-release.sh", Harness: true, Reuse: scripts(fakeGitScripts)},
 	{Name: "land-direct-harness", Kind: Script, Path: "bin/test-land-direct.sh", Harness: true, Reuse: scripts(fakeGitScripts)},
 	{Name: "slack-merged-reaction-harness", Kind: Script, Path: "bin/test-slack-merged-reaction.sh", Harness: true, Reuse: scripts(moduleScripts)},
-	{Name: "deploy-stamp-lib-harness", Kind: Script, Path: "bin/test-lib-deploy-stamp.sh", Harness: true, Reuse: scripts(fakeGitScripts, "agent-shim/claude/shim/package-lock.json")},
+	{Name: "deploy-stamp-lib-harness", Kind: Script, Path: "bin/test-lib-deploy-stamp.sh", Harness: true, NpmDeps: "agent-shim/claude/shim", Reuse: scripts(fakeGitScripts, "agent-shim/claude/shim/package-lock.json")},
 	{Name: "stat-lib-harness", Kind: Script, Path: "bin/test-lib-stat.sh", Harness: true, Reuse: scripts(moduleScripts)},
 	{Name: "build-launcher-harness", Kind: Script, Path: "bin/test-build-launcher.sh", Harness: true, Reuse: scripts(moduleScripts, "requirements.json", "launcher/Bundle/")},
 	{Name: "signing-lib-harness", Kind: Script, Path: "bin/test-lib-signing.sh", Harness: true, Reuse: scripts(moduleScripts, "requirements.json", "wifi-helper/")},
@@ -901,6 +907,9 @@ func Check(suites []Suite) error {
 			errs = append(errs, fmt.Errorf("roster: %s declares no Reuse and no NeverReused reason: declare its inputs, or write why it can never be reused", s.Name))
 		case s.Reuse != nil && s.NeverReused != "":
 			errs = append(errs, fmt.Errorf("roster: %s declares both Reuse and NeverReused", s.Name))
+		}
+		if s.NpmDeps != "" && s.Kind != Script {
+			errs = append(errs, fmt.Errorf("roster: %s declares NpmDeps, which only a Script suite may", s.Name))
 		}
 		if b := s.Batch; b != nil {
 			switch {

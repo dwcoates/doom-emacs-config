@@ -184,6 +184,11 @@ func scriptUnits(l Layout, s roster.Suite) (Units, error) {
 	if s.Slots < 0 {
 		return Units{}, fmt.Errorf("suites: %s has a negative width %d", s.Name, s.Slots)
 	}
+	if s.NpmDeps != "" {
+		if err := ensureNpmDeps(l.Module, filepath.Join(l.Module, s.NpmDeps)); err != nil {
+			return Units{}, err
+		}
+	}
 	u := spec(s.Name, s.Name, filepath.Dir(path), append([]string{path}, s.Args...))
 	u.Slots = s.Slots
 	u.Env = append(u.Env, fmt.Sprintf("%s=%d", UnitSlotsEnv, u.Width()))

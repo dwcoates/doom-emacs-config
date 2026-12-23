@@ -41,17 +41,13 @@ fi
 export GOFLAGS=-mod=mod GOPROXY=off GOTOOLCHAIN=local GOWORK=off
 
 # esbuild comes from the shim's installed dependencies, which the fixtures'
-# packages link to as the real ones link into the shared store. A healthy
-# store entry is read as it stands: only a host without one repairs it
-# (ensure-deps), because that repair waits on the store's lock while other
-# suites install, a wait this harness's own time limit does not allow for.
-# shellcheck source=lib-node-store.sh
-. "$THIS_DIR/lib-node-store.sh"
-SHIM_DIR="$MODULE_DIR/agent-shim/claude/shim"
-NODE_MODULES="$(node_store_entry_for "$SHIM_DIR")/node_modules"
+# packages link to as the real ones link into the shared store. The test runner
+# installs them before this harness starts (the roster's NpmDeps), because its
+# confinement lets this harness write no dependency store.
+NODE_MODULES="$MODULE_DIR/agent-shim/claude/shim/node_modules"
 if [ ! -d "$NODE_MODULES/esbuild" ]; then
-    "$THIS_DIR/ensure-deps.sh" "$SHIM_DIR" >/dev/null
-    NODE_MODULES="$SHIM_DIR/node_modules"
+    echo "test-lib-deploy-stamp.sh: $NODE_MODULES holds no esbuild; run bin/ensure-deps.sh on the shim first" >&2
+    exit 2
 fi
 
 # write ROOT PATH CONTENT — write a fixture file, making its directory.

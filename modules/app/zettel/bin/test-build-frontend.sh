@@ -2174,6 +2174,23 @@ t_ensure_deps_installs_nothing_a_lock_holder_already_installed() {
     rm -rf "$root"
 }
 
+t_ensure_deps_fails_at_once_when_the_install_lock_cannot_be_made() {
+    local root rc=0; root="$(ed_fixture)"
+    # Arrange: the package directory takes no new entry, as a confined run's.
+    chmod a-w "$root/pkg"
+    # Act
+    ZETTEL_NODE_STORE_REPAIR_WAIT_SECS=1 ed_run "$root" || rc=$?
+    chmod u+w "$root/pkg"
+    # Assert
+    if [ "$rc" -ne 0 ] && grep -q "could not take the repair lock .*Permission denied" "$root/stderr" &&
+           ! grep -q "waiting for the repair" "$root/stderr"; then
+        pass "ensure-deps: a lock that cannot be made fails at once"
+    else
+        fail "ensure-deps: a lock that cannot be made fails at once" "rc=$rc $(cat "$root/stderr")"
+    fi
+    rm -rf "$root"
+}
+
 t_ensure_deps_reinstalls_a_tree_an_install_was_cut_short_in() {
     local root; root="$(ed_fixture)"
     # Arrange: a private tree `npm ls` accepts, but with no .package-lock.json,
@@ -2688,6 +2705,7 @@ build_group_dependencies() {
     t_ensure_deps_fails_when_the_install_fails
     t_ensure_deps_installs_nothing_a_lock_holder_already_installed
     t_ensure_deps_reinstalls_a_tree_an_install_was_cut_short_in
+    t_ensure_deps_fails_at_once_when_the_install_lock_cannot_be_made
     t_ensure_deps_releases_the_install_lock
     t_ensure_deps_releases_the_install_lock_when_the_install_fails
     t_ensure_e2e_deps_ensures_every_e2e_package
