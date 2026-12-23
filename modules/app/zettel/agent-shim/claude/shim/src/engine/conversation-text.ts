@@ -25,6 +25,7 @@
  */
 import { conversationv1 } from "../proto.js";
 import { compactionPrompt } from "./compaction.js";
+import { isKeepaliveRecord, type ChainRecord } from "./rollback.js";
 
 /** A record's slice that the renderer reads, as the transcript states it. */
 interface RenderedRecord {
@@ -212,12 +213,14 @@ export function summarizerPrompt(part: SummarizerPart, scope: conversationv1.Ses
  * The permission mode the conversation's own records last state, in the
  * vendor's spelling: the last `user` record on CHAIN that names one, or
  * absence when none does. Read off the LIVE chain, so a rolled-back turn's
- * mode or a dropped branch's is never the session's.
+ * mode or a dropped branch's is never the conversation's. A keep-alive's
+ * record is skipped: the shim wrote it, and it states no choice of anyone's.
  */
-export function chainPermissionMode(chain: readonly { readonly type?: unknown; readonly permissionMode?: unknown }[]): string | undefined {
+export function chainPermissionMode(chain: readonly ChainRecord[]): string | undefined {
   for (let at = chain.length - 1; at >= 0; at--) {
     const record = chain[at];
-    if (record?.type === "user" && typeof record.permissionMode === "string") return record.permissionMode;
+    if (record?.type !== "user" || isKeepaliveRecord(record)) continue;
+    if (typeof record.permissionMode === "string") return record.permissionMode;
   }
   return undefined;
 }

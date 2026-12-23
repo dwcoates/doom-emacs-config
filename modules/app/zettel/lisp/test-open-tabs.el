@@ -283,6 +283,24 @@ collapsed section, `untabbed' for a space's lead that takes no tab: all are
     (should (equal (list (zettel-workspace-open-tabs-holds-p "a") (zettel-workspace-open-tabs-holds-p "b"))
                    '(t nil)))))
 
+(ert-deftest zettel-workspace-test-open-tabs-an-open-in-flight-waits-on-its-page ()
+  "An open asked with a page waits on that page until it is answered."
+  (zettel-workspace-test-open-tabs--with
+    ;; Act
+    (zettel-workspace-test-open-tabs--walk (zettel-workspace-test-open-tabs--row "a"))
+    ;; Assert
+    (should (zettel-workspace-open-tabs-waits-on-page-p "a"))))
+
+(ert-deftest zettel-workspace-test-open-tabs-an-answered-open-waits-on-no-page ()
+  "An answered open waits on its page no longer."
+  (zettel-workspace-test-open-tabs--with
+    ;; Arrange
+    (zettel-workspace-test-open-tabs--walk (zettel-workspace-test-open-tabs--row "a"))
+    ;; Act
+    (zettel-workspace-test-open-tabs--frame (zettel-workspace-test-open-tabs--opened "a" :ready))
+    ;; Assert
+    (should-not (zettel-workspace-open-tabs-waits-on-page-p "a"))))
+
 ;;;; ---- Asking ----
 
 (ert-deftest zettel-workspace-test-open-tabs-one-request-names-every-row-of-a-walk ()

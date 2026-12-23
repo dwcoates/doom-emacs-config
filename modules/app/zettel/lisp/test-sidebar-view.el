@@ -443,6 +443,70 @@ shows."
       (let ((win (zettel-workspace-sidebar-view-show)))
         (should-not (window-parameter win 'mode-line-format))))))
 
+(defmacro zettel-workspace-test-sv--with-fitting (&rest body)
+  "Run BODY with a created sidebar whose web view is made at the selected size.
+As Emacs makes one, the stubbed web view takes the size of the window
+selected at its creation.  Binds `size' to the widget's current size."
+  (declare (indent 0))
+  `(zettel-workspace-test-sv--with-created
+     (zettel-workspace-test-sv--with-frame
+       (let ((size nil))
+         (cl-letf (((symbol-function 'zettel-workspace--frontend-make-webview-buffer)
+                    (lambda (_url)
+                      (setq size (zettel-workspace--frontend-window-body-size (selected-window)))
+                      (with-current-buffer made
+                        (insert (propertize "." 'display '(xwidget :xwidget sidebar-xwidget))))
+                      made))
+                   ((symbol-function 'zettel-workspace--frontend-webview-live-widget)
+                    (lambda (_buf) 'sidebar-xwidget))
+                   ((symbol-function 'zettel-workspace--frontend-widget-size) (lambda (_xw) size))
+                   ((symbol-function 'zettel-workspace--frontend-resize-widget)
+                    (lambda (_xw w h) (setq size (list w h)))))
+           ,@body)))))
+
+(ert-deftest zettel-workspace-test-sv-showing-fits-the-web-view-to-its-window ()
+  "Showing the sidebar fits its web view to the sidebar's window."
+  (zettel-workspace-test-sv--with-fitting
+    ;; Act
+    (let ((win (zettel-workspace-sidebar-view-show)))
+      ;; Assert
+      (should (equal size (zettel-workspace--frontend-window-body-size win))))))
+
+(ert-deftest zettel-workspace-test-sv-showing-a-standing-sidebar-fits-its-web-view ()
+  "Showing a sidebar already on the frame fits a web view left at another size."
+  (zettel-workspace-test-sv--with-fitting
+    ;; Arrange
+    (let ((win (zettel-workspace-sidebar-view-show)))
+      (setq size '(10 10))
+      ;; Act
+      (zettel-workspace-sidebar-view-show)
+      ;; Assert
+      (should (equal size (zettel-workspace--frontend-window-body-size win))))))
+
+(ert-deftest zettel-workspace-test-sv-a-window-resize-refits-the-web-view ()
+  "A resized sidebar window has its web view fitted again."
+  (zettel-workspace-test-sv--with-fitting
+    ;; Arrange
+    (let ((win (zettel-workspace-sidebar-view-show)))
+      (window-resize win 5 t t)
+      ;; Act
+      (zettel-workspace--frontend-fit-webviews)
+      ;; Assert
+      (should (equal size (zettel-workspace--frontend-window-body-size win))))))
+
+(ert-deftest zettel-workspace-test-sv-a-web-view-made-in-another-window-is-fitted ()
+  "A sidebar created while a small window was selected takes its own window's size."
+  (zettel-workspace-test-sv--with-fitting
+    ;; Arrange
+    (select-window (split-window (selected-window) -6 'below))
+    (zettel-workspace-sidebar-view-ensure)
+    (let ((made-at size))
+      ;; Act
+      (let ((win (zettel-workspace-sidebar-view-show)))
+        ;; Assert
+        (should-not (equal made-at (zettel-workspace--frontend-window-body-size win)))
+        (should (equal size (zettel-workspace--frontend-window-body-size win)))))))
+
 (ert-deftest zettel-workspace-test-sv-showing-opens-at-the-configured-width ()
   "The sidebar opens at its fraction of the frame's width."
   (zettel-workspace-test-sv--with-created

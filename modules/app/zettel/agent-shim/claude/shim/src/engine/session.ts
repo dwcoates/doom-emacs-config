@@ -312,6 +312,13 @@ export interface QuerySpec {
   readonly model?: string;
   readonly permissionMode: PermissionModeLike;
   readonly canUseTool: CanUseToolLike;
+  /**
+   * Refuse EVERY tool call with this reason, whatever the permission mode:
+   * `canUseTool` is asked only for the calls the mode does not allow by
+   * itself. Set for a query that must run in a conversation's own mode and
+   * do no work there.
+   */
+  readonly refuseTools?: string;
   readonly abortController: AbortController;
   /** The rewind: resume only THROUGH this record. */
   readonly resumeSessionAt?: string;
@@ -1350,8 +1357,7 @@ export function createEngine(deps: EngineDeps): SessionEngine {
   let autoCompaction: AutoCompaction = "on";
   /**
    * The mode in force. `auto` IS THE UNSTATED MODE (owner ruling 2026-09-14):
-   * a `StartSession{fresh}` that names no mode, and a resume whose transcript
-   * states none, both run under the classifier-gated `auto` rather than the
+   * a `StartSession` that names no mode, fresh or resume, runs under the classifier-gated `auto` rather than the
    * vendor's own `default`. The gate is kept either way — `auto` decides each
    * ask with a model instead of the user — so nothing is dropped by the
    * choice, and `createQuery` therefore always passes `permissionMode: "auto"`
@@ -6653,9 +6659,9 @@ export function createEngine(deps: EngineDeps): SessionEngine {
           `no transcript exists for vendor session ${JSON.stringify(vendorSessionId)} in this workspace`,
         );
       }
-      // A RESUME RESTORES THE CONVERSATION'S OWN POSTURE. The SDK records the
-      // model and permission mode in the transcript but does not restore them,
-      // so the shim passes them itself.
+      // THE MODE IS THE DAEMON'S RECORD, NEVER THE TRANSCRIPT'S, which states
+      // the mode of whatever last wrote to it (endpoint_start_session.proto).
+      if (source.value.permissionMode !== undefined) permissionMode = source.value.permissionMode;
       // THE WORKSPACE'S MODEL OUTRANKS THE TRANSCRIPT'S. A switch nobody has
       // prompted on yet is in no response, so the transcript would bring the
       // session back on the model the user had left; the daemon names the
@@ -6666,11 +6672,6 @@ export function createEngine(deps: EngineDeps): SessionEngine {
       // at the one assignment every launch reads, so no other source of a
       // marker can reach the SDK option either.
       requestedModel = normalizeModel(source.value.model?.name ?? facts.lastModel ?? "");
-      if (facts.lastPermissionMode !== undefined) {
-        permissionMode = fromVendorPermissionMode(
-          facts.lastPermissionMode as PermissionModeLike,
-        );
-      }
       // A CONVERSATION ROLLED BACK TO EMPTY STARTS OVER FRESH. Its transcript
       // holds nothing live (engine/rollback.ts, `liveEnd`), so there is no
       // context to resume or to judge cold: the session binds a newly minted
@@ -7296,9 +7297,8 @@ export function createEngine(deps: EngineDeps): SessionEngine {
           durationMs,
           trigger: "manual",
           atMs: deps.nowMs(),
-          // THE SESSION'S OWN MODE. A resume restores the conversation's
-          // posture from the last `permissionMode` the transcript states, and
-          // the summary line is the LAST record this compaction appends.
+          // THE CONVERSATION'S OWN MODE, so the summary line states no change
+          // of mode; a parked keep-alive runs in the mode it reads here.
           permissionMode: vendorMode,
       });
       appendCompactionLines(transcript, lines);
@@ -8814,6 +8814,8 @@ export function createEngine(deps: EngineDeps): SessionEngine {
    * nothing else of it: the session's turn slot, anchor and identity are
    * never touched.
    */
+  const PARKED_BEAT_TOOL_REFUSAL = "a keep-alive takes no tools";
+
   /** How many parked keep-alives are out: a Hibernate waits for none. */
   let parkedBeatsInFlight = 0;
 
@@ -8829,6 +8831,7 @@ export function createEngine(deps: EngineDeps): SessionEngine {
         cwd: deps.env.cwd,
         nowMs: deps.nowMs,
         spend: measurements.vendorSpend,
+        sessionPermissionMode: () => toVendorPermissionMode(permissionMode),
         createQuery: (spec) =>
           openQuery({
             profile: spec.profile,
@@ -8836,8 +8839,11 @@ export function createEngine(deps: EngineDeps): SessionEngine {
             workspaceName: requireWorkspaceName(),
             ...(spec.resumeSessionAt === undefined ? {} : { resumeSessionAt: spec.resumeSessionAt }),
             ...(spec.model === undefined ? {} : { model: spec.model }),
-            permissionMode: "plan",
-            canUseTool: () => Promise.resolve(denyResult("a keep-alive takes no tools")),
+            permissionMode: spec.permissionMode,
+            // REFUSED TWICE OVER: the vendor asks no gate for a call its mode
+            // allows by itself, and the hook is asked for every call.
+            refuseTools: PARKED_BEAT_TOOL_REFUSAL,
+            canUseTool: () => Promise.resolve(denyResult(PARKED_BEAT_TOOL_REFUSAL)),
             abortController: spec.abortController,
             prompt: spec.prompt,
           }),
@@ -8926,9 +8932,9 @@ export function createEngine(deps: EngineDeps): SessionEngine {
       ...(announcedStart.effectiveModel === undefined
         ? {}
         : { effectiveModel: announcedStart.effectiveModel }),
-      ...(announcedStart.permissionMode === undefined
-        ? {}
-        : { permissionMode: announcedStart.permissionMode }),
+      // THE MODE IN FORCE NOW, not the start's: a daemon records what it
+      // reads here and states it at the next resume.
+      permissionMode,
       modelCatalog: announcedStart.modelCatalog,
       ...servedTurnInFlight(),
       turnsWaiting: servedTurnsWaiting(),

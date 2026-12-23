@@ -162,6 +162,10 @@ export function validateStartSessionRequest(request: shimv1.StartSessionRequest)
             "start_session.resume.cold_remediation",
           );
         }
+        // UNSET is a daemon that predates the field (the unstated mode, `auto`).
+        if (resume.permissionMode !== undefined) {
+          validateAgentPermissionMode(resume.permissionMode, "start_session.resume.permission_mode");
+        }
         resume.rolledBackTurns.forEach((turn, index) => {
           validateTurnId(turn, `start_session.resume.rolled_back_turns[${index}]`);
         });

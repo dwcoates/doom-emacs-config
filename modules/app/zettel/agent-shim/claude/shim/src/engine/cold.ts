@@ -28,8 +28,6 @@
  *     ({@link cacheRequestOf}). Both keys are present on every cached request
  *     in the corpus (7,310 of each across the sampled transcripts).
  *   - the model: that line's `message.model`.
- *   - the permission mode: the last `user` line's `permissionMode` (the vendor
- *     records it per user record and the SDK does not restore it on resume).
  */
 import { readFileSync } from "node:fs";
 import { create } from "@bufbuild/protobuf";
@@ -86,8 +84,6 @@ export interface TranscriptFacts {
   readonly lastRequestAtMs: number;
   /** The model that answered it, when the transcript states one. */
   readonly lastModel?: string;
-  /** The permission mode the last user record ran under, when stated. */
-  readonly lastPermissionMode?: string;
   /** Which ephemeral tier that request bought. */
   readonly cacheTtlMs: number;
   /**
@@ -117,7 +113,6 @@ interface TranscriptUsage {
 export interface TranscriptLine {
   type?: string;
   timestamp?: string;
-  permissionMode?: string;
   isApiErrorMessage?: boolean;
   message?: { model?: string; usage?: TranscriptUsage };
 }
@@ -285,7 +280,6 @@ export function readTranscriptFacts(file: string): TranscriptFacts | undefined {
   let sawUsage = false;
   let lastRequestAtMs = 0;
   let lastModel: string | undefined;
-  let lastPermissionMode: string | undefined;
   let cacheTtlMs = CACHE_TTL_5M_MS;
   let opening: string | undefined;
   let prompts = 0;
@@ -300,9 +294,6 @@ export function readTranscriptFacts(file: string): TranscriptFacts | undefined {
     } catch {
       skipped++;
       continue;
-    }
-    if (record.type === "user" && typeof record.permissionMode === "string") {
-      lastPermissionMode = record.permissionMode;
     }
     // The boundary is LAST-WRITER-WINS in file order: a compaction after a
     // clear means the conversation is no longer resuming empty.
@@ -357,7 +348,6 @@ export function readTranscriptFacts(file: string): TranscriptFacts | undefined {
     cacheTtlMs,
     prompts,
     ...(lastModel === undefined ? {} : { lastModel }),
-    ...(lastPermissionMode === undefined ? {} : { lastPermissionMode }),
     ...(opening === undefined ? {} : { opening }),
     ...(clearedAtMs === undefined ? {} : { clearedAtMs }),
   };

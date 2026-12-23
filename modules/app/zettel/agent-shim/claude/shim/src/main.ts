@@ -900,6 +900,7 @@ export function queryFactory(
           permissionMode: spec.permissionMode,
           canUseTool: spec.canUseTool,
           abortController: spec.abortController,
+          ...(spec.refuseTools === undefined ? {} : { refuseTools: spec.refuseTools }),
           ...(spec.model === undefined ? {} : { model: spec.model }),
           ...(spec.onStderr === undefined ? {} : { onStderr: spec.onStderr }),
           ...(spec.onChildExit === undefined ? {} : { onChildExit: spec.onChildExit }),

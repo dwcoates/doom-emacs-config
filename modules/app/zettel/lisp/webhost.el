@@ -59,6 +59,7 @@
 (require 'json)
 (require 'url-parse)
 
+(declare-function zettel-workspace-open-tabs-waits-on-page-p "open-tabs" (id))
 (declare-function zettel-workspace-persistent-wifi-quiet-p "persistent-wifi" ())
 (declare-function zettel-workspace-sidebar-view-set-quiet "sidebar-view" (quiet))
 (defvar zettel-workspace-persistent-wifi-quiet-functions)
@@ -87,6 +88,7 @@
 (declare-function zettel-workspace--frontend-kill-webview "frontend" (buf))
 (declare-function zettel-workspace-frontend-webview-url "frontend" (ws))
 (declare-function zettel-workspace--ws-by-ref-id "workspace" (id))
+(declare-function zettel-workspace--frontend-window-body-size "frontend" (window))
 (declare-function zettel-workspace-page-unload-wanted-p "page-unload" (ws))
 (declare-function zettel-workspace-page-unload-note-shown "page-unload" (ws))
 (declare-function zettel-workspace-roster-drawn-tab-order "roster" ())
@@ -128,7 +130,8 @@ caller that relied on the page drawing hears here that it never will.")
 What the host should hold.  URL is where the page is held; WHY is the
 reason it was loaded for \(`zettel-workspace-page-report-load-reasons').  A
 DEFERRED page is held but was not handed to the host since its last reload:
-it is handed over when it is shown (`zettel-workspace--webhost-replay').
+it is handed over when something waits on it
+\(`zettel-workspace--webhost-reload-pages').
 THE REASON LIVES WITH THE PAGE, so no page is held without one: a
 restatement reads it here
 \(`zettel-workspace-page-report-restate'), whatever connection asks.")
@@ -911,8 +914,7 @@ The view is NOT recorded in any table; the caller places it."
     (zettel-workspace--webview-watch-load xw 'zettel-workspace--webhost-page-callback)
     ;; A NEW VIEW TAKES THE FEED WINDOW'S SIZE, not the size of whatever
     ;; window was selected when it was made, so it lays out once.
-    (let ((edges (window-inside-pixel-edges window)))
-      (zettel-workspace--frontend-resize-widget xw (- (nth 2 edges) (nth 0 edges)) (- (nth 3 edges) (nth 1 edges))))
+    (apply #'zettel-workspace--frontend-resize-widget xw (zettel-workspace--frontend-window-body-size window))
     (zettel-workspace--webhost-attach view)
     (zettel-workspace--info (zettel-workspace--webhost-answer-ws (list :id id))
                       "elisp.webhost.page-view-created id={id} url={url}" :id id :url url)
@@ -1442,7 +1444,7 @@ the show, so the page can measure it."
         (setq zettel-workspace--webhost-shown id)
         (zettel-workspace--info ws "elisp.webhost.show ws={ws} id={id}" :ws ws :id id)
         ;; A PAGE A RELOAD DEFERRED BOOTS NOW, the one page the show asks for.
-        (zettel-workspace--webhost-hand-over-deferred id)
+        (zettel-workspace--webhost-hand-over-deferred id 'shown)
         (when previous
           (setf (zettel-workspace-webhost-view-pending-switch previous) nil)
           (zettel-workspace--webhost-post-id (zettel-workspace-webhost-view-id previous)
@@ -1751,8 +1753,9 @@ runs per keystroke."
 (defun zettel-workspace--webhost-set-deferred (id deferred)
   "Mark page ID's held entry DEFERRED, or no longer, keeping its URL and reason.
 A DEFERRED PAGE IS HELD HERE WITH NO VIEW: a webapp reload loaded only the
-shown page (`zettel-workspace--webhost-reload-pages'), and this one is loaded
-when it is shown (`zettel-workspace--webhost-hand-over-deferred')."
+pages something waited on (`zettel-workspace--webhost-reload-pages'), and this
+one is loaded when something waits on it
+\(`zettel-workspace--webhost-hand-over-deferred')."
   (when-let ((page (gethash id zettel-workspace--webhost-pages)))
     (puthash id (if deferred
                     (plist-put (copy-sequence page) :deferred t)
@@ -1790,12 +1793,13 @@ nothing."
                     "elisp.webhost.page-deferred id={id}" :id id)
   (zettel-workspace--webhost-restate-page id))
 
-(defun zettel-workspace--webhost-hand-over-deferred (id)
-  "Load page ID now that it is shown, when a reload deferred it.
-Non-nil when it was loaded."
+(defun zettel-workspace--webhost-hand-over-deferred (id why)
+  "Load page ID, when a reload deferred it, now that something waits on it.
+WHY, recorded, is what waits: `shown', `adopting' or `opening'
+\(`zettel-workspace--webhost-waiting').  Non-nil when it was loaded."
   (when (zettel-workspace--webhost-deferred-p id)
     (zettel-workspace--info (zettel-workspace--webhost-answer-ws (list :id id))
-                      "elisp.webhost.page-handed-over id={id} why=shown" :id id)
+                      "elisp.webhost.page-handed-over id={id} why={why}" :id id :why why)
     (zettel-workspace--webhost-set-deferred id nil)
     (zettel-workspace--webhost-point id (zettel-workspace--webhost-page-url id)
                                (list :downtime (zettel-workspace--webhost-take-downtime id)))
@@ -1806,6 +1810,26 @@ Non-nil when it was loaded."
   "Non-nil when page ID\='s workspace has an adopt waiting on its page."
   (let ((ws (zettel-workspace--webhost-ws-of id)))
     (and ws (fboundp 'zettel-workspace-host-adopting-p) (zettel-workspace-host-adopting-p ws))))
+
+(defun zettel-workspace--webhost-waiting (id)
+  "What waits on page ID, or nil when nothing does.
+`shown' when the page is on screen, `adopting' while its workspace\='s adopt
+waits on it, `opening' while its workspace\='s open waits on it to draw
+\(`zettel-workspace-open-tabs-waits-on-page-p')."
+  (cond
+   ((equal id zettel-workspace--webhost-shown) 'shown)
+   ((zettel-workspace--webhost-adopting-p id) 'adopting)
+   ((and (fboundp 'zettel-workspace-open-tabs-waits-on-page-p)
+         (zettel-workspace-open-tabs-waits-on-page-p id))
+    'opening)))
+
+(defun zettel-workspace-webhost-load-for-open (ws)
+  "Load WS\='s held page when a reload deferred it, because WS\='s open is asked.
+The open is answered only once the page draws, and a deferred page draws
+nothing: A PAGE SOMETHING WAITS ON IS NEVER DEFERRED
+\(`zettel-workspace--webhost-reload-pages').  Non-nil when it was loaded."
+  (when-let ((id (zettel-workspace--webhost-id ws)))
+    (zettel-workspace--webhost-hand-over-deferred id 'opening)))
 
 (defun zettel-workspace--webhost-replay ()
   "Hand the chrome view everything it should hold, after a load: it starts empty.
@@ -1827,34 +1851,37 @@ shown, and the log level and quiet state standing."
     (zettel-workspace--webhost-call "setQuiet" t)))
 
 (defun zettel-workspace--webhost-reload-pages (started)
-  "Load the shown page and every page an adopt waits on again, from STARTED,
-and defer every other.
-A RELOAD LOADS THE SHOWN PAGE NOW.  Every other page held before the reload
-stays held here, DEFERRED, with no view: it is loaded only when the user
-shows it, so a page nobody looks at costs nothing until it is shown (owner
-ruling, 2026-11-23).  A PAGE WHOSE WORKSPACE IS MID-ADOPT LOADS AT ONCE TOO:
-the successor\='s rendezvous completes only once the page has called it
-\(2026-10-22 11:14, two adopts timed out behind deferred pages)."
+  "Load every page something waits on again, from STARTED, and defer every other.
+A PAGE SOMETHING WAITS ON IS NEVER DEFERRED, and one found already deferred
+is loaded.  Three things wait on a page (`zettel-workspace--webhost-waiting'):
+  - the user, on the shown page: the page Emacs shows is never left with no
+    view (2026-12-15 11:00, a page held with no view from the build before
+    each page had its own was shown dead, and Emacs reported it held with no
+    page view standing);
+  - an adopt: the successor\='s rendezvous completes only once the page has
+    called it (2026-10-22 11:14, two adopts timed out behind deferred pages);
+  - an open: its tab is held out of the tab order until the page draws, and
+    a deferred page loads only when shown, which such a tab never is
+    (2026-12-22 15:32, three new workspaces could not be selected).
+Every other page held before the reload stays held here, DEFERRED, with no
+view: it is loaded only when the user shows it, so a page nobody looks at
+costs nothing until it is shown (owner ruling, 2026-11-23)."
   (let (ids)
     (maphash (lambda (id _page) (push id ids)) zettel-workspace--webhost-pages)
     (let ((reloaded 0) (deferred 0))
       (dolist (id ids)
-        (cond
-         ;; A SHOWN PAGE A RELOAD FINDS DEFERRED BOOTS NOW, as a show would
-         ;; boot it: the page Emacs shows is never left with no view
-         ;; (2026-12-15 11:00, a page held with no view from the build
-         ;; before each page had its own was shown dead, and Emacs reported
-         ;; it held with no page view standing).
-         ((and (equal id zettel-workspace--webhost-shown) (zettel-workspace--webhost-deferred-p id))
-          (zettel-workspace--webhost-hand-over-deferred id)
-          (setq reloaded (1+ reloaded)))
-         ((zettel-workspace--webhost-deferred-p id))
-         ((or (equal id zettel-workspace--webhost-shown) (zettel-workspace--webhost-adopting-p id))
-          (zettel-workspace--webhost-reload-view (zettel-workspace--webhost-held-view id) started nil)
-          (setq reloaded (1+ reloaded)))
-         (t
-          (zettel-workspace--webhost-defer-page id)
-          (setq deferred (1+ deferred)))))
+        (let ((waiting (zettel-workspace--webhost-waiting id)))
+          (cond
+           ((and waiting (zettel-workspace--webhost-deferred-p id))
+            (zettel-workspace--webhost-hand-over-deferred id waiting)
+            (setq reloaded (1+ reloaded)))
+           ((zettel-workspace--webhost-deferred-p id))
+           (waiting
+            (zettel-workspace--webhost-reload-view (zettel-workspace--webhost-held-view id) started nil)
+            (setq reloaded (1+ reloaded)))
+           (t
+            (zettel-workspace--webhost-defer-page id)
+            (setq deferred (1+ deferred))))))
       (zettel-workspace--info zettel-workspace--webhost-central
                         "elisp.webhost.pages-reloaded reloaded={reloaded} deferred={deferred} reload-started-ms={started}"
                         :reloaded reloaded :deferred deferred :started started))))

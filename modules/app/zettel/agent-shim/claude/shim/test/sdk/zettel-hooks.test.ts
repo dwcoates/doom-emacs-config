@@ -14,6 +14,7 @@ import {
   LIST_AGENTS_WORKSPACES_NOTE,
   SEND_MESSAGE_TOOL,
   zettelHooks,
+  refusingEveryTool,
   listAgentsWorkspacesHook,
   sendMessageFailureHook,
   sendMessageFailureNote,
@@ -246,5 +247,35 @@ describe("sendMessageRecipient", () => {
     // Assert.
     const record = logRecordsSince(before).find((candidate) => candidate.message.includes("without a recipient"));
     expect([record?.level, record?.context.input_type]).toEqual(["error", "object"]);
+  });
+});
+
+describe("refusingEveryTool", () => {
+  it("denies a tool call with the reason given", async () => {
+    // Arrange
+    const hook = refusingEveryTool({}, "a keep-alive takes no tools").PreToolUse?.[0]?.hooks[0];
+
+    // Act
+    const answered = await call(hook as HookCallback, preToolUse({ to: "someone" }));
+
+    // Assert
+    expect(answered).toMatchObject({
+      hookSpecificOutput: { permissionDecision: "deny", permissionDecisionReason: "a keep-alive takes no tools" },
+    });
+  });
+
+  it("matches every tool", () => {
+    expect(refusingEveryTool({}, "no").PreToolUse?.[0]?.matcher).toBeUndefined();
+  });
+
+  it("keeps the hooks it is given", () => {
+    // Arrange
+    const hooks = zettelHooks();
+
+    // Act
+    const refusing = refusingEveryTool(hooks, "no");
+
+    // Assert
+    expect(refusing.PreToolUse?.slice(0, -1)).toEqual(hooks.PreToolUse);
   });
 });

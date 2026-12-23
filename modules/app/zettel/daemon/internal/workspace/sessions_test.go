@@ -4990,6 +4990,7 @@ func TestStartSessionRequest(t *testing.T) {
 			src: source{VendorSessionID: "vendor-1", WorkspaceName: "w1"},
 			want: &shimv1.StartSessionRequest{WorkspaceName: "w1", Source: &shimv1.StartSessionRequest_Resume{Resume: &shimv1.StartSessionResume{
 				VendorSessionId: "vendor-1",
+				PermissionMode:  permissionMode(""),
 				Model:           &conversationv1.AgentModel{Name: "opus"},
 				RolledBackTurns: []*conversationv1.TurnId{{Value: "turn-3"}},
 			}}},
@@ -5005,6 +5006,7 @@ func TestStartSessionRequest(t *testing.T) {
 			src: source{VendorSessionID: "vendor-1", WorkspaceName: "w1"},
 			want: &shimv1.StartSessionRequest{WorkspaceName: "w1", Source: &shimv1.StartSessionRequest_Resume{Resume: &shimv1.StartSessionResume{
 				VendorSessionId: "vendor-1",
+				PermissionMode:  permissionMode(""),
 				InheritedBooks:  []*conversationv1.AgentId{{Value: "book-parent"}, {Value: "book-grandparent"}},
 			}}},
 		},
@@ -5016,10 +5018,22 @@ func TestStartSessionRequest(t *testing.T) {
 			}},
 			want: &shimv1.StartSessionRequest{WorkspaceName: "w1", Source: &shimv1.StartSessionRequest_Resume{Resume: &shimv1.StartSessionResume{
 				VendorSessionId: "vendor-1",
+				PermissionMode:  permissionMode(""),
 				Rebind:          &shimv1.StartSessionRebind{},
 				ColdRemediation: &conversationv1.SessionColdRemediation{
 					Remediation: &conversationv1.SessionColdRemediation_Pay{Pay: &conversationv1.SessionColdPay{}},
 				},
+			}}},
+		},
+		{
+			name: "a resume states the workspace's recorded permission mode",
+			arrange: func(f *fleetFixture, ws ids.WorkspaceID) {
+				f.db.sessions[ws] = wsm.Session{Workspace: ws, VendorSessionID: "vendor-1", PermissionMode: "acceptEdits"}
+			},
+			src: source{VendorSessionID: "vendor-1", WorkspaceName: "w1"},
+			want: &shimv1.StartSessionRequest{WorkspaceName: "w1", Source: &shimv1.StartSessionRequest_Resume{Resume: &shimv1.StartSessionResume{
+				VendorSessionId: "vendor-1",
+				PermissionMode:  permissionMode("acceptEdits"),
 			}}},
 		},
 	}

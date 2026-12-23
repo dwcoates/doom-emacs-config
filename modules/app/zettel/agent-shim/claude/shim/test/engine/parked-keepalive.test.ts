@@ -92,6 +92,7 @@ function beatDeps(lines: Record<string, unknown>[] | undefined, query: ScriptedQ
       cwd,
       nowMs: () => nowMs,
       spend: new VendorSpendLedger(),
+      sessionPermissionMode: () => "acceptEdits" as const,
       createQuery: (spec: ParkedBeatQuery) => {
         built.push(spec);
         prompts.push(spec.prompt[Symbol.asyncIterator]().next());
@@ -229,6 +230,36 @@ describe("one parked keep-alive", () => {
     expect(built[0]?.resumeSessionAt).toBe("a1");
     expect(built[0]?.model).toBe("claude-opus-5");
     expect(built[0]?.profile.kind).toBe("agent");
+  });
+
+  it("runs in the mode the conversation's last real turn ran in, never an earlier keep-alive's", async () => {
+    // Arrange
+    const { deps, built } = beatDeps(
+      [
+        { ...user("p1", null), permissionMode: "auto" },
+        assistant("a1", "p1"),
+        { ...keepalive("k1", "a1"), permissionMode: "plan" },
+        assistant("ka1", "k1"),
+      ],
+      answering(),
+    );
+
+    // Act
+    await beatParkedConversation(deps, parkedRequest());
+
+    // Assert
+    expect(built[0]?.permissionMode).toBe("auto");
+  });
+
+  it("runs in the session's mode when the conversation states none", async () => {
+    // Arrange
+    const { deps, built } = beatDeps([user("p1", null), assistant("a1", "p1")], answering());
+
+    // Act
+    await beatParkedConversation(deps, parkedRequest());
+
+    // Assert
+    expect(built[0]?.permissionMode).toBe("acceptEdits");
   });
 
   it("sends the keep-alive prompt", async () => {

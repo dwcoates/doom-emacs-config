@@ -1470,6 +1470,15 @@ type StartSessionResume struct {
 	// THE DAEMON'S LIST IS THE WHOLE TRUTH at a resume: the shim keeps no
 	// lineage of its own and replaces whatever an earlier start held.
 	InheritedBooks []*v1.AgentId `protobuf:"bytes,7,rep,name=inherited_books,json=inheritedBooks,proto3" json:"inherited_books,omitempty"`
+	// THE PERMISSION MODE THE SESSION RUNS UNDER, as the daemon recorded it.
+	// The shim starts the vendor in it and never reads the mode back from the
+	// transcript: a transcript states the mode of whatever last wrote to it,
+	// which is not the workspace's choice (2026-12-19: a parked keep-alive run
+	// in plan mode left a conversation resuming in plan for three days).
+	//
+	// Always set by the daemon. UNSET (a daemon that predates the field) is the
+	// unstated mode, `auto`, as at a fresh start.
+	PermissionMode *v1.AgentPermissionMode `protobuf:"bytes,8,opt,name=permission_mode,json=permissionMode,proto3" json:"permission_mode,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
 }
@@ -1542,6 +1551,13 @@ func (x *StartSessionResume) GetModel() *v1.AgentModel {
 func (x *StartSessionResume) GetInheritedBooks() []*v1.AgentId {
 	if x != nil {
 		return x.InheritedBooks
+	}
+	return nil
+}
+
+func (x *StartSessionResume) GetPermissionMode() *v1.AgentPermissionMode {
+	if x != nil {
+		return x.PermissionMode
 	}
 	return nil
 }
@@ -2575,14 +2591,15 @@ const file_shim_v1_endpoint_start_session_proto_rawDesc = "" +
 	"\x11StartSessionFresh\x126\n" +
 	"\x05model\x18\x01 \x01(\v2\x1b.conversation.v1.AgentModelH\x00R\x05model\x88\x01\x01\x12M\n" +
 	"\x0fpermission_mode\x18\x02 \x01(\v2$.conversation.v1.AgentPermissionModeR\x0epermissionModeB\b\n" +
-	"\x06_model\"\xd2\x03\n" +
+	"\x06_model\"\xa1\x04\n" +
 	"\x12StartSessionResume\x12*\n" +
 	"\x11vendor_session_id\x18\x01 \x01(\tR\x0fvendorSessionId\x12W\n" +
 	"\x10cold_remediation\x18\x02 \x01(\v2'.conversation.v1.SessionColdRemediationH\x00R\x0fcoldRemediation\x88\x01\x01\x128\n" +
 	"\x06rebind\x18\x03 \x01(\v2\x1b.shim.v1.StartSessionRebindH\x01R\x06rebind\x88\x01\x01\x12C\n" +
 	"\x11rolled_back_turns\x18\x04 \x03(\v2\x17.conversation.v1.TurnIdR\x0frolledBackTurns\x126\n" +
 	"\x05model\x18\x05 \x01(\v2\x1b.conversation.v1.AgentModelH\x02R\x05model\x88\x01\x01\x12A\n" +
-	"\x0finherited_books\x18\a \x03(\v2\x18.conversation.v1.AgentIdR\x0einheritedBooksB\x13\n" +
+	"\x0finherited_books\x18\a \x03(\v2\x18.conversation.v1.AgentIdR\x0einheritedBooks\x12M\n" +
+	"\x0fpermission_mode\x18\b \x01(\v2$.conversation.v1.AgentPermissionModeR\x0epermissionModeB\x13\n" +
 	"\x11_cold_remediationB\t\n" +
 	"\a_rebindB\b\n" +
 	"\x06_modelJ\x04\b\x06\x10\aR\rcarry_summary\"J\n" +
@@ -2723,29 +2740,30 @@ var file_shim_v1_endpoint_start_session_proto_depIdxs = []int32{
 	41, // 27: shim.v1.StartSessionResume.rolled_back_turns:type_name -> conversation.v1.TurnId
 	38, // 28: shim.v1.StartSessionResume.model:type_name -> conversation.v1.AgentModel
 	42, // 29: shim.v1.StartSessionResume.inherited_books:type_name -> conversation.v1.AgentId
-	43, // 30: shim.v1.StartSessionAttach.detached:type_name -> shim.v1.DetachedSession
-	26, // 31: shim.v1.StartSessionResponse.success:type_name -> shim.v1.StartSessionSuccess
-	27, // 32: shim.v1.StartSessionResponse.failure:type_name -> shim.v1.StartSessionFailure
-	42, // 33: shim.v1.StartSessionResponse.book:type_name -> conversation.v1.AgentId
-	44, // 34: shim.v1.StartSessionSuccess.session:type_name -> conversation.v1.SessionStarted
-	45, // 35: shim.v1.StartSessionFailure.cold:type_name -> conversation.v1.SessionCold
-	28, // 36: shim.v1.StartSessionFailure.vendor_start_failed:type_name -> shim.v1.StartSessionVendorStartFailed
-	33, // 37: shim.v1.StartSessionFailure.unknown_session:type_name -> shim.v1.StartSessionUnknownSession
-	34, // 38: shim.v1.StartSessionFailure.already_started:type_name -> shim.v1.StartSessionAlreadyStarted
-	35, // 39: shim.v1.StartSessionFailure.conversation_owned:type_name -> shim.v1.StartSessionConversationOwned
-	37, // 40: shim.v1.StartSessionFailure.lock_holder_unavailable:type_name -> shim.v1.StartSessionLockHolderUnavailable
-	36, // 41: shim.v1.StartSessionFailure.attach_failed:type_name -> shim.v1.StartSessionAttachFailed
-	29, // 42: shim.v1.StartSessionVendorStartFailed.retryable:type_name -> shim.v1.StartSessionVendorStartRetryable
-	32, // 43: shim.v1.StartSessionVendorStartFailed.rejected:type_name -> shim.v1.StartSessionVendorStartRejected
-	30, // 44: shim.v1.StartSessionVendorStartRetryable.network:type_name -> shim.v1.StartSessionVendorStartNetwork
-	31, // 45: shim.v1.StartSessionVendorStartRetryable.vendor:type_name -> shim.v1.StartSessionVendorStartVendor
-	46, // 46: shim.v1.StartSessionVendorStartRejected.api_failure:type_name -> conversation.v1.ApiRequestFailed
-	47, // 47: shim.v1.StartSessionLockHolderUnavailable.failure:type_name -> conversation.v1.LockHolderFailure
-	48, // [48:48] is the sub-list for method output_type
-	48, // [48:48] is the sub-list for method input_type
-	48, // [48:48] is the sub-list for extension type_name
-	48, // [48:48] is the sub-list for extension extendee
-	0,  // [0:48] is the sub-list for field type_name
+	39, // 30: shim.v1.StartSessionResume.permission_mode:type_name -> conversation.v1.AgentPermissionMode
+	43, // 31: shim.v1.StartSessionAttach.detached:type_name -> shim.v1.DetachedSession
+	26, // 32: shim.v1.StartSessionResponse.success:type_name -> shim.v1.StartSessionSuccess
+	27, // 33: shim.v1.StartSessionResponse.failure:type_name -> shim.v1.StartSessionFailure
+	42, // 34: shim.v1.StartSessionResponse.book:type_name -> conversation.v1.AgentId
+	44, // 35: shim.v1.StartSessionSuccess.session:type_name -> conversation.v1.SessionStarted
+	45, // 36: shim.v1.StartSessionFailure.cold:type_name -> conversation.v1.SessionCold
+	28, // 37: shim.v1.StartSessionFailure.vendor_start_failed:type_name -> shim.v1.StartSessionVendorStartFailed
+	33, // 38: shim.v1.StartSessionFailure.unknown_session:type_name -> shim.v1.StartSessionUnknownSession
+	34, // 39: shim.v1.StartSessionFailure.already_started:type_name -> shim.v1.StartSessionAlreadyStarted
+	35, // 40: shim.v1.StartSessionFailure.conversation_owned:type_name -> shim.v1.StartSessionConversationOwned
+	37, // 41: shim.v1.StartSessionFailure.lock_holder_unavailable:type_name -> shim.v1.StartSessionLockHolderUnavailable
+	36, // 42: shim.v1.StartSessionFailure.attach_failed:type_name -> shim.v1.StartSessionAttachFailed
+	29, // 43: shim.v1.StartSessionVendorStartFailed.retryable:type_name -> shim.v1.StartSessionVendorStartRetryable
+	32, // 44: shim.v1.StartSessionVendorStartFailed.rejected:type_name -> shim.v1.StartSessionVendorStartRejected
+	30, // 45: shim.v1.StartSessionVendorStartRetryable.network:type_name -> shim.v1.StartSessionVendorStartNetwork
+	31, // 46: shim.v1.StartSessionVendorStartRetryable.vendor:type_name -> shim.v1.StartSessionVendorStartVendor
+	46, // 47: shim.v1.StartSessionVendorStartRejected.api_failure:type_name -> conversation.v1.ApiRequestFailed
+	47, // 48: shim.v1.StartSessionLockHolderUnavailable.failure:type_name -> conversation.v1.LockHolderFailure
+	49, // [49:49] is the sub-list for method output_type
+	49, // [49:49] is the sub-list for method input_type
+	49, // [49:49] is the sub-list for extension type_name
+	49, // [49:49] is the sub-list for extension extendee
+	0,  // [0:49] is the sub-list for field type_name
 }
 
 func init() { file_shim_v1_endpoint_start_session_proto_init() }

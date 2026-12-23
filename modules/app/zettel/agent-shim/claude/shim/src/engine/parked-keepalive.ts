@@ -11,8 +11,10 @@
  * query owns its identity, its turn slot and its anchor, and a parked
  * conversation is none of those. The query resumes the parked conversation
  * under the profile its own session runs with, because the prompt cache is
- * keyed on the system prompt, sends the keep-alive prompt, reads its one
- * result, and is closed (engine/side-query.ts). Nothing of it is stored: no
+ * keyed on the system prompt, and in the conversation's own permission mode,
+ * so it matches the cached prefix and the vendor records no change of mode in
+ * the transcript. It sends the keep-alive prompt, reads its one result, and is
+ * closed (engine/side-query.ts). Nothing of it is stored: no
  * entry reaches the writer, and the sidecar skips the transcript's keep-alive
  * records by their marker as it skips the session's own.
  *
@@ -29,8 +31,9 @@
  */
 import { conversationv1, type shimv1 } from "../proto.js";
 import { bindLog } from "../log.js";
-import type { QueryLike } from "../sdk/types.js";
+import type { PermissionModeLike, QueryLike } from "../sdk/types.js";
 import { coverageContext, leftContextCached, readTranscriptFacts } from "./cold.js";
+import { chainPermissionMode } from "./conversation-text.js";
 import { anchorLapsesAtMs, keepalivePromptText, transcriptCacheAnchor } from "./keepalive.js";
 import { profileFromProto, type SessionProfile } from "./profile.js";
 import type { PromptQueue } from "./prompt-queue.js";
@@ -56,6 +59,8 @@ export interface ParkedBeatQuery {
   readonly vendorSessionId: string;
   readonly model?: string;
   readonly resumeSessionAt?: string;
+  /** The conversation's own mode. */
+  readonly permissionMode: PermissionModeLike;
   readonly prompt: PromptQueue;
   readonly abortController: AbortController;
 }
@@ -69,6 +74,8 @@ export interface ParkedBeatDeps {
   readonly nowMs: () => number;
   /** Where the beat's vendor calls are counted (engine/vendor-spend.ts). */
   readonly spend: VendorSpendLedger;
+  /** The session's mode in force: the workspace's, which a conversation stating none runs under. */
+  readonly sessionPermissionMode: () => PermissionModeLike;
   /** Build the beat's own query: the session's query factory, with its fixed policy. */
   readonly createQuery: (spec: ParkedBeatQuery) => Promise<QueryLike>;
 }
@@ -117,6 +124,8 @@ export async function beatParkedConversation(
   }
   const resumeSessionAt = parkedResumeAnchor(chain.transcript.chain);
   const profile = profileFromProto(parked.profile);
+  const permissionMode =
+    (chainPermissionMode(chain.transcript.chain) as PermissionModeLike | undefined) ?? deps.sessionPermissionMode();
   parkedKeepaliveCount += 1;
   const asked = await askSideQuery(
     (prompt, abortController) =>
@@ -125,6 +134,7 @@ export async function beatParkedConversation(
         vendorSessionId,
         ...(facts.lastModel === undefined ? {} : { model: facts.lastModel }),
         ...(resumeSessionAt === undefined ? {} : { resumeSessionAt }),
+        permissionMode,
         prompt,
         abortController,
       }),
@@ -135,7 +145,7 @@ export async function beatParkedConversation(
   );
   switch (asked.kind) {
     case "answered":
-      LOGGER.info({ ...context, resume_session_at: resumeSessionAt ?? "" }, "kept the parked conversation's cache warm");
+      LOGGER.info({ ...context, resume_session_at: resumeSessionAt ?? "", permission_mode: permissionMode }, "kept the parked conversation's cache warm");
       return { kind: "sent" };
     case "errorResult":
       return failed(context, `the vendor answered the keep-alive with an error: ${asked.words}`);
