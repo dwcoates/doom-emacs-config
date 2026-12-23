@@ -192,7 +192,6 @@
        ;;(wanderlust +gmail)
 
        :app
-       chess
        ;; Zettel is loaded from config.el via `doom-after-modules-config-hook'
        ;; so its keybindings land AFTER `:config default'+evil-bindings.el (which
        ;; otherwise re-binds `SPC TAB n' to `+workspace/new', shadowing ours).
