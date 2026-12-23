@@ -41,6 +41,21 @@ database() {
         INSERT INTO queue_race_findings VALUES('~/.claude-emacs/merge-logs/b.log');"
 }
 
+test_a_wait_ends_at_its_limit() {
+    local began="$SECONDS"
+    if wait_until 1 "never" false; then return 1; fi
+    [ $((SECONDS - began)) -le 3 ]
+}
+test_an_unanswered_request_is_ended() {
+    # The alarm's own bound is shortened, so the case takes a second.
+    local body; body="$(declare -f ask)"
+    eval "${body/alarm 10/alarm 1}"
+    if ask sleep 30 2>/dev/null; then return 1; fi
+}
+test_a_daemon_is_known_by_the_module_it_was_built_from() {
+    ps() { printf '%s\n' "  11 /m a/daemon/bin/zettel --state-dir /x" "  12 /other/daemon/bin/zettel --state-dir /m a/daemon/bin/zettel --" "  13 /m a/daemon/bin/zettel workspace list"; }
+    [ "$(daemon_processes "/m a")" = 11 ]
+}
 test_a_clone_carries_the_files_and_leaves_the_old_directory() {
     clone_all
     [ "$(cat "$NEW/log/store.log")$(cat "$NEW/state/logs/daemon.log")$(cat "$OLD_CACHE/log/store.log")" = twoonetwo ]

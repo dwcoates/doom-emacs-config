@@ -223,8 +223,10 @@
 
 set -euo pipefail
 
-THIS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-ROOT="$(cd "$THIS_DIR/.." && pwd)"
+# THE PHYSICAL PATH, the one git answers: a checkout reached through a symlink
+# otherwise names its files two ways, and no source tree could be stamped.
+THIS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
+ROOT="$(cd "$THIS_DIR/.." && pwd -P)"
 
 # shellcheck source=lib-deploy-stamp.sh
 . "$THIS_DIR/lib-deploy-stamp.sh"

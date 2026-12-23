@@ -48,7 +48,9 @@ SCRIPT_UNDER_TEST="$THIS_DIR/build-frontend.sh"
 # the cases make a fresh `mktemp -d` per fixture and remove none, so a direct
 # run left one directory per case behind. TMPDIR moves to the root, so every
 # template below and every child lands inside it.
+# It is named by its physical path, as build-frontend.sh names its checkout.
 HARNESS_TMP="$(mktemp -d "${TMPDIR:-/tmp}/test-build-frontend.XXXXXX")"
+HARNESS_TMP="$(cd "$HARNESS_TMP" && pwd -P)"
 trap 'rm -rf "$HARNESS_TMP"' EXIT
 export TMPDIR="$HARNESS_TMP"
 
@@ -1453,6 +1455,22 @@ t_the_checkout_stamp_survives_a_space_in_the_path() {
     rm -rf "$base"
 }
 
+# A checkout reached through a symlink stamps its real path: git answers that
+# one, and a stamp of the other left every source tree unknown.
+t_a_symlinked_checkout_builds_under_its_real_path() {
+    local base; base="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXXXXXX")"
+    mkdir "$base/real"; ln -s "$base/real" "$base/link"
+    make_tree "$base/real"; make_stubs "$base/real/stubs"
+    : > "$base/real/stub.log"
+    run_script "$base/link" daemon >/dev/null
+    if grep -qF -- "builtFrom=$base/real'" "$base/real/stub.log"; then
+        pass "root: a checkout reached through a symlink builds under its real path"
+    else
+        fail "root: a checkout reached through a symlink builds under its real path" "stub.log: $(cat "$base/real/stub.log")"
+    fi
+    rm -rf "$base"
+}
+
 # checkout_stamp_symbol — the linker symbol the daemon's checkout package
 # declares for its stamp, read from the real source.
 checkout_stamp_symbol() {
@@ -2693,6 +2711,7 @@ build_group_revision_staleness() {
     t_every_go_build_goes_through_go_build
     t_every_go_build_passes_one_ldflags
     t_the_checkout_stamp_survives_a_space_in_the_path
+    t_a_symlinked_checkout_builds_under_its_real_path
 }
 
 build_group_healing() {

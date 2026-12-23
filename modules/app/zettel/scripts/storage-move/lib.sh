@@ -19,16 +19,26 @@ HERE_MODULE="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd -P)"
 say() { printf '[move %s] %s\n' "$(date +%H:%M:%S)" "$*"; }
 die() { printf '[move %s] FAILED: %s\n' "$(date +%H:%M:%S)" "$*" >&2; exit 1; }
 
-# wait_until LIMIT WHAT CMD...: run CMD once a second until it succeeds.
+# wait_until LIMIT WHAT CMD...: run CMD once a second until it succeeds, for
+# LIMIT seconds. CMD bounds its own calls (ask).
 wait_until() {
-    local limit="$1" what="$2" waited=0
+    local limit="$1" what="$2" began="$SECONDS"
     shift 2
     until "$@"; do
-        waited=$((waited + 1))
-        [ "$waited" -lt "$limit" ] || return 1
+        [ $((SECONDS - began)) -lt "$limit" ] || return 1
         sleep 1
     done
-    say "$what (after ${waited}s)"
+    say "$what (after $((SECONDS - began))s)"
+}
+
+# ask CMD...: run a request to the daemon, ended after 10 seconds. A daemon's
+# socket holder accepts connections while no daemon serves, so an unbounded
+# request then waits forever. One answers in well under 3s, measured 2026-12-23.
+ask() { perl -e 'alarm 10; exec @ARGV or die "$ARGV[0]: $!\n"' "$@"; }
+
+# daemon_processes MODULE_DIR: the pids of the daemons built from MODULE_DIR.
+daemon_processes() {
+    ps -axo pid=,command= | MODULE_DIR="$1" awk '{ pid = $1; sub(/^ *[0-9]+ /, "") } index($0, ENVIRON["MODULE_DIR"] "/daemon/bin/zettel --") == 1 { print pid }'
 }
 
 # installed_labels: the labels of every Zettel service this user has.

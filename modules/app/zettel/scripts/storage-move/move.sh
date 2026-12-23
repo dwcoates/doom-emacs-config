@@ -21,7 +21,7 @@ stopped() {
     if [ -e "$BACKUP" ]; then
         say "STOPPED with status $1. Roll back with $HERE/rollback.sh"
     else
-        [ -z "$SCHEDULED" ] || "$ZETTEL" call UpdateShutdownSchedule '{"cancel":{}}' || say "the drain could not be cancelled"
+        [ -z "$SCHEDULED" ] || ask "$ZETTEL" call UpdateShutdownSchedule '{"cancel":{}}' || say "the drain could not be cancelled"
         say "STOPPED with status $1. Nothing was moved."
     fi
 }
@@ -37,7 +37,7 @@ NEW="$(zettel_home)"
 [ "$(git -C "$CHECKOUT" rev-parse "$BRANCH")" = "$GATED" ] || die "$BRANCH is not at $GATED, which the full suite passed on"
 git -C "$CHECKOUT" merge-base --is-ancestor master "$BRANCH" || die "$BRANCH does not contain master"
 [ -z "$(git -C "$CHECKOUT" diff --cached --name-only)" ] || die "$CHECKOUT has staged changes"
-queue="$("$ZETTEL" merge-queue status -repository "$CHECKOUT")" || die "the merge queue's status could not be read"
+queue="$(ask "$ZETTEL" merge-queue status -repository "$CHECKOUT")" || die "the merge queue's status could not be read"
 [ "$(jq '[.success.queues[].size | .[]?] | add // 0' <<<"$queue")" -eq 0 ] || die "the merge queue holds merges; let them land first"
 no_unsaved_files
 # The services are installed with the settings Doom's recorded environment
@@ -49,16 +49,16 @@ while IFS='=' read -r name value; do
 done < <(jq -rRn '[inputs | capture("^ *\"(?<s>ZETTEL_[A-Z_]+=.*)\"\\)?$")? | "\"\(.s)\"" | fromjson][]' "$HOME/.config/emacs/.local/env")
 
 # ---- 1. drain, then stop ----
-daemon_gone() { ! "$ZETTEL" call DaemonHealth '{}' >/dev/null 2>&1; }
+daemon_gone() { [ -z "$(daemon_processes "$MODULE")" ]; }
 # The sidebar states of work under way (daemon/internal/resolve/ladder). What
 # else the drain waits for is the daemon's to say, by exiting.
 BUSY="submitting thinking vendor_silent awaiting_response clearing compacting api_retrying merging init finishing"
 at_rest() {
     local found
-    found="$("$ZETTEL" workspace find 2>/dev/null)" || { daemon_gone; return; }
+    found="$(ask "$ZETTEL" workspace find 2>/dev/null)" || { daemon_gone; return; }
     [ "$(jq --arg busy "$BUSY" '[.success[].workspaces[]? | select(.standing.open and (.roster.status.arm as $arm | $busy | split(" ") | index($arm)))] | length' <<<"$found")" -eq 0 ]
 }
-"$ZETTEL" call UpdateShutdownSchedule "{\"schedule\":{\"atMs\":\"$(date +%s)000\",\"reason\":{\"maintenance\":{}}}}"
+ask "$ZETTEL" call UpdateShutdownSchedule "{\"schedule\":{\"atMs\":\"$(date +%s)000\",\"reason\":{\"maintenance\":{}}}}"
 SCHEDULED=1
 say "draining: running turns finish, and new prompts are held"
 wait_until 2700 "no workspace is mid-turn" at_rest || die "turns were still running after 45 minutes; the drain is cancelled"
@@ -97,9 +97,9 @@ git -C "$CHECKOUT" rev-parse master > "$BACKUP/landed"
 
 # ---- 5. start it ----
 open -a "$EMACS_APP"
-serving() { "$ZETTEL" workspace list >/dev/null 2>&1; }
+serving() { ask "$ZETTEL" workspace list >/dev/null 2>&1; }
 wait_until 240 "Zettel's daemon serves" serving || die "the daemon did not serve within 240s"
 land || say "the daemon did not record the landing; the command that does is above"
-"$ZETTEL" workspace prompt "$BRANCH" "The move into Zettel's one home finished. Read its output, verify the running system, and continue the extraction." \
+ask "$ZETTEL" workspace prompt "$BRANCH" "The move into Zettel's one home finished. Read its output, verify the running system, and continue the extraction." \
     || say "the workspace could not be prompted; prompt it by hand"
 say "DONE"

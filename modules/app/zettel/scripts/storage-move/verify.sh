@@ -28,6 +28,9 @@ while IFS= read -r name; do unset "$name"; done < <(compgen -e | grep -E '^(ZETT
 CHECK_HOME="${TMPDIR%/}/Zettel 2"
 export ZETTEL_HOME="$CHECK_HOME"
 export ZETTEL_FORBID_VENDOR_CALLS=1
+# A daemon registers a repository in the temporary directory only when told its
+# test run stands there (daemon/internal/tempdirs).
+export ZETTEL_TEMPORARY_REGISTRATION_TEST_ROOT="$CHECK_HOME"
 export ZETTEL_DEFAULT_CONFIG_DIR="$CHECK_HOME/check/claude"
 export CLAUDE_CONFIG_DIR="$ZETTEL_DEFAULT_CONFIG_DIR"
 REPO="$CHECK_HOME/check/zettel"
@@ -102,13 +105,13 @@ say "built"
 
 # ---- 2. start it, hidden ----
 app_env=()
-for name in ZETTEL_HOME ZETTEL_FORBID_VENDOR_CALLS ZETTEL_DEFAULT_CONFIG_DIR CLAUDE_CONFIG_DIR DOOMDIR DOOMLOCALDIR; do
+for name in ZETTEL_HOME ZETTEL_FORBID_VENDOR_CALLS ZETTEL_TEMPORARY_REGISTRATION_TEST_ROOT ZETTEL_DEFAULT_CONFIG_DIR CLAUDE_CONFIG_DIR DOOMDIR DOOMLOCALDIR; do
     app_env+=(--env "$name=${!name}")
 done
 open -gjn -a "$CHECK_APP" "${app_env[@]}"
-serving() { "$CHECK_ZETTEL" workspace list >/dev/null 2>&1; }
+serving() { ask "$CHECK_ZETTEL" workspace list >/dev/null 2>&1; }
 # A refused launch is final, so it ends the wait at once.
-launch_failed() { grep -hs 'elisp.daemon.launch-failed' "$CHECK_HOME/state/logs/emacs.central.warn.log"; }
+launch_failed() { grep -hsE 'elisp\.daemon\.(launch-failed|exited)' "$CHECK_HOME/state/logs/emacs.central.warn.log"; }
 served_or_failed() { launch_failed >/dev/null || serving; }
 wait_until 240 "the second install's daemon answered" served_or_failed || die "the second install's daemon did not serve within 240s"
 ! launch_failed | cut -c1-1500 || die "the second install's daemon did not start"
