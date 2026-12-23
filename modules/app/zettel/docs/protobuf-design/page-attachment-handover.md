@@ -37,6 +37,11 @@ Design mode: autonomous. Landing: ONE landing, with no compatibility path
     serve.
   - Does not claim: that a page's data comes from that daemon. Data follows the
     workspace's serving row.
+- A page's stream is served by the daemon that accepted it.
+  - Forces: `WatchPage` is never forwarded, whatever workspace its
+    `workspace_page` document names (`opensPage`).
+  - Why: the outgoing daemon ends every page stream once its successor accepts,
+    so a stream sent back to it reopens without end (2026-12-23).
 - A workspace's facts (its views, its page-connected and page-drawn facts) live
   with the daemon that serves the workspace.
   - Forces: a subscription body for a workspace served elsewhere is relayed

@@ -368,6 +368,86 @@ func TestAPageCallIsServedByTheDaemonItsAttachmentNames(t *testing.T) {
 	}
 }
 
+func TestAPagesStreamIsServedByTheDaemonThatAcceptedIt(t *testing.T) {
+	cases := []struct {
+		name     string
+		standing workspace.Standing
+		request  *zettelv1.WatchPageRequest
+	}{
+		{name: "a page of a workspace an older daemon still serves", standing: workspace.StandingNotYetAdopted, request: workspacePageRequest("page-1")},
+		{name: "a page of a workspace handed to the successor", standing: workspace.StandingTransferringAway, request: workspacePageRequest("page-1")},
+		{name: "a page of a workspace this daemon serves", standing: workspace.StandingOwned, request: workspacePageRequest("page-1")},
+		{name: "a page that names no workspace", standing: workspace.StandingNotYetAdopted, request: &zettelv1.WatchPageRequest{Page: "page-1"}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange: every other daemon a routing rule could name.
+			h := newHarness(t, func(d *Deps) {
+				d.Ownership = &fakeOwnership{standing: tc.standing}
+				d.SuccessorAddress = func() string { return "127.0.0.1:9" }
+				d.ServingElsewhere = func(context.Context, ids.WorkspaceID) (string, bool, error) {
+					return "127.0.0.1:8", true, nil
+				}
+			})
+
+			// Act
+			target, ok, err := h.Server.(*server).forwardTarget(context.Background(), "WatchPage", http.Header{}, tc.request)
+
+			// Assert
+			if target != "" || ok || err != nil {
+				t.Fatalf("forwardTarget = (%q, %v, %v), want the page's stream served here", target, ok, err)
+			}
+		})
+	}
+}
+
+// TestAPageOfAWorkspaceStillServedByTheOutgoingDaemonStaysOnTheSuccessor pins
+// the handover of 2026-12-23: the successor accepts on the shared address, the
+// outgoing daemon still serves a busy workspace and has ended its page
+// streams, and that workspace's page reopens at the successor. Sent back to
+// the outgoing daemon it was ended at once and reopened without end; held
+// here, it stands and draws the workspace through a relay.
+func TestAPageOfAWorkspaceStillServedByTheOutgoingDaemonStaysOnTheSuccessor(t *testing.T) {
+	// Arrange
+	outgoing := newHarness(t, func(d *Deps) { d.Instance = "daemon-outgoing" })
+	outgoing.Server.(*server).EndPageStreams()
+	successor := servingElsewhereAt(t, hostOf(t, outgoing))
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	// Act
+	stream, err := successor.Unmarked.WatchPage(ctx, connect.NewRequest(workspacePageRequest("page-1")))
+	if err != nil {
+		t.Fatalf("WatchPage: %v", err)
+	}
+	attached := nextPageFrame(t, cancel, stream).GetAttached()
+
+	// Assert: the successor holds the page, and the outgoing daemon does not.
+	if got := attached.GetAttachment().GetInstance(); got != string(testInstance) {
+		t.Fatalf("the page was attached by %q, want the successor %q", got, testInstance)
+	}
+	if _, held := outgoing.Server.(*server).pageFor("page-1"); held {
+		t.Fatal("the outgoing daemon holds the page's stream, want it held by the successor alone")
+	}
+
+	// Assert: the stream stands, its next frame the workspace's own view
+	// relayed from the outgoing daemon rather than a planned ending.
+	subscribePage(t, ctx, successor, footerSubscription("page-1", attached.GetAttachment()))
+	outgoing.Footer.topic.Publish(footerView(42))
+	next := nextPageFrame(t, cancel, stream)
+	if footerMark(next.GetPush().GetFooter().GetFooter()) != 42 {
+		t.Fatalf("the page was sent %v, want the outgoing daemon's footer", next)
+	}
+}
+
+// workspacePageRequest opens page ID as the harness workspace's page view.
+func workspacePageRequest(id string) *zettelv1.WatchPageRequest {
+	return &zettelv1.WatchPageRequest{
+		Page:     id,
+		Document: &zettelv1.WatchPageRequest_WorkspacePage{WorkspacePage: &zettelv1.WorkspacePageDocument{Workspace: ref()}},
+	}
+}
+
 func TestAnAdoptCallGoesWhereItsWorkspacesRendezvousIs(t *testing.T) {
 	cases := []struct {
 		name      string

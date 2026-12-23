@@ -69,6 +69,11 @@ func (s *server) forwardTarget(ctx context.Context, rpc string, header http.Head
 	if header.Get(ForwardedHeader) != "" {
 		return "", false, nil
 	}
+	// A PAGE'S STREAM IS HELD BY THE DAEMON THAT ACCEPTED IT, before any
+	// routing rule: see opensPage.
+	if opensPage(msg) {
+		return "", false, nil
+	}
 	// A CALL THAT NAMES A DAEMON GOES TO THAT DAEMON, before any workspace
 	// rule: a page call belongs to the daemon holding the page's stream, and
 	// a feed tail to the daemon holding its pin, whichever daemon serves the
@@ -84,6 +89,22 @@ func (s *server) forwardTarget(ctx context.Context, rpc string, header http.Head
 		return "", false, nil
 	}
 	return s.servingTarget(ctx, rpc, ids.WorkspaceID(id))
+}
+
+// opensPage reports whether MSG opens a page's one standing stream, which is
+// served by the daemon that accepted it, whichever daemon serves the
+// workspace its document names.
+//
+// THE DOCUMENT'S WORKSPACE SAYS WHOSE VIEW IT IS, NOT WHO HOLDS THE PAGE. The
+// page's subscriptions are relayed from the daemon serving each workspace
+// (relay.go), so a page attached anywhere draws a workspace served anywhere.
+// Routed by that workspace, a page reopening at the successor was sent back
+// to the outgoing daemon still serving its busy workspace, which ends every
+// page stream it is handed once the successor accepts (EndPageStreams): the
+// page reopened at once, some 160,000 times in 12 minutes (2026-12-23).
+func opensPage(msg proto.Message) bool {
+	_, opens := msg.(*zettelv1.WatchPageRequest)
+	return opens
 }
 
 // requestInstance answers the daemon instance a call names, and whether the

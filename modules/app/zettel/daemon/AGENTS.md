@@ -3330,9 +3330,15 @@ cannot be missed, which is the same guarantee the header flush gives.
 
 Two daemons run side by side at a deploy's handover. A page's stream lives in
 whichever one accepted it, and a workspace is served by whichever one holds
-its serving row. Those are independent, so two rules hold
+its serving row. Those are independent, so these rules hold
 (`docs/protobuf-design/page-attachment-handover.md`):
 
+- **A PAGE'S STREAM IS SERVED BY THE DAEMON THAT ACCEPTED IT.** `WatchPage` is
+  never forwarded (`opensPage`), though a workspace page's document names its
+  workspace: that says whose view the page is, not which daemon holds it.
+  Routed by it, a successor sent the page of a workspace still busy on the
+  outgoing daemon back there, where every page stream is ended at once
+  (`EndPageStreams`), and the page reopened without end (2026-12-23).
 - **A PAGE CALL IS SERVED ONLY BY THE DAEMON THAT ISSUED ITS ATTACHMENT.**
   `PageAttached` issues a `PageAttachment` (this daemon's instance and a
   sequence it never reissues); `SubscribePage` and `UnsubscribePage` echo it.
