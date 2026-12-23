@@ -69,6 +69,9 @@
   (let ((process-environment (cons "ZETTEL_STATE_DIR=s" process-environment)))
     (should-error (zettel-home-state-dir))))
 
+;; Emacs's own server name, declared so the tests bind it dynamically.
+(defvar server-name)
+
 (ert-deftest zettel-test-home-default-keeps-the-servers-name ()
   "The platform's own home leaves Emacs's server under its usual name."
   (let ((process-environment (append '("ZETTEL_HOME") process-environment))

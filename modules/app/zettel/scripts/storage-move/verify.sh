@@ -1,0 +1,114 @@
+#!/usr/bin/env bash
+# verify.sh: run this checkout's commit as a second install, in a home of its
+# own beside the running one, prove it serves, and take it down again. The
+# running install is never touched, so a build that does not come up costs
+# nothing.
+#
+#   verify.sh [--keep]     --keep leaves the second install standing on failure
+#
+# It runs from a clone of its own inside that home: a daemon registers the
+# repository it was built from, and a worktree of the running install's
+# repository would lead it to the running install's main checkout.
+#
+# The second install calls no model (the fake vendor answers), signs in to
+# nothing (its Claude config root is empty), and starts only the services one
+# session needs: the ones that act on the whole machine (Wi-Fi, the test
+# governor, the storage sweeps) stay the running install's alone.
+set -euo pipefail
+KEEP=
+[ "${1:-}" != --keep ] || KEEP=1
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
+# shellcheck source=lib.sh
+. "$HERE/lib.sh"
+# The names a session of the running install exports are not this one's.
+while IFS= read -r name; do unset "$name"; done < <(compgen -e | grep -E '^(ZETTEL_|CLAUDE|MULTI_REPO_|DOOM)')
+# IN THE TEMPORARY DIRECTORY, the one place a run on the fake vendor may keep
+# metrics (daemon/cmd/zettel refuses any other). Its name holds a space, as
+# the real home's path does, and is short, for a socket's path is limited.
+CHECK_HOME="${TMPDIR%/}/Zettel 2"
+export ZETTEL_HOME="$CHECK_HOME"
+export ZETTEL_FORBID_VENDOR_CALLS=1
+export ZETTEL_DEFAULT_CONFIG_DIR="$CHECK_HOME/check/claude"
+export CLAUDE_CONFIG_DIR="$ZETTEL_DEFAULT_CONFIG_DIR"
+REPO="$CHECK_HOME/check/zettel"
+CHECK_MODULE="$REPO/modules/app/zettel"
+export DOOMDIR="$REPO"
+export DOOMLOCALDIR="$CHECK_HOME/check/doom"
+SUFFIX="$(zettel_label_suffix "$CHECK_HOME")"
+[ -n "$SUFFIX" ] || die "$CHECK_HOME has no suffix of its own; it would be the running install"
+CHECK_APP="$CHECK_HOME/Applications/Zettel Emacs.app"
+CHECK_CLIENT="$CHECK_APP/Contents/MacOS/bin/emacsclient"
+CHECK_ZETTEL="$CHECK_MODULE/daemon/bin/zettel"
+
+check_eval() { "$CHECK_CLIENT" -s "server$SUFFIX" --eval "$1"; }
+# Every process of the second install names its home in its command: its
+# programs, its Emacs and its scripts all stand there.
+check_pids() { ps -axo pid=,command= | CHECK_HOME="$CHECK_HOME" awk -v self="$$" 'index($0, ENVIRON["CHECK_HOME"]) && $1 != self { print $1 }'; }
+check_labels() { installed_labels | grep -F "$SUFFIX" || true; }
+
+# stop_all: one pass over what still stands, and whether nothing did. Passes
+# repeat because a script the daemon started may still be bringing a service up.
+stop_all() {
+    local label pids
+    pids="$(check_pids)"
+    # shellcheck disable=SC2086
+    [ -z "$pids" ] || kill -TERM $pids 2>/dev/null || true
+    while IFS= read -r label; do
+        [ -n "$label" ] || continue
+        ! service_held "$label" || service_stop "$label" || say "launchd did not let go of $label"
+        rm "$(service_definition_path "$label")"
+    done <<<"$(check_labels)"
+    [ -z "$pids" ] && [ -z "$(check_labels)" ]
+}
+take_down() {
+    check_eval '(let ((kill-emacs-query-functions nil) (confirm-kill-emacs nil)) (kill-emacs))' >/dev/null 2>&1 || true
+    if ! wait_until 30 "the second install stopped" stop_all; then
+        say "still running: $(check_pids | tr '\n' ' ')"
+        return 1
+    fi
+    rm -rf "$CHECK_HOME"
+}
+ended() {
+    [ "$1" -eq 0 ] && return 0
+    if [ -n "$KEEP" ]; then
+        say "FAILED with status $1; the second install is left standing in $CHECK_HOME"
+    else
+        mkdir -p "$HOME/Library/Logs"
+        rm -rf "$HOME/Library/Logs/zettel-check"
+        cp -R "$CHECK_HOME/state/logs" "$HOME/Library/Logs/zettel-check" 2>/dev/null || true
+        take_down || say "the second install could not be taken down"
+        say "FAILED with status $1; its logs are in ~/Library/Logs/zettel-check"
+    fi
+}
+
+SOURCE="${HERE_MODULE%/modules/app/zettel}"
+COMMIT="$(git -C "$SOURCE" rev-parse HEAD)"
+[ -z "$(git -C "$SOURCE" status --porcelain --untracked-files=no)" ] || die "$SOURCE has uncommitted changes, which a clone would not hold"
+[ ! -e "$CHECK_HOME" ] || die "$CHECK_HOME exists; a check is running, or one was left standing"
+[ -z "$(check_labels)" ] || die "services of a second install are still defined"
+trap 'ended "$?"' EXIT
+
+# ---- 1. build it ----
+mkdir -p "$CHECK_HOME/Applications" "$ZETTEL_DEFAULT_CONFIG_DIR"
+cp -c -R "$EMACS_APP" "$CHECK_HOME/Applications/"
+# Doom's caches, histories and saved sessions are cloned, so the second Emacs
+# writes none of the running one's.
+cp -c -R "$HOME/.config/emacs/.local" "$DOOMLOCALDIR"
+git clone -q --shared "$SOURCE" "$REPO"
+git -C "$REPO" remote remove origin
+git -C "$REPO" checkout -q -B master "$COMMIT"
+"$CHECK_MODULE/bin/build-frontend.sh" >"$CHECK_HOME/check/build.log" 2>&1 || { tail -20 "$CHECK_HOME/check/build.log"; die "the build failed"; }
+say "built"
+
+# ---- 2. start it, hidden ----
+app_env=()
+for name in ZETTEL_HOME ZETTEL_FORBID_VENDOR_CALLS ZETTEL_DEFAULT_CONFIG_DIR CLAUDE_CONFIG_DIR DOOMDIR DOOMLOCALDIR; do
+    app_env+=(--env "$name=${!name}")
+done
+open -gjn -a "$CHECK_APP" "${app_env[@]}"
+serving() { "$CHECK_ZETTEL" workspace list >/dev/null 2>&1; }
+# A refused launch is final, so it ends the wait at once.
+launch_failed() { grep -hs 'elisp.daemon.launch-failed' "$CHECK_HOME/state/logs/emacs.central.warn.log"; }
+served_or_failed() { launch_failed >/dev/null || serving; }
+wait_until 240 "the second install's daemon answered" served_or_failed || die "the second install's daemon did not serve within 240s"
+! launch_failed | cut -c1-1500 || die "the second install's daemon did not start"
