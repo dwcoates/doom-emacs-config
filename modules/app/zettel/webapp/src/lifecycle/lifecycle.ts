@@ -33,9 +33,10 @@
  * again in place at every handover. `no_transfer_announced` is the ORDINARY
  * answer for a page that booted without a handover, so it is a debug line and
  * never an alarm; `not_yet_adopted` is the successor still finishing its
- * rendezvous and is retried with backoff, inside `adoptAtBoot` alone; every
- * other arm is a boot failure, because a page that cannot be adopted cannot
- * honestly show a workspace. The page's streams and calls never meet
+ * rendezvous, or retrying an attempt that failed, and is retried with backoff
+ * inside the one adoption loop (`adopt`); every other arm is a failure,
+ * because a page that cannot be adopted cannot honestly show a workspace. A
+ * call that failed at the transport fails a boot, and is asked again in place. The page's streams and calls never meet
  * `not_yet_adopted`: the in-place adoption holds the context's adoption latch
  * from the move until `AdoptWebWorkspace` answers, and every stream reopen and
  * every unary call but `AdoptWebWorkspace` itself made while it is held waits
@@ -234,7 +235,7 @@ export function startLifecycle(ctx: AppContext, deps: LifecycleDeps): Handle {
         goQuiet(address);
       },
       (err: unknown) => {
-        // `adoptAtBoot` recorded and reported the refusal it threw; a page
+        // `adopt` recorded and reported the refusal it threw; a page
         // whose workspace could not be adopted cannot honestly show it.
         moving = false;
         ctx.adoptionSettled();
@@ -609,9 +610,20 @@ export class AdoptionFailed extends Error {
  * `no_transfer_announced` IS THE ORDINARY ANSWER — most boots are not
  * handovers — so it resolves quietly at debug and is never an alarm.
  */
-export async function adoptAtBoot(
+export function adoptAtBoot(ctx: AppContext, backoff: AdoptBackoff = {}): Promise<AdoptedPage> {
+  return adopt(ctx, backoff, "fail");
+}
+
+/**
+ * The one adoption loop, for a boot and for a move in place. ON_TRANSPORT is
+ * what a call that failed at the transport means to the caller: a boot fails
+ * there (`fail`), and a page moving in place asks again within the same budget
+ * (`retry`), since the daemon it asks is one that a handover is replacing.
+ */
+async function adopt(
   ctx: AppContext,
-  backoff: AdoptBackoff = {},
+  backoff: AdoptBackoff,
+  onTransport: "fail" | "retry",
 ): Promise<AdoptedPage> {
   const initialMs = backoff.initialMs ?? ADOPT_INITIAL_MS;
   const maxMs = backoff.maxMs ?? ADOPT_MAX_MS;
@@ -622,6 +634,21 @@ export async function adoptAtBoot(
   log.debug("adopting this workspace on the daemon this page booted against", {
     operation: "lifecycle.adopt-at-boot",
   });
+
+  /** Wait out one backoff step for ARM, or give up once the budget is spent. */
+  const waitOrGiveUp = async (arm: string, detail: string): Promise<void> => {
+    if (ctx.ticker.now() - startedAt >= budgetMs) {
+      log.error("the workspace was still not adopted after {budget}: {detail}", { operation: "lifecycle.adopt-gave-up", context: { arm } }, { budget: formatElapsed(budgetMs), detail });
+      ctx.failures.report(controlPlaneFailed("adopt web workspace", detail));
+      throw new AdoptionFailed(arm, detail);
+    }
+    log.info("this workspace is not adopted yet; retrying in {wait_ms} ms", {
+      operation: "lifecycle.adopt-retry",
+      context: { arm, backoff_ms: waitMs },
+    }, { wait_ms: waitMs });
+    await new Promise<void>((resolve) => setTimeout(resolve, waitMs));
+    waitMs = Math.min(waitMs * 2, maxMs);
+  };
 
   for (;;) {
     let response;
@@ -640,10 +667,17 @@ export async function adoptAtBoot(
       // as one: the daemon answered, and what it said this build cannot read.
       // It propagates as itself so the boot names the real fault.
       if (isMalformedView(err)) throw err;
+      const detail = ConnectError.from(err).rawMessage;
+      // A page moving in place asks again: the daemon that took its call may
+      // have exited holding it. Taking one failed call as final left the page
+      // with every stream closed for good (2026-12-23 13:54:02).
+      if (onTransport === "retry") {
+        await waitOrGiveUp("transport", detail);
+        continue;
+      }
       // The transport failed at boot, which is not a rendezvous still running:
       // there is nothing to wait for, so the page fails where the fault is.
-      const connectError = ConnectError.from(err);
-      throw new AdoptionFailed("transport", connectError.rawMessage);
+      throw new AdoptionFailed("transport", detail);
     }
     const result = requireCase(response.result, "AdoptWebWorkspaceResponse.result");
     if (result.case === "success") {
@@ -686,18 +720,7 @@ export async function adoptAtBoot(
       throw new AdoptionFailed(outcome.arm, outcome.detail);
     }
     // RETRY: the successor is still finishing its rendezvous.
-    if (ctx.ticker.now() - startedAt >= budgetMs) {
-      const detail = `the daemon was still adopting after ${formatElapsed(budgetMs)}`;
-      log.error("the daemon was still adopting after {budget}", { operation: "lifecycle.adopt-gave-up", context: { arm: outcome.arm } }, { budget: formatElapsed(budgetMs) });
-      ctx.failures.report(controlPlaneFailed("adopt web workspace", detail));
-      throw new AdoptionFailed(outcome.arm, detail);
-    }
-    log.info("the daemon is still adopting this workspace; retrying in {wait_ms} ms", {
-      operation: "lifecycle.adopt-retry",
-      context: { arm: outcome.arm, backoff_ms: waitMs },
-    }, { wait_ms: waitMs });
-    await new Promise<void>((resolve) => setTimeout(resolve, waitMs));
-    waitMs = Math.min(waitMs * 2, maxMs);
+    await waitOrGiveUp(outcome.arm, `the daemon was still adopting after ${formatElapsed(budgetMs)}`);
   }
 }
 
@@ -712,14 +735,15 @@ export async function adoptAtBoot(
  * this page). `other-build` is an adoption by a daemon serving another
  * webapp, whose frames this page has no descriptor for: the page goes quiet
  * and the deploy's host reload brings it onto that build. A refusal throws, as
- * the boot's does.
+ * the boot's does. A call that failed at the transport is asked again, which
+ * the boot does not do (`adopt`).
  */
 export async function adoptInPlace(
   ctx: AppContext,
   build: string,
   backoff: AdoptBackoff = {},
 ): Promise<"rehomed" | "other-build"> {
-  const adopted = await adoptAtBoot(ctx, backoff);
+  const adopted = await adopt(ctx, backoff, "retry");
   if (adopted.outcome !== "adopted") return "rehomed";
   return adopted.webappBuild === build ? "rehomed" : "other-build";
 }

@@ -48,7 +48,9 @@ rules/                    the rule tests (the webapp-rules suite), mirroring tes
 4. `adoptAtBoot(ctx)` — BEFORE any view stream. A joining daemon refuses every
    per-workspace rpc with `not_yet_adopted` until its rendezvous finishes, so
    adopting first turns a race into a wait. A terminal refusal throws
-   `AdoptionFailed`, which the boot mints as `boot_failed`.
+   `AdoptionFailed`, which the boot mints as `boot_failed`. A page moving in
+   place (`adoptInPlace`) runs the same loop, and also asks again after a call
+   that failed at the transport, which a boot fails on.
 5. the mounts, in index.html's own top-to-bottom order, with two forced
    exceptions: the login overlay precedes the topbar's `watch` (whose account
    control opens it), and the feed precedes the footer (whose jump rows reveal
