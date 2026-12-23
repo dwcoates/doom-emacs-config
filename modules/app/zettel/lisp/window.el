@@ -66,7 +66,6 @@
 (defvar zettel-workspace-input-height-fraction)
 (defvar zettel-workspace-input-height-line-offset)
 (declare-function zettel-workspace-window-sizes-get "window-sizes")
-(declare-function zettel-workspace-window-sizes-note "window-sizes")
 (defvar zettel-workspace-input-border-width)
 (defvar zettel-workspace-host-update-functions)
 
@@ -486,7 +485,6 @@ and never the request."
               ;; one, or the next rebalance would put the old one back.
               (when (window-preserved-size win)
                 (window-preserve-size win nil t))
-              (zettel-workspace-window-sizes-note 'input win)
               (zettel-workspace--log log-ws
                                "window--apply-height: outcome=resized window={window} from={from} to={to} actual={actual}"
                                :window (prin1-to-string win) :from actual :to target :actual (window-pixel-height win)))
@@ -863,8 +861,8 @@ host sends it on only when it changed."
 
 (defun zettel-workspace-window-settle-input-height (frame)
   "Put FRAME's composer, and the gates' height, on the one composer height.
-Run by the resize observer (`zettel-workspace-window-sizes-observe') after it
-stored what the user chose, so a composer dragged between two whole lines
+Run by `zettel-workspace-window-sizes-observe' at every layout change, after a
+user's resize was stored, so a composer dragged between two whole lines
 snaps to the nearest, and every gate follows the resize at once, standing
 or not.  A frame showing no panel is left alone, and so is every frame
 while a minibuffer is open: it takes its room from the panels, and its

@@ -347,13 +347,20 @@ func openPageView(t *testing.T, h *harness, ctx context.Context, page string, ws
 	return openEditorPageView(t, h, ctx, page, ws, nil)
 }
 
+// workspacePageRequest opens page ID's stream as the workspace page DOCUMENT
+// states.
+func workspacePageRequest(id string, document *zettelv1.WorkspacePageDocument) *zettelv1.WatchPageRequest {
+	return &zettelv1.WatchPageRequest{
+		Page:     id,
+		Document: &zettelv1.WatchPageRequest_WorkspacePage{WorkspacePage: document},
+	}
+}
+
 // openEditorPageView opens a page view's stream of WS that EDITOR's web view
 // holds, and reads its attachment latch, so the held-page table counts it.
 func openEditorPageView(t *testing.T, h *harness, ctx context.Context, page string, ws *workspacev1.WorkspaceRef, editor *zettelv1.EditorInstance) *connect.ServerStreamForClient[zettelv1.WatchPageResponse] {
 	t.Helper()
-	stream, err := h.Client.WatchPage(ctx, connect.NewRequest(&zettelv1.WatchPageRequest{
-		Page: page, Document: &zettelv1.WatchPageRequest_WorkspacePage{WorkspacePage: &zettelv1.WorkspacePageDocument{Workspace: ws, Editor: editor}},
-	}))
+	stream, err := h.Client.WatchPage(ctx, connect.NewRequest(workspacePageRequest(page, &zettelv1.WorkspacePageDocument{Workspace: ws, Editor: editor})))
 	if err != nil {
 		t.Fatalf("open the page view's stream: %v", err)
 	}
@@ -400,9 +407,7 @@ func TestAMalformedPageViewIsRefused(t *testing.T) {
 			h := newHarness(t)
 
 			// Act
-			stream, err := h.Client.WatchPage(context.Background(), connect.NewRequest(&zettelv1.WatchPageRequest{
-				Page: "page-1", Document: &zettelv1.WatchPageRequest_WorkspacePage{WorkspacePage: tt.document},
-			}))
+			stream, err := h.Client.WatchPage(context.Background(), connect.NewRequest(workspacePageRequest("page-1", tt.document)))
 			if err == nil && stream.Receive() {
 				t.Fatal("the malformed page view attached")
 			}
