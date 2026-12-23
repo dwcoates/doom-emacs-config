@@ -44,12 +44,12 @@
         {
           "from": "en_US-custom.aff",
           "to": "en_US-scowl80.aff",
-          "sha256": "f272dbc2528af36bb51d2dcf87fbedc044cb07c253d5a43a823b4654c5268de4"
+          "sha256": "a8572c217f9ba66f0ad55b9b0610d58d475bad1f7cfaba8f62980f5b8116521f"
         },
         {
           "from": "en_US-custom.dic",
           "to": "en_US-scowl80.dic",
-          "sha256": "ed356f00d0731262c8f12edc676cc5e48564e65ded657820bac5c979e0a3b1fe"
+          "sha256": "9ca5fdbf6dcb0c2867d42716c5c9575dd0daf3b3f37c1fb1a0cdcb0544ed85b6"
         }
       ]
     }
