@@ -57,10 +57,10 @@ func TestStartRuntimeProfilingRefusesAMissingHome(t *testing.T) {
 	// Arrange
 	log, _ := storePprofLogger()
 	getenv := func(string) string { return "" }
-	home := func() (string, error) { return "", errors.New("no home") }
+	t.Setenv("HOME", "")
 
 	// Act
-	_, err := startRuntimeProfiling(log, getenv, home)
+	_, err := startRuntimeProfiling(log, getenv)
 
 	// Assert
 	if err == nil {
@@ -78,7 +78,7 @@ func TestStartRuntimeProfilingStopsCleanlyWithNoSession(t *testing.T) {
 		}
 		return ""
 	}
-	stop, err := startRuntimeProfiling(log, getenv, os.UserHomeDir)
+	stop, err := startRuntimeProfiling(log, getenv)
 	if err != nil {
 		t.Fatalf("startRuntimeProfiling: %v", err)
 	}

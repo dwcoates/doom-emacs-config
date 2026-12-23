@@ -16,7 +16,7 @@
 // Flags (the launchd plists reference these):
 //
 //	--store-socket     store UDS path (default $ZETTEL_STORE_SOCKET, else …/sock/store.sock)
-//	--state-dir        Zettel state root (default $ZETTEL_STATE_DIR, else ~/.claude-emacs)
+//	--state-dir        Zettel state root (default $ZETTEL_STATE_DIR, else state under Zettel's home)
 //	--config-roots     comma-separated config roots (default ~/.claude; the service passes every root, requirements.json)
 //	--spool-root       task-spool root (/tmp; resolves claude-<uid>/… itself)
 //	--log              size-capped rotating log file
@@ -70,6 +70,7 @@ import (
 
 	sharedlogging "zettel/logging"
 	"zettel/logging/buildreport"
+	"zettel/logging/zettelhome"
 )
 
 // Defaults for the two loop intervals. Polling is frequent because it is what
@@ -94,12 +95,6 @@ const StoreSocketEnv = "ZETTEL_STORE_SOCKET"
 // An explicit --state-dir beats it, exactly as --store-socket beats its env.
 const StateDirEnv = "ZETTEL_STATE_DIR"
 
-// DefaultStateDirName is the state root's location under the home directory
-// when neither the flag nor the environment names one. It is the daemon's
-// stateroot.DefaultDirName, restated here because this module cannot import the
-// daemon; the two are documented on each other and move together or not at all.
-const DefaultStateDirName = ".claude-emacs"
-
 // The env vars that stand in for the LOST policy's four window flags. An
 // explicit flag beats the env, exactly as --store-socket does.
 const (
@@ -121,13 +116,17 @@ const (
 )
 
 func main() {
-	base := defaultCacheDir()
-	storeSocket := flag.String("store-socket", defaultStoreSocket(base), "store UDS path (default $"+StoreSocketEnv+")")
+	home, err := zettelhome.Resolve()
+	if err != nil {
+		reportFatal(bootstrapError{err}, os.Stderr)
+		os.Exit(1)
+	}
+	storeSocket := flag.String("store-socket", defaultStoreSocket(home), "store UDS path (default $"+StoreSocketEnv+")")
 	stateDir := flag.String("state-dir", "",
-		"Zettel state root holding the shim's identity records (default $"+StateDirEnv+", else ~/"+DefaultStateDirName+")")
+		"Zettel state root holding the shim's identity records (default $"+StateDirEnv+", else the state directory of Zettel's home)")
 	configRoots := flag.String("config-roots", "~/.claude", "comma-separated config roots (the service passes every Claude config root the installer knows)")
 	spoolRoot := flag.String("spool-root", "/tmp", "task-spool root (resolves claude-<uid>/ itself)")
-	logPath := flag.String("log", filepath.Join(base, "log", "shim-claude-sidecar.log"), "log file path (size-capped, rotated into N generations)")
+	logPath := flag.String("log", filepath.Join(home.Log(), "shim-claude-sidecar.log"), "log file path (size-capped, rotated into N generations)")
 	pollInterval := flag.Duration("poll-interval", DefaultPollInterval, "how often each watched file is polled, and how often the directory-change probe looks for new files")
 	rescanInterval := flag.Duration("rescan-interval", DefaultRescanInterval, "how often the full discovery enumeration runs")
 	// The LOST windows are STRINGS rather than flag.Duration values because
@@ -180,7 +179,7 @@ func main() {
 	options := Options{
 		LockDir:            lockDir,
 		StoreSocket:        *storeSocket,
-		StateDir:           resolveStateDir(*stateDir),
+		StateDir:           resolveStateDir(*stateDir, home),
 		ConfigRoots:        parseRoots(*configRoots),
 		SpoolRoot:          *spoolRoot,
 		PollInterval:       *pollInterval,
@@ -226,7 +225,7 @@ type Options struct {
 	// MetricsRoot is the always-on metrics surface's root. Empty is OFF.
 	MetricsRoot string
 	// LockDir is the kernel-lock directory the shims hold their workspace locks
-	// in ($ZETTEL_LOCK_DIR, else ~/.cache/zettel/run). A held lock is
+	// in ($ZETTEL_LOCK_DIR, else run under Zettel's home). A held lock is
 	// what makes a workspace ACTIVE, and only an active workspace's files are
 	// watched (active.go). Required.
 	LockDir string
@@ -355,34 +354,22 @@ func resolveBackoffOptions(min, max durationSource) (time.Duration, time.Duratio
 }
 
 // resolveStateDir answers the state root: the flag when the operator passed one,
-// else $ZETTEL_STATE_DIR, else $HOME/.claude-emacs — the same precedence the
+// else HOME's (which reads $ZETTEL_STATE_DIR first): the same precedence the
 // daemon's stateroot.Root applies, so both processes resolve one root.
-//
-// A HOME THAT CANNOT BE RESOLVED answers empty. openLogger refuses that state
-// before opening the durable sink because file-scoped diagnostics now require
-// daemon.addr beneath the same root; running without it would silently discard
-// every workspace diagnostic.
-func resolveStateDir(flagValue string) string {
+func resolveStateDir(flagValue string, home zettelhome.Home) string {
 	if dir := strings.TrimSpace(flagValue); dir != "" {
 		return expandHome(dir)
 	}
-	if dir := strings.TrimSpace(os.Getenv(StateDirEnv)); dir != "" {
-		return expandHome(dir)
-	}
-	home, err := os.UserHomeDir()
-	if err != nil {
-		return ""
-	}
-	return filepath.Join(home, DefaultStateDirName)
+	return home.State()
 }
 
 // defaultStoreSocket resolves the store socket's default: the shared env var
-// when it is set, otherwise the cache-dir path both services agree on.
-func defaultStoreSocket(base string) string {
+// when it is set, otherwise the home's own, which both services agree on.
+func defaultStoreSocket(home zettelhome.Home) string {
 	if socket := os.Getenv(StoreSocketEnv); socket != "" {
 		return socket
 	}
-	return filepath.Join(base, "sock", "store.sock")
+	return home.Socket("store.sock")
 }
 
 // reportFatal writes only bootstrap failures, because every post-bootstrap
@@ -566,7 +553,7 @@ func runWithLogger(options Options, logf *logging.Bound, stop <-chan os.Signal) 
 	defer closeMetricsSurface(metricsSurface, logf)
 	// RUNTIME PROFILING is armed beside the surface: a session the collector
 	// opens (bin/profile-zettel.sh) starts it on SIGWINCH without a restart.
-	stopProfiling, err := startRuntimeProfiling(logf, os.Getenv, os.UserHomeDir)
+	stopProfiling, err := startRuntimeProfiling(logf, os.Getenv)
 	if err != nil {
 		logf.With(logging.Context{Operation: "profiling.arm", Level: "error"}).Log("arming the runtime profiler failed: {cause}", logging.Values{"cause": err.Error()})
 		return err
@@ -622,15 +609,4 @@ func expandHome(path string) string {
 		}
 	}
 	return path
-}
-
-func defaultCacheDir() string {
-	if dir := os.Getenv("XDG_CACHE_HOME"); dir != "" {
-		return filepath.Join(dir, "zettel")
-	}
-	home, err := os.UserHomeDir()
-	if err != nil {
-		home = os.TempDir()
-	}
-	return filepath.Join(home, ".cache", "zettel")
 }

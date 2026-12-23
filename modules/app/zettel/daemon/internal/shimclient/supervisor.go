@@ -63,7 +63,7 @@ const shimWarningsFD = 6
 // ShimReadyBound is how long a spawned shim has, from its spawn gate opening,
 // to report itself listening on the readiness pipe before the bring-up fails.
 //
-// MEASURED (2026-10-14, every live spawn in ~/.claude-emacs/logs, 8795
+// MEASURED (2026-10-14, every live spawn in $ZETTEL_HOME/state/logs, 8795
 // spawns, "shim spawned" to "shim reported healthy" -- which ALSO includes the
 // dial ladder's overshoot, so it bounds the true readiness latency from
 // above): p50 162ms, p99 1.71s, max 6.62s, the slow tail all in mass boots of

@@ -39,6 +39,7 @@ import (
 	"zettel/logging/hostpower"
 	"zettel/logging/logsite"
 	"zettel/logging/sockethold"
+	"zettel/logging/zettelhome"
 )
 
 // process is what the boot spine resolved before any component was built. It is
@@ -164,9 +165,9 @@ func declaredHolders(log dlog.Logger, workRoot string, on features.Set) ([]holde
 	if err != nil {
 		return nil, nil, fmt.Errorf("zettel: the checkout whose requirements declare the socket holders: %w", err)
 	}
-	home, err := os.UserHomeDir()
+	home, err := zettelhome.Resolve()
 	if err != nil {
-		return nil, nil, fmt.Errorf("zettel: the home directory a holder's control socket expands against: %w", err)
+		return nil, nil, fmt.Errorf("zettel: the home the socket holders' paths stand under: %w", err)
 	}
 	holders, err := holderensure.Declared(root, home, on)
 	if err != nil {
@@ -308,7 +309,7 @@ func run(ctx context.Context, opts options, h hooks) error {
 
 	// RUNTIME PROFILING is armed beside the surface: a session the collector
 	// opens (bin/profile-zettel.sh) starts it on SIGWINCH without a restart.
-	stopProfiling, err := startRuntimeProfiling(log, levelWindow, os.Getenv, os.UserHomeDir)
+	stopProfiling, err := startRuntimeProfiling(log, levelWindow, os.Getenv)
 	if err != nil {
 		log.Error("daemon.cmd.profiling", "the runtime profiler could not be armed", dlog.Context{"error": err.Error()})
 		return err

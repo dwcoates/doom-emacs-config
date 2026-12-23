@@ -156,7 +156,7 @@ func TestRealtestStartTheEditor(t *testing.T) {
 	}
 	runDir := os.Getenv(outEnv)
 	if runDir == "" {
-		runDir = filepath.Join(home, ".claude-emacs", "realtest",
+		runDir = filepath.Join(ownerHome(home).State(), "realtest",
 			fmt.Sprintf("realtest-1-%s", time.Now().Format("20060102-150405")))
 	}
 	if err := os.MkdirAll(runDir, 0o755); err != nil {
@@ -172,7 +172,7 @@ func TestRealtestStartTheEditor(t *testing.T) {
 	t.Logf("emacs server socket: %s", socket)
 	t.Logf("emacsclient: %s", EmacsClientPath)
 
-	stateDir := filepath.Join(home, ".claude-emacs")
+	stateDir := ownerHome(home).State()
 	openWorkspaces, closedWorkspaces, err := ReadWorkspaces(ctx, StateDBPath(stateDir))
 	if err != nil {
 		t.Fatalf("read the workspaces the state database holds: %v", err)

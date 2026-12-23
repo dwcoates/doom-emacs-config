@@ -29,6 +29,7 @@ import (
 	"strings"
 
 	"zettel/logging/recordlog"
+	"zettel/logging/zettelhome"
 )
 
 // The services that report through this package, by the name their report
@@ -85,22 +86,22 @@ type Report struct {
 }
 
 // DirEnv redirects the run directory. It is the variable that already
-// redirects ~/.cache/zettel/run for the kernel locks, because the reports
+// redirects the run directory for the kernel locks, because the reports
 // live beside them: a harness that isolates one isolates the other, and a test
 // service can never overwrite the report the owner's own store wrote.
 const DirEnv = "ZETTEL_LOCK_DIR"
 
 // ResolveDir is the run directory the reports live in: DirEnv when it is set,
-// else ~/.cache/zettel/run. getenv is os.Getenv in production.
+// else run under Zettel's home. getenv is os.Getenv in production.
 func ResolveDir(getenv func(string) string) (string, error) {
 	if dir := getenv(DirEnv); dir != "" {
 		return dir, nil
 	}
-	home, err := os.UserHomeDir()
+	home, err := zettelhome.ResolveWith(getenv)
 	if err != nil {
-		return "", fmt.Errorf("buildreport: resolve the home directory: %w", err)
+		return "", fmt.Errorf("buildreport: %w", err)
 	}
-	return filepath.Join(home, ".cache", "zettel", "run"), nil
+	return home.Run(), nil
 }
 
 // Path is where SERVICE's report lives under DIR.

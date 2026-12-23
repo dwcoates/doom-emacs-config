@@ -31,6 +31,7 @@ import (
 	"path/filepath"
 	"regexp"
 
+	"zettel/logging/zettelhome"
 	"zettel/testrun/internal/atomicfile"
 )
 
@@ -56,11 +57,11 @@ func DefaultSeedDir() (string, error) {
 	if p := os.Getenv(SeedsEnv); p != "" {
 		return p, nil
 	}
-	home, err := os.UserHomeDir()
+	home, err := zettelhome.Resolve()
 	if err != nil {
-		return "", fmt.Errorf("typecheck: resolve the home directory: %w", err)
+		return "", fmt.Errorf("typecheck: %w", err)
 	}
-	return filepath.Join(home, ".cache", "zettel", "typecheck"), nil
+	return home.Path("typecheck"), nil
 }
 
 var seedName = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)

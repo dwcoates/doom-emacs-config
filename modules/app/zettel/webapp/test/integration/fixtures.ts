@@ -1459,7 +1459,7 @@ const agenticState = (state: MergeTabState) =>
     : plainState(state);
 
 /** The token and label the tests tab's log link is served with. */
-export const MERGE_TEST_LOG = { token: "merge-log-7f3a", label: "~/.claude-emacs/merge-logs/ws-1-tests-2.log" };
+export const MERGE_TEST_LOG = { token: "merge-log-7f3a", label: "~/zettel/state/merge-logs/ws-1-tests-2.log" };
 
 /** The tests tab's suites: one passed, one failed, one running, painted spans. */
 export const MERGE_TEST_SPANS = [

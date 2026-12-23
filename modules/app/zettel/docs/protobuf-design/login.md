@@ -110,7 +110,7 @@ one lock, so no event falls between them.
   `dlog`; the daemon's records of a call that failed are `login.rpc.client.*`.
 - Metrics: program `login`, `zettel_login_flows_open`.
 - The daemon's flag is `--login-socket` (`$ZETTEL_LOGIN_SOCKET`), default
-  `~/.cache/zettel/sock/login.sock`.
+  `$ZETTEL_HOME/sock/login.sock`.
 - The service's vendor binary is `--vendor-bin`, then `$ZETTEL_CLAUDE_BIN`,
   then `claude`; the vendor guard (`ZETTEL_FORBID_VENDOR_CALLS`) refuses
   only the default.

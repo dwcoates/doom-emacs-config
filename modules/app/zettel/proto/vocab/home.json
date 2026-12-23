@@ -1,0 +1,52 @@
+{
+  "_comment": [
+    "THE cross-runtime contract of where Zettel keeps everything it installs or",
+    "stores. Go (agent-shim/logging/go/zettelhome), TypeScript (agent-shim/logging/ts/",
+    "home.ts), shell (bin/lib-home.sh), elisp (lisp/home.el) and Swift",
+    "(launcher/Sources/ZettelLauncher/Home.swift) each hold one resolver and",
+    "assert it against these cases, so every program of one install reads and",
+    "writes one directory.",
+    "",
+    "THE HOME is home_env when it is set and not empty, and must then be an",
+    "absolute path: a relative one is refused, never resolved against whatever",
+    "directory the program happens to run in. Unset, it is the platform's",
+    "directory in defaults, under the user's home directory.",
+    "",
+    "THE STATE DIRECTORY is state_env when it is set, else state_dir under the",
+    "home.",
+    "",
+    "THE LABEL SUFFIX keeps two installs on one machine apart in launchd,",
+    "systemd and Emacs's server name: empty for the default home, else a dot",
+    "and the first eight hex digits of the SHA-256 of the home.",
+    "",
+    "AN APP the manifests name in an Applications folder (/Applications,",
+    "~/Applications) stands there for the default home, and in the home's own",
+    "Applications folder for any other, so an install in another home never",
+    "replaces the apps of the first. The cases' app is where /Applications/E.app",
+    "stands.",
+    "",
+    "THE METRICS PORT is the loopback port the metrics store listens on: 8428",
+    "for the default home, else 20000 plus the first four hex digits of that",
+    "SHA-256 modulo 10000. A port already taken stops the store, loudly."
+  ],
+  "home_env": "ZETTEL_HOME",
+  "state_env": "ZETTEL_STATE_DIR",
+  "state_dir": "state",
+  "defaults": {
+    "darwin": "Library/Application Support/Zettel",
+    "linux": ".local/share/zettel"
+  },
+  "cases": [
+    {"name": "macOS default", "platform": "darwin", "env": "", "user_home": "/Users/ada", "home": "/Users/ada/Library/Application Support/Zettel", "label_suffix": "", "app": "/Applications/E.app", "metrics_port": 8428},
+    {"name": "Linux default", "platform": "linux", "env": "", "user_home": "/home/ada", "home": "/home/ada/.local/share/zettel", "label_suffix": "", "app": "/Applications/E.app", "metrics_port": 8428},
+    {"name": "another home", "platform": "darwin", "env": "/srv/z2", "user_home": "/Users/ada", "home": "/srv/z2", "label_suffix": ".f825f0a6", "app": "/srv/z2/Applications/E.app", "metrics_port": 23525},
+    {"name": "another home with a space", "platform": "darwin", "env": "/Users/ada/Zettel Two", "user_home": "/Users/ada", "home": "/Users/ada/Zettel Two", "label_suffix": ".b90c1afd", "app": "/Users/ada/Zettel Two/Applications/E.app", "metrics_port": 27372},
+    {"name": "a trailing slash names the same home", "platform": "linux", "env": "/srv/z2/", "user_home": "/home/ada", "home": "/srv/z2", "label_suffix": ".f825f0a6", "app": "/srv/z2/Applications/E.app", "metrics_port": 23525},
+    {"name": "the default named outright", "platform": "linux", "env": "/home/ada/.local/share/zettel", "user_home": "/home/ada", "home": "/home/ada/.local/share/zettel", "label_suffix": "", "app": "/Applications/E.app", "metrics_port": 8428},
+    {"name": "a relative home is refused", "platform": "darwin", "env": "zettel", "user_home": "/Users/ada", "refused": true},
+    {"name": "a home written with a tilde is refused", "platform": "darwin", "env": "~/z2", "user_home": "/Users/ada", "refused": true},
+    {"name": "no user home and none named", "platform": "darwin", "env": "", "user_home": "", "refused": true},
+    {"name": "a user home that is not absolute", "platform": "linux", "env": "", "user_home": "home/ada", "refused": true},
+    {"name": "a platform Zettel does not run on", "platform": "windows", "env": "", "user_home": "/home/ada", "refused": true}
+  ]
+}

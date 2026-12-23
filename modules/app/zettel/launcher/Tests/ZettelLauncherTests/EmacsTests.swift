@@ -26,6 +26,19 @@ final class EmacsApplicationTests: XCTestCase {
         }
     }
 
+    func testTheBundleNamesItsInstallsLaunchAgent() throws {
+        XCTAssertEqual(try launchAgent(info: [launchAgentKey: "app.zettel.launcher.ab"]), "app.zettel.launcher.ab")
+    }
+
+    func testABundleWithoutALaunchAgentIsRefused() {
+        let cases: [(String, [String: Any]?)] = [("no info", nil), ("empty", [launchAgentKey: ""]), ("not a string", [launchAgentKey: 7])]
+        for (name, info) in cases {
+            XCTAssertThrowsError(try launchAgent(info: info), name) { error in
+                XCTAssertTrue("\(error)".contains("names no launchd agent under \(launchAgentKey)"), "\(name): \(error)")
+            }
+        }
+    }
+
     func testARelativePathIsRefused() {
         XCTAssertThrowsError(try emacsApplication(info: [emacsApplicationKey: "Emacs.app"])) { error in
             XCTAssertTrue("\(error)".contains("is not an absolute path"), "\(error)")

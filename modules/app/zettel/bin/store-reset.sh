@@ -45,7 +45,7 @@ Refuses unless ZETTEL_STORE_RESET=1 is set in the environment.
 
 Honored environment:
   ZETTEL_STORE_RESET   must be exactly 1, or the script refuses
-  XDG_CACHE_HOME           locates the store directory (default ~/.cache)
+  ZETTEL_HOME          locates the store directory (default: Zettel's home)
   ZETTEL_LAUNCHCTL     launchctl to drive on macOS (default: the one on PATH)
   ZETTEL_SYSTEMCTL     systemctl to drive on Linux (default: the one on PATH)
   ZETTEL_LAUNCH_AGENTS_DIR  where the installed plists live
@@ -73,12 +73,15 @@ if [ "${ZETTEL_STORE_RESET:-}" != "1" ]; then
     die "refusing: this deletes every stored record. Re-run with ZETTEL_STORE_RESET=1 to confirm."
 fi
 
-CACHE_HOME="${XDG_CACHE_HOME:-$HOME/.cache}"
-STORE_DIR="$CACHE_HOME/zettel/store"
+# shellcheck source=lib-home.sh
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)/lib-home.sh"
+ZETTEL_DIR="$(zettel_home)"
+STORE_DIR="$ZETTEL_DIR/store"
 STORE_DB="$STORE_DIR/events.db"
-STORE_SOCK="$CACHE_HOME/zettel/sock/store.sock"
-STORE_LABEL="com.zettel.shim-store"
-SIDECAR_LABEL="com.zettel.shim-claude-sidecar"
+STORE_SOCK="$ZETTEL_DIR/sock/store.sock"
+LABEL_SUFFIX="$(zettel_label_suffix)"
+STORE_LABEL="com.zettel.shim-store$LABEL_SUFFIX"
+SIDECAR_LABEL="com.zettel.shim-claude-sidecar$LABEL_SUFFIX"
 SOCK_MAX="${ZETTEL_STORE_SOCK_MAX:-180}"
 
 # THE SERVICE MANAGER IS DRIVEN THROUGH lib-service.sh: launchd on macOS,

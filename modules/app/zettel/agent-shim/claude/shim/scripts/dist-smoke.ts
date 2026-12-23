@@ -103,6 +103,8 @@ function spawnShim(tag: string): Spawned {
         CLAUDE_CONFIG_DIR: path.join(scratch, "account"),
         ZETTEL_OWNED: "1",
         SHIM_BUILD_SHA: "dist-smoke",
+        // What a shim keeps in the home (its armed profile marker) stays here.
+        ZETTEL_HOME: path.join(scratch, "home"),
         ZETTEL_STATE_DIR: path.join(scratch, "state"),
         ZETTEL_LOCK_DIR: lockDir,
         ZETTEL_FORBID_VENDOR_CALLS: "1",

@@ -304,7 +304,7 @@
                 (zettel-workspace-popup-quit "Close the page."))
      :features ("Click a key to change or remove it, and + to add one; a key is any sequence of keys, ended by ESC."
                 "A changed command shows changed, and reset puts its keys back."
-                "Changes are saved in ~/zettel/settings.eld and laid over the defaults at every start.")))
+                "Changes are saved in settings.eld, in `zettel-directory', and laid over the defaults at every start.")))
   "Every topic of Zettel's help, in menu order.
 Each is a plist: `:id' (a symbol), `:group' (the menu's submenu),
 `:title' (the menu item's label and the popup's heading), `:keymaps' (the

@@ -89,8 +89,8 @@ func testAChatThreadLivesItsWholeLife(t *testing.T) {
 		t.Fatalf("CreateThread = %v, %v", created, err)
 	}
 	thread := created.Msg.GetSuccess().GetThread()
-	if !strings.Contains(thread.GetDir(), "/zettel/threads/t-") {
-		t.Fatalf("thread dir = %q, want a token directory under the zettel home", thread.GetDir())
+	if !strings.Contains(thread.GetDir(), "/library/threads/t-") {
+		t.Fatalf("thread dir = %q, want a token directory under the home's library", thread.GetDir())
 	}
 	chat := w.WatchChat(thread)
 	defer chat.Close()

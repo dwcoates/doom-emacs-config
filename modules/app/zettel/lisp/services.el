@@ -28,6 +28,7 @@
 ;; Every log call is a log-site macro (log-site.el), needed where this
 ;; file is expanded; config.el loads it first.
 (require 'log-site)
+(require 'home)
 
 (require 'cl-lib)
 (require 'subr-x)
@@ -45,7 +46,7 @@
 (declare-function zettel-workspace-link-teardown "daemon-link" ())
 
 (defconst zettel-workspace--shim-service-cache-bin
-  (expand-file-name ".cache/zettel/bin/" "~")
+  (zettel-home "bin/")
   "Directory containing the binaries the service manager executes.")
 
 (defconst zettel-workspace--shim-store-binary

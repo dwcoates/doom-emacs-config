@@ -272,8 +272,8 @@ this file was consulted.
 
 ### 14. Emacs-owned tasks: the store, the org notes, and the assignment gestures
 
-- **Feature.** A user-defined task list persisted to `~/.claude-emacs/tasks.el`,
-  each task owning an org notes file under `~/.claude-emacs/tasks/` opened in a
+- **Feature.** A user-defined task list persisted to `$ZETTEL_HOME/state/tasks.el`,
+  each task owning an org notes file under `$ZETTEL_HOME/state/tasks/` opened in a
   right-side popup and saved on dismissal; workspaces are assigned to tasks and
   children inherit their parent's task; the sidebar's Task view offers create
   (minibuffer title), toggle-done, open-notes, and add-workspace-to-task.

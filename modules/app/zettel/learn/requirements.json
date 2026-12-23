@@ -13,11 +13,11 @@
       "label": "com.zettel.learn",
       "args": [
         "--socket",
-        "~/.cache/zettel/sock/learn.sock",
+        "{zettel}/sock/learn.sock",
         "--db",
-        "~/zettel/learn.db",
+        "{zettel}/library/learn.db",
         "--log",
-        "~/.cache/zettel/log/learn.log"
+        "{zettel}/log/learn.log"
       ],
       "log": {
         "stdout": "learn.out.log",

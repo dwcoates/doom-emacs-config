@@ -126,7 +126,7 @@ Rejected alternatives:
 
 ## Decisions
 
-**Lock file location.** `~/.cache/zettel/run/session-<id>.lock`. A lock is
+**Lock file location.** `$ZETTEL_HOME/run/session-<id>.lock`. A lock is
 not a socket, so it gets its own directory rather than living among them —
 matching the usual split between `/var/run` locks and socket paths. Created by
 the daemon's cache-root setup alongside `sock/` and `store/`.

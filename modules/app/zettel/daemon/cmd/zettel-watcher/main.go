@@ -15,7 +15,7 @@
 //	--listen-fd     an inherited, already-listening unix socket to serve on
 //	                (unset: -1)
 //	--state-dir     the state root (default ZETTEL_STATE_DIR, else
-//	                ~/.claude-emacs): its own state file, the daemon's, its run
+//	                state under Zettel's home): its own state file, the daemon's, its run
 //	                log and daemon.addr live under it
 //	--prompts-dir   the prompt corpus its notices are composed from
 //	--metrics-root  the always-on metrics surface's root (empty = off)
@@ -50,6 +50,7 @@ import (
 	"zettel/daemon/internal/watcherrpc"
 	"zettel/daemon/internal/watcherserver"
 	"zettel/daemon/internal/watcherstore"
+	"zettel/logging/zettelhome"
 )
 
 // holderSocketName is the name of the listener the service takes from its
@@ -69,15 +70,15 @@ const op = "watcher.service"
 const loopsGrace = 2 * slackwatch.StreamWindow
 
 func main() {
-	home, err := os.UserHomeDir()
+	zettel, err := zettelhome.Resolve()
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "zettel-watcher: resolve the home directory: %v\n", err)
+		fmt.Fprintf(os.Stderr, "zettel-watcher: %v\n", err)
 		os.Exit(1)
 	}
-	socketPath := flag.String("socket", filepath.Join(home, ".cache", "zettel", "sock", "watcher.sock"), "UDS path to serve watcher.v1.Watcher on")
+	socketPath := flag.String("socket", zettel.Socket("watcher.sock"), "UDS path to serve watcher.v1.Watcher on")
 	holderPath := flag.String("holder", "", "the socket holder's control socket: the listener is taken from it instead of bound")
 	listenFD := flag.Int("listen-fd", -1, "serve on this inherited, already-listening unix socket instead of binding --socket")
-	stateDir := flag.String("state-dir", "", "the state root (default $ZETTEL_STATE_DIR, else ~/.claude-emacs)")
+	stateDir := flag.String("state-dir", "", "the state root (default $ZETTEL_STATE_DIR, else state under Zettel's home)")
 	promptsDir := flag.String("prompts-dir", "", "the prompt corpus the notices are composed from (required)")
 	metricsRoot := flag.String("metrics-root", "", "the always-on metrics surface's root; empty = off")
 	flag.Parse()

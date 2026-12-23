@@ -98,7 +98,10 @@ func run(args []string) error {
 	// or a stand-down (project-lead ruling, shim be119abbf). An INERT shim --
 	// one the relaunch engine prelaunched beside a live one -- therefore holds
 	// neither, which is what lets it come up beside its predecessor at all.
-	lockDir := LockDir(os.Getenv, os.Getenv("HOME"))
+	lockDir, err := LockDir(os.Getenv)
+	if err != nil {
+		return err
+	}
 	wsLockPath := WorkspaceLockPath(lockDir, absCwd)
 
 	if profile.ExitOn == "startup" {

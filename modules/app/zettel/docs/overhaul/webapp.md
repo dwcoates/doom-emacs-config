@@ -403,7 +403,7 @@ One file per drawn component; each file's header comment is its spec.
   (the daemon's) are the color and paint-class vocabularies.
 
 - CROSS-SYSTEM PROCESS CONTRACTS (project lead, kickoff): one state root
-  `$ZETTEL_STATE_DIR` (default ~/.claude-emacs); the daemon binds ONE
+  `$ZETTEL_STATE_DIR` (default $ZETTEL_HOME/state); the daemon binds ONE
   loopback TCP listener serving Connect (HTTP/1.1 + h2c, binary + JSON) and
   the webapp assets on one origin, writes `127.0.0.1:<port>` to
   `$ZETTEL_STATE_DIR/daemon.addr` (atomic replace; removed on orderly
@@ -415,9 +415,9 @@ One file per drawn component; each file's header comment is its spec.
   ZETTEL_STATE_DIR, SHIM_BUILD_SHA (tests add
   ZETTEL_FORBID_VENDOR_CALLS=1), cwd = the workspace; session facts
   travel only in StartSession; readiness = the first healthy `diagnostics`
-  push on WatchSession; the store serves on ~/.cache/zettel/sock/
+  push on WatchSession; the store serves on $ZETTEL_HOME/sock/
   store.sock (tests: env ZETTEL_STORE_SOCKET, a flag beats it); kernel
-  locks live in ~/.cache/zettel/run/ — `workspace-<md5hex(clean abs
+  locks live in $ZETTEL_HOME/run/ — `workspace-<md5hex(clean abs
   dir)[:8]>.lock` (shim-held from startup; the daemon probes ONLY this one,
   flock LOCK_EX|LOCK_NB) and `session-<vendor session id>.lock` (taken
   inside StartSession; pre-minted on a fresh start); proto/vocab/

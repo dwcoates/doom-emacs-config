@@ -291,7 +291,7 @@ What landed, by system. The contract decisions are in
 
 - **learn** (`learn/`): the service, a launchd singleton
   (`com.zettel.learn`) serving `learn.v1` on
-  `~/.cache/zettel/sock/learn.sock`, its graph in `~/zettel/learn.db`.
+  `$ZETTEL_HOME/sock/learn.sock`, its graph in `~/zettel/learn.db`.
   Nodes, revisions (revision 1 so far) and sightings. `RecordExchange` is
   idempotent by the daemon turn, so an answer learned twice is one node.
 - **The daemon:**

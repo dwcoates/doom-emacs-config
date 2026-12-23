@@ -85,8 +85,12 @@ set -uo pipefail
 # sample, and read those counts as nothing.
 
 SELF_DIR="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)"
-STORE="${ZETTEL_METRICS_URL:-http://127.0.0.1:8428}"
-ROOT="${ZETTEL_METRICS_ROOT:-$HOME/.cache/zettel/metrics}"
+# shellcheck source=../../bin/lib-home.sh
+. "$SELF_DIR/../../bin/lib-home.sh"
+STORE="${ZETTEL_METRICS_URL:-}"
+[ -n "$STORE" ] || STORE="http://127.0.0.1:$(zettel_metrics_port)" || exit 2
+ROOT="${ZETTEL_METRICS_ROOT:-}"
+[ -n "$ROOT" ] || ROOT="$(zettel_home)/metrics" || exit 2
 VOCAB="$SELF_DIR/../../proto/vocab/latencies.json"
 WEIGHTS="$SELF_DIR/spend-weights.json"
 

@@ -1,4 +1,4 @@
 {
-  "import_url": "http://127.0.0.1:8428/api/v1/import/prometheus",
+  "import_url": "http://127.0.0.1:{metrics-port}/api/v1/import/prometheus",
   "job": "zettel"
 }

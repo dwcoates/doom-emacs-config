@@ -793,7 +793,7 @@ The input window underlines misspelled words as you type.
 
 - Misspellings are checked against SCOWL's size-80 American English dictionary.
   - It is the largest size SCOWL recommends for spellchecking.
-  - The installer downloads it into `~/.cache/zettel/dictionaries`, and `hunspell` checks against it.
+  - The installer downloads it into `$ZETTEL_HOME/dictionaries`, and `hunspell` checks against it.
 - To fix a misspelling, put point on it and press `z=` in normal state.
   - `C-.` also corrects the word at point.
   - `]s` and `[s` jump to the next and the previous misspelling.
@@ -908,7 +908,7 @@ The one-shot commission prompt (`SPC TAB o` and `SPC TAB M-o`) saves what you ty
 - If Emacs crashes while you type, press `SPC TAB o` again, then the up arrow or `M-p`.
   - The text you were typing is the first history entry, in full.
 - The text also stays in the history when you press `C-g`.
-- The history is shared by every workspace, in `~/.claude-emacs/oneshot-commission-history.el`.
+- The history is shared by every workspace, in `$ZETTEL_HOME/state/oneshot-commission-history.el`.
 - `C-r` searches the history backward as you type, like a shell's `C-r`.
   - Press `C-r` again for the next older match, and `RET` to keep it.
   - Every creation prompt has this search, including the initial prompt of a new workspace.

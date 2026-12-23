@@ -78,7 +78,7 @@ cap kept whole in the active generation); no runtime truncates and loses the
 only copy of earlier records.
 
 The Emacs central sink is `<state>/logs/emacs.central.log`
-(`~/.claude-emacs/logs/emacs.central.log`), beside `daemon.run.log`, in the
+(`$ZETTEL_HOME/state/logs/emacs.central.log`), beside `daemon.run.log`, in the
 same JSONL record shape as a workspace `emacs.log` minus the workspace
 fields. It carries every record Emacs writes under the `:zettel-workspace-central`
 scope -- workspace creation and fork, kill, teardown, daemon administration --
@@ -510,7 +510,7 @@ it to the local zone before persisting.
   file-specific diagnostic is forwarded with the Claude session identifier,
   source path, sidecar PID, operation, and structured error context.
 - The launcher (Zettel.app, `launcher/`) writes its own global sink,
-  `~/.cache/zettel/log/launcher.log` (runtime `launcher`), through its one
+  `$ZETTEL_HOME/log/launcher.log` (runtime `launcher`), through its one
   logger (`ZettelLauncher.FileLogger`): its own lifecycle (`launcher.app`), each
   banner exchange it accepted, posted or the platform refused
   (`launcher.server.accept`, `launcher.server.post`), and every click it

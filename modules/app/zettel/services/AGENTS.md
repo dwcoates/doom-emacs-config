@@ -89,31 +89,31 @@ Each entry's `args` are a contract with that service's `main.go`. Nothing beyond
 passed; every other flag keeps its default.
 
 - `com.zettel.shim-store` — `--socket` (the Connect-over-UDS server path,
-  `~/.cache/zettel/sock/store.sock`), `--db`
-  (`~/.cache/zettel/store/events.db`) and `--metrics-root`
-  (`~/.cache/zettel/metrics`). `--log`, `--pprof` and
+  `$ZETTEL_HOME/sock/store.sock`), `--db`
+  (`$ZETTEL_HOME/store/events.db`) and `--metrics-root`
+  (`$ZETTEL_HOME/metrics`). `--log`, `--pprof` and
   `--watch-buffer` stay at their defaults.
 - `com.zettel.shim-claude-sidecar` — `--store-socket` (the same store
   socket), `--config-roots` (the Claude config roots whose transcripts and
   spools are observed: `~/.claude` and the work account's root, which a
   deploy renders from the daemon's own `-multi-repo-config-dir`, never from
   its inherited environment, `deploy.ScriptRequirements.WorkConfigRoot`),
-  `--spool-root`, and `--state-dir` (`~/.claude-emacs`,
+  `--spool-root`, and `--state-dir` (`$ZETTEL_HOME/state`,
   the state root holding the shim's identity records — how a rotated vendor
   session id resolves to the conversation's original one), and
-  `--metrics-root` (`~/.cache/zettel/metrics`). `--log`,
+  `--metrics-root` (`$ZETTEL_HOME/metrics`). `--log`,
   `--poll-interval` (1s) and `--rescan-interval` (30s) stay at their defaults.
 
-- `com.zettel.learn` — `--socket` (`~/.cache/zettel/sock/learn.sock`),
+- `com.zettel.learn` — `--socket` (`$ZETTEL_HOME/sock/learn.sock`),
   `--db` (`~/zettel/learn.db`, beside the threads' directories, because the
   graph is the user's data and never cache) and `--log`
-  (`~/.cache/zettel/log/learn.log`). `ZETTEL_LEARN_SOCKET` is its
+  (`$ZETTEL_HOME/log/learn.log`). `ZETTEL_LEARN_SOCKET` is its
   test-only socket override, deliberately not set. The daemon keeps it loaded
   and on the installed build at every boot and deploy
   (`daemon/internal/deploy/services.go`); nothing else depends on its socket.
-- `com.zettel.tests` — `--socket` (`~/.cache/zettel/sock/tests.sock`),
-  `--runs` (`~/.cache/zettel/tests/runs`, the run registry) and `--log`
-  (`~/.cache/zettel/log/tests.log`). Every merge queue gate runs on it,
+- `com.zettel.tests` — `--socket` (`$ZETTEL_HOME/sock/tests.sock`),
+  `--runs` (`$ZETTEL_HOME/tests/runs`, the run registry) and `--log`
+  (`$ZETTEL_HOME/log/tests.log`). Every merge queue gate runs on it,
   never in the daemon: the gate records its run's id in the merge's progress,
   and a merge resumed on the next daemon watches that run again from its first
   line, so a daemon deploy never cuts a gate. `ZETTEL_TESTS_SOCKET` is its
@@ -123,11 +123,11 @@ passed; every other flag keeps its default.
   so a client's connect queues until the service accepts. The daemon keeps it
   loaded and current exactly as it keeps learn.
 - `com.zettel.persistent-wifi` — `--socket` (the Connect-over-UDS server
-  path, `~/.cache/zettel/sock/persistent-wifi.sock`), `--holder` (the
+  path, `$ZETTEL_HOME/sock/persistent-wifi.sock`), `--holder` (the
   socket holder's control socket,
-  `~/.cache/zettel/sock/persistent-wifi-holder.sock`, from which it takes
+  `$ZETTEL_HOME/sock/persistent-wifi-holder.sock`, from which it takes
   the listening socket, so the daemon's connects queue until it accepts),
-  `--state-dir` (`~/.claude-emacs`, whose `persistent-wifi/` directory keeps
+  `--state-dir` (`$ZETTEL_HOME/state`, whose `persistent-wifi/` directory keeps
   the frozen set and the recorded energy mode, and whose `logs/` holds its run
   log) and `--metrics-root`. `--listen-fd` serves an already-listening socket
   a test harness hands over (`daemon/integration/harness/wifiservice.go`),
@@ -144,10 +144,10 @@ passed; every other flag keeps its default.
   carries (`env_passthrough`), since no service manager inherits a shell
   profile.
 - `com.zettel.watcher` — `--socket` (the Connect-over-UDS server path,
-  `~/.cache/zettel/sock/watcher.sock`), `--holder` (its socket holder's
-  control socket, `~/.cache/zettel/sock/watcher-holder.sock`, from which
+  `$ZETTEL_HOME/sock/watcher.sock`), `--holder` (its socket holder's
+  control socket, `$ZETTEL_HOME/sock/watcher-holder.sock`, from which
   it takes the listening socket, so the daemon's calls queue while it
-  restarts), `--state-dir` (`~/.claude-emacs`, where its `watcher.db` sits
+  restarts), `--state-dir` (`$ZETTEL_HOME/state`, where its `watcher.db` sits
   beside the daemon's `wsm.db`, which it attaches read-only, and whose
   `logs/` holds its run log), `--prompts-dir` (`{module}/prompts`, the briefs
   it composes notices from) and `--metrics-root`. It follows pull requests,
@@ -162,10 +162,10 @@ passed; every other flag keeps its default.
   closure (`bin/lib-deploy-stamp.sh`), so a daemon deploy that changes
   nothing it compiles from leaves it running.
 - `com.zettel.chessboard` — `--socket` (the Connect-over-UDS server path,
-  `~/.cache/zettel/sock/chessboard.sock`), `--holder` (the socket holder's
-  control socket, `~/.cache/zettel/sock/chessboard-holder.sock`, from which
+  `$ZETTEL_HOME/sock/chessboard.sock`), `--holder` (the socket holder's
+  control socket, `$ZETTEL_HOME/sock/chessboard-holder.sock`, from which
   it takes the listening socket, so the daemon's connects queue until it
-  accepts), `--state-dir` (`~/.claude-emacs`, whose `logs/` holds its run log)
+  accepts), `--state-dir` (`$ZETTEL_HOME/state`, whose `logs/` holds its run log)
   and `--metrics-root`. `--listen-fd` serves an already-listening socket a test
   harness hands over (`daemon/integration/harness/chessboardservice.go`), and
   `ZETTEL_CHESSBOARD_SOCKET` is the daemon's test-only socket override,
@@ -181,11 +181,11 @@ passed; every other flag keeps its default.
   (`CEE_AGENT_EXPLANATION_ENGINE_DIR`, `MULTI_REPO_ROOT`) through
   `env_passthrough`, since no service manager inherits a shell profile.
 - `com.zettel.resources` — the Resource Manager: `--socket` (the
-  Connect-over-UDS server path, `~/.cache/zettel/sock/resources.sock`),
+  Connect-over-UDS server path, `$ZETTEL_HOME/sock/resources.sock`),
   `--holder` (its socket holder's control socket,
-  `~/.cache/zettel/sock/resources-holder.sock`, from which it takes the
+  `$ZETTEL_HOME/sock/resources-holder.sock`, from which it takes the
   listening socket, so the daemon's connects queue until it accepts),
-  `--state-dir` (`~/.claude-emacs`: the daemon's database it reads through a
+  `--state-dir` (`$ZETTEL_HOME/state`: the daemon's database it reads through a
   read-only connection of its own, the shim sockets it finds live sessions
   by, the logs it ages and its run log `logs/resources.run.log`) and
   `--metrics-root`. `--listen-fd` serves an already-listening socket a test
@@ -200,8 +200,8 @@ passed; every other flag keeps its default.
   environment, not the daemon's.
 - `app.zettel.launcher` — `--resident` (started by launchd, so the app
   stays in the background rather than opening Emacs as an open by hand does),
-  `--log` (`~/.cache/zettel/log/launcher.log`) and `--holder` (the
-  holder's control socket, `~/.cache/zettel/sock/launcher-holder.sock`,
+  `--log` (`$ZETTEL_HOME/log/launcher.log`) and `--holder` (the
+  holder's control socket, `$ZETTEL_HOME/sock/launcher-holder.sock`,
   from which it takes the listening socket `launcher.sock`); the contract is
   `launcher/Sources/ZettelLauncher/Options.swift`. The state root
   (`daemon.addr`) keeps the daemon's own default. A macOS deploy installs and

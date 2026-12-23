@@ -98,7 +98,7 @@ not "stop".
    `.claude/skills/zettel-merge-queue/SKILL.md`), NOT cherry-pick (owner,
    2026-09-30). On park/fail/refusal report and stop.
 7. **Bounce all systems**: `bin/build-frontend.sh` + restart zettel;
-   build shim-store and shim-claude-sidecar into `~/.cache/zettel/bin` +
+   build shim-store and shim-claude-sidecar into `$ZETTEL_HOME/bin` +
    `launchctl kickstart`; verify `bin/readiness-report.sh` and
    `scripts/agent-shim-doctor.sh`; hot-load `lisp/panels.el` into the main
    Emacs (never test-*.el).

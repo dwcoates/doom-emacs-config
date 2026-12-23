@@ -119,7 +119,7 @@ Status values: queued, running, landed (commit), blocked (reason).
 ### C. Profiling everywhere + the profiling skill — running (branch `perf-profiling`)
 - Runtime start/stop of CPU and heap profiling in the daemon, shim-store,
   shim-sidecar, the shim (node), the webapp and Emacs, all into
-  `~/.cache/zettel/profiles/<session>/`; off costs nothing.
+  `$ZETTEL_HOME/profiles/<session>/`; off costs nothing.
 - `bin/profile-zettel.sh start|stop|status|report`: per-process CPU and
   RSS sampling, top frames per runtime, and the UX-latency table from INFO log
   edges ranked against the budgets above; a `--startup` mode for the startup

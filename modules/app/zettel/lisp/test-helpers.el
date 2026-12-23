@@ -404,9 +404,9 @@ file the run made unremovable, which the person reading the run must see."
 ;; Isolate Zettel's canonical state dir to a throwaway temp location
 ;; for the ENTIRE test session, BEFORE the module loads.  `core.el'
 ;; resolves `zettel-workspace--global-state-dir' from the
-;; `ZETTEL_STATE_DIR' override, falling back to `~/.claude-emacs';
+;; `ZETTEL_STATE_DIR' override, falling back to `<state directory>';
 ;; pointing that env var at a temp dir here ensures module state writes never
-;; touch the developer's real `~/.claude-emacs' tree — which, if created by a test
+;; touch the developer's real `<state directory>' tree — which, if created by a test
 ;; run, would otherwise block the one-time legacy migration on the next
 ;; interactive reload.  Individual tests that assert specific state-dir
 ;; paths rebind `process-environment' locally and are unaffected.

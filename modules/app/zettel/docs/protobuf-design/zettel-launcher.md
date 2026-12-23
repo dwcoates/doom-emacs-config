@@ -79,7 +79,7 @@ What: `proto/src/launcher/v1/launcher.proto`, with `PostBannerRequest` (an
 `zettel.v1.DesktopBanner` and `PostingDaemon.pid`), `PostBannerResponse`
 (either `zettel.v1.DesktopBannerPostOutcome`, one of posted, not_allowed or
 failed, or `PostBannerRefused`) and the socket at
-`~/.cache/zettel/sock/launcher.sock`.
+`$ZETTEL_HOME/sock/launcher.sock`.
 
 Why: the launcher is a server of its own socket, so what a daemon says to it
 is its own package, not part of the daemon's Connect surface.
@@ -165,7 +165,7 @@ address to report the click to the successor.
 
 ### 4. The launcher writes a build report; the launcher is a deploy component
 
-What: `~/.cache/zettel/run/launcher.build.json` (`{"pid","build"}`, the
+What: `$ZETTEL_HOME/run/launcher.build.json` (`{"pid","build"}`, the
 shared `zettel/logging/buildreport` shape, `buildreport.ServiceLauncher`);
 `DEPLOY_COMPONENT_LAUNCHER` in `zettel.v1.DeployComponent`;
 `FooterStatusActivityUpdateComponent.launcher` in `frontend.v1`.
@@ -186,7 +186,7 @@ value exist on every platform but are never sent on Linux.
 
 ### 5. One launcher at a time
 
-A `flock` on `~/.cache/zettel/run/launcher.lock` (released by the kernel
+A `flock` on `$ZETTEL_HOME/run/launcher.lock` (released by the kernel
 when the process dies) keeps one launcher running. A copy opened by hand while
 no resident launcher runs opens Emacs, runs `launchctl kickstart
 gui/<uid>/app.zettel.launcher` and exits; while the resident one runs, macOS

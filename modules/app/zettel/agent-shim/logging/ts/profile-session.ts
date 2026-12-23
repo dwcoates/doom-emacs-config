@@ -12,10 +12,12 @@
  */
 import { join } from "node:path";
 
+import { zettelHome } from "./home.js";
+
 /** The environment variable overriding the profiles root. */
 export const ROOT_ENV = "ZETTEL_PROFILE_ROOT";
-/** The profiles root under the user's home. */
-export const DEFAULT_ROOT = ".cache/zettel/profiles";
+/** The profiles root in Zettel's home. */
+export const PROFILES_DIR = "profiles";
 /** The file under the root that names the open session. */
 export const ACTIVE_FILE = "active";
 /** The directory under the root holding one marker per listening runtime. */
@@ -45,10 +47,9 @@ export function validSession(id: string): boolean {
   return SESSION.test(id);
 }
 
-/** The profiles root: the override when set, else `DEFAULT_ROOT` under home. */
-export function profilesRoot(env: Readonly<Record<string, string | undefined>>, home: string): string {
+/** The profiles root: the override when set, else `PROFILES_DIR` in Zettel's home. */
+export function profilesRoot(env: Readonly<Record<string, string | undefined>>, platform: string, userHome: string): string {
   const override = env[ROOT_ENV];
   if (override) return override;
-  if (!home) throw new Error("profiling: no home directory to put the profiles root under");
-  return join(home, DEFAULT_ROOT);
+  return join(zettelHome(env, platform, userHome), PROFILES_DIR);
 }

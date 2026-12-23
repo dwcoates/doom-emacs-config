@@ -202,7 +202,7 @@ type storeProcess struct {
 	stderrPath string
 	// lockDir is ZETTEL_LOCK_DIR for the child: a per-test directory, so
 	// the boot's build-report write (zettel/logging/buildreport) never
-	// lands in the owner's real ~/.cache/zettel/run.
+	// lands in the owner's real $ZETTEL_HOME/run.
 	lockDir string
 
 	cmd  *exec.Cmd
@@ -314,7 +314,7 @@ func (s *storeProcess) launch() {
 //
 // THE LOCK DIR IS NOT OPTIONAL. It is also where the boot's build report
 // (zettel/logging/buildreport) lands, and a real store spawned without it
-// would overwrite the owner's own ~/.cache/zettel/run/shim-store.build.json.
+// would overwrite the owner's own $ZETTEL_HOME/run/shim-store.build.json.
 func storeEnv(socket, lockDir string, verbose bool) []string {
 	env := make([]string, 0, len(os.Environ())+4)
 	for _, kv := range os.Environ() {
@@ -348,7 +348,7 @@ func storeEnv(socket, lockDir string, verbose bool) []string {
 // TestStoreEnvSetsAPrivateLockDir is the hermeticity regression: a real store
 // spawned by this harness must never resolve its boot build-report
 // (zettel/logging/buildreport) into the owner's real
-// ~/.cache/zettel/run, which ZETTEL_LOCK_DIR redirects.
+// $ZETTEL_HOME/run, which ZETTEL_LOCK_DIR redirects.
 func TestStoreEnvSetsAPrivateLockDir(t *testing.T) {
 	// Arrange.
 	t.Setenv("ZETTEL_LOCK_DIR", "/should-never-survive")

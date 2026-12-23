@@ -11,6 +11,7 @@ import (
 	"sort"
 	"time"
 
+	"zettel/logging/zettelhome"
 	"zettel/testrun/internal/atomicfile"
 )
 
@@ -64,16 +65,16 @@ type Store struct {
 }
 
 // DefaultStoreDir is where the host's records live: $ZETTEL_TEST_PASSES
-// when set, else ~/.cache/zettel/test-passes beside the run history.
+// when set, else $ZETTEL_HOME/test-passes beside the run history.
 func DefaultStoreDir() (string, error) {
 	if p := os.Getenv("ZETTEL_TEST_PASSES"); p != "" {
 		return p, nil
 	}
-	home, err := os.UserHomeDir()
+	home, err := zettelhome.Resolve()
 	if err != nil {
-		return "", fmt.Errorf("reuse: resolve the home directory: %w", err)
+		return "", fmt.Errorf("reuse: %w", err)
 	}
-	return filepath.Join(home, ".cache", "zettel", "test-passes"), nil
+	return home.Path("test-passes"), nil
 }
 
 var hexKey = regexp.MustCompile(`^[0-9a-f]{64}$`)

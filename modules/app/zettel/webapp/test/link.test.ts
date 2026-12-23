@@ -172,7 +172,7 @@ function workspaceFileOf(req: OpenInEditorRequest): OpenInEditorWorkspaceFile {
 }
 
 /** A served test-log link, token and label as the merge bubble carries them. */
-function testLog(token = "log-7f3a", label = "~/.claude-emacs/merge-logs/ws-tests-2.log"): FeedMergeTestLog {
+function testLog(token = "log-7f3a", label = "~/zettel/state/merge-logs/ws-tests-2.log"): FeedMergeTestLog {
   return create(FeedMergeTestLogSchema, { token: { value: token }, label: { text: label } });
 }
 

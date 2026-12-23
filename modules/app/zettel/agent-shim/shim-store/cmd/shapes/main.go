@@ -15,12 +15,12 @@ import (
 	"net"
 	"net/http"
 	"os"
-	"path/filepath"
 	"strings"
 	"time"
 
 	"connectrpc.com/connect"
 
+	"zettel/logging/zettelhome"
 	storev1 "zettel/proto/store/v1"
 	"zettel/proto/store/v1/storev1connect"
 	"zettel/shim-store/internal/server"
@@ -36,7 +36,12 @@ const baseURL = "http://store"
 const callTimeout = 5 * time.Second
 
 func main() {
-	socket := flag.String("socket", socketDefault(), "the store's unix socket")
+	defaultSocket, err := socketDefault()
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "shapes:", err)
+		os.Exit(1)
+	}
+	socket := flag.String("socket", defaultSocket, "the store's unix socket")
 	kind := flag.String("kind", "", "show only this residue kind (default: every kind)")
 	limit := flag.Uint("limit", 0, "at most this many rows (default: the store's own)")
 	example := flag.Bool("example", false, "include the first raw line seen for each shape")
@@ -116,17 +121,13 @@ func millis(ms int64) string { return time.UnixMilli(ms).Format(time.RFC3339) }
 
 // socketDefault mirrors the store's own --socket default so the tool reaches
 // the running store with no argument.
-func socketDefault() string {
+func socketDefault() (string, error) {
 	if v := os.Getenv(server.EnvSocket); v != "" {
-		return v
+		return v, nil
 	}
-	base := os.Getenv("XDG_CACHE_HOME")
-	if base == "" {
-		home, err := os.UserHomeDir()
-		if err != nil {
-			return filepath.Join(".cache", "zettel", "sock", "store.sock")
-		}
-		base = filepath.Join(home, ".cache")
+	home, err := zettelhome.Resolve()
+	if err != nil {
+		return "", err
 	}
-	return filepath.Join(base, "zettel", "sock", "store.sock")
+	return home.Socket("store.sock"), nil
 }

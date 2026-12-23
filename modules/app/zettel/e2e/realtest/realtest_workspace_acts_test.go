@@ -454,7 +454,7 @@ func wsActAssertNoLeftovers(t *testing.T, runDir string) {
 		t.Errorf("cleanup: resolve the owner's home directory to check for leftover registry rows: %v", err)
 		return
 	}
-	stateDir := filepath.Join(home, ".claude-emacs")
+	stateDir := ownerHome(home).State()
 	dbPath := StateDBPath(stateDir)
 	ctx := context.Background()
 

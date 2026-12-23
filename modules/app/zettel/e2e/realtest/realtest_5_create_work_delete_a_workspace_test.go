@@ -116,7 +116,7 @@ func TestRealtestCreateWorkDeleteAWorkspace(t *testing.T) {
 	}
 	runDir := os.Getenv(outEnv)
 	if runDir == "" {
-		runDir = filepath.Join(home, ".claude-emacs", "realtest",
+		runDir = filepath.Join(ownerHome(home).State(), "realtest",
 			fmt.Sprintf("realtest-5-%s", time.Now().Format("20060102-150405")))
 	}
 	if err := os.MkdirAll(runDir, 0o755); err != nil {
@@ -132,7 +132,7 @@ func TestRealtestCreateWorkDeleteAWorkspace(t *testing.T) {
 	t.Logf("emacs server socket: %s", socket)
 	t.Logf("emacsclient: %s", EmacsClientPath)
 
-	stateDir := filepath.Join(home, ".claude-emacs")
+	stateDir := ownerHome(home).State()
 	dbPath := StateDBPath(stateDir)
 	openBefore, closedBefore, err := ReadWorkspaces(ctx, dbPath)
 	if err != nil {

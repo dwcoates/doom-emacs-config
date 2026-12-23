@@ -177,15 +177,50 @@ final class ConnectTests: XCTestCase {
     }
 }
 
+/// Asserted against proto/vocab/home.json, the contract every runtime's
+/// resolver shares.
+final class HomeTests: XCTestCase {
+    func contract() throws -> [String: Any] {
+        try JSONSerialization.jsonObject(
+            with: Data(contentsOf: zettelRoot.appendingPathComponent("proto/vocab/home.json"))) as! [String: Any]
+    }
+
+    /// The contract's cases on this app's one platform.
+    func cases() throws -> [[String: Any]] {
+        (try contract()["cases"] as! [[String: Any]]).filter { $0["platform"] as! String == "darwin" }
+    }
+
+    func testTheVariablesAreTheContracts() throws {
+        XCTAssertEqual(ZettelHome.homeVariable, try contract()["home_env"] as! String)
+        XCTAssertEqual(ZettelHome.stateVariable, try contract()["state_env"] as! String)
+    }
+
+    func testEveryCaseOfTheContractResolvesOrIsRefused() throws {
+        for item in try cases() {
+            let name = item["name"] as! String
+            let resolve = { try ZettelHome(environment: ["ZETTEL_HOME": item["env"] as! String], userHome: item["user_home"] as! String) }
+            if item["refused"] as? Bool == true {
+                XCTAssertThrowsError(try resolve(), name)
+            } else {
+                XCTAssertEqual(try resolve().directory.path, item["home"] as? String, name)
+            }
+        }
+    }
+
+    func testARelativeStateDirectoryIsRefused() {
+        XCTAssertThrowsError(try ZettelHome(environment: ["ZETTEL_STATE_DIR": "state"], userHome: "/Users/someone"))
+    }
+}
+
 final class OptionsTests: XCTestCase {
     let home = URL(fileURLWithPath: "/Users/someone")
 
-    func testTheDefaultsAreTheDaemonsStateRootTheCacheLogTheHeldSocketAndTheRunDirectory() throws {
-        let options = try parseOptions([], environment: [:], home: home)
-        XCTAssertEqual(options, Options(stateDir: URL(fileURLWithPath: "/Users/someone/.claude-emacs"),
-                                        logPath: URL(fileURLWithPath: "/Users/someone/.cache/zettel/log/launcher.log"),
-                                        holder: "/Users/someone/.cache/zettel/sock/launcher-holder.sock",
-                                        runDir: URL(fileURLWithPath: "/Users/someone/.cache/zettel/run"),
+    func testTheDefaultsAreTheDaemonsStateRootTheLogTheHeldSocketAndTheRunDirectory() throws {
+        let options = try parseOptions([], environment: ["ZETTEL_HOME": "/h"], home: home)
+        XCTAssertEqual(options, Options(stateDir: URL(fileURLWithPath: "/h/state"),
+                                        logPath: URL(fileURLWithPath: "/h/log/launcher.log"),
+                                        holder: "/h/sock/launcher-holder.sock",
+                                        runDir: URL(fileURLWithPath: "/h/run"),
                                         resident: false))
     }
 

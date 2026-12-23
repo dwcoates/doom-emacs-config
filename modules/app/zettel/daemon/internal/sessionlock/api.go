@@ -22,6 +22,7 @@ import (
 	"zettel/daemon/internal/dirpath"
 	"zettel/daemon/internal/dlog"
 	"zettel/daemon/internal/inflight"
+	"zettel/logging/zettelhome"
 )
 
 // HolderBinary is the name of the binary the shim spawns to hold each kernel
@@ -29,10 +30,8 @@ import (
 // shim's group is a lock holder, which never touches the network.
 const HolderBinary = "shim-lock"
 
-// RunDir is the directory the kernel locks live in.
-const RunDir = "~/.cache/zettel/run"
-
-// RunDirEnv overrides RunDir. It exists for tests, which must never touch the
+// RunDirEnv overrides the directory the kernel locks live in, which is
+// otherwise the run directory of Zettel's home. It exists for tests, which must never touch the
 // real run directory of a live machine.
 const RunDirEnv = "ZETTEL_LOCK_DIR"
 
@@ -67,9 +66,8 @@ func (s State) String() string {
 }
 
 // ResolveRunDir answers the absolute run directory: RunDirEnv when it is set,
-// otherwise RunDir with the home directory substituted for the tilde. Both go
-// through dirpath.Absolute, so a relative override is refused rather than
-// resolved against the daemon's working directory.
+// otherwise the run directory of Zettel's home. A relative override is refused
+// rather than resolved against the daemon's working directory.
 func ResolveRunDir() (string, error) {
 	if v := os.Getenv(RunDirEnv); v != "" {
 		abs, err := dirpath.Absolute(v, "")
@@ -78,15 +76,11 @@ func ResolveRunDir() (string, error) {
 		}
 		return abs, nil
 	}
-	home, err := os.UserHomeDir()
+	home, err := zettelhome.Resolve()
 	if err != nil {
 		return "", fmt.Errorf("sessionlock: resolve run dir: %w", err)
 	}
-	abs, err := dirpath.Absolute(RunDir, home)
-	if err != nil {
-		return "", fmt.Errorf("sessionlock: resolve run dir: %w", err)
-	}
-	return abs, nil
+	return home.Run(), nil
 }
 
 // WorkspaceLockPath derives a workspace's lock path:

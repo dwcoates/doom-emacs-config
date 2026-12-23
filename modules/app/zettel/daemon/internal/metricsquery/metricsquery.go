@@ -15,10 +15,6 @@ import (
 	"time"
 )
 
-// DefaultURL is where the store listens, the address the metrics skill's
-// run.sh reads when ZETTEL_METRICS_URL names none.
-const DefaultURL = "http://127.0.0.1:8428"
-
 // QueryTimeout bounds one instant query. The heaviest query the merge queue
 // summary asks (a histogram's buckets over seven days) took 118 ms against
 // the store on 2026-11-27, so the bound is three times that.

@@ -7,9 +7,9 @@
 //
 // Flags (every path is injectable, so a test can point it at a temp dir):
 //
-//	--socket  UDS path to serve on  (env ZETTEL_TESTS_SOCKET, else ~/.cache/zettel/sock/tests.sock)
-//	--runs    run registry root     (~/.cache/zettel/tests/runs)
-//	--log     size-capped rotating log file (~/.cache/zettel/log/tests.log)
+//	--socket  UDS path to serve on  (env ZETTEL_TESTS_SOCKET, else $ZETTEL_HOME/sock/tests.sock)
+//	--runs    run registry root     ($ZETTEL_HOME/tests/runs)
+//	--log     size-capped rotating log file ($ZETTEL_HOME/log/tests.log)
 //	--listen-fd  an inherited unix socket, already listening, to serve on
 //	          instead of binding --socket (unset: -1). A test harness binds the
 //	          socket itself and hands it over, so a client's connect queues in
@@ -32,6 +32,7 @@ import (
 	"zettel/logging/buildreport"
 	"zettel/logging/recordlog"
 	"zettel/logging/singletonsocket"
+	"zettel/logging/zettelhome"
 	"zettel/testservice/internal/runs"
 	"zettel/testservice/internal/server"
 )
@@ -48,15 +49,14 @@ const shutdownGrace = 5 * time.Second
 const probeTimeout = 2 * time.Second
 
 func main() {
-	home, err := os.UserHomeDir()
+	home, err := zettelhome.Resolve()
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "zettel-tests: resolving the home directory failed: %v\n", err)
+		fmt.Fprintf(os.Stderr, "zettel-tests: %v\n", err)
 		os.Exit(1)
 	}
-	cache := cacheDir(home)
-	socketPath := flag.String("socket", envOr(server.EnvSocket, filepath.Join(cache, "sock", "tests.sock")), "UDS path to serve testservice.v1.Tests on")
-	runsRoot := flag.String("runs", filepath.Join(cache, "tests", "runs"), "run registry root")
-	logPath := flag.String("log", filepath.Join(cache, "log", "tests.log"), "log file path (size-capped, rotated)")
+	socketPath := flag.String("socket", envOr(server.EnvSocket, home.Socket("tests.sock")), "UDS path to serve testservice.v1.Tests on")
+	runsRoot := flag.String("runs", home.Path("tests", "runs"), "run registry root")
+	logPath := flag.String("log", filepath.Join(home.Log(), "tests.log"), "log file path (size-capped, rotated)")
 	listenFD := flag.Int("listen-fd", -1, "serve on this inherited, already-listening unix socket instead of binding --socket")
 	flag.Parse()
 	if err := run(*socketPath, *runsRoot, *logPath, *listenFD); err != nil {
@@ -137,13 +137,6 @@ func listen(socketPath string, listenFD int, log *recordlog.Logger) (net.Listene
 	}
 	log.Info("tests.listen", "serving on the inherited listener", recordlog.Context{"fd": listenFD})
 	return ln, nil
-}
-
-func cacheDir(home string) string {
-	if d := os.Getenv("XDG_CACHE_HOME"); d != "" {
-		return filepath.Join(d, "zettel")
-	}
-	return filepath.Join(home, ".cache", "zettel")
 }
 
 func envOr(name, def string) string {

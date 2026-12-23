@@ -13,31 +13,6 @@ import (
 	"zettel/logging/recordlog"
 )
 
-func TestTheCacheDirFollowsXDGWhenItIsSet(t *testing.T) {
-	tests := []struct {
-		name string
-		xdg  string
-		want string
-	}{
-		{name: "the home's cache by default", want: filepath.Join("/home/u", ".cache", "zettel")},
-		{name: "XDG's cache when set", xdg: "/xdg", want: filepath.Join("/xdg", "zettel")},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			// Arrange
-			t.Setenv("XDG_CACHE_HOME", tt.xdg)
-
-			// Act
-			got := cacheDir("/home/u")
-
-			// Assert
-			if got != tt.want {
-				t.Fatalf("cacheDir = %q, want %q", got, tt.want)
-			}
-		})
-	}
-}
-
 func TestTheSocketEnvironmentOverridesTheDefault(t *testing.T) {
 	tests := []struct {
 		name string

@@ -76,6 +76,8 @@ import {
   wipeSeededCredentials,
 } from "./auth.mjs";
 
+import { zettelStateDir } from "../../../../logging/ts/home.ts";
+
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 
 /** The environment variable that forbids real vendor calls (src/vendor-guard.ts). */
@@ -1053,9 +1055,6 @@ export function seedResumableSession(auth, accountRoot, seed) {
  */
 export const ZETTEL_STATE_ENV_VARS = ["ZETTEL_STATE_DIR", "CLAUDE_REPL_STATE_DIR"];
 
-/** The operator's live state root when nothing relocates it. */
-export const LIVE_STATE_DIR_NAME = ".claude-emacs";
-
 /**
  * The environment of the vendor child: the operator's environment, the
  * account root, the daemon's ownership mark, the inherited token, and LAST the
@@ -1080,12 +1079,10 @@ export function childEnvFor(auth, world, env) {
 
 /**
  * The operator's live Zettel state root, resolved the way the daemon
- * resolves it: ZETTEL_STATE_DIR when set, else ~/.claude-emacs.
+ * resolves it: agent-shim/logging/ts/home.ts.
  */
 export function liveZettelStateDir(env, home = homedir()) {
-  const named = env.ZETTEL_STATE_DIR;
-  if (typeof named === "string" && named !== "") return path.resolve(named);
-  return path.join(home, LIVE_STATE_DIR_NAME);
+  return zettelStateDir(env, process.platform, home);
 }
 
 /** The command-file ingress glob, as daemon/internal/commandfile spells it. */
@@ -1384,7 +1381,7 @@ async function runScenario(sdk, scenario, opts, auth, world) {
 
   // THE LIVE-REGISTRY TRIPWIRE. childEnvFor points every Zettel state
   // variable at this world's scratch root, but a producer that prefers
-  // ~/.claude-emacs over an explicit override (the out-of-repo
+  // $ZETTEL_HOME/state over an explicit override (the out-of-repo
   // create-or-update-workspace skill does) still reaches the operator's live
   // ingress. Such a leak quarantines the scenario, loudly, by name.
   for (const file of liveDispatchesNaming(liveZettelStateDir(process.env), world.scratch)) {

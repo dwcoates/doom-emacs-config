@@ -10,7 +10,7 @@ lineage_root: user.dodge.skills.zettel-profile
 ## What This Skill Does
 
 One profiling session covers every runtime, and lands in one directory:
-`~/.cache/zettel/profiles/<session>/` (`ZETTEL_PROFILE_ROOT`
+`$ZETTEL_HOME/profiles/<session>/` (`ZETTEL_PROFILE_ROOT`
 overrides the root). `bin/zettel-profile.sh` opens and closes sessions and
 reports on them; each runtime profiles itself without a restart.
 

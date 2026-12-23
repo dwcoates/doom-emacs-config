@@ -4,8 +4,8 @@
 # NO REAL LAUNCHD AND NO REAL STORE. Every service action goes through a
 # launchctl stub on ZETTEL_LAUNCHCTL that records what it was asked to do
 # in a transcript file and keeps its own view of which labels are "running" as
-# files in a state directory. XDG_CACHE_HOME points the script at a fixture
-# store directory, so the live ~/.cache/zettel is never touched.
+# files in a state directory. HOME points the script at a fixture
+# store directory, so the live Zettel home is never touched.
 
 # Tests run only at background priority: re-exec once through bin/background.sh.
 [[ -n ${ZETTEL_BACKGROUND_PRIORITY:-} ]] || exec "$(dirname "${BASH_SOURCE[0]}")/background.sh" bash "${BASH_SOURCE[0]}" "$@"
@@ -121,8 +121,16 @@ chmod +x "$SYSTEMCTL_STUB"
 # directory and both labels running. It echoes the case root.
 arrange() { # CASE-NAME
     local root="$TMP/$1"
+    local home platform
     mkdir -p "$root/cache/zettel/store" "$root/cache/zettel/sock" "$root/state" \
              "$root/LaunchAgents"
+    # The fixture is the default home of a user of its own, on either platform,
+    # so the services carry their plain labels.
+    for platform in darwin linux; do
+        home="$(. "$THIS_DIR/lib-home.sh"; HOME="$root/home" ZETTEL_SERVICE_PLATFORM="$platform" zettel_home_default)"
+        mkdir -p "$(dirname "$home")"
+        ln -s "$root/cache/zettel" "$home"
+    done
     # The installed plists a bootstrap needs, named exactly as
     # .claude/install.sh installs them.
     printf 'plist\n' >"$root/LaunchAgents/com.zettel.shim-store.plist"
@@ -149,7 +157,7 @@ act() { # CASE-ROOT [ENV=VAL...] [-- FLAGS...]
         shift
     done
     env \
-        XDG_CACHE_HOME="$root/cache" \
+        HOME="$root/home" ZETTEL_HOME="" ZETTEL_STATE_DIR="" \
         ZETTEL_SERVICE_PLATFORM=darwin \
         ZETTEL_LAUNCHCTL="$STUB" \
         ZETTEL_LAUNCH_AGENTS_DIR="$root/LaunchAgents" \

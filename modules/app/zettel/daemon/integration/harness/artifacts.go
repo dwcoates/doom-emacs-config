@@ -9,6 +9,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"zettel/logging/zettelhome"
 )
 
 // ArtifactsEnv names the directory a FAILING integration test copies its
@@ -172,16 +174,16 @@ func defaultArtifacts(root string, now time.Time, pid int) (string, error) {
 }
 
 // useDefaultArtifacts points ArtifactsEnv at a fresh run directory under the
-// user cache dir when the run did not name one.
+// Zettel's home when the run did not name one.
 func useDefaultArtifacts() error {
 	if os.Getenv(ArtifactsEnv) != "" {
 		return nil
 	}
-	cache, err := os.UserCacheDir()
+	home, err := zettelhome.Resolve()
 	if err != nil {
-		return fmt.Errorf("harness: locate the user cache dir for test artifacts: %w", err)
+		return fmt.Errorf("harness: locate Zettel's home for test artifacts: %w", err)
 	}
-	dir, err := defaultArtifacts(filepath.Join(cache, "zettel", "integration-artifacts"), time.Now(), os.Getpid())
+	dir, err := defaultArtifacts(home.Path("integration-artifacts"), time.Now(), os.Getpid())
 	if err != nil {
 		return err
 	}

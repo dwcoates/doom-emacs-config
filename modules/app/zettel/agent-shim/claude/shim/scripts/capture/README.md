@@ -90,7 +90,7 @@ telemetry.
 Under `--config-root` the vendor runs the operator's user-level skills and
 hooks. On 2026-09-01 the worktree scenario's model reached for the
 `create-or-update-workspace` skill, whose `run.sh` wrote a `create` dispatch
-into the LIVE `~/.claude-emacs/output/`; the running daemon's command-file
+into the LIVE `$ZETTEL_HOME/state/output/`; the running daemon's command-file
 ingress applied it and registered the scratch repository and a
 `ABC/first-kept-fdp` workspace in the owner's `wsm.db`.
 
@@ -99,7 +99,7 @@ ingress applied it and registered the scratch repository and a
   inherited value (`childEnvFor`). Every in-repo producer honors
   `ZETTEL_STATE_DIR` first.
 - That workspace skill lives outside this repository and prefers
-  `~/.claude-emacs` over either variable whenever the directory exists, so the
+  `$ZETTEL_HOME/state` over either variable whenever the directory exists, so the
   harness also runs a tripwire after each scenario: any command file in the
   live ingress (pending, claimed, applied or quarantined) that names the
   world's scratch quarantines the scenario with an `isolation` error

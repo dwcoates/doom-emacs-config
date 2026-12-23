@@ -15,7 +15,7 @@
 //	                (unset: -1); a test harness binds the socket itself, so a
 //	                client's connect queues until the service accepts
 //	--state-dir     the state root (default ZETTEL_STATE_DIR, else
-//	                ~/.claude-emacs): the run log and the frozen set live under it
+//	                state under Zettel's home): the run log and the frozen set live under it
 //	--metrics-root  the always-on metrics surface's root (empty = off)
 //
 // The verb `thaw-guard` runs the thaw guard (freeze.go) the service starts.
@@ -42,6 +42,7 @@ import (
 	"zettel/daemon/internal/stateroot"
 	"zettel/daemon/internal/wifimetrics"
 	"zettel/daemon/internal/wifirpc"
+	"zettel/logging/zettelhome"
 )
 
 // holderSocketName is the name of the listener the service takes from its
@@ -55,15 +56,15 @@ func main() {
 	if len(os.Args) > 1 && (os.Args[1] == freezeConfigVerb || os.Args[1] == freezeSurveyVerb || os.Args[1] == hotspotDataVerb) {
 		os.Exit(freezeInstallMain(os.Args[1], os.Args[2:]))
 	}
-	home, err := os.UserHomeDir()
+	zettel, err := zettelhome.Resolve()
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "zettel-wifi: resolve the home directory: %v\n", err)
+		fmt.Fprintf(os.Stderr, "zettel-wifi: %v\n", err)
 		os.Exit(1)
 	}
-	socketPath := flag.String("socket", wifirpc.SocketUnder(home), "UDS path to serve persistentwifi.v1.PersistentWifi on")
+	socketPath := flag.String("socket", zettel.Socket(wifirpc.SocketFile), "UDS path to serve persistentwifi.v1.PersistentWifi on")
 	holderPath := flag.String("holder", "", "the socket holder's control socket: the listener is taken from it instead of bound")
 	listenFD := flag.Int("listen-fd", -1, "serve on this inherited, already-listening unix socket instead of binding --socket")
-	stateDir := flag.String("state-dir", "", "the state root (default $ZETTEL_STATE_DIR, else ~/.claude-emacs)")
+	stateDir := flag.String("state-dir", "", "the state root (default $ZETTEL_STATE_DIR, else state under Zettel's home)")
 	metricsRoot := flag.String("metrics-root", "", "the always-on metrics surface's root; empty = off")
 	flag.Parse()
 	layout, err := stateroot.Root(*stateDir, os.Getenv("ZETTEL_STATE_DIR"))
@@ -121,6 +122,23 @@ func run(o options) (err error) {
 	cfg, err := persistentwifi.ConfigFromEnv(os.Getenv)
 	if err != nil {
 		return fmt.Errorf("zettel-wifi: resolve the persistent-wifi config: %w", err)
+	}
+	// ONE MACHINE, ONE KEEPER, before anything of the machine is read or set. A
+	// signal ends the wait through its own context and is also queued on sigc,
+	// so one that comes as the wait ends still ends the service. A fake host is
+	// no machine, so a harness's service holds nothing.
+	if cfg.FakeLid == "" {
+		userHome, err := os.UserHomeDir()
+		if err != nil {
+			return fmt.Errorf("zettel-wifi: resolve the home directory the one-keeper lock is on: %w", err)
+		}
+		waiting, waited := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+		release, err := persistentwifi.HoldMachine(waiting, userHome, log)
+		waited()
+		if err != nil || release == nil {
+			return err
+		}
+		defer release()
 	}
 	runner, err := scriptrunner.New(log)
 	if err != nil {

@@ -978,12 +978,11 @@ info."
     (should (equal (zettel-workspace--global-state-dir)
                    (file-name-as-directory (expand-file-name "/tmp/statetest"))))))
 
-(ert-deftest zettel-workspace-test-state-dir-falls-back-to-claude-emacs ()
-  "state-dir falls back to ~/.claude-emacs/ when the override is unset."
+(ert-deftest zettel-workspace-test-state-dir-falls-back-to-the-home ()
+  "state-dir is in Zettel's home when the override is unset."
   ;; A bare \"ZETTEL_STATE_DIR\" entry (no =) makes getenv return nil.
-  (let ((process-environment (cons "ZETTEL_STATE_DIR" process-environment)))
-    (should (equal (zettel-workspace--global-state-dir)
-                   (file-name-as-directory (expand-file-name "~/.claude-emacs"))))))
+  (let ((process-environment (append '("ZETTEL_STATE_DIR" "ZETTEL_HOME=/h") process-environment)))
+    (should (equal (zettel-workspace--global-state-dir) "/h/state/"))))
 
 (ert-deftest zettel-workspace-test-state-file-joins-under-state-dir ()
   "state-file returns RELATIVE joined under state-dir."
@@ -1189,7 +1188,7 @@ own run log, never in the OS temporary root the system may sweep."
   "The durable central sink's directory is created on demand."
   ;; Arrange.
   (let* ((state (make-temp-file "test-log-state-" t))
-         (process-environment (cons (concat zettel-workspace--state-dir-env "=" state)
+         (process-environment (cons (concat zettel-home-state-env "=" state)
                                     process-environment))
          (zettel-workspace-log-file-name
           (expand-file-name "logs/emacs.central.log" state)))
@@ -1205,7 +1204,7 @@ own run log, never in the OS temporary root the system may sweep."
   "The state `logs/' holding the central sink is never followed through a symlink."
   ;; Arrange.
   (let* ((state (make-temp-file "test-log-state-" t))
-         (process-environment (cons (concat zettel-workspace--state-dir-env "=" state)
+         (process-environment (cons (concat zettel-home-state-env "=" state)
                                     process-environment))
          (elsewhere (expand-file-name "elsewhere" state))
          (zettel-workspace-log-file-name
@@ -6487,7 +6486,7 @@ restores them afterwards."
         (delete-directory project t)))))
 
 (ert-deftest zettel-workspace-test-workspace-log-mints-under-the-state-logs-directory ()
-  "A minted target lives in ~/.claude-emacs/logs and carries the workspace
+  "A minted target lives in <state directory>/logs and carries the workspace
 identity."
   (zettel-workspace-test--with-clean-state
     ;; Arrange

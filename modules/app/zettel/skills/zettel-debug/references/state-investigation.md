@@ -8,14 +8,14 @@ transitions, or questions about why one state outranks another.
 The SSM database is:
 
 ```text
-~/.cache/zettel/ssm/state.db
+$ZETTEL_HOME/ssm/state.db
 ```
 
 It is SQLite in WAL mode and is owned by `daemon/internal/ssm`. Query it
 read-only:
 
 ```sh
-sqlite3 -readonly ~/.cache/zettel/ssm/state.db "SELECT 1;"
+sqlite3 -readonly $ZETTEL_HOME/ssm/state.db "SELECT 1;"
 ```
 
 Never write to this database. The SSM owns a single ordered writer and its
@@ -122,7 +122,7 @@ WS=/absolute/workspace
 Read connectivity lifecycle:
 
 ```sh
-sqlite3 -readonly ~/.cache/zettel/ssm/state.db "
+sqlite3 -readonly $ZETTEL_HOME/ssm/state.db "
   SELECT datetime(at/1000,'unixepoch','localtime') AS time,
          state, cause_kind, zettel_session_id,
          controller_generation_id
@@ -135,7 +135,7 @@ sqlite3 -readonly ~/.cache/zettel/ssm/state.db "
 Read every fault edge for the current generation:
 
 ```sh
-sqlite3 -readonly ~/.cache/zettel/ssm/state.db "
+sqlite3 -readonly $ZETTEL_HOME/ssm/state.db "
   WITH current_generation AS (
     SELECT controller_generation_id
     FROM session_connectivity

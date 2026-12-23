@@ -12,7 +12,7 @@
 ;; shown with their values, and can be edited there too.
 ;;
 ;; EDITS ARE A LAYER OVER THE DEFAULTS, NEVER EDITS TO THEM.  Each edit is
-;; one override, saved in `zettel-workspace-settings-file' (~/zettel/settings.eld):
+;; one override, saved in `zettel-workspace-settings-file':
 ;;
 ;;   (:keymap VARIABLE :key KEY :command COMMAND :was DEFAULT)
 ;;
@@ -34,6 +34,7 @@
 ;; Every log call is a log-site macro (log-site.el), needed where this
 ;; file is expanded; config.el loads it first.
 (require 'log-site)
+(require 'home)
 
 (require 'cl-lib)
 (require 'seq)
@@ -61,7 +62,7 @@
   '(:zettel-workspace-central "the settings are one per Emacs, not per workspace")
   "The log scope every settings record is filed under.")
 
-(defcustom zettel-directory "~/zettel/"
+(defcustom zettel-directory (file-name-as-directory (zettel-home "library"))
   "The directory LEARN keeps its user data in."
   :type 'directory
   :group 'zettel-workspace)

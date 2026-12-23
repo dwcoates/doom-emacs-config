@@ -39,7 +39,7 @@ const StoreFile = storeimport.File
 type Config struct {
 	// Program is one of Programs.
 	Program string
-	// Root is the metrics root (production: ~/.cache/zettel/metrics).
+	// Root is the metrics root (production: $ZETTEL_HOME/metrics).
 	// Empty is OFF.
 	Root string
 	// Registry is what /metrics serves.

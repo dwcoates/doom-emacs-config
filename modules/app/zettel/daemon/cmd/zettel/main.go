@@ -42,6 +42,7 @@ import (
 	"zettel/daemon/internal/watcherrpc"
 	"zettel/daemon/internal/wifirpc"
 	"zettel/daemon/internal/wsm"
+	"zettel/logging/zettelhome"
 )
 
 // exitSuccess is the status of a run that ended with nothing wrong -- and of a
@@ -244,52 +245,9 @@ func accountRoots(opts options, getenv func(string) string) account.Roots {
 // -store-socket flag overrides.
 const envStoreSocket = "ZETTEL_STORE_SOCKET"
 
-// defaultStoreSocket is the store's socket when neither the flag nor the
-// environment names one.
-const defaultStoreSocket = "~/.cache/zettel/sock/store.sock"
-
 // processStarted is when this process started, taken as the package
 // initializes, before main: every boot phase is timed from it.
 var processStarted = time.Now()
-
-// defaultLearnSocket is the learn service's socket when neither the flag nor
-// the environment (learnclient.EnvSocket) names one: the learn service's own
-// default.
-const defaultLearnSocket = "~/.cache/zettel/sock/learn.sock"
-
-// defaultTestsSocket is the test service's socket when neither the flag nor
-// the environment (testsclient.EnvSocket) names one: the test service's own
-// default.
-const defaultTestsSocket = "~/.cache/zettel/sock/tests.sock"
-
-// defaultWifiSocket is the persistent-wifi service's socket when neither the
-// flag nor the environment (wifirpc.EnvSocket) names one: the service's own
-// default.
-const defaultWifiSocket = "~/.cache/zettel/sock/persistent-wifi.sock"
-
-// defaultWatcherSocket is the Watcher service's socket when neither the flag
-// nor the environment (watcherrpc.EnvSocket) names one: the service's own
-// default.
-const defaultWatcherSocket = "~/.cache/zettel/sock/watcher.sock"
-
-// defaultLoginSocket is the Login service's socket when neither the flag nor
-// the environment (loginrpc.EnvSocket) names one: the service's own default.
-const defaultLoginSocket = "~/.cache/zettel/sock/login.sock"
-
-// defaultChessboardSocket is the chess board service's socket when neither
-// the flag nor the environment (chessboardrpc.EnvSocket) names one: the
-// service's own default.
-const defaultChessboardSocket = "~/.cache/zettel/sock/chessboard.sock"
-
-// defaultNewsDigestSocket is the news digest service's socket when neither the
-// flag nor the environment (newsdigestfront.EnvSocket) names one: the service's
-// own default.
-const defaultNewsDigestSocket = "~/.cache/zettel/sock/news-digest.sock"
-
-// defaultResourcesSocket is the Resource Manager's socket when neither the
-// flag nor the environment (resourcesclient.EnvSocket) names one: the
-// service's own default.
-const defaultResourcesSocket = "~/.cache/zettel/sock/resources.sock"
 
 func main() {
 	if len(os.Args) > 1 && os.Args[1] == audiooutput.Verb {
@@ -370,6 +328,10 @@ func main() {
 	opts.startedIn = startedIn
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
+	if err := exportHome(zettelhome.Resolve, os.Setenv); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(exitFailure)
+	}
 	switch err := run(ctx, opts, productionHooks()); {
 	case err == nil:
 	case errors.Is(err, daemonaddr.ErrClaimed):
@@ -464,56 +426,13 @@ func parseFlags(program string, args []string) (options, error) {
 	if opts.replacing && opts.joining != "" {
 		return options{}, fmt.Errorf("%s: -%s and -joining are exclusive: a replacement boots as the incumbent, a successor joins one", program, rollout.ReplacingFlagName)
 	}
-	storeSocket, err := resolveSocket("store", opts.storeSocket, os.Getenv(envStoreSocket), defaultStoreSocket, os.UserHomeDir)
-	if err != nil {
-		return options{}, err
+	for _, sock := range serviceSockets(&opts) {
+		path, err := resolveSocket(sock, os.Getenv, zettelhome.Resolve, os.UserHomeDir)
+		if err != nil {
+			return options{}, err
+		}
+		*sock.option = path
 	}
-	opts.storeSocket = storeSocket
-	learnSocket, err := resolveSocket("learn", opts.learnSocket, os.Getenv(learnclient.EnvSocket), defaultLearnSocket, os.UserHomeDir)
-	if err != nil {
-		return options{}, err
-	}
-	opts.learnSocket = learnSocket
-	launcherSocket, err := resolveSocket("launcher", opts.launcherSocket, os.Getenv(desktopnotify.EnvLauncherSocket), desktopnotify.DefaultLauncherSocket, os.UserHomeDir)
-	if err != nil {
-		return options{}, err
-	}
-	opts.launcherSocket = launcherSocket
-	testsSocket, err := resolveSocket("tests", opts.testsSocket, os.Getenv(testsclient.EnvSocket), defaultTestsSocket, os.UserHomeDir)
-	if err != nil {
-		return options{}, err
-	}
-	opts.testsSocket = testsSocket
-	wifiSocket, err := resolveSocket("persistent-wifi", opts.wifiSocket, os.Getenv(wifirpc.EnvSocket), defaultWifiSocket, os.UserHomeDir)
-	if err != nil {
-		return options{}, err
-	}
-	opts.wifiSocket = wifiSocket
-	watcherSocket, err := resolveSocket("watcher", opts.watcherSocket, os.Getenv(watcherrpc.EnvSocket), defaultWatcherSocket, os.UserHomeDir)
-	if err != nil {
-		return options{}, err
-	}
-	opts.watcherSocket = watcherSocket
-	loginSocket, err := resolveSocket("login", opts.loginSocket, os.Getenv(loginrpc.EnvSocket), defaultLoginSocket, os.UserHomeDir)
-	if err != nil {
-		return options{}, err
-	}
-	opts.loginSocket = loginSocket
-	chessboardSocket, err := resolveSocket("chessboard", opts.chessboardSocket, os.Getenv(chessboardrpc.EnvSocket), defaultChessboardSocket, os.UserHomeDir)
-	if err != nil {
-		return options{}, err
-	}
-	opts.chessboardSocket = chessboardSocket
-	newsDigestSocket, err := resolveSocket("news-digest", opts.newsDigestSocket, os.Getenv(newsdigestfront.EnvSocket), defaultNewsDigestSocket, os.UserHomeDir)
-	if err != nil {
-		return options{}, err
-	}
-	opts.newsDigestSocket = newsDigestSocket
-	resourcesSocket, err := resolveSocket("resources", opts.resourcesSocket, os.Getenv(resourcesclient.EnvSocket), defaultResourcesSocket, os.UserHomeDir)
-	if err != nil {
-		return options{}, err
-	}
-	opts.resourcesSocket = resourcesSocket
 	on, err := features.FromEnv(os.Getenv)
 	if err != nil {
 		return options{}, err
@@ -601,26 +520,73 @@ func resolveFamilyNotices(envValue string) (bool, error) {
 	return false, fmt.Errorf("zettel: %s=%q is neither \"on\" nor \"off\"", envSiblingNotices, envValue)
 }
 
+// serviceSocket is one service's socket as the daemon dials it.
+type serviceSocket struct {
+	// service names the socket in an error.
+	service string
+	// option holds the flag's value, and then the resolved path.
+	option *string
+	// env overrides the default, and the flag beats it.
+	env string
+	// file is the service's own default, among the sockets of Zettel's home.
+	file string
+}
+
+// serviceSockets is every service socket the daemon dials, resolved into OPTS.
+func serviceSockets(opts *options) []serviceSocket {
+	return []serviceSocket{
+		{"store", &opts.storeSocket, envStoreSocket, "store.sock"},
+		{"learn", &opts.learnSocket, learnclient.EnvSocket, "learn.sock"},
+		{"launcher", &opts.launcherSocket, desktopnotify.EnvLauncherSocket, desktopnotify.LauncherSocketFile},
+		{"tests", &opts.testsSocket, testsclient.EnvSocket, "tests.sock"},
+		{"persistent-wifi", &opts.wifiSocket, wifirpc.EnvSocket, wifirpc.SocketFile},
+		{"watcher", &opts.watcherSocket, watcherrpc.EnvSocket, "watcher.sock"},
+		{"login", &opts.loginSocket, loginrpc.EnvSocket, "login.sock"},
+		{"chessboard", &opts.chessboardSocket, chessboardrpc.EnvSocket, "chessboard.sock"},
+		{"news-digest", &opts.newsDigestSocket, newsdigestfront.EnvSocket, "news-digest.sock"},
+		{"resources", &opts.resourcesSocket, resourcesclient.EnvSocket, "resources.sock"},
+	}
+}
+
+// exportHome states Zettel's home in the daemon's own environment, which every
+// process it starts inherits, so an agent's shell reads ZETTEL_HOME whether or
+// not this install stands at the platform's default.
+func exportHome(resolve func() (zettelhome.Home, error), setenv func(key, value string) error) error {
+	home, err := resolve()
+	if err != nil {
+		return fmt.Errorf("zettel: where Zettel keeps its files: %w", err)
+	}
+	if err := setenv(zettelhome.Env, home.Dir()); err != nil {
+		return fmt.Errorf("zettel: state %s=%s for the processes started here: %w", zettelhome.Env, home.Dir(), err)
+	}
+	return nil
+}
+
 // resolveSocket applies a service socket's precedence: the flag beats the
-// environment, which beats FALLBACK under the home directory. Whichever wins
-// goes through dirpath.Absolute, so a `~` is expanded and a relative socket is
-// refused. The home directory is asked for only when the winner needs it, and
-// a daemon that cannot name it then does not boot: it used to fall back to the
-// bare relative default, a socket nobody listens on. SERVICE names the socket
-// in an error.
-func resolveSocket(service, flagValue, envValue, fallback string, userHome func() (string, error)) (string, error) {
-	chosen := firstNonEmpty(flagValue, envValue, fallback)
+// environment, which beats the service's own socket in Zettel's home. A flag
+// or environment value goes through dirpath.Absolute, so a `~` is expanded and
+// a relative socket is refused. Either home is asked for only when the winner
+// needs it, and a daemon that cannot name it then does not boot.
+func resolveSocket(sock serviceSocket, getenv func(string) string, zettelHome func() (zettelhome.Home, error), userHome func() (string, error)) (string, error) {
+	chosen := firstNonEmpty(*sock.option, getenv(sock.env))
+	if chosen == "" {
+		home, err := zettelHome()
+		if err != nil {
+			return "", fmt.Errorf("zettel: resolve the %s socket: %w", sock.service, err)
+		}
+		return home.Socket(sock.file), nil
+	}
 	home := ""
 	if strings.HasPrefix(chosen, "~") {
 		h, err := userHome()
 		if err != nil {
-			return "", fmt.Errorf("zettel: resolve the home directory the %s socket %q is under: %w", service, chosen, err)
+			return "", fmt.Errorf("zettel: resolve the home directory the %s socket %q is under: %w", sock.service, chosen, err)
 		}
 		home = h
 	}
 	socket, err := dirpath.Absolute(chosen, home)
 	if err != nil {
-		return "", fmt.Errorf("zettel: resolve the %s socket: %w", service, err)
+		return "", fmt.Errorf("zettel: resolve the %s socket: %w", sock.service, err)
 	}
 	return socket, nil
 }

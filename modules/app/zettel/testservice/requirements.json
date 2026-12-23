@@ -13,11 +13,11 @@
       "label": "com.zettel.tests",
       "args": [
         "--socket",
-        "~/.cache/zettel/sock/tests.sock",
+        "{zettel}/sock/tests.sock",
         "--runs",
-        "~/.cache/zettel/tests/runs",
+        "{zettel}/tests/runs",
         "--log",
-        "~/.cache/zettel/log/tests.log"
+        "{zettel}/log/tests.log"
       ],
       "log": {
         "stdout": "tests.out.log",

@@ -6,6 +6,8 @@ import (
 	"strings"
 	"sync"
 	"testing"
+
+	"zettel/logging/zettelhome"
 )
 
 func TestLoadOfAMissingFileIsEmpty(t *testing.T) {
@@ -306,13 +308,13 @@ func TestDefaultPathHonorsTheOverride(t *testing.T) {
 func TestDefaultPathIsTheModulesHostCache(t *testing.T) {
 	// Arrange
 	t.Setenv("ZETTEL_TEST_HISTORY", "")
-	t.Setenv("HOME", "/home/u")
+	t.Setenv(zettelhome.Env, "/h")
 
 	// Act
 	got, err := DefaultPath("ramdisk-io-default")
 
 	// Assert
-	if err != nil || got != "/home/u/.cache/zettel/test-history.ramdisk-io-default.json" {
+	if err != nil || got != "/h/test-history.ramdisk-io-default.json" {
 		t.Fatalf("DefaultPath = %q, %v", got, err)
 	}
 }
@@ -326,7 +328,7 @@ func TestDefaultPathWithoutAHomeFails(t *testing.T) {
 	_, err := DefaultPath("ramdisk-io-default")
 
 	// Assert
-	if err == nil || !strings.Contains(err.Error(), "resolve the home directory") {
+	if err == nil || !strings.Contains(err.Error(), "set HOME or ZETTEL_HOME") {
 		t.Fatalf("err = %v", err)
 	}
 }

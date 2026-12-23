@@ -35,6 +35,7 @@ import (
 
 	"zettel/logging/hostcpu"
 	"zettel/logging/hostpower"
+	"zettel/logging/zettelhome"
 
 	"zettel/testrun/internal/cli"
 	"zettel/testrun/internal/command"
@@ -372,6 +373,11 @@ func investigate(log *run.Log, m ramdisk.Manager, module string, trouble *ramdis
 		log.Errorf("the RAM disk investigation workspace was not created: resolve the home directory: %v", err)
 		return
 	}
+	zettel, err := zettelhome.Resolve()
+	if err != nil {
+		log.Errorf("the RAM disk investigation workspace was not created: %v", err)
+		return
+	}
 	dispatch := os.Getenv(ramdisk.EnvDispatch)
 	if dispatch == "" {
 		// The INSTALLED front door, which runs the main checkout's build.
@@ -381,7 +387,7 @@ func investigate(log *run.Log, m ramdisk.Manager, module string, trouble *ramdis
 		Module:   module,
 		Git:      ramdisk.RunBounded,
 		Dispatch: ramdisk.ScriptDispatch(dispatch, ramdisk.DispatchBound),
-		StateDir: filepath.Join(home, ".claude-emacs"),
+		StateDir: zettel.State(),
 		RunLog:   os.Getenv(ramdisk.EnvRunLog),
 	}
 	out, err := m.EnsureInvestigation(inv, trouble)

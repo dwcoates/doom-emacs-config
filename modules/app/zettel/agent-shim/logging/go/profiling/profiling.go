@@ -24,13 +24,11 @@ import (
 	"time"
 
 	logging "zettel/logging"
+	"zettel/logging/zettelhome"
 )
 
 // RootEnvironment names the profiles root override.
 const RootEnvironment = "ZETTEL_PROFILE_ROOT"
-
-// DefaultRoot is the profiles root under the user's home.
-const DefaultRoot = ".cache/zettel/profiles"
 
 // ActiveFile is the file under the root that names the open session.
 const ActiveFile = "active"
@@ -69,16 +67,17 @@ var sessionPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$`)
 // ValidSession reports whether id names a session a runtime may write into.
 func ValidSession(id string) bool { return sessionPattern.MatchString(id) }
 
-// Root answers the profiles root: the override when set, else DefaultRoot
-// under home.
-func Root(getenv func(string) string, home string) (string, error) {
+// Root answers the profiles root: the override when set, else profiles under
+// Zettel's home.
+func Root(getenv func(string) string) (string, error) {
 	if root := getenv(RootEnvironment); root != "" {
 		return root, nil
 	}
-	if home == "" {
-		return "", errors.New("profiling: no home directory to put the profiles root under")
+	home, err := zettelhome.ResolveWith(getenv)
+	if err != nil {
+		return "", fmt.Errorf("profiling: %w", err)
 	}
-	return filepath.Join(home, DefaultRoot), nil
+	return home.Profiles(), nil
 }
 
 // EventKind names what a reconcile did.

@@ -38,15 +38,15 @@
       ],
       "label": "com.zettel.victoriametrics",
       "args": [
-        "-storageDataPath=~/.cache/zettel/metrics/data",
+        "-storageDataPath={zettel}/metrics/data",
         "-retentionPeriod=30d",
-        "-httpListenAddr=127.0.0.1:8428",
-        "-promscrape.config=~/.cache/zettel/metrics/scrape.yml",
+        "-httpListenAddr=127.0.0.1:{metrics-port}",
+        "-promscrape.config={zettel}/metrics/scrape.yml",
         "-promscrape.fileSDCheckInterval=15s",
         "-search.latencyOffset=5s"
       ],
       "env": {
-        "ZETTEL_METRICS_ROOT": "~/.cache/zettel/metrics"
+        "ZETTEL_METRICS_ROOT": "{zettel}/metrics"
       },
       "log": {
         "stdout": "victoriametrics.log",

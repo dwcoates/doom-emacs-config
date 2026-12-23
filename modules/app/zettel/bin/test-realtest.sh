@@ -360,6 +360,7 @@ scratch_bin() {
     cp "$SCRIPT_UNDER_TEST" "$dir/realtest.sh"
     cp "$LIB_UNDER_TEST" "$dir/lib-realtest-backup.sh"
     cp "$THIS_DIR/lib-grep-in.sh" "$dir/lib-grep-in.sh"
+    cp "$THIS_DIR/lib-home.sh" "$dir/lib-home.sh"
     mkdir -p "$dir/Zettel Emacs.app"
 
     cat > "$dir/readiness-report.sh" <<'STUB'
@@ -621,7 +622,7 @@ run_script() {
     local dir="$1"
     shift
     set +e
-    HOME="$SCRATCH/home" \
+    HOME="$SCRATCH/home" ZETTEL_HOME="$SCRATCH/home/Zettel Home" \
     PATH="$dir:$PATH" \
     STUB_PROCS="${STUB_PROCS:-$SCRATCH/procs}" \
     STUB_READINESS_JSON="$SCRATCH/readiness.json" \
@@ -652,9 +653,9 @@ prepare_home() {
         "${SCRATCH:?}/focus-reached" "${SCRATCH:?}/focus-held" "${SCRATCH:?}/open-reached" \
         "${SCRATCH:?}/orderly-reached"
     : > "$SCRATCH/procs"
-    mkdir -p "$SCRATCH/home/.claude-emacs" "$SCRATCH/home/.cache/zettel/store"
-    printf 'workspaces' > "$SCRATCH/home/.claude-emacs/wsm.db"
-    printf 'events' > "$SCRATCH/home/.cache/zettel/store/events.db"
+    mkdir -p "$SCRATCH/home/Zettel Home/state" "$SCRATCH/home/Zettel Home/store"
+    printf 'workspaces' > "$SCRATCH/home/Zettel Home/state/wsm.db"
+    printf 'events' > "$SCRATCH/home/Zettel Home/store/events.db"
 }
 
 # standing_emacs — an editor is answering the socket when the script starts.
@@ -758,14 +759,14 @@ test_backs_up_before_refusing_the_takeover() {
     fi
     # The copy is what makes the refusal recoverable: the operator who then sets
     # the takeover flag is running against state that already has a copy.
-    if ! ls "$SCRATCH/home/.claude-emacs/wsm.db.realtest-bak-"* >/dev/null 2>&1; then
+    if ! ls "$SCRATCH/home/Zettel Home/state/wsm.db.realtest-bak-"* >/dev/null 2>&1; then
         fail "$name" "no workspace-state backup was taken before the refusal"
         return
     fi
     # THE STORE IS NOT COPIED. It is a cache that needs no retention during
     # development (owner ruling 2026-09-13), and its per-run clones cost
     # gigabytes for a file every byte of which is re-derivable.
-    if ls "$SCRATCH/home/.cache/zettel/store/events.db.realtest-bak-"* >/dev/null 2>&1; then
+    if ls "$SCRATCH/home/Zettel Home/store/events.db.realtest-bak-"* >/dev/null 2>&1; then
         fail "$name" "the store was copied aside; it is a cache and needs no backup"
         return
     fi
@@ -892,7 +893,7 @@ test_declines_when_a_listening_shim_lacks_the_guard() {
     ready_json > "$SCRATCH/readiness.json"
     # A shim left behind by an earlier, unguarded daemon. The daemon this run
     # brings up would ADOPT it, so the guard on the daemon never reaches it.
-    printf '94292 node /opt/agent-shim/claude/shim/dist/main.js --listen %s/.claude-emacs/sock/0100059cb65649bc.n1.sock PATH=/usr/bin\n' \
+    printf '94292 node /opt/agent-shim/claude/shim/dist/main.js --listen %s/Zettel Home/state/sock/0100059cb65649bc.n1.sock PATH=/usr/bin\n' \
         "$SCRATCH/home" > "$SCRATCH/procs"
 
     out="$(run_script "$dir")" || status=$?
@@ -925,7 +926,7 @@ test_declines_on_an_owner_shim_whatever_the_callers_state_dir() {
     dir="$(scratch_bin caller-state-dir)"
     prepare_home
     ready_json > "$SCRATCH/readiness.json"
-    printf '94292 node /opt/agent-shim/claude/shim/dist/main.js --listen %s/.claude-emacs/sock/0100059cb65649bc.n1.sock PATH=/usr/bin\n' \
+    printf '94292 node /opt/agent-shim/claude/shim/dist/main.js --listen %s/Zettel Home/state/sock/0100059cb65649bc.n1.sock PATH=/usr/bin\n' \
         "$SCRATCH/home" > "$SCRATCH/procs"
 
     out="$(run_script "$dir" env ZETTEL_STATE_DIR="$SCRATCH/elsewhere")" || status=$?
@@ -946,7 +947,7 @@ test_runs_when_every_listening_shim_carries_the_guard() {
     dir="$(scratch_bin guarded-shim)"
     prepare_home
     ready_json > "$SCRATCH/readiness.json"
-    printf '94292 node /opt/agent-shim/claude/shim/dist/main.js --listen %s/.claude-emacs/sock/aaaa.n1.sock ZETTEL_FORBID_VENDOR_CALLS=1\n' \
+    printf '94292 node /opt/agent-shim/claude/shim/dist/main.js --listen %s/Zettel Home/state/sock/aaaa.n1.sock ZETTEL_FORBID_VENDOR_CALLS=1\n' \
         "$SCRATCH/home" > "$SCRATCH/procs"
     SCRIPT_ARGS=(1)
 
@@ -995,7 +996,7 @@ test_declines_when_a_shim_helper_lacks_the_guard() {
     ready_json > "$SCRATCH/readiness.json"
     # A helper inherits the shim's environment, so it tells the same story
     # about the shim that spawned it.
-    printf '81003 /Users/someone/.cache/zettel/bin/%s --hold /tmp/lock PATH=/usr/bin\n' "$helper" > "$SCRATCH/procs"
+    printf '81003 %s/bin/%s --hold /tmp/lock PATH=/usr/bin\n' "$SCRATCH/home/Zettel Home" "$helper" > "$SCRATCH/procs"
 
     out="$(run_script "$dir")" || status=$?
     if [ "$status" -ne "$EXIT_DECLINED" ]; then
@@ -1136,7 +1137,7 @@ test_the_editor_is_quit_before_the_unguarded_daemon_is_stopped() {
 # unguarded_shim_line PID SOCKET — a shim of THIS state directory listening
 # without the vendor guard.
 unguarded_shim_line() {
-    printf '%s node /opt/agent-shim/claude/shim/dist/main.js --listen %s/.claude-emacs/sock/%s PATH=/usr/bin\n' \
+    printf '%s node /opt/agent-shim/claude/shim/dist/main.js --listen %s/Zettel Home/state/sock/%s PATH=/usr/bin\n' \
         "$1" "$SCRATCH/home" "$2"
 }
 
@@ -1168,7 +1169,7 @@ test_the_unguarded_shims_are_stopped_under_the_consent() {
     ready_json > "$SCRATCH/readiness.json"
     {
         unguarded_shim_line 39689 0100059cb65649bc.n1.sock
-        printf '39736 /Users/someone/.cache/zettel/bin/shim-lock --hold /tmp/lock PATH=/usr/bin\n'
+        printf '39736 %s/bin/shim-lock --hold /tmp/lock PATH=/usr/bin\n' "$SCRATCH/home/Zettel Home"
     } > "$SCRATCH/procs"
     SCRIPT_ARGS=(1)
 
@@ -1257,7 +1258,7 @@ test_unknown_selector_declines_before_anything() {
     fi
     # A typo must cost nothing: no readiness report, no clone of an 11GB
     # database, no processes looked at.
-    if ls "$SCRATCH/home/.claude-emacs/wsm.db.realtest-bak-"* >/dev/null 2>&1; then
+    if ls "$SCRATCH/home/Zettel Home/state/wsm.db.realtest-bak-"* >/dev/null 2>&1; then
         fail "$name" "the state was backed up for a run that could never start"
         return
     fi
@@ -1365,7 +1366,7 @@ test_a_sweep_backs_up_once() {
         return
     fi
     local copies=0 f
-    for f in "$SCRATCH/home/.claude-emacs/wsm.db.realtest-bak-"*; do
+    for f in "$SCRATCH/home/Zettel Home/state/wsm.db.realtest-bak-"*; do
         [ -e "$f" ] && copies=$((copies + 1))
     done
     if [ "$copies" -ne 1 ]; then
@@ -1995,7 +1996,7 @@ test_clean_leftovers_runs_no_realtest() {
         fail "$name" "exit was $status, want 0; output: $out"
         return
     fi
-    if ! grep -q "^TestCleanRealtestLeftovers clean 0 $SCRATCH/home/.claude-emacs/realtest\$" "$SCRATCH/go-reached"; then
+    if ! grep -q "^TestCleanRealtestLeftovers clean 0 $SCRATCH/home/Zettel Home/state/realtest\$" "$SCRATCH/go-reached"; then
         fail "$name" "the clean did not cover the realtest root: $(cat "$SCRATCH/go-reached")"
         return
     fi

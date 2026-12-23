@@ -2,6 +2,7 @@ package merge
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"sync"
 
@@ -131,6 +132,9 @@ func (o *orchestrator) refreshOffQueueLanded(ctx context.Context) {
 	}
 }
 
+// errOffQueueEnded is judgeOne's answer for a merge whose workspace is gone.
+var errOffQueueEnded = errors.New("merge: the workspace of a merge off its queue has ended")
+
 // judgeOffQueue judges every merge off its queue, OFF EVERY LOCK but the
 // cache's own, held only to read and write a judgement, and answers whether
 // any merge's visibility changed. A merge whose judgement cannot be made is
@@ -156,6 +160,13 @@ func (o *orchestrator) judgeOffQueue(ctx context.Context) bool {
 	for _, record := range records {
 		standing[record.Workspace] = true
 		fact, err := o.judgeOne(ctx, record, mains)
+		if errors.Is(err, errOffQueueEnded) {
+			// ITS WORKSPACE ENDED SINCE THE RECORDS WERE READ, and the record
+			// went with it: nothing is left to judge, or to draw.
+			delete(standing, record.Workspace)
+			o.deps.Log.Global().Debug(op, "a merge off its queue ended with its workspace while it was judged", dlog.Context{"workspace": string(record.Workspace)})
+			continue
+		}
 		if err != nil {
 			o.log(ctx, record.Workspace).Error(op, "could not judge whether a merge off its queue has work on master; its row is drawn as it was",
 				dlog.WithCause(dlog.Context{"workspace": string(record.Workspace)}, err))
@@ -190,6 +201,9 @@ func (o *orchestrator) judgeOffQueue(ctx context.Context) bool {
 // heads equal to the cached judgement's reuse it without asking further.
 func (o *orchestrator) judgeOne(ctx context.Context, record wsm.OffQueueMerge, mains map[ids.RepoID]string) (landedFact, error) {
 	ws, err := o.deps.DB.Workspace(ctx, record.Workspace)
+	if errors.Is(err, wsm.ErrNotFound) {
+		return landedFact{}, errOffQueueEnded
+	}
 	if err != nil {
 		return landedFact{}, err
 	}

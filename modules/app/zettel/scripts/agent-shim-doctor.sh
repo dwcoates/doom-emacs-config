@@ -19,7 +19,7 @@
 # read-only service-manager reads (bin/lib-service.sh) / SQLite queries. Full integrity scans of large
 # live databases are opt-in because they can run for hours.
 #
-# State root: defaults to ${XDG_CACHE_HOME:-$HOME/.cache}/zettel. Override
+# State root: defaults to Zettel's home (bin/lib-home.sh). Override
 # with ZETTEL_STATE_ROOT (used by the unit dry-run to point at a fabricated
 # temp dir so the real cache is never touched).
 #
@@ -51,7 +51,10 @@ set -euo pipefail
 
 # --- Configuration ------------------------------------------------------
 
-STATE_ROOT="${ZETTEL_STATE_ROOT:-${XDG_CACHE_HOME:-$HOME/.cache}/zettel}"
+# shellcheck source=../bin/lib-home.sh
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")/../bin" && pwd -P)/lib-home.sh"
+STATE_ROOT="${ZETTEL_STATE_ROOT:-}"
+[ -n "$STATE_ROOT" ] || STATE_ROOT="$(zettel_home)"
 SOCK_DIR="$STATE_ROOT/sock"
 LOG_DIR="$STATE_ROOT/log"
 STORE_DB="$STATE_ROOT/store/events.db"
@@ -71,8 +74,9 @@ LIVE_WORK_PROBE_REQUEST='{"session":{"value":"agent-shim-doctor-probe"}}'
 # Per-probe deadline in whole seconds, handed to curl --max-time.
 STORE_PROBE_TIMEOUT="${ZETTEL_DOCTOR_STORE_PROBE_TIMEOUT:-2}"
 
-STORE_LABEL="com.zettel.shim-store"
-SIDECAR_LABEL="com.zettel.shim-claude-sidecar"
+LABEL_SUFFIX="$(zettel_label_suffix)"
+STORE_LABEL="com.zettel.shim-store$LABEL_SUFFIX"
+SIDECAR_LABEL="com.zettel.shim-claude-sidecar$LABEL_SUFFIX"
 
 # The services are read through the one driver of the platform's service
 # manager. A host it does not drive leaves SERVICE_PLATFORM empty, and the

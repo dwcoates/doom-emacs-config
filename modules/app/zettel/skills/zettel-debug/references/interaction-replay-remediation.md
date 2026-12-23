@@ -69,7 +69,7 @@ emacsclient -e '(zettel-workspace-interaction-record-save)'
 ```
 
 The call returns the absolute path of the saved file, under
-`~/.claude-emacs/interaction-recordings/`. Report that path to the user; it is
+`$ZETTEL_HOME/state/interaction-recordings/`. Report that path to the user; it is
 the artifact the rest of the loop runs on, and the user may want to keep,
 inspect, or re-record it.
 

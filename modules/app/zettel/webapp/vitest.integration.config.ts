@@ -55,7 +55,7 @@ export default defineConfig({
     // bound is just over 2x the healthy maximum measured under the full-host
     // run the merge queue's gate makes (every suite at once on 8 slots):
     // across 445 passing refusals.integration.test.ts tests in 251 archived
-    // gate runs (~/.claude-emacs/merge-logs, 2026-10-13), p50 368ms, p99
+    // gate runs ($ZETTEL_HOME/state/merge-logs, 2026-10-13), p50 368ms, p99
     // 1006ms, max 1475ms. An unloaded run's slowest test is 274.8ms; a bound
     // taken from that (900ms) timed out 34 healthy tests in those gate runs.
     // Vitest's own defaults (5000ms/10000ms) would still let a hung test burn

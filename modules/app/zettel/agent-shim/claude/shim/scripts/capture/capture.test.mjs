@@ -472,7 +472,7 @@ describe("childEnvFor — a capture never reaches the live Zettel state root", (
 
   it("overrides an inherited ZETTEL_STATE_DIR naming the live root", () => {
     // Arrange
-    const env = { ZETTEL_STATE_DIR: "/home/op/.claude-emacs" };
+    const env = { ZETTEL_STATE_DIR: "/home/op/state" };
 
     // Act
     const out = childEnvFor(TOKEN_AUTH, WORLD, env);
@@ -517,8 +517,8 @@ describe("createWorld's Zettel state root", () => {
 });
 
 describe("liveZettelStateDir", () => {
-  it("is ~/.claude-emacs when nothing relocates it", () => {
-    expect(liveZettelStateDir({}, "/home/op")).toBe("/home/op/.claude-emacs");
+  it("is in Zettel's home when nothing relocates it", () => {
+    expect(liveZettelStateDir({ ZETTEL_HOME: "/h" }, "/home/op")).toBe("/h/state");
   });
 
   it("follows ZETTEL_STATE_DIR when the operator set one", () => {
@@ -526,7 +526,7 @@ describe("liveZettelStateDir", () => {
   });
 
   it("treats an empty ZETTEL_STATE_DIR as unset", () => {
-    expect(liveZettelStateDir({ ZETTEL_STATE_DIR: "" }, "/home/op")).toBe("/home/op/.claude-emacs");
+    expect(liveZettelStateDir({ ZETTEL_HOME: "/h", ZETTEL_STATE_DIR: "" }, "/home/op")).toBe("/h/state");
   });
 });
 

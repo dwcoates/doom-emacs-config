@@ -77,10 +77,10 @@ jq -c '{timestamp,runtime,workspace_dir,workspace_id,zettel_session_id,claude_se
 ## Cross-check the daemon registry
 
 The daemon registry is
-`~/.claude-emacs/zettel-sessions.json`. Inspect it read-only:
+`$ZETTEL_HOME/state/zettel-sessions.json`. Inspect it read-only:
 
 ```sh
-jq '.' ~/.claude-emacs/zettel-sessions.json
+jq '.' $ZETTEL_HOME/state/zettel-sessions.json
 ```
 
 Registry records carry:
@@ -95,7 +95,7 @@ Filter by workspace:
 ```sh
 jq --arg ws "/absolute/workspace" \
   '.sessions[] | select(.cwd == $ws)' \
-  ~/.claude-emacs/zettel-sessions.json
+  $ZETTEL_HOME/state/zettel-sessions.json
 ```
 
 Several records can share one workspace. Do not select the first record
@@ -117,7 +117,7 @@ lineage id — the vendor session or subagent that owns the book), never by a
 `session_id` column:
 
 ```sh
-DB=~/.cache/zettel/store/events.db
+DB=$ZETTEL_HOME/store/events.db
 BOOK=<claude_session_id or book_agent_id>
 # Did this conversation ever carry content? (readonly, LIMIT-free count is
 # fine here because it's a single indexed SEARCH on book_agent_id)
@@ -170,14 +170,14 @@ wc -l ~/.claude*/projects/<slug>/<uuid>.jsonl
 
 Runtime surfaces live under:
 
-- `~/.cache/zettel/sock/daemon-holder.sock`, the holder of the daemon's one shared address.
-- `~/.cache/zettel/sock/session-<zettel-session-id>.sock`.
-- `~/.cache/zettel/run/session-<zettel-session-id>.lock`.
+- `$ZETTEL_HOME/sock/daemon-holder.sock`, the holder of the daemon's one shared address.
+- `$ZETTEL_HOME/sock/session-<zettel-session-id>.sock`.
+- `$ZETTEL_HOME/run/session-<zettel-session-id>.lock`.
 
 List them read-only:
 
 ```sh
-ls -la ~/.cache/zettel/sock/ ~/.cache/zettel/run/
+ls -la $ZETTEL_HOME/sock/ $ZETTEL_HOME/run/
 ```
 
 A registry record without its expected session socket means the daemon has

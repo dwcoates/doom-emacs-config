@@ -1,7 +1,7 @@
 # G — statedb architecture map (2026-08-25)
 
 - `daemon/internal/statedb` is an IN-PROCESS LIBRARY, not a service: one
-  SQLite file (`~/.cache/zettel/ssm/state.db`), opened once by main
+  SQLite file (`$ZETTEL_HOME/ssm/state.db`), opened once by main
   (main.go:462), one connection, one writer, WAL (statedb.go:60-75); the
   handle is shared into ssm, registry, workspace/geometry and the statedb
   store types. No socket serves it; the only external consumer is the

@@ -343,6 +343,7 @@ var Suites = []Suite{
 	{Name: "e2e-perf-harness", Kind: Script, Path: "bin/test-e2e-perf.sh", Harness: true, Reuse: scripts(moduleScripts)},
 	{Name: "cpu-load-harness", Kind: Script, Path: "bin/test-with-cpu-load.sh", Harness: true, Reuse: scripts(moduleScripts)},
 	{Name: "store-reset-harness", Kind: Script, Path: "bin/test-store-reset.sh", Harness: true, Reuse: scripts(moduleScripts)},
+	{Name: "home-lib-harness", Kind: Script, Path: "bin/test-lib-home.sh", Harness: true, NeverReused: "it walks the whole module for every file that spells a default path of Zettel's home"},
 	{Name: "requirements-harness", Kind: Script, Path: "bin/test-requirements.sh", Harness: true, NeverReused: "it walks the whole module for every requirements.json, so no input set short of the checkout covers it"},
 	{Name: "push-release-harness", Kind: Script, Path: "bin/test-push-release.sh", Harness: true, Reuse: scripts(fakeGitScripts)},
 	{Name: "land-direct-harness", Kind: Script, Path: "bin/test-land-direct.sh", Harness: true, Reuse: scripts(fakeGitScripts)},
@@ -383,6 +384,7 @@ var Suites = []Suite{
 	{Name: "bounce-harness", Kind: Script, Path: "scripts/test-bounce-zettel-forcefully.sh", Reuse: scripts([]string{"scripts/", "bin/"})},
 	{Name: "log-discovery-harness", Kind: Script, Path: "scripts/test-zettel-log-discovery.sh", Reuse: scripts([]string{"scripts/", "bin/"})},
 	{Name: "rename-harness", Kind: Script, Path: "scripts/rename/test-rename.sh", Reuse: scripts([]string{"scripts/", "bin/"})},
+	{Name: "storage-move-harness", Kind: Script, Path: "scripts/storage-move/test-storage-move.sh", Reuse: scripts([]string{"scripts/", "bin/"})},
 	{Name: "precommit-harness", Kind: Script, Path: "/.githooks/test-pre-commit.sh", Reuse: scripts(fakeGitScripts)},
 	{Name: "safe-test-run-harness", Kind: Script, Path: "/.claude/test-safe-test-run.sh", Reuse: scripts(fakeGitScripts, "lisp/test-zettel.el")},
 	{Name: "merge-queue-hook-harness", Kind: Script, Path: "/.githooks/test-reference-transaction.sh", Reuse: scripts(fakeGitScripts)},
@@ -523,7 +525,7 @@ var Suites = []Suite{
 			// the scripts its npm hooks run. What it imports, from inside its
 			// package or out, is each file's import graph.
 			"proto/vocab/", "images/",
-			"bin/ensure-deps.sh", "bin/lib-node-store.sh", "bin/background.sh", "bin/require-background.mjs",
+			"bin/ensure-deps.sh", "bin/lib-node-store.sh", "bin/lib-home.sh", "bin/background.sh", "bin/require-background.mjs",
 		},
 			// THE BUILT DIST IS AN OUTPUT, built from the hashed sources (by
 			// bin/build-frontend.sh) and read by no webapp test. Hashed, a run
@@ -546,7 +548,7 @@ var Suites = []Suite{
 			// The vocabulary and the glyph pictures the rules and the tests they
 			// scan read as data, and the scripts its npm hooks run.
 			"proto/vocab/", "images/",
-			"bin/ensure-deps.sh", "bin/lib-node-store.sh", "bin/background.sh", "bin/require-background.mjs",
+			"bin/ensure-deps.sh", "bin/lib-node-store.sh", "bin/lib-home.sh", "bin/background.sh", "bin/require-background.mjs",
 			// The eslint run (rules/eslint.rules.test.ts) lints the whole
 			// package under its flat config and typed program: the config,
 			// the tsconfig, the package files, the root-level scripts and
@@ -568,7 +570,7 @@ var Suites = []Suite{
 		Reuse: &Reuse{Inputs: []string{
 			"webapp/src/", "webapp/test/", "webapp/index.html", "webapp/protobuf-runtime-aliases.ts", "webapp/vite-cache.ts",
 			"proto/gen/ts/", "proto/ts/", "proto/vocab/", "agent-shim/logging/ts/", "images/",
-			"bin/ensure-deps.sh", "bin/lib-node-store.sh", "bin/background.sh", "bin/require-background.mjs", "bin/vite-server.mjs",
+			"bin/ensure-deps.sh", "bin/lib-node-store.sh", "bin/lib-home.sh", "bin/background.sh", "bin/require-background.mjs", "bin/vite-server.mjs",
 		}, Generated: []string{"webapp/node_modules/", "webapp/.vite-cache/", "webapp/dist/"}}},
 	// The shim's integration files spawn its bundle, its lock helper and its
 	// vendor holder (dist/main.js, dist/shim-lock, dist/vendor-holder):
@@ -588,7 +590,7 @@ var Suites = []Suite{
 			// the metaprompt its suite reads back, and the scripts its npm
 			// hooks run. What it imports is each file's import graph.
 			"proto/vocab/", "agent-shim/shim-lock/", "agent-shim/vendor-holder/", "agent-shim/logging/go/", "testdata/",
-			"bin/ensure-deps.sh", "bin/lib-node-store.sh", "bin/background.sh", "bin/require-background.mjs",
+			"bin/ensure-deps.sh", "bin/lib-node-store.sh", "bin/lib-home.sh", "bin/background.sh", "bin/require-background.mjs",
 			// The capture script's tests run the fake git, which builds its model.
 			"bin/fake-git.sh", "bin/fake-git.go",
 		}, metapromptFiles...), Generated: []string{"agent-shim/claude/shim/node_modules/", "agent-shim/claude/shim/dist/", "agent-shim/claude/shim/.typecheck-cache/"},
@@ -836,8 +838,9 @@ var daemonUnitInputs = map[string][]string{
 	"internal/lifecycleconfig": {"/.zettel/", "bin/test-all.sh", "bin/deploy-landing.sh", "bin/push-release.sh", "bin/hooks/"},
 	// The harness's deploy configuration reads the briefs and the landing
 	// script, and the pinned checkout copies the module's requirements
-	// manifest.
-	"integration/harness": {"prompts/", "bin/deploy-landing.sh", "requirements.json"},
+	// manifest. Its stand-in requirements script carries the shell's own rule
+	// for a service's label (bin/lib-home.sh).
+	"integration/harness": {"prompts/", "bin/deploy-landing.sh", "bin/lib-home.sh", "requirements.json"},
 	// prose holds the daemon's parse to the old webapp parser's golden
 	// answers, and to the webapp's parsed-prose fixture.
 	"internal/prose": {"tree-sitter-tldr/tldr/test/golden/golden.json", "webapp/test/fixtures/"},
@@ -850,7 +853,7 @@ var daemonUnitInputs = map[string][]string{
 	// boots reads the module's requirements manifest (requireManifest), which
 	// the pinned checkout links in.
 	"integration[integration]": {"daemon/internal/wsm/testdata/layout3.sql", "prompts/", "proto/vocab/", "skills/", "bin/zettel",
-		"/.githooks/reference-transaction", "/.zettel/", "bin/test-all.sh", "bin/deploy-landing.sh",
+		"/.githooks/reference-transaction", "/.zettel/", "bin/test-all.sh", "bin/deploy-landing.sh", "bin/lib-home.sh",
 		"bin/push-release.sh", "bin/hooks/", "testdata/scenario-goldens/", "requirements.json"},
 }
 
@@ -872,7 +875,7 @@ var e2eInputs = append([]string{
 	"prompts/", "skills/", "requirements.json", "testdata/", "/.zettel/", "/.githooks/reference-transaction",
 	// The scripts the worlds and the webapp layer run.
 	"bin/zettel", "bin/test-all.sh", "bin/deploy-landing.sh", "bin/push-release.sh", "bin/hooks/",
-	"bin/ensure-e2e-deps.sh", "bin/ensure-deps.sh", "bin/lib-node-store.sh", "bin/background.sh",
+	"bin/ensure-e2e-deps.sh", "bin/ensure-deps.sh", "bin/lib-node-store.sh", "bin/lib-home.sh", "bin/background.sh",
 	"bin/fake-git.sh", "bin/fake-git.go",
 }, metapromptFiles...)
 

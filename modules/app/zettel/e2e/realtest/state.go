@@ -22,7 +22,7 @@ import (
 //
 // A REALTEST NEVER OPENS THE OWNER'S LIVE DATABASE. IT READS A SNAPSHOT.
 //
-// The read used to be `sqlite3 -readonly` against ~/.claude-emacs/wsm.db
+// The read used to be `sqlite3 -readonly` against $ZETTEL_HOME/state/wsm.db
 // itself. The INTENT behind that — a realtest may not write a byte of the
 // owner's state — is right and survives here. The MECHANISM did not deliver it
 // and could not read either.

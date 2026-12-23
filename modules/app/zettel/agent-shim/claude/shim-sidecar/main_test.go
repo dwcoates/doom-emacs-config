@@ -11,6 +11,7 @@ import (
 	"time"
 
 	sharedlogging "zettel/logging"
+	"zettel/logging/zettelhome"
 	"zettel/shim-claude-sidecar/internal/logging"
 	"zettel/shim-claude-sidecar/internal/stale"
 )
@@ -21,7 +22,7 @@ func TestDefaultStoreSocketPrefersTheSharedEnv(t *testing.T) {
 	t.Setenv(StoreSocketEnv, "/private/tmp/ar-test.sock")
 
 	// Act.
-	got := defaultStoreSocket("/cache/zettel")
+	got := defaultStoreSocket(zettelhome.At("/z"))
 
 	// Assert.
 	if got != "/private/tmp/ar-test.sock" {
@@ -29,16 +30,16 @@ func TestDefaultStoreSocketPrefersTheSharedEnv(t *testing.T) {
 	}
 }
 
-func TestDefaultStoreSocketFallsBackToTheCacheDir(t *testing.T) {
+func TestDefaultStoreSocketFallsBackToZettelsHome(t *testing.T) {
 	// Arrange.
 	t.Setenv(StoreSocketEnv, "")
 
 	// Act.
-	got := defaultStoreSocket("/cache/zettel")
+	got := defaultStoreSocket(zettelhome.At("/z"))
 
 	// Assert.
-	if got != filepath.Join("/cache/zettel", "sock", "store.sock") {
-		t.Fatalf("default store socket = %q, want the cache-dir path", got)
+	if got != "/z/sock/store.sock" {
+		t.Fatalf("default store socket = %q, want the home's", got)
 	}
 }
 
@@ -153,33 +154,6 @@ func TestExpandHomeDoesNotExpandAMidPathTilde(t *testing.T) {
 	// Assert.
 	if got != "/opt/~/claude" {
 		t.Fatalf("expandHome = %q, want the path unchanged", got)
-	}
-}
-
-func TestDefaultCacheDirHonorsXDG(t *testing.T) {
-	// Arrange.
-	t.Setenv("XDG_CACHE_HOME", "/xdg/cache")
-
-	// Act.
-	got := defaultCacheDir()
-
-	// Assert.
-	if got != filepath.Join("/xdg/cache", "zettel") {
-		t.Fatalf("cache dir = %q, want the XDG path", got)
-	}
-}
-
-func TestDefaultCacheDirFallsBackToHome(t *testing.T) {
-	// Arrange.
-	t.Setenv("XDG_CACHE_HOME", "")
-	t.Setenv("HOME", "/home/tester")
-
-	// Act.
-	got := defaultCacheDir()
-
-	// Assert.
-	if got != filepath.Join("/home/tester", ".cache", "zettel") {
-		t.Fatalf("cache dir = %q, want the home cache path", got)
 	}
 }
 
@@ -644,8 +618,8 @@ func TestResolveStateDirPrecedence(t *testing.T) {
 			flag: "", env: "/state/from-env", want: "/state/from-env",
 		},
 		{
-			name: "neither one leaves the home-directory default",
-			flag: "", env: "", want: filepath.Join(home, DefaultStateDirName),
+			name: "neither one leaves the home's own",
+			flag: "", env: "", want: "/z/state",
 		},
 		{
 			name: "a whitespace-only flag is no flag at all",
@@ -662,8 +636,14 @@ func TestResolveStateDirPrecedence(t *testing.T) {
 			t.Setenv("HOME", home)
 			t.Setenv(StateDirEnv, tc.env)
 
+			t.Setenv(zettelhome.Env, "/z")
+			zettel, err := zettelhome.Resolve()
+			if err != nil {
+				t.Fatal(err)
+			}
+
 			// Act.
-			got := resolveStateDir(tc.flag)
+			got := resolveStateDir(tc.flag, zettel)
 
 			// Assert.
 			if got != tc.want {

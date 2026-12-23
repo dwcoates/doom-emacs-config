@@ -4348,11 +4348,30 @@ recorded."
   "A switch-back that signals is recorded, not re-signaled."
   (zettel-workspace-test--with-clean-state
     ;; Arrange
-    (cl-letf (((symbol-function 'zettel-workspace--ws-current-name) (lambda () "elsewhere"))
-              ((symbol-function 'zettel-workspace--ws-switch)
-               (lambda (&rest _) (error "persp gone"))))
-      ;; Act / Assert
-      (should-not (zettel-workspace--restore-focus "caller-ws" nil nil)))))
+    (let (warned)
+      (cl-letf (((symbol-function 'zettel-workspace--ws-current-name) (lambda () "elsewhere"))
+                ((symbol-function 'zettel-workspace--ws-open-p) (lambda (_) t))
+                ((symbol-function 'zettel-workspace--emit-warn) (lambda (&rest _) (setq warned t)))
+                ((symbol-function 'zettel-workspace--ws-switch)
+                 (lambda (&rest _) (error "Switch failed"))))
+        ;; Act / Assert
+        (should-not (zettel-workspace--restore-focus "caller-ws" nil nil))
+        (should warned)))))
+
+(ert-deftest zettel-workspace-test-restore-focus-from-a-killed-perspective-is-no-warning ()
+  "A perspective the body killed cannot be switched to, and nothing warns."
+  (zettel-workspace-test--with-clean-state
+    ;; Arrange
+    (let (warned)
+      (cl-letf (((symbol-function 'zettel-workspace--ws-current-name) (lambda () "elsewhere"))
+                ((symbol-function 'zettel-workspace--ws-open-p) (lambda (_) nil))
+                ((symbol-function 'zettel-workspace--emit-warn) (lambda (&rest _) (setq warned t)))
+                ((symbol-function 'zettel-workspace--ws-switch)
+                 (lambda (&rest _) (error "main is not an available workspace"))))
+        ;; Act
+        (zettel-workspace--restore-focus "main" nil nil)
+        ;; Assert
+        (should-not warned)))))
 
 ;;;; ---- Tests: --pseudo-perspective-killable-p ----
 

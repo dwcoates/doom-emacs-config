@@ -9,7 +9,7 @@
 #   bin/profile-zettel.sh switch-bench [--slow N:SECONDS] [--fast N:SECONDS]
 #
 # start opens a session under the profiles root (ZETTEL_PROFILE_ROOT, else
-# ~/.cache/zettel/profiles): it names the session in <root>/active, sends
+# $ZETTEL_HOME/profiles): it names the session in <root>/active, sends
 # SIGWINCH to every runtime holding an armed marker (daemon, store, sidecar,
 # every shim), asks Emacs through emacsclient, and starts a sampler that records
 # CPU and RSS of every Zettel process (and the WebKit processes) into
@@ -56,7 +56,10 @@
 set -euo pipefail
 
 THIS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
-ROOT="${ZETTEL_PROFILE_ROOT:-$HOME/.cache/zettel/profiles}"
+# shellcheck source=lib-home.sh
+. "$THIS_DIR/lib-home.sh"
+ROOT="${ZETTEL_PROFILE_ROOT:-}"
+[ -n "$ROOT" ] || ROOT="$(zettel_home)/profiles"
 ACTIVE="$ROOT/active"
 ARMED="$ROOT/armed"
 # THE WINDOW every runtime stops profiling by itself after, the contract's.

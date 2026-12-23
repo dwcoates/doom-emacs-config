@@ -31,6 +31,7 @@ import (
 	"zettel/logging/recordlog"
 	"zettel/logging/sockethold"
 	"zettel/logging/sockethold/activate"
+	"zettel/logging/zettelhome"
 )
 
 // runtimeName is the runtime every holder record carries.
@@ -46,7 +47,12 @@ func main() {
 	var hold names
 	control := flag.String("control", "", "the control socket's key in the service definition")
 	flag.Var(&hold, "hold", "a held socket's key in the service definition (repeatable)")
-	logPath := flag.String("log", defaultLog(), "log file path")
+	home, err := zettelhome.Resolve()
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "sockethold: %v\n", err)
+		os.Exit(1)
+	}
+	logPath := flag.String("log", filepath.Join(home.Log(), "sockethold.log"), "log file path")
 	flag.Parse()
 	log, closeLog, err := recordlog.Open(runtimeName, *logPath, os.Stderr, os.Getenv, time.Now)
 	if err != nil {
@@ -127,12 +133,4 @@ func run(ctx context.Context, control string, hold []string, activateSockets fun
 	}
 	log.Info("sockethold.run", "the holder is exiting on its service manager's signal", nil)
 	return nil
-}
-
-func defaultLog() string {
-	home, _ := os.UserHomeDir()
-	if d := os.Getenv("XDG_CACHE_HOME"); d != "" {
-		return filepath.Join(d, "zettel", "log", "sockethold.log")
-	}
-	return filepath.Join(home, ".cache", "zettel", "log", "sockethold.log")
 }

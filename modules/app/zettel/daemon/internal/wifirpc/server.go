@@ -13,7 +13,6 @@ import (
 	"errors"
 	"net"
 	"net/http"
-	"path/filepath"
 
 	"connectrpc.com/connect"
 
@@ -33,12 +32,9 @@ import (
 // command line. The daemon's --wifi-socket beats it.
 const EnvSocket = "ZETTEL_PERSISTENT_WIFI_SOCKET"
 
-// SocketUnder is THE ONE default path of the service's socket under HOME:
-// the service serves it and every follower dials it (the daemon spells it
-// with `~`, zettel's defaultWifiSocket).
-func SocketUnder(home string) string {
-	return filepath.Join(home, ".cache", "zettel", "sock", "persistent-wifi.sock")
-}
+// SocketFile names the service's socket among Zettel's (zettelhome.Home.Socket):
+// the service serves it and the daemon and every follower dial it.
+const SocketFile = "persistent-wifi.sock"
 
 // errDraining refuses a watch asked of a server that is shutting down.
 var errDraining = errors.New("wifirpc: the persistent-wifi service is shutting down")

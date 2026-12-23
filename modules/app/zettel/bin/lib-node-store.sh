@@ -9,7 +9,7 @@
 # sourced by build-frontend.sh (link_node_modules) and ensure-deps.sh. Sourced,
 # never executed.
 #
-# THE STORE. $ZETTEL_NODE_STORE (default ~/.cache/zettel/node-store)
+# THE STORE. $ZETTEL_NODE_STORE (default $ZETTEL_HOME/node-store)
 # holds one ENTRY per package and lockfile hash, `<name>-<key>/`, carrying that
 # package's manifests and a node_modules every checkout with that lockfile links
 # to (`<checkout>/node_modules -> <entry>/node_modules`).
@@ -44,6 +44,9 @@
 # is always announced: it means a tree other checkouts were running on was
 # broken.
 
+# shellcheck source=lib-home.sh
+. "$(dirname "${BASH_SOURCE[0]}")/lib-home.sh"
+
 # NODE_STORE_PACKAGES — every npm package of the module, relative to the module
 # root. THE ONE LIST: each one's node_modules is a link into the store
 # (node_store_link), build-frontend.sh's `deps` target links them all, and the
@@ -64,7 +67,13 @@ NODE_STORE_INSTALL_SECS="${ZETTEL_NODE_INSTALL_SECS:-50}"
 
 # node_store_root — the store's root directory.
 node_store_root() {
-    printf '%s\n' "${ZETTEL_NODE_STORE:-${XDG_CACHE_HOME:-$HOME/.cache}/zettel/node-store}"
+    local home
+    if [ -n "${ZETTEL_NODE_STORE:-}" ]; then
+        printf '%s\n' "$ZETTEL_NODE_STORE"
+        return
+    fi
+    home="$(zettel_home)" || return
+    printf '%s/node-store\n' "$home"
 }
 
 # node_store_key DIR — a short content hash of DIR's dependency manifest, so a

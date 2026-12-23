@@ -76,7 +76,7 @@ func (o *stepObserver) Told() []string {
 const (
 	protoStep  = "bash /checkout/modules/app/zettel/bin/build-frontend.sh proto"
 	targetStep = "bash /checkout/modules/app/zettel/bin/build-frontend.sh --out /staging/1 "
-	wifiStep   = "bash /checkout/modules/app/zettel/wifi-helper/build.sh /staging/1/wifi-helper/ZettelWifi.app --reuse /home/.cache/zettel/ZettelWifi.app"
+	wifiStep   = "bash /checkout/modules/app/zettel/wifi-helper/build.sh /staging/1/wifi-helper/ZettelWifi.app --reuse /home/zettel-home/ZettelWifi.app"
 )
 
 // sortedCopy is xs sorted, for comparing what concurrent steps did.
@@ -400,7 +400,7 @@ func TestTheWifiHelperIsBuiltByItsOwnBuildWhereThePlatformHasOne(t *testing.T) {
 		installed string
 		want      bool
 	}{
-		{name: "the platform with a helper builds it, reusing the installed app", installed: "/home/.cache/zettel/ZettelWifi.app", want: true},
+		{name: "the platform with a helper builds it, reusing the installed app", installed: "/home/zettel-home/ZettelWifi.app", want: true},
 		{name: "a platform with none does not", installed: "", want: false},
 	}
 	for _, tc := range tests {
@@ -425,7 +425,7 @@ func TestTheWifiHelperIsBuiltByItsOwnBuildWhereThePlatformHasOne(t *testing.T) {
 func TestAFailedWifiHelperBuildNamesItsStep(t *testing.T) {
 	// Arrange
 	b, _, _ := newScriptBuilder(t, map[string]runAnswer{wifiStep: {out: "swiftc: error: no such module", code: 1}})
-	b.WifiInstalled = "/home/.cache/zettel/ZettelWifi.app"
+	b.WifiInstalled = "/home/zettel-home/ZettelWifi.app"
 
 	// Act
 	err := b.Build(context.Background(), "/staging/1")

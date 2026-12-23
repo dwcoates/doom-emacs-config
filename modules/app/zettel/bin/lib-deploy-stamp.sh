@@ -41,6 +41,9 @@
 
 # ---- family 1: built-sha stamps -------------------------------------------
 
+# shellcheck source=lib-home.sh
+. "$(dirname "${BASH_SOURCE[0]}")/lib-home.sh"
+
 # source_revision DIR — echo the revision DIR's checkout is on, as
 # "<sha>" or "<sha>-dirty" when DIR's subtree has uncommitted changes.
 #
@@ -125,14 +128,16 @@ built_sha_commit() { printf '%s\n' "${1%-dirty}"; }
 binary_fingerprint() { shasum -a 256 "$1" | cut -d' ' -f1; }
 
 # service_report_dir — the run directory the services write their reports in:
-# $ZETTEL_LOCK_DIR when set, else ~/.cache/zettel/run. The same rule as
+# $ZETTEL_LOCK_DIR when set, else `run` in Zettel's home. The same rule as
 # buildreport.ResolveDir, so a harness that isolates the kernel locks isolates
 # the reports with them.
 service_report_dir() {
     if [ -n "${ZETTEL_LOCK_DIR:-}" ]; then
         printf '%s\n' "$ZETTEL_LOCK_DIR"
     else
-        printf '%s\n' "$HOME/.cache/zettel/run"
+        local home
+        home="$(zettel_home)" || return
+        printf '%s/run\n' "$home"
     fi
 }
 

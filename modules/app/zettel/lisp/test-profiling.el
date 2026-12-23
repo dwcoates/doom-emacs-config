@@ -67,7 +67,7 @@ Binds `root' to the root and `logged' to the (LEVEL . MESSAGE) records."
   "The root variable, files and window are the fixture's."
   (let ((f (zettel-workspace-test-profiling--fixture)))
     (should (equal (alist-get 'root_env f) zettel-workspace-profiling-root-env))
-    (should (equal (alist-get 'default_root f) (concat "~/" zettel-workspace-profiling-default-root)))
+    (should (equal (alist-get 'default_root f) (concat "{zettel}/" zettel-workspace-profiling-default-root)))
     (should (equal (alist-get 'active_file f) zettel-workspace-profiling-active-file))
     (should (equal (alist-get 'armed_dir f) zettel-workspace-profiling-armed-dir))
     (should (equal (alist-get 'max_seconds f) zettel-workspace-profiling-max-seconds))
@@ -84,11 +84,10 @@ Binds `root' to the root and `logged' to the (LEVEL . MESSAGE) records."
   (let ((process-environment (cons "ZETTEL_PROFILE_ROOT=/override" process-environment)))
     (should (equal (zettel-workspace-profiling-root) "/override"))))
 
-(ert-deftest zettel-workspace-test-profiling-root-defaults-under-home ()
-  "With no override the root is under the home directory."
-  (let ((process-environment (cons "ZETTEL_PROFILE_ROOT" process-environment)))
-    (should (equal (zettel-workspace-profiling-root)
-                   (expand-file-name ".cache/zettel/profiles" "~")))))
+(ert-deftest zettel-workspace-test-profiling-root-defaults-to-the-home ()
+  "With no override the root is in Zettel's home."
+  (let ((process-environment (append '("ZETTEL_PROFILE_ROOT" "ZETTEL_HOME=/h") process-environment)))
+    (should (equal (zettel-workspace-profiling-root) "/h/profiles"))))
 
 (ert-deftest zettel-workspace-test-profiling-reconcile-with-no-session-is-unchanged ()
   "No active file and no profile: nothing happens."

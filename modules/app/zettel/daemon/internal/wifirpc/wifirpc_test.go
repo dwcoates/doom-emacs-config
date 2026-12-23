@@ -487,13 +487,3 @@ func TestServerRefusesAStandingWatchAskedWhileItDrains(t *testing.T) {
 		t.Fatal("the refusal carried no response headers, so a caller cannot tell it from a failed dial")
 	}
 }
-
-func TestSocketUnderIsTheServicesSocketUnderHome(t *testing.T) {
-	// Act
-	got := SocketUnder("/home/u")
-
-	// Assert
-	if got != "/home/u/.cache/zettel/sock/persistent-wifi.sock" {
-		t.Fatalf("SocketUnder() = %q", got)
-	}
-}

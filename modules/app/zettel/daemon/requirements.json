@@ -11,7 +11,7 @@
         "linux"
       ],
       "label": "com.zettel.sockethold.daemon",
-      "control": "~/.cache/zettel/sock/daemon-holder.sock",
+      "control": "{zettel}/sock/daemon-holder.sock",
       "sockets": [
         {
           "name": "daemon",
@@ -30,11 +30,11 @@
         "linux"
       ],
       "label": "com.zettel.sockethold.persistent-wifi",
-      "control": "~/.cache/zettel/sock/persistent-wifi-holder.sock",
+      "control": "{zettel}/sock/persistent-wifi-holder.sock",
       "sockets": [
         {
           "name": "persistent-wifi",
-          "unix": "~/.cache/zettel/sock/persistent-wifi.sock"
+          "unix": "{zettel}/sock/persistent-wifi.sock"
         }
       ],
       "log": "sockethold-persistent-wifi.log"
@@ -49,11 +49,11 @@
         "linux"
       ],
       "label": "com.zettel.sockethold.watcher",
-      "control": "~/.cache/zettel/sock/watcher-holder.sock",
+      "control": "{zettel}/sock/watcher-holder.sock",
       "sockets": [
         {
           "name": "watcher",
-          "unix": "~/.cache/zettel/sock/watcher.sock"
+          "unix": "{zettel}/sock/watcher.sock"
         }
       ],
       "log": "sockethold-watcher.log"
@@ -70,13 +70,13 @@
       "label": "com.zettel.persistent-wifi",
       "args": [
         "--socket",
-        "~/.cache/zettel/sock/persistent-wifi.sock",
+        "{zettel}/sock/persistent-wifi.sock",
         "--holder",
-        "~/.cache/zettel/sock/persistent-wifi-holder.sock",
+        "{zettel}/sock/persistent-wifi-holder.sock",
         "--state-dir",
-        "~/.claude-emacs",
+        "{state}",
         "--metrics-root",
-        "~/.cache/zettel/metrics"
+        "{zettel}/metrics"
       ],
       "log": {
         "stdout": "persistent-wifi.out.log",
@@ -133,15 +133,15 @@
       "label": "com.zettel.watcher",
       "args": [
         "--socket",
-        "~/.cache/zettel/sock/watcher.sock",
+        "{zettel}/sock/watcher.sock",
         "--holder",
-        "~/.cache/zettel/sock/watcher-holder.sock",
+        "{zettel}/sock/watcher-holder.sock",
         "--state-dir",
-        "~/.claude-emacs",
+        "{state}",
         "--prompts-dir",
         "{module}/prompts",
         "--metrics-root",
-        "~/.cache/zettel/metrics"
+        "{zettel}/metrics"
       ],
       "log": {
         "stdout": "watcher.out.log",
@@ -160,11 +160,11 @@
         "linux"
       ],
       "label": "com.zettel.sockethold.login",
-      "control": "~/.cache/zettel/sock/login-holder.sock",
+      "control": "{zettel}/sock/login-holder.sock",
       "sockets": [
         {
           "name": "login",
-          "unix": "~/.cache/zettel/sock/login.sock"
+          "unix": "{zettel}/sock/login.sock"
         }
       ],
       "log": "sockethold-login.log"
@@ -179,11 +179,11 @@
         "linux"
       ],
       "label": "com.zettel.sockethold.news-digest",
-      "control": "~/.cache/zettel/sock/news-digest-holder.sock",
+      "control": "{zettel}/sock/news-digest-holder.sock",
       "sockets": [
         {
           "name": "news-digest",
-          "unix": "~/.cache/zettel/sock/news-digest.sock"
+          "unix": "{zettel}/sock/news-digest.sock"
         }
       ],
       "log": "sockethold-news-digest.log"
@@ -200,13 +200,13 @@
       "label": "com.zettel.login",
       "args": [
         "--socket",
-        "~/.cache/zettel/sock/login.sock",
+        "{zettel}/sock/login.sock",
         "--holder",
-        "~/.cache/zettel/sock/login-holder.sock",
+        "{zettel}/sock/login-holder.sock",
         "--state-dir",
-        "~/.claude-emacs",
+        "{state}",
         "--metrics-root",
-        "~/.cache/zettel/metrics"
+        "{zettel}/metrics"
       ],
       "log": {
         "stdout": "login.out.log",
@@ -229,11 +229,11 @@
         "linux"
       ],
       "label": "com.zettel.sockethold.chessboard",
-      "control": "~/.cache/zettel/sock/chessboard-holder.sock",
+      "control": "{zettel}/sock/chessboard-holder.sock",
       "sockets": [
         {
           "name": "chessboard",
-          "unix": "~/.cache/zettel/sock/chessboard.sock"
+          "unix": "{zettel}/sock/chessboard.sock"
         }
       ],
       "log": "sockethold-chessboard.log"
@@ -251,13 +251,13 @@
       "label": "com.zettel.chessboard",
       "args": [
         "--socket",
-        "~/.cache/zettel/sock/chessboard.sock",
+        "{zettel}/sock/chessboard.sock",
         "--holder",
-        "~/.cache/zettel/sock/chessboard-holder.sock",
+        "{zettel}/sock/chessboard-holder.sock",
         "--state-dir",
-        "~/.claude-emacs",
+        "{state}",
         "--metrics-root",
-        "~/.cache/zettel/metrics"
+        "{zettel}/metrics"
       ],
       "log": {
         "stdout": "chessboard.out.log",
@@ -283,15 +283,15 @@
       "label": "com.zettel.news-digest",
       "args": [
         "--socket",
-        "~/.cache/zettel/sock/news-digest.sock",
+        "{zettel}/sock/news-digest.sock",
         "--holder",
-        "~/.cache/zettel/sock/news-digest-holder.sock",
+        "{zettel}/sock/news-digest-holder.sock",
         "--state-dir",
-        "~/.claude-emacs",
+        "{state}",
         "--prompts-dir",
         "{module}/prompts",
         "--metrics-root",
-        "~/.cache/zettel/metrics"
+        "{zettel}/metrics"
       ],
       "log": {
         "stdout": "news-digest.out.log",
@@ -313,11 +313,11 @@
         "linux"
       ],
       "label": "com.zettel.sockethold.resources",
-      "control": "~/.cache/zettel/sock/resources-holder.sock",
+      "control": "{zettel}/sock/resources-holder.sock",
       "sockets": [
         {
           "name": "resources",
-          "unix": "~/.cache/zettel/sock/resources.sock"
+          "unix": "{zettel}/sock/resources.sock"
         }
       ],
       "log": "sockethold-resources.log"
@@ -334,13 +334,13 @@
       "label": "com.zettel.resources",
       "args": [
         "--socket",
-        "~/.cache/zettel/sock/resources.sock",
+        "{zettel}/sock/resources.sock",
         "--holder",
-        "~/.cache/zettel/sock/resources-holder.sock",
+        "{zettel}/sock/resources-holder.sock",
         "--state-dir",
-        "~/.claude-emacs",
+        "{state}",
         "--metrics-root",
-        "~/.cache/zettel/metrics"
+        "{zettel}/metrics"
       ],
       "log": {
         "stdout": "resources.out.log",

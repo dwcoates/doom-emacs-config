@@ -85,12 +85,12 @@ var table = []Process{
 	{PID: 300, PPID: 1, Path: "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"},
 	{PID: 301, PPID: 300, Path: "/Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Helpers/Google Chrome Helper (Renderer).app/Contents/MacOS/Google Chrome Helper (Renderer)"},
 	{PID: 400, PPID: 1, Path: "/Applications/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing"},
-	{PID: 500, PPID: 1, Path: "/Users/u/.cache/zettel/bin/shim-claude-sidecar"},
+	{PID: 500, PPID: 1, Path: "/Users/u/zettel-home/bin/shim-claude-sidecar"},
 	{PID: 501, PPID: 500, Path: "/opt/homebrew/bin/node"},
 	{PID: 502, PPID: 501, Path: "/Applications/Spotify.app/Contents/MacOS/Spotify"},
 }
 
-var protection = Protection{Selves: func() []int { return []int{100} }, PathPrefixes: []string{"/Users/u/zettel/daemon/bin", "/Users/u/.cache/zettel"}}
+var protection = Protection{Selves: func() []int { return []int{100} }, PathPrefixes: []string{"/Users/u/zettel/daemon/bin", "/Users/u/zettel-home"}}
 
 type rig struct {
 	f      *Freezer
@@ -366,7 +366,7 @@ func TestProtectionCoversEveryConnectedDaemonsTreeWhileItsConnectionLives(t *tes
 	// A configured application's process (200) whose parent is the daemon: it
 	// is what an agent session of the daemon spawned.
 	tree := []Process{
-		{PID: 7, PPID: 1, Path: "/Users/u/.cache/zettel/bin/zettel-wifi"},
+		{PID: 7, PPID: 1, Path: "/Users/u/zettel-home/bin/zettel-wifi"},
 		{PID: 90, PPID: 1, Path: "/usr/local/bin/editor-wrapper"},
 		{PID: 100, PPID: 90, Path: "/Users/u/worktrees/x/daemon/bin/zettel"},
 		{PID: 200, PPID: 100, Path: "/Applications/Slack.app/Contents/MacOS/Slack"},

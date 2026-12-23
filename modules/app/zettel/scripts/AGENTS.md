@@ -14,7 +14,7 @@ therefore probes the store's real endpoints directly with `curl
 --unix-socket`, POSTing the empty request message to
 `store.v1.ShimStore/GetLiveWork` and `store.v1.ShimStore/GetSidecarCursors`.
 Both are pure reads, which is what keeps the probe read-only. The store serves
-on `~/.cache/zettel/sock/store.sock`; `ZETTEL_STORE_SOCKET` is the
+on `$ZETTEL_HOME/sock/store.sock`; `ZETTEL_STORE_SOCKET` is the
 test-only override of that default and an explicit `--socket` beats it, so the
 doctor resolves the path from its state root rather than from the environment.
 
@@ -53,8 +53,8 @@ temporary directory.
 `test-zettel-log-discovery.sh` exercises the resolver, and
 `modules/app/zettel/bin/test-all.sh` runs every tracked suite across the
 module. Dependencies include
-the running services' sockets under `~/.cache/zettel/sock/`, global logs
-under `~/.cache/zettel/log/`, `~/.claude-emacs/`, and Emacs's
+the running services' sockets under `$ZETTEL_HOME/sock/`, global logs
+under `$ZETTEL_HOME/log/`, `$ZETTEL_HOME/state/`, and Emacs's
 UID-qualified OS-temporary log directory, plus workspace symlinks under
 `<workspace>/.claude/emacs/`.
 
@@ -67,7 +67,7 @@ remains the focused session/PID/span/gap diagnostic.
 
 `bounce-zettel-forcefully.sh` rebuilds every component in place in this
 checkout (protobufs, shim, webapp, daemon, store, sidecar, lock; the service
-binaries are installed into `~/.cache/zettel/bin`), then stands the daemon
+binaries are installed into `$ZETTEL_HOME/bin`), then stands the daemon
 and its shims down so every one of them comes back on the fresh build:
 
 1. the daemon is asked to stand down now (`zettel call

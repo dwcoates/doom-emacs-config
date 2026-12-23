@@ -17,7 +17,7 @@ import (
 
 // EVERY DAEMON'S LOGIN VERBS PASS THROUGH TO A REAL LOGIN SERVICE OF ITS TEST,
 // over the fake vendor binary, never the owner's
-// (~/.cache/zettel/sock/login.sock): a test daemon pointed at the owner's
+// ($ZETTEL_HOME/sock/login.sock): a test daemon pointed at the owner's
 // service would open the owner's real login.
 //
 // The service is keyed to the STATE ROOT, as the persistent-wifi service is:
@@ -78,7 +78,7 @@ func ensureLoginService(t testing.TB, d *Daemon, vendorBin string, noFake bool) 
 	cmd := exec.Command(LoginServiceBinary(t), args...)
 	cmd.ExtraFiles = []*os.File{file}
 	// Its build report goes to the daemons' lock directory, never the
-	// owner's ~/.cache/zettel/run.
+	// owner's $ZETTEL_HOME/run.
 	cmd.Env = append(cleanGitEnv(os.Environ()),
 		"ZETTEL_LOCK_DIR="+d.LockDir,
 		"ZETTEL_STATE_DIR="+d.StateDir,

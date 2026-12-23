@@ -19,7 +19,7 @@ const opInstall = "daemon.deploy.install"
 type Live struct {
 	// ModuleRoot is the Zettel module root the daemon was deployed from.
 	ModuleRoot string
-	// CacheBin is ~/.cache/zettel/bin, where launchd runs the services
+	// CacheBin is $ZETTEL_HOME/bin, where launchd runs the services
 	// from.
 	CacheBin string
 	// Shim and Webapp, when set, are the bundle every spawn runs and the dist

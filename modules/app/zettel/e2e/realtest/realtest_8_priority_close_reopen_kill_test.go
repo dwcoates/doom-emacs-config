@@ -210,7 +210,7 @@ func TestRealtestPriorityCloseReopenKill(t *testing.T) {
 	t.Logf("emacs server socket: %s", socket)
 	t.Logf("emacsclient: %s", EmacsClientPath)
 
-	stateDir := filepath.Join(home, ".claude-emacs")
+	stateDir := ownerHome(home).State()
 	dbPath := StateDBPath(stateDir)
 	openBefore, closedBefore, err := ReadWorkspaces(ctx, dbPath)
 	if err != nil {

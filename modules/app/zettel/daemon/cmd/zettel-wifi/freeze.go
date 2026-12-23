@@ -25,6 +25,7 @@ import (
 	"zettel/daemon/internal/scriptrunner"
 
 	"zettel/logging/procstat"
+	"zettel/logging/zettelhome"
 )
 
 // thawGuardVerb runs the thaw guard (appfreeze.RunGuard): the process each
@@ -94,9 +95,9 @@ func buildFreezer(cfg persistentwifi.Config, runner appfreeze.Runner, stateDir, 
 			return nil, err
 		}
 	}
-	home, err := os.UserHomeDir()
+	home, err := zettelhome.Resolve()
 	if err != nil {
-		return nil, fmt.Errorf("zettel-wifi: resolve the home directory for the freezer's protection: %w", err)
+		return nil, fmt.Errorf("zettel-wifi: resolve the freezer's protection: %w", err)
 	}
 	freezer, err := appfreeze.New(appfreeze.Deps{
 		Apps:      cfg.FreezeApps,
@@ -112,9 +113,9 @@ func buildFreezer(cfg persistentwifi.Config, runner appfreeze.Runner, stateDir, 
 			// from the kernel on its connection (wifirpc.Peers), so the
 			// protection follows the connection and no checkout path is named.
 			Selves: func() []int { return append([]int{os.Getpid()}, peers()...) },
-			// The binaries the service itself runs from, and the cache the
+			// The binaries the service itself runs from, and the home the
 			// store, the sidecar and the shims run from.
-			PathPrefixes: []string{filepath.Dir(selfExe), filepath.Join(home, ".cache", "zettel")},
+			PathPrefixes: []string{filepath.Dir(selfExe), home.Dir()},
 		},
 		Log:       log,
 		Telemetry: telemetry,

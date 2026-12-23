@@ -134,6 +134,7 @@ import (
 	"zettel/daemon/internal/wsedges"
 	"zettel/daemon/internal/wsm"
 	"zettel/daemon/internal/wssummary"
+	"zettel/logging/zettelhome"
 )
 
 // THE COMPOSITION ROOT.
@@ -167,12 +168,12 @@ import (
 const metricsStoreURLEnv = "ZETTEL_METRICS_URL"
 
 // metricsStoreURL is where the metrics store listens: GETENV's
-// ZETTEL_METRICS_URL, or the store's default address.
-func metricsStoreURL(getenv func(string) string) string {
+// ZETTEL_METRICS_URL, or the port of home's own store.
+func metricsStoreURL(getenv func(string) string, home zettelhome.Home) string {
 	if url := getenv(metricsStoreURLEnv); url != "" {
 		return url
 	}
-	return metricsquery.DefaultURL
+	return fmt.Sprintf("http://127.0.0.1:%d", home.MetricsPort())
 }
 
 const graphOperation = "daemon.cmd.graph"
@@ -369,7 +370,7 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 	if err := requireManifest(paths.RequirementsManifest, log); err != nil {
 		return nil, err
 	}
-	gateEmacs, err := gateEmacsDir(paths.RequirementsManifest, runtime.GOOS, log)
+	gateEmacs, err := gateEmacsDir(paths.RequirementsManifest, runtime.GOOS, paths.Zettel, log)
 	if err != nil {
 		return nil, err
 	}
@@ -644,7 +645,7 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 	// every window ListLogSites answers.
 	logSites := logsites.New(logsites.Options{
 		Store: p.DB, Log: log, PassBound: logsites.PassBound,
-		Dirs: []logsites.Dir{logsites.StateLogs(p.Layout.LogsDir()), logsites.CacheLogs(serviceLogsDir(os.Getenv, paths.Home))},
+		Dirs: []logsites.Dir{logsites.StateLogs(p.Layout.LogsDir()), logsites.CacheLogs(paths.Zettel.Log())},
 	})
 	p.Surfaces.BindBeforePrune(func(reason string) {
 		// A failed pass is recorded by Pass; the removal it precedes goes on.
@@ -1959,6 +1960,7 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 		PromptsDir:        paths.PromptsDir,
 		CheckoutRoot:      paths.Checkout,
 		HomeDir:           paths.Home,
+		LibraryDir:        paths.Zettel.Library(),
 		MultiRepoRoot:     roots.MultiRepoRoot,
 		Log:               p.Surfaces,
 		Shim:              fleet.Shim,
@@ -2253,7 +2255,7 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 			// THE TEST BARRIER IS SERVED ONLY TO A HARNESS'S DAEMON: the harness
 			// sets the environment, and no real client can come to rely on it.
 			TestBarrier: os.Getenv(testBarrierEnv) == "1",
-			Metrics:     metricsquery.New(metricsStoreURL(os.Getenv)),
+			Metrics:     metricsquery.New(metricsStoreURL(os.Getenv, paths.Zettel)),
 			Instance:    p.Instance,
 			Tests:       scripts,
 			SubagentMakers: subagentmaker.New(subagentmaker.Deps{
@@ -2483,6 +2485,8 @@ type paths struct {
 	// expands to (dirpath.Absolute). A daemon that cannot name it does not
 	// boot.
 	Home string
+	// Zettel is where Zettel keeps everything it installs or stores.
+	Zettel zettelhome.Home
 	// RunDir is the absolute directory the shim-held kernel locks live in
 	// (sessionlock.ResolveRunDir), resolved once for the fleet, the boot
 	// sequence and the reaper alike.
@@ -2537,6 +2541,10 @@ func resolvePaths(opts options) (paths, error) {
 	if err != nil {
 		return paths{}, fmt.Errorf("zettel: resolve the home directory a producer's `~` expands to: %w", err)
 	}
+	zettel, err := zettelhome.Resolve()
+	if err != nil {
+		return paths{}, fmt.Errorf("zettel: %w", err)
+	}
 	runDir, err := sessionlock.ResolveRunDir()
 	if err != nil {
 		return paths{}, fmt.Errorf("zettel: resolve the kernel-lock directory: %w", err)
@@ -2551,6 +2559,7 @@ func resolvePaths(opts options) (paths, error) {
 		BuiltSHA:             filepath.Join(root, "daemon", "bin", ".built-sha"),
 		LifecycleSnapshot:    checkout.LifecycleSnapshot(root),
 		Home:                 home,
+		Zettel:               zettel,
 		RunDir:               runDir,
 	}
 	return out, nil
@@ -3214,8 +3223,8 @@ const opGateEmacs = "daemon.merge.gate_emacs"
 // failing on `execvp() of 'emacs'`). A configured app whose executable is
 // missing is recorded at WARN, since every ERT gate fails until it is
 // installed, and the installer's own check says the same.
-func gateEmacsDir(manifest, goos string, log dlog.Logger) (string, error) {
-	dir, err := emacsapp.BinDir(manifest, goos)
+func gateEmacsDir(manifest, goos string, home zettelhome.Home, log dlog.Logger) (string, error) {
+	dir, err := emacsapp.BinDir(manifest, goos, home)
 	if err != nil {
 		log.Error(graphOperation, "the configured Emacs could not be read from the requirements manifest; the boot is refused", dlog.Context{
 			"manifest": manifest, "cause": err.Error(),
@@ -3253,16 +3262,6 @@ func gateEnv(path, emacsDir string) []string {
 		path = emacsDir + string(filepath.ListSeparator) + path
 	}
 	return []string{"PATH=" + path}
-}
-
-// serviceLogsDir is where Zettel's launchd services write their own logs:
-// the cache root's log directory, as each service resolves it
-// (agent-shim/shim-store main.go defaultCacheDir).
-func serviceLogsDir(getenv func(string) string, home string) string {
-	if d := getenv("XDG_CACHE_HOME"); d != "" {
-		return filepath.Join(d, "zettel", "log")
-	}
-	return filepath.Join(home, ".cache", "zettel", "log")
 }
 
 // chesscomWorkRoot answers WORKROOT, the work account's config root, as the

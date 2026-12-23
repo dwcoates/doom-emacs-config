@@ -7,9 +7,11 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"sort"
 
 	"zettel/logging"
+	"zettel/logging/zettelhome"
 )
 
 // WHERE THE LOGS ARE is settled by modules/app/zettel/logging-contract.md,
@@ -29,9 +31,9 @@ import (
 //   - Each runtime's canonical GLOBAL sink, for records that genuinely have no
 //     workspace: the module's own elisp log, the daemon's `daemon.run.log` with
 //     its rotation siblings, and the store's and sidecar's logs under
-//     ~/.cache/zettel/log.
+//     $ZETTEL_HOME/log.
 //
-// The per-workspace targets themselves live under ~/.claude-emacs/logs and
+// The per-workspace targets themselves live under $ZETTEL_HOME/state/logs and
 // under the OS temporary directory. They are NOT enumerated: every one of them
 // is already reachable through the workspace link that names it, and harvesting
 // both would report every record twice.
@@ -106,12 +108,12 @@ var workspaceSinks = []string{
 // resolved from the ambient environment — which is what lets a unit test build
 // an Env over t.TempDir() and run these exact code paths.
 type Env struct {
-	// StateDir is ~/.claude-emacs, which holds the daemon's global sink.
+	// StateDir is $ZETTEL_HOME/state, which holds the daemon's global sink.
 	StateDir string
 	// ModuleLog is the elisp global sink, `zettel-workspace-log-file-name` in
 	// lisp/core.el. Its rotation sibling is `<path>.prev`.
 	ModuleLog string
-	// CacheLogDir is ~/.cache/zettel/log: the store's and the sidecar's
+	// CacheLogDir is $ZETTEL_HOME/log: the store's and the sidecar's
 	// global sinks, structured and stderr.
 	CacheLogDir string
 	// Workspaces is what the state database holds. Each contributes its five
@@ -128,13 +130,30 @@ type Env struct {
 // RETIRED and redirected by `zettel-workspace--normalize-log-file-name`, so files
 // still standing at those paths hold only historical records and no run may
 // harvest them.
-func RealEnv(home string, workspaces []Workspace) Env {
+func RealEnv(userHome string, workspaces []Workspace) Env {
+	home := ownerHome(userHome)
 	return Env{
-		StateDir:    filepath.Join(home, ".claude-emacs"),
-		ModuleLog:   filepath.Join(home, ".claude-emacs", "logs", "emacs.central.log"),
-		CacheLogDir: filepath.Join(home, ".cache", "zettel", "log"),
+		StateDir:    home.State(),
+		ModuleLog:   filepath.Join(home.State(), "logs", "emacs.central.log"),
+		CacheLogDir: home.Log(),
 		Workspaces:  workspaces,
 	}
+}
+
+// ownerHome is the Zettel home of the editor a realtest drives. It leaves out
+// ZETTEL_STATE_DIR: in the caller's shell that variable describes the daemon
+// that spawned the caller, not the editor this run launches.
+func ownerHome(userHome string) zettelhome.Home {
+	home, err := zettelhome.From(func(name string) string {
+		if name == zettelhome.StateEnv {
+			return ""
+		}
+		return os.Getenv(name)
+	}, runtime.GOOS, userHome)
+	if err != nil {
+		panic(err)
+	}
+	return home
 }
 
 // daemonRunLogRe matches the daemon's global sink, its warnings file, and

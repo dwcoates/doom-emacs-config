@@ -121,7 +121,7 @@ func TestRealtestStartWithTheDaemonDown(t *testing.T) {
 	t.Logf("emacs server socket: %s", socket)
 	t.Logf("emacsclient: %s", EmacsClientPath)
 
-	stateDir := filepath.Join(home, ".claude-emacs")
+	stateDir := ownerHome(home).State()
 	openWorkspaces, closedWorkspaces, err := ReadWorkspaces(ctx, StateDBPath(stateDir))
 	if err != nil {
 		t.Fatalf("read the workspaces the state database holds: %v", err)

@@ -8,7 +8,7 @@
     <key>ProgramArguments</key>
     <array>
         <string>/usr/bin/env</string>
-        <string>HOME/.cache/zettel/bin/sockethold</string>
+        <string>HOME/Library/Application Support/Zettel/bin/sockethold</string>
         <string>--control</string>
         <string>control</string>
         <string>--hold</string>
@@ -16,21 +16,21 @@
         <string>--hold</string>
         <string>daemon</string>
         <string>--log</string>
-        <string>HOME/.cache/zettel/log/hold.log</string>
+        <string>HOME/Library/Application Support/Zettel/log/hold.log</string>
     </array>
     <key>Sockets</key>
     <dict>
         <key>control</key>
         <dict>
             <key>SockPathName</key>
-            <string>HOME/.cache/zettel/sock/hold.sock</string>
+            <string>HOME/Library/Application Support/Zettel/sock/hold.sock</string>
             <key>SockPathMode</key>
             <integer>384</integer>
         </dict>
         <key>store</key>
         <dict>
             <key>SockPathName</key>
-            <string>HOME/.cache/zettel/sock/s.sock</string>
+            <string>HOME/Library/Application Support/Zettel/sock/s.sock</string>
             <key>SockPathMode</key>
             <integer>384</integer>
         </dict>

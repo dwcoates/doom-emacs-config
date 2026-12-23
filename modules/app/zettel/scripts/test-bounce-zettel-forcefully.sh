@@ -8,7 +8,7 @@
 #
 # NOTHING LIVE IS EVER TOUCHED. Each case copies the script into its own
 # temporary checkout, so every process it matches is matched by a path under
-# that checkout or under the case's own XDG_CACHE_HOME; the "backends" are
+# that checkout or under the case's own ZETTEL_HOME; the "backends" are
 # shell stand-ins started here; a `launchctl` first on PATH only records that
 # it was called (the bounce must never call it); the build is a stand-in
 # executable.
@@ -44,6 +44,8 @@ world() {
     mkdir -p "$w/checkout/scripts" "$w/checkout/daemon/bin" "$w/checkout/agent-shim/claude/shim/dist" \
         "$w/cache/zettel/bin" "$w/state/sock" "$w/pathbin"
     cp "$SCRIPT" "$w/checkout/scripts/"
+    mkdir -p "$w/checkout/bin"
+    cp "$HERE/../bin/lib-home.sh" "$w/checkout/bin/"
     # THE SERVICES ARE THE NEXT DAEMON'S TO RESTART, so any launchctl call at
     # all is a failure: this one only records that it happened.
     printf '#!/bin/sh\necho "$*" >>"%s/launchctl-calls"\n' "$w" >"$w/pathbin/launchctl"
@@ -87,7 +89,7 @@ backend() {
 run() { # WORLD -- run the copied script against the world, output to WORLD/out
     local w="$1"
     ZETTEL_TEST_WORLD="$w" ZETTEL_STATE_DIR="$w/state" PATH="$w/pathbin:$PATH" \
-        XDG_CACHE_HOME="$w/cache" ZETTEL_BOUNCE_BUILDER="${BUILDER:-$w/builder}" \
+        ZETTEL_HOME="$w/cache/zettel" ZETTEL_BOUNCE_BUILDER="${BUILDER:-$w/builder}" \
         ZETTEL_BOUNCE_GRACE=2 \
         bash "$w/checkout/scripts/bounce-zettel-forcefully.sh" >"$w/out" 2>&1
 }

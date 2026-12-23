@@ -319,7 +319,7 @@ runs one prebuild process for the daemon/store/sidecar/lock/shim artifacts,
 and distributes top-level tests across scheduler chunks. Each chunk carries
 `GOMAXPROCS=2` and `-test.parallel=1`; the scheduler, not `go test`, owns the
 host-wide parallelism and runs on `runtime.NumCPU()-3` slots. Chunk sizing is
-chosen from `~/.cache/zettel/test-history.<conditions>.json` rather than
+chosen from `$ZETTEL_HOME/test-history.<conditions>.json` rather than
 fixed here.
 
 `-parallel 8` is not decoration. **Every test in this package declares

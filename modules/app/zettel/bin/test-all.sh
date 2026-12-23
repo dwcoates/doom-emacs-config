@@ -26,7 +26,7 @@
 # the host),
 # longest chain first. How many chunks a suite is cut into
 # is chosen per run by simulating the schedule against this host's measured
-# timings (~/.cache/zettel/test-history.json). ../AGENTS.md has the whole
+# timings ($ZETTEL_HOME/test-history.json). ../AGENTS.md has the whole
 # model.
 #
 # The output contract: one "<suite>: starting" line followed by its

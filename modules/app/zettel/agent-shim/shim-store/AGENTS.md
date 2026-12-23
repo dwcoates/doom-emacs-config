@@ -71,7 +71,7 @@ read them at the symbol you are implementing. Nothing here ever changes a
 
 | flag | default |
 | --- | --- |
-| `--socket` | `$ZETTEL_STORE_SOCKET`, else `~/.cache/zettel/sock/store.sock` (`XDG_CACHE_HOME` honored) |
+| `--socket` | `$ZETTEL_STORE_SOCKET`, else `$ZETTEL_HOME/sock/store.sock` (`XDG_CACHE_HOME` honored) |
 | `--db` | `…/store/events.db` |
 | `--log` | `…/log/shim-store.log` (size-capped, N generations; NOT mirrored to stderr) |
 | `--pprof` | `$ZETTEL_STORE_PPROF_ADDR`, else OFF |
@@ -126,7 +126,7 @@ is running through a FILE: `reportBuild` (`buildreport.go`) writes
 `<run dir>/shim-store.build.json` — this process's pid and the content hash
 of its own executable — as soon as the canonical logger exists and before
 the store starts serving. The run dir is `zettel/logging/buildreport`'s
-`ResolveDir` (`$ZETTEL_LOCK_DIR`, else `~/.cache/zettel/run`), the
+`ResolveDir` (`$ZETTEL_LOCK_DIR`, else `$ZETTEL_HOME/run`), the
 same directory the kernel locks already live under.
 
 The daemon's deploy reads this file and compares it against the build it just
@@ -140,7 +140,7 @@ as "not running the fresh build".
 
 **Every harness that boots a real store must set `ZETTEL_LOCK_DIR` to a
 private directory.** Without it, a real `shim-store` spawned by a test
-resolves the run dir to the developer's actual `~/.cache/zettel/run` and
+resolves the run dir to the developer's actual `$ZETTEL_HOME/run` and
 overwrites their real `shim-store.build.json`.
 
 ## The tables
@@ -1167,9 +1167,7 @@ arms are derived from, and each one is logged once with `refusal_site`.
   `zettel/logging.Window` to `logging.NewDurableOnlyWindow`; tests and
   foreground harnesses may use `logging.NewAtLevel`.
 - The canonical store sink is
-  `$XDG_CACHE_HOME/zettel/log/shim-store.log` (or
-  `~/.cache/zettel/log/shim-store.log` when `XDG_CACHE_HOME` is unset),
-  unless `--log` overrides it. Production does not mirror ordinary records to
+  `$ZETTEL_HOME/log/shim-store.log`, unless `--log` overrides it. Production does not mirror ordinary records to
   launchd stderr.
 - Every logical branch logs its selection: verbose for the ordinary path,
   `warn` for degraded-but-handled, `error` for failures. **Every error is

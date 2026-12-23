@@ -48,15 +48,12 @@ func TestResolveRunDirRefusesARelativeOverride(t *testing.T) {
 	}
 }
 
-// TestResolveRunDirDefaultsUnderHome asserts the tilde in RunDir is the home
-// directory and nothing else.
-func TestResolveRunDirDefaultsUnderHome(t *testing.T) {
+// TestResolveRunDirDefaultsUnderZettelsHome asserts the default is the home's
+// run directory.
+func TestResolveRunDirDefaultsUnderZettelsHome(t *testing.T) {
 	// Arrange.
 	t.Setenv(RunDirEnv, "")
-	home, err := os.UserHomeDir()
-	if err != nil {
-		t.Skipf("no home directory: %v", err)
-	}
+	t.Setenv("ZETTEL_HOME", "/z")
 
 	// Act.
 	got, err := ResolveRunDir()
@@ -65,7 +62,7 @@ func TestResolveRunDirDefaultsUnderHome(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ResolveRunDir() error = %v", err)
 	}
-	if want := filepath.Join(home, ".cache", "zettel", "run"); got != want {
+	if want := "/z/run"; got != want {
 		t.Fatalf("ResolveRunDir() = %q, want %q", got, want)
 	}
 }

@@ -1077,6 +1077,9 @@ type Deps struct {
 	// HomeDir is the user's home directory, absolute: a feed link's leading
 	// `~` expands to it (resolveFeedLink).
 	HomeDir string
+	// LibraryDir is the directory of the user's own documents, absolute, which
+	// holds the chat threads (ThreadsDir).
+	LibraryDir string
 	// MultiRepoRoot is the tree a WORK project is made under: the daemon's
 	// $MULTI_REPO_ROOT, the same value the account resolver routes a
 	// workspace to the work account by, so a project made under it runs under
@@ -1588,6 +1591,8 @@ func New(deps Deps) (Verbs, error) {
 		return nil, missing("a checkout root")
 	case !filepath.IsAbs(deps.HomeDir):
 		return nil, missing("an absolute home directory")
+	case !filepath.IsAbs(deps.LibraryDir):
+		return nil, missing("an absolute library directory")
 	case deps.Log == nil:
 		return nil, missing("log surfaces")
 	case deps.OwedWorktrees == nil:

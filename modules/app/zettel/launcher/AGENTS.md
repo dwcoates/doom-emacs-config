@@ -21,9 +21,9 @@ THE DAEMON OWNS EVERY BANNER (`daemon/AGENTS.md`, desktop banners). The launcher
 decides nothing about one: not whether it is wanted, not its text, not what its
 click selects. It is the SERVER of the posts and the reporter of the clicks.
 
-- It accepts on `~/.cache/zettel/sock/launcher.sock`, a unix socket a socket
+- It accepts on `$ZETTEL_HOME/sock/launcher.sock`, a unix socket a socket
   holder (`app.zettel.sockethold.launcher`, control socket
-  `~/.cache/zettel/sock/launcher-holder.sock`) owns for good: the same
+  `$ZETTEL_HOME/sock/launcher-holder.sock`) owns for good: the same
   sockethold program and pattern as the daemon's and the store's holders
   (`docs/investigations/2026-11-18-stable-sockets-design.md`). The launcher takes
   the listening fd from the holder at boot (`takeHeldSocket`, SCM_RIGHTS). A
@@ -68,9 +68,9 @@ click selects. It is the SERVER of the posts and the reporter of the clicks.
   by hand opens Emacs, runs `launchctl kickstart gui/<uid>/app.zettel.launcher`
   and exits; while the resident one runs, macOS reopens that instance
   (`applicationShouldHandleReopen`), which opens Emacs.
-- One launcher runs at a time: a `flock` on `~/.cache/zettel/run/launcher.lock`
+- One launcher runs at a time: a `flock` on `$ZETTEL_HOME/run/launcher.lock`
   (the kernel releases it when the process dies).
-- It writes a build report, `~/.cache/zettel/run/launcher.build.json`
+- It writes a build report, `$ZETTEL_HOME/run/launcher.build.json`
   (`{"pid","build"}`, the shared `zettel/logging/buildreport` shape,
   `buildreport.ServiceLauncher`), so the deploy judges it with the same
   `serviceStaleness` every service uses.
@@ -194,7 +194,7 @@ never committed as an image.
 ## Building and installing
 
 `bin/build-launcher.sh` builds the release products, assembles the bundle,
-signs it with the local identity (`bin/lib-signing.sh`; the build in the cache bin stands at `~/.cache/zettel/bin/Zettel.app.staged`, never named `*.app`, because macOS registers any `.app` it finds and System Settings then listed two Zettels; a leftover cache `Zettel.app` is removed and named at the next build or deploy. A deploy's staging copy is `cache-bin/Zettel.app` in the transient staging directory: the path the running daemon, built from the previous revision, reads, which never changes), and installs it at `~/Applications/Zettel.app` (swapped in by
+signs it with the local identity (`bin/lib-signing.sh`; the build in the cache bin stands at `$ZETTEL_HOME/bin/Zettel.app.staged`, never named `*.app`, because macOS registers any `.app` it finds and System Settings then listed two Zettels; a leftover cache `Zettel.app` is removed and named at the next build or deploy. A deploy's staging copy is `cache-bin/Zettel.app` in the transient staging directory: the path the running daemon, built from the previous revision, reads, which never changes), and installs it at `~/Applications/Zettel.app` (swapped in by
 rename), registers it with LaunchServices, and restarts the service. The deploy
 stages it through `bin/build-frontend.sh launcher` (`--out`, no install) and
 installs it itself (`daemon/AGENTS.md`, Deploy). `bin/requirements.sh` installs
@@ -215,7 +215,7 @@ version by construction. A file the launcher comes to import is added to
 ## Logging
 
 Every record goes through `FileLogger`, the launcher's one logging path, into
-`~/.cache/zettel/log/launcher.log` (runtime `launcher`), in the shared
+`$ZETTEL_HOME/log/launcher.log` (runtime `launcher`), in the shared
 JSONL shape and timestamp (`logging-contract.md`; `LogTests` holds the
 timestamp to `proto/vocab/log-timestamp.json`).
 

@@ -16,7 +16,9 @@ let zettelBundleID: String = {
 
 /// The launcher's launchd agent, which an open by hand starts when it is
 /// not running.
-let launcherLabel = "app.zettel.launcher"
+let launcherLabel: String = {
+    do { return try launchAgent(info: Bundle.main.infoDictionary) } catch { fatalError("Zettel: \(error)") }
+}()
 
 /// The name the launcher's socket holder holds its socket under
 /// (launcher/requirements.json, socket-holder-launcher).

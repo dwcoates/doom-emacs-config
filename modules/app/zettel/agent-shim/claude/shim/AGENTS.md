@@ -13,7 +13,7 @@ Agent SDK.
 | `conversation.v1` | the shim **PRODUCES** it into the store | `proto/src/conversation/v1/` |
 | the Claude Agent SDK | the shim **DRIVES** it | `node_modules/@anthropic-ai/claude-agent-sdk/sdk.d.ts` |
 | the vendor's files | the shim's transcript backup **READS** them; `--fake` **WRITES** them | `docs/overhaul/shim.md`, mock section |
-| the kernel locks | the shim **HOLDS** them; the daemon **PROBES** them | `~/.cache/zettel/run/` (`$ZETTEL_LOCK_DIR`) |
+| the kernel locks | the shim **HOLDS** them; the daemon **PROBES** them | `$ZETTEL_HOME/run/` (`$ZETTEL_LOCK_DIR`) |
 
 Everything the shim says on the wire is one of the first three. Nothing
 vendor-shaped leaves this process: the vendor's uuids, message ids and record
@@ -153,13 +153,13 @@ means the daemon and this build disagree about the contract.
     `SessionDiagnostics` frame (including a session-less shim's opening
     WatchSession frame); the daemon's deploy compares it against a freshly
     built bundle's own hash and bounces a shim whose reported hash differs.
-  - `ZETTEL_STATE_DIR` (default `~/.claude-emacs`) — the one state root.
+  - `ZETTEL_STATE_DIR` (default `$ZETTEL_HOME/state`) — the one state root.
   - `ZETTEL_STORE_SOCKET` — the store socket when `--store-socket` is
     absent. **The flag beats the env.**
-  - `ZETTEL_LOCK_DIR` (default `~/.cache/zettel/run`) — the kernel-lock
+  - `ZETTEL_LOCK_DIR` (default `$ZETTEL_HOME/run`) — the kernel-lock
     directory. Both the shim and the daemon's probe read it, which is what makes
     relocation safe.
-  - `ZETTEL_SHIM_LOCK_BIN` (default `~/.cache/zettel/bin/shim-lock`) —
+  - `ZETTEL_SHIM_LOCK_BIN` (default `$ZETTEL_HOME/bin/shim-lock`) —
     the lock-holder binary. Node cannot take a `flock`, so each kernel claim is
     a `shim-lock` CHILD PROCESS this shim keeps the stdin pipe of; see
     `agent-shim/shim-lock/AGENTS.md`. Every suite that spawns a real shim
@@ -172,7 +172,7 @@ means the daemon and this build disagree about the contract.
     - Only the cases about the lock itself (`process.test.ts`, "the workspace
       lock") spawn the real `shim-lock` built by `pretest:integration`.
   - `ZETTEL_VENDOR_HOLDER_BIN` (default
-    `~/.cache/zettel/bin/vendor-holder`) — the process that holds the vendor
+    `$ZETTEL_HOME/bin/vendor-holder`) — the process that holds the vendor
     child (`agent-shim/vendor-holder/AGENTS.md`). A missing binary refuses the
     session.
   - `ZETTEL_FORBID_VENDOR_CALLS` — the guard (see below).
@@ -1935,7 +1935,7 @@ npm run smoke         # spawn and dial dist/main.js for real (needs a build firs
 Tests run through the daemon, naming only the tests the change added or changed (`zettel test run`); the `zettel-tests` skill says how, and the full suite is the merge queue's gate. The package's coverage is a coverage run of its suite (`zettel test run -suite shim -coverage`); its `coverage` and `coverage:verify` scripts are what that run executes.
 
 Dependencies come from the SELF-HEALING shared node store, exactly as the
-webapp's do: `node_modules` links `~/.cache/zettel/node-store/shim-<lockhash>`,
+webapp's do: `node_modules` links `$ZETTEL_HOME/node-store/shim-<lockhash>`,
 every `pre*` hook runs `../../../bin/ensure-deps.sh`, and an entry that exists
 but fails `npm ls --depth=0` is repaired in place under its own lock and swapped
 in atomically, never reinstalled through the link. `webapp/AGENTS.md`

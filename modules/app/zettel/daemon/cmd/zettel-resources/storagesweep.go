@@ -14,6 +14,7 @@ import (
 	"zettel/daemon/internal/dlog"
 	"zettel/daemon/internal/stateroot"
 	"zettel/daemon/internal/storagesweep"
+	"zettel/logging/zettelhome"
 )
 
 // storageSweepLockName is the storage sweep's cross-process lock, in the
@@ -138,17 +139,16 @@ func goEnvFileValue(key string, getenv func(string) string, readFile func(string
 
 // storageAgedDirs are the cache directories swept by age.
 func storageAgedDirs(getenv func(string) string) ([]storagesweep.AgedDir, error) {
-	home, err := os.UserHomeDir()
+	home, err := zettelhome.ResolveWith(getenv)
 	if err != nil {
-		return nil, fmt.Errorf("resolve the home directory the caches live under: %w", err)
+		return nil, fmt.Errorf("resolve the home the caches live under: %w", err)
 	}
-	cache := filepath.Join(home, ".cache", "zettel")
-	profiles := cmp.Or(getenv(envProfileRoot), filepath.Join(cache, "profiles"))
+	profiles := cmp.Or(getenv(envProfileRoot), home.Profiles())
 	return []storagesweep.AgedDir{
 		{Name: "profiles", Dir: profiles, After: storagesweep.DefaultAgedAfter, Keep: func() (map[string]bool, error) {
 			return openProfileSession(profiles)
 		}},
-		{Name: "test-passes", Dir: cmp.Or(getenv(envTestPasses), filepath.Join(cache, "test-passes")), After: storagesweep.DefaultAgedAfter},
+		{Name: "test-passes", Dir: cmp.Or(getenv(envTestPasses), home.Path("test-passes")), After: storagesweep.DefaultAgedAfter},
 	}, nil
 }
 

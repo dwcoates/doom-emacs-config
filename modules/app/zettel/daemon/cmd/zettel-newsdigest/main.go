@@ -16,7 +16,7 @@
 //	                (unset: -1); a test harness binds the socket itself, so a
 //	                client's connect queues until the service accepts
 //	--state-dir     the state root (default ZETTEL_STATE_DIR, else
-//	                ~/.claude-emacs): the run log, the service's own state file
+//	                state under Zettel's home): the run log, the service's own state file
 //	                and its run lock live under it
 //	--prompts-dir   the directory holding the digest's briefs
 //	--config-dir    the account root the condensing calls bill; empty leaves
@@ -50,6 +50,7 @@ import (
 	"zettel/daemon/internal/servicemain"
 	"zettel/daemon/internal/stateroot"
 	"zettel/daemon/internal/vendorcall"
+	"zettel/logging/zettelhome"
 )
 
 // holderSocketName is the name of the listener the service takes from its
@@ -63,15 +64,15 @@ const stateFileName = "news-digest.db"
 const lockFileName = "news-digest.lock"
 
 func main() {
-	home, err := os.UserHomeDir()
+	zettel, err := zettelhome.Resolve()
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "zettel-newsdigest: resolve the home directory: %v\n", err)
+		fmt.Fprintf(os.Stderr, "zettel-newsdigest: %v\n", err)
 		os.Exit(1)
 	}
-	socketPath := flag.String("socket", filepath.Join(home, ".cache", "zettel", "sock", "news-digest.sock"), "UDS path to serve newsdigest.v1.NewsDigest on")
+	socketPath := flag.String("socket", zettel.Socket("news-digest.sock"), "UDS path to serve newsdigest.v1.NewsDigest on")
 	holderPath := flag.String("holder", "", "the socket holder's control socket: the listener is taken from it instead of bound")
 	listenFD := flag.Int("listen-fd", -1, "serve on this inherited, already-listening unix socket instead of binding --socket")
-	stateDir := flag.String("state-dir", "", "the state root (default $ZETTEL_STATE_DIR, else ~/.claude-emacs)")
+	stateDir := flag.String("state-dir", "", "the state root (default $ZETTEL_STATE_DIR, else state under Zettel's home)")
 	promptsDir := flag.String("prompts-dir", "", "the directory holding the digest's briefs")
 	configDir := flag.String("config-dir", "", "the account root the condensing calls bill; empty leaves the environment's own")
 	metricsRoot := flag.String("metrics-root", "", "the always-on metrics surface's root; empty = off")

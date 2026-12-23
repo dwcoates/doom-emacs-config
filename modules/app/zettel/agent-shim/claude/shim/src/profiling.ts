@@ -393,7 +393,7 @@ export function armRuntimeProfiling(log: ProfilingLogger, deps: ArmDeps): Runtim
   try {
     profiler = new RuntimeProfiler({
       runtime: "shim",
-      root: profilesRoot(deps.env, deps.home),
+      root: profilesRoot(deps.env, process.platform, deps.home),
       pid: deps.pid,
       events: (event) => recordProfilingEvent(log, event),
       level: deps.level,

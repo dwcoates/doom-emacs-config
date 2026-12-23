@@ -7,7 +7,7 @@
 # lib-realtest-backup.sh — copy the owner's live state aside before a realtest.
 #
 # A realtest drives the OWNER'S ACTUAL EDITOR against the OWNER'S ACTUAL state:
-# ~/.claude-emacs/wsm.db holds every workspace, its branch, its selection and
+# $ZETTEL_HOME/state/wsm.db holds every workspace, its branch, its selection and
 # its held prompts. Nothing in a realtest is supposed to write to it — but
 # "supposed to" is not a guarantee, and the failure mode is the owner losing
 # their workspaces, so the copy is taken first and unconditionally. The store's

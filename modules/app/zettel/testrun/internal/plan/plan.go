@@ -221,9 +221,11 @@ func Build(est Estimates, all []suites.Units, slots int, remeasure bool) (Planne
 //
 // A UNIT NOT MEASURED (no peak for it or one of its items, or a remeasure)
 // is expected to take as long as the longest unit this host has measured, or
-// its own estimate if that is longer, or UnknownUnit on a host that has
-// measured nothing: the planner's own rule for what was never measured. Its
-// passing run records its peak, so its next run is held to its own.
+// its own estimate if that is longer, and never less than UnknownUnit: a host
+// that has measured a few quick units knows nothing yet of a slow one, and a
+// second run on a new host killed 30 units at five times half a second
+// (2026-12-23). Its passing run records its peak, so its next run is held to
+// its own.
 //
 // TWO FLOORS HOLD UNDER A MEASURED PEAK:
 //   - No unit is expected to finish before its suite's slowest measured
@@ -240,11 +242,8 @@ func Build(est Estimates, all []suites.Units, slots int, remeasure bool) (Planne
 func bound(est Estimates, s *run.Spec, peak float64, measured bool) {
 	expected := peak
 	if !measured {
-		longest, known := est.Longest(unitKeyPrefix)
-		if !known {
-			longest = UnknownUnit
-		}
-		expected = max(longest, s.Est)
+		longest, _ := est.Longest(unitKeyPrefix)
+		expected = max(longest, s.Est, UnknownUnit)
 	}
 	expected = max(expected, startFloor(est, s.Suite), programFloor(est, s.ID))
 	s.Expected = time.Duration(expected * float64(time.Second))

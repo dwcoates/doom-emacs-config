@@ -36,13 +36,13 @@ ln -s "$targets/daemon.warn.log" "$workspace/.claude/emacs/daemon.warn.log"
 printf '%s\n' '{"timestamp":"2026-07-28T12:00:02Z","runtime":"store","pid":303,"level":"info","verbosity":"normal","operation":"store.test","message":"global","context":{}}' >"$cache/zettel/log/shim-store.log"
 printf '%s\n' '{"timestamp":"2026-07-28T12:00:03Z","runtime":"emacs","pid":404,"level":"info","verbosity":"normal","operation":"emacs.test","message":"global-emacs","context":{}}' >"$emacs_global"
 
-out="$(HOME="$TMP/home" ZETTEL_STATE_DIR="$state" XDG_CACHE_HOME="$cache" "$DISCOVER" --workspace "$workspace" --runtime daemon)"
+out="$(HOME="$TMP/home" ZETTEL_STATE_DIR="$state" ZETTEL_HOME="$cache/zettel" "$DISCOVER" --workspace "$workspace" --runtime daemon)"
 case "$out" in
   *"runtime=daemon"*"canonical=$workspace_real/.claude/emacs/daemon.log"*"target=$targets_real/daemon.log"*) ;;
   *) fail "workspace resolution output: $out" ;;
 esac
 
-out="$(HOME="$TMP/home" ZETTEL_STATE_DIR="$state" XDG_CACHE_HOME="$cache" "$DISCOVER" --workspace "$workspace" --runtime daemon --session claude-2)"
+out="$(HOME="$TMP/home" ZETTEL_STATE_DIR="$state" ZETTEL_HOME="$cache/zettel" "$DISCOVER" --workspace "$workspace" --runtime daemon --session claude-2)"
 case "$out" in
   *'"message":"second"'*) ;;
   *) fail "claude session query output: $out" ;;
@@ -54,13 +54,13 @@ case "$out" in
   *'workspace runtime='*) fail "session query was not pure JSONL: $out" ;;
 esac
 
-out="$(HOME="$TMP/home" ZETTEL_STATE_DIR="$state" XDG_CACHE_HOME="$cache" "$DISCOVER" --workspace "$workspace" --runtime daemon --pid 101)"
+out="$(HOME="$TMP/home" ZETTEL_STATE_DIR="$state" ZETTEL_HOME="$cache/zettel" "$DISCOVER" --workspace "$workspace" --runtime daemon --pid 101)"
 case "$out" in
   *'"message":"first"'*) ;;
   *) fail "pid query output: $out" ;;
 esac
 
-out="$(HOME="$TMP/home" ZETTEL_STATE_DIR="$state" XDG_CACHE_HOME="$cache" "$DISCOVER" --global --runtime store --pid 303)"
+out="$(HOME="$TMP/home" ZETTEL_STATE_DIR="$state" ZETTEL_HOME="$cache/zettel" "$DISCOVER" --global --runtime store --pid 303)"
 case "$out" in
   *'"message":"global"'*) ;;
   *) fail "global query output: $out" ;;
@@ -68,13 +68,13 @@ esac
 
 # A global log's warnings file is read beside it.
 printf '%s\n' '{"timestamp":"2026-07-28T12:00:02.5Z","runtime":"store","pid":306,"level":"warn","verbosity":"normal","operation":"store.test","message":"global-warning","context":{}}' >"$cache/zettel/log/shim-store.warn.log"
-out="$(HOME="$TMP/home" ZETTEL_STATE_DIR="$state" XDG_CACHE_HOME="$cache" "$DISCOVER" --global --runtime store --pid 306)"
+out="$(HOME="$TMP/home" ZETTEL_STATE_DIR="$state" ZETTEL_HOME="$cache/zettel" "$DISCOVER" --global --runtime store --pid 306)"
 case "$out" in
   *'"message":"global-warning"'*) ;;
   *) fail "global warnings file query output: $out" ;;
 esac
 
-out="$(HOME="$TMP/home" ZETTEL_STATE_DIR="$state" ZETTEL_EMACS_GLOBAL_LOG="$emacs_global" XDG_CACHE_HOME="$cache" "$DISCOVER" --global --runtime emacs --pid 404)"
+out="$(HOME="$TMP/home" ZETTEL_STATE_DIR="$state" ZETTEL_EMACS_GLOBAL_LOG="$emacs_global" ZETTEL_HOME="$cache/zettel" "$DISCOVER" --global --runtime emacs --pid 404)"
 case "$out" in
   *'"message":"global-emacs"'*) ;;
   *) fail "global Emacs query output: $out" ;;
@@ -84,7 +84,7 @@ esac
 # daemon writes its run log.
 mkdir -p "$state/logs"
 printf '%s\n' '{"timestamp":"2026-07-28T12:00:05Z","runtime":"daemon","pid":505,"level":"info","verbosity":"normal","operation":"daemon.test","message":"global-daemon","context":{}}' >"$state/logs/daemon.run.log"
-out="$(HOME="$TMP/home" ZETTEL_STATE_DIR="$state" XDG_CACHE_HOME="$cache" "$DISCOVER" --global --runtime daemon --pid 505)"
+out="$(HOME="$TMP/home" ZETTEL_STATE_DIR="$state" ZETTEL_HOME="$cache/zettel" "$DISCOVER" --global --runtime daemon --pid 505)"
 case "$out" in
   *'"message":"global-daemon"'*) ;;
   *) fail "global daemon query output: $out" ;;
@@ -94,13 +94,13 @@ esac
 # root's logs/emacs.central.log, where Emacs writes it by default.
 mkdir -p "$state/logs"
 printf '%s\n' '{"timestamp":"2026-07-28T12:00:04Z","runtime":"emacs","pid":405,"level":"info","verbosity":"normal","operation":"emacs.test","message":"central-emacs","context":{}}' >"$state/logs/emacs.central.log"
-out="$(HOME="$TMP/home" ZETTEL_STATE_DIR="$state" XDG_CACHE_HOME="$cache" "$DISCOVER" --global --runtime emacs --pid 405)"
+out="$(HOME="$TMP/home" ZETTEL_STATE_DIR="$state" ZETTEL_HOME="$cache/zettel" "$DISCOVER" --global --runtime emacs --pid 405)"
 case "$out" in
   *'"message":"central-emacs"'*) ;;
   *) fail "default central Emacs query output: $out" ;;
 esac
 
-if HOME="$TMP/home" ZETTEL_STATE_DIR="$state" XDG_CACHE_HOME="$cache" "$DISCOVER" --workspace "$workspace" --runtime shim --pid 1 >/dev/null 2>&1; then
+if HOME="$TMP/home" ZETTEL_STATE_DIR="$state" ZETTEL_HOME="$cache/zettel" "$DISCOVER" --workspace "$workspace" --runtime shim --pid 1 >/dev/null 2>&1; then
   fail 'querying an absent selected log succeeded'
 fi
 
@@ -126,7 +126,7 @@ ln -s "$targets/perf-daemon.log" "$perf/.claude/emacs/daemon.log"
 ln -s "$targets/perf-shim.log" "$perf/.claude/emacs/shim.log"
 
 perf_run() {
-  HOME="$TMP/home" ZETTEL_STATE_DIR="$state" XDG_CACHE_HOME="$cache" \
+  HOME="$TMP/home" ZETTEL_STATE_DIR="$state" ZETTEL_HOME="$cache/zettel" \
     "$DISCOVER" --workspace "$perf" --runtime daemon "$@" 2>/dev/null
 }
 
@@ -168,7 +168,7 @@ out="$(perf_run --gaps 999)"
 
 # --runtime composition: selecting only the daemon keeps the shim completion
 # out of the stream, so r2 stays unmatched.
-out="$(HOME="$TMP/home" ZETTEL_STATE_DIR="$state" XDG_CACHE_HOME="$cache" \
+out="$(HOME="$TMP/home" ZETTEL_STATE_DIR="$state" ZETTEL_HOME="$cache/zettel" \
   "$DISCOVER" --workspace "$perf" --spans daemon.establish-workspace 2>/dev/null)"
 case "$out" in
   *"${tab}r2${tab}matched"*) ;;
@@ -186,13 +186,13 @@ case "$out" in
 esac
 
 printf 'not-json\n' >>"$targets/perf-daemon.log"
-if HOME="$TMP/home" ZETTEL_STATE_DIR="$state" XDG_CACHE_HOME="$cache" \
+if HOME="$TMP/home" ZETTEL_STATE_DIR="$state" ZETTEL_HOME="$cache/zettel" \
   "$DISCOVER" --workspace "$perf" --runtime daemon --spans daemon. >/dev/null 2>&1; then
   fail 'malformed JSONL was accepted by --spans'
 fi
 
 printf 'not-json\n' >>"$targets/daemon.log"
-if HOME="$TMP/home" ZETTEL_STATE_DIR="$state" XDG_CACHE_HOME="$cache" "$DISCOVER" --workspace "$workspace" --runtime daemon --pid 101 >/dev/null 2>&1; then
+if HOME="$TMP/home" ZETTEL_STATE_DIR="$state" ZETTEL_HOME="$cache/zettel" "$DISCOVER" --workspace "$workspace" --runtime daemon --pid 101 >/dev/null 2>&1; then
   fail 'malformed JSONL was accepted'
 fi
 

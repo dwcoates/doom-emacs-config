@@ -110,7 +110,7 @@
 // THE SIDECAR NOW RESOLVES A TRANSCRIPT'S BOOK THROUGH THOSE FILES
 // (agent-shim/claude/shim-sidecar/internal/identity, wired at
 // cycle.go's mainAgentFor / rekeyRotations). It learns the state root from
-// --state-dir ($ZETTEL_STATE_DIR, else ~/.claude-emacs — the daemon's own
+// --state-dir ($ZETTEL_STATE_DIR, else $ZETTEL_HOME/state — the daemon's own
 // precedence), which NewWorld passes it as the world's own root, and it never
 // derives a workspace key: it ENUMERATES `<state>/shim/*`, because the only
 // thing it holds for a transcript is the vendor's lossy, non-invertible cwd

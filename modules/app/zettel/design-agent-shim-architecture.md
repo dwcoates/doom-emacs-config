@@ -95,7 +95,7 @@ state (`:done`, `:thinking`, `:merged`, …). See §9.2.
   literally identical shapes and can never diverge.
 - Webapp ↔ Emacs never communicate directly; anything crossing goes through
   the daemon.
-- Socket paths live under `~/.cache/zettel/sock/`:
+- Socket paths live under `$ZETTEL_HOME/sock/`:
   `store.sock` (shim-store server), `daemon-frontend.sock` (Emacs), and one
   `session-<id>.sock` per claude-shim (shim listens; daemon connects, which is
   what makes daemon-restart REATTACH possible — see §4.4).
@@ -457,8 +457,8 @@ impossible state, and reconciliation removes its cause rather than its voice.
 ### 6.1 Process & storage
 
 Go daemon, launchd-managed (§13), UDS server at
-`~/.cache/zettel/sock/store.sock`. SQLite (WAL) at
-`~/.cache/zettel/store/events.db`. The store is deliberately TINY and
+`$ZETTEL_HOME/sock/store.sock`. SQLite (WAL) at
+`$ZETTEL_HOME/store/events.db`. The store is deliberately TINY and
 frozen: schema, seq assignment, dedup, fan-out — no interpretation, no
 parsing, no vendor knowledge (payloads are opaque `Any` bytes to it).
 
@@ -628,7 +628,7 @@ spawn/`--resume` model) with:
 ### 9.2 Session-state manager (SSM)
 
 In-daemon Go module (`daemon/internal/ssm/`), own SQLite DB
-(`~/.cache/zettel/ssm/state.db`):
+(`$ZETTEL_HOME/ssm/state.db`):
 
 ```sql
 CREATE TABLE workspace_state (
@@ -701,7 +701,7 @@ cherry-pick and writes the resulting transition into the SSM.
 - Store: ingest anomalies (dedup storms, slow-consumer disconnects) logged.
 - NO steady-state poll logging; log deltas and transitions only. Coalesce
   repeated identical errors (log once per distinct error, log recovery).
-- Each service logs to `~/.cache/zettel/log/<service>.log` with a shared
+- Each service logs to `$ZETTEL_HOME/log/<service>.log` with a shared
   prefix format (`HH:MM:SS.mmm [component] {session=… ws=…}`).
 
 ## 13. Lifecycle & supervision

@@ -40,7 +40,7 @@
 ;;      user was trying to reproduce a bug with.
 ;;
 ;;   2. SAVING.  `zettel-workspace-interaction-record-save' writes the sequence
-;;      under `~/.claude-emacs/interaction-recordings/<timestamp>.el' and
+;;      under `<state directory>/interaction-recordings/<timestamp>.el' and
 ;;      RETURNS the absolute path, so an agent can read the path straight
 ;;      off an `emacsclient -e' invocation.  The file is DATA, not code: a
 ;;      single `setq' of `zettel-workspace-interaction-recording' holding a

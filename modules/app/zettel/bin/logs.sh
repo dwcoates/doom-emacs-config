@@ -263,8 +263,10 @@ if [ "$format" = human ]; then
     fi
 fi
 
-state_root="${ZETTEL_STATE_DIR:-$HOME/.claude-emacs}"
-cache_root="${XDG_CACHE_HOME:-$HOME/.cache}/zettel"
+# shellcheck source=lib-home.sh
+. "$THIS_DIR/lib-home.sh"
+state_root="$(zettel_state_dir)"
+zettel_root="$(zettel_home)"
 emacs_global_log="${ZETTEL_EMACS_GLOBAL_LOG:-$state_root/logs/emacs.central.log}"
 
 requested_runtimes=()
@@ -389,21 +391,21 @@ add_base() {
 if [ "$scope" = central ] || [ "$scope" = all ]; then
     runtime_requested emacs && add_base "$emacs_global_log" emacs "" "" file jsonl
     runtime_requested daemon && add_base "$state_root/logs/daemon.run.log" daemon "" "" file jsonl
-    runtime_requested store && add_base "$cache_root/log/shim-store.log" store "" "" file jsonl
-    runtime_requested sidecar && add_base "$cache_root/log/shim-claude-sidecar.log" sidecar "" "" file jsonl
-    runtime_requested learn && add_base "$cache_root/log/learn.log" learn "" "" file jsonl
-    runtime_requested launcher && add_base "$cache_root/log/launcher.log" launcher "" "" file jsonl
-    runtime_requested tests && add_base "$cache_root/log/tests.log" tests "" "" file jsonl
+    runtime_requested store && add_base "$zettel_root/log/shim-store.log" store "" "" file jsonl
+    runtime_requested sidecar && add_base "$zettel_root/log/shim-claude-sidecar.log" sidecar "" "" file jsonl
+    runtime_requested learn && add_base "$zettel_root/log/learn.log" learn "" "" file jsonl
+    runtime_requested launcher && add_base "$zettel_root/log/launcher.log" launcher "" "" file jsonl
+    runtime_requested tests && add_base "$zettel_root/log/tests.log" tests "" "" file jsonl
     # The launchd services' emergency stderr sinks: unstructured text the
     # contract permits only when the canonical JSONL sink could not record
     # the process's own failure. Harvest keeps its own established scope and
     # does not gain these; every other mode does.
     if [ "$harvest" -eq 0 ]; then
-        runtime_requested store && add_base "$cache_root/log/shim-store.err.log" store "" "" file stderr
-        runtime_requested sidecar && add_base "$cache_root/log/shim-claude-sidecar.err.log" sidecar "" "" file stderr
-        runtime_requested learn && add_base "$cache_root/log/learn.err.log" learn "" "" file stderr
-        runtime_requested launcher && add_base "$cache_root/log/launcher.err.log" launcher "" "" file stderr
-        runtime_requested tests && add_base "$cache_root/log/tests.err.log" tests "" "" file stderr
+        runtime_requested store && add_base "$zettel_root/log/shim-store.err.log" store "" "" file stderr
+        runtime_requested sidecar && add_base "$zettel_root/log/shim-claude-sidecar.err.log" sidecar "" "" file stderr
+        runtime_requested learn && add_base "$zettel_root/log/learn.err.log" learn "" "" file stderr
+        runtime_requested launcher && add_base "$zettel_root/log/launcher.err.log" launcher "" "" file stderr
+        runtime_requested tests && add_base "$zettel_root/log/tests.err.log" tests "" "" file stderr
     fi
 fi
 # EVERY DAEMON WORKSPACE'S LOGS ARE ENUMERATED BY THE READER (--all-workspaces

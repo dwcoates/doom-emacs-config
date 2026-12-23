@@ -8,7 +8,7 @@ import (
 
 // stateDirEnv is the ONE state root every system in this project shares
 // (COMMON.md, "STATE ROOT").  The fake refuses to start without it rather
-// than falling back to ~/.claude-emacs: a fallback here would let a test run
+// than falling back to $ZETTEL_HOME/state: a fallback here would let a test run
 // write into the developer's real state tree.
 const stateDirEnv = "ZETTEL_STATE_DIR"
 

@@ -2,7 +2,6 @@ package profiling
 
 import (
 	"errors"
-	"os"
 	"path/filepath"
 	"reflect"
 	"strings"
@@ -13,14 +12,14 @@ import (
 
 func TestArmRefusesAMissingHomeWithNoOverride(t *testing.T) {
 	// Arrange
+	t.Setenv("HOME", "")
 	getenv := func(string) string { return "" }
-	home := func() (string, error) { return "", errors.New("no home") }
 
 	// Act
-	_, err := Arm("daemon", &fakeLevel{}, func(Event) {}, getenv, home)
+	_, err := Arm("daemon", &fakeLevel{}, func(Event) {}, getenv)
 
 	// Assert
-	if err == nil || !strings.Contains(err.Error(), "the profiles root needs a home directory: no home") {
+	if err == nil || !strings.Contains(err.Error(), "resolve the profiles root") {
 		t.Fatalf("err = %v, want the missing home named", err)
 	}
 }
@@ -34,10 +33,10 @@ func TestArmUsesTheOverrideWithoutAHome(t *testing.T) {
 		}
 		return ""
 	}
-	home := func() (string, error) { return "", errors.New("no home") }
+	t.Setenv("HOME", "")
 
 	// Act
-	stop, err := Arm("daemon", &fakeLevel{}, func(Event) {}, getenv, home)
+	stop, err := Arm("daemon", &fakeLevel{}, func(Event) {}, getenv)
 
 	// Assert
 	if err != nil {
@@ -51,7 +50,7 @@ func TestArmRefusesAnIncompleteProfiler(t *testing.T) {
 	getenv := func(string) string { return "" }
 
 	// Act
-	_, err := Arm("daemon", nil, func(Event) {}, getenv, os.UserHomeDir)
+	_, err := Arm("daemon", nil, func(Event) {}, getenv)
 
 	// Assert
 	if err == nil || !strings.Contains(err.Error(), "build the runtime profiler") {
@@ -71,7 +70,7 @@ func TestArmsStopWaitsForTheWatcherToRemoveItsMarker(t *testing.T) {
 	var events []Event
 
 	// Act
-	stop, err := Arm("store", &fakeLevel{}, func(e Event) { events = append(events, e) }, getenv, os.UserHomeDir)
+	stop, err := Arm("store", &fakeLevel{}, func(e Event) { events = append(events, e) }, getenv)
 	if err != nil {
 		t.Fatalf("Arm: %v", err)
 	}

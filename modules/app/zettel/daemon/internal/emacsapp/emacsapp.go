@@ -17,6 +17,7 @@ import (
 	"path/filepath"
 
 	"zettel/daemon/internal/reqmanifest"
+	"zettel/logging/zettelhome"
 	shared "zettel/testrun/emacsapp"
 )
 
@@ -29,7 +30,7 @@ import (
 //
 // A manifest with no `emacs` requirement is a broken manifest, an error: the
 // installer's requirement is the one place the configured app is named.
-func BinDir(path, goos string) (string, error) {
+func BinDir(path, goos string, home zettelhome.Home) (string, error) {
 	var manifest shared.Manifest
 	if err := reqmanifest.Read("emacsapp", path, &manifest); err != nil {
 		return "", err
@@ -41,5 +42,5 @@ func BinDir(path, goos string) (string, error) {
 	if app == "" {
 		return "", nil
 	}
-	return filepath.Join(app, "Contents", "MacOS"), nil
+	return filepath.Join(home.App(app), "Contents", "MacOS"), nil
 }

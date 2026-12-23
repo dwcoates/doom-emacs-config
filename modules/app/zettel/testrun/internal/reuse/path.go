@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"zettel/logging/zettelhome"
 
 	"zettel/testrun/emacsapp"
 )
@@ -37,7 +38,7 @@ const manifestName = "requirements.json"
 //   - ~/go/bin, where the protoc plugins are installed;
 //   - the system's directories, /usr/local/bin last so its compiler-cache
 //     links never stand in for the system compiler.
-func CanonicalPath(goos, home, manifest string) (string, error) {
+func CanonicalPath(goos, home, manifest string, zettel zettelhome.Home) (string, error) {
 	if home == "" {
 		return "", fmt.Errorf("reuse: HOME is unset, so the runner's PATH cannot be built")
 	}
@@ -47,7 +48,7 @@ func CanonicalPath(goos, home, manifest string) (string, error) {
 	}
 	var dirs []string
 	if app != "" {
-		dirs = append(dirs, filepath.Join(app, "Contents", "MacOS"))
+		dirs = append(dirs, filepath.Join(zettel.App(app), "Contents", "MacOS"))
 	}
 	dirs = append(dirs, "/opt/homebrew/bin", "/opt/homebrew/sbin", "/usr/local/go/bin", filepath.Join(home, "go", "bin"))
 	if app == "" {
@@ -61,7 +62,11 @@ func CanonicalPath(goos, home, manifest string) (string, error) {
 // at module. Every command that starts a run or plans one calls it before it
 // starts anything.
 func UseCanonicalPath(module string) error {
-	path, err := CanonicalPath(runtime.GOOS, os.Getenv("HOME"), filepath.Join(module, manifestName))
+	zettel, err := zettelhome.Resolve()
+	if err != nil {
+		return fmt.Errorf("reuse: resolve the home the configured Emacs stands in: %w", err)
+	}
+	path, err := CanonicalPath(runtime.GOOS, os.Getenv("HOME"), filepath.Join(module, manifestName), zettel)
 	if err != nil {
 		return err
 	}

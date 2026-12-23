@@ -8,7 +8,7 @@
 #
 # A realtest is not a test of the module against a fixture. It is the real
 # Emacs.app process on the owner's Mac, the real ~/.config/doom on master, the
-# real ~/.claude-emacs state, the real store, sidecar, shim and daemon deployed
+# real state, the real store, sidecar, shim and daemon deployed
 # from master, and the owner's real ~/.claude transcripts. There is NO sandbox
 # and NO image, and no picture is taken at this stage. The ONE substitution is
 # the vendor: ZETTEL_FORBID_VENDOR_CALLS is set on the Emacs process and
@@ -310,13 +310,18 @@ fi
 
 # THE OWNER'S STATE ROOT, spelled once. A realtest drives the owner's real
 # Emacs.app, launched through LaunchServices with launchd's environment rather
-# than this shell's, so its state lives at ~/.claude-emacs — the same root the
+# than this shell's, so its state lives in Zettel's home, the same root the
 # Go harness measures (e2e/realtest, RealEnv). It deliberately does NOT honor
 # $ZETTEL_STATE_DIR: in the caller's shell that variable describes the
 # daemon that spawned the CALLER (an agent session inherits it), not the editor
 # this run launches, and honoring it once pointed the unguarded-shim scan at a
 # different directory than every other check here looked at.
-readonly OWNER_STATE_DIR="$HOME/.claude-emacs"
+# shellcheck source=lib-home.sh
+. "$THIS_DIR/lib-home.sh"
+OWNER_HOME="$(zettel_home)"
+readonly OWNER_HOME
+OWNER_STATE_DIR="$(unset ZETTEL_STATE_DIR; zettel_state_dir)"
+readonly OWNER_STATE_DIR
 
 readonly REALTEST_ROOT="$OWNER_STATE_DIR/realtest"
 
@@ -825,7 +830,9 @@ scan_unguarded_shims() {
             *"--listen $SOCK_DIR/"*) ;;
             *) continue ;;
         esac
-        socket="$(printf '%s' "$command_line" | tr ' ' '\n' | grep "^$SOCK_DIR/" | sed -n 1p)"
+        # The socket's own name holds no space; the directory's may.
+        socket="${command_line#*"--listen $SOCK_DIR/"}"
+        socket="$SOCK_DIR/${socket%% *}"
         if ! process_carries_guard "$pid"; then
             UNGUARDED="$UNGUARDED
   shim pid $pid listening on ${socket:-(no socket named on its command line)}"
@@ -838,7 +845,7 @@ scan_unguarded_shims() {
     # vendor child, so an unguarded one is the thing this scan is about.
     local helper
     for helper in shim-lock vendor-holder; do
-        for pid in $(pgrep -f "zettel/bin/$helper" 2>/dev/null || true); do
+        for pid in $(pgrep -f "$OWNER_HOME/bin/$helper" 2>/dev/null || true); do
             ps -Eww -o command= -p "$pid" >/dev/null 2>&1 || continue
             if ! process_carries_guard "$pid"; then
                 UNGUARDED="$UNGUARDED

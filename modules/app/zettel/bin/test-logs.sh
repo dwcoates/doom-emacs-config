@@ -166,7 +166,7 @@ logs_env() {
         ZETTEL_LOGS_BUILD_DIR="$TMP/build"
         ZETTEL_LOGS_TEST_ROWS="${ZETTEL_LOGS_TEST_ROWS_OVERRIDE:-$rows}"
         ZETTEL_STATE_DIR="$state"
-        XDG_CACHE_HOME="${XDG_CACHE_HOME_OVERRIDE:-$cache}"
+        ZETTEL_HOME="${CACHE_OVERRIDE:-$cache}/zettel"
         ZETTEL_EMACS_GLOBAL_LOG="${ZETTEL_EMACS_GLOBAL_LOG_OVERRIDE-$emacs_global}"
         TZ=UTC
     )
@@ -524,7 +524,7 @@ MIXED
 
 test_window_finds_a_record_written_in_another_offset() {
     local out
-    out="$(XDG_CACHE_HOME_OVERRIDE="$(mixed_offset_cache)" run_logs --central --runtime store \
+    out="$(CACHE_OVERRIDE="$(mixed_offset_cache)" run_logs --central --runtime store \
         --since 2026-10-06T12:01:40+03:00 --until 2026-10-06T12:01:56+03:00 --json 2>/dev/null)"
     if grep_in "$out" -q '"message":"written at -04:00"'; then
         pass "a window finds a record written in another UTC offset"
@@ -535,7 +535,7 @@ test_window_finds_a_record_written_in_another_offset() {
 
 test_window_excludes_a_record_whose_wall_clock_alone_matches() {
     local out
-    out="$(XDG_CACHE_HOME_OVERRIDE="$(mixed_offset_cache)" run_logs --central --runtime store \
+    out="$(CACHE_OVERRIDE="$(mixed_offset_cache)" run_logs --central --runtime store \
         --since 2026-10-06T12:01:40+03:00 --until 2026-10-06T12:01:56+03:00 --json 2>/dev/null)"
     if ! grep_in "$out" -q 'wall clock inside, instant outside'; then
         pass "a window excludes a record whose wall-clock text alone falls inside it"
@@ -546,7 +546,7 @@ test_window_excludes_a_record_whose_wall_clock_alone_matches() {
 
 test_mixed_offsets_are_ordered_by_instant() {
     local out
-    out="$(XDG_CACHE_HOME_OVERRIDE="$(mixed_offset_cache)" run_logs --central --runtime store \
+    out="$(CACHE_OVERRIDE="$(mixed_offset_cache)" run_logs --central --runtime store \
         --since 2026-10-06T00:00:00Z --fields message 2>/dev/null)"
     if [ "$(printf '%s\n' "$out" | tr '\n' '|')" = "message=written at +03:00|message=written at -04:00|message=wall clock inside, instant outside|" ]; then
         pass "records in mixed UTC offsets are ordered by instant"

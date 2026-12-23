@@ -97,7 +97,7 @@ upgrade is involved.
   NEVER seed a book by any path but a real write.
 - `ZETTEL_STORE_SOCKET`, when set, is the DEFAULT of `--store-socket`; an
   explicit flag beats it. Default when unset:
-  `~/.cache/zettel/sock/store.sock` (`XDG_CACHE_HOME` honored).
+  `$ZETTEL_HOME/sock/store.sock` (`XDG_CACHE_HOME` honored).
 
 ## Flags
 
@@ -106,11 +106,11 @@ it, and AN EXPLICIT FLAG ALWAYS BEATS THE ENV.
 
 | flag | env | default |
 | --- | --- | --- |
-| `--store-socket` | `ZETTEL_STORE_SOCKET` | `~/.cache/zettel/sock/store.sock` |
+| `--store-socket` | `ZETTEL_STORE_SOCKET` | `$ZETTEL_HOME/sock/store.sock` |
 | `--config-roots` | — | `~/.claude,~/.claude-chesscom` |
 | `--spool-root` | — | `/tmp` |
-| `--state-dir` | `ZETTEL_STATE_DIR` | `~/.claude-emacs` |
-| `--log` | — | `~/.cache/zettel/log/shim-claude-sidecar.log` |
+| `--state-dir` | `ZETTEL_STATE_DIR` | `$ZETTEL_HOME/state` |
+| `--log` | — | `$ZETTEL_HOME/log/shim-claude-sidecar.log` |
 | `--poll-interval` | — | `1s` |
 | `--rescan-interval` | — | `30s` |
 | `--pprof` | `ZETTEL_SIDECAR_PPROF_ADDR` | OFF |
@@ -154,7 +154,7 @@ it is running through a FILE: `reportBuild` (`buildreport.go`) writes
 content hash of its own executable — as soon as the canonical logger exists
 and before the sidecar starts its discovery loop. The run dir is
 `zettel/logging/buildreport`'s `ResolveDir` (`$ZETTEL_LOCK_DIR`, else
-`~/.cache/zettel/run`), the same directory the kernel locks already live
+`$ZETTEL_HOME/run`), the same directory the kernel locks already live
 under.
 
 The daemon's deploy reads this file and compares it against the build it just
@@ -169,7 +169,7 @@ or stale report as "not running the fresh build".
 **Every harness that boots a real sidecar (or the real store it talks to)
 must set `ZETTEL_LOCK_DIR` to a private directory.** Without it, a real
 process spawned by a test resolves the run dir to the developer's actual
-`~/.cache/zettel/run` and overwrites their real build-report file.
+`$ZETTEL_HOME/run` and overwrites their real build-report file.
 
 ## The cursor-first production cycle, and the store-unreachable invariant
 
@@ -1246,7 +1246,7 @@ harness grants any level a test asks for the full window.
   `DaemonStreamEnding`) delivered no roster either: the daemon is standing
   down, so it is `logging.ErrForwardTargetNotThere`, the restart transient.
 - Lifecycle records persist in
-  `~/.cache/zettel/log/shim-claude-sidecar.log` (`--log`).
+  `$ZETTEL_HOME/log/shim-claude-sidecar.log` (`--log`).
 - THE DURABLE LOG IS THE ONLY COPY, AND IT IS BOUNDED. `--log` is opened
   through `zettel/logging`.`OpenRotating`: it appends to what it finds and
   ROLLS AT A BYTE CAP into a fixed number of generations (`<path>.1` newest

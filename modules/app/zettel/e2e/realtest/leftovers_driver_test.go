@@ -25,14 +25,14 @@ import (
 //
 // The sweep calls it three times:
 //
-//	mode=report, prefix=~/.claude-emacs/realtest   BEFORE anything runs. Any
+//	mode=report, prefix=$ZETTEL_HOME/state/realtest   BEFORE anything runs. Any
 //	    row here belongs to a PREVIOUS sweep and the run declines rather than
 //	    adding its own rows on top of a mess nobody noticed.
 //	mode=clean,  prefix=<this run's directory>     at the END of the sweep,
 //	    however the sweep ended — passed, failed or panicked. Every row this
 //	    run left open is finished, as abandoned, through the daemon, and a row
 //	    that stays open fails the sweep with the ids named.
-//	mode=clean,  prefix=~/.claude-emacs/realtest   for `--clean-leftovers`,
+//	mode=clean,  prefix=$ZETTEL_HOME/state/realtest   for `--clean-leftovers`,
 //	    the operator's own way to clear what an older sweep left.
 
 // leftoverFindingName is the ONE name the finding is reported under, so a
@@ -55,7 +55,7 @@ func TestCleanRealtestLeftovers(t *testing.T) {
 	if err != nil {
 		t.Fatalf("resolve the owner's home directory: %v", err)
 	}
-	stateDir := filepath.Join(home, ".claude-emacs")
+	stateDir := ownerHome(home).State()
 	dbPath := StateDBPath(stateDir)
 	ctx := context.Background()
 

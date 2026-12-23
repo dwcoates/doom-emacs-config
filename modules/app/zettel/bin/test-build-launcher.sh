@@ -28,7 +28,7 @@ trap 'rm -rf "$TMP"' EXIT
 case_root() {
   local root="$TMP/$1"
   mkdir -p "$root/bin" "$root/launcher/Bundle" "$root/stubs" "$root/home"
-  cp "$THIS_DIR/build-launcher.sh" "$THIS_DIR/lib-signing.sh" "$THIS_DIR/lib-service.sh" "$root/bin/"
+  cp "$THIS_DIR/build-launcher.sh" "$THIS_DIR/lib-signing.sh" "$THIS_DIR/lib-home.sh" "$THIS_DIR/lib-service.sh" "$root/bin/"
   printf '<?xml version="1.0" encoding="UTF-8"?>\n<plist version="1.0"><dict><key>CFBundleIdentifier</key><string>app.zettel</string></dict></plist>\n' >"$root/launcher/Bundle/Info.plist"
   printf '{"requirements": [{"id": "local-signing", "kind": "signing_identity", "name": "case signing"}, {"id": "emacs", "install": {"source": {"darwin": {"app": "/Applications/Case Emacs.app"}}}}]}\n' >"$root/requirements.json"
   cat >"$root/stubs/swift" <<'STUB'
@@ -68,7 +68,7 @@ STUB
 # and exit status are left in ROOT/log and ROOT/rc.
 run_build() {
   local root="$1" rc=0
-  PATH="$root/stubs:$PATH" HOME="$root/home" bash "$root/bin/build-launcher.sh" --out "$root/out/Zettel.app" --no-install >"$root/log" 2>&1 || rc=$?
+  PATH="$root/stubs:$PATH" HOME="$root/home" ZETTEL_HOME="${CASE_HOME:-}" ZETTEL_SIGNING_IDENTITY="" bash "$root/bin/build-launcher.sh" --out "$root/out/Zettel.app" --no-install >"$root/log" 2>&1 || rc=$?
   echo "$rc" >"$root/rc"
 }
 
@@ -112,6 +112,30 @@ test_the_bundle_names_the_pinned_emacs_app() {
   if [ "$(cat "$root/rc")" = 0 ] && [ "$got" = "/Applications/Case Emacs.app" ]; then
     pass "the bundle's Info.plist names the emacs requirement's darwin app as ZettelEmacsApplication"
   else fail "pinned emacs app" "rc=$(cat "$root/rc")" "got=$got" "$(cat "$root/log")"; fi
+}
+
+# plist_value ROOT KEY — KEY's value in the built bundle's Info.plist.
+plist_value() { plutil -extract "$2" raw "$1/out/Zettel.app/Contents/Info.plist" 2>&1 || true; }
+
+test_the_default_homes_bundle_has_the_plain_names() {
+  local root
+  root="$(case_root plain)"
+  run_build "$root"
+  if [ "$(plist_value "$root" CFBundleIdentifier) $(plist_value "$root" ZettelLaunchAgent)" = "app.zettel app.zettel.launcher" ]; then
+    pass "the default home's bundle carries the plain identifier and launchd agent"
+  else fail "plain bundle names" "$(plist_value "$root" CFBundleIdentifier)" "$(plist_value "$root" ZettelLaunchAgent)" "$(cat "$root/log")"; fi
+}
+
+test_a_named_homes_bundle_is_an_app_of_its_own() {
+  local root suffix got
+  root="$(case_root named)"
+  CASE_HOME="$root/own" run_build "$root"
+  # shellcheck source=lib-home.sh
+  suffix="$(. "$THIS_DIR/lib-home.sh"; HOME="$root/home" ZETTEL_HOME="$root/own" zettel_label_suffix)"
+  got="$(plist_value "$root" CFBundleIdentifier) $(plist_value "$root" ZettelLaunchAgent) $(plist_value "$root" ZettelEmacsApplication)"
+  if [ -n "$suffix" ] && [ "$got" = "app.zettel$suffix app.zettel.launcher$suffix $root/own/Applications/Case Emacs.app" ]; then
+    pass "a named home's bundle has its own identifier, launchd agent and Emacs"
+  else fail "named bundle names" "got=$got" "$(cat "$root/log")"; fi
 }
 
 test_a_manifest_without_an_emacs_app_fails_loudly() {

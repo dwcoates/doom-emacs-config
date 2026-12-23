@@ -80,7 +80,7 @@ func start(t *testing.T, db string) *process {
 	work := t.TempDir()
 	p := &process{socket: filepath.Join(sockDir, "z.sock"), log: filepath.Join(work, "learn.log"), db: db, done: make(chan error, 1)}
 	p.cmd = exec.Command(binary, "--socket", p.socket, "--db", db, "--log", p.log)
-	p.cmd.Env = append(os.Environ(), "ZETTEL_LOCK_DIR="+filepath.Join(work, "run"), "XDG_CACHE_HOME="+work)
+	p.cmd.Env = append(os.Environ(), "ZETTEL_LOCK_DIR="+filepath.Join(work, "run"), "ZETTEL_HOME="+work)
 	if err := p.cmd.Start(); err != nil {
 		t.Fatal(err)
 	}

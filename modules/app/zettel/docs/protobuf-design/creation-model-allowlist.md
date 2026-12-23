@@ -11,7 +11,7 @@ nothing else.
 - The models a login knows are the catalog its last session served, which
   the daemon already keeps per account root (`account_model_catalogs`,
   `wsm.AccountModelCatalog`). Evidence tier: existing code, plus the live
-  `~/.claude-emacs/wsm.db`, which holds catalogs for both `~/.claude` and
+  `$ZETTEL_HOME/state/wsm.db`, which holds catalogs for both `~/.claude` and
   `~/.claude-chesscom`.
 - The login a new workspace spends as is the path routing of its worktree
   (`account.Resolver.ConfigDirFor(record.Dir)`, `internal/workspace/create.go`).
