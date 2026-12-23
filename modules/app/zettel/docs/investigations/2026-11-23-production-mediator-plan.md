@@ -21,7 +21,8 @@ records where the build departs from the design. The log-site keys it rests on l
 - Neither the mediator nor any child commits to master or bypasses the
   queue.
 - Both mediators take their model from configuration, and this repository
-  sets both to `fable`.
+  sets both to `opus`, which runs Claude Opus 5.6 (owner request,
+  2026-12-23; both were `fable` before).
 - One implementation serves both mediators, configured per role.
 
 ## Owner rulings
@@ -185,7 +186,7 @@ role enum: none, deploy mediator, production mediator.
   placement.
 - The production-mediation dispatch and fold requests and their refusals.
 
-This repository's `.zettel/lifecycle.yaml` then sets `model: fable` on
+This repository's `.zettel/lifecycle.yaml` then sets `model: opus` on
 both sections.
 
 ### Metrics
@@ -204,7 +205,7 @@ how long each check took. `CATALOG.md` gains each one.
 4. The store split and the child table.
 5. The production role: its check, brief, diff file, and metaprompt.
 6. Dispatch, fold, and the stored finish strategy.
-7. Model and effort from configuration, and `model: fable` in this
+7. Model and effort from configuration, and `model: opus` in this
    repository's lifecycle.
 8. Metrics and `CATALOG.md`.
 
