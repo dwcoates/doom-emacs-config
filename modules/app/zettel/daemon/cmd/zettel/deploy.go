@@ -192,6 +192,8 @@ type deployPaths struct {
 	wifiApp string
 	// applications is where the launcher is installed.
 	applications string
+	// labelSuffix is what this install adds to each service's label.
+	labelSuffix string
 }
 
 // wifiAppOn is where a deploy on GOOS installs the Wi-Fi helper app under
@@ -225,7 +227,8 @@ func resolveDeployPaths(getenv func(string) string) (deployPaths, error) {
 		storeLog:     filepath.Join(zettel.Log(), "shim-store.err.log"),
 		reportDir:    reportDir,
 		wifiApp:      wifiAppOn(runtime.GOOS, zettel),
-		applications: firstNonEmpty(getenv(envApplicationsDir), filepath.Join(home, "Applications")),
+		applications: firstNonEmpty(getenv(envApplicationsDir), filepath.Dir(zettel.App(filepath.Join(home, "Applications", deploy.LauncherBundle)))),
+		labelSuffix:  zettel.LabelSuffix(),
 	}, nil
 }
 
@@ -235,20 +238,20 @@ func resolveDeployPaths(getenv func(string) string) (deployPaths, error) {
 func serviceManagerFor(goos string, where deployPaths, p deployerParams) (deploy.ServiceManager, error) {
 	switch goos {
 	case "darwin":
-		return &deploy.Launchctl{
+		return deploy.InstallLabels{Suffix: where.labelSuffix, Manager: &deploy.Launchctl{
 			Binary:   firstNonEmpty(p.Getenv(envLaunchctl), "launchctl"),
 			UID:      os.Getuid(),
 			PlistDir: where.plistDir,
 			Dir:      p.Checkout,
 			Runner:   p.Runner,
-		}, nil
+		}}, nil
 	case "linux":
-		return &deploy.SystemdUser{
+		return deploy.InstallLabels{Suffix: where.labelSuffix, Manager: &deploy.SystemdUser{
 			Binary:  firstNonEmpty(p.Getenv(envSystemctl), "systemctl"),
 			UnitDir: where.unitDir,
 			Dir:     p.Checkout,
 			Runner:  p.Runner,
-		}, nil
+		}}, nil
 	default:
 		return nil, fmt.Errorf("zettel: %s has no service manager Zettel knows (launchd on darwin, systemd on linux) to run the store, sidecar and learn under", goos)
 	}

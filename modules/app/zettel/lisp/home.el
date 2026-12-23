@@ -58,6 +58,17 @@ home's SHA-256."
         ""
       (concat "." (substring (secure-hash 'sha256 (encode-coding-string home 'utf-8)) 0 8)))))
 
+;; Emacs's own server, declared here for the byte compiler.
+(defvar server-name)
+
+(defun zettel-home-name-server ()
+  "Name this Emacs's server after its install, before anything starts it.
+The platform's own home keeps Emacs's usual name; another home's Emacs takes
+its suffix, so `emacsclient' never reaches the wrong one of the two."
+  (let ((suffix (zettel-home-label-suffix)))
+    (unless (string-empty-p suffix)
+      (setq server-name (concat "server" suffix)))))
+
 (provide 'home)
 
 ;;; home.el ends here

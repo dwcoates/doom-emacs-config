@@ -48,10 +48,9 @@ zettel_state_dir() {
     esac
 }
 
-# zettel_label_suffix: what keeps this install's service labels apart from
-# another install's: empty for the default home, else a dot and eight hex
-# digits of the home's SHA-256.
-zettel_label_suffix() {
+# zettel_home_hash: the hex SHA-256 of a home that is not the platform's own,
+# which keeps that install apart from another's; nothing for the default home.
+zettel_home_hash() {
     local home default sum
     home="$(zettel_home)" || return
     if default="$(zettel_home_default 2>/dev/null)" && [ "$home" = "$default" ]; then
@@ -62,5 +61,38 @@ zettel_label_suffix() {
     else
         sum="$(printf '%s' "$home" | sha256sum)" || return
     fi
-    printf '.%s\n' "${sum:0:8}"
+    printf '%s\n' "${sum%% *}"
+}
+
+# zettel_label_suffix: what keeps this install's service labels apart from
+# another install's: empty for the default home, else a dot and eight hex
+# digits of the home's SHA-256.
+zettel_label_suffix() {
+    local hash
+    hash="$(zettel_home_hash)" || return
+    [ -z "$hash" ] || printf '.%s\n' "${hash:0:8}"
+}
+
+# zettel_app APP: where the app the manifests name APP stands: APP itself for
+# the default home, else under the home's own Applications folder.
+zettel_app() {
+    local hash home
+    hash="$(zettel_home_hash)" || return
+    if [ -z "$hash" ]; then printf '%s\n' "$1"; return; fi
+    home="$(zettel_home)" || return
+    printf '%s/Applications/%s\n' "$home" "$(basename "$1")"
+}
+
+# zettel_applications: the folder Zettel.app is installed in, on the same rule.
+zettel_applications() {
+    local app
+    app="$(zettel_app "$HOME/Applications/Zettel.app")" || return
+    dirname "$app"
+}
+
+# zettel_metrics_port: the loopback port this install's metrics store listens on.
+zettel_metrics_port() {
+    local hash
+    hash="$(zettel_home_hash)" || return
+    if [ -z "$hash" ]; then echo 8428; else echo $((20000 + 16#${hash:0:4} % 10000)); fi
 }

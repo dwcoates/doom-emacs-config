@@ -945,7 +945,8 @@ fake_linux_source_build() {
 test_installing_a_linux_emacs_source_installs_deps_then_builds_into_the_prefix() {
   new_case; source_manifest; fake_emacs 30.2 "" 636f166cfc86 "GTK3 XWIDGETS NATIVE_COMP"; fake_linux_source_build
   PLATFORM=linux run install
-  local src="$(build_dir)" deps gccjit
+  local src deps gccjit
+  src="$(build_dir)"
   deps="$(grep -n "apt-get -o DPkg::Lock::Timeout=600 install -y autoconf libgtk-3-dev" "$CASE/transcript" | sed -n 1p | cut -d: -f1)"
   gccjit="$(grep -n "apt-get -o DPkg::Lock::Timeout=600 install -y libgccjit-14-dev" "$CASE/transcript" | sed -n 1p | cut -d: -f1)"
   if [ "$RC" -eq 0 ] && ran "sudo -n apt-get update -q" && [ -n "$deps" ] && [ -n "$gccjit" ] && [ "$deps" -lt "$gccjit" ] \
@@ -978,7 +979,8 @@ test_installing_an_emacs_source_builds_and_replaces_the_app() {
   new_case; source_manifest; fake_emacs 30.2 "" 636f166cfc86 "NS XWIDGETS NATIVE_COMP"; fake_source_build
   : >"$CASE/stubs/.brew-has-autoconf"
   run install
-  local src="$(build_dir)"
+  local src
+  src="$(build_dir)"
   if [ "$RC" -eq 0 ] && ran "brew install tree-sitter" && ! ran "brew install autoconf" \
      && ran "git -C $src fetch -q --depth 1 https://example.test/fork/zettel-emacs.git $PINNED" \
      && ran "git -C $src checkout -q --force $PINNED" && ran "autogen.sh " \
@@ -1728,19 +1730,107 @@ test_the_holders_systemd_units_name_each_socket() {
 test_a_named_home_is_stated_in_the_definitions() {
   new_case
   manifest "[$SVC_ENTRY, $HOLDER_ENTRY]"
-  local agents="$CASE/home/Library/LaunchAgents" units="$CASE/home/.config/systemd/user" named="$CASE/other"
+  local sfx agents="$CASE/home/Library/LaunchAgents" units="$CASE/home/.config/systemd/user" named="$CASE/other"
+  sfx="$(HOME="$CASE/home" ZETTEL_HOME="$named" zettel_label_suffix)"
   write_stub build 'mkdir -p "$ZETTEL_HOME/bin" && for b in svc sockethold; do printf "#!/bin/sh\n" >"$ZETTEL_HOME/bin/$b" && chmod +x "$ZETTEL_HOME/bin/$b"; done'
   EXTRA_ENV="ZETTEL_HOME=$named" run install
-  if [ "$RC" -eq 0 ] && grep -A1 '<key>ZETTEL_HOME</key>' "$agents/com.example.svc.plist" | grep -qF "<string>$named</string>" \
-     && grep -qF "<string>ZETTEL_HOME=$named</string>" "$agents/com.example.hold.plist" \
-     && grep -qF "<string>$named/sock/s.sock</string>" "$agents/com.example.hold.plist"; then
+  if [ "$RC" -eq 0 ] && grep -A1 '<key>ZETTEL_HOME</key>' "$agents/com.example.svc$sfx.plist" | grep -qF "<string>$named</string>" \
+     && grep -qF "<string>ZETTEL_HOME=$named</string>" "$agents/com.example.hold$sfx.plist" \
+     && grep -qF "<string>$named/sock/s.sock</string>" "$agents/com.example.hold$sfx.plist"; then
     pass "launchd's definitions state a home the environment names"
   else fail "named home, launchd" "rc=$RC" "$OUT" "$(cat "$agents"/*.plist)"; fi
   EXTRA_ENV="ZETTEL_HOME=$named" PLATFORM=linux run install
-  if [ "$RC" -eq 0 ] && grep -qxF "Environment=\"ZETTEL_HOME=$named\"" "$units/com.example.svc.service" \
-     && grep -qF "\"ZETTEL_HOME=$named\" \"$named/bin/sockethold\"" "$units/com.example.hold.service"; then
+  if [ "$RC" -eq 0 ] && grep -qxF "Environment=\"ZETTEL_HOME=$named\"" "$units/com.example.svc$sfx.service" \
+     && grep -qF "\"ZETTEL_HOME=$named\" \"$named/bin/sockethold\"" "$units/com.example.hold$sfx.service"; then
     pass "systemd's definitions state a home the environment names"
   else fail "named home, systemd" "rc=$RC" "$OUT" "$(cat "$units"/*.service)"; fi
+}
+
+# An install in a home of its own stands beside the default one, so it never
+# takes what the default one has: labels, apps, the metrics port, the user's
+# one link per skill, or a service the default one's upgrade retires.
+named_home_case() {
+  new_case
+  NAMED="$CASE/other"
+  NAMED_SUFFIX="$(HOME="$CASE/home" ZETTEL_HOME="$NAMED" zettel_label_suffix)"
+  AGENTS_DIR="$CASE/home/Library/LaunchAgents"
+  write_stub build 'mkdir -p "$ZETTEL_HOME/bin" && printf "#!/bin/sh\n" >"$ZETTEL_HOME/bin/svc" && chmod +x "$ZETTEL_HOME/bin/svc"'
+}
+
+test_a_named_homes_service_leaves_the_default_homes_alone() {
+  named_home_case
+  manifest "[$(jq -c '.retires = ["com.example.old"]' <<<"$SVC_ENTRY")]"
+  mkdir -p "$AGENTS_DIR"
+  echo theirs >"$AGENTS_DIR/com.example.svc.plist"; echo old >"$AGENTS_DIR/com.example.old.plist"
+  EXTRA_ENV="ZETTEL_HOME=$NAMED" run install
+  if [ "$RC" -eq 0 ] && [ "$(cat "$AGENTS_DIR/com.example.svc.plist")" = theirs ] && [ -f "$AGENTS_DIR/com.example.old.plist" ] \
+     && grep -qF "<string>com.example.svc$NAMED_SUFFIX</string>" "$AGENTS_DIR/com.example.svc$NAMED_SUFFIX.plist"; then
+    pass "a named home's service carries its own label, and the default home's definitions stand"
+  else fail "named home labels" "rc=$RC" "$OUT" "$(ls "$AGENTS_DIR")"; fi
+}
+
+test_a_named_homes_service_is_defined_by_its_own_name() {
+  named_home_case
+  manifest "[$SVC_ENTRY]"
+  EXTRA_ENV="ZETTEL_HOME=$NAMED" run define-service com.example.svc
+  if [ "$RC" -eq 0 ] && [ -f "$AGENTS_DIR/com.example.svc$NAMED_SUFFIX.plist" ] && [ ! -e "$AGENTS_DIR/com.example.svc.plist" ]; then
+    pass "define-service takes a service's own name and writes this install's definition"
+  else fail "named home define-service" "rc=$RC" "$OUT"; fi
+}
+
+test_a_named_homes_metrics_port_is_filled_in() {
+  named_home_case
+  mkdir -p "$CASE/module/cfg"
+  echo 'port {metrics-port}' >"$CASE/module/cfg/store.json"
+  manifest "[$(jq -c '.args = ["-listen=127.0.0.1:{metrics-port}"] | .files = [{from: "cfg/store.json", to: "metrics/store.json"}]' <<<"$SVC_ENTRY")]"
+  local port
+  port="$(HOME="$CASE/home" ZETTEL_HOME="$NAMED" zettel_metrics_port)"
+  EXTRA_ENV="ZETTEL_HOME=$NAMED" run install
+  if [ "$RC" -eq 0 ] && [ "$port" != 8428 ] && [ "$(cat "$NAMED/metrics/store.json")" = "port $port" ] \
+     && grep -qF "<string>-listen=127.0.0.1:$port</string>" "$AGENTS_DIR/com.example.svc$NAMED_SUFFIX.plist"; then
+    pass "the metrics port is this install's own, in the arguments and the files alike"
+  else fail "named home metrics port" "rc=$RC" "$OUT"; fi
+}
+
+test_a_named_home_leaves_the_users_skill_links_alone() {
+  named_home_case
+  manifest '[{"id": "skill-a", "kind": "skill_link", "why": "w", "profile": "run", "name": "a", "source": {"repo": "skills/a"}}]'
+  EXTRA_ENV="ZETTEL_HOME=$NAMED" run install
+  if [ "$RC" -eq 0 ] && [ ! -e "$CASE/home/.claude/skills/a" ] && has "left to the install in Zettel's default home"; then
+    pass "a named home links no skill: the user's links are the default install's"
+  else fail "named home skill links" "rc=$RC" "$OUT"; fi
+}
+
+test_a_named_homes_uninstall_leaves_the_users_skill_links() {
+  named_home_case
+  manifest "[{\"id\": \"skill-a\", \"kind\": \"skill_link\", \"why\": \"w\", \"profile\": \"run\", \"name\": \"a\", \"source\": {\"repo\": \"skills/a\"}}, $SVC_ENTRY]"
+  mkdir -p "$CASE/home/.claude/skills" "$CASE/module/skills/a" "$AGENTS_DIR"
+  ln -s "$CASE/module/skills/a" "$CASE/home/.claude/skills/a"
+  echo theirs >"$AGENTS_DIR/com.example.svc.plist"
+  EXTRA_ENV="ZETTEL_HOME=$NAMED" run install
+  EXTRA_ENV="ZETTEL_HOME=$NAMED" run uninstall
+  if [ "$RC" -eq 0 ] && [ -L "$CASE/home/.claude/skills/a" ] && [ -f "$AGENTS_DIR/com.example.svc.plist" ] \
+     && [ ! -e "$AGENTS_DIR/com.example.svc$NAMED_SUFFIX.plist" ]; then
+    pass "a named home's uninstall removes its own services and nothing of the default install's"
+  else fail "named home uninstall" "rc=$RC" "$OUT" "$(ls -l "$CASE/home/.claude/skills" "$AGENTS_DIR")"; fi
+}
+
+test_the_default_config_root_can_be_named() {
+  named_home_case
+  manifest "[$(jq -c '.args = ["--roots", "{claude-config-roots}"]' <<<"$SVC_ENTRY")]"
+  EXTRA_ENV="ZETTEL_HOME=$NAMED ZETTEL_DEFAULT_CONFIG_DIR=$CASE/claude MULTI_REPO_CONFIG_DIR=" run install
+  if [ "$RC" -eq 0 ] && grep -qF "<string>$CASE/claude</string>" "$AGENTS_DIR/com.example.svc$NAMED_SUFFIX.plist"; then
+    pass "ZETTEL_DEFAULT_CONFIG_DIR names the Claude config root the services read"
+  else fail "named config root" "rc=$RC" "$OUT"; fi
+}
+
+test_a_named_homes_emacs_is_its_own_app() {
+  named_home_case
+  manifest "[$(source_emacs_entry | jq -c '.install.source.darwin.app = "/Applications/Zettel Emacs.app"')]"
+  EXTRA_ENV="ZETTEL_HOME=$NAMED" run check
+  if has "$NAMED/Applications/Zettel Emacs.app is not installed"; then
+    pass "a named home's Emacs stands in its own Applications folder"
+  else fail "named home app" "rc=$RC" "$OUT"; fi
 }
 
 test_the_holders_launchd_and_systemd_definitions_run_one_argv() {

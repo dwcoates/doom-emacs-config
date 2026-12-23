@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"zettel/logging/zettelhome"
 )
 
 // manifestAt writes a requirements manifest holding body and answers its path.
@@ -41,7 +42,7 @@ func TestCanonicalPathIsAFixedListPerPlatform(t *testing.T) {
 			manifest := manifestAt(t, t.TempDir(), emacsManifest)
 
 			// Act
-			got, err := CanonicalPath(tt.goos, "/h", manifest)
+			got, err := CanonicalPath(tt.goos, "/h", manifest, defaultHome(t))
 
 			// Assert
 			if err != nil {
@@ -70,7 +71,7 @@ func TestCanonicalPathRefuses(t *testing.T) {
 			manifest := manifestAt(t, t.TempDir(), tt.manifest)
 
 			// Act
-			_, err := CanonicalPath("darwin", tt.home, manifest)
+			_, err := CanonicalPath("darwin", tt.home, manifest, defaultHome(t))
 
 			// Assert
 			if err == nil || !strings.Contains(err.Error(), tt.want) {
@@ -82,7 +83,7 @@ func TestCanonicalPathRefuses(t *testing.T) {
 
 func TestCanonicalPathRefusesAMissingManifest(t *testing.T) {
 	// Act
-	_, err := CanonicalPath("darwin", "/h", filepath.Join(t.TempDir(), manifestName))
+	_, err := CanonicalPath("darwin", "/h", filepath.Join(t.TempDir(), manifestName), defaultHome(t))
 
 	// Assert
 	if err == nil || !strings.Contains(err.Error(), "read the requirements manifest") {
@@ -121,6 +122,7 @@ func TestRunsStartedWithDifferentPathsKeyAlike(t *testing.T) {
 }
 
 func TestUseCanonicalPathNeverSearchesTheInheritedPath(t *testing.T) {
+	t.Setenv(zettelhome.Env, "")
 	// Arrange
 	module, inherited := t.TempDir(), t.TempDir()
 	manifestAt(t, module, emacsManifest)
@@ -134,11 +136,20 @@ func TestUseCanonicalPathNeverSearchesTheInheritedPath(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want, err := CanonicalPath(runtime.GOOS, os.Getenv("HOME"), filepath.Join(module, manifestName))
+	want, err := CanonicalPath(runtime.GOOS, os.Getenv("HOME"), filepath.Join(module, manifestName), defaultHome(t))
 	if err != nil || os.Getenv("PATH") != want {
 		t.Fatalf("PATH = %q, want %q (%v)", os.Getenv("PATH"), want, err)
 	}
 	if found, err := exec.LookPath("only-inherited-tool"); err == nil {
 		t.Fatalf("the inherited PATH is still searched: found %s", found)
 	}
+}
+
+func defaultHome(t *testing.T) zettelhome.Home {
+	t.Helper()
+	home, err := zettelhome.From(func(string) string { return "" }, "darwin", "/Users/ada")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return home
 }

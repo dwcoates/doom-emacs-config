@@ -79,8 +79,9 @@ ZETTEL_DIR="$(zettel_home)"
 STORE_DIR="$ZETTEL_DIR/store"
 STORE_DB="$STORE_DIR/events.db"
 STORE_SOCK="$ZETTEL_DIR/sock/store.sock"
-STORE_LABEL="com.zettel.shim-store"
-SIDECAR_LABEL="com.zettel.shim-claude-sidecar"
+LABEL_SUFFIX="$(zettel_label_suffix)"
+STORE_LABEL="com.zettel.shim-store$LABEL_SUFFIX"
+SIDECAR_LABEL="com.zettel.shim-claude-sidecar$LABEL_SUFFIX"
 SOCK_MAX="${ZETTEL_STORE_SOCK_MAX:-180}"
 
 # THE SERVICE MANAGER IS DRIVEN THROUGH lib-service.sh: launchd on macOS,

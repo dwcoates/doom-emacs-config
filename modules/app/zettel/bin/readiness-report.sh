@@ -165,7 +165,7 @@ CACHE_BIN="$ZETTEL_DIR/bin"
 SYSTEMS=(daemon shim webapp shim-store shim-claude-sidecar shim-lock vendor-holder learn zettel-tests zettel-wifi zettel-watcher zettel-login zettel-chessboard zettel-newsdigest zettel-resources)
 # The launcher is macOS's alone: elsewhere a banner program posts.
 [ "$(uname)" != Darwin ] || SYSTEMS+=(launcher)
-APPLICATIONS_DIR="${ZETTEL_APPLICATIONS_DIR:-$HOME/Applications}"
+APPLICATIONS_DIR="${ZETTEL_APPLICATIONS_DIR:-$(zettel_applications)}"
 
 system_known() {
     local system

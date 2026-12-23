@@ -168,12 +168,12 @@ import (
 const metricsStoreURLEnv = "ZETTEL_METRICS_URL"
 
 // metricsStoreURL is where the metrics store listens: GETENV's
-// ZETTEL_METRICS_URL, or the store's default address.
-func metricsStoreURL(getenv func(string) string) string {
+// ZETTEL_METRICS_URL, or the port of home's own store.
+func metricsStoreURL(getenv func(string) string, home zettelhome.Home) string {
 	if url := getenv(metricsStoreURLEnv); url != "" {
 		return url
 	}
-	return metricsquery.DefaultURL
+	return fmt.Sprintf("http://127.0.0.1:%d", home.MetricsPort())
 }
 
 const graphOperation = "daemon.cmd.graph"
@@ -370,7 +370,7 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 	if err := requireManifest(paths.RequirementsManifest, log); err != nil {
 		return nil, err
 	}
-	gateEmacs, err := gateEmacsDir(paths.RequirementsManifest, runtime.GOOS, log)
+	gateEmacs, err := gateEmacsDir(paths.RequirementsManifest, runtime.GOOS, paths.Zettel, log)
 	if err != nil {
 		return nil, err
 	}
@@ -2255,7 +2255,7 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 			// THE TEST BARRIER IS SERVED ONLY TO A HARNESS'S DAEMON: the harness
 			// sets the environment, and no real client can come to rely on it.
 			TestBarrier: os.Getenv(testBarrierEnv) == "1",
-			Metrics:     metricsquery.New(metricsStoreURL(os.Getenv)),
+			Metrics:     metricsquery.New(metricsStoreURL(os.Getenv, paths.Zettel)),
 			Instance:    p.Instance,
 			Tests:       scripts,
 			SubagentMakers: subagentmaker.New(subagentmaker.Deps{
@@ -3223,8 +3223,8 @@ const opGateEmacs = "daemon.merge.gate_emacs"
 // failing on `execvp() of 'emacs'`). A configured app whose executable is
 // missing is recorded at WARN, since every ERT gate fails until it is
 // installed, and the installer's own check says the same.
-func gateEmacsDir(manifest, goos string, log dlog.Logger) (string, error) {
-	dir, err := emacsapp.BinDir(manifest, goos)
+func gateEmacsDir(manifest, goos string, home zettelhome.Home, log dlog.Logger) (string, error) {
+	dir, err := emacsapp.BinDir(manifest, goos, home)
 	if err != nil {
 		log.Error(graphOperation, "the configured Emacs could not be read from the requirements manifest; the boot is refused", dlog.Context{
 			"manifest": manifest, "cause": err.Error(),

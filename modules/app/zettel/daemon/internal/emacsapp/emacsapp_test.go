@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"zettel/logging/zettelhome"
 )
 
 const manifestWithApp = `{"requirements": [
@@ -43,7 +44,7 @@ func TestBinDirIsTheConfiguredAppsExecutables(t *testing.T) {
 			path := writeManifest(t, tt.body)
 
 			// Act
-			got, err := BinDir(path, tt.goos)
+			got, err := BinDir(path, tt.goos, defaultHome(t))
 
 			// Assert
 			if err != nil || got != tt.want {
@@ -74,7 +75,7 @@ func TestBinDirRefusesAManifestItCannotRead(t *testing.T) {
 			}
 
 			// Act
-			got, err := BinDir(path, "darwin")
+			got, err := BinDir(path, "darwin", defaultHome(t))
 
 			// Assert
 			if err == nil || !strings.Contains(err.Error(), tt.wantErr) || got != "" {
@@ -99,7 +100,7 @@ func TestBinDirReadsTheModulesOwnManifest(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.goos, func(t *testing.T) {
 			// Act
-			got, err := BinDir(filepath.Join("..", "..", "..", "requirements.json"), tt.goos)
+			got, err := BinDir(filepath.Join("..", "..", "..", "requirements.json"), tt.goos, defaultHome(t))
 
 			// Assert
 			if err != nil || got != tt.want {
@@ -107,4 +108,23 @@ func TestBinDirReadsTheModulesOwnManifest(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestBinDirOfAHomeOfItsOwnIsUnderThatHome(t *testing.T) {
+	// Act
+	got, err := BinDir(writeManifest(t, manifestWithApp), "darwin", zettelhome.At("/srv/z2"))
+
+	// Assert
+	if want := "/srv/z2/Applications/Zettel Emacs.app/Contents/MacOS"; err != nil || got != want {
+		t.Fatalf("BinDir = (%q, %v), want %q", got, err, want)
+	}
+}
+
+func defaultHome(t *testing.T) zettelhome.Home {
+	t.Helper()
+	home, err := zettelhome.From(func(string) string { return "" }, "darwin", "/Users/ada")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return home
 }

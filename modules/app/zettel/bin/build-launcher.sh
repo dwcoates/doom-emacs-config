@@ -50,14 +50,16 @@ while [ $# -gt 0 ]; do
         *) echo "build-launcher.sh: unknown argument $1" >&2; exit 2 ;;
     esac
 done
-APPS="${ZETTEL_APPLICATIONS_DIR:-$HOME/Applications}"
+APPS="${ZETTEL_APPLICATIONS_DIR:-$(zettel_applications)}"
 LSREGISTER="${ZETTEL_LSREGISTER:-/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister}"
-LABEL="app.zettel.launcher"
+LABEL="app.zettel.launcher$(zettel_label_suffix)"
 EMACS_APP="$(jq -r '[.requirements[] | select(.id == "emacs") | .install.source.darwin.app // empty] | first // empty' "$ROOT/requirements.json")"
 if [ -z "$EMACS_APP" ]; then
     echo "build-launcher.sh: $ROOT/requirements.json names no emacs install.source.darwin.app for the launcher to bring forward" >&2
     exit 1
 fi
+
+EMACS_APP="$(zettel_app "$EMACS_APP")"
 
 echo "[build-launcher] building the release products..."
 # ONE SwiftPM run for both products: each run resolves and plans the package
@@ -83,6 +85,9 @@ STAGE="$WORK/Zettel.app"
 mkdir -p "$STAGE/Contents/MacOS" "$STAGE/Contents/Resources" "$WORK/AppIcon.iconset"
 cp "$LAUNCHER/Bundle/Info.plist" "$STAGE/Contents/Info.plist"
 plutil -insert ZettelEmacsApplication -string "$EMACS_APP" "$STAGE/Contents/Info.plist"
+plutil -insert ZettelLaunchAgent -string "$LABEL" "$STAGE/Contents/Info.plist"
+# Two installs' launchers are two apps to macOS, each with its own permissions.
+plutil -replace CFBundleIdentifier -string "$(plutil -extract CFBundleIdentifier raw "$STAGE/Contents/Info.plist")$(zettel_label_suffix)" "$STAGE/Contents/Info.plist"
 cp "$BIN/Zettel" "$STAGE/Contents/MacOS/Zettel"
 for px in 16 32 128 256 512; do
     "$BIN/ZettelIcon" "$px" "$WORK/AppIcon.iconset/icon_${px}x${px}.png"

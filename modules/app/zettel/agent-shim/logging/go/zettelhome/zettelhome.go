@@ -9,6 +9,7 @@ package zettelhome
 
 import (
 	"crypto/sha256"
+	"encoding/binary"
 	"encoding/hex"
 	"fmt"
 	"os"
@@ -141,6 +142,31 @@ func (h Home) LabelSuffix() string {
 	if h.isDefault {
 		return ""
 	}
+	return "." + h.hash()[:8]
+}
+
+// hash is the hex SHA-256 of the home, which names an install that is not the
+// default one.
+func (h Home) hash() string {
 	sum := sha256.Sum256([]byte(h.dir))
-	return "." + hex.EncodeToString(sum[:])[:8]
+	return hex.EncodeToString(sum[:])
+}
+
+// App is where the app the requirements manifests name PATH stands: PATH
+// itself for the default home, else in the home's own Applications folder, so
+// an install in another home never replaces the first one's apps.
+func (h Home) App(path string) string {
+	if h.isDefault {
+		return path
+	}
+	return filepath.Join(h.dir, "Applications", filepath.Base(path))
+}
+
+// MetricsPort is the loopback port this install's metrics store listens on.
+func (h Home) MetricsPort() int {
+	if h.isDefault {
+		return 8428
+	}
+	sum := sha256.Sum256([]byte(h.dir))
+	return 20000 + int(binary.BigEndian.Uint16(sum[:2]))%10000
 }

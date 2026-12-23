@@ -19,6 +19,8 @@ type contract struct {
 		UserHome    string `json:"user_home"`
 		Home        string `json:"home"`
 		LabelSuffix string `json:"label_suffix"`
+		App         string `json:"app"`
+		MetricsPort int    `json:"metrics_port"`
 		Refused     bool   `json:"refused"`
 	} `json:"cases"`
 }
@@ -57,6 +59,9 @@ func TestResolverHoldsTheSharedContract(t *testing.T) {
 			}
 			if err != nil {
 				t.Fatal(err)
+			}
+			if h.App("/Applications/E.app") != tt.App || h.MetricsPort() != tt.MetricsPort {
+				t.Fatalf("app = %q port %d, want %q port %d", h.App("/Applications/E.app"), h.MetricsPort(), tt.App, tt.MetricsPort)
 			}
 			if h.Dir() != tt.Home || h.LabelSuffix() != tt.LabelSuffix {
 				t.Fatalf("home = %q suffix %q, want %q suffix %q", h.Dir(), h.LabelSuffix(), tt.Home, tt.LabelSuffix)

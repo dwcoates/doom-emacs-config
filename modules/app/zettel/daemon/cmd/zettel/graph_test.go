@@ -32,9 +32,9 @@ import (
 	"testing"
 	"time"
 	"zettel/daemon/internal/boot"
-	"zettel/daemon/internal/metricsquery"
 	"zettel/daemon/internal/sessionlock"
 	"zettel/daemon/internal/workspace"
+	"zettel/logging/zettelhome"
 )
 
 func TestAnUnsetHoldoutWarnCadenceLeavesTheDefaultToTheController(t *testing.T) {
@@ -1022,7 +1022,7 @@ func TestGateEmacsDirIsTheConfiguredAppOrTheBoot(t *testing.T) {
 			log := dlog.NewTestLogger()
 
 			// Act
-			got, err := gateEmacsDir(path, tt.goos, log)
+			got, err := gateEmacsDir(path, tt.goos, defaultHome(t), log)
 
 			// Assert
 			if (err != nil) != tt.wantErr {
@@ -1128,13 +1128,21 @@ func TestMetricsStoreURLReadsItsEnvironmentVariableOrTheDefault(t *testing.T) {
 		env  map[string]string
 		want string
 	}{
-		{name: "unset is the store's default address", want: metricsquery.DefaultURL},
+		{name: "unset in the default home is its store's port", want: "http://127.0.0.1:8428"},
+		{name: "unset in a home of its own is that home's port", env: map[string]string{zettelhome.Env: "/srv/z2"}, want: fmt.Sprintf("http://127.0.0.1:%d", zettelhome.At("/srv/z2").MetricsPort())},
 		{name: "set names the store", env: map[string]string{metricsStoreURLEnv: "http://127.0.0.1:9999"}, want: "http://127.0.0.1:9999"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			getenv := func(key string) string { return tt.env[key] }
+			home, err := zettelhome.From(getenv, "darwin", "/Users/ada")
+			if err != nil {
+				t.Fatal(err)
+			}
+
 			// Act
-			got := metricsStoreURL(func(key string) string { return tt.env[key] })
+			got := metricsStoreURL(getenv, home)
 
 			// Assert
 			if got != tt.want {
@@ -1242,4 +1250,14 @@ func TestTheWorkRootIsChessComsOnlyWhileTheChesscomFeaturesAreOn(t *testing.T) {
 			}
 		})
 	}
+}
+
+// defaultHome is a user's home at the platform's own place.
+func defaultHome(t *testing.T) zettelhome.Home {
+	t.Helper()
+	home, err := zettelhome.From(func(string) string { return "" }, "darwin", "/Users/ada")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return home
 }

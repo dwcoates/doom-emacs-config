@@ -29,6 +29,20 @@ public func emacsApplication(info: [String: Any]?) throws -> URL {
     return URL(fileURLWithPath: path, isDirectory: true)
 }
 
+/// The bundle's key for the launchd agent this install runs the launcher as,
+/// which bin/build-launcher.sh writes: another install on the same machine runs
+/// its own under another label.
+public let launchAgentKey = "ZettelLaunchAgent"
+
+/// The launchd agent the bundle's INFO names. A bundle without one was not
+/// built by build-launcher.sh.
+public func launchAgent(info: [String: Any]?) throws -> String {
+    guard let label = info?[launchAgentKey] as? String, !label.isEmpty else {
+        throw EmacsApplicationError(description: "the bundle names no launchd agent under \(launchAgentKey); bin/build-launcher.sh writes it")
+    }
+    return label
+}
+
 /// Brings the pinned Emacs app forward: opens it, which activates it when it
 /// runs and starts it when it does not. An app missing from its path is an
 /// ERROR and brings nothing forward; no other Emacs ever stands in for it.

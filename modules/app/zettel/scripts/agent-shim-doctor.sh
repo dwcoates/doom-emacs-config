@@ -74,8 +74,9 @@ LIVE_WORK_PROBE_REQUEST='{"session":{"value":"agent-shim-doctor-probe"}}'
 # Per-probe deadline in whole seconds, handed to curl --max-time.
 STORE_PROBE_TIMEOUT="${ZETTEL_DOCTOR_STORE_PROBE_TIMEOUT:-2}"
 
-STORE_LABEL="com.zettel.shim-store"
-SIDECAR_LABEL="com.zettel.shim-claude-sidecar"
+LABEL_SUFFIX="$(zettel_label_suffix)"
+STORE_LABEL="com.zettel.shim-store$LABEL_SUFFIX"
+SIDECAR_LABEL="com.zettel.shim-claude-sidecar$LABEL_SUFFIX"
 
 # The services are read through the one driver of the platform's service
 # manager. A host it does not drive leaves SERVICE_PLATFORM empty, and the

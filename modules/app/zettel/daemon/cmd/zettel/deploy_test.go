@@ -90,7 +90,7 @@ func TestTheUnitDirectoryHonorsTheOperatorOverrides(t *testing.T) {
 }
 
 func TestTheServiceManagerIsThePlatformsOwn(t *testing.T) {
-	where := deployPaths{plistDir: "/agents", unitDir: "/units"}
+	where := deployPaths{plistDir: "/agents", unitDir: "/units", labelSuffix: ".ab"}
 	tests := []struct {
 		name           string
 		goos           string
@@ -98,8 +98,8 @@ func TestTheServiceManagerIsThePlatformsOwn(t *testing.T) {
 		wantDefinition string
 		wantErr        string
 	}{
-		{name: "launchd on darwin", goos: "darwin", wantDefinition: "/agents/x.plist"},
-		{name: "systemd's user manager on linux", goos: "linux", wantDefinition: "/units/x.service"},
+		{name: "launchd on darwin", goos: "darwin", wantDefinition: "/agents/x.ab.plist"},
+		{name: "systemd's user manager on linux", goos: "linux", wantDefinition: "/units/x.ab.service"},
 		{name: "no service manager anywhere else", goos: "plan9", wantErr: "plan9 has no service manager Zettel knows"},
 	}
 	for _, tc := range tests {
@@ -143,7 +143,8 @@ func TestTheServiceManagersToolHonorsTheOperatorOverride(t *testing.T) {
 
 			// Assert
 			var got string
-			switch m := sm.(type) {
+			labels, _ := sm.(deploy.InstallLabels)
+			switch m := labels.Manager.(type) {
 			case *deploy.Launchctl:
 				got = m.Binary
 			case *deploy.SystemdUser:

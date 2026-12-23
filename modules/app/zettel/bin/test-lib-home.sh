@@ -29,7 +29,7 @@ as_case() {
         HOME="$(jq -r .user_home <<<"$1")"
         ZETTEL_HOME="$(jq -r .env <<<"$1")"
         unset ZETTEL_STATE_DIR
-        "$2"
+        "${@:2}"
     )
 }
 
@@ -47,6 +47,8 @@ test_every_case_of_the_contract_resolves_or_is_refused() {
         if [ "$rc" -eq 0 ] && [ "$got" = "$want" ]; then pass "home: $name"; else fail "home: $name" "exit $rc: $got" "want $want"; fi
         got="$(as_case "$item" zettel_label_suffix)"
         want="$(jq -r .label_suffix <<<"$item")"
+        [ "$(as_case "$item" zettel_app /Applications/E.app)" = "$(jq -r .app <<<"$item")" ] || got="app $(as_case "$item" zettel_app /Applications/E.app)"
+        [ "$(as_case "$item" zettel_metrics_port)" = "$(jq -r .metrics_port <<<"$item")" ] || got="port $(as_case "$item" zettel_metrics_port)"
         if [ "$got" = "$want" ]; then pass "label suffix: $name"; else fail "label suffix: $name" "$got" "want $want"; fi
         got="$(as_case "$item" zettel_state_dir)"
         want="$(jq -r .home <<<"$item")/$(jq -r .state_dir "$CONTRACT")"

@@ -69,6 +69,20 @@
   (let ((process-environment (cons "ZETTEL_STATE_DIR=s" process-environment)))
     (should-error (zettel-home-state-dir))))
 
+(ert-deftest zettel-test-home-default-keeps-the-servers-name ()
+  "The platform's own home leaves Emacs's server under its usual name."
+  (let ((process-environment (append '("ZETTEL_HOME") process-environment))
+        (server-name "server"))
+    (zettel-home-name-server)
+    (should (equal server-name "server"))))
+
+(ert-deftest zettel-test-home-another-homes-server-has-its-own-name ()
+  "Another home's Emacs serves under a name of its own."
+  (let ((process-environment (cons "ZETTEL_HOME=/srv/z2" process-environment))
+        (server-name "server"))
+    (zettel-home-name-server)
+    (should (equal server-name (concat "server" (zettel-home-label-suffix))))))
+
 (provide 'test-home)
 
 ;;; test-home.el ends here

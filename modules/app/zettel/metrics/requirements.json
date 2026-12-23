@@ -40,7 +40,7 @@
       "args": [
         "-storageDataPath={zettel}/metrics/data",
         "-retentionPeriod=30d",
-        "-httpListenAddr=127.0.0.1:8428",
+        "-httpListenAddr=127.0.0.1:{metrics-port}",
         "-promscrape.config={zettel}/metrics/scrape.yml",
         "-promscrape.fileSDCheckInterval=15s",
         "-search.latencyOffset=5s"

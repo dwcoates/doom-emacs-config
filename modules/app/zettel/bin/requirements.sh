@@ -147,7 +147,9 @@ ROOT_MANIFEST="$MODULE_DIR/requirements.json"
 BUILD_FRONTEND="${ZETTEL_REQUIREMENTS_BUILD:-$MODULE_DIR/bin/build-frontend.sh}"
 # DEFAULT_CONFIG_ROOT is the Claude config root every session runs under unless
 # its workspace is routed to the work account's (claude_config_roots).
-DEFAULT_CONFIG_ROOT="$HOME/.claude"
+# ZETTEL_DEFAULT_CONFIG_DIR names another, for an install whose sessions run
+# under a root of their own.
+DEFAULT_CONFIG_ROOT="${ZETTEL_DEFAULT_CONFIG_DIR:-$HOME/.claude}"
 # BIN_DIR is where a command_link puts its command: the user's own bin dir.
 BIN_DIR="${ZETTEL_BIN_DIR:-$HOME/.local/bin}"
 
@@ -220,6 +222,10 @@ ZETTEL_DIR="$(ZETTEL_SERVICE_PLATFORM="$ZETTEL_SERVICE_PLATFORM" zettel_home)"
 NAMED_HOME=""
 [ "$ZETTEL_DIR" = "$(ZETTEL_SERVICE_PLATFORM="$ZETTEL_SERVICE_PLATFORM" zettel_home_default)" ] || NAMED_HOME="$ZETTEL_DIR"
 STATE_DIR="$(ZETTEL_SERVICE_PLATFORM="$ZETTEL_SERVICE_PLATFORM" zettel_state_dir)"
+# LABEL_SUFFIX and METRICS_PORT keep an install in a home of its own apart from
+# the default one beside it (proto/vocab/home.json).
+LABEL_SUFFIX="$(ZETTEL_SERVICE_PLATFORM="$ZETTEL_SERVICE_PLATFORM" zettel_label_suffix)"
+METRICS_PORT="$(ZETTEL_SERVICE_PLATFORM="$ZETTEL_SERVICE_PLATFORM" zettel_metrics_port)"
 
 # machine: this machine as a release names it, `<platform>-<arch>` with the
 # arch spelled the way Go and most publishers do (arm64, amd64).
@@ -413,6 +419,18 @@ $MODULE_DIR/$rel"
   # Keep the first declaration of each id; validate_entries proved the rest equal.
   ENTRIES="$(printf '%s\n' "$all" | jq -sc 'reduce .[] as $e ({seen: {}, out: []};
       if .seen[$e.id] then . else .seen[$e.id] = true | .out += [$e] end) | .out[]')"
+  [ -z "$NAMED_HOME" ] || settle_in_named_home
+}
+
+# settle_in_named_home: the entries of an install in a home of its own. Its
+# services carry their own labels, its apps stand in the home's Applications
+# folder, and it retires nothing, since what an earlier install left is the
+# default home's.
+settle_in_named_home() {
+  ENTRIES="$(printf '%s\n' "$ENTRIES" | jq -c --arg suffix "$LABEL_SUFFIX" --arg apps "$NAMED_HOME/Applications/" '
+    del(.retires)
+    | if .label and (.kind == "service" or .kind == "socket_holder") then .label += $suffix else . end
+    | (.. | strings) |= sub("^(~|)/Applications/"; $apps)')"
 }
 
 # prepare_entries: what every verb that checks entries reads once per run, after
@@ -450,11 +468,24 @@ validate_features() {
 # is on.
 entry_enabled() {
   local f
+  ! left_to_default_home "$1" || return 1
   for f in $(printf '%s\n' "$1" | jq -r '(.enabled_by // ["-"])[]'); do
     [ "$f" = - ] && return 0
     [ "$(printenv "$(feature_var "$f")" || true)" = on ] && return 0
   done
   return 1
+}
+
+# left_to_default_home ENTRY: 0 when the entry is one the user has a single one
+# of (a skill or a command found by name, the checkout's git hooks, a grant),
+# and this install is in a home of its own: it is the default install's, and
+# this one neither links it, removes it nor asks for it.
+left_to_default_home() {
+  [ -n "$NAMED_HOME" ] || return 1
+  case "$(field "$1" .kind)" in
+    skill_link|command_link|git_hook|sudo_grant|app_permission|location_permission) return 0 ;;
+    *) return 1 ;;
+  esac
 }
 
 # entry_features_off ENTRY: the words saying which variables an off entry waits on.
@@ -1449,7 +1480,7 @@ check_socket_holder() {
 install_socket_holder() {
   local e="$1" label path name uid
   label="$(field "$e" .label)"
-  if in_linked_worktree "$MODULE_DIR"; then
+  if [ -z "$NAMED_HOME" ] && in_linked_worktree "$MODULE_DIR"; then
     err "install: $(field "$e" .id): not installed from the linked worktree $MODULE_DIR; the holders every workspace shares are installed from the main checkout ($(module_main_worktree)) only"
     return 1
   fi
@@ -1495,6 +1526,10 @@ uninstall_socket_holder() {
 # the module into the cache.
 service_files() { printf '%s\n' "$1" | jq -r '(.files // [])[] | "\(.from)\t\(.to)"'; }
 
+# module_file FROM: the module's file FROM as a service's copy of it reads,
+# with the port of this install's metrics store filled in.
+module_file() { sed "s/{metrics-port}/$METRICS_PORT/g" "$MODULE_DIR/$1"; }
+
 check_service() {
   local e="$1" label command binary program dest from to stale=""
   label="$(field "$e" .label)"
@@ -1510,7 +1545,7 @@ check_service() {
   fi
   while IFS=$'\t' read -r from to; do
     [ -n "$from" ] || continue
-    cmp -s "$MODULE_DIR/$from" "$ZETTEL_DIR/$to" || stale="$stale $to"
+    module_file "$from" | cmp -s - "$ZETTEL_DIR/$to" || stale="$stale $to"
   done < <(service_files "$e")
   if [ -n "$command" ] && ! find_program "$command" >/dev/null; then
     STATUS=missing; DETAIL="$command is not on PATH"
@@ -1606,6 +1641,9 @@ check_entry() {
 # kind is never removed, so it is met as it stands.
 check_off() {
   local e="$1" off dir label path name left=""
+  if left_to_default_home "$e"; then
+    STATUS=ok; DETAIL="left to the install in Zettel's default home"; return
+  fi
   off="$(entry_features_off "$e")"
   case "$(field "$e" .kind)" in
     skill_link)
@@ -1750,7 +1788,8 @@ install_emacs() {
 # `{gcc-major}` the major version of the gcc on PATH, `{brew}`
 # Homebrew's prefix, `{brew:FORMULA}` that formula's,
 # `{claude-config-roots}` every Claude config root, comma-separated
-# (claude_config_roots), and `{module}` this Zettel module's directory
+# (claude_config_roots), `{metrics-port}` the port of this install's metrics
+# store (zettel_metrics_port), and `{module}` this Zettel module's directory
 # (MODULE_DIR), for a service that reads a file the checkout ships (the
 # Watcher's prompts).
 expand_placeholders() {
@@ -1769,6 +1808,7 @@ expand_placeholders() {
   arg="${arg//\{zettel\}/$ZETTEL_DIR}"
   arg="${arg//\{state\}/$STATE_DIR}"
   arg="${arg//\{module\}/$MODULE_DIR}"
+  arg="${arg//\{metrics-port\}/$METRICS_PORT}"
   while [[ "$arg" == *"{brew"* ]]; do
     out="$out${arg%%\{brew*}"
     arg="${arg#*\{brew}"
@@ -2053,7 +2093,7 @@ write_service_definition() {
   while IFS=$'\t' read -r from to; do
     [ -n "$from" ] || continue
     mkdir -p "$(dirname "$ZETTEL_DIR/$to")"
-    cp "$MODULE_DIR/$from" "$ZETTEL_DIR/$to"
+    module_file "$from" >"$ZETTEL_DIR/$to"
   done < <(service_files "$e")
   rendered_service "$e" >"$dest"
 }
@@ -2064,7 +2104,7 @@ write_service_definition() {
 # renders now (a service added since this machine's install is brought up by
 # ensure-service instead, which also builds its program).
 cmd_define_service() {
-  local label="$1" e
+  local label="$1$LABEL_SUFFIX" e
   e="$(printf '%s\n' "$ENTRIES" | jq -c --arg l "$label" --arg p "$(platform)" '
     select(.kind == "service" and .label == $l)
     | select((.platforms == null) or (.platforms | index($p)))')"
@@ -2114,7 +2154,7 @@ cmd_ensure_holder() {
 # definition is written, and it is loaded when the service manager does not
 # hold it. A held service is never reloaded here: the caller decides restarts.
 cmd_ensure_service() {
-  local label="$1" e binary
+  local label="$1$LABEL_SUFFIX" e binary
   e="$(printf '%s\n' "$ENTRIES" | jq -c --arg l "$label" --arg p "$(platform)" '
     select(.kind == "service" and .label == $l)
     | select((.platforms == null) or (.platforms | index($p)))')"
@@ -2126,7 +2166,7 @@ cmd_ensure_service() {
   fi
   # THE SERVICES ARE EVERY WORKSPACE'S: built and installed from the main
   # checkout only, as install_service is.
-  if in_linked_worktree "$MODULE_DIR"; then
+  if [ -z "$NAMED_HOME" ] && in_linked_worktree "$MODULE_DIR"; then
     err "ensure-service: $(field "$e" .id): not installed from the linked worktree $MODULE_DIR; the services every workspace shares are installed from the main checkout ($(module_main_worktree)) only"
     return 1
   fi
@@ -2183,7 +2223,7 @@ install_service() {
   # run from a linked worktree rebuilt and restarted the store from that
   # worktree's source, which severed every session at once. They are installed
   # from the main checkout only.
-  if in_linked_worktree "$MODULE_DIR"; then
+  if [ -z "$NAMED_HOME" ] && in_linked_worktree "$MODULE_DIR"; then
     err "install: $(field "$e" .id): not installed from the linked worktree $MODULE_DIR; the services every workspace shares are installed from the main checkout ($(module_main_worktree)) only"
     return 1
   fi
@@ -2251,6 +2291,8 @@ install_download() {
 uninstall_entry() {
   local e="$1" kind dest src label uid dir from to want
   kind="$(field "$e" .kind)"
+  # What the default home's install keeps for the user is its own to remove.
+  if left_to_default_home "$e"; then return 0; fi
   case "$kind" in
     skill_link)
       src="$(link_source "$e")"
@@ -2392,7 +2434,7 @@ cmd_uninstall() {
     [ -n "$e" ] || continue
     uninstall_entry "$e"
   done < <(PROFILE=all selected)
-  purge_legacy_hook_entries
+  [ -n "$NAMED_HOME" ] || purge_legacy_hook_entries
   say "uninstall: done"
 }
 
