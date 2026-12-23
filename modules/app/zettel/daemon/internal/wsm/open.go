@@ -163,6 +163,9 @@ type store struct {
 	// daemon process holds exactly one handle, so this set is exactly the
 	// leases whose owning process is alive: see ForeignLeases and Close.
 	owned map[LeaseID]Lease
+	// handedOff names the owned leases another process releases
+	// (HandOffLease), guarded by leaseMu.
+	handedOff map[LeaseID]bool
 }
 
 // handleState is one handle and its read-only flag, published together.
@@ -505,6 +508,9 @@ func (s *store) createSchema(ctx context.Context) error {
 //
 // A MERGE LEASE IS KEPT: it is the merge ledger's durable identity, and the
 // next boot's merge recovery is what resolves it.
+//
+// A LEASE HANDED OFF IS KEPT: a handover's hold is the successor's to drain
+// (HandOffLease).
 //
 // A lease another process already released -- the successor that adopted a
 // handed-over workspace drains its quiesce hold -- is simply gone, and is

@@ -142,6 +142,35 @@ func (s *store) disown(id LeaseID) {
 	s.leaseMu.Lock()
 	defer s.leaseMu.Unlock()
 	delete(s.owned, id)
+	delete(s.handedOff, id)
+}
+
+// HandOffLease leaves a lease this handle took for another process to
+// release: Close no longer releases it.
+//
+// A HANDOVER'S HOLD OUTLIVES THE DAEMON THAT TOOK IT. The successor drains the
+// hold its carry names, and an incumbent that exited before that drain
+// released the hold under it, which failed the adoption (2026-12-23). A hold
+// no successor ever drains is an orphan the next boot releases
+// (ForeignLeases).
+func (s *store) HandOffLease(id LeaseID) {
+	s.leaseMu.Lock()
+	if s.handedOff == nil {
+		s.handedOff = map[LeaseID]bool{}
+	}
+	s.handedOff[id] = true
+	s.leaseMu.Unlock()
+	s.log.Debug("daemon.wsm.hand_off_lease", "left a lease for the process it was handed to; this handle's close keeps it",
+		dlog.Context{"lease": string(id)})
+}
+
+// TakeBackLease undoes HandOffLease: the lease ends with this handle again.
+func (s *store) TakeBackLease(id LeaseID) {
+	s.leaseMu.Lock()
+	delete(s.handedOff, id)
+	s.leaseMu.Unlock()
+	s.log.Debug("daemon.wsm.take_back_lease", "a handed-off lease is this handle's to release again",
+		dlog.Context{"lease": string(id)})
 }
 
 // AdoptMergeLease takes ownership of a MERGE lease a previous process left
@@ -207,7 +236,8 @@ func (s *store) ForeignLeases(ctx context.Context) ([]Lease, error) {
 	return foreign, nil
 }
 
-// releaseOwnedLeases releases every non-merge lease this handle still owns, in
+// releaseOwnedLeases releases every non-merge lease this handle still owns and
+// did not hand off, in
 // one transaction, recording what it released at INFO. A lease whose row is
 // already gone was released by the process it was handed to, and is recorded
 // at DEBUG.
@@ -216,7 +246,7 @@ func (s *store) releaseOwnedLeases(ctx context.Context) error {
 	s.leaseMu.Lock()
 	var owned []Lease
 	for _, l := range s.owned {
-		if l.Holder != HolderMerge {
+		if l.Holder != HolderMerge && !s.handedOff[l.ID] {
 			owned = append(owned, l)
 		}
 	}

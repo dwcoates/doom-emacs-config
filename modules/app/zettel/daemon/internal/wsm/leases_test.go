@@ -495,3 +495,45 @@ func TestAcquireLeaseOnAForgottenWorkspaceAnswersNotFound(t *testing.T) {
 		t.Fatalf("Lease = (held %v, %v), want no lease written", held, err)
 	}
 }
+
+// A HANDED-OFF LEASE OUTLIVES THE HANDLE THAT TOOK IT, for the successor that
+// drains it (2026-12-23); one taken back ends with the handle again.
+func TestCloseKeepsALeaseHandedOffUntilItIsTakenBack(t *testing.T) {
+	tests := []struct {
+		name     string
+		takeBack bool
+		wantHeld bool
+	}{
+		{name: "handed off", wantHeld: true},
+		{name: "handed off and taken back", takeBack: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			path := filepath.Join(t.TempDir(), "wsm.db")
+			s := openStoreAt(t, path, dlog.NewTestLogger())
+			ws := testWorkspace(t, s)
+			lease, err := s.AcquireLease(context.Background(), ws.ID, HolderRestart, PolicyHold)
+			if err != nil {
+				t.Fatalf("AcquireLease: %v", err)
+			}
+			s.HandOffLease(lease.ID)
+			if tt.takeBack {
+				s.TakeBackLease(lease.ID)
+			}
+
+			// Act
+			if err := s.Close(); err != nil {
+				t.Fatalf("Close: %v", err)
+			}
+
+			// Assert
+			successor := openStoreAt(t, path, dlog.NewTestLogger())
+			t.Cleanup(func() { successor.Close() })
+			_, held, err := successor.Lease(context.Background(), ws.ID)
+			if err != nil || held != tt.wantHeld {
+				t.Fatalf("Lease after the close = (held %v, %v), want held %v", held, err, tt.wantHeld)
+			}
+		})
+	}
+}

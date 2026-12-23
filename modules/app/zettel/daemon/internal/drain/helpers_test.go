@@ -613,6 +613,9 @@ func (g *fakeRemoteGate) heldCount(ws ids.WorkspaceID) int {
 
 // harness is one controller under test with every fake reachable.
 type harness struct {
+	// elders is the elders-gone answer, closed from the start: a test in which
+	// an older daemon still serves replaces it with an open one.
+	elders    chan struct{}
 	c         *controller
 	db        wsm.DB
 	clock     *fakeClock
@@ -638,6 +641,15 @@ type harness struct {
 // newHarness builds a controller over a real (in-memory) WSM store —
 // the state client is the one collaborator worth exercising for real, because
 // the lease and the schedule row are what the drain's behavior is made of.
+// fire claims the schedule's one fire, as Run does, and runs it.
+func (h *harness) fire(ctx context.Context, s wsm.DrainSchedule) error {
+	f := h.c.claimFire(ctx)
+	if f == nil {
+		return errors.New("the schedule's fire was not claimed")
+	}
+	return h.c.fire(f, s)
+}
+
 func newHarness(t *testing.T, adjust ...func(*Deps)) *harness {
 	t.Helper()
 	t.Setenv(IdleCutoffEnv, "")
@@ -661,7 +673,9 @@ func newHarness(t *testing.T, adjust ...func(*Deps)) *harness {
 		t:         t,
 		log:       log,
 		exits:     make(chan struct{}, 4),
+		elders:    make(chan struct{}),
 	}
+	close(h.elders)
 	h.stand.db, h.stand.at = db, h.clock.Now
 	deps := Deps{
 		DB:            withoutBuiltInLeads{db},
@@ -689,6 +703,7 @@ func newHarness(t *testing.T, adjust ...func(*Deps)) *harness {
 		HoldRemoteControl: h.remote.hold,
 		Announcer:         h.announcer,
 		Exit:              func(context.Context) error { h.exits <- struct{}{}; return nil },
+		EldersGone:        func() <-chan struct{} { return h.elders },
 		// A WITHHELD STAND-DOWN RUNS IN LINE in tests, so its outcome is
 		// settled when the call returns; a test that needs it parked
 		// overrides this.

@@ -588,16 +588,21 @@ func (c *controller) Run(ctx context.Context) error {
 	c.log.Debug(opRun, "the drain loop is running",
 		dlog.Context{"sweep_every": c.deps.SweepEvery.String()})
 	for {
-		schedule, err := c.deps.DB.DrainSchedule(ctx)
+		f, schedule, err := c.claimDue(ctx)
 		if err != nil {
 			readFailed(c.log, opRun, logsite.Msg("could not read the standing drain schedule"),
 				logsite.Msg("the schedule read ended when the drain loop's context was cancelled"), nil, err)
 			return fmt.Errorf("drain: run: %w", err)
 		}
-		now := c.deps.Clock.Now()
-		if schedule != nil && !now.Before(schedule.Deadline) && c.claimFire() {
-			return c.fire(ctx, *schedule)
+		if f != nil {
+			// A WITHDRAWN FIRE ENDS NOTHING BUT ITSELF: the loop goes on
+			// sweeping, and fires whatever schedule stands next.
+			if err := c.fire(f, *schedule); !errors.Is(err, errFireWithdrawn) {
+				return err
+			}
+			continue
 		}
+		now := c.deps.Clock.Now()
 		wait := c.deps.SweepEvery
 		if schedule != nil {
 			if until := schedule.Deadline.Sub(now); until > 0 && until < wait {
@@ -608,6 +613,8 @@ func (c *controller) Run(ctx context.Context) error {
 		case <-ctx.Done():
 			c.log.Debug(opRun, "the drain loop stopped with its context", nil)
 			return ctx.Err()
+		case <-c.eldersGone():
+			c.log.Debug(opRun, "no older daemon runs any more; a schedule in force may fire here", nil)
 		case <-c.rearm:
 			c.log.Debug(opRun, "the standing schedule changed; re-sizing the wait", nil)
 		case <-c.deps.Clock.After(wait):
@@ -616,18 +623,6 @@ func (c *controller) Run(ctx context.Context) error {
 			}
 		}
 	}
-}
-
-// claimFire reports whether this pass is the one that fires the schedule, so a
-// deadline observed twice announces once.
-func (c *controller) claimFire() bool {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	if c.fired {
-		return false
-	}
-	c.fired = true
-	return true
 }
 
 // queuedSince answers when each workspace with a queued merge joined its

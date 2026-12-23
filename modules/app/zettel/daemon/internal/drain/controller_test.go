@@ -526,7 +526,7 @@ func TestFireHoldsEveryWorkspaceUnderTheDrainLease(t *testing.T) {
 	done := make(chan error, 1)
 
 	// Act
-	go func() { done <- h.c.fire(context.Background(), schedule) }()
+	go func() { done <- h.fire(context.Background(), schedule) }()
 	<-h.freeness.calls
 	leases := map[wsm.WorkspaceID]wsm.Lease{}
 	for _, ws := range []wsm.WorkspaceID{first, second} {
@@ -558,7 +558,7 @@ func TestFireWaitsForFreenessBeforeAnnouncing(t *testing.T) {
 	done := make(chan error, 1)
 
 	// Act
-	go func() { done <- h.c.fire(context.Background(), schedule) }()
+	go func() { done <- h.fire(context.Background(), schedule) }()
 	<-h.freeness.calls
 	announcedEarly := len(h.announcer.Shutdowns())
 	close(gate)
@@ -585,7 +585,7 @@ func TestFireNeverInterruptsTheVendor(t *testing.T) {
 	done := make(chan error, 1)
 
 	// Act
-	go func() { done <- h.c.fire(context.Background(), schedule) }()
+	go func() { done <- h.fire(context.Background(), schedule) }()
 	<-h.freeness.calls
 	close(gate)
 	if err := <-done; err != nil {
@@ -605,7 +605,7 @@ func TestFireAnnouncesTheScheduledDrainCauseWithNoAddress(t *testing.T) {
 	schedule := wsm.DrainSchedule{Reason: deployReason(t), Deadline: instant, SetAt: instant}
 
 	// Act
-	if err := h.c.fire(context.Background(), schedule); err != nil {
+	if err := h.fire(context.Background(), schedule); err != nil {
 		t.Fatalf("fire: %v", err)
 	}
 
@@ -632,7 +632,7 @@ func TestFireExitsOnceEveryWorkspaceIsQuiet(t *testing.T) {
 	schedule := wsm.DrainSchedule{Reason: deployReason(t), Deadline: instant, SetAt: instant}
 
 	// Act
-	if err := h.c.fire(context.Background(), schedule); err != nil {
+	if err := h.fire(context.Background(), schedule); err != nil {
 		t.Fatalf("fire: %v", err)
 	}
 
@@ -651,7 +651,7 @@ func TestFireReleasesTheDrainHoldsBeforeExiting(t *testing.T) {
 	schedule := wsm.DrainSchedule{Reason: deployReason(t), Deadline: instant, SetAt: instant}
 
 	// Act
-	if err := h.c.fire(context.Background(), schedule); err != nil {
+	if err := h.fire(context.Background(), schedule); err != nil {
 		t.Fatalf("fire: %v", err)
 	}
 	_, held, err := h.db.Lease(context.Background(), ws)
@@ -680,7 +680,7 @@ func TestAFireCutShortReleasesTheDrainHoldsItTook(t *testing.T) {
 	done := make(chan error, 1)
 
 	// Act
-	go func() { done <- h.c.fire(ctx, schedule) }()
+	go func() { done <- h.fire(ctx, schedule) }()
 	<-h.freeness.calls
 	cancel()
 	err := <-done
@@ -1035,7 +1035,7 @@ func TestTheScheduledDrainNeverSweepsTheSpawns(t *testing.T) {
 	h.freeness.SetFree(ws, true)
 
 	// Act
-	if err := h.c.fire(context.Background(), wsm.DrainSchedule{
+	if err := h.fire(context.Background(), wsm.DrainSchedule{
 		Reason: deployReason(t), Deadline: instant, SetAt: instant,
 	}); err != nil {
 		t.Fatalf("fire: %v", err)
@@ -1337,7 +1337,7 @@ func TestFireDoesNotReacquireTheSchedulesOwnHolds(t *testing.T) {
 	}
 
 	// Act
-	if err := h.c.fire(context.Background(), schedule); err != nil {
+	if err := h.fire(context.Background(), schedule); err != nil {
 		t.Fatalf("fire: %v", err)
 	}
 
@@ -1359,7 +1359,7 @@ func TestFireStatesAnotherHoldersLeaseAtInfo(t *testing.T) {
 	schedule := wsm.DrainSchedule{Reason: deployReason(t), Deadline: instant, SetAt: instant}
 
 	// Act
-	if err := h.c.fire(context.Background(), schedule); err != nil {
+	if err := h.fire(context.Background(), schedule); err != nil {
 		t.Fatalf("fire: %v", err)
 	}
 
@@ -1395,7 +1395,7 @@ func TestFireRecordsAFailedAcquisitionAtError(t *testing.T) {
 	schedule := wsm.DrainSchedule{Reason: deployReason(t), Deadline: instant, SetAt: instant}
 
 	// Act
-	if err := h.c.fire(context.Background(), schedule); err != nil {
+	if err := h.fire(context.Background(), schedule); err != nil {
 		t.Fatalf("fire: %v", err)
 	}
 
@@ -1539,7 +1539,7 @@ func TestEndSpentScheduleClearsOnlyTheScheduleTheExitIsFor(t *testing.T) {
 				t.Fatalf("Schedule: %v", err)
 			}
 			if tt.fire {
-				if err := h.c.fire(ctx, spent); !errors.Is(err, tt.exitErr) {
+				if err := h.fire(ctx, spent); !errors.Is(err, tt.exitErr) {
 					t.Fatalf("fire = %v, want %v", err, tt.exitErr)
 				}
 			}

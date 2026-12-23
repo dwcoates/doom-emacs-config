@@ -60,6 +60,14 @@ type Controller interface {
 	// names the schedule. A schedule not fired here, or put in force since,
 	// stands.
 	EndSpentSchedule(ctx context.Context)
+	// StandAside gives this daemon's exit to a handover that is beginning: a
+	// fire under way is withdrawn, and no schedule fires here until StandBack.
+	// The schedule stands, and the successor carries it out. It refuses with
+	// ErrShuttingDown once the daemon has begun exiting for a schedule.
+	StandAside() error
+	// StandBack lets a schedule in force fire here again: the handover was
+	// abandoned.
+	StandBack()
 	// ShutdownNow announces an immediate shutdown and exits once the in-flight
 	// writes are done. It is UpdateShutdownSchedule{now}.
 	ShutdownNow(ctx context.Context, reason *zettelv1.DrainReason) error
@@ -209,6 +217,12 @@ type Deps struct {
 	// Announcer publishes the WatchDaemon pushes: the standing drain schedule,
 	// its cancellation, and the shutdown announcement.
 	Announcer Announcer
+	// EldersGone answers a channel closed once no older daemon of the state
+	// root runs. REQUIRED: no schedule fires here before that. A workspace an
+	// elder still serves has no session here and so reads free, and a schedule
+	// past its deadline stopped the newest daemon while the older one served a
+	// turn, leaving it no successor (2026-12-23).
+	EldersGone func() <-chan struct{}
 	// Exit performs the daemon's orderly exit once the drain is quiet.
 	Exit ExitFunc
 	// LeaseChanged tells the prompt queue that a workspace's lease set changed,
@@ -478,6 +492,9 @@ func New(deps Deps) (Controller, error) {
 	}
 	if deps.Exit == nil {
 		return nil, errors.New("drain: an exit is required")
+	}
+	if deps.EldersGone == nil {
+		return nil, errors.New("drain: the elders-gone answer is required; a schedule fired while an older daemon serves leaves it no successor")
 	}
 	if deps.Log == nil {
 		return nil, errors.New("drain: log surfaces are required")

@@ -539,6 +539,13 @@ type Deps struct {
 	// streams ended at the transfer), and an incumbent whose handover or
 	// restart cannot finish takes the deploy's line down.
 	Progress deployprogress.Sink
+	// StandDrainAside gives this daemon's exit to a handover or restart: no
+	// scheduled drain stops the daemon from its answer until StandDrainBack.
+	// It refuses when the daemon is already exiting for one. REQUIRED.
+	StandDrainAside func() error
+	// StandDrainBack lets a scheduled drain fire again once a handover was
+	// abandoned. REQUIRED.
+	StandDrainBack func()
 	// Exit performs the daemon's orderly exit after the last transfer.
 	Exit ExitFunc
 	// ExpectedOutage is the bounded outage the announcement states, so clients
@@ -1008,6 +1015,9 @@ func New(deps Deps) (Controller, error) {
 	}
 	if deps.ServingSettled == nil {
 		return nil, errors.New("rollout: the serving-settled hook is required; what the previous daemon held only in memory is derived again there")
+	}
+	if deps.StandDrainAside == nil || deps.StandDrainBack == nil {
+		return nil, errors.New("rollout: the scheduled drain's standing aside is required; one that fires during a handover stops the daemon before every workspace has moved")
 	}
 	if deps.Merges == nil {
 		return nil, errors.New("rollout: the merge mover is required; a workspace whose merge runs must carry it across a handover")

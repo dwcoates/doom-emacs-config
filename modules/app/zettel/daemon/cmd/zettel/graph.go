@@ -1639,6 +1639,10 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 		ShimBuild: shimBundle.Build,
 		ColdGate:  fleet.RaiseColdGate,
 		Progress:  deployEdges,
+		// The drain controller is built after this one, so it is read at the
+		// call.
+		StandDrainAside: func() error { return drainController.StandAside() },
+		StandDrainBack:  func() { drainController.StandBack() },
 		// THE ROLLOUT'S ONLY EXIT IS THE HANDOVER, whose shims a successor
 		// adopts.
 		Exit:     orderlyExit(func() { p.Exit(standDownHandover) }),
@@ -1764,7 +1768,8 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 			footerResolver.SetParked(ws, parked)
 			topbarResolver.SetParked(ws, parked)
 		},
-		Exit: orderlyExit(func() { p.Exit(standDownOrderly) }),
+		EldersGone: lastDaemon,
+		Exit:       orderlyExit(func() { p.Exit(standDownOrderly) }),
 		// A WITHHELD WORKSPACE'S STAND-DOWN runs on the fleet's detached
 		// lifetime, which the exit ends and joins.
 		Detach: fleet.Detach,

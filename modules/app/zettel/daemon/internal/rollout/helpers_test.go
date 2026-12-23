@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 	"zettel/daemon/internal/creategate"
@@ -1341,6 +1342,10 @@ func (r *fakeRegistry) Pending(ws ids.WorkspaceID) bool {
 
 // harness is one controller under test with every fake reachable.
 type harness struct {
+	// drainAside and drainBack count the scheduled drain's standing aside and
+	// back; drainRefuses is what standing aside answers.
+	drainAside, drainBack atomic.Int32
+	drainRefuses          error
 	// sharedAddress is what Deps.SharedAddress answers: "" unless a test
 	// shares the daemons' address through a holder.
 	sharedAddress string
@@ -1598,6 +1603,8 @@ func newHarnessOn(t *testing.T, onFile bool, adjust ...func(*Deps)) *harness {
 		Creates:               h.creates,
 		Reports:               h.reports,
 		Merges:                h.merges,
+		StandDrainAside:       func() error { h.drainAside.Add(1); return h.drainRefuses },
+		StandDrainBack:        func() { h.drainBack.Add(1) },
 		Moves:                 h.moves,
 		QueuedCreates:         h.queuedCreates,
 		SelfExe:               filepath.Join(state, "zettel"),
