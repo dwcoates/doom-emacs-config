@@ -57,7 +57,12 @@ LOG_DIR="$STATE_ROOT/log"
 STORE_DB="$STATE_ROOT/store/events.db"
 
 STORE_SOCK="$SOCK_DIR/store.sock"
-FRONTEND_SOCK="$SOCK_DIR/daemon-frontend.sock"
+# The daemon's own command line, which finds the serving daemon as every agent
+# does. Tests name a stub.
+DAEMON_CLI="${ZETTEL_DOCTOR_DAEMON_CLI:-$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)/bin/zettel}"
+# The bound on `runtime health`, in milliseconds: 2.5 times the 47ms the
+# slowest of 40 calls took (median 43ms), measured 2026-12-23.
+DAEMON_HEALTH_MS="${ZETTEL_DOCTOR_DAEMON_HEALTH_MS:-120}"
 # GetLiveWork's probe request: a sentinel main-agent id no session ever owns, so
 # the store's scoped read answers an empty success. The id names the doctor, so
 # a store record of the read says who asked.
@@ -362,12 +367,36 @@ check_store_connect_rpc() {
   esac
 }
 
-check_frontend_socket_present() {
-  if [ -S "$FRONTEND_SOCK" ]; then
-    record "daemon-frontend-socket-present" "PASS" "socket exists at $FRONTEND_SOCK"
+# check_daemon_health asks the serving daemon for its health (`zettel runtime
+# health`), bounded by DAEMON_HEALTH_MS. Only an answer naming the daemon
+# healthy passes: a file on disk says nothing about whether a daemon serves.
+check_daemon_health() {
+  local name="daemon-health" out rc=0
+  if [ ! -x "$DAEMON_CLI" ]; then
+    record "$name" "FAIL" "the daemon's command line $DAEMON_CLI is not built" \
+      "build it with /zettel-runtime build"
+    return
+  fi
+  out="$(perl -MTime::HiRes=ualarm -e '
+      my $ms = shift @ARGV;
+      my $pid = fork() // die "fork: $!\n";
+      if ($pid == 0) { exec { $ARGV[0] } @ARGV or die "exec $ARGV[0]: $!\n"; }
+      local $SIG{ALRM} = sub { kill("KILL", $pid); waitpid($pid, 0); exit 124; };
+      ualarm($ms * 1000);
+      waitpid($pid, 0);
+      exit($? >> 8 || ($? & 127 ? 1 : 0));
+    ' "$DAEMON_HEALTH_MS" "$DAEMON_CLI" runtime health 2>&1)" || rc=$?
+  if [ "$rc" -eq 124 ]; then
+    record "$name" "FAIL" "the daemon did not answer runtime health within ${DAEMON_HEALTH_MS}ms" \
+      "the daemon is hung or absent; read its log with /zettel-debug"
+  elif [ "$rc" -ne 0 ]; then
+    record "$name" "FAIL" "runtime health failed (exit $rc): $(tr '\n' ' ' <<<"$out")" \
+      "no daemon serves, or it refused; check the daemon is running"
+  elif grep -q '"healthy"' <<<"$out"; then
+    record "$name" "PASS" "the daemon answered healthy (pid $(sed -n 's/.*"pid": *"\{0,1\}\([0-9]*\).*/\1/p' <<<"$out" | head -1))"
   else
-    record "daemon-frontend-socket-present" "FAIL" "no socket at $FRONTEND_SOCK" \
-      "the daemon (zettel) is not serving its frontend UDS; check the daemon is running"
+    record "$name" "FAIL" "the daemon answered, but not healthy: $(tr '\n' ' ' <<<"$out")" \
+      "diagnose with /zettel-debug"
   fi
 }
 
@@ -560,7 +589,7 @@ check_store_connect_rpc GetLiveWork get-live-work "$LIVE_WORK_PROBE_REQUEST"
 check_store_connect_rpc GetSidecarCursors get-sidecar-cursors '{}'
 check_service "$STORE_LABEL"
 check_service "$SIDECAR_LABEL"
-check_frontend_socket_present
+check_daemon_health
 check_session_sockets
 check_log "shim-store"
 check_log "shim-claude-sidecar"

@@ -170,8 +170,7 @@ wc -l ~/.claude*/projects/<slug>/<uuid>.jsonl
 
 Runtime surfaces live under:
 
-- `~/.cache/zettel/sock/daemon-frontend.sock`.
-- `~/.cache/zettel/sock/daemon-shim.sock`.
+- `~/.cache/zettel/sock/daemon-holder.sock`, the holder of the daemon's one shared address.
 - `~/.cache/zettel/sock/session-<zettel-session-id>.sock`.
 - `~/.cache/zettel/run/session-<zettel-session-id>.lock`.
 

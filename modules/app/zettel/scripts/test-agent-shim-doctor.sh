@@ -135,8 +135,7 @@ s.close()
 }
 
 # run_doctor [extra doctor args...] — always exits 1 here, because the
-# fabricated state root has no daemon frontend socket and no loaded launchd
-# services. The store assertions are made on the emitted records.
+# fabricated state root has no loaded launchd services. The store assertions are made on the emitted records.
 run_doctor() {
   local rc
   set +e
@@ -144,6 +143,8 @@ run_doctor() {
     ZETTEL_STATE_ROOT="$STATE" \
     ZETTEL_DOCTOR_STORE_PROBE_TIMEOUT="$PROBE_TIMEOUT" \
     ZETTEL_DOCTOR_INTEGRITY_AUTO_MAX_BYTES=1024 \
+    ZETTEL_DOCTOR_DAEMON_CLI="${DOCTOR_DAEMON_CLI:-$BIN/zettel-healthy}" \
+    ZETTEL_DOCTOR_DAEMON_HEALTH_MS="${DOCTOR_DAEMON_HEALTH_MS:-2000}" \
     ZETTEL_SERVICE_PLATFORM="${DOCTOR_PLATFORM:-darwin}" \
     PATH="$DOCTOR_PATH" \
     "$DOCTOR" "$@" 2>"$TMP/doctor.err")"
@@ -264,6 +265,45 @@ stop_fake_store
 assert_valid_json "$DOCTOR_OUT"
 assert_probe_status FAIL
 assert_probe_class timeout
+
+# ---- the daemon's health is asked of the daemon, never read off a file ---
+
+# daemon_case NAME WANT_STATUS WANT_DETAIL: the daemon-health record of a run
+# against the stub DOCTOR_DAEMON_CLI names.
+daemon_case() {
+  start_fake_store healthy
+  run_doctor --json
+  stop_fake_store
+  if grep_in "$DOCTOR_OUT" -q "\"check\":\"daemon-health\",\"status\":\"$2\"" && grep_in "$DOCTOR_OUT" -q "$3"; then
+    pass "$1"
+  else
+    fail "$1: $DOCTOR_OUT"
+  fi
+}
+cat >"$BIN/zettel-healthy" <<'EOF'
+#!/bin/sh
+[ "$*" = "runtime health" ] || exit 64
+echo '{"success": {"healthy": {}, "identity": {"pid": "4242"}}}'
+EOF
+cat >"$BIN/zettel-draining" <<'EOF'
+#!/bin/sh
+echo '{"success": {"draining": {}}}'
+EOF
+cat >"$BIN/zettel-absent" <<'EOF'
+#!/bin/sh
+echo "no daemon serves" >&2
+exit 1
+EOF
+cat >"$BIN/zettel-hung" <<'EOF'
+#!/bin/sh
+exec sleep 30
+EOF
+chmod +x "$BIN"/zettel-*
+daemon_case "a daemon answering healthy passes, naming its pid" PASS 'the daemon answered healthy (pid 4242)'
+DOCTOR_DAEMON_CLI="$BIN/zettel-draining" daemon_case "a daemon answering anything but healthy fails" FAIL 'answered, but not healthy'
+DOCTOR_DAEMON_CLI="$BIN/zettel-absent" daemon_case "a refused health call fails with what it said" FAIL 'runtime health failed (exit 1): no daemon serves'
+DOCTOR_DAEMON_CLI="$BIN/zettel-hung" DOCTOR_DAEMON_HEALTH_MS=200 daemon_case "a daemon that does not answer fails at the bound" FAIL 'did not answer runtime health within 200ms'
+DOCTOR_DAEMON_CLI="$BIN/none" daemon_case "a command line that is not built fails, naming it" FAIL 'is not built'
 
 # ---- text rendering keeps the class, the hint and the correlation ------
 
