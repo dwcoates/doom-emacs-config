@@ -87,17 +87,23 @@ recent request while one is unanswered, else the tab shown."
   (let ((current (or (zettel-workspace-host-pending-selection) (zettel-workspace--ws-current-name))))
     (and current
          ;; EVERY WORKSPACE OF THE RING IS A STOP (`zettel-workspace--recency-walk'),
-         ;; so the presses count them all; only a drawn tab has a row whose
-         ;; gutter the sidebar draws, so only those are reported.
+         ;; so the presses count them all; the sidebar draws a gutter on the
+         ;; Open section's rows alone, so only a drawn tab with a row there is
+         ;; reported.  A DRAWN TAB MAY BE A BACKLOGGED ONE: at startup the
+         ;; Backlog stands unfolded until Emacs's own fold is answered, and
+         ;; each start signalled over the first tab in it (2026-12-22).
          (let ((ring (zettel-workspace--recency-ring current)))
-           (zettel-workspace--recency-reach ring ring current (zettel-workspace--drawn-tab-names))))))
+           (zettel-workspace--recency-reach
+            ring ring current
+            (seq-filter #'zettel-workspace-roster-open-entry-named (zettel-workspace--drawn-tab-names)))))))
 
 (defun zettel-workspace--recency-reach-request (reaches)
   "Return the ReportRecencyReachRequest plist for REACHES.
 EACH REF IS THE ROSTER'S, read from the Open section.  The ring spans
-every section (`zettel-workspace--recency-ring') but only a DRAWN tab is
-reported, and a drawn tab is open, so every reached name has an open
-entry: a name with none is a broken invariant, recorded and signalled.
+every section (`zettel-workspace--recency-ring') but only a drawn tab of the
+Open section is reported (`zettel-workspace--recency-reach-now'), so every
+reached name has an open entry: a name with none is a broken invariant,
+recorded and signalled.
 
 The ref was once the host table's (`zettel-workspace-host-ref'), which is a
 different record that changes at a different time: killing a workspace
