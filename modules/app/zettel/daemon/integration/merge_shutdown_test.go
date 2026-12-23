@@ -7,7 +7,6 @@ import (
 	"errors"
 	"path/filepath"
 	"strings"
-	"sync"
 	"syscall"
 	"testing"
 
@@ -255,20 +254,8 @@ func TestAMergeRunningThroughAHandoverResumesInTheSuccessorAndLands(t *testing.T
 	// THE RENDEZVOUS COMPLETES ON BOTH PARTICIPANTS' CALLS, so the two are
 	// made together, as the editor and the webview make them.
 	successor := drainDial(announced.GetAddress())
-	var wg sync.WaitGroup
-	var hostErr, webErr error
-	wg.Add(2)
-	go func() {
-		defer wg.Done()
-		_, hostErr = successor.AdoptHostWorkspace(d.Ctx(), connect.NewRequest(&zettelv1.AdoptHostWorkspaceRequest{Workspace: f.ws}))
-	}()
-	go func() {
-		defer wg.Done()
-		_, webErr = successor.AdoptWebWorkspace(d.Ctx(), connect.NewRequest(&zettelv1.AdoptWebWorkspaceRequest{Workspace: f.ws}))
-	}()
-	wg.Wait()
-	if hostErr != nil || webErr != nil {
-		t.Fatalf("AdoptHostWorkspace = %v, AdoptWebWorkspace = %v; want the successor to adopt the workspace", hostErr, webErr)
+	if o := adoptBothParticipants(d, successor, f.ws); o.hostErr != nil || o.webErr != nil {
+		t.Fatalf("AdoptHostWorkspace = %v, AdoptWebWorkspace = %v; want the successor to adopt the workspace", o.hostErr, o.webErr)
 	}
 
 	// Assert: the incumbent suspended the merge for the transfer, the

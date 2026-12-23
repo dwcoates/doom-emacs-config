@@ -436,27 +436,14 @@ func TestHandoverTransfersAFreeWorkspaceThroughTheAdoptionRendezvous(t *testing.
 	}
 
 	// Act: both participants adopt, together.
-	var wg sync.WaitGroup
-	var hostAdopt *connect.Response[zettelv1.AdoptHostWorkspaceResponse]
-	var webAdopt *connect.Response[zettelv1.AdoptWebWorkspaceResponse]
-	var hostErr, webErr error
-	wg.Add(2)
-	go func() {
-		defer wg.Done()
-		hostAdopt, hostErr = successor.AdoptHostWorkspace(d.Ctx(), connect.NewRequest(&zettelv1.AdoptHostWorkspaceRequest{Workspace: f.ws}))
-	}()
-	go func() {
-		defer wg.Done()
-		webAdopt, webErr = successor.AdoptWebWorkspace(d.Ctx(), connect.NewRequest(&zettelv1.AdoptWebWorkspaceRequest{Workspace: f.ws}))
-	}()
-	wg.Wait()
+	o := adoptBothParticipants(d, successor, f.ws)
 
 	// Assert: both succeed together.
-	if hostErr != nil || hostAdopt.Msg.GetSuccess() == nil {
-		t.Fatalf("AdoptHostWorkspace = (%v, %v), want a success", hostAdopt, hostErr)
+	if o.hostErr != nil || o.host.Msg.GetSuccess() == nil {
+		t.Fatalf("AdoptHostWorkspace = (%v, %v), want a success", o.host, o.hostErr)
 	}
-	if webErr != nil || webAdopt.Msg.GetSuccess() == nil {
-		t.Fatalf("AdoptWebWorkspace = (%v, %v), want a success", webAdopt, webErr)
+	if o.webErr != nil || o.web.Msg.GetSuccess() == nil {
+		t.Fatalf("AdoptWebWorkspace = (%v, %v), want a success", o.web, o.webErr)
 	}
 
 	// Assert: the new daemon adopted the running fake shim rather than
@@ -857,17 +844,7 @@ func TestALateFactsRefusalIsOfferedAgainMidWork(t *testing.T) {
 		return r.GetTransferred() != nil
 	})
 	successor := drainDial(announced.GetAddress())
-	var wg sync.WaitGroup
-	wg.Add(2)
-	go func() {
-		defer wg.Done()
-		_, _ = successor.AdoptHostWorkspace(d.Ctx(), connect.NewRequest(&zettelv1.AdoptHostWorkspaceRequest{Workspace: f.ws}))
-	}()
-	go func() {
-		defer wg.Done()
-		_, _ = successor.AdoptWebWorkspace(d.Ctx(), connect.NewRequest(&zettelv1.AdoptWebWorkspaceRequest{Workspace: f.ws}))
-	}()
-	wg.Wait()
+	adoptBothParticipants(d, successor, f.ws)
 
 	// Assert: the incumbent offers the workspace again mid-work, at the
 	// gate that waits for no turn.

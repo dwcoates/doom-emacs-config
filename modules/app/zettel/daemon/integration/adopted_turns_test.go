@@ -3,7 +3,6 @@
 package integration
 
 import (
-	"sync"
 	"testing"
 
 	conversationv1 "zettel/proto/conversation/v1"
@@ -276,20 +275,8 @@ func TestAForcedHandoversAdoptionReconcilesItsOpenTurn(t *testing.T) {
 			})
 			// Both participants adopt together: the rendezvous waits for both.
 			successor := drainDial(announced.GetAddress())
-			var wg sync.WaitGroup
-			var hostErr, webErr error
-			wg.Add(2)
-			go func() {
-				defer wg.Done()
-				_, hostErr = successor.AdoptHostWorkspace(d.Ctx(), connect.NewRequest(&zettelv1.AdoptHostWorkspaceRequest{Workspace: f.ws}))
-			}()
-			go func() {
-				defer wg.Done()
-				_, webErr = successor.AdoptWebWorkspace(d.Ctx(), connect.NewRequest(&zettelv1.AdoptWebWorkspaceRequest{Workspace: f.ws}))
-			}()
-			wg.Wait()
-			if hostErr != nil || webErr != nil {
-				t.Fatalf("AdoptHostWorkspace = %v, AdoptWebWorkspace = %v; want both to succeed", hostErr, webErr)
+			if o := adoptBothParticipants(d, successor, f.ws); o.hostErr != nil || o.webErr != nil {
+				t.Fatalf("AdoptHostWorkspace = %v, AdoptWebWorkspace = %v; want both to succeed", o.hostErr, o.webErr)
 			}
 
 			// Assert
