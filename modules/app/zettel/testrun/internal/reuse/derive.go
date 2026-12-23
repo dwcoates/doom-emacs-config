@@ -521,28 +521,37 @@ func memberDesc(s roster.Suite, member string, extra ...string) string {
 // import.meta.url)` (ImportGraph.ReadTrees), answering set. suite, batch and
 // members name the failure.
 func addVitestGraph(graph *ImportGraph, set *InputSet, roots []string, suite, batch string, members []string) (*InputSet, error) {
+	if err := addImportGraph(graph, set, roots); err != nil {
+		return nil, fmt.Errorf("reuse: %s's batch %s (%s): %w", suite, batch, strings.Join(members, ", "), err)
+	}
+	return set, nil
+}
+
+// addImportGraph adds to set the import closure of roots, the directory of
+// every file in it, and every tree a file of the closure walks.
+func addImportGraph(graph *ImportGraph, set *InputSet, roots []string) error {
 	files, err := graph.Closure(roots)
 	if err != nil {
-		return nil, fmt.Errorf("reuse: %s's batch %s (%s): %w", suite, batch, strings.Join(members, ", "), err)
+		return err
 	}
 	for _, f := range files {
 		if err := set.AddFile(f); err != nil {
-			return nil, err
+			return err
 		}
 		if err := set.AddDir(path.Dir(f)); err != nil {
-			return nil, err
+			return err
 		}
 	}
 	trees, err := graph.ReadTrees(files)
 	if err != nil {
-		return nil, fmt.Errorf("reuse: %s's batch %s (%s): %w", suite, batch, strings.Join(members, ", "), err)
+		return err
 	}
 	for _, t := range trees {
 		if err := set.AddTree(t); err != nil {
-			return nil, err
+			return err
 		}
 	}
-	return set, nil
+	return nil
 }
 
 // VITEST. Each batch of test files (suites.BatchFiles) is one unit, named by
