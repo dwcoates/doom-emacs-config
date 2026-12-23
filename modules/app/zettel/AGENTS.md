@@ -1931,8 +1931,9 @@ How the daemon puts each component into service:
      whose contract is newer than its elisp (`lisp/daemon-link.el`). And a
      stale webview `reload_webapp` naming the fresh build. Emacs reloads
      the webapp in every view once per build (the shown page in its own
-     view, the webhost's chrome view and the sidebar; every other page is
-     deferred until it is shown) however many workspaces are told
+     view, the webhost's chrome view and the sidebar; a page an adopt or an
+     open waits on reloads too, and every other page is deferred until
+     something waits on it) however many workspaces are told
      (`zettel-workspace-webhost-reload-onto`).
      A host still stale after its reload was pushed is judged by its RELOAD
      GENERATION (`zettel.v1.WebhostPage.reload_generation`, owner ruling

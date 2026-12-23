@@ -3164,6 +3164,92 @@ deferred."
     (should (zettel-workspace-test-wh--view "beta"))
     (should-not (zettel-workspace-webhost-page-deferred-p "beta"))))
 
+;;;; ---- Page views: a page something waits on is never deferred ----
+
+(defmacro zettel-workspace-test-wh--with-open-waits (waiting &rest body)
+  "Run BODY with the host, and an open waiting on each page of WAITING."
+  (declare (indent 1))
+  `(zettel-workspace-test-wh--with-host
+     (let ((zettel-workspace-open-tabs--page-waits (make-hash-table :test 'equal)))
+       (dolist (ws ,waiting)
+         (puthash (concat "id-" ws) 'request zettel-workspace-open-tabs--page-waits))
+       ,@body)))
+
+(ert-deftest zettel-workspace-test-wh-a-reload-loads-a-page-an-open-waits-on ()
+  "A page whose open waits on it is reloaded in its view, never deferred."
+  (zettel-workspace-test-wh--with-open-waits '("beta")
+    (zettel-workspace-webhost-ensure-page "beta" 'slot)
+    ;; Act
+    (zettel-workspace-test-wh--reload)
+    ;; Assert
+    (should (memq (zettel-workspace-test-wh--view-xw "beta") (mapcar #'car zettel-workspace-test-wh--navigated)))
+    (should-not (zettel-workspace-webhost-page-deferred-p "beta"))))
+
+(ert-deftest zettel-workspace-test-wh-a-reload-hands-over-a-deferred-page-an-open-waits-on ()
+  "A deferred page whose open waits on it is loaded by the next reload."
+  (zettel-workspace-test-wh--with-open-waits '("beta")
+    (zettel-workspace-webhost-ensure-page "beta" 'slot)
+    (zettel-workspace--webhost-defer-page "id-beta")
+    ;; Act
+    (zettel-workspace-test-wh--reload)
+    ;; Assert
+    (should (zettel-workspace-test-wh--view "beta"))
+    (should-not (zettel-workspace-webhost-page-deferred-p "beta"))))
+
+(ert-deftest zettel-workspace-test-wh-a-reload-hands-over-a-deferred-page-an-adopt-waits-on ()
+  "A deferred page whose workspace waits on an adopt is loaded by the next reload."
+  (zettel-workspace-test-wh--with-host
+    (zettel-workspace-webhost-ensure-page "beta" 'slot)
+    (zettel-workspace--webhost-defer-page "id-beta")
+    (cl-letf (((symbol-function 'zettel-workspace-host-adopting-p) (lambda (ws) (equal ws "beta"))))
+      ;; Act
+      (zettel-workspace-test-wh--reload))
+    ;; Assert
+    (should (zettel-workspace-test-wh--view "beta"))
+    (should-not (zettel-workspace-webhost-page-deferred-p "beta"))))
+
+(ert-deftest zettel-workspace-test-wh-a-reload-defers-an-open-page-not-shown ()
+  "A page whose open was answered, and which is not shown, is deferred."
+  (zettel-workspace-test-wh--with-open-waits nil
+    (zettel-workspace-webhost-ensure-page "beta" 'slot)
+    (let ((zettel-workspace-open-tabs--state (make-hash-table :test 'equal)))
+      (puthash "id-beta" 'open zettel-workspace-open-tabs--state)
+      ;; Act
+      (zettel-workspace-test-wh--reload))
+    ;; Assert
+    (should-not (zettel-workspace-test-wh--view "beta"))
+    (should (zettel-workspace-webhost-page-deferred-p "beta"))))
+
+(defun zettel-workspace-test-wh--ask-page (ws hidden)
+  "Run the open's page step for WS, HIDDEN or not, over its standing slot."
+  (cl-letf (((symbol-function 'zettel-workspace--ensure-input-buffer) #'ignore)
+            ((symbol-function 'zettel-workspace--frontend-precreate-webview) #'ignore))
+    (zettel-workspace-open-tabs--page ws hidden)))
+
+(ert-deftest zettel-workspace-test-wh-an-open-of-a-deferred-page-loads-it ()
+  "An open asked for a page a reload deferred loads it, and waits on it."
+  (zettel-workspace-test-wh--with-host
+    (zettel-workspace-webhost-ensure-page "beta" 'slot)
+    (zettel-workspace-test-wh--reload)
+    (setq zettel-workspace-test-wh--page-states nil)
+    ;; Act
+    (let ((page (zettel-workspace-test-wh--ask-page "beta" nil)))
+      ;; Assert
+      (should (equal page '(:arm :loading)))
+      (should (zettel-workspace-test-wh--view "beta"))
+      (should-not (zettel-workspace-webhost-page-deferred-p "beta"))
+      (should (equal zettel-workspace-test-wh--page-states '(("beta" (:arm :held :value :slot))))))))
+
+(ert-deftest zettel-workspace-test-wh-a-hidden-open-leaves-a-deferred-page-deferred ()
+  "A hidden workspace's open waits on no page, so its deferred page stays."
+  (zettel-workspace-test-wh--with-host
+    (zettel-workspace-webhost-ensure-page "beta" 'slot)
+    (zettel-workspace-test-wh--reload)
+    ;; Act
+    (zettel-workspace-test-wh--ask-page "beta" t)
+    ;; Assert
+    (should (zettel-workspace-webhost-page-deferred-p "beta"))))
+
 ;;;; ---- Page views: pages the build before per-page views held ----
 
 (defun zettel-workspace-test-wh--hold-viewless (ws why)

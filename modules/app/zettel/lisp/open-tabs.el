@@ -58,6 +58,7 @@
 (declare-function zettel-workspace--frontend-precreate-webview "frontend" (ws))
 (declare-function zettel-workspace--frontend-detach-webview "frontend" (ws buf))
 (declare-function zettel-workspace-webhost-has-page-p "webhost" (ws))
+(declare-function zettel-workspace-webhost-load-for-open "webhost" (ws))
 (declare-function zettel-workspace-page-drop-announced "page-unload" (ws still-p drop on-kept))
 (declare-function zettel-workspace-open-progress-note-loaded "open-progress" (ws))
 (declare-function zettel-workspace-rpc-open-tabs "rpc" (conn workspaces on-push on-close))
@@ -190,6 +191,10 @@ open in the same walk."
 
 ;;;; ---- Lines --------------------------------------------------------------
 
+(defun zettel-workspace-open-tabs-waits-on-page-p (id)
+  "Return non-nil while workspace ID\='s open waits on its page to draw."
+  (and (gethash id zettel-workspace-open-tabs--page-waits) t))
+
 (defun zettel-workspace-open-tabs--name (ref)
   "Return the name the lines use for workspace REF."
   (let ((id (plist-get ref :id)))
@@ -252,17 +257,20 @@ connection, and otherwise a function that cancels the request's stream."
 (defun zettel-workspace-open-tabs--page (name hidden)
   "Make workspace NAME's slot unless it is HIDDEN; return the page arm.
 `:loading' when NAME's page is held now (made here, or already
-standing), `:none' when it is HIDDEN or holds no page: a slot is made with
-a page wherever one is wanted (`zettel-workspace-page-unload-wanted-p': every
-workspace held here but a cold-gated one, whose show holds it back).  A
-page that FAILS to load is recorded at ERROR and asked `:none', so the
-workspace still opens (its tab shows no page) and no other row's open is
+standing, and loaded if a reload deferred it), `:none' when it is
+HIDDEN or holds no page: a slot is made with a page wherever one is
+wanted (`zettel-workspace-page-unload-wanted-p': every workspace held
+here but a cold-gated one, whose show holds it back).  A page that
+FAILS to load is recorded at ERROR and asked `:none', so the workspace
+still opens (its tab shows no page) and no other row's open is
 lost."
   (unless hidden
     (condition-case err
         (progn
           (zettel-workspace--ensure-input-buffer name)
-          (zettel-workspace--frontend-precreate-webview name))
+          (zettel-workspace--frontend-precreate-webview name)
+          ;; A STANDING SLOT'S PAGE MAY BE DEFERRED, and this open waits on it.
+          (zettel-workspace-webhost-load-for-open name))
       (error
        (zettel-workspace--error name "elisp.open-tabs.page-failed ws={ws} error={error}"
                           :ws name :error (error-message-string err)))))
