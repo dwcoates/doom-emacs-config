@@ -33,6 +33,7 @@ const (
 	opRefusal   = "daemon.drain.refusal"
 	opSweep     = "daemon.drain.sweep"
 	opRun       = "daemon.drain.run"
+	opAside     = "daemon.drain.stand_aside"
 )
 
 // IdleCutoffEnv compresses the idle cutoff for tests, in milliseconds. It BEATS
@@ -82,10 +83,21 @@ type controller struct {
 	// next tick.
 	rearm chan struct{}
 
+	// scheduleMu serializes every change of the schedule in force with the
+	// loop's reading of it and claiming its fire, so a fire is never claimed
+	// for a schedule that was cancelled or replaced since it was read. It is
+	// taken before mu, never under it.
+	scheduleMu sync.Mutex
+
 	mu sync.Mutex
 	// fired records that the schedule already fired, so a second deadline pass
 	// does not announce twice.
 	fired bool
+	// firing is the fire under way, nil when none is (firing.go).
+	firing *firing
+	// aside records that this daemon's exit is a handover's to decide: no
+	// schedule fires here (StandAside).
+	aside bool
 	// spent is the schedule this daemon's exit was started for; empty until
 	// then.
 	spent string
@@ -125,13 +137,18 @@ func (c *controller) Schedule(ctx context.Context, s wsm.DrainSchedule) error {
 	for k, v := range reasonFields(reason) {
 		fields[k] = v
 	}
+	c.scheduleMu.Lock()
+	defer c.scheduleMu.Unlock()
 	if err := c.deps.DB.PutDrainSchedule(ctx, s); err != nil {
 		c.log.Error(opSchedule, "could not put the drain schedule in force", dlog.WithCause(fields, err))
 		return fmt.Errorf("drain: schedule: %w", err)
 	}
-	c.mu.Lock()
-	c.fired = false
-	c.mu.Unlock()
+	// A FIRE FOR THE SCHEDULE THIS ONE REPLACED ENDS HERE. One that already
+	// committed to its exit goes on: the next daemon carries this schedule
+	// out (EndSpentSchedule clears only the one the exit is for).
+	if !c.withdrawFire("the schedule was replaced") {
+		c.log.Info(opSchedule, "the daemon is already exiting for the schedule this one replaced; the next daemon carries this one out", fields)
+	}
 
 	fields["schedule"] = ScheduleID(s)
 	c.deps.Announcer.DrainScheduled(&zettelv1.DaemonDrainScheduled{
@@ -158,8 +175,19 @@ func (c *controller) holdForSchedule(ctx context.Context, fields dlog.Context) {
 		c.log.Error(opSchedule, "could not list the workspaces to hold", dlog.WithCause(fields, err))
 		return
 	}
+	// THE HOLDS A REPLACED SCHEDULE TOOK ARE THIS ONE'S. Dropped from the
+	// set, they were released by no cancel and held their workspaces' intake
+	// until this daemon exited.
 	taken := map[ids.WorkspaceID]ids.LeaseID{}
+	c.mu.Lock()
+	for ws, lease := range c.scheduled {
+		taken[ws] = lease
+	}
+	c.mu.Unlock()
 	for _, ws := range workspaces {
+		if _, own := taken[ws.ID]; own {
+			continue
+		}
 		lease, err := c.deps.DB.AcquireLease(ctx, ws.ID, wsm.HolderDrain, wsm.PolicyHold)
 		if err != nil {
 			// Another holder has the lease; its own policy already parks or
@@ -217,7 +245,17 @@ func (c *controller) publishHost(ws ids.WorkspaceID) {
 
 // Cancel clears the schedule in force and announces the cancellation. Nothing
 // scheduled is a REFUSAL: the contract has an arm for it.
+//
+// A FIRE UNDER WAY FOR IT ENDS WITH IT. The cancel used to clear the row and
+// leave the fire waiting on a busy workspace; the wait ended seventeen minutes
+// later, as a handover detached that workspace's session, and the cancelled
+// schedule stopped the daemon in the middle of its handover (2026-12-23).
+// Withdrawing is decided under the lock the fire commits to its exit under, so
+// a cancel either ends the fire or finds the exit already begun, and then
+// there is nothing left to cancel.
 func (c *controller) Cancel(ctx context.Context) error {
+	c.scheduleMu.Lock()
+	defer c.scheduleMu.Unlock()
 	current, err := c.deps.DB.DrainSchedule(ctx)
 	if err != nil {
 		c.log.Error(opCancel, "could not read the standing drain schedule", dlog.WithCause(nil, err))
@@ -228,13 +266,16 @@ func (c *controller) Cancel(ctx context.Context) error {
 		return ErrNothingScheduled
 	}
 	fields := dlog.Context{"schedule": ScheduleID(*current), "deadline": current.Deadline}
+	if !c.withdrawFire("the schedule was cancelled") {
+		c.log.Warn(opCancel, "refused a cancel: the daemon is already exiting for the schedule", fields)
+		return ErrNothingScheduled
+	}
 	if err := c.deps.DB.ClearDrainSchedule(ctx); err != nil {
 		c.log.Error(opCancel, "could not clear the standing drain schedule", dlog.WithCause(fields, err))
+		// THE SCHEDULE STILL STANDS, so the loop fires it again.
+		c.wake()
 		return fmt.Errorf("drain: cancel: %w", err)
 	}
-	c.mu.Lock()
-	c.fired = false
-	c.mu.Unlock()
 
 	c.releaseScheduleHolds(ctx, opCancel, fields)
 	c.deps.Announcer.DrainCancelled(&zettelv1.DaemonDrainCancelled{})
@@ -444,8 +485,12 @@ func (c *controller) sweepInFlightSpawns(ctx context.Context) {
 }
 
 // fire runs the scheduled drain: hold every workspace's intake, wait for each
-// to fall free WITHOUT interrupting anything, announce, and exit.
-func (c *controller) fire(ctx context.Context, s wsm.DrainSchedule) error {
+// to fall free WITHOUT interrupting anything, announce, and exit. F is the
+// claim it runs under (claimFire): withdrawn, the fire ends with
+// errFireWithdrawn, its holds released, and nothing is announced.
+func (c *controller) fire(f *firing, s wsm.DrainSchedule) error {
+	defer c.endFire(f)
+	ctx := f.ctx
 	fields := dlog.Context{"schedule": ScheduleID(s), "deadline": s.Deadline}
 	reason, err := DecodeReason(s.Reason)
 	if err != nil {
@@ -507,10 +552,19 @@ func (c *controller) fire(ctx context.Context, s wsm.DrainSchedule) error {
 	// reaching the ordinary release below, so the deferred one covers it, on a
 	// context that cancellation cannot refuse.
 	releaseHeld := func() {
+		withdrawn := c.fireWithdrawn(f)
 		for _, lease := range held {
 			if err := c.deps.DB.ReleaseLease(context.WithoutCancel(ctx), lease.ID); err != nil {
 				c.log.Warn(opFire, "could not release a drain hold before exiting",
 					dlog.Merge(fields, dlog.Context{"lease": string(lease.ID), "cause": err.Error()}))
+				continue
+			}
+			// A WITHDRAWN FIRE'S DAEMON GOES ON SERVING, so the intake it held
+			// is let go at once. An exiting one tells nobody: a prompt held
+			// for the shutdown would be delivered into it.
+			if withdrawn {
+				c.leaseChanged(lease.Workspace)
+				c.publishHost(lease.Workspace)
 			}
 		}
 		held = nil
@@ -526,12 +580,20 @@ func (c *controller) fire(ctx context.Context, s wsm.DrainSchedule) error {
 		c.log.Info(opFire, "waiting for a workspace to fall free; nothing is interrupted",
 			dlog.Merge(fields, dlog.Context{"workspace": string(ws.ID)}))
 		if err := c.deps.Freeness.AwaitFree(ctx, ws.ID); err != nil {
+			if c.fireWithdrawn(f) {
+				return errFireWithdrawn
+			}
 			c.log.Error(opFire, "the freeness wait ended before the workspace fell free",
 				dlog.Merge(fields, dlog.Context{"workspace": string(ws.ID), "cause": err.Error()}))
 			return fmt.Errorf("drain: fire: wait for %q: %w", ws.ID, err)
 		}
 	}
 
+	// THE COMMIT IS THE LAST MOMENT A WITHDRAWAL CAN WIN: past it this daemon
+	// exits, and a cancel or a handover is told so.
+	if !c.commitFire(f, ScheduleID(s)) {
+		return errFireWithdrawn
+	}
 	releaseHeld()
 
 	// NO ADDRESS: a scheduled drain has no successor. Clients read the absent
@@ -545,9 +607,6 @@ func (c *controller) fire(ctx context.Context, s wsm.DrainSchedule) error {
 		MintedAtMs: milliseconds(c.deps.Clock.Now()),
 	})
 	c.log.Info(opFire, "every workspace is quiet; announced the scheduled shutdown", fields)
-	c.mu.Lock()
-	c.spent = ScheduleID(s)
-	c.mu.Unlock()
 	if err := c.deps.Exit(ctx); err != nil {
 		c.mu.Lock()
 		c.spent = ""

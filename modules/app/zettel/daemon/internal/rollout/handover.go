@@ -153,14 +153,28 @@ type handoverSlot struct {
 // claimHandover claims the successor slot, or refuses naming what the
 // handover in flight is still waiting on. The slot is never emptied on
 // success: a handover that completes ends in this process's exit.
+//
+// THE SCHEDULED DRAIN STANDS ASIDE WITH THE CLAIM. A handover detaches each
+// session it moves, which a drain waiting for that workspace read as quiet:
+// it stopped the daemon with seven workspaces not yet transferred
+// (2026-12-23). A daemon already exiting for a schedule claims nothing.
 func (c *controller) claimHandover() (*handoverSlot, error) {
+	slot := &handoverSlot{}
 	c.mu.Lock()
-	defer c.unlock()
-	if c.handover == nil {
-		c.handover = &handoverSlot{}
-		return c.handover, nil
+	if c.handover != nil {
+		err := &ErrAlreadyRollingOut{WaitingOn: c.waitingLocked()}
+		c.unlock()
+		return nil, err
 	}
-	return nil, &ErrAlreadyRollingOut{WaitingOn: c.waitingLocked()}
+	c.handover = slot
+	c.unlock()
+	if err := c.deps.StandDrainAside(); err != nil {
+		c.mu.Lock()
+		c.handover = nil
+		c.unlock()
+		return nil, fmt.Errorf("rollout: claim the handover: %w", err)
+	}
+	return slot, nil
 }
 
 // abandonHandover ends a handover that FAILED before it was accepted: it stops
@@ -192,6 +206,7 @@ func (c *controller) abandonHandover(ctx context.Context, slot *handoverSlot, fi
 		c.handover = nil
 	}
 	c.unlock()
+	c.deps.StandDrainBack()
 	for _, ws := range slot.armed {
 		c.logTransition(opHandover, ws, "rendezvous", "armed", "unarmed", dlog.Context{"abandoned": true})
 	}
@@ -765,6 +780,15 @@ func (c *controller) transfer(ctx context.Context, ws wsm.Workspace, plan *hando
 		return failedTransfer(err, c.takeBack(ctx, ws.ID, lease, hadShim, nil, fields))
 	}
 
+	// THE HOLD GOES WITH THE CARRY that names it. The successor's drain
+	// releases it, so this daemon's exit must not: three adoptions failed on
+	// holds the exiting incumbent had released under them (2026-12-23). A
+	// restart keeps its holds: its replacement drains none, and they end with
+	// this process.
+	if !plan.restart && lease != "" {
+		c.deps.DB.HandOffLease(lease)
+	}
+
 	// DETACH, NEVER KILL. The shim keeps running and KEEPS its kernel lock
 	// through the whole handover; the lock is the shim's, and the successor
 	// dials the still-locked process. The watches close WITH the detach: the
@@ -866,7 +890,7 @@ func (c *controller) reclaim(ctx context.Context, ws ids.WorkspaceID, lease ids.
 	ctx = context.WithoutCancel(ctx)
 	claimed, holder, err := c.deps.DB.ClaimUnownedServing(ctx, ws, c.deps.Instance)
 	if err != nil {
-		c.log.Error(opTransfer, "could not take the workspace back: its serving ownership could not be claimed; its hold stays until this daemon's state handle closes",
+		c.log.Error(opTransfer, "could not take the workspace back: its serving ownership could not be claimed; a hold it handed off stays until the successor drains it or a later boot releases it",
 			dlog.WithCause(fields, err))
 		return false, fmt.Errorf("rollout: reclaim %q: claim serving: %w", ws, err)
 	}
@@ -874,6 +898,11 @@ func (c *controller) reclaim(ctx context.Context, ws ids.WorkspaceID, lease ids.
 		c.log.Info(opTransfer, "the successor already owns the workspace; nothing to take back",
 			dlog.Merge(fields, dlog.Context{"owner": string(holder)}))
 		return false, nil
+	}
+	// THE HOLD IS THIS DAEMON'S AGAIN with the workspace, so it ends with this
+	// process whatever becomes of its release below.
+	if lease != "" {
+		c.deps.DB.TakeBackLease(lease)
 	}
 	// THE NOTICE THAT IT MOVED IS WITHDRAWN with the move, when one went
 	// out. Left standing, it was replayed to the page reloaded back onto this

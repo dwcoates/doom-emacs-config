@@ -1879,6 +1879,16 @@ handle for its whole life. So:
   resolves it. A row the handle took and another process already released (the
   successor that adopted a handed-over workspace drains its quiesce hold) is
   gone, recorded at DEBUG. `run.go` records a failed close at ERROR.
+- **A handover's quiesce hold is handed off** (`wsm` `HandOffLease`) once the
+  carry names it: the successor's drain releases it, so the incumbent's close
+  leaves it standing. A workspace taken back takes its hold back
+  (`TakeBackLease`). A restart hands nothing off: its replacement drains no hold.
+- **A scheduled drain's exit is decided under one lock** (`drain/firing.go`): a
+  fire either commits to the exit or is withdrawn, by a cancel, a replacing
+  schedule, or a handover or restart claiming the rollout slot
+  (`rollout.Deps.StandDrainAside`). A withdrawn fire announces nothing and the
+  drain loop goes on. No schedule fires while an older daemon still runs
+  (`drain.Deps.EldersGone`).
 - **An incumbent's boot releases every lease its handle did not take**
   (`ForeignLeases`), after the merge recovery, one ERROR per lease with lease,
   holder, policy and workspace, and tells the queue. The boot claim is the
