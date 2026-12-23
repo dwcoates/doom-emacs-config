@@ -2,6 +2,7 @@ package pageheld
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"maps"
 	"slices"
@@ -766,5 +767,129 @@ func TestEachQuietMoveIsRecordedWithWhatEachPartyHolds(t *testing.T) {
 				t.Fatalf("record = %+v, found %v; want no page view and one Emacs page", rec, ok)
 			}
 		})
+	}
+}
+
+// daemonsRead scripts what each reading of the other running daemons answers,
+// in order.
+type daemonsRead struct {
+	others []string
+	err    error
+}
+
+// runReadings runs a table that a page view alone stands in, recording on LOG,
+// for one tick per reading after the first, which Run takes as it starts.
+func runReadings(t *testing.T, log *dlog.TestLogger, readings []daemonsRead) {
+	t.Helper()
+	next := 0
+	tab := New(&counts{}, log, WithOtherDaemons(func() ([]string, error) {
+		r := readings[next]
+		next++
+		return r.others, r.err
+	}))
+	view(tab, "a")
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	clk := clocktest.New(time.Unix(0, 0))
+	done := make(chan error, 1)
+	go func() { done <- tab.Run(ctx, clk) }()
+	<-clk.Asked
+	for i := range readings[1:] {
+		clk.Fire <- time.Unix(int64(60*(i+1)), 0)
+		<-clk.Asked
+	}
+	cancel()
+	<-done
+}
+
+func TestADisagreementIsConfirmedOnlyByTwoTicksWithNoOtherDaemonRunning(t *testing.T) {
+	alone := daemonsRead{}
+	split := daemonsRead{others: []string{"elder"}}
+	failed := daemonsRead{err: errors.New("sealed lock")}
+	tests := []struct {
+		name     string
+		readings []daemonsRead
+		want     bool
+	}{
+		{name: "the only daemon", readings: []daemonsRead{alone, alone, alone}, want: true},
+		{name: "another daemon runs throughout", readings: []daemonsRead{split, split, split, split}},
+		{name: "one tick after the other daemon ended", readings: []daemonsRead{split, split, alone}},
+		{name: "two ticks after the other daemon ended", readings: []daemonsRead{split, split, alone, alone}, want: true},
+		{name: "another daemon starts between the two ticks", readings: []daemonsRead{alone, alone, split, alone}},
+		{name: "a failed reading between the two ticks", readings: []daemonsRead{alone, alone, failed, alone}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			log := dlog.NewTestLogger()
+
+			// Act
+			runReadings(t, log, tt.readings)
+
+			// Assert
+			if _, warned := dlog.FindRecord(log.Records(), dlog.RecordQuery{Level: "warn", Operation: op}); warned != tt.want {
+				t.Fatalf("warned = %v, want %v; records %+v", warned, tt.want, log.Records())
+			}
+		})
+	}
+}
+
+func TestEachReadingOfTheOtherDaemonsThatMattersIsRecorded(t *testing.T) {
+	split := daemonsRead{others: []string{"elder"}}
+	tests := []struct {
+		name     string
+		readings []daemonsRead
+		level    string
+		message  string
+		others   []string
+		cause    any
+	}{
+		{name: "another daemon runs", readings: []daemonsRead{split}, level: "info", others: []string{"elder"},
+			message: "another daemon of this state root runs; the page views and Emacs's report may stand on different daemons, so nothing is compared"},
+		{name: "the other daemon ended", readings: []daemonsRead{split, {}}, level: "info",
+			message: "no other daemon of this state root runs any more; the page views and Emacs's report are compared again"},
+		{name: "the reading failed", readings: []daemonsRead{{err: errors.New("sealed lock")}}, level: "error", cause: "sealed lock",
+			message: "could not read which other daemons run; the page views and Emacs's report are not compared this tick"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			log := dlog.NewTestLogger()
+
+			// Act
+			runReadings(t, log, tt.readings)
+
+			// Assert
+			rec, ok := dlog.FindRecord(log.Records(), dlog.RecordQuery{Level: tt.level, Operation: op, Message: tt.message})
+			if !ok {
+				t.Fatalf("records = %+v, want %q", log.Records(), tt.message)
+			}
+			if others, _ := rec.Context["other_daemons"].([]string); !slices.Equal(others, tt.others) || rec.Context["cause"] != tt.cause || rec.Context["page_views"] != 1 {
+				t.Fatalf("context = %+v, want others %v, cause %v and one page view", rec.Context, tt.others, tt.cause)
+			}
+		})
+	}
+}
+
+func TestAStandingCauseWaitsForTheOtherDaemonsEndToClear(t *testing.T) {
+	// Arrange
+	running := []string(nil)
+	tab := New(&counts{}, dlog.NewTestLogger(), WithOtherDaemons(func() ([]string, error) { return running, nil }))
+	view(tab, "a")
+	tab.Tick()
+	tab.Tick()
+	running = []string{"successor"}
+	tab.readOtherDaemons()
+	tab.ViewGone("page-a")
+
+	// Act
+	split := tab.Tick()
+	running = nil
+	tab.readOtherDaemons()
+	alone := tab.Tick()
+
+	// Assert
+	if len(split.Cleared) != 0 || !slices.Equal(alone.Cleared, []Cause{ViewOnly}) {
+		t.Fatalf("cleared %v beside another daemon, then %v; want view_only cleared only once alone", split.Cleared, alone.Cleared)
 	}
 }

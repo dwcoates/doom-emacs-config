@@ -408,6 +408,33 @@ func Alive(addrPath, instance string) (bool, error) {
 	return false, nil
 }
 
+// RunningOthers answers the instances, other than SELF, that are running now,
+// sorted (OtherLives, Alive). It reaps nothing, so a leftover lock stays for
+// the reaper whose record its death is (LiveOthers): a reader that only asks
+// who runs uses this. A lock that cannot be probed is an error, never read as
+// free.
+func RunningOthers(addrPath, self string) ([]string, error) {
+	others, err := OtherLives(addrPath, self)
+	if err != nil {
+		return nil, err
+	}
+	var (
+		running []string
+		errs    []error
+	)
+	for _, instance := range others {
+		alive, err := Alive(addrPath, instance)
+		if err != nil {
+			errs = append(errs, err)
+			continue
+		}
+		if alive {
+			running = append(running, instance)
+		}
+	}
+	return running, errors.Join(errs...)
+}
+
 // AwaitGone returns once each of INSTANCES, daemons beside ADDRPATH, has
 // ended: it waits in the kernel for each one's life lock, never polling, and
 // judges each freed lock (reapHeld): a holder that ended without Release is

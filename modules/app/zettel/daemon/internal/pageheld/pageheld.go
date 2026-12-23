@@ -44,6 +44,18 @@
 // ends the views are the count again, and a disagreement has two whole ticks
 // from then to clear before it is recorded.
 //
+// WHILE ANOTHER DAEMON OF THIS STATE ROOT RUNS, NOTHING IS COMPARED EITHER
+// (WithOtherDaemons). A handover moves the two parties at different times: every
+// page view's stream moves to the successor when the transfer pass ends
+// (server.EndPageStreams), while Emacs keeps its host streams, and so its
+// reports, on the outgoing daemon until that daemon exits, which a busy
+// workspace can put off without bound. Between the two each daemon holds one
+// party only (2026-12-23 11:35:33 and 11:36:15, and again 12:05:12 and
+// 12:05:13: cause=emacs_only on the outgoing daemon and cause=view_only on its
+// successor, for the same pages). The count still follows the views, so each
+// page is counted once, by the daemon its view's stream stands on. A
+// disagreement has two whole ticks from the other daemon's end to clear.
+//
 // EACH PAGE VIEW'S PROCESS stands with Emacs's report of the page (Processes):
 // the Resource Manager's footprint records and the stall beat name the page
 // each web content process holds from it.
@@ -209,6 +221,12 @@ type Table struct {
 	standing map[Cause]bool
 	// quiet is whether the lid-closed quiet state stands (WithQuiet).
 	quiet bool
+	// otherDaemons answers the other daemons of this state root running now
+	// (WithOtherDaemons).
+	otherDaemons func() ([]string, error)
+	// split is whether another daemon ran at the last reading, so each daemon
+	// may hold one party only.
+	split bool
 }
 
 // Option adjusts a table at construction.
@@ -219,6 +237,13 @@ type Option func(*Table)
 // the table is never quiet.
 func WithQuiet(g *viewquiet.Gate) Option {
 	return func(t *Table) { g.Follow("page_views", t.followQuiet) }
+}
+
+// WithOtherDaemons makes the table read, through RUNNING, which other daemons of
+// this state root run now, as Run starts and before every tick: while one does
+// nothing is compared. Without it the table is taken to be the only daemon's.
+func WithOtherDaemons(running func() ([]string, error)) Option {
+	return func(t *Table) { t.otherDaemons = running }
 }
 
 // New answers an empty table that counts its changes through TELEMETRY and
@@ -240,6 +265,7 @@ func New(telemetry Telemetry, log dlog.Logger, opts ...Option) *Table {
 		emacsChanged: map[Page]struct{}{},
 		pending:      map[Page]Cause{},
 		standing:     map[Cause]bool{},
+		otherDaemons: func() ([]string, error) { return nil, nil },
 	}
 	for _, opt := range opts {
 		opt(t)
@@ -268,6 +294,34 @@ func (t *Table) followQuiet(quiet bool) {
 func (t *Table) restartLocked() {
 	t.pending = map[Page]Cause{}
 	t.emacsChanged = map[Page]struct{}{}
+}
+
+// readOtherDaemons reads whether another daemon of this state root runs, and
+// records each change. Each change, and each reading that failed, drops what
+// the last tick found. It answers false when the reading failed: whether the
+// two parties are both here is then unknown, so the caller compares nothing.
+func (t *Table) readOtherDaemons() bool {
+	others, err := t.otherDaemons()
+	split := len(others) > 0
+	t.mu.Lock()
+	changed := err == nil && split != t.split
+	if err == nil {
+		t.split = split
+	}
+	if err != nil || changed {
+		t.restartLocked()
+	}
+	fields := dlog.Context{"page_views": len(t.views), "emacs_pages": len(t.held), "other_daemons": others}
+	t.mu.Unlock()
+	switch {
+	case err != nil:
+		t.log.Error(op, "could not read which other daemons run; the page views and Emacs's report are not compared this tick", dlog.WithCause(fields, err))
+	case changed && split:
+		t.log.Info(op, "another daemon of this state root runs; the page views and Emacs's report may stand on different daemons, so nothing is compared", fields)
+	case changed:
+		t.log.Info(op, "no other daemon of this state root runs any more; the page views and Emacs's report are compared again", fields)
+	}
+	return err == nil
 }
 
 // Loaded records PAGE just loaded for REASON in PROCESS, and counts the load.
@@ -460,9 +514,15 @@ func (t *Table) settleLocked() {
 
 // Run compares the two parties every TickEvery on CLOCK until CTX ends,
 // recording each cause that begins at WARN, once, with both sets, and its
-// clearing at INFO.
+// clearing at INFO. Which other daemons run is read as it starts and before
+// every tick (WithOtherDaemons).
 func (t *Table) Run(ctx context.Context, c clock.Clock) error {
-	return clock.Repeat(ctx, c, TickEvery, TickEvery, func(context.Context) { t.record(t.Tick()) })
+	t.readOtherDaemons()
+	return clock.Repeat(ctx, c, TickEvery, TickEvery, func(context.Context) {
+		if t.readOtherDaemons() {
+			t.record(t.Tick())
+		}
+	})
 }
 
 func (t *Table) record(check Check) {
@@ -490,12 +550,13 @@ func (t *Table) record(check Check) {
 // Each cause begins once, while any of its workspaces stands, and clears once
 // no workspace disagrees that way.
 //
-// While the quiet state stands a tick settles nothing: no cause begins, and
-// one already standing stays until a waking tick.
+// While the quiet state stands, or another daemon runs, a tick settles
+// nothing: no cause begins, and one already standing stays until a tick that
+// compares.
 func (t *Table) Tick() Check {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	if t.quiet {
+	if t.quiet || t.split {
 		return Check{}
 	}
 	now := t.disagreementsLocked()
