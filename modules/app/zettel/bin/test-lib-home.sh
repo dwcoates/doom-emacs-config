@@ -73,14 +73,17 @@ test_a_relative_state_directory_is_refused() {
 }
 
 # Only the resolvers and the contract spell a default path. The rename tooling
-# the investigations and the changelog describe the old layout, and generated files hold none
-# of ours.
+# the investigations and the changelog describe the old layout. Generated output is not
+# read: node_modules, dist, and every dot-directory, which in this module is
+# only ever a tool's cache or build output (.build, .vite-cache,
+# .typecheck-cache). Vite's cache names modules by their absolute path in the
+# node store, which failed this scan on a merge gate (2026-12-23).
 test_no_other_file_joins_a_default_path_of_its_own() {
     local hits
     hits="$(grep -rnE '\.claude-emacs|\.cache/zettel|"\.cache", "zettel"|XDG_CACHE_HOME[^_]*zettel|Application Support/Zettel|\.local/share/zettel' "$MODULE_DIR" \
         --include='*.go' --include='*.ts' --include='*.mjs' --include='*.el' --include='*.sh' --include='*.swift' --include='*.json' \
         --include='*.yml' --include='*.md' --include='*.org' \
-        --exclude-dir=node_modules --exclude-dir=dist --exclude-dir=.build --exclude-dir=rename --exclude-dir=investigations --exclude=REMEDIATION-CHANGELOG.md \
+        --exclude-dir=node_modules --exclude-dir=dist --exclude-dir='.[!.]*' --exclude-dir=rename --exclude-dir=investigations --exclude=REMEDIATION-CHANGELOG.md \
         | grep -vE '/(proto/vocab/home\.json|agent-shim/logging/(go/zettelhome/[a-z_]+\.go|ts/home\.ts)|bin/(test-)?lib-home\.sh|lisp/home\.el|launcher/Sources/ZettelLauncher/Home\.swift):' || true)"
     if [ -z "$hits" ]; then
         pass "every default path is resolved by the runtime's one resolver"
