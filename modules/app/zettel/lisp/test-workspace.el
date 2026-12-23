@@ -4351,7 +4351,7 @@ recorded."
     (let (warned)
       (cl-letf (((symbol-function 'zettel-workspace--ws-current-name) (lambda () "elsewhere"))
                 ((symbol-function 'zettel-workspace--ws-open-p) (lambda (_) t))
-                ((symbol-function 'zettel-workspace--warn) (lambda (&rest _) (setq warned t)))
+                ((symbol-function 'zettel-workspace--emit-warn) (lambda (&rest _) (setq warned t)))
                 ((symbol-function 'zettel-workspace--ws-switch)
                  (lambda (&rest _) (error "Switch failed"))))
         ;; Act / Assert
@@ -4365,7 +4365,7 @@ recorded."
     (let (warned)
       (cl-letf (((symbol-function 'zettel-workspace--ws-current-name) (lambda () "elsewhere"))
                 ((symbol-function 'zettel-workspace--ws-open-p) (lambda (_) nil))
-                ((symbol-function 'zettel-workspace--warn) (lambda (&rest _) (setq warned t)))
+                ((symbol-function 'zettel-workspace--emit-warn) (lambda (&rest _) (setq warned t)))
                 ((symbol-function 'zettel-workspace--ws-switch)
                  (lambda (&rest _) (error "main is not an available workspace"))))
         ;; Act

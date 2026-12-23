@@ -116,9 +116,21 @@ Owner rule, 2026-10-14. A table test runs the cases that reach distinct behavior
   - `library/` holds the user's own documents: the knowledge graph, the threads and the settings.
   - `bin/`, `log/`, `sock/`, `run/`, `store/`, `metrics/` and `profiles/` are the services'.
 - The daemon sets `ZETTEL_HOME` for every process it starts, so a session's shell always has it.
-- `proto/vocab/home.json` is the contract, and each runtime has ONE resolver asserted against it: `zettelhome` (Go), `home.ts`, `lib-home.sh`, `home.el`, `Home.swift`. A manifest writes `{zettel}` and `{state}`.
+- `proto/vocab/home.json` is the contract, and each runtime has ONE resolver asserted against it: `zettelhome` (Go), `home.ts`, `lib-home.sh`, `home.el`, `Home.swift`. A manifest writes `{zettel}`, `{state}` and `{metrics-port}`.
   - No other file spells a default path, which `bin/test-lib-home.sh` scans for.
 - The macOS default holds a space, so every shell expansion of a path is quoted.
+
+### An install in a home of its own stands beside the default one
+
+- A `ZETTEL_HOME` other than the platform's default is a second install, which shares nothing with the first.
+  - Its service labels, its apps' bundle identifier and its Emacs's `server-name` end in a suffix, `.` and 8 hex digits of its path's SHA-256.
+  - Its apps stand in `$ZETTEL_HOME/Applications`, and its metrics store listens on a port derived from the same digits (`{metrics-port}`).
+  - Code and manifests always name the BASE label; the suffix is added in one place per runtime (`deploy.InstallLabels` in Go, `LABEL_SUFFIX` in `bin/requirements.sh`).
+- What one machine or one user has only one of is the default home's: skill links, the `zettel` command, git hooks, the sudo grant and app permissions. `bin/requirements.sh` reports each as left to that install.
+- One machine has one keeper of its lid-closed operation. The first `zettel-wifi` to start holds a kernel lock on the user's home directory, and any other install's stands by until it ends (`persistentwifi.HoldMachine`).
+- `ZETTEL_DEFAULT_CONFIG_DIR` names the Claude config root an install's services read, in place of `~/.claude`.
+- A daemon registers the repository it was built from, so a second install runs from a clone of its own, never from a worktree of the first one's repository.
+- `scripts/storage-move/verify.sh` is the worked example: it builds the commit it stands on, runs one turn on the fake vendor beside the running install, and removes it all.
 
 ## Elisp layout
 
