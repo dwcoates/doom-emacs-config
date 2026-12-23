@@ -23,6 +23,7 @@ APPLY="${ZETTEL_RENAME_APPLY:-$THIS_DIR/apply.sh}"
 readonly LAST_OLD=5185a23580
 readonly BASE_REF=refs/zettel/rename-base
 readonly TARGET=master
+readonly OLD_MODULE=modules/app/agent-repl
 
 refuse() { printf 'bring-branch.sh: %s\n' "$*" >&2; exit 2; }
 
@@ -34,7 +35,12 @@ git merge-base --is-ancestor "$LAST_OLD" HEAD \
     || refuse "the branch does not contain $LAST_OLD, the last commit before the rename; git merge it first"
 
 "$APPLY" "$PWD"
-git add -A
+# The renamed files took their .gitignore rules with them, so the build output
+# still under the old path is ignored no longer: only the tracked files' own
+# changes are staged there, never a new file (2026-12-23: 12,010 build files
+# were committed on the first branch brought through).
+git add -u -- :/
+git add -A -- :/ ":(top,exclude)$OLD_MODULE"
 git commit -q -m "rename: this branch's tree, renamed (scripts/rename/apply.sh)"
 
 rc=0

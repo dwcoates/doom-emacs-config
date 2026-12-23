@@ -103,6 +103,12 @@ brings() {
 brings "bring-branch: a repository without the renamed base is refused" 2 "rename-base does not exist" "rev-parse -q" NO_BASE=1
 brings "bring-branch: a branch without the last old commit is refused before it is renamed" 2 "does not contain" "merge-base --is-ancestor" NOT_MERGED=1
 brings "bring-branch: a clean merge is committed" 0 "renamed and merged with master" "commit -q -m merge(master)"
+# Nothing new under the old path is ever staged: what stays there was ignored.
+if grep -qxF 'add -u -- :/' "$TMP/calls" && [ "$(grep '^add -A' "$TMP/calls")" = 'add -A -- :/ :(top,exclude)modules/app/agent-repl' ]; then
+    pass "bring-branch: build output left at the old path is not committed"
+else
+    fail "bring-branch: build output left at the old path is not committed" "$(cat "$TMP/calls")"
+fi
 brings "bring-branch: conflicts are named and left for the author" 1 "lisp/a.el" "rev-parse master" CONFLICTS=lisp/a.el MERGE_RC=1
 brings "bring-branch: a merge git could not make changes nothing more" 128 "merge-tree failed (exit 128)" "merge-tree --write-tree" MERGE_RC=128
 if [ "$(cat "$TMP/calls.merge-head")" = MASTER ]; then
