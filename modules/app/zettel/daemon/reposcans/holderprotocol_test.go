@@ -6,6 +6,7 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+	"zettel/daemon/reposcans/internal/repofiles"
 )
 
 // holderSpellings are what speaking the socket holder's control protocol by
@@ -29,7 +30,7 @@ func TestOnlyTheSocketHolderPackageSpeaksItsProtocol(t *testing.T) {
 	var offenders []string
 
 	// Act
-	err = filepath.WalkDir(root, func(path string, d os.DirEntry, err error) error {
+	err = repofiles.WalkDir(root, func(path string, d os.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}

@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"zettel/daemon/reposcans/internal/repofiles"
 
 	"zettel/daemon/internal/health"
 	"zettel/daemon/reposcans/internal/sourcescan"
@@ -202,7 +203,7 @@ func edgeConsts(t *testing.T) map[string]string {
 func productionSources(t *testing.T) map[string]string {
 	t.Helper()
 	out := map[string]string{}
-	err := filepath.WalkDir(sourcescan.DaemonRoot(t), func(path string, d fs.DirEntry, err error) error {
+	err := repofiles.WalkDir(sourcescan.DaemonRoot(t), func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}

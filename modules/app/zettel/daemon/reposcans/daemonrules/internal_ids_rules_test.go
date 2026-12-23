@@ -6,10 +6,10 @@ import (
 	"go/token"
 	"io/fs"
 	"os"
-	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
+	"zettel/daemon/reposcans/internal/repofiles"
 
 	"zettel/daemon/reposcans/internal/sourcescan"
 )
@@ -26,7 +26,7 @@ func TestNoPackageHandRollsOptional(t *testing.T) {
 	var offenders []string
 
 	// Act
-	err := filepath.WalkDir("..", func(path string, d fs.DirEntry, err error) error {
+	err := repofiles.WalkDir("..", func(path string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
 			return err
 		}
@@ -61,7 +61,7 @@ func TestNoPackageHandRollsStrings(t *testing.T) {
 	fset := token.NewFileSet()
 
 	// Act
-	err := filepath.WalkDir("..", func(path string, d fs.DirEntry, err error) error {
+	err := repofiles.WalkDir("..", func(path string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") || strings.HasSuffix(path, "ids/ids.go") {
 			return err
 		}

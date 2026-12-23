@@ -4,10 +4,10 @@ import (
 	"go/ast"
 	"go/token"
 	"os"
-	"path/filepath"
 	"regexp"
 	"slices"
 	"testing"
+	"zettel/daemon/reposcans/internal/repofiles"
 
 	"zettel/daemon/reposcans/internal/sourcescan"
 )
@@ -87,7 +87,7 @@ func TestLapseWritesHaveOneHome(t *testing.T) {
 func TestQueuedEdgesAreAppliedOnlyThroughApplyQueued(t *testing.T) {
 	sourcescan.InPackage(t, internalCachelapseDir)
 	// Arrange
-	files, err := filepath.Glob("*_test.go")
+	files, err := repofiles.Glob("*_test.go")
 	if err != nil {
 		t.Fatalf("Glob: %v", err)
 	}

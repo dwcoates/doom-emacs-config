@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"zettel/daemon/reposcans/internal/repofiles"
 
 	"zettel/daemon/reposcans/internal/sourcescan"
 )
@@ -39,7 +40,7 @@ type closureLister func(dir string) ([]string, error)
 // serviceCommands enumerates every command under root/cmd except the daemon's,
 // so a new service is covered without being registered anywhere.
 func serviceCommands(root string) ([]string, error) {
-	entries, err := os.ReadDir(filepath.Join(root, "cmd"))
+	entries, err := repofiles.ReadDir(filepath.Join(root, "cmd"))
 	if err != nil {
 		return nil, err
 	}

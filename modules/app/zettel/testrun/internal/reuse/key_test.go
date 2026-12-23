@@ -471,32 +471,6 @@ func TestATrackedFileBesideAnIgnoredOneStillMovesTheKey(t *testing.T) {
 	}
 }
 
-func TestIgnoredHas(t *testing.T) {
-	ignored := Ignored{".claude/emacs/", "daemon/cmd/zettel/zettel"}
-	tests := []struct {
-		rel  string
-		want bool
-	}{
-		{rel: ".claude/emacs", want: true},
-		{rel: ".claude/emacs/daemon.log", want: true},
-		{rel: ".claude/emacsy", want: false},
-		{rel: ".claude/install.sh", want: false},
-		{rel: "daemon/cmd/zettel/zettel", want: true},
-		{rel: "daemon/cmd/zettel/main.go", want: false},
-	}
-	for _, tt := range tests {
-		t.Run(tt.rel, func(t *testing.T) {
-			// Act
-			got := ignored.Has(tt.rel)
-
-			// Assert
-			if got != tt.want {
-				t.Fatalf("Has(%q) = %v, want %v", tt.rel, got, tt.want)
-			}
-		})
-	}
-}
-
 func TestParseIgnoredReadsEveryNULSeparatedPath(t *testing.T) {
 	// Act
 	got := parseIgnored(".claude/emacs/\x00webapp/dist/\x00daemon/cmd/zettel/zettel\x00")

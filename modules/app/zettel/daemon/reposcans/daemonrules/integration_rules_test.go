@@ -4,10 +4,10 @@ import (
 	"bytes"
 	"fmt"
 	"os"
-	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
+	"zettel/daemon/reposcans/internal/repofiles"
 
 	"zettel/daemon/reposcans/internal/sourcescan"
 )
@@ -18,7 +18,7 @@ const integrationDir = "integration"
 func TestEveryStrayCheckGoesThroughRequireNoStrays(t *testing.T) {
 	sourcescan.InPackage(t, integrationDir)
 	// Arrange.
-	files, err := filepath.Glob("*_test.go")
+	files, err := repofiles.Glob("*_test.go")
 	if err != nil {
 		t.Fatalf("glob the package's tests: %v", err)
 	}
@@ -48,7 +48,7 @@ func TestNoTestHandRollsTheBootWifiStanding(t *testing.T) {
 	sourcescan.InPackage(t, integrationDir)
 	// Arrange: the predicate's body, assembled so this file does not hold it.
 	predicate := "GetPersistentWifi()" + ".GetLidOpen() != nil"
-	files, err := filepath.Glob("*_test.go")
+	files, err := repofiles.Glob("*_test.go")
 	if err != nil || len(files) == 0 {
 		t.Fatalf("list the package's test files = %v, %v, want them", files, err)
 	}
@@ -75,7 +75,7 @@ func TestTheDurableQueueIsReadThroughOneHelper(t *testing.T) {
 	// Arrange: the suite's TEST sources, which is where the helper and every
 	// read it replaces live (the suite has no production source, so
 	// sourcescan.Production, which skips tests, does not apply).
-	entries, err := os.ReadDir(".")
+	entries, err := repofiles.ReadDir(".")
 	if err != nil {
 		t.Fatalf("list the suite's sources: %v", err)
 	}
@@ -108,7 +108,7 @@ func TestTheDurableQueueIsReadThroughOneHelper(t *testing.T) {
 func TestEveryAwaitOfAMergesEndReadsIsMergeTerminal(t *testing.T) {
 	sourcescan.InPackage(t, integrationDir)
 	// Arrange.
-	files, err := filepath.Glob("*_test.go")
+	files, err := repofiles.Glob("*_test.go")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -131,7 +131,7 @@ func TestEveryAwaitOfAMergesEndReadsIsMergeTerminal(t *testing.T) {
 func TestNoRPCAssertionReadsAResponseAfterAFailedCall(t *testing.T) {
 	sourcescan.InPackage(t, integrationDir)
 	// Arrange.
-	files, err := filepath.Glob("*_test.go")
+	files, err := repofiles.Glob("*_test.go")
 	if err != nil {
 		t.Fatalf("Glob: %v", err)
 	}
@@ -187,7 +187,7 @@ func TestEveryScriptedClaudeIsWrittenByOneHelper(t *testing.T) {
 func TestEveryFeedReopenLoopIsOpenFeedUntil(t *testing.T) {
 	sourcescan.InPackage(t, integrationDir)
 	// Arrange.
-	entries, err := os.ReadDir(".")
+	entries, err := repofiles.ReadDir(".")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -7,6 +7,7 @@ import (
 	"sort"
 	"strings"
 	"testing"
+	"zettel/daemon/reposcans/internal/repofiles"
 )
 
 // runbookCeilingBytes is the size a runbook may not pass: 1.5k tokens at about
@@ -32,7 +33,7 @@ func skillRunbookFindings(t *testing.T, skillDir string) []string {
 	if err != nil {
 		t.Fatalf("read the router %s/SKILL.md: %v", skillDir, err)
 	}
-	entries, err := os.ReadDir(filepath.Join(skillDir, "runbooks"))
+	entries, err := repofiles.ReadDir(filepath.Join(skillDir, "runbooks"))
 	if err != nil {
 		t.Fatalf("read %s/runbooks: %v", skillDir, err)
 	}

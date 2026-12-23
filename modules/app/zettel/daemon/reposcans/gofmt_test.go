@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"zettel/daemon/reposcans/internal/repofiles"
 )
 
 // unformattedGoFiles answers every .go file under root that gofmt would
@@ -18,7 +19,7 @@ import (
 // A file gofmt cannot parse is an error naming it, never a clean file.
 func unformattedGoFiles(root string) ([]string, error) {
 	var out []string
-	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
+	err := repofiles.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}

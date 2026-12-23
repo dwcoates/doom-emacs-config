@@ -51,6 +51,16 @@ func Derive(d Deps, s roster.Suite, u suites.Units, check bool) (SuiteUnits, err
 			return SuiteUnits{}, err
 		}
 	}
+	if s.Reuse.SourcesOnly {
+		for _, unit := range su.Units {
+			if unit.Set == nil {
+				continue
+			}
+			if err := unit.Set.Refuse(d.Ignored); err != nil {
+				return SuiteUnits{}, fmt.Errorf("reuse: %s's unit %s: %w", s.Name, unit.Name, err)
+			}
+		}
+	}
 	// The envelope holds every unit's inputs too, so an infra unit (a build
 	// that bundles what the units import) reads whatever they do.
 	for _, unit := range su.Units {
@@ -511,28 +521,79 @@ func memberDesc(s roster.Suite, member string, extra ...string) string {
 // import.meta.url)` (ImportGraph.ReadTrees), answering set. suite, batch and
 // members name the failure.
 func addVitestGraph(graph *ImportGraph, set *InputSet, roots []string, suite, batch string, members []string) (*InputSet, error) {
+	if err := addImportGraph(graph, set, roots); err != nil {
+		return nil, fmt.Errorf("reuse: %s's batch %s (%s): %w", suite, batch, strings.Join(members, ", "), err)
+	}
+	return set, nil
+}
+
+// addImportGraph adds to set the import closure of roots, the directory of
+// every file in it, and every tree a file of the closure walks.
+func addImportGraph(graph *ImportGraph, set *InputSet, roots []string) error {
 	files, err := graph.Closure(roots)
 	if err != nil {
-		return nil, fmt.Errorf("reuse: %s's batch %s (%s): %w", suite, batch, strings.Join(members, ", "), err)
+		return err
 	}
 	for _, f := range files {
 		if err := set.AddFile(f); err != nil {
-			return nil, err
+			return err
 		}
 		if err := set.AddDir(path.Dir(f)); err != nil {
-			return nil, err
+			return err
 		}
 	}
 	trees, err := graph.ReadTrees(files)
 	if err != nil {
-		return nil, fmt.Errorf("reuse: %s's batch %s (%s): %w", suite, batch, strings.Join(members, ", "), err)
+		return err
 	}
 	for _, t := range trees {
 		if err := set.AddTree(t); err != nil {
-			return nil, err
+			return err
 		}
 	}
-	return set, nil
+	return nil
+}
+
+// addDeclaredImports adds to set the import graph of the roster's Imports: a
+// file is its own root, and every script file under a "/"-ended directory is
+// one, but for what git ignores.
+func addDeclaredImports(d Deps, set *InputSet, imports []string) error {
+	var roots []string
+	for _, p := range imports {
+		rel, tree, err := RepoPath(d, p)
+		if err != nil {
+			return err
+		}
+		if !tree {
+			roots = append(roots, rel)
+			continue
+		}
+		before := len(roots)
+		err = filepath.WalkDir(filepath.Join(d.Repo, filepath.FromSlash(rel)), func(abs string, e fs.DirEntry, err error) error {
+			if err != nil {
+				return err
+			}
+			f, err := filepath.Rel(d.Repo, abs)
+			if err != nil {
+				return err
+			}
+			f = filepath.ToSlash(f)
+			switch {
+			case e.IsDir() && d.Ignored.Has(f+"/"):
+				return fs.SkipDir
+			case !e.IsDir() && !d.Ignored.Has(f) && scannedExts[path.Ext(f)]:
+				roots = append(roots, f)
+			}
+			return nil
+		})
+		if err != nil {
+			return fmt.Errorf("the imports directory %q: %w", p, err)
+		}
+		if len(roots) == before {
+			return fmt.Errorf("the imports directory %q holds no script file", p)
+		}
+	}
+	return addImportGraph(NewImportGraph(d.Repo), set, roots)
 }
 
 // VITEST. Each batch of test files (suites.BatchFiles) is one unit, named by

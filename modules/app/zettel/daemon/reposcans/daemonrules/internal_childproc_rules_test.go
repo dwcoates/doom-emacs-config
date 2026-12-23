@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"zettel/daemon/reposcans/internal/repofiles"
 
 	"zettel/daemon/reposcans/internal/sourcescan"
 )
@@ -164,7 +165,7 @@ func TestEveryCapturedRunGoesThroughRun(t *testing.T) {
 func TestTheSourceScansShareOneWalk(t *testing.T) {
 	sourcescan.InPackage(t, internalChildprocDir)
 	// Arrange
-	matches, err := filepath.Glob("*_test.go")
+	matches, err := repofiles.Glob("*_test.go")
 	if err != nil {
 		t.Fatalf("glob: %v", err)
 	}
@@ -180,7 +181,7 @@ func TestTheSourceScansShareOneWalk(t *testing.T) {
 		if err != nil {
 			t.Fatalf("read %s: %v", name, err)
 		}
-		if strings.Contains(string(raw), "filepath.WalkDir(") || strings.Contains(string(raw), "parser.ParseFile(") {
+		if strings.Contains(string(raw), ".WalkDir(") || strings.Contains(string(raw), "parser.ParseFile(") {
 			offenders = append(offenders, name)
 		}
 	}

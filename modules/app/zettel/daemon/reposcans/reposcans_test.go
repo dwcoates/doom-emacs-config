@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"zettel/daemon/reposcans/internal/repofiles"
 
 	"zettel/daemon/internal/merge"
 	"zettel/testrun/roster"
@@ -98,7 +99,7 @@ func TestEveryVitestSuiteIsSelectedByEveryTreeItImports(t *testing.T) {
 		}
 		suiteDir := filepath.Join(root, suite.Path)
 		for _, sub := range []string{"src", "test"} {
-			err := filepath.WalkDir(filepath.Join(suiteDir, sub), func(path string, d os.DirEntry, err error) error {
+			err := repofiles.WalkDir(filepath.Join(suiteDir, sub), func(path string, d os.DirEntry, err error) error {
 				if err != nil {
 					return err
 				}
@@ -177,7 +178,7 @@ func TestNoSystemsIntegrationSuiteRunsAnotherSystem(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.dir, func(t *testing.T) {
 			// Act.
-			err := filepath.WalkDir(filepath.Join(root, tt.dir), func(path string, d os.DirEntry, err error) error {
+			err := repofiles.WalkDir(filepath.Join(root, tt.dir), func(path string, d os.DirEntry, err error) error {
 				if err != nil {
 					return err
 				}
@@ -236,7 +237,7 @@ func TestRosterwalkIsTheOnlyChildWalk(t *testing.T) {
 	lists := childGetters(t, generated)
 
 	// Act.
-	err = filepath.WalkDir(root, func(path string, d os.DirEntry, err error) error {
+	err = repofiles.WalkDir(root, func(path string, d os.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
@@ -301,7 +302,7 @@ func TestTheStoreAndEveryFakeValidateThroughThisPackage(t *testing.T) {
 		}
 	}
 	// Assert: no other file restates the empty-batch rule.
-	err = filepath.WalkDir(root, func(path string, d os.DirEntry, err error) error {
+	err = repofiles.WalkDir(root, func(path string, d os.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
@@ -335,7 +336,7 @@ func TestTestsNameArmsOnlyThroughOneofarm(t *testing.T) {
 
 	// Act.
 	for _, dir := range []string{"e2e", filepath.Join("daemon", "integration")} {
-		err := filepath.WalkDir(filepath.Join(root, dir), func(path string, d os.DirEntry, err error) error {
+		err := repofiles.WalkDir(filepath.Join(root, dir), func(path string, d os.DirEntry, err error) error {
 			if err != nil {
 				return err
 			}
@@ -375,7 +376,7 @@ func TestNoSuiteSpellsTheServingPredicateItself(t *testing.T) {
 	// Act
 	// The daemon's integration tree and the e2e suite's, from the module root.
 	for _, root := range []string{filepath.Join("..", "integration"), filepath.Join("..", "..", "e2e")} {
-		err := filepath.WalkDir(root, func(path string, entry os.DirEntry, walkErr error) error {
+		err := repofiles.WalkDir(root, func(path string, entry os.DirEntry, walkErr error) error {
 			if walkErr != nil {
 				return walkErr
 			}
@@ -412,7 +413,7 @@ func TestSingletonServicesBindThroughTheSharedHelper(t *testing.T) {
 	handRolled := regexp.MustCompile(`net\.Listen\("unix"`)
 	scanned := 0
 	for _, dir := range []string{"agent-shim/shim-store", "agent-shim/claude/shim-sidecar", "learn"} {
-		err := filepath.WalkDir(filepath.Join(root, dir), func(path string, d os.DirEntry, err error) error {
+		err := repofiles.WalkDir(filepath.Join(root, dir), func(path string, d os.DirEntry, err error) error {
 			if err != nil {
 				return err
 			}
@@ -459,7 +460,7 @@ func TestChildgroupIsTheOnlyRepositorySelectorList(t *testing.T) {
 	var offenders []string
 
 	// Act.
-	err = filepath.WalkDir(root, func(path string, d os.DirEntry, err error) error {
+	err = repofiles.WalkDir(root, func(path string, d os.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}

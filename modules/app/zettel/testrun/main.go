@@ -65,6 +65,7 @@ import (
 	"zettel/testrun/reap"
 	"zettel/testrun/roster"
 	"zettel/testrun/seatwait"
+	"zettel/testrun/testenv"
 )
 
 func main() {
@@ -462,6 +463,12 @@ func runIn(ctx context.Context, log *run.Log, args cli.Args, self, histPath, roo
 		log.Errorf("%v", err)
 		return 1
 	}
+	// What git ignores, for the suites whose tests read sources alone.
+	ignoredList := filepath.Join(work, "ignored.json")
+	if err := testenv.WriteIgnored(ignoredList, testenv.IgnoredList{Repo: reuseDeps.Repo, Ignored: reuseDeps.Ignored}); err != nil {
+		log.Errorf("%v", err)
+		return 1
+	}
 	ctx, stop := signal.NotifyContext(ctx, syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 	var emitter *events.Emitter
@@ -560,6 +567,7 @@ func runIn(ctx context.Context, log *run.Log, args cli.Args, self, histPath, roo
 		Git:         gitinfo.Head,
 		Self:        self,
 		Work:        work,
+		IgnoredList: ignoredList,
 		Pid:         os.Getpid(),
 		RunLog:      os.Getenv(ramdisk.EnvRunLog),
 		Metrics:     metricsTarget,

@@ -316,6 +316,12 @@ func TestCheck(t *testing.T) {
 			"s declares Batch max 4 min 0"},
 		{"a batching whose min is above its max", Suite{Name: "s", Kind: ERT, Reuse: &Reuse{}, Batch: &Batching{Max: 4, Min: 5}},
 			"min no more than max"},
+		{"a Go suite reading sources alone", Suite{Name: "s", Kind: GoModule, Reuse: &Reuse{SourcesOnly: true}}, ""},
+		{"a whole-suite unit's imports", Suite{Name: "s", Kind: E2E, Reuse: &Reuse{Imports: []string{"web/test/"}}}, ""},
+		{"imports on a suite of many units", Suite{Name: "s", Kind: Vitest, Reuse: &Reuse{Imports: []string{"web/test/"}}},
+			"s declares Imports, which only a suite that is one unit reads"},
+		{"a suite of another kind reading sources alone", Suite{Name: "s", Kind: E2E, Reuse: &Reuse{SourcesOnly: true}},
+			"s declares SourcesOnly, but only a Go suite's tests are told what git ignores"},
 		{"an ERT suite's own files", Suite{Name: "s", Kind: ERT, Reuse: &Reuse{}, ERTFiles: "test-rules-*.el"}, ""},
 		{"own files on a suite that is not ERT", Suite{Name: "s", Kind: Vitest, Reuse: &Reuse{}, ERTFiles: "test-rules-*.el"},
 			"s declares ERTFiles, but only an ERT suite's files are chosen by a glob"},
@@ -738,5 +744,47 @@ func TestEveryRuleSuiteRunsInEveryRunThatSelectsIt(t *testing.T) {
 				t.Fatalf("rule suite %s runs only under condition %d", s.Name, s.Runs)
 			}
 		})
+	}
+}
+
+func TestTheE2ESuiteDeclaresEveryKindOfInputItsWorldsRead(t *testing.T) {
+	// Arrange
+	suite, ok := Lookup("e2e")
+	if !ok || suite.Reuse == nil {
+		t.Fatal("the e2e suite declares no inputs")
+	}
+	kinds := []string{"e2e/", "agent-shim/claude/shim/src/", "agent-shim/claude/shim/package-lock.json",
+		"webapp/src/", "webapp/package-lock.json", "prompts/", "skills/", "bin/ensure-e2e-deps.sh"}
+
+	// Act, Assert
+	for _, want := range kinds {
+		if !slices.Contains(suite.Reuse.Inputs, want) {
+			t.Errorf("the e2e suite does not declare %s", want)
+		}
+	}
+	// A script or config handed to node is declared by its import graph, so a
+	// module it starts importing is an input without a roster edit.
+	for _, want := range []string{"agent-shim/claude/shim/build.mjs", "webapp/vite.config.ts", "webapp/vitest.webapp-layer.config.ts",
+		"webapp/test/webapp-layer/", "webapp/test/setup-shared-integration.ts"} {
+		if !slices.Contains(suite.Reuse.Imports, want) {
+			t.Errorf("the e2e suite does not import %s", want)
+		}
+	}
+}
+
+func TestTheRepoScansReadSourcesAloneAndDeclareTheirTrees(t *testing.T) {
+	// Arrange
+	suite, ok := Lookup("repo-scans")
+	if !ok || suite.Reuse == nil {
+		t.Fatal("repo-scans declares no inputs")
+	}
+
+	// Act
+	root, rules := suite.Reuse.Units["."], suite.Reuse.Units["daemonrules"]
+
+	// Assert: the root package walks the whole module; the daemon's rules,
+	// its own tree.
+	if !suite.Reuse.SourcesOnly || !slices.Contains(root, "./") || !slices.Contains(rules, "daemon/") || slices.Contains(rules, "./") {
+		t.Fatalf("repo-scans declares SourcesOnly=%v, root %v, daemonrules %v", suite.Reuse.SourcesOnly, root, rules)
 	}
 }

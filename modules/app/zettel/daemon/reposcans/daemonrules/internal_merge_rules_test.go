@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"zettel/daemon/reposcans/internal/repofiles"
 
 	"zettel/daemon/internal/prompts"
 	"zettel/daemon/reposcans/internal/sourcescan"
@@ -137,7 +138,7 @@ func TestEveryScriptOutsideADeployRunRunsThroughRunKeptScript(t *testing.T) {
 	// Arrange: a deploy's own hooks run in deploy.go, drawn as they write;
 	// every other script run (a release, a drain, a finish hook) is
 	// RunKeptScript's.
-	entries, err := os.ReadDir(".")
+	entries, err := repofiles.ReadDir(".")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -278,7 +279,7 @@ func TestOnlyRegisteredQueuesKeysTheRegistry(t *testing.T) {
 	sourcescan.InPackage(t, internalMergeDir)
 	// Arrange: every walk of the registry, the status read's included, is
 	// registeredQueues', which passes an unresolvable repository over.
-	entries, err := os.ReadDir(".")
+	entries, err := repofiles.ReadDir(".")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -444,7 +445,7 @@ func TestEveryScopedReadSharesReadScopedRepository(t *testing.T) {
 func TestEveryContainingLogMatchRunsThroughLoggedLike(t *testing.T) {
 	sourcescan.InPackage(t, internalMergeDir)
 	// Arrange.
-	files, err := filepath.Glob("*_test.go")
+	files, err := repofiles.Glob("*_test.go")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -804,7 +805,7 @@ func TestEveryRunIsBuiltByBuildRun(t *testing.T) {
 func TestEveryTestRunWithACauseIsBuiltByCausedRun(t *testing.T) {
 	sourcescan.InPackage(t, internalMergeDir)
 	// Arrange.
-	files, err := filepath.Glob("*_test.go")
+	files, err := repofiles.Glob("*_test.go")
 	if err != nil {
 		t.Fatalf("listing the test files: %v", err)
 	}

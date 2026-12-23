@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"zettel/daemon/reposcans/internal/repofiles"
 
 	"zettel/daemon/reposcans/internal/sourcescan"
 )
@@ -55,7 +56,7 @@ func TestNoTestSetsTheRetiredTestAllVariable(t *testing.T) {
 	// (Repo.TestAllScript), so a test still setting it would set nothing.
 	var files []string
 	for _, glob := range []string{"../*.go", "../../../e2e/*.go", "../../../e2e/kit/*.go"} {
-		matched, err := filepath.Glob(glob)
+		matched, err := repofiles.Glob(glob)
 		if err != nil {
 			t.Fatalf("glob %s: %v", glob, err)
 		}
@@ -184,7 +185,7 @@ func TestEveryWallBoundIsAllowedByName(t *testing.T) {
 	// daemon.
 	var files []string
 	for _, glob := range []string{"*.go", "../*_test.go"} {
-		matches, err := filepath.Glob(glob)
+		matches, err := repofiles.Glob(glob)
 		if err != nil {
 			t.Fatalf("glob %s: %v", glob, err)
 		}
@@ -386,7 +387,7 @@ func TestTheHarnessKillsAStoppedGroupThroughOneHelper(t *testing.T) {
 func TestNoTurnCountWaitCountsTheTurnEndedOperation(t *testing.T) {
 	sourcescan.InPackage(t, integrationHarnessDir)
 	// Arrange
-	files, err := filepath.Glob(filepath.Join("..", "*_test.go"))
+	files, err := repofiles.Glob(filepath.Join("..", "*_test.go"))
 	if err != nil || len(files) == 0 {
 		t.Fatalf("glob the integration tests = %v, %v, want files", files, err)
 	}
@@ -496,7 +497,7 @@ var handRolledSuccessor = regexp.MustCompile(`ProfileDir:\s+[\w.]+\.ProfileDir\b
 func TestEverySuccessorStartsThroughSuccessorOpts(t *testing.T) {
 	sourcescan.InPackage(t, integrationHarnessDir)
 	// Arrange
-	files, err := filepath.Glob(filepath.Join("..", "*.go"))
+	files, err := repofiles.Glob(filepath.Join("..", "*.go"))
 	if err != nil || len(files) == 0 {
 		t.Fatalf("glob the integration suite: %v (%d files)", err, len(files))
 	}
@@ -520,7 +521,7 @@ func TestEveryTurnEndedWaitNamesOpTurnEnded(t *testing.T) {
 	sourcescan.InPackage(t, integrationHarnessDir)
 	// Arrange
 	opTurnEnded := harnessStrings(t, "OpTurnEnded")[0]
-	files, err := filepath.Glob(filepath.Join("..", "*_test.go"))
+	files, err := repofiles.Glob(filepath.Join("..", "*_test.go"))
 	if err != nil || len(files) == 0 {
 		t.Fatalf("glob the integration tests = %v, %v, want files", files, err)
 	}
@@ -550,7 +551,7 @@ func TestEveryTurnEndedWaitNamesOpTurnEnded(t *testing.T) {
 func TestNoIntegrationTestSpellsOutTheWorkspaceRestartWarnings(t *testing.T) {
 	sourcescan.InPackage(t, integrationHarnessDir)
 	// Arrange
-	files, err := filepath.Glob(filepath.Join("..", "*_test.go"))
+	files, err := repofiles.Glob(filepath.Join("..", "*_test.go"))
 	if err != nil || len(files) == 0 {
 		t.Fatalf("glob the integration tests = (%v, %v), want files", files, err)
 	}

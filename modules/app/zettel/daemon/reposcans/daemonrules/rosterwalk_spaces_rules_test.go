@@ -3,10 +3,10 @@ package daemonrules
 import (
 	"io/fs"
 	"os"
-	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
+	"zettel/daemon/reposcans/internal/repofiles"
 
 	"zettel/daemon/reposcans/internal/sourcescan"
 )
@@ -26,7 +26,7 @@ func TestNoDaemonSourceHandRollsASpacesMemberWalk(t *testing.T) {
 	var offenders []string
 
 	// Act
-	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
+	err := repofiles.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() || !strings.HasSuffix(path, ".go") {
 			return err
 		}

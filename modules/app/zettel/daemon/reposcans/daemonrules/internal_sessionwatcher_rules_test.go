@@ -10,6 +10,7 @@ import (
 	"sort"
 	"strings"
 	"testing"
+	"zettel/daemon/reposcans/internal/repofiles"
 
 	"zettel/daemon/reposcans/internal/sourcescan"
 )
@@ -201,7 +202,7 @@ func TestTheWatchersLatchesShareOneWait(t *testing.T) {
 func TestFreenessEdgeAssertionsGoThroughTheHarnessHelpers(t *testing.T) {
 	sourcescan.InPackage(t, internalSessionwatcherDir)
 	// Arrange.
-	files, err := filepath.Glob("*_test.go")
+	files, err := repofiles.Glob("*_test.go")
 	if err != nil {
 		t.Fatalf("list the package's test files: %v", err)
 	}

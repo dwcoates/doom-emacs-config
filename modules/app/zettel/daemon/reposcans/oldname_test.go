@@ -10,6 +10,8 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"zettel/daemon/reposcans/internal/repofiles"
 )
 
 // oldProductName matches every spelling of the name the product had before
@@ -33,7 +35,7 @@ var oldNameSkippedDirs = map[string]bool{
 // text and are not read as such, but its name is still judged.
 func oldNameSites(root string) ([]string, error) {
 	var out []string
-	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
+	err := repofiles.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}

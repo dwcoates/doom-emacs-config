@@ -1004,3 +1004,39 @@ func TestAddVitestGraphPlacesTheTreesAFileWalksThroughImportMetaURL(t *testing.T
 		}
 	}
 }
+
+func TestDeriveGoRefusesWhatGitIgnoresOnlyForASuiteReadingSources(t *testing.T) {
+	tests := []struct {
+		name        string
+		sourcesOnly bool
+		want        []string
+	}{
+		{name: "a suite reading sources alone", sourcesOnly: true, want: []string{fixtureModule + "/lock/built"}},
+		{name: "any other suite"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			f := newFixture(t)
+			f.d.Ignored = Ignored{fixtureModule + "/lock/built"}
+			s := lockSuite
+			r := *s.Reuse
+			r.SourcesOnly = tt.sourcesOnly
+			s.Reuse = &r
+
+			// Act
+			su, err := Derive(f.d, s, lockUnits(), true)
+
+			// Assert
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := unitsByName(su)["."].Set.Refused(); !slices.Equal(got, tt.want) {
+				t.Errorf("the unit refuses %v, want %v", got, tt.want)
+			}
+			if got := su.Envelope.Refused(); !slices.Equal(got, tt.want) {
+				t.Errorf("the envelope refuses %v, want %v", got, tt.want)
+			}
+		})
+	}
+}

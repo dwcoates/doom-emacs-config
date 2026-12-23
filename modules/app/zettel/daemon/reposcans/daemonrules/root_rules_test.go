@@ -15,6 +15,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"zettel/daemon/reposcans/internal/repofiles"
 
 	"zettel/daemon/reposcans/internal/sourcescan"
 )
@@ -165,7 +166,7 @@ func TestNoPackageHandRollsARecordFieldsBuilder(t *testing.T) {
 
 	// Act.
 	for _, root := range []string{"cmd", "internal"} {
-		err := filepath.WalkDir(root, func(path string, entry fs.DirEntry, walkErr error) error {
+		err := repofiles.WalkDir(root, func(path string, entry fs.DirEntry, walkErr error) error {
 			if walkErr != nil {
 				return walkErr
 			}
@@ -453,7 +454,7 @@ func forcedKillSites(base string, roots ...string) ([]forcedKill, error) {
 	files := token.NewFileSet()
 	var sites []forcedKill
 	for _, root := range roots {
-		err := filepath.WalkDir(filepath.Join(base, root), func(path string, entry fs.DirEntry, walkErr error) error {
+		err := repofiles.WalkDir(filepath.Join(base, root), func(path string, entry fs.DirEntry, walkErr error) error {
 			if walkErr != nil {
 				return walkErr
 			}
@@ -631,7 +632,7 @@ func TestProductionDiagnosticsDoNotBypassDlog(t *testing.T) {
 	// Act.
 	files := token.NewFileSet()
 	for _, root := range []string{"cmd", "internal"} {
-		err := filepath.WalkDir(root, func(path string, entry fs.DirEntry, walkErr error) error {
+		err := repofiles.WalkDir(root, func(path string, entry fs.DirEntry, walkErr error) error {
 			if walkErr != nil {
 				return walkErr
 			}
@@ -764,7 +765,7 @@ func TestNoProductionCodeNamesTheRetiredKeepaliveMachinery(t *testing.T) {
 	var hits []string
 
 	// Act.
-	err := filepath.WalkDir(".", func(path string, entry fs.DirEntry, walkErr error) error {
+	err := repofiles.WalkDir(".", func(path string, entry fs.DirEntry, walkErr error) error {
 		if walkErr != nil {
 			return walkErr
 		}
@@ -869,7 +870,7 @@ func TestNoTestHelperHandRollsARecordLookup(t *testing.T) {
 
 	// Act.
 	for _, root := range []string{"cmd", "internal", "integration"} {
-		err := filepath.WalkDir(root, func(path string, entry fs.DirEntry, walkErr error) error {
+		err := repofiles.WalkDir(root, func(path string, entry fs.DirEntry, walkErr error) error {
 			if walkErr != nil {
 				return walkErr
 			}
@@ -1088,7 +1089,7 @@ func handRolledCopies(t *testing.T, home string, detect func(*ast.File) []string
 	files := token.NewFileSet()
 	var copies []string
 	for _, root := range []string{"cmd", "internal"} {
-		err := filepath.WalkDir(root, func(path string, entry fs.DirEntry, walkErr error) error {
+		err := repofiles.WalkDir(root, func(path string, entry fs.DirEntry, walkErr error) error {
 			if walkErr != nil {
 				return walkErr
 			}

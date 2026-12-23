@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"zettel/daemon/reposcans/internal/repofiles"
 )
 
 // logSiteScanFile is the name every Go module's log site scan test has.
@@ -58,7 +59,7 @@ func TestEveryLogSiteScanTakesTheSharedShape(t *testing.T) {
 	var found []string
 
 	// Act
-	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
+	err := repofiles.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
@@ -101,7 +102,7 @@ func TestNoLoggerGuardsAForwardedMessageByHand(t *testing.T) {
 	root := moduleRootDir(t)
 
 	// Act
-	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
+	err := repofiles.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}

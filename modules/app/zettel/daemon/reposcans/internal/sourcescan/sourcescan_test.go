@@ -11,6 +11,7 @@ import (
 	"sort"
 	"strings"
 	"testing"
+	"zettel/daemon/reposcans/internal/repofiles"
 )
 
 // fakeTB records a Fatalf instead of ending the test, so the failure path is
@@ -155,7 +156,7 @@ func TestNoDaemonTestHandRollsASitesList(t *testing.T) {
 	var offenders []string
 
 	// Act
-	err := filepath.WalkDir(root, func(path string, d os.DirEntry, err error) error {
+	err := repofiles.WalkDir(root, func(path string, d os.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
@@ -189,7 +190,7 @@ func TestNoDaemonTestHandRollsAProductionSourceScan(t *testing.T) {
 	var offenders []string
 
 	// Act
-	err := filepath.WalkDir(root, func(path string, d os.DirEntry, err error) error {
+	err := repofiles.WalkDir(root, func(path string, d os.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
@@ -200,7 +201,7 @@ func TestNoDaemonTestHandRollsAProductionSourceScan(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		if strings.Contains(string(body), `filepath.Glob("*.go")`) {
+		if strings.Contains(string(body), `Glob("*.go")`) {
 			offenders = append(offenders, path)
 		}
 		return nil

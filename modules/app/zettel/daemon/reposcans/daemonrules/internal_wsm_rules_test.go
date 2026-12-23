@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"zettel/daemon/reposcans/internal/repofiles"
 
 	"zettel/daemon/reposcans/internal/sourcescan"
 )
@@ -139,7 +140,7 @@ func TestNoSiteHandRollsTheMainWorktreeRule(t *testing.T) {
 
 	// Act
 	for _, dir := range []string{".", filepath.Join("..", "workspace")} {
-		files, err := filepath.Glob(filepath.Join(dir, "*.go"))
+		files, err := repofiles.Glob(filepath.Join(dir, "*.go"))
 		if err != nil {
 			t.Fatalf("glob %s: %v", dir, err)
 		}
@@ -518,7 +519,7 @@ func TestEveryOlderLayoutFileIsBuiltForwardByFixtureAt(t *testing.T) {
 	sourcescan.InPackage(t, internalWsmDir)
 	// Arrange: every test file of this package but this one, which names the
 	// pattern it refuses.
-	names, err := filepath.Glob("*_test.go")
+	names, err := repofiles.Glob("*_test.go")
 	if err != nil {
 		t.Fatalf("glob: %v", err)
 	}
@@ -611,7 +612,7 @@ func TestNoDaemonSourceComposesAWorkspaceRefByHand(t *testing.T) {
 
 	// Act.
 	var found []string
-	err = filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
+	err = repofiles.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
@@ -661,7 +662,7 @@ func TestNoProductionCodeHandRollsARepositoryLookup(t *testing.T) {
 
 	// Act.
 	var offenders []string
-	err = filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
+	err = repofiles.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
@@ -847,7 +848,7 @@ func TestOwedWorkIsSpelledOnlyByOwedField(t *testing.T) {
 	var offenders []string
 
 	// Act
-	err := filepath.WalkDir("..", func(path string, d fs.DirEntry, err error) error {
+	err := repofiles.WalkDir("..", func(path string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") || path == filepath.Join("..", "wsm", "sessions.go") {
 			return err
 		}
@@ -921,7 +922,7 @@ func TestNoCallSiteSpellsOutListedOpen(t *testing.T) {
 	var offenders []string
 
 	// Act
-	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
+	err := repofiles.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
@@ -957,7 +958,7 @@ func TestNoCallSiteSpellsOutMergeHidden(t *testing.T) {
 	var offenders []string
 
 	// Act
-	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
+	err := repofiles.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
@@ -1019,7 +1020,7 @@ func TestClassificationArmIsNamedOnlyByItsString(t *testing.T) {
 func handRolledNames(t *testing.T, selector string) []string {
 	t.Helper()
 	var offenders []string
-	err := filepath.WalkDir(filepath.Join("..", ".."), func(path string, d fs.DirEntry, err error) error {
+	err := repofiles.WalkDir(filepath.Join("..", ".."), func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
@@ -1123,7 +1124,7 @@ func TestNoSourceSpellsASettledMergeByHand(t *testing.T) {
 	var offenders []string
 
 	// Act
-	err := filepath.WalkDir("..", func(path string, d fs.DirEntry, err error) error {
+	err := repofiles.WalkDir("..", func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}

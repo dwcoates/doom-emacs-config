@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"zettel/daemon/reposcans/internal/repofiles"
 
 	"zettel/daemon/internal/merge"
 	"zettel/testrun/roster"
@@ -71,7 +72,7 @@ func TestEveryShellScriptSelectsTheShellcheckSuite(t *testing.T) {
 func TestEveryByteCompiledSourceSelectsTheByteCompileSuite(t *testing.T) {
 	// Arrange.
 	root := moduleRootDir(t)
-	sources, err := filepath.Glob(filepath.Join(root, "lisp", "*.el"))
+	sources, err := repofiles.Glob(filepath.Join(root, "lisp", "*.el"))
 	if err != nil {
 		t.Fatal(err)
 	}

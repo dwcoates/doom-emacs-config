@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"zettel/daemon/reposcans/internal/repofiles"
 
 	"zettel/daemon/reposcans/internal/sourcescan"
 )
@@ -35,7 +36,7 @@ func TestEveryBringUpMarkerRaiseGoesThroughRaiseMarkers(t *testing.T) {
 	handRaise := regexp.MustCompile(`BringingUp\([^)]*,\s*true\)`)
 	var offenders []string
 	for _, dir := range []string{"../boot", "../rollout"} {
-		files, err := filepath.Glob(filepath.Join(dir, "*.go"))
+		files, err := repofiles.Glob(filepath.Join(dir, "*.go"))
 		if err != nil {
 			t.Fatalf("Glob(%s): %v", dir, err)
 		}

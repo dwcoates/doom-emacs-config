@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"zettel/daemon/reposcans/internal/repofiles"
 
 	"zettel/daemon/reposcans/internal/sourcescan"
 )
@@ -362,7 +363,7 @@ func TestNoProductionCodeClosesATurnOutsideTheDoor(t *testing.T) {
 	scanned := 0
 
 	// Act
-	err = filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
+	err = repofiles.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
@@ -503,7 +504,7 @@ func TestTurnsAreHandedOverAndRetiredThroughOneHelper(t *testing.T) {
 	sourcescan.InPackage(t, internalPromptqueueDir)
 	// Arrange
 	owners := map[string]string{"OnTurnOpened": "handOver", "tombstoneDelivered": "retireDelivered"}
-	entries, err := os.ReadDir(".")
+	entries, err := repofiles.ReadDir(".")
 	if err != nil {
 		t.Fatalf("read the package: %v", err)
 	}
@@ -557,7 +558,7 @@ func TestTurnsAreHandedOverAndRetiredThroughOneHelper(t *testing.T) {
 func TestTheEpochIsComparedOnlyByVerdictStaleLocked(t *testing.T) {
 	sourcescan.InPackage(t, internalPromptqueueDir)
 	// Arrange
-	entries, err := os.ReadDir(".")
+	entries, err := repofiles.ReadDir(".")
 	if err != nil {
 		t.Fatalf("read the package: %v", err)
 	}
