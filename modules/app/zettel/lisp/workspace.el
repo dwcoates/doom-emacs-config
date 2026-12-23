@@ -1552,11 +1552,20 @@ drifted from its captured value, so a body that did not change focus
 does not pay for redundant switch / `select-window' / `set-buffer'
 calls.  A failure in the switch back is RECORDED and not re-signaled:
 the macro's job is best-effort focus restoration, and a body that
-already succeeded must not be turned into a failure by the unwind."
+already succeeded must not be turned into a failure by the unwind.
+
+ORIG-PERSP MAY BE GONE, killed by BODY itself: a fresh Emacs starts on
+Doom\='s placeholder perspective, which the first workspace built replaces.
+There is then nothing to switch back to, and nothing failed."
   (when (and orig-persp
              (not (equal orig-persp (zettel-workspace--ws-current-name))))
     (condition-case err
-        (zettel-workspace--ws-switch orig-persp)
+        (if (zettel-workspace--ws-open-p orig-persp)
+            (zettel-workspace--ws-switch orig-persp)
+          (zettel-workspace--info
+           '(:zettel-workspace-central "a perspective that is gone has no workspace sink")
+           "elisp.workspace.restore-focus-gone orig_persp={orig_persp}"
+           :orig_persp (prin1-to-string orig-persp)))
       (error
        (zettel-workspace--warn
         (if (zettel-workspace--ws-log-routable-p orig-persp)

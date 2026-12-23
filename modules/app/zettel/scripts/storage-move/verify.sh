@@ -119,3 +119,27 @@ launch_failed() { grep -hsE 'elisp\.daemon\.(launch-failed|exited)' "$CHECK_HOME
 served_or_failed() { launch_failed >/dev/null || serving; }
 wait_until 240 "the second install's daemon answered" served_or_failed || die "the second install's daemon did not serve within 240s"
 ! launch_failed | cut -c1-1500 || die "the second install's daemon did not start"
+
+# ---- 3. one turn, end to end ----
+# A workspace of its own: a worktree, a session, a turn, its transcript read.
+(cd "$REPO" && ask "$CHECK_ZETTEL" workspace create -repository here -relationship child -parent here \
+    -context fresh -name check -prompt hello -as-user >/dev/null) || die "the second install did not create a workspace"
+turn_ended() { [ "$(ask "$CHECK_ZETTEL" workspace list | jq -r 'select(.name == "check") | .roster.status.arm')" = "done" ]; }
+wait_until 90 "a new workspace's turn ended" turn_ended || die "the new workspace's turn did not end within 90s"
+ingested() { [ "$(sqlite3 "file:$CHECK_HOME/state/wsm.db?mode=ro" "SELECT count(*) FROM sqlite_master" 2>/dev/null || echo 0)" -gt 0 ]; }
+ingested || die "the second install's database holds nothing"
+[ "$(check_eval '(length (zettel-workspace--live-ws-names))')" -ge 2 ] || die "the second Emacs does not show the new workspace"
+
+# ---- 4. nothing went wrong that a service left out does not explain ----
+# The services come up one by one after the daemon serves, so a record naming
+# the socket of one still to come, or the metrics store, is no fault of the
+# build. Nor is the fake vendor's refusal, nor a dictionary the installer brings.
+faults="$(cat "$CHECK_HOME"/state/logs/*.warn.log | jq -r --arg home "$CHECK_HOME" '
+    select(.level == "error" or .level == "warn") | (tostring) as $all
+    | select(($all | test("dial unix [^:]*/sock/[a-z-]+\\.sock: connect: no such file") or contains("/metrics/store.json: no such file")
+              or contains("guard_refused") or contains("elisp.spell.enable")) | not)
+    | "\(.runtime) \(.operation): \(.message)"' | cut -c1-600)"
+[ -z "$faults" ] || { printf '%s\n' "$faults"; die "the second install logged faults"; }
+
+take_down || die "the second install could not be taken down"
+say "VERIFIED: this commit builds, starts and runs a turn beside the running install"
