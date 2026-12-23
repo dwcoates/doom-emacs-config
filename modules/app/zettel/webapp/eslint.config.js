@@ -15,7 +15,10 @@ import tseslint from "typescript-eslint";
  */
 export default tseslint.config(
   {
-    ignores: ["dist/**", "coverage/**", "node_modules/**", ".typecheck-cache/**", ".vite-cache/**"],
+    // What git ignores here: build output, caches, and the install lock
+    // (bin/lib-node-store.sh), which an installer that was killed leaves
+    // behind. A confined rule run may not list the caches or the lock.
+    ignores: ["dist/**", "coverage/**", "node_modules/**", ".typecheck-cache/**", ".vite-cache/**", ".node_modules.lock/**"],
   },
 
   // A stale `eslint-disable` is a claim about the code that is no longer true,

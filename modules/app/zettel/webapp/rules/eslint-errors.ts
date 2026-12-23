@@ -21,6 +21,11 @@ export function errorLines(results: readonly LintedFile[], root: string): string
   return lines;
 }
 
+/** Whether the webapp's eslint config ignores PATH, relative to the package root. */
+export function webappEslintIgnores(path: string): Promise<boolean> {
+  return new ESLint({ cwd: webappRoot }).isPathIgnored(path);
+}
+
 /** Lint the whole webapp exactly as `npm run lint` does and return its error lines. */
 export async function webappEslintErrors(): Promise<string[]> {
   const eslint = new ESLint({ cwd: webappRoot });

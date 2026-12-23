@@ -8,7 +8,7 @@
  * which the gate runs first, and fails on any error.
  */
 import { describe, expect, it } from "vitest";
-import { errorLines, webappEslintErrors } from "./eslint-errors.js";
+import { errorLines, webappEslintErrors, webappEslintIgnores } from "./eslint-errors.js";
 
 /**
  * The type-aware lint of the whole webapp: 19s measured on an idle host and
@@ -24,6 +24,20 @@ describe("the webapp's eslint run", () => {
     // Assert
     expect(errors).toEqual([]);
   }, LINT_TIMEOUT_MS);
+});
+
+describe("the webapp's eslint ignores", () => {
+  // A run confined to its declared inputs may not list these directories, so
+  // an eslint walk that enters one fails the whole lint.
+  it.each(["dist", "coverage", "node_modules", ".typecheck-cache", ".vite-cache", ".node_modules.lock"])("leave out %s/", async (dir) => {
+    // Act / Assert
+    expect(await webappEslintIgnores(`${dir}/file.js`)).toBe(true);
+  });
+
+  it("keep the sources", async () => {
+    // Act / Assert
+    expect(await webappEslintIgnores("src/main.ts")).toBe(false);
+  });
 });
 
 describe("errorLines", () => {
