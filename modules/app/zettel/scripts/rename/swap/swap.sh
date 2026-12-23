@@ -24,15 +24,21 @@ stopped() { [ "$1" -eq 0 ] || say "STOPPED with status $1. Roll back with $HERE/
 git -C "$CHECKOUT" merge-base --is-ancestor master "$BRANCH" || die "$BRANCH does not contain master"
 git -C "$CHECKOUT" rev-parse -q --verify "refs/tags/$VERSION" >/dev/null && die "tag $VERSION exists"
 [ "$(git -C "$CHECKOUT" diff --cached --name-only | wc -l)" -eq 0 ] || die "$CHECKOUT has staged changes"
+# `doom env` records this shell's environment for Emacs, so a setting only the
+# last record holds is carried into this shell, or it would be lost.
+SETTINGS='AGENT_REPL_(PERSISTENT_WIFI_[A-Z_]+|SLACK_TEAMS|GITHUB_OWNERS|WORKSPACE_PREFIX|CHESSCOM|SLACK)'
+DOOM_ENV="$HOME/.config/emacs/.local/env"
+while IFS='=' read -r name value; do
+    [ -n "$name" ] && [ -z "${!name+set}" ] || continue
+    export "$name=$value"
+    say "kept $name from the last recorded environment"
+done < <(jq -rRn --arg re "^ *\"(?<s>$SETTINGS=.*)\"$" 'inputs | capture($re)? | "\"\(.s)\"" | fromjson' "$DOOM_ENV")
 BEFORE="$(git -C "$CHECKOUT" rev-parse master)"
 REPOS="$(sqlite3 -readonly "$STATE/wsm.db" "select distinct dir from repositories" 2>/dev/null || true)"
 
 # The settings the shell exports, under their new names.
-while IFS='=' read -r name _; do
-    case "$name" in
-        AGENT_REPL_PERSISTENT_WIFI_*|AGENT_REPL_SLACK_TEAMS|AGENT_REPL_GITHUB_OWNERS|AGENT_REPL_WORKSPACE_PREFIX|AGENT_REPL_CHESSCOM|AGENT_REPL_SLACK)
-            export "ZETTEL_${name#AGENT_REPL_}=${!name}" ;;
-    esac
+while IFS='=' read -r name value; do
+    [[ $name =~ ^$SETTINGS$ ]] && export "ZETTEL_${name#AGENT_REPL_}=$value"
 done < <(env | grep '^AGENT_REPL_' || true)
 for name in $(env | sed -n 's/^\(AGENT_REPL_[A-Z_]*\)=.*/\1/p'); do unset "$name"; done
 PATH="$(printf '%s' "$PATH" | tr ':' '\n' | grep -v 'modules/app/agent-repl' | paste -sd: -)"
@@ -56,6 +62,9 @@ for plist in "$AGENTS"/com.agentrepl.*.plist "$AGENTS"/app.zettel.*.plist; do
     rm -f "$plist"
     say "unloaded $label"
 done
+# The persistent-wifi service's guard outlives it to thaw what it froze and
+# restore the energy mode. It is given the time to finish.
+wait_until 30 "the thaw guard finished" no_processes 'agent-repl-wifi thaw-guard' || say "the thaw guard did not finish; the new service settles its records"
 stop_processes "$(install_pattern agent-repl)"
 
 # ---- 2. copy the state ----
