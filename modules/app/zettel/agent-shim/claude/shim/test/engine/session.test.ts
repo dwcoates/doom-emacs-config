@@ -39,6 +39,7 @@ import { compactionPrompt } from "../../src/engine/compaction.js";
 import { SUMMARY_PART_CHARS } from "../../src/engine/conversation-text.js";
 import { agentIdPath } from "../../src/engine/identity.js";
 import { settleable } from "../../src/engine/settleable.js";
+import { backupPath } from "../../src/engine/backup.js";
 import { LockHeldError, LockHolderUnavailableError, workspaceLockKey, type LockRelease } from "../../src/locks.js";
 import { textSaid } from "../../src/engine/turn.js";
 import { saidContent } from "../../src/engine/said-content.js";
@@ -1929,6 +1930,25 @@ describe("StartSession, resume", () => {
     const pending = h.engine.startSession(resumeRequest("resume-1"));
     const { query } = await untilQuery(h, 0);
     const read = readFileSync(transcriptPath(h.configDir, h.cwd, "resume-1"), "utf8");
+    query.emit(initMessage({ sessionId: "resume-1" }));
+    await pending;
+
+    // Assert.
+    expect(read).toContain(DENIED_WITHOUT_REASON);
+  });
+
+  it("carries the transcript's backup with the repair a resume makes", async () => {
+    // Arrange.
+    const h = harness({ nowMs: 1_000_100 });
+    writeTranscript(h.configDir, h.cwd, "resume-1", [assistantLine(), emptyErrorResultLine()]);
+    const backup = backupPath(h.stateDir, workspaceLockKey(h.cwd), "resume-1");
+    mkdirSync(path.dirname(backup), { recursive: true });
+    writeFileSync(backup, readFileSync(transcriptPath(h.configDir, h.cwd, "resume-1")));
+
+    // Act.
+    const pending = h.engine.startSession(resumeRequest("resume-1"));
+    const { query } = await untilQuery(h, 0);
+    const read = readFileSync(backup, "utf8");
     query.emit(initMessage({ sessionId: "resume-1" }));
     await pending;
 

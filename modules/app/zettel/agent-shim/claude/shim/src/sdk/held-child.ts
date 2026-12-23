@@ -34,6 +34,7 @@ import path from "node:path";
 import { PassThrough, Writable } from "node:stream";
 import type { SpawnedProcess, SpawnOptions } from "@anthropic-ai/claude-agent-sdk";
 import { bindLog } from "../log.js";
+import { replaceFile } from "../replace-file.js";
 
 const LOGGER = bindLog("shim.sdk.held-child", { component: "shim-held-child", operation: "shim.sdk.held-child" });
 
@@ -180,9 +181,7 @@ export function heldChildRecord(file: string): HeldChildRecord {
   return {
     keep(ref) {
       fs.mkdirSync(path.dirname(file), { recursive: true });
-      const temporary = `${file}.${process.pid}.tmp`;
-      fs.writeFileSync(temporary, JSON.stringify(ref));
-      fs.renameSync(temporary, file);
+      replaceFile(file, JSON.stringify(ref));
     },
     forget(ref) {
       if (read()?.socket === ref.socket) fs.rmSync(file, { force: true });

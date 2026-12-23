@@ -48,12 +48,13 @@
  *      and the chosen one's pages never appear.
  */
 import { randomUUID } from "node:crypto";
-import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, rmSync } from "node:fs";
 import path from "node:path";
 import { create } from "@bufbuild/protobuf";
 import { bindLog } from "../log.js";
 import { conversationv1 } from "../proto.js";
 import { mainAgentId } from "../convert/ids.js";
+import { replaceFile } from "../replace-file.js";
 
 const LOGGER = bindLog("shim.engine.identity", { component: "shim-engine-identity", operation: "shim.engine.identity" });
 
@@ -99,9 +100,7 @@ export function vendorLinkPath(
  */
 function atomicWriteJson(target: string, value: unknown): void {
   mkdirSync(path.dirname(target), { recursive: true });
-  const temporary = `${target}.${process.pid}.tmp`;
-  writeFileSync(temporary, `${JSON.stringify(value, null, 2)}\n`, "utf8");
-  renameSync(temporary, target);
+  replaceFile(target, `${JSON.stringify(value, null, 2)}\n`);
 }
 
 /** The main agent's persisted id for this workspace, and how to persist it. */

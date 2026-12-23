@@ -42,6 +42,7 @@ src/
                        each held by a spawned agent-shim/shim-lock child)
   vendor-guard.ts      the ONLY dynamic import of the SDK; the FORBID_VENDOR_CALLS gate
   metaprompt.ts        the canonical metaprompt append
+  replace-file.ts      the one atomic whole-file replacement (staged beside, renamed over)
   trust.ts             the vendor's folder-trust entry, granted before any spawn
   proto.ts             THE single import site: shimv1 / storev1 / conversationv1 namespaces
   sdk/
@@ -59,7 +60,7 @@ src/
     backup.ts detached.ts pushes.ts permission-gate.ts rollback.ts
     permission-gate.ts's denials are built by deny-result.ts alone: never blank
     transcript-repair.ts  fills an empty errored tool result before the vendor reads a transcript
-    transcript-rewrite.ts the one atomic in-place rewrite of a vendor transcript
+    transcript-rewrite.ts the one atomic in-place rewrite of a vendor transcript and its backup
     detach.ts          letting a running session go for the next shim (DetachSession)
     carry.ts           the session's state as one shim hands it to the next, and its shape
     start-failure.ts   the retry label (and cause: network | vendor) a failed vendor start carries
@@ -2141,6 +2142,6 @@ and its commit (or the open item). Test-performance lessons also go into the
 - A shim starts in ~70ms to its argv refusal; ~17ms of it is compiling the 2.3MB bundle, most of the rest Node's own builtins. The protobuf registry guard took ~43ms off a 108ms start. NODE_COMPILE_CACHE trims ~13%; not adopted alone.
 - shim integration (412 tests) is CPU-bound, each test spawning a real node shim; a test that re-imports the engine's whole module graph needs ~1.2s even idle, so its bound is its own (bf7a42269).
 - A fork of a COMPACTED conversation missed the prompt cache entirely (2026-10-14: a 600k-token fork read 28,550, the system prompt alone). The vendor's `forkSession` re-uuids every record but copies each `compact_boundary`'s `compactMetadata` whole, so the preserved tail a resumed session re-attaches after the summary named the parent's uuids and was left out of the fork's request. `repairForkedTranscript` (`engine/fork-session.ts`) remaps those references through `forkedFrom`; the same fork then read 769,496 and wrote 10,020. To find such a miss: a `thinking_drop` attachment with `prefix_mismatch` means the request's history changed; capture both requests (a capture-only proxy on `ANTHROPIC_BASE_URL` that refuses every call costs nothing) and diff their `messages`.
-- AN ERRORED `tool_result` WITH EMPTY CONTENT BREAKS A SESSION FOR GOOD (2026-12-22: a permission card denied with no reason, then `400 content cannot be empty if is_error is true` on every later turn). The denial message IS that content, so every `canUseTool` denial is built by `denyResult` (`engine/deny-result.ts`), which `DenialMessage` (`sdk/types.ts`) makes the only way. A start and a compaction repair a transcript already holding one (`engine/transcript-repair.ts`). A resume sends the record's block and never its `api-request-blob` copy.
+- AN ERRORED `tool_result` WITH EMPTY CONTENT BREAKS A SESSION FOR GOOD (2026-12-22: a permission card denied with no reason, then `400 content cannot be empty if is_error is true` on every later turn). The denial message IS that content, so every `canUseTool` denial is built by `denyResult` (`engine/deny-result.ts`), which `DenialMessage` (`sdk/types.ts`) makes the only way. A start and a compaction repair a transcript already holding one (`engine/transcript-repair.ts`). A resume sends the record's block and never its `api-request-blob` copy. A rewrite of existing transcript bytes goes through `rewriteTranscript` (`engine/transcript-rewrite.ts`), which carries the backup: a rewrite that skipped it left the backup diverged, taking nothing newer (2026-12-23).
 - A fork's first request that left while an MCP server was still `pending` missed the cache too (2026-12-01: `ceetriage-go-to-flow` read 41,707 and wrote 373,148). The vendor renders each historic `deferred_tools_delta` from the tool definitions connected at the request, so two announcements of the claude.ai connectors lost their `tool_addition` blocks and the prefix changed at message 162 of 541. A resumed start therefore waits, in `engine/mcp-settle.ts` (`awaitMcpSettled`, bound 40 s, 2.4 times the 17 s connect measured), until `mcpServerStatus()` shows nothing pending; the bound firing is an ERROR record naming the pending servers.
 - Re-evaluating the generated protobuf modules is 220-270ms of every `vi.resetModules()` re-import (2026-10-13); `test/main.test.ts` timed out at 2.5s on a loaded host. A suite that resets pins them with `keepGeneratedProtosAcrossResets()` (`test/stateless-modules.ts`): its test time fell 7.9s to 2.65s. Pinning in the shared setup file instead cost the whole suite more CPU (56s to 67s user) and was rejected (27dc1e550).

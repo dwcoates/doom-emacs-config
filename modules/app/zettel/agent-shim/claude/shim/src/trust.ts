@@ -33,9 +33,10 @@
  * the cwd belongs to, resolved from the `.git` FILE a linked worktree carries,
  * and the cwd itself for everything else.
  */
-import { existsSync, readFileSync, renameSync, statSync, writeFileSync, chmodSync } from "node:fs";
+import { existsSync, readFileSync, statSync, chmodSync } from "node:fs";
 import path from "node:path";
 import { bindLog } from "./log.js";
+import { replaceFile } from "./replace-file.js";
 
 const LOGGER = bindLog("shim.trust", { component: "shim-trust", operation: "shim.trust" });
 
@@ -170,19 +171,19 @@ function indentOf(raw: string | undefined): number {
 /** The whole file, replaced by rename so no reader ever sees a partial one. */
 function writeVendorConfig(file: string, value: Record<string, unknown>, indent: number): void {
   const text = `${JSON.stringify(value, undefined, indent)}\n`;
-  const temp = `${file}.zettel-trust.${process.pid}`;
-  writeFileSync(temp, text, "utf8");
-  if (existsSync(file)) {
-    try {
-      chmodSync(temp, statSync(file).mode & 0o7777);
-    } catch (err) {
-      LOGGER.debug(
-        { config_file: file, detail: err instanceof Error ? err.message : String(err) },
-        "could not carry the config file's mode onto the replacement; the default mode stands",
-      );
-    }
-  }
-  renameSync(temp, file);
+  replaceFile(file, text, {
+    beforeRename: (staged) => {
+      if (!existsSync(file)) return;
+      try {
+        chmodSync(staged, statSync(file).mode & 0o7777);
+      } catch (err) {
+        LOGGER.debug(
+          { config_file: file, detail: err instanceof Error ? err.message : String(err) },
+          "could not carry the config file's mode onto the replacement; the default mode stands",
+        );
+      }
+    },
+  });
 }
 
 /** A plain object, or absence for everything else (null and arrays included). */

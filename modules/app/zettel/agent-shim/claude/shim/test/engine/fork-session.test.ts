@@ -1,5 +1,5 @@
 import { create } from "@bufbuild/protobuf";
-import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
 
@@ -438,7 +438,7 @@ describe("repairForkedTranscript", () => {
     // Assert
     expect(remapped).toBe(1);
     expect(readFileSync(file, "utf8")).toContain('"headUuid":"f-a1"');
-    expect(existsSync(`${file}.repairing`)).toBe(false);
+    expect(readdirSync(path.dirname(file))).toEqual([path.basename(file)]);
   });
 
   it("leaves the file untouched when nothing needs remapping", () => {

@@ -55,6 +55,7 @@ import type { SkillSetWatch } from "./skill-watch.js";
 import type { Join, RemotePrompt } from "./session.js";
 import type { OpenTurn, TurnEngine } from "./turn.js";
 import type { RateLimitReading, VendorErrorRetry } from "./vendor-error-retry.js";
+import { replaceFile } from "../replace-file.js";
 
 /** Raised by hand when a carried field comes to mean something else under the same type. */
 export const CARRY_MEANING = 1;
@@ -170,9 +171,7 @@ export function writeCarry(
   const dir = carryDir(where.stateDir, where.workspaceKey);
   fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
   const file = path.join(dir, `${randomUUID()}.carry`);
-  const temporary = `${file}.tmp`;
-  fs.writeFileSync(temporary, v8.serialize({ shape, session, cut }), { mode: 0o600 });
-  fs.renameSync(temporary, file);
+  replaceFile(file, v8.serialize({ shape, session, cut }), { mode: 0o600 });
   return file;
 }
 
