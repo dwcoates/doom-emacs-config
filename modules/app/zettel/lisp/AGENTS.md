@@ -84,6 +84,10 @@ so the page URL), INFO `elisp.host.reattached ... trigger=`, and
   workspace never follows an address of its own.
 - `zettel-workspace-host-conn` NEVER answers a dead connection: it starts the
   reattach and answers the live daemon, or nil with no link.
+- A link that goes down marks every workspace it carried `:detached`
+  (`zettel-workspace-host-on-link-down`), so between the next link-up and its
+  registration a page loads from the live link; with no link at all no page
+  is made (`zettel-workspace--frontend-precreate-refusal`, `:no-connection`).
 - With no link a workspace is marked `:detached` and INFO
   `elisp.host.reattach-awaiting-link` is written; the link-up edge (or a
   promotion) walks it. Nothing polls.

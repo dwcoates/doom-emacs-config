@@ -2359,7 +2359,8 @@ every slot."
               ((symbol-function 'zettel-workspace-open-tabs-backlogged-p) (lambda (_ws) t))
               ((symbol-function 'zettel-workspace--ws-current-name) (lambda () "alpha"))
               ((symbol-function 'zettel-workspace--frontend-xwidget-available-p) (lambda () t))
-              ((symbol-function 'zettel-workspace--frontend-page-views-available-p) (lambda () t)))
+              ((symbol-function 'zettel-workspace--frontend-page-views-available-p) (lambda () t))
+              ((symbol-function 'zettel-workspace-host-page-conn) (lambda (_ws) 'conn)))
       ;; Act / Assert
       (should-not (zettel-workspace--frontend-precreate-refusal "alpha")))))
 
@@ -2399,9 +2400,26 @@ Only the page went (page-unload.el); its return is the slot's showing."
               ((symbol-function 'zettel-workspace--frontend-xwidget-available-p)
                (lambda () t))
               ((symbol-function 'zettel-workspace--frontend-page-views-available-p)
-               (lambda () t)))
+               (lambda () t))
+              ((symbol-function 'zettel-workspace-host-page-conn) (lambda (_ws) 'conn)))
       ;; Act / Assert
       (should (null (zettel-workspace--frontend-precreate-refusal "alpha"))))))
+
+(ert-deftest zettel-workspace-test-frontend-precreate-refuses-while-no-daemon-serves-the-page ()
+  "With the link down there is no daemon to load a page from, so none is owed.
+2026-12-23: a daemon exited under the first roster push, and every workspace of
+it signaled over a nil daemon address."
+  ;; Arrange
+  (zettel-workspace-test--with-clean-state
+    (cl-letf (((symbol-function 'zettel-workspace--ws-live-p) (lambda (_ws) t))
+              ((symbol-function 'zettel-workspace--ws-gui-frontend-p) (lambda (_ws) t))
+              ((symbol-function 'zettel-workspace-host-ref)
+               (lambda (_ws) '(:id "ws-1" :dir "/w")))
+              ((symbol-function 'zettel-workspace--frontend-xwidget-available-p) (lambda () t))
+              ((symbol-function 'zettel-workspace--frontend-page-views-available-p) (lambda () t))
+              ((symbol-function 'zettel-workspace-host-page-conn) #'ignore))
+      ;; Act / Assert
+      (should (eq (zettel-workspace--frontend-precreate-refusal "alpha") :no-connection)))))
 
 (ert-deftest zettel-workspace-test-frontend-precreate-mounts-without-waiting ()
   "There is no session to establish first: the mount waits on nothing."

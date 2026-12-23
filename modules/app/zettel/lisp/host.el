@@ -262,8 +262,9 @@ treats as having no connection."
 
 (defun zettel-workspace-host-detached-p (ws)
   "Non-nil while WS has lost its daemon and no walk has re-attached it yet.
-Set by the walks that find WS without a daemon
-\(`zettel-workspace-host--follow-live-daemon', a failed registration) and
+Set when the link carrying WS goes down (`zettel-workspace-host-on-link-down')
+and by the walks that find WS without a daemon
+\(`zettel-workspace-host--follow-live-daemon', a failed registration), and
 cleared only by a finished walk (`zettel-workspace-host--reattached')."
   (plist-get (zettel-workspace-host--entry ws) :detached))
 
@@ -3190,6 +3191,13 @@ The pushed state is the newest fact Emacs has; discarding it on a link
 death would blank the editor for the length of an outage the reconnect
 covers by itself.
 
+EACH WORKSPACE IT CARRIED IS DETACHED, which is what losing its daemon is:
+until the next link's walk lands, its page loads from the live link
+\(`zettel-workspace-host-page-conn').  Regression, 2026-12-23: a link-down that
+only cleared `:conn' left seven workspaces with neither a connection nor the
+mark, and every page built between the link-up and its registrations signaled
+`elisp.frontend.webview-url: no connection'.
+
 THE LEVEL FOLLOWS WHETHER THE DAEMON SAID SO FIRST.  A daemon that
 announced its own ending (`zettel-workspace-link-down-planned') stood down on
 purpose, and its link going down is that plan arriving: INFO.  A link that
@@ -3202,7 +3210,8 @@ WARN, as it always was."
          (setq affected (1+ affected))
          (zettel-workspace-host--put ws :stream nil)
          (zettel-workspace-host--put ws :stream-due nil)
-         (zettel-workspace-host--put ws :conn nil)))
+         (zettel-workspace-host--put ws :conn nil)
+         (zettel-workspace-host--put ws :detached t)))
      zettel-workspace-host--by-name)
     (if zettel-workspace-link-down-planned
         (zettel-workspace--info '(:zettel-workspace-central "link loss spans every workspace")
