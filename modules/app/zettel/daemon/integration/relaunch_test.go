@@ -9,10 +9,6 @@ import (
 	frontendv1 "zettel/proto/frontend/v1"
 
 	"zettel/daemon/integration/harness"
-
-	zettelv1 "zettel/proto/zettel/v1"
-
-	"connectrpc.com/connect"
 )
 
 // relaunchTurn is the ONE turn the relaunch tests run before the daemon is
@@ -98,14 +94,7 @@ func TestARelaunchedDaemonRehydratesAnAnnouncedWorkspacesConversation(t *testing
 	// session down, and a second daemon boots on the SAME state root and the
 	// SAME account root — the two facts a relaunch keeps.
 	expectSessionKillRecords(f.d)
-	if _, err := f.d.Client().UpdateShutdownSchedule(f.d.Ctx(), connect.NewRequest(&zettelv1.UpdateShutdownScheduleRequest{
-		Action: &zettelv1.UpdateShutdownScheduleRequest_Now{Now: &zettelv1.UpdateShutdownScheduleNow{
-			Reason: drainReasonOperator("the relaunch under test"),
-		}},
-	})); err != nil {
-		t.Fatalf("UpdateShutdownSchedule{now} = %v, want the immediate shutdown accepted", err)
-	}
-	f.d.AwaitExit()
+	shutdownNow(t, f.d)
 
 	// The store's book, as the resumed shim will serve it: newest first. IT IS
 	// WRITTEN BEFORE THE SUCCESSOR STARTS, because the successor brings its

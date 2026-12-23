@@ -162,7 +162,8 @@ type BringUpReport struct {
 	BringUpFailed []ids.WorkspaceID
 	// StoodDown are the workspaces whose start ended because THIS DAEMON stood
 	// their shim down under it -- the exit's drain force-stopping every
-	// session while the bring-up was still running. It is counted apart from
+	// session while the bring-up was still running -- or because the exit cut
+	// the start short where it waited. It is counted apart from
 	// BringUpFailed so `failed` still means a session that would not come up:
 	// nothing about these workspaces is broken, and the next boot brings them
 	// up again.

@@ -50,14 +50,7 @@ func TestAHandoverWithANewerShimBuildBouncesTheAdoptedShimCleanly(t *testing.T) 
 	f.shim.ExpectStartSession()
 	f.shim.ExpectWatchSession()
 	expectSessionKillRecords(first)
-	if _, err := first.Client().UpdateShutdownSchedule(first.Ctx(), connect.NewRequest(&zettelv1.UpdateShutdownScheduleRequest{
-		Action: &zettelv1.UpdateShutdownScheduleRequest_Now{Now: &zettelv1.UpdateShutdownScheduleNow{
-			Reason: drainReasonOperator("the cold start under test"),
-		}},
-	})); err != nil {
-		t.Fatalf("UpdateShutdownSchedule{now} = %v, want the immediate shutdown accepted", err)
-	}
-	first.AwaitExit()
+	shutdownNow(t, first)
 
 	// Arrange: the cold daemon, on a shim bundle this test can replace.
 	shimMain := filepath.Join(t.TempDir(), "main.js")

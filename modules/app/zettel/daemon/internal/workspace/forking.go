@@ -65,12 +65,13 @@ func (f *Fleet) makeFork(ctx context.Context, log dlog.Logger, ws ids.WorkspaceI
 	if pending.Own() {
 		return f.makeOwnFork(ctx, log, ws, client, pending)
 	}
-	parentRecord, err := f.deps.DB.Workspace(ctx, pending.Parent)
+	settled := context.WithoutCancel(ctx) // see start
+	parentRecord, err := f.deps.DB.Workspace(settled, pending.Parent)
 	if err != nil {
 		log.Error(opBringUp, "the fork's parent workspace could not be read", dlog.Context{"cause": err.Error()})
 		return "", fmt.Errorf("%w: read the parent %q: %w", ErrForkRefused, pending.Parent, err)
 	}
-	parentConv, err := readRecordedSession(ctx, f.deps.DB, pending.Parent)
+	parentConv, err := readRecordedSession(settled, f.deps.DB, pending.Parent)
 	if err != nil {
 		log.Error(opBringUp, "the fork's parent session could not be read", dlog.Context{"cause": err.Error()})
 		return "", fmt.Errorf("%w: read the parent's session: %w", ErrForkRefused, err)
@@ -110,7 +111,7 @@ func (f *Fleet) makeFork(ctx context.Context, log dlog.Logger, ws ids.WorkspaceI
 	if err != nil {
 		return "", err
 	}
-	if err := f.deps.DB.ResolveFork(ctx, made.vendorSessionID, made.lineage); err != nil {
+	if err := f.deps.DB.ResolveFork(settled, made.vendorSessionID, made.lineage); err != nil {
 		log.Error(opBringUp, "the fork was made but could not be recorded; the next bring-up forks again", dlog.Context{
 			"vendor_session_id": made.vendorSessionID, "cause": err.Error(),
 		})
@@ -139,7 +140,8 @@ func (f *Fleet) makeFork(ctx context.Context, log dlog.Logger, ws ids.WorkspaceI
 // is filed under, which the create read from the file.
 func (f *Fleet) makeOwnFork(ctx context.Context, log dlog.Logger, ws ids.WorkspaceID, client shimclient.Client, pending wsm.PendingFork) (string, error) {
 	log = log.With(dlog.Context{"parent_vendor_session_id": pending.ParentVendorSessionID})
-	dir, root, err := f.ownForkLocation(ctx, log, ws, pending)
+	settled := context.WithoutCancel(ctx) // see start
+	dir, root, err := f.ownForkLocation(settled, log, ws, pending)
 	if err != nil {
 		return "", err
 	}
@@ -148,7 +150,7 @@ func (f *Fleet) makeOwnFork(ctx context.Context, log dlog.Logger, ws ids.Workspa
 	if err != nil {
 		return "", err
 	}
-	if err := f.deps.DB.ResolveFork(ctx, made.vendorSessionID, made.lineage); err != nil {
+	if err := f.deps.DB.ResolveFork(settled, made.vendorSessionID, made.lineage); err != nil {
 		log.Error(opBringUp, "the own fork was made but could not be recorded; the next bring-up forks again", dlog.Context{
 			"vendor_session_id": made.vendorSessionID, "cause": err.Error(),
 		})
@@ -207,6 +209,9 @@ func (f *Fleet) forkPoint(ctx context.Context, log dlog.Logger, parent ids.Works
 	}
 	resp, err := client.GetForkPoint(ctx, &shimv1.GetForkPointRequest{})
 	if err != nil {
+		if cut := startCut(ctx, log, "the parent shim's fork point", err); cut != nil {
+			return nil, fmt.Errorf("%w: ask the parent's shim for the fork point: %w", ErrForkRefused, cut)
+		}
 		log.Error(opBringUp, "the fork's parent shim could not be asked for the fork point", dlog.Context{"cause": err.Error()})
 		return nil, fmt.Errorf("%w: ask the parent's shim for the fork point: %w", ErrForkRefused, err)
 	}
@@ -250,6 +255,9 @@ func forkThrough(ctx context.Context, log dlog.Logger, client shimclient.Client,
 		Point:                 point.GetPoint(),
 	})
 	if err != nil {
+		if cut := startCut(ctx, log, "the child shim's fork", err); cut != nil {
+			return madeFork{}, fmt.Errorf("%w: ask the child's shim for the fork: %w", ErrForkRefused, cut)
+		}
 		log.Error(opBringUp, "the child's shim could not be asked for the fork", dlog.Context{"cause": err.Error()})
 		return madeFork{}, fmt.Errorf("%w: ask the child's shim for the fork: %w", ErrForkRefused, err)
 	}

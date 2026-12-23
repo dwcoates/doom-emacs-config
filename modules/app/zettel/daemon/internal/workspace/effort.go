@@ -206,6 +206,14 @@ func (f *Fleet) reapplyEffort(ctx context.Context, log dlog.Logger, ws ids.Works
 		})
 		return
 	}
+	if standdown.CutShort(ctx, err) {
+		// THE START'S CALLER LEFT (the daemon's exit, most often): the shim
+		// refused nothing, and the pick stands for the next start's put-back.
+		log.Info(opSetEffort, "the put-back at the picked effort was cut short: its caller went away; the pick stands for the next start", dlog.Context{
+			"effort": level.String(), "cause": err.Error(), "elapsed_ms": elapsed,
+		})
+		return
+	}
 	if err != nil {
 		log.Error(opSetEffort, "the new shim could not be put back at the picked effort", dlog.Context{
 			"effort": level.String(), "cause": err.Error(), "elapsed_ms": elapsed,

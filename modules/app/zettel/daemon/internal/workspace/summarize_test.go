@@ -345,3 +345,27 @@ func TestAStartSummarizesBeforeItsStartSession(t *testing.T) {
 		})
 	}
 }
+
+func TestASummaryItsCallerLeftIsNoFailure(t *testing.T) {
+	// Arrange.
+	f := newFleetFixture(t)
+	ws := resumable(f)
+	f.client.summarizeHold = make(chan struct{})
+	ctx, leave := context.WithCancel(context.Background())
+	leave()
+
+	// Act.
+	_, err := f.fleet.summarizeBeforeStart(ctx, f.log.logger, ws, f.client, compactStart(), nil)
+
+	// Assert.
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("err = %v, want the caller's cancellation", err)
+	}
+	if errs := dlog.FilterRecords(f.log.logger.Records(), dlog.RecordQuery{Level: "error"}); len(errs) != 0 {
+		t.Fatalf("error records = %+v, want none", errs)
+	}
+	if _, ok := dlog.FindRecord(f.log.logger.Records(), dlog.RecordQuery{Level: "info", Operation: opBringUp,
+		Message: "the start was cut short: its caller went away while it waited"}); !ok {
+		t.Fatalf("records = %+v, want the cut summary stated", f.log.logger.Records())
+	}
+}

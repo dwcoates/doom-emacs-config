@@ -865,14 +865,7 @@ func TestAQueuedMergeWhoseSessionParksAtItsColdGateKeepsItsPlaceInTheQueue(t *te
 	})); err != nil || resp.Msg.GetError() != nil {
 		t.Fatalf("UpdateMergeQueue(pause) = %v, %v, want the queue paused", resp, err)
 	}
-	if _, err := d.Client().UpdateShutdownSchedule(d.Ctx(), connect.NewRequest(&zettelv1.UpdateShutdownScheduleRequest{
-		Action: &zettelv1.UpdateShutdownScheduleRequest_Now{Now: &zettelv1.UpdateShutdownScheduleNow{
-			Reason: drainReasonOperator("the restart under test"),
-		}},
-	})); err != nil {
-		t.Fatalf("UpdateShutdownSchedule{now} = %v, want the immediate shutdown accepted", err)
-	}
-	d.AwaitExit()
+	shutdownNow(t, d)
 	d.WriteShimProfile(behind.ws.GetDir(), harness.ShimProfile{ColdOnResume: &harness.ShimColdFacts{
 		ContextTokens: 160210, LastRequestAtMS: 1_700_000_000_000, RequestedModel: "opus", CacheTTLMS: 300_000,
 	}})

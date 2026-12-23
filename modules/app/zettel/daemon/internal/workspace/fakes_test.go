@@ -314,7 +314,9 @@ type fakeDB struct {
 	putSessions []wsm.Session
 	// putSessionErr fails every session write, recording nothing.
 	putSessionErr error
-	putTurns      []wsm.Turn
+	// putSessionCtxErr is the state of the context the latest PutSession ran on.
+	putSessionCtxErr error
+	putTurns         []wsm.Turn
 	// putTurnErr fails every turn write, which the fake's own slice cannot.
 	putTurnErr error
 	// openTurns is what OpenTurns answers, and openTurnsErr fails the read.
@@ -1823,7 +1825,8 @@ func (d *fakeDB) CreationJob(_ context.Context, id ids.WorkspaceID) (wsm.Creatio
 	return job, ok, nil
 }
 
-func (d *fakeDB) PutSession(_ context.Context, s wsm.Session) error {
+func (d *fakeDB) PutSession(ctx context.Context, s wsm.Session) error {
+	d.putSessionCtxErr = ctx.Err()
 	if d.putSessionErr != nil {
 		return d.putSessionErr
 	}

@@ -45,14 +45,7 @@ func TestAColdStartedDaemonHandsOverTheSessionsItBroughtUp(t *testing.T) {
 			name: "the boot bring-up spawns the session",
 			stopFirst: func(t *testing.T, f *fixture) {
 				expectSessionKillRecords(f.d)
-				if _, err := f.d.Client().UpdateShutdownSchedule(f.d.Ctx(), connect.NewRequest(&zettelv1.UpdateShutdownScheduleRequest{
-					Action: &zettelv1.UpdateShutdownScheduleRequest_Now{Now: &zettelv1.UpdateShutdownScheduleNow{
-						Reason: drainReasonOperator("the cold start under test"),
-					}},
-				})); err != nil {
-					t.Fatalf("UpdateShutdownSchedule{now} = %v, want the immediate shutdown accepted", err)
-				}
-				f.d.AwaitExit()
+				shutdownNow(t, f.d)
 			},
 			spawns: true,
 		},

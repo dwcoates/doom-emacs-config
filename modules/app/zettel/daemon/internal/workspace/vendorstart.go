@@ -242,9 +242,12 @@ func (f *Fleet) startSession(ctx context.Context, log dlog.Logger, ws ids.Worksp
 			// lifetime ends at a started session -- the vendor-start faults
 			// among them -- and ends the run. A COLD answer is an answer too:
 			// it ends the run, and the retry it stood for is over.
+			//
+			// ITS FAULTS ARE CLOSED WHETHER OR NOT THE CALLER STILL WAITS
+			// (see start).
 			f.endVendorRun(ctx, log, ws)
 			if started != nil {
-				f.closeOnEdge(ctx, log, ws, health.EdgeSessionStarted)
+				f.closeOnEdge(context.WithoutCancel(ctx), log, ws, health.EdgeSessionStarted)
 			}
 			return started, nil
 		}
@@ -259,7 +262,7 @@ func (f *Fleet) startSession(ctx context.Context, log dlog.Logger, ws ids.Worksp
 		var refusal *Refusal
 		if errors.As(err, &refusal) && refusal.Arm == ArmAlreadyStarted {
 			f.endVendorRun(ctx, log, ws)
-			f.closeOnEdge(ctx, log, ws, health.EdgeSessionStarted)
+			f.closeOnEdge(context.WithoutCancel(ctx), log, ws, health.EdgeSessionStarted)
 			return nil, fmt.Errorf("%w: %w", errSessionAlreadyRunning, err)
 		}
 		if cause := context.Cause(ctx); errors.Is(cause, ErrVendorStartCancelled) {

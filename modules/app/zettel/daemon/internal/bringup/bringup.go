@@ -29,6 +29,7 @@ import (
 	"zettel/daemon/internal/restarttiming"
 	"zettel/daemon/internal/shimclient"
 	"zettel/daemon/internal/shimlife"
+	"zettel/daemon/internal/standdown"
 	"zettel/daemon/internal/wsm"
 )
 
@@ -93,7 +94,7 @@ const (
 	// Woken is a hibernated workspace whose session was started.
 	Woken
 	// StoodDown is a workspace whose start ended because THIS daemon stood
-	// its shim down under it.
+	// its shim down under it, or is leaving and cut the start short.
 	StoodDown
 	// Failed is a workspace whose start could not complete.
 	Failed
@@ -109,7 +110,7 @@ type Report struct {
 	// memory the idle sweep reclaimed.
 	Woken []ids.WorkspaceID
 	// StoodDown are the workspaces whose start ended in a stand-down this
-	// daemon ordered. Nothing about them is broken.
+	// daemon ordered, or in its own exit. Nothing about them is broken.
 	StoodDown []ids.WorkspaceID
 	// Failed are the workspaces whose start could not complete. Each start
 	// already raised the workspace's own start-failed fault.
@@ -260,12 +261,13 @@ func one(ctx context.Context, deps Deps, ws wsm.Workspace) (Outcome, error) {
 	// whatever this comes to, so a workspace whose start never began is not
 	// held `pending` forever.
 	defer deps.BringingUp(ws.ID, false)
-	// A START THAT HAS BEGUN IS FINISHED, NEVER ABANDONED MID-WRITE, and a
-	// start not yet begun is simply not begun once the daemon is leaving. A
-	// start cancelled halfway is not a session that failed: it is a
-	// half-written session record, a shim stopped between spawn and attach,
-	// and a fault the daemon then could not record because the same
-	// cancellation refused its transaction.
+	// THE DAEMON'S EXIT ENDS A START, begun or not. A start not yet begun is
+	// simply not begun, and one under way runs on CTX, so its waits end with
+	// the daemon's serving life: a start that outlived it held the exit past
+	// its bound and ran on under a teardown closing what it used (2026-12-23
+	// 13:36:50, loops ["bring_up"]). Nothing is left half-written, because the
+	// fleet settles a start's records on a context its caller cannot cancel
+	// (workspace.Fleet.Start).
 	if err := ctx.Err(); err != nil {
 		log.Info(deps.Operation, "the daemon is leaving; this workspace is not started", dlog.Context{
 			dlog.KeyWorkspaceID: string(ws.ID),
@@ -273,12 +275,11 @@ func one(ctx context.Context, deps Deps, ws wsm.Workspace) (Outcome, error) {
 		})
 		return NotBegun, fmt.Errorf("bringup: %q not started, the daemon is leaving: %w", ws.ID, err)
 	}
-	startCtx := context.WithoutCancel(ctx)
 	fields := dlog.Context{
 		dlog.KeyWorkspaceID:  string(ws.ID),
 		dlog.KeyWorkspaceDir: ws.Dir,
 	}
-	session, exists, err := deps.DB.Session(startCtx, ws.ID)
+	session, exists, err := deps.DB.Session(context.WithoutCancel(ctx), ws.ID)
 	if err != nil {
 		fields["error"] = err.Error()
 		log.Error(deps.Operation, "a workspace's session record could not be read; it is not brought up", fields)
@@ -290,7 +291,7 @@ func one(ctx context.Context, deps Deps, ws wsm.Workspace) (Outcome, error) {
 		phase = restarttiming.StartWake
 	}
 	began := deps.Now()
-	err = deps.StartSession(shimlife.WithStart(startCtx, startCause(deps.Via)), ws.ID)
+	err = deps.StartSession(shimlife.WithStart(ctx, startCause(deps.Via)), ws.ID)
 	took := deps.Now().Sub(began)
 	if err != nil {
 		fields["error"] = err.Error()
@@ -305,6 +306,14 @@ func one(ctx context.Context, deps Deps, ws wsm.Workspace) (Outcome, error) {
 			// NOT TIMED: a start this daemon cut short says nothing about how
 			// long a start takes.
 			log.Debug(deps.Operation, "an open workspace's start ended in a stand-down this daemon ordered", fields)
+			return StoodDown, err
+		}
+		// THE START ENDED WITH THE DAEMON'S SERVING LIFE. The context is asked
+		// rather than the error, because a start cut at its spawn answers a
+		// typed refusal that no longer names the cancellation. NOT TIMED, as
+		// a stand-down is not.
+		if standdown.CutShort(ctx, err) {
+			log.Info(deps.Operation, "the daemon is leaving; this workspace's start was cut short, and the next daemon starts it", fields)
 			return StoodDown, err
 		}
 		deps.Restarts.ObserveRestart(restarttiming.OfWorkspaceStart(ws.ID, phase, deps.Via, restarttiming.Failed, took))
