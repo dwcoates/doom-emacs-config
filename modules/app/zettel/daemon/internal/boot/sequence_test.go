@@ -2051,38 +2051,70 @@ func TestABringUpStartsNothingFurtherOnceTheDaemonIsLeaving(t *testing.T) {
 	}
 }
 
-// TestAStartAlreadyBegunIsNotCutByTheExit pins the other half: a start that
-// has begun writes a session record, a spawned shim and — on a failure — a
-// fault, and an exit that cancelled it halfway left all three half-written.
-func TestAStartAlreadyBegunIsNotCutByTheExit(t *testing.T) {
-	// Arrange: the exit lands INSIDE the start, and the start reads its own
-	// context back afterwards.
-	leaving, cancel := context.WithCancel(context.Background())
-	defer cancel()
-	var startCtxErr error
-	h := newHarness(t, func(deps *Deps, h *harness) {
-		deps.StartSession = func(ctx context.Context, ws ids.WorkspaceID) error {
-			cancel()
-			startCtxErr = ctx.Err()
-			h.noteStarted(ws)
-			return nil
-		}
-	})
-	h.register(t, t.TempDir(), sessionlock.StateFree)
-	report, err := h.seq.Run(context.Background())
-	if err != nil {
-		t.Fatalf("Run: %v", err)
+// TestTheExitReachesAStartAlreadyBegun pins the other half: a start under way
+// runs on the serving lifetime, so the exit ends its waits rather than waiting
+// them out past the exit's own join (2026-12-23 13:36:50, loops
+// ["bring_up"]). What the start had already settled still counts, and a start
+// the exit cut is stood down, never failed. That a cut start leaves no record
+// half-written is the fleet's to hold: see internal/workspace's
+// TestASessionThatStartedAsItsCallerLeftIsRecorded.
+func TestTheExitReachesAStartAlreadyBegun(t *testing.T) {
+	tests := []struct {
+		name string
+		// end is what the start answers once the exit has landed inside it.
+		end           func(ctx context.Context) error
+		wantBroughtUp int
+		wantStoodDown int
+	}{
+		{
+			name:          "a start that completed anyway is brought up",
+			end:           func(context.Context) error { return nil },
+			wantBroughtUp: 1,
+		},
+		{
+			name:          "a start the exit cut is stood down",
+			end:           func(ctx context.Context) error { return ctx.Err() },
+			wantStoodDown: 1,
+		},
 	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange: the exit lands INSIDE the start, and the start reads
+			// its own context back afterwards.
+			leaving, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			var startCtxErr error
+			h := newHarness(t, func(deps *Deps, h *harness) {
+				deps.StartSession = func(ctx context.Context, ws ids.WorkspaceID) error {
+					cancel()
+					startCtxErr = ctx.Err()
+					h.noteStarted(ws)
+					return tt.end(ctx)
+				}
+			})
+			h.register(t, t.TempDir(), sessionlock.StateFree)
+			report, err := h.seq.Run(context.Background())
+			if err != nil {
+				t.Fatalf("Run: %v", err)
+			}
 
-	// Act.
-	brought := h.seq.BringUp(leaving, report.PendingBringUp)
+			// Act.
+			brought := h.seq.BringUp(leaving, report.PendingBringUp)
 
-	// Assert.
-	if len(brought.BroughtUp) != 1 {
-		t.Fatalf("BroughtUp = %v, want the one workspace started", brought.BroughtUp)
-	}
-	if startCtxErr != nil {
-		t.Fatalf("the start ran under a context reading %v, want one the exit cannot cut", startCtxErr)
+			// Assert.
+			if !errors.Is(startCtxErr, context.Canceled) {
+				t.Fatalf("the start ran under a context reading %v, want the exit's cancellation", startCtxErr)
+			}
+			if len(brought.BroughtUp) != tt.wantBroughtUp {
+				t.Fatalf("BroughtUp = %v, want %d", brought.BroughtUp, tt.wantBroughtUp)
+			}
+			if len(brought.StoodDown) != tt.wantStoodDown {
+				t.Fatalf("StoodDown = %v, want %d", brought.StoodDown, tt.wantStoodDown)
+			}
+			if len(brought.BringUpFailed) != 0 {
+				t.Fatalf("BringUpFailed = %v, want none: the daemon is leaving", brought.BringUpFailed)
+			}
+		})
 	}
 }
 
