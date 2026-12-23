@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"zettel/daemon/reposcans/internal/repofiles"
 
 	"zettel/daemon/reposcans/internal/sourcescan"
 )
@@ -38,7 +39,7 @@ func TestTheWatcherServiceLinksNoCoreProto(t *testing.T) {
 	for len(queue) > 0 {
 		dir := queue[0]
 		queue = queue[1:]
-		names, err := filepath.Glob(filepath.Join(root, dir, "*.go"))
+		names, err := repofiles.Glob(filepath.Join(root, dir, "*.go"))
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"zettel/daemon/reposcans/internal/repofiles"
 
 	"zettel/daemon/reposcans/internal/sourcescan"
 )
@@ -27,7 +28,7 @@ func TestNoPackageRespellsSame(t *testing.T) {
 	var copies []string
 
 	// Act
-	err = filepath.WalkDir(internal, func(path string, d os.DirEntry, err error) error {
+	err = repofiles.WalkDir(internal, func(path string, d os.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}

@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"zettel/daemon/reposcans/internal/repofiles"
 
 	"zettel/daemon/reposcans/internal/sourcescan"
 )
@@ -21,7 +22,7 @@ const internalAccountDir = "internal/account"
 func TestNoOtherSelectedConfigDirPrecedence(t *testing.T) {
 	sourcescan.InPackage(t, internalAccountDir)
 	root := filepath.Join("..", "..")
-	err := filepath.WalkDir(root, func(path string, d os.DirEntry, err error) error {
+	err := repofiles.WalkDir(root, func(path string, d os.DirEntry, err error) error {
 		if err != nil || d.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
 			return err
 		}
@@ -49,7 +50,7 @@ func TestNoOtherWorkspaceConfigDirsInterface(t *testing.T) {
 	sourcescan.InPackage(t, internalAccountDir)
 	root := filepath.Join("..", "..")
 	fset := token.NewFileSet()
-	err := filepath.WalkDir(root, func(path string, d os.DirEntry, err error) error {
+	err := repofiles.WalkDir(root, func(path string, d os.DirEntry, err error) error {
 		if err != nil || d.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
 			return err
 		}

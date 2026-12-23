@@ -255,7 +255,7 @@ for "waiting for CPU" (the run's events carry `waiting_for_cpu` and
 
 - Every roster suite (`testrun/roster/roster.go`) declares `Reuse`, what its units read beyond what the runner derives, or `NeverReused`, a written reason it can never be reused.
   - `roster.Check` refuses a suite with neither or with both, at the start of every run and in `TestEverySuiteDeclaresItsInputs`, so a new suite lands with its declaration.
-  - `NeverReused` is only for a suite no profile can confine (a container's daemon reads the checkout outside it, a scan walks the whole module) or whose verdict is not a function of its inputs (a latency measurement).
+  - `NeverReused` is only for a suite no profile can confine (a container's daemon reads the checkout outside it, a harness walks the whole module) or whose verdict is not a function of its inputs (a latency measurement).
 - Reuse is per UNIT: a Go package (unit or integration, a tagged pass named `<package>[<tags>]`), a vitest test file, an ERT test file, a suite-wide check (`typecheck`, the e2e suite's `vet`), or a whole script or e2e suite.
   - A GoModule suite's package owns its own vet verdict: its check unit (`<suite>:<package>:vet`) belongs to the package's unit, and the pass's one vet (`<suite>:vet`) vets only the packages whose units run. A package without test files is a unit of its vet check alone.
   - A unit's inputs are derived by the tools, never kept by hand: a Go package's from `go list -deps -test` (every package its test binary links, their testdata and embedded files, go.mod, go.sum; an integration pass's from the files its test binary and programs compile and its own testdata, never a dependency's test files or prose), a vitest file's from its import graph, an ERT file's from what it and the helpers load.
@@ -263,6 +263,7 @@ for "waiting for CPU" (the run's events carry `waiting_for_cpu` and
   - Two inputs are not read by their bytes:
     - What git ignores (session state, build output) is never part of a key.
     - Generated protobuf code (`proto/gen/`) is read by its symbols: a unit's key holds the fingerprint of every message, enum and service its other inputs name, closed over what each holds, so a comment-only `.proto` edit re-runs nothing and a changed symbol re-runs only the units that name it (`testrun/internal/reuse/bindings.go`).
+  - A scan of the checkout (`repo-scans`, `Reuse.SourcesOnly`) is refused what git ignores, so it lists files through `daemon/reposcans/internal/repofiles`, never `filepath.WalkDir`, `filepath.Glob` or `os.ReadDir`.
   - A script suite with `Reuse.Scripts` reads its script and, transitively, every script of those directories one it reads names, never a whole directory.
   - A unit that passed is recorded though its suite failed, so the rerun after a fix runs only the failed units and those whose inputs the fix touched.
 - Each unit runs confined to exactly the inputs its key covers. A test failing with "Operation not permitted" on a checkout file reads an undeclared input.
@@ -281,7 +282,7 @@ for "waiting for CPU" (the run's events carry `waiting_for_cpu` and
 
 - A change that makes a suite slower or costlier is a defect, fixed before it lands. Report it in numbers: the suite's wall time and CPU before and after.
 - vitest and ERT stay batched; one process per file came back once and made `webapp` take 15.6 minutes in the gate (pitfall 15).
-- `NeverReused` is the owner's to grant: a new never-reused suite, or a suite becoming one, needs their approval. Today's list is `e2e`, `repo-scans`, `proto` and a few whole-module script harnesses.
+- `NeverReused` is the owner's to grant: a new never-reused suite, or a suite becoming one, needs their approval. Today's list is `proto`, the coverage-only suites, the `e2e-perf` measurements and a few whole-module script harnesses.
 - No test needs Docker; the Emacs e2e layer was removed for it (2026-11-13, reviewed 2026-11-20, `e2e/AGENTS.md`). An e2e step proves a real seam and names it (`Seam:`); what one system can prove goes to that system's tier.
 - Measuring what the suites cost is done only at the user's explicit request: `-no-reuse -as-user`, fresh then rerun, in High Power Mode (Low Power roughly doubles the times), reported per suite. Reference, 2026-11-13, governed: `webapp`+`shim`+`ert` fresh 4.7 min, rerun 10s.
 

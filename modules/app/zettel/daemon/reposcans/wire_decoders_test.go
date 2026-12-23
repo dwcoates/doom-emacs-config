@@ -19,6 +19,7 @@ import (
 	"sort"
 	"strings"
 	"testing"
+	"zettel/daemon/reposcans/internal/repofiles"
 
 	"google.golang.org/protobuf/reflect/protoreflect"
 	"google.golang.org/protobuf/reflect/protoregistry"
@@ -74,7 +75,7 @@ type decoder struct {
 func readDecoders(t *testing.T) ([]decoder, map[string]int) {
 	t.Helper()
 	lispDir := filepath.Join(moduleRootDir(t), "lisp")
-	files, err := filepath.Glob(filepath.Join(lispDir, "wire*.el"))
+	files, err := repofiles.Glob(filepath.Join(lispDir, "wire*.el"))
 	if err != nil || len(files) == 0 {
 		t.Fatalf("no wire files under %s: %v", lispDir, err)
 	}

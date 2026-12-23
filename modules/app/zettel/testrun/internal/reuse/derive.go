@@ -51,6 +51,16 @@ func Derive(d Deps, s roster.Suite, u suites.Units, check bool) (SuiteUnits, err
 			return SuiteUnits{}, err
 		}
 	}
+	if s.Reuse.SourcesOnly {
+		for _, unit := range su.Units {
+			if unit.Set == nil {
+				continue
+			}
+			if err := unit.Set.Refuse(d.Ignored); err != nil {
+				return SuiteUnits{}, fmt.Errorf("reuse: %s's unit %s: %w", s.Name, unit.Name, err)
+			}
+		}
+	}
 	// The envelope holds every unit's inputs too, so an infra unit (a build
 	// that bundles what the units import) reads whatever they do.
 	for _, unit := range su.Units {

@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"zettel/daemon/reposcans/internal/repofiles"
 
 	"zettel/daemon/reposcans/internal/sourcescan"
 )
@@ -45,7 +46,7 @@ func TestEveryDaemonKernelLockGoesThroughThisPackage(t *testing.T) {
 	var offenders []string
 
 	// Act.
-	err := filepath.WalkDir(root, func(path string, d os.DirEntry, err error) error {
+	err := repofiles.WalkDir(root, func(path string, d os.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}

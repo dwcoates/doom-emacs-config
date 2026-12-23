@@ -184,7 +184,7 @@ type Suite struct {
 	Reuse *Reuse
 	// NeverReused is why the suite can never be reused: it runs whole in
 	// every run that selects it, unconfined, and is never recorded. Only a
-	// suite whose reads no profile can confine (a scan that walks the whole
+	// suite whose reads no profile can confine (a harness that walks the whole
 	// module) or whose verdict is not a function of its inputs (a latency
 	// measurement) is named here.
 	NeverReused string
@@ -238,6 +238,12 @@ type Reuse struct {
 	// (reuse.addScriptGraph). A change to a script it never names runs it
 	// not, and a read of one it does not name is refused by its profile.
 	Scripts []string
+	// SourcesOnly is a Go suite whose scans enumerate the trees it declares:
+	// they read git's sources alone. The unit's profile refuses every path
+	// git ignores (session state, build output, which no key reads), and the
+	// run names those paths to the tests (testenv.IgnoredFile), whose walks
+	// leave them out. Only a GoModule suite declares it (Check).
+	SourcesOnly bool
 }
 
 // Parallel is how a wait-bound Go package's chunks overlap their tests.
@@ -491,8 +497,20 @@ var Suites = []Suite{
 	// dependencies, the mock-rule source scan, and the scans pinning that
 	// every Go reader goes through the proto helpers. Their own module, so no
 	// system's reuse key covers the other systems' trees.
+	// EACH PACKAGE DECLARES THE TREES ITS SCANS WALK. The root package's
+	// (gofmt, the selection checks, the cross-system scans) walk the whole
+	// module and the repository's script roots, so any change there reruns
+	// it; a scan of one tree is reused until that tree changes. The vet and
+	// the packages with temp-directory tests read their build graphs alone.
 	{Name: "repo-scans", Kind: GoModule, Path: "daemon/reposcans", Rules: true,
-		NeverReused: "its scans read the whole module, every untracked build output in it included, so no input set short of the checkout covers them"},
+		Reuse: &Reuse{SourcesOnly: true, Units: map[string][]string{
+			".": {"./", "/.githooks/", "/.claude/", "/bin/"},
+			// The daemon's sources, the briefs the merge queue's rule
+			// loads, and the local modules `go list` resolves for the
+			// service-isolation rule.
+			"daemonrules":         {"daemon/", "prompts/", "proto/gen/go/", "proto/helpers/go/", "agent-shim/logging/go/", "tree-sitter-tldr/"},
+			"internal/sourcescan": {"daemon/"},
+		}}},
 	{Name: "webapp", Kind: Vitest, Path: "webapp", IntegrationConfig: "vitest.integration.config.ts",
 		Reuse: &Reuse{Inputs: []string{
 			// The vocabulary and the glyph pictures its tests read as data, and
@@ -823,14 +841,14 @@ var daemonUnitInputs = map[string][]string{
 // each back, so each is an input of the shim's and a region every run reads.
 var metapromptFiles = []string{"metaprompt.md", "metaprompt-merge-queue.md", "metaprompt-queue-bypass.md", "metaprompt-lead.md"}
 
-// AlwaysRunRegions are the parts of the repository that only suites which
-// ALWAYS run read: the end-to-end suites' tree and the scripts the harnesses
-// test. Spelled as Suite.Path is; a "/" suffix is a subtree. Every file of the
+// AlwaysRunRegions are the parts of the repository placed as a whole rather
+// than by a keyed suite's input set: chiefly what the never-reused suites
+// read, such as the scripts the harnesses test. Spelled as Suite.Path is; a "/" suffix is a subtree. Every file of the
 // repository is placed somewhere (a keyed suite's input set, a region here, or
 // ReadByNoSuite), or the run fails its placement check: a new directory is
 // unplaced until someone decides who tests it.
 var AlwaysRunRegions = append([]string{
-	// The module's scripts and what their harnesses and the e2e suites read.
+	// The module's scripts and what their harnesses read.
 	"bin/", "scripts/", "skills/", "hooks/", "services/", "images/", "testdata/",
 	// The metrics store's manifest and scrape config, which the requirements
 	// harness reads and installs, as it renders every service's definition
@@ -845,8 +863,7 @@ var AlwaysRunRegions = append([]string{
 	// tldr's binding through its build graph and the golden answers as
 	// declared data.
 	"tree-sitter-tldr/",
-	// The logging module's TS half is the Vitest suites' import, and they
-	// always run.
+	// The logging module's TS half, which the Vitest suites import.
 	"agent-shim/logging/",
 	// The Doom module files the ERT suite loads, the metaprompt the shim
 	// suite reads, the logging contract ERT reads, the requirement manifest
@@ -932,6 +949,9 @@ func Check(suites []Suite) error {
 		errs = append(errs, checkIntegrationBuild(s)...)
 		if s.Reuse == nil {
 			continue
+		}
+		if s.Reuse.SourcesOnly && s.Kind != GoModule {
+			errs = append(errs, fmt.Errorf("roster: %s declares SourcesOnly, but only a Go suite's tests are told what git ignores", s.Name))
 		}
 		var both []string
 		for unit, why := range s.Reuse.Never {

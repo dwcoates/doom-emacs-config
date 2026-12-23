@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"zettel/daemon/reposcans/internal/repofiles"
 
 	"zettel/daemon/reposcans/internal/sourcescan"
 )
@@ -27,7 +28,7 @@ func offendingTestFiles(t *testing.T, needles ...string) []string {
 	root := filepath.Join(here, "..", "..")
 	thisRuleFile := filepath.Join(root, "reposcans", "daemonrules", "internal_ratelimittest_rules_test.go")
 	var offenders []string
-	err = filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
+	err = repofiles.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}

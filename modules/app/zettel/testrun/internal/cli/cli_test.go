@@ -2096,3 +2096,23 @@ func TestAPushPanicsOnAnAdmittedUnitTheRunNeverReported(t *testing.T) {
 	// Act
 	_ = pushTimes(context.Background(), d, results, nil, runTimes{start: at, end: at})
 }
+
+func TestTheRunsIgnoredListReachesEverySuitesLayout(t *testing.T) {
+	// Arrange
+	h := newHarness(t, nil, nil)
+	h.deps.IgnoredList = "/w/ignored.json"
+	build := h.deps.Build
+	var got []string
+	h.deps.Build = func(l suites.Layout, s roster.Suite) (suites.Units, error) {
+		got = append(got, l.IgnoredList)
+		return build(l, s)
+	}
+
+	// Act
+	code := h.run(t, "--suites", "daemon")
+
+	// Assert
+	if code != 0 || !slices.Equal(got, []string{"/w/ignored.json"}) {
+		t.Fatalf("exit %d, layouts carried %v", code, got)
+	}
+}

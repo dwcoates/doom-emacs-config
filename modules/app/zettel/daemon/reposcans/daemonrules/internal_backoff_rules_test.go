@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"zettel/daemon/reposcans/internal/repofiles"
 
 	"zettel/daemon/reposcans/internal/sourcescan"
 )
@@ -29,7 +30,7 @@ func TestNoDaemonSourceDoublesAWaitByHand(t *testing.T) {
 	var found []string
 
 	// Act
-	err := filepath.WalkDir("../..", func(path string, entry fs.DirEntry, walkErr error) error {
+	err := repofiles.WalkDir("../..", func(path string, entry fs.DirEntry, walkErr error) error {
 		if walkErr != nil {
 			return walkErr
 		}

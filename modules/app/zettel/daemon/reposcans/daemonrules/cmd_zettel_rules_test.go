@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"zettel/daemon/reposcans/internal/repofiles"
 
 	"google.golang.org/protobuf/reflect/protoreflect"
 	"google.golang.org/protobuf/reflect/protoregistry"
@@ -252,7 +253,7 @@ func TestEveryTimeFlagIsReadThroughWhenFlag(t *testing.T) {
 func TestEveryCallerOnlyFixtureSharesAtCaller(t *testing.T) {
 	sourcescan.InPackage(t, cmdZetteldDir)
 	// Arrange
-	files, err := filepath.Glob("*_test.go")
+	files, err := repofiles.Glob("*_test.go")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -512,7 +513,7 @@ func TestEveryRepeatedFlagIsTheSharedType(t *testing.T) {
 	sourcescan.InPackage(t, cmdZetteldDir)
 	// Arrange
 	setter := regexp.MustCompile(`\*f\.values = append\(\*f\.values, value\)`)
-	files, err := os.ReadDir(".")
+	files, err := repofiles.ReadDir(".")
 	if err != nil {
 		t.Fatalf("read the package: %v", err)
 	}
@@ -693,7 +694,7 @@ func describedResponses(t *testing.T) []string {
 // be listed from outside its package.
 func describedErrors(t *testing.T) map[string]bool {
 	t.Helper()
-	names, err := filepath.Glob(filepath.Join(sourcescan.DaemonRoot(t), cmdZetteldDir, "*_test.go"))
+	names, err := repofiles.Glob(filepath.Join(sourcescan.DaemonRoot(t), cmdZetteldDir, "*_test.go"))
 	if err != nil {
 		t.Fatalf("glob the CLI's tests: %v", err)
 	}

@@ -316,6 +316,9 @@ func TestCheck(t *testing.T) {
 			"s declares Batch max 4 min 0"},
 		{"a batching whose min is above its max", Suite{Name: "s", Kind: ERT, Reuse: &Reuse{}, Batch: &Batching{Max: 4, Min: 5}},
 			"min no more than max"},
+		{"a Go suite reading sources alone", Suite{Name: "s", Kind: GoModule, Reuse: &Reuse{SourcesOnly: true}}, ""},
+		{"a suite of another kind reading sources alone", Suite{Name: "s", Kind: E2E, Reuse: &Reuse{SourcesOnly: true}},
+			"s declares SourcesOnly, but only a Go suite's tests are told what git ignores"},
 		{"an ERT suite's own files", Suite{Name: "s", Kind: ERT, Reuse: &Reuse{}, ERTFiles: "test-rules-*.el"}, ""},
 		{"own files on a suite that is not ERT", Suite{Name: "s", Kind: Vitest, Reuse: &Reuse{}, ERTFiles: "test-rules-*.el"},
 			"s declares ERTFiles, but only an ERT suite's files are chosen by a glob"},
@@ -738,5 +741,22 @@ func TestEveryRuleSuiteRunsInEveryRunThatSelectsIt(t *testing.T) {
 				t.Fatalf("rule suite %s runs only under condition %d", s.Name, s.Runs)
 			}
 		})
+	}
+}
+
+func TestTheRepoScansReadSourcesAloneAndDeclareTheirTrees(t *testing.T) {
+	// Arrange
+	suite, ok := Lookup("repo-scans")
+	if !ok || suite.Reuse == nil {
+		t.Fatal("repo-scans declares no inputs")
+	}
+
+	// Act
+	root, rules := suite.Reuse.Units["."], suite.Reuse.Units["daemonrules"]
+
+	// Assert: the root package walks the whole module; the daemon's rules,
+	// its own tree.
+	if !suite.Reuse.SourcesOnly || !slices.Contains(root, "./") || !slices.Contains(rules, "daemon/") || slices.Contains(rules, "./") {
+		t.Fatalf("repo-scans declares SourcesOnly=%v, root %v, daemonrules %v", suite.Reuse.SourcesOnly, root, rules)
 	}
 }

@@ -26,6 +26,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"zettel/daemon/reposcans/internal/repofiles"
 )
 
 // File is one production source file: its name in the package directory and
@@ -42,7 +43,7 @@ type File struct {
 func Production(t testing.TB, dir string) []File {
 	t.Helper()
 	dir = packageDir(t, dir)
-	names, err := filepath.Glob(filepath.Join(dir, "*.go"))
+	names, err := repofiles.Glob(filepath.Join(dir, "*.go"))
 	if err != nil {
 		t.Fatalf("sourcescan: glob: %v", err)
 	}
@@ -164,7 +165,7 @@ func DaemonRoot(t testing.TB) string {
 func EachDaemonSource(t testing.TB, root string, skip []string, visit func(fset *token.FileSet, file *ast.File)) {
 	t.Helper()
 	fset := token.NewFileSet()
-	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
+	err := repofiles.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
@@ -200,7 +201,7 @@ func EachDaemonSource(t testing.TB, root string, skip []string, visit func(fset 
 // nothing.
 func EachSourceIn(t testing.TB, dir string, withTests bool, visit func(fset *token.FileSet, file *ast.File)) {
 	t.Helper()
-	names, err := filepath.Glob(filepath.Join(dir, "*.go"))
+	names, err := repofiles.Glob(filepath.Join(dir, "*.go"))
 	if err != nil {
 		t.Fatalf("sourcescan: glob %s: %v", dir, err)
 	}

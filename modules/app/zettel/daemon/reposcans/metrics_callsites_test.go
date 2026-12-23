@@ -7,6 +7,7 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+	"zettel/daemon/reposcans/internal/repofiles"
 )
 
 // TestEveryRuntimeOpensItsMetricsThroughTheSharedHelpers pins the shape the
@@ -33,7 +34,7 @@ func TestEveryRuntimeOpensItsMetricsThroughTheSharedHelpers(t *testing.T) {
 		dir := rt.dir
 		// Act
 		var sharedUses, directUses []string
-		err := filepath.WalkDir(dir, func(path string, d os.DirEntry, err error) error {
+		err := repofiles.WalkDir(dir, func(path string, d os.DirEntry, err error) error {
 			if err != nil {
 				return err
 			}
@@ -80,7 +81,7 @@ func TestTheDaemonBuildsEveryHistogramSeriesInOnePlace(t *testing.T) {
 
 	// Act
 	var uses []string
-	err := filepath.WalkDir(dir, func(path string, d os.DirEntry, err error) error {
+	err := repofiles.WalkDir(dir, func(path string, d os.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}

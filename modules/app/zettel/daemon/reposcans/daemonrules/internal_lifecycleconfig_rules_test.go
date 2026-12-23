@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"zettel/daemon/reposcans/internal/repofiles"
 
 	"zettel/daemon/reposcans/internal/sourcescan"
 )
@@ -24,7 +25,7 @@ func TestNoProductionCodeHandBuildsAHook(t *testing.T) {
 	var byHand []string
 
 	// Act
-	err = filepath.WalkDir(daemon, func(path string, d os.DirEntry, err error) error {
+	err = repofiles.WalkDir(daemon, func(path string, d os.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
@@ -79,7 +80,7 @@ func TestNoProductionCodeReadsTheTestScriptByHand(t *testing.T) {
 	var byHand []string
 
 	// Act
-	err = filepath.WalkDir(daemon, func(path string, d os.DirEntry, err error) error {
+	err = repofiles.WalkDir(daemon, func(path string, d os.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
@@ -119,7 +120,7 @@ func TestNoProductionCodeRunsAScriptHookByItsOwnPath(t *testing.T) {
 	var byHand []string
 
 	// Act
-	err = filepath.WalkDir(daemon, func(path string, d os.DirEntry, err error) error {
+	err = repofiles.WalkDir(daemon, func(path string, d os.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
@@ -157,7 +158,7 @@ func TestEveryWorkspaceScriptHookEnvironmentIsHookEnvs(t *testing.T) {
 	var byHand []string
 
 	// Act
-	err = filepath.WalkDir(daemon, func(path string, d os.DirEntry, err error) error {
+	err = repofiles.WalkDir(daemon, func(path string, d os.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}

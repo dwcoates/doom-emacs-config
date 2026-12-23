@@ -7,6 +7,7 @@ import (
 
 	"zettel/testrun/internal/gitinfo"
 	"zettel/testrun/roster"
+	"zettel/testrun/testenv"
 )
 
 // Regions is how the repository is divided for the placement check: what
@@ -101,28 +102,8 @@ func ReportPlacement(log Logger, unplaced []string) bool {
 	return len(unplaced) == 0
 }
 
-// Ignored is every path git ignores in a checkout, repository-relative: a
-// directory git ignores whole ends in "/", and everything under it is
-// ignored too (2026-11-13: `.claude/emacs/`'s session log links, rewritten at
-// each restart, and the daemon binary a build leaves in `cmd/zettel/`
-// re-ran every suite whose input tree held them).
-type Ignored []string
-
-// Has reports whether git ignores the repository-relative path rel.
-func (ig Ignored) Has(rel string) bool {
-	for _, p := range ig {
-		if dir, isDir := strings.CutSuffix(p, "/"); isDir {
-			if rel == dir || strings.HasPrefix(rel, p) {
-				return true
-			}
-			continue
-		}
-		if rel == p {
-			return true
-		}
-	}
-	return false
-}
+// Ignored is every path git ignores in a checkout (testenv.Ignored).
+type Ignored = testenv.Ignored
 
 // ExecIgnored lists what git ignores in the checkout, each ignored directory
 // once as a whole.

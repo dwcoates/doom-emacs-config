@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"zettel/daemon/reposcans/internal/repofiles"
 
 	"zettel/daemon/reposcans/internal/sourcescan"
 )
@@ -21,7 +22,7 @@ func TestNoOtherPackageDeclaresItsOwnWaitingClock(t *testing.T) {
 	var offenders []string
 
 	// Act.
-	err := filepath.WalkDir("..", func(path string, d os.DirEntry, err error) error {
+	err := repofiles.WalkDir("..", func(path string, d os.DirEntry, err error) error {
 		if err != nil || d.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
 			return err
 		}
