@@ -87,6 +87,63 @@ func TestOtherLivesListsEveryDaemonButItself(t *testing.T) {
 	}
 }
 
+func TestRunningOthersNamesOnlyTheOtherDaemonsStillRunning(t *testing.T) {
+	// Arrange
+	path := filepath.Join(t.TempDir(), "daemon.addr")
+	for _, instance := range []string{"b", "a", "self"} {
+		life, err := HoldLife(path, instance, time.Time{})
+		if err != nil {
+			t.Fatalf("HoldLife(%s): %v", instance, err)
+		}
+		defer life.Release()
+	}
+	leaveLife(t, path, "dead", "pid=78035\n")
+
+	// Act
+	running, err := RunningOthers(path, "self")
+
+	// Assert
+	if err != nil || !slices.Equal(running, []string{"a", "b"}) {
+		t.Fatalf("RunningOthers = (%v, %v), want [a b]", running, err)
+	}
+	if _, err := os.Stat(LifePath(path, "dead")); err != nil {
+		t.Fatalf("the dead daemon's lock = %v, want it left for its reaper", err)
+	}
+}
+
+func TestRunningOthersNeverReadsAnUnprobedLockAsFree(t *testing.T) {
+	// Arrange
+	path := filepath.Join(t.TempDir(), "daemon.addr")
+	leaveLife(t, path, "sealed", "pid=1\n")
+	if err := os.Chmod(LifePath(path, "sealed"), 0); err != nil {
+		t.Fatal(err)
+	}
+
+	// Act
+	_, err := RunningOthers(path, "self")
+
+	// Assert
+	if err == nil || !strings.Contains(err.Error(), LifePath(path, "sealed")) {
+		t.Fatalf("RunningOthers error = %v, want one naming the sealed lock", err)
+	}
+}
+
+func TestRunningOthersReportsAnUnreadableLifeDirectory(t *testing.T) {
+	// Arrange: a file stands where the life locks' directory belongs.
+	path := filepath.Join(t.TempDir(), "daemon.addr")
+	if err := os.WriteFile(filepath.Join(filepath.Dir(path), LifeDirName), nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	// Act
+	_, err := RunningOthers(path, "self")
+
+	// Assert
+	if err == nil || !strings.Contains(err.Error(), "list the life locks") {
+		t.Fatalf("RunningOthers error = %v, want the listing's failure", err)
+	}
+}
+
 func TestAwaitGoneWaitsForADaemonStillRunning(t *testing.T) {
 	// Arrange: an older daemon still holds its life lock.
 	path := filepath.Join(t.TempDir(), "daemon.addr")

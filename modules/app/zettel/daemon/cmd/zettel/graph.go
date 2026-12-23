@@ -700,7 +700,10 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 	// they allocate anything (wsm.Workspace.Visibility).
 	// THE PAGES EMACS'S WEB VIEW HOLDS, as it reports them (ReportPageState):
 	// the loaded-pages gauge and the sidebar's count both read this table.
-	heldPages := pageheld.New(p.Metrics, log, pageheld.WithQuiet(viewGate))
+	heldPages := pageheld.New(p.Metrics, log, pageheld.WithQuiet(viewGate),
+		pageheld.WithOtherDaemons(func() ([]string, error) {
+			return daemonaddr.RunningOthers(p.Layout.DaemonAddr(), string(p.Instance))
+		}))
 	rosterDurable := newRosterWrites(rosterResults(p.DB, p.Surfaces.Global()), rosterViewed(p.DB, p.Surfaces.Global()),
 		rosterStatusChanges(p.DB, p.Surfaces.Global()),
 		rosterVisibility(p.DB, p.Surfaces.Global()))

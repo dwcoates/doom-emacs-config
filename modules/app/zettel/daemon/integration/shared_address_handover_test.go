@@ -56,6 +56,13 @@ func TestAHandoverOnASharedAddressIsReachedOnlyThroughThatAddress(t *testing.T) 
 		return r.GetTransferred() != nil
 	})
 
+	// Assert: the successor compares no held pages while the incumbent runs,
+	// since Emacs's page reports stay on the incumbent until it exits.
+	d.AwaitRunLogRecordFromAnyProcess("the successor's held-page table reading that the incumbent runs", func(r harness.LogRecord) bool {
+		return r.Operation == "daemon.pageheld.views" &&
+			r.Message == "another daemon of this state root runs; the page views and Emacs's report may stand on different daemons, so nothing is compared"
+	})
+
 	// Act: the host adopts through the shared address (the workspace has no
 	// page, so the host is its one participant); the incumbent forwards it
 	// to the successor.
