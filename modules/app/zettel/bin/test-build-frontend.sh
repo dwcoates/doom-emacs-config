@@ -246,7 +246,7 @@ make_fresh_artifacts_files() {
     write_webapp_index "$root/webapp/dist/index.html"
     # The Go binaries are shaped as the go stub builds them (make_stubs): what
     # a build here links, so the stub's build leaves them untouched.
-    fake_go_binary "$root" go1.0 "-w -X zettel/daemon/internal/checkout.builtFrom=$root" > "$root/daemon/bin/zettel"
+    fake_go_binary "$root" go1.0 "-w -X 'zettel/daemon/internal/checkout.builtFrom=$root'" > "$root/daemon/bin/zettel"
     mkdir -p "$root/home/Zettel Home/bin"
     local name
     for name in shim-store shim-claude-sidecar shim-lock vendor-holder; do
@@ -1437,6 +1437,22 @@ t_every_go_build_passes_one_ldflags() {
     rm -rf "$root"
 }
 
+# A checkout under a path that holds a space builds: go splits -ldflags on
+# spaces outside quotes, so an unquoted stamp handed the linker half a path.
+t_the_checkout_stamp_survives_a_space_in_the_path() {
+    local base root; base="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXXXXXX")"; root="$base/a b"
+    mkdir -p "$root"; root="$(cd "$root" && pwd -P)"
+    make_tree "$root"; make_stubs "$root/stubs"
+    : > "$root/stub.log"
+    run_script "$root" daemon >/dev/null
+    if grep -qF -- "-X 'zettel/daemon/internal/checkout.builtFrom=$root'" "$root/stub.log"; then
+        pass "go_build: the checkout stamp is quoted, so its path may hold a space"
+    else
+        fail "go_build: the checkout stamp is quoted, so its path may hold a space" "stub.log: $(cat "$root/stub.log")"
+    fi
+    rm -rf "$base"
+}
+
 # checkout_stamp_symbol — the linker symbol the daemon's checkout package
 # declares for its stamp, read from the real source.
 checkout_stamp_symbol() {
@@ -1451,7 +1467,7 @@ t_daemon_build_stamps_its_checkout() {
     run_script "$root" daemon >/dev/null
     local symbol; symbol="$(checkout_stamp_symbol)"
     if [ -n "$symbol" ] &&
-           grep '^go build' "$root/stub.log" | grep -F -- "-X $symbol=$root " >/dev/null; then
+           grep '^go build' "$root/stub.log" | grep -F -- "-X '$symbol=$root' " >/dev/null; then
         pass "trimpath: the daemon build stamps the checkout it was built from"
     else
         fail "trimpath: the daemon build stamps the checkout it was built from" \
@@ -1885,7 +1901,7 @@ t_out_reuse_copies_the_installed_launcher() {
     fi
     local root out apps log; root="$(new_staging_root)"; STAGING_ROOT="$root"
     committed_launcher_case "$root"
-    apps="$root/home/Applications"
+    apps="$root/home/Zettel Home/Applications"
     mkdir -p "$apps/Zettel.app/Contents/MacOS"; printf 'installed\n' > "$apps/Zettel.app/Contents/MacOS/Zettel"
     printf '%s\n' "$(fake_source_tree launcher)" > "$apps/.Zettel.app.source-tree"
     out="$root/staging"
@@ -1911,7 +1927,7 @@ t_in_place_launcher_stamps_the_installed_app() {
     local root; root="$(new_staging_root)"; STAGING_ROOT="$root"
     committed_launcher_case "$root"
     run_script "$root" --force launcher >/dev/null
-    if [ "$(cat "$root/home/Applications/.Zettel.app.source-tree" 2>/dev/null)" = "$(fake_source_tree launcher)" ]; then
+    if [ "$(cat "$root/home/Zettel Home/Applications/.Zettel.app.source-tree" 2>/dev/null)" = "$(fake_source_tree launcher)" ]; then
         pass "reuse: an in-place launcher build stamps the installed app's directory"
     else
         fail "reuse: an in-place launcher build stamps the installed app's directory" \
@@ -2676,6 +2692,7 @@ build_group_revision_staleness() {
     t_daemon_build_stamps_its_checkout
     t_every_go_build_goes_through_go_build
     t_every_go_build_passes_one_ldflags
+    t_the_checkout_stamp_survives_a_space_in_the_path
 }
 
 build_group_healing() {

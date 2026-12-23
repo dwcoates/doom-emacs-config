@@ -129,7 +129,7 @@
 #              .Zettel.app.source-tree in DIR/cache-bin/). In place, the build
 #              stands at $ZETTEL_HOME/bin/Zettel.app.staged (never named
 #              *.app there, or macOS lists it as a second Zettel) and is also
-#              installed in ~/Applications by bin/build-launcher.sh; staged,
+#              installed in the applications directory by bin/build-launcher.sh; staged,
 #              the deploy installs it.
 #
 # THE STAGED LAYOUT IS A CONTRACT WITH THE PREVIOUS REVISION. A deploy is run
@@ -476,8 +476,10 @@ GO_BUILD_FLAGS=(-buildvcs=false -trimpath)
 # link most of it, the gate having compiled every other package already.
 GO_LINK_FLAGS="-w"
 
-# The daemon's one link-time identity: the checkout it was built from.
-DAEMON_LDFLAGS="-X zettel/daemon/internal/checkout.builtFrom=$ROOT"
+# The daemon's one link-time identity: the checkout it was built from. The
+# binding is quoted as go reads -ldflags, for a checkout may stand under a path
+# that holds a space.
+DAEMON_LDFLAGS="-X 'zettel/daemon/internal/checkout.builtFrom=$ROOT'"
 
 # go_link_flags [LDFLAGS] — the one -ldflags argument a build here passes:
 # GO_LINK_FLAGS, then LDFLAGS when given.
