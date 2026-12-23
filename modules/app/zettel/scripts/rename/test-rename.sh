@@ -81,8 +81,9 @@ case "$1 ${2:-}" in
     "rev-parse -q") [ -z "${NO_BASE:-}" ] ;;
     "merge-base --is-ancestor") [ -z "${NOT_MERGED:-}" ] ;;
     "merge-tree --write-tree") echo TREE; [ -z "${CONFLICTS:-}" ] || echo "$CONFLICTS"; exit "${MERGE_RC:-0}" ;;
-    "rev-parse --git-path") echo "$GIT_CALLS.merge-head" ;;
-    "rev-parse master") echo MASTER ;;
+    "rev-parse --git-path") echo "$GIT_CALLS.message" ;;
+    "symbolic-ref --short") [ -z "${DETACHED:-}" ] && echo topic ;;
+    "log --no-merges") echo "- the topic's change" ;;
 esac
 STUB
 printf '#!/bin/sh\necho "applied $1" >>"$GIT_CALLS"\n' >"$TMP/bin/apply"
@@ -102,20 +103,26 @@ brings() {
 }
 brings "bring-branch: a repository without the renamed base is refused" 2 "rename-base does not exist" "rev-parse -q" NO_BASE=1
 brings "bring-branch: a branch without the last old commit is refused before it is renamed" 2 "does not contain" "merge-base --is-ancestor" NOT_MERGED=1
-brings "bring-branch: a clean merge is committed" 0 "renamed and merged with master" "commit -q -m merge(master)"
+brings "bring-branch: a worktree on no branch is refused before it is renamed" 2 "is on no branch" "symbolic-ref" DETACHED=1
+brings "bring-branch: a clean merge is committed" 0 "topic is renamed and is one commit on master" "commit -q -F"
+if [ "$(cat "$TMP/calls.message")" = $'topic, brought through the Zettel rename\n\n- the topic\'s change' ]; then
+    pass "bring-branch: the one commit names the branch's own commits"
+else
+    fail "bring-branch: the one commit names the branch's own commits" "$(cat "$TMP/calls.message")"
+fi
+if grep -qxF 'update-ref refs/zettel/before-rename/topic HEAD' "$TMP/calls"; then
+    pass "bring-branch: the branch as it was is kept"
+else
+    fail "bring-branch: the branch as it was is kept" "$(cat "$TMP/calls")"
+fi
 # Nothing new under the old path is ever staged: what stays there was ignored.
 if grep -qxF 'add -u -- :/' "$TMP/calls" && [ "$(grep '^add -A' "$TMP/calls")" = 'add -A -- :/ :(top,exclude)modules/app/agent-repl' ]; then
     pass "bring-branch: build output left at the old path is not committed"
 else
     fail "bring-branch: build output left at the old path is not committed" "$(cat "$TMP/calls")"
 fi
-brings "bring-branch: conflicts are named and left for the author" 1 "lisp/a.el" "rev-parse master" CONFLICTS=lisp/a.el MERGE_RC=1
+brings "bring-branch: conflicts are named and left for the author" 1 "lisp/a.el" "update-ref refs/heads/topic master" CONFLICTS=lisp/a.el MERGE_RC=1
 brings "bring-branch: a merge git could not make changes nothing more" 128 "merge-tree failed (exit 128)" "merge-tree --write-tree" MERGE_RC=128
-if [ "$(cat "$TMP/calls.merge-head")" = MASTER ]; then
-    pass "bring-branch: the merge names master as its second parent"
-else
-    fail "bring-branch: the merge names master as its second parent"
-fi
 
 # The docstring rewrap's own cases.
 if OUT="$(emacs -batch -Q -l "$THIS_DIR/reflow-docstrings.el" -l "$THIS_DIR/test-reflow-docstrings.el" -f ert-run-tests-batch-and-exit 2>&1)"; then
