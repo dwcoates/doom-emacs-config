@@ -252,8 +252,7 @@ func New(telemetry Telemetry, log dlog.Logger, opts ...Option) *Table {
 func (t *Table) followQuiet(quiet bool) {
 	t.mu.Lock()
 	t.quiet = quiet
-	t.pending = map[Page]Cause{}
-	t.emacsChanged = map[Page]struct{}{}
+	t.restartLocked()
 	views, reported := len(t.views), len(t.held)
 	t.mu.Unlock()
 	fields := dlog.Context{"page_views": views, "emacs_pages": reported}
@@ -262,6 +261,13 @@ func (t *Table) followQuiet(quiet bool) {
 		return
 	}
 	t.log.Info(op, "the lid-closed quiet state ended; the count follows the page views and they are compared again", fields)
+}
+
+// restartLocked drops what the last tick found, so a disagreement needs two
+// whole ticks from now to be confirmed. The caller holds t.mu.
+func (t *Table) restartLocked() {
+	t.pending = map[Page]Cause{}
+	t.emacsChanged = map[Page]struct{}{}
 }
 
 // Loaded records PAGE just loaded for REASON in PROCESS, and counts the load.
