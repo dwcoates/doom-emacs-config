@@ -985,7 +985,9 @@ outcome decided by a terminal envelope, so the sentinel reports what the
 producer said rather than re-deriving it.  CLOSED-P makes ON-CLOSE run
 exactly once, and OPENED-P makes ON-OPEN run exactly once.  PENDING holds
 the frames read but not yet handled, oldest first, and DELIVERING-P marks a
-delivery running (`zettel-workspace-connect--deliver-frames')."
+delivery running (`zettel-workspace-connect--deliver-frames').  EXIT is the
+close owed to a socket that ended under a running delivery, a function of no
+arguments run once PENDING is empty (`zettel-workspace-connect--socket-ended')."
   (process nil)
   (method nil :type string)
   (conn nil)
@@ -998,7 +1000,8 @@ delivery running (`zettel-workspace-connect--deliver-frames')."
   (close-reason nil)
   (closed-p nil)
   (pending nil)
-  (delivering-p nil))
+  (delivering-p nil)
+  (exit nil))
 
 (defun zettel-workspace-connect--end-frame-reason (method payload)
   "Return the ON-CLOSE outcome carried by terminal PAYLOAD of METHOD.
@@ -1061,7 +1064,11 @@ had recorded its revision (2026-12-15: revision 163 met a roster still
 holding 161 while 162 was mid-apply).  So a delivery that finds one
 already running only queues its FRAMES on PENDING, and the running one
 hands them over, in order, once its own frame returns.  The order of
-delivery is the order of arrival, whatever the handlers do."
+delivery is the order of arrival, whatever the handlers do.
+
+THE SOCKET'S OWN END COMES AFTER EVERY FRAME READ BEFORE IT: a socket that
+ended under this delivery left its close on EXIT, run here once PENDING is
+empty, a handler that left by a throw included."
   (setf (zettel-workspace-connect-stream-pending stream)
         (append (zettel-workspace-connect-stream-pending stream) frames))
   (if (zettel-workspace-connect-stream-delivering-p stream)
@@ -1076,7 +1083,32 @@ delivery is the order of arrival, whatever the handlers do."
         (while (zettel-workspace-connect-stream-pending stream)
           (zettel-workspace-connect--handle-frame
            stream (pop (zettel-workspace-connect-stream-pending stream))))
-      (setf (zettel-workspace-connect-stream-delivering-p stream) nil))))
+      (setf (zettel-workspace-connect-stream-delivering-p stream) nil)
+      (when-let ((exit (zettel-workspace-connect-stream-exit stream)))
+        (if (zettel-workspace-connect-stream-pending stream)
+            ;; A handler left by a throw with frames still waiting, and a
+            ;; dead socket reads nothing that would deliver them later.
+            (zettel-workspace-connect--deliver-frames stream nil)
+          (setf (zettel-workspace-connect-stream-exit stream) nil)
+          (funcall exit))))))
+
+(defun zettel-workspace-connect--socket-ended (stream close)
+  "Run CLOSE, which closes STREAM for its socket's end, after its frames.
+A handler that runs the event loop lets the sentinel run while frames read
+before the socket ended still wait on PENDING, the end frame among them.
+Closing there reported a stream that ended cleanly as one with no end frame,
+and then dropped its frames as frames after the end (2026-12-23: a daemon's
+announced exit read under the first roster push).  So CLOSE waits on EXIT
+for the running delivery (`zettel-workspace-connect--deliver-frames').  A
+cancelled stream delivers nothing more, so its CLOSE waits on nothing."
+  (if (or (zettel-workspace-connect-stream-cancelled-p stream)
+          (not (zettel-workspace-connect-stream-delivering-p stream)))
+      (funcall close)
+    (zettel-workspace--log (zettel-workspace-connect-stream-log-scope stream)
+                     "elisp.connect.close-after-frames method={method} pending={pending}"
+                     :method (prin1-to-string (zettel-workspace-connect-stream-method stream))
+                     :pending (length (zettel-workspace-connect-stream-pending stream)))
+    (setf (zettel-workspace-connect-stream-exit stream) close)))
 
 (defun zettel-workspace-connect--handle-frame (stream frame)
   "Handle FRAME, one `(FLAGS . PAYLOAD)' envelope read off STREAM.
@@ -1263,31 +1295,34 @@ nothing.  Returns the stream object."
             (lambda (proc event)
              (unless (process-live-p proc)
                (zettel-workspace-connect--detach-sentinel proc)
-               (let ((status (zettel-workspace-connect--reader-status reader))
-                     (breach (zettel-workspace-connect--reader-breach reader))
-                     (reason (zettel-workspace-connect-stream-close-reason stream)))
-                 (zettel-workspace-connect--close-stream
-                  stream
-                  (cond
-                   (reason reason)
-                   ((zettel-workspace-connect-stream-cancelled-p stream) (list :cancelled))
-                   (breach
-                    (list :error
-                          (zettel-workspace-connect--failure
-                           :transport (format "%s: %s" method breach)
-                           :status status)))
-                   ((null status)
-                    (list :error
-                          (zettel-workspace-connect--undelivered-failure
-                           method address proc event)))
-                   ((/= status 200)
-                    (list :error
-                          (zettel-workspace-connect--connect-error-detail status error-body)))
-                   (t
-                    (list :error
-                          (zettel-workspace-connect--failure
-                           :no-end-frame
-                           (format "%s: producer closed without an end frame" method))))))))))
+               (zettel-workspace-connect--socket-ended
+                stream
+                (lambda ()
+                  (let ((status (zettel-workspace-connect--reader-status reader))
+                        (breach (zettel-workspace-connect--reader-breach reader))
+                        (reason (zettel-workspace-connect-stream-close-reason stream)))
+                    (zettel-workspace-connect--close-stream
+                     stream
+                     (cond
+                      (reason reason)
+                      ((zettel-workspace-connect-stream-cancelled-p stream) (list :cancelled))
+                      (breach
+                       (list :error
+                             (zettel-workspace-connect--failure
+                              :transport (format "%s: %s" method breach)
+                              :status status)))
+                      ((null status)
+                       (list :error
+                             (zettel-workspace-connect--undelivered-failure
+                              method address proc event)))
+                      ((/= status 200)
+                       (list :error
+                             (zettel-workspace-connect--connect-error-detail status error-body)))
+                      (t
+                       (list :error
+                             (zettel-workspace-connect--failure
+                              :no-end-frame
+                              (format "%s: producer closed without an end frame" method))))))))))))
            log-scope))
     stream)))
 

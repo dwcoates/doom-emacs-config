@@ -4402,6 +4402,34 @@ than being handed an arbitrary substitute."
       ;; Assert
       (should (null (zettel-workspace-host-stream "ws-1"))))))
 
+(ert-deftest zettel-workspace-test-host-link-down-leaves-the-page-the-next-link ()
+  "A workspace whose link went down loads its page from the next link that
+stands, before its own registration there lands (2026-12-23)."
+  (zettel-workspace-test-host--with-harness
+    ;; Arrange
+    (let ((dead (zettel-workspace-connect-open "127.0.0.1:9001"))
+          (next (zettel-workspace-connect-open "127.0.0.1:9002")))
+      (zettel-workspace-test-host--subscribe "ws-1" dead)
+      ;; Act
+      (zettel-workspace-host-on-link-down dead)
+      (setq zettel-workspace-test-host--live next)
+      ;; Assert
+      (should (eq next (zettel-workspace-host-page-conn "ws-1"))))))
+
+(ert-deftest zettel-workspace-test-host-link-down-detaches-only-what-it-carried ()
+  "A workspace on another connection is not detached by this one going down."
+  (zettel-workspace-test-host--with-harness
+    ;; Arrange
+    (let ((dead (zettel-workspace-connect-open "127.0.0.1:9001"))
+          (other (zettel-workspace-connect-open "127.0.0.1:9002")))
+      (zettel-workspace-test-host--subscribe "ws-1" dead)
+      (zettel-workspace-test-host--subscribe "ws-2" other)
+      ;; Act
+      (zettel-workspace-host-on-link-down dead)
+      ;; Assert
+      (should (zettel-workspace-host-detached-p "ws-1"))
+      (should-not (zettel-workspace-host-detached-p "ws-2")))))
+
 (ert-deftest zettel-workspace-test-host-planned-link-down-is-recorded-at-info ()
   "A link the daemon announced the end of goes down at INFO."
   (zettel-workspace-test-host--with-harness

@@ -53,14 +53,14 @@
 
 ;;;; ---- The reach ----
 
-(defun zettel-workspace--recency-reach (all drawn current &optional reported)
+(cl-defun zettel-workspace--recency-reach (all drawn current &optional (reported nil reported-p))
   "Return each tab the walk reaches soonest from CURRENT, as (NAME ARM PRESSES).
 ALL is the ring in walk order and DRAWN the subset a press may land on, as
 the walk reads them (`zettel-workspace--ring-walk').  ARM is `:older' when `s-['
 lands on NAME in fewer presses than `s-]', or as few, and `:newer'
 otherwise; PRESSES is that count, from 1.  CURRENT has no reach.  When
-REPORTED is given, only its names are answered, their presses still
-counted over every stop of DRAWN.  At most the
+REPORTED is given, only its names are answered, none when it is empty, their
+presses still counted over every stop of DRAWN.  At most the
 `zettel-workspace-recency-reach-per-direction' nearest of each ARM are kept,
 nearest first, the older ones before the newer."
   (let* ((older (zettel-workspace--ring-walk all drawn current 1))
@@ -70,7 +70,7 @@ nearest first, the older ones before the newer."
                    for back from 1
                    for forward = (1+ (cl-position name newer :test #'equal))
                    unless (or (equal name current)
-                              (and reported (not (member name reported))))
+                              (and reported-p (not (member name reported))))
                    collect (if (<= back forward)
                                (list name :older back)
                              (list name :newer forward)))))

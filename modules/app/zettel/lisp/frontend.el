@@ -1430,14 +1430,20 @@ Refusals, all preconditions rather than failures:
                          to make;
   - `:no-page-views'     an Emacs without zettel-emacs's page view
                          primitives cannot keep a page live
-                         \(`zettel-workspace--frontend-page-views-available-p')."
+                         \(`zettel-workspace--frontend-page-views-available-p');
+  - `:no-connection'     no daemon serves the page's URL
+                         \(`zettel-workspace-host-page-conn'): the link is
+                         down, and the link-up that ends that makes the
+                         page (webview-recovery.el)."
   (cond
    ((not (zettel-workspace--ws-live-p ws)) :not-live)
    ((not (zettel-workspace--ws-gui-frontend-p ws)) :not-gui)
    ((null (and (fboundp 'zettel-workspace-host-ref) (zettel-workspace-host-ref ws))) :no-ref)
    ((buffer-live-p (zettel-workspace--ws-get ws :frontend-buffer)) :already-mounted)
    ((not (zettel-workspace--frontend-xwidget-available-p)) :no-xwidget)
-   ((not (zettel-workspace--frontend-page-views-available-p)) :no-page-views)))
+   ((not (zettel-workspace--frontend-page-views-available-p)) :no-page-views)
+   ((null (and (fboundp 'zettel-workspace-host-page-conn) (zettel-workspace-host-page-conn ws)))
+    :no-connection)))
 
 (defun zettel-workspace--frontend-page-host-label (id)
   "Return the DNS label that names workspace ID's page host.
