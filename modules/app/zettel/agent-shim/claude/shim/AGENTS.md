@@ -42,6 +42,7 @@ src/
                        each held by a spawned agent-shim/shim-lock child)
   vendor-guard.ts      the ONLY dynamic import of the SDK; the FORBID_VENDOR_CALLS gate
   metaprompt.ts        the canonical metaprompt append
+  replace-file.ts      the one atomic whole-file replacement (staged beside, renamed over)
   trust.ts             the vendor's folder-trust entry, granted before any spawn
   proto.ts             THE single import site: shimv1 / storev1 / conversationv1 namespaces
   sdk/

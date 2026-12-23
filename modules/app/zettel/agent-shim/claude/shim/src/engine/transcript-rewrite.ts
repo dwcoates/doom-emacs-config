@@ -21,8 +21,9 @@
  * cannot write the backup, leaves the transcript unedited, and the next rewrite
  * edits both.
  */
-import { existsSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { bindLog } from "../log.js";
+import { replaceFile } from "../replace-file.js";
 
 const LOGGER = bindLog("shim.engine.transcript-rewrite", { component: "shim-engine-transcript-rewrite", operation: "shim.engine.rewrite_transcript" });
 
@@ -61,11 +62,9 @@ function isPrefix(head: Buffer, whole: Buffer): boolean {
   return head.length <= whole.length && whole.subarray(0, head.length).equals(head);
 }
 
-/** Stage `bytes` beside `file` under its mode and rename them over it. */
+/** Replace `file` under its own mode. */
 function replace(file: string, bytes: Buffer): void {
-  const staged = `${file}.repairing`;
-  writeFileSync(staged, bytes, { mode: statSync(file).mode });
-  renameSync(staged, file);
+  replaceFile(file, bytes, { mode: statSync(file).mode });
 }
 
 /** The vendor's per-session directory beside a transcript: its path without `.jsonl`. */
