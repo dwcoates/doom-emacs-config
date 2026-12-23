@@ -393,7 +393,7 @@ check_daemon_health() {
     record "$name" "FAIL" "runtime health failed (exit $rc): $(tr '\n' ' ' <<<"$out")" \
       "no daemon serves, or it refused; check the daemon is running"
   elif grep -q '"healthy"' <<<"$out"; then
-    record "$name" "PASS" "the daemon answered healthy (pid $(sed -n 's/.*"pid": *"\{0,1\}\([0-9]*\).*/\1/p' <<<"$out" | head -1))"
+    record "$name" "PASS" "the daemon answered healthy (pid $(sed -n 's/.*"pid": *"\{0,1\}\([0-9]*\).*/\1/p' <<<"$out"))"
   else
     record "$name" "FAIL" "the daemon answered, but not healthy: $(tr '\n' ' ' <<<"$out")" \
       "diagnose with /zettel-debug"
