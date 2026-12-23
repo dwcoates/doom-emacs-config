@@ -19,6 +19,10 @@
  * keeps every create in a small directory nobody else writes to, and its
  * removal at teardown means no test can leak one, whether it cleans up or not.
  *
+ * ZETTEL_HOME IS UNDER THE ROOT TOO, so a test that names no home of its own
+ * never writes into the owner's: every shim a test started left its armed
+ * profile marker there (12,966 of them by 2026-12-23).
+ *
  * WHY UNDER `/tmp` AND NOT `os.tmpdir()`. A unix socket path is capped at 104
  * bytes on macOS, the user temp directory's own path is 49 of them, and the
  * longest socket a test here builds (`test/store/persistence-fixtures.ts`)
@@ -36,18 +40,20 @@ export const RUN_TMP_ROOT_ENV = "ZETTEL_VITEST_TMP_ROOT";
 
 /**
  * Make the run's root and point `TMPDIR` at it. Returns the teardown, which
- * removes the root and puts both variables back as they were. A failed
+ * removes the root and puts every variable back as they were. A failed
  * removal throws: a root that cannot be removed is a process this run left
  * running, and it is reported, never left behind quietly.
  */
 export function makeRunTmpRoot(parent: string): () => void {
   const root = mkdtempSync(join(parent, "sv-"));
-  const saved = { tmpdir: process.env.TMPDIR, root: process.env[RUN_TMP_ROOT_ENV] };
+  const saved = { tmpdir: process.env.TMPDIR, root: process.env[RUN_TMP_ROOT_ENV], home: process.env.ZETTEL_HOME };
   process.env.TMPDIR = root;
+  process.env.ZETTEL_HOME = join(root, "home");
   process.env[RUN_TMP_ROOT_ENV] = root;
   return () => {
     restore("TMPDIR", saved.tmpdir);
     restore(RUN_TMP_ROOT_ENV, saved.root);
+    restore("ZETTEL_HOME", saved.home);
     rmSync(root, { recursive: true });
   };
 }

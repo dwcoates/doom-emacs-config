@@ -20,15 +20,15 @@ describe("the run's temp root, as this run sees it", () => {
 
 describe("makeRunTmpRoot", () => {
   let parent: string;
-  let saved: { tmpdir: string | undefined; root: string | undefined };
+  let saved: { tmpdir: string | undefined; root: string | undefined; home: string | undefined };
 
   beforeEach(() => {
     parent = mkdtempSync(join(tmpdir(), "root-parent-"));
-    saved = { tmpdir: process.env.TMPDIR, root: process.env[RUN_TMP_ROOT_ENV] };
+    saved = { tmpdir: process.env.TMPDIR, root: process.env[RUN_TMP_ROOT_ENV], home: process.env.ZETTEL_HOME };
   });
 
   afterEach(() => {
-    for (const [name, value] of [["TMPDIR", saved.tmpdir], [RUN_TMP_ROOT_ENV, saved.root]] as const) {
+    for (const [name, value] of [["TMPDIR", saved.tmpdir], [RUN_TMP_ROOT_ENV, saved.root], ["ZETTEL_HOME", saved.home]] as const) {
       if (value === undefined) delete process.env[name];
       else process.env[name] = value;
     }
@@ -53,6 +53,28 @@ describe("makeRunTmpRoot", () => {
 
     // Assert
     expect(both[0]).toBe(both[1]);
+  });
+
+  it("puts Zettel's home under the root, never the owner's", () => {
+    // Act
+    const teardown = makeRunTmpRoot(parent);
+    const home = process.env.ZETTEL_HOME;
+    const root = process.env.TMPDIR ?? "";
+    teardown();
+
+    // Assert
+    expect(home).toBe(join(root, "home"));
+  });
+
+  it("puts the home the caller named back at teardown", () => {
+    // Arrange
+    process.env.ZETTEL_HOME = "/named/home";
+
+    // Act
+    makeRunTmpRoot(parent)();
+
+    // Assert
+    expect(process.env.ZETTEL_HOME).toBe("/named/home");
   });
 
   it("removes the root and everything a test left in it at teardown", () => {
