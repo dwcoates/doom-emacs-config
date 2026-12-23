@@ -83,7 +83,7 @@ cp -c -R "$OLD_LIBRARY" "$BACKUP/library"
 # process: none outlives the processes just ended.
 clone_entries "$OLD_CACHE" "$NEW" run sock '*.lock'
 rm -rf "$NEW/profiles/armed"
-clone_entries "$OLD_STATE" "$NEW/state" sock vendor '*.lock' '*.addr' daemon.serving 'wsm.db.*' 'claude-repld*' 'AgentRepl*' 'doom-*.log' .DS_Store
+clone_entries "$OLD_STATE" "$NEW/state" sock vendor '*.lock' '*.addr' daemon.serving 'wsm.db.*' 'claude-[r]epld*' 'Agent[R]epl*' 'doom-*.log' .DS_Store
 # The library stays where the user's own threads name it.
 ln -s "$OLD_LIBRARY" "$NEW/library"
 rewrite_paths "$NEW/state/wsm.db" "$OLD_CACHE" "$OLD_STATE" "$NEW"
