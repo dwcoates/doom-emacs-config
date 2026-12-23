@@ -93,7 +93,6 @@ workspace's own.")
 
 (defvar zettel-workspace-fullscreen-mode)
 (declare-function zettel-workspace-window-sizes-get "window-sizes")
-(declare-function zettel-workspace-window-sizes-note "window-sizes" (kind win))
 ;; Defined in status.el, which reads it as it loads; this module, loaded
 ;; later, flips it (`zettel-workspace-toggle-fullscreen-mode').
 
@@ -370,14 +369,16 @@ else `zettel-workspace-sidebar-view-width-fraction'."
 (defun zettel-workspace--sidebar-view-apply-width (win)
   "Make WIN the width the user gave the sidebar, one for every workspace.
 A workspace's saved window configuration restores the width it was saved at,
-so each show puts the shared one back, as the composer's height is.  The
-resize is told to the size observer, which must not take it for the user's."
-  (let ((delta (- (zettel-workspace--sidebar-view-width (window-frame win))
-                  (window-total-width win))))
+so each show and each layout change (`zettel-workspace-window-sizes-observe')
+puts the shared one back, as the composer's height is.  A frame with no room
+for the whole change gets as much of it as fits."
+  (let ((delta (window-resizable win
+                                 (- (zettel-workspace--sidebar-view-width (window-frame win))
+                                    (window-total-width win))
+                                 t t)))
     (unless (zerop delta)
       (window-resize win delta t t)
       (window-preserve-size win t t)
-      (zettel-workspace-window-sizes-note 'sidebar win)
       (zettel-workspace--info zettel-workspace--sidebar-view-central "elisp.sidebar-view.width-applied window={window} delta={delta} width={width}" :window (prin1-to-string win) :delta delta :width (window-total-width win)))))
 
 (defun zettel-workspace-sidebar-view-show ()

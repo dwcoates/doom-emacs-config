@@ -105,47 +105,96 @@ Binds `records' to every emitted record, as (LEVEL . TEXT), newest first."
 
 ;;;; ---- What counts as the user's resize ----
 
-(ert-deftest zettel-workspace-window-sizes-test-first-sighting-records-nothing ()
-  (zettel-workspace-test-ws--with-fresh-record
-    (zettel-workspace-test-ws--with-window win
-      (zettel-workspace-window-sizes--observe-window 'sidebar win)
-      (should-not (zettel-workspace-window-sizes-get 'sidebar)))))
+(defmacro zettel-workspace-test-ws--with-panels (sidebar input &rest body)
+  "Run BODY with SIDEBAR and INPUT standing as the sidebar's and composer's windows.
+Either may be nil.  A SIDEBAR is made a left side window by its parameter."
+  (declare (indent 2))
+  `(let ((sidebar-win ,sidebar) (input-win ,input))
+     (when sidebar-win (set-window-parameter sidebar-win 'window-side 'left))
+     (unwind-protect
+         (cl-letf (((symbol-function 'zettel-workspace-sidebar-view-window) (lambda (&rest _) sidebar-win))
+                   ((symbol-function 'zettel-workspace--ws-current-name) (lambda () "ws"))
+                   ((symbol-function 'zettel-workspace-window--panel-window)
+                    (lambda (kind &rest _) (and (eq kind :input) input-win)))
+                   ((symbol-function 'zettel-workspace-window-sync-gate-height) #'ignore))
+           ,@body))
+       ;; Emacs refuses to leave a side window alone on the frame, so the
+       ;; mark goes before the frame is put back.
+       (when sidebar-win (set-window-parameter sidebar-win 'window-side nil))))
 
-(ert-deftest zettel-workspace-window-sizes-test-resize-with-the-frame-unchanged-is-recorded ()
-  (zettel-workspace-test-ws--with-fresh-record
-    (zettel-workspace-test-ws--with-window win
-      (zettel-workspace-window-sizes--observe-window 'sidebar win)
-      (window-resize win -3 t)
-      (zettel-workspace-window-sizes--observe-window 'sidebar win)
-      (should (< (abs (- (/ (float (window-total-width win)) (frame-width))
-                         (zettel-workspace-window-sizes-get 'sidebar)))
-                 1e-6)))))
+(defun zettel-workspace-test-ws--stored-width-p (win)
+  "Non-nil when the stored sidebar fraction is WIN's width."
+  (< (abs (- (/ (float (window-total-width win)) (frame-width))
+             (zettel-workspace-window-sizes-get 'sidebar)))
+     1e-6))
 
-(ert-deftest zettel-workspace-window-sizes-test-unchanged-size-records-nothing ()
+(ert-deftest zettel-workspace-window-sizes-test-an-enlarged-sidebar-is-stored ()
   (zettel-workspace-test-ws--with-fresh-record
     (zettel-workspace-test-ws--with-window win
-      (zettel-workspace-window-sizes--observe-window 'sidebar win)
-      (zettel-workspace-window-sizes--observe-window 'sidebar win)
-      (should-not (zettel-workspace-window-sizes-get 'sidebar)))))
+      (zettel-workspace-test-ws--with-panels win nil
+        (with-selected-window win (enlarge-window 3 t))
+        (should (zettel-workspace-test-ws--stored-width-p win))))))
 
-(ert-deftest zettel-workspace-window-sizes-test-resize-with-the-frame-changed-is-not-recorded ()
+(ert-deftest zettel-workspace-window-sizes-test-a-shrunk-sidebar-is-stored ()
   (zettel-workspace-test-ws--with-fresh-record
     (zettel-workspace-test-ws--with-window win
-      (zettel-workspace-window-sizes--observe-window 'sidebar win)
-      (window-resize win -3 t)
-      ;; The frame's width moved in the same change: not the user's choice.
-      (cl-letf (((symbol-function 'frame-width) (lambda (&rest _) 999)))
-        (zettel-workspace-window-sizes--observe-window 'sidebar win))
-      (should-not (zettel-workspace-window-sizes-get 'sidebar)))))
+      (zettel-workspace-test-ws--with-panels win nil
+        (with-selected-window win (shrink-window 3 t))
+        (should (zettel-workspace-test-ws--stored-width-p win))))))
 
-(ert-deftest zettel-workspace-window-sizes-test-noted-size-is-not-recorded ()
+(ert-deftest zettel-workspace-window-sizes-test-a-dragged-sidebar-divider-is-stored ()
   (zettel-workspace-test-ws--with-fresh-record
     (zettel-workspace-test-ws--with-window win
-      (zettel-workspace-window-sizes--observe-window 'sidebar win)
-      (window-resize win -3 t)
-      (zettel-workspace-window-sizes-note 'sidebar win)
-      (zettel-workspace-window-sizes--observe-window 'sidebar win)
-      (should-not (zettel-workspace-window-sizes-get 'sidebar)))))
+      (let ((left (window-left win)))
+        (zettel-workspace-test-ws--with-panels left nil
+          (adjust-window-trailing-edge left 3 t)
+          (should (zettel-workspace-test-ws--stored-width-p left)))))))
+
+(ert-deftest zettel-workspace-window-sizes-test-a-programs-resize-is-not-stored ()
+  "A layout change nobody asked for is never the user's size."
+  (zettel-workspace-test-ws--with-fresh-record
+    (zettel-workspace-test-ws--with-window win
+      (zettel-workspace-test-ws--with-panels win nil
+        (window-resize win 3 t)
+        (zettel-workspace-window-sizes-observe)
+        (should-not (zettel-workspace-window-sizes-get 'sidebar))))))
+
+(ert-deftest zettel-workspace-window-sizes-test-a-resize-that-changes-no-panel-stores-nothing ()
+  (zettel-workspace-test-ws--with-fresh-record
+    (zettel-workspace-test-ws--with-window win
+      (zettel-workspace-test-ws--with-panels win nil
+        (zettel-workspace-window-sizes--around-user-resize #'ignore)
+        (should-not (zettel-workspace-window-sizes-get 'sidebar))))))
+
+(ert-deftest zettel-workspace-window-sizes-test-a-resize-that-moves-the-frames-extent-is-not-stored ()
+  (zettel-workspace-test-ws--with-fresh-record
+    (zettel-workspace-test-ws--with-window win
+      (zettel-workspace-test-ws--with-panels win nil
+        (let ((extent (frame-width)))
+          (cl-letf (((symbol-function 'frame-width) (lambda (&rest _) extent)))
+            (zettel-workspace-window-sizes--around-user-resize
+             (lambda () (window-resize win 3 t) (setq extent 999)))))
+        (should-not (zettel-workspace-window-sizes-get 'sidebar))))))
+
+(ert-deftest zettel-workspace-window-sizes-test-a-window-the-resize-deleted-stores-nothing ()
+  (zettel-workspace-test-ws--with-fresh-record
+    (zettel-workspace-test-ws--with-window win
+      (zettel-workspace-test-ws--with-panels win nil
+        (zettel-workspace-window-sizes--around-user-resize (lambda () (delete-window win)))
+        (should-not (zettel-workspace-window-sizes-get 'sidebar))))))
+
+(ert-deftest zettel-workspace-window-sizes-test-a-user-resize-answers-what-the-resizer-answers ()
+  (zettel-workspace-test-ws--with-fresh-record
+    (zettel-workspace-test-ws--with-panels nil nil
+      (should (equal (zettel-workspace-window-sizes--around-user-resize #'list 1 2) '(1 2))))))
+
+(ert-deftest zettel-workspace-window-sizes-test-the-sidebars-buffer-in-an-ordinary-window-is-not-sized ()
+  "A broken layout can show the sidebar's buffer in the main area."
+  (zettel-workspace-test-ws--with-fresh-record
+    (zettel-workspace-test-ws--with-window win
+      (zettel-workspace-test-ws--with-panels win nil
+        (set-window-parameter win 'window-side nil)
+        (should-not (zettel-workspace-window-sizes--windows (selected-frame)))))))
 
 (defmacro zettel-workspace-test-ws--with-composer (win lines &rest body)
   "Run BODY with WIN a composer window of LINES whole text lines below the view."
@@ -162,51 +211,67 @@ Binds `records' to every emitted record, as (LEVEL . TEXT), newest first."
 (ert-deftest zettel-workspace-window-sizes-test-input-resize-is-its-text-lines-over-the-root-height ()
   (zettel-workspace-test-ws--with-fresh-record
     (zettel-workspace-test-ws--with-composer win 5
-      (zettel-workspace-window-sizes--observe-window 'input win)
-      (window-resize win 2 nil)
-      (zettel-workspace-window-sizes--observe-window 'input win)
-      (should (< (abs (- (/ 7.0 (window-total-height (frame-root-window)))
-                         (zettel-workspace-window-sizes-get 'input)))
-                 1e-6)))))
+      (zettel-workspace-test-ws--with-panels nil win
+        (with-selected-window win (enlarge-window 2))
+        (should (< (abs (- (/ 7.0 (window-total-height (frame-root-window)))
+                           (zettel-workspace-window-sizes-get 'input)))
+                   1e-6))))))
 
 (ert-deftest zettel-workspace-window-sizes-test-a-stored-composer-resize-reads-back-as-its-lines ()
   "What the user sized is what every composer then derives: no border's worth of
 drift."
   (zettel-workspace-test-ws--with-fresh-record
     (zettel-workspace-test-ws--with-composer win 5
-      (zettel-workspace-window-sizes--observe-window 'input win)
-      (window-resize win 2 nil)
-      (zettel-workspace-window-sizes--observe-window 'input win)
-      (should (= 7 (zettel-workspace-window--input-height))))))
+      (zettel-workspace-test-ws--with-panels nil win
+        (with-selected-window win (enlarge-window 2))
+        (should (= 7 (zettel-workspace-window--input-height)))))))
 
 (ert-deftest zettel-workspace-window-sizes-test-a-composer-resize-within-one-line-count-is-seen ()
   "A drag that leaves the window's line count alone is still the user's."
   (zettel-workspace-test-ws--with-fresh-record
     (zettel-workspace-test-ws--with-composer win 5
-      (zettel-workspace-window-sizes--observe-window 'input win)
-      (let ((lines (window-total-height win)))
-        (window-resize win 1 nil)
-        (cl-letf* ((total (symbol-function 'window-total-height))
-                   ((symbol-function 'window-total-height)
-                    (lambda (&optional w r) (if (eq w win) lines (funcall total w r)))))
-          (zettel-workspace-window-sizes--observe-window 'input win))
+      (zettel-workspace-test-ws--with-panels nil win
+        (let ((lines (window-total-height win)))
+          (cl-letf* ((total (symbol-function 'window-total-height))
+                     ((symbol-function 'window-total-height)
+                      (lambda (&optional w r) (if (eq w win) lines (funcall total w r)))))
+            (zettel-workspace-window-sizes--around-user-resize
+             (lambda () (window-resize win 1 nil)))))
         (should (zettel-workspace-window-sizes-get 'input))))))
 
-(ert-deftest zettel-workspace-window-sizes-test-observing-a-resize-settles-the-frame-after-storing-it ()
-  "The composer and the gates are put on the height the same resize just stored."
+;;;; ---- One size for every workspace ----
+
+(ert-deftest zettel-workspace-window-sizes-test-a-workspace-restored-at-another-width-takes-the-shared-one ()
+  "A sidebar resized in one workspace is that size in the next one shown."
+  (zettel-workspace-test-ws--with-fresh-record
+    (zettel-workspace-test-ws--with-window win
+      (zettel-workspace-test-ws--with-panels win nil
+        (let ((other-workspace (current-window-configuration)))
+          (with-selected-window win (shrink-window 5 t))
+          (let ((chosen (window-total-width win)))
+            (set-window-configuration other-workspace)
+            (should (/= chosen (window-total-width win)))
+            (zettel-workspace-window-sizes-observe)
+            (should (= chosen (window-total-width win)))))))))
+
+(ert-deftest zettel-workspace-window-sizes-test-a-workspace-restored-at-another-height-takes-the-shared-one ()
+  "A composer resized in one workspace is that size in the next one shown."
   (zettel-workspace-test-ws--with-fresh-record
     (zettel-workspace-test-ws--with-composer win 5
-      (zettel-workspace-window-sizes--observe-window 'input win)
-      (window-resize win 2 nil)
-      (let ((settled nil))
-        (cl-letf (((symbol-function 'zettel-workspace-sidebar-view-window) #'ignore)
-                  ((symbol-function 'zettel-workspace--ws-current-name) (lambda () "ws"))
-                  ((symbol-function 'zettel-workspace-window--panel-window) (lambda (&rest _) win))
-                  ((symbol-function 'zettel-workspace-window-settle-input-height)
-                   (lambda (frame) (push (cons frame (zettel-workspace-window-sizes-get 'input)) settled))))
-          (zettel-workspace-window-sizes-observe (selected-frame)))
-        (should (equal (mapcar #'car settled) (list (selected-frame))))
-        (should (cdar settled))))))
+      (zettel-workspace-test-ws--with-panels nil win
+        (let ((other-workspace (current-window-configuration)))
+          (with-selected-window win (enlarge-window 2))
+          (set-window-configuration other-workspace)
+          (should (= 5 (zettel-workspace-window--input-body-lines win)))
+          (zettel-workspace-window-sizes-observe)
+          (should (= 7 (zettel-workspace-window--input-body-lines win))))))))
+
+(ert-deftest zettel-workspace-window-sizes-test-a-user-resize-is-advised-on-every-resizer ()
+  (dolist (resizer '(adjust-window-trailing-edge enlarge-window shrink-window))
+    (should (advice-member-p #'zettel-workspace-window-sizes--around-user-resize resizer))))
+
+(ert-deftest zettel-workspace-window-sizes-test-observer-is-on-the-buffer-change-hook ()
+  (should (memq #'zettel-workspace-window-sizes-observe window-buffer-change-functions)))
 
 (ert-deftest zettel-workspace-window-sizes-test-observer-is-on-the-size-change-hook ()
   (should (memq #'zettel-workspace-window-sizes-observe window-size-change-functions)))
@@ -227,16 +292,17 @@ drift."
 
 (defmacro zettel-workspace-test-ws--with-standing-sidebar (current &rest body)
   "Run BODY with a stubbed sidebar window CURRENT columns wide.
-Binds `resizes' to each (DELTA) asked and `noted' to each kind noted."
+Binds `resizes' to each DELTA asked.  The frame has `room' for a change of
+that many columns, any number by default."
   (declare (indent 1))
-  `(let ((width ,current) (resizes nil) (noted nil))
+  `(let ((width ,current) (resizes nil) (room 1000))
      (cl-letf (((symbol-function 'window-total-width) (lambda (&rest _) width))
                ((symbol-function 'window-frame) (lambda (&rest _) (selected-frame)))
                ((symbol-function 'window-resize)
                 (lambda (_win delta &rest _) (push delta resizes) (cl-incf width delta)))
-               ((symbol-function 'window-preserve-size) #'ignore)
-               ((symbol-function 'zettel-workspace-window-sizes-note)
-                (lambda (kind _win) (push kind noted))))
+               ((symbol-function 'window-resizable)
+                (lambda (_win delta &rest _) (max (- room) (min room delta))))
+               ((symbol-function 'window-preserve-size) #'ignore))
        ,@body)))
 
 (ert-deftest zettel-workspace-window-sizes-test-standing-sidebar-is-put-back-to-the-shared-width ()
@@ -246,8 +312,16 @@ Binds `resizes' to each (DELTA) asked and `noted' to each kind noted."
       (zettel-workspace-test-ws--with-standing-sidebar (+ want 7)
         (zettel-workspace--sidebar-view-apply-width 'win)
         (should (equal resizes '(-7)))
-        (should (= width want))
-        (should (equal noted '(sidebar)))))))
+        (should (= width want))))))
+
+(ert-deftest zettel-workspace-window-sizes-test-a-frame-with-no-room-gives-the-sidebar-what-fits ()
+  (zettel-workspace-test-ws--with-fresh-record
+    (zettel-workspace-window-sizes-record 'sidebar 0.4)
+    (let ((want (max window-min-width (round (* 0.4 (frame-width))))))
+      (zettel-workspace-test-ws--with-standing-sidebar (- want 7)
+        (setq room 3)
+        (zettel-workspace--sidebar-view-apply-width 'win)
+        (should (equal resizes '(3)))))))
 
 (ert-deftest zettel-workspace-window-sizes-test-standing-sidebar-at-the-shared-width-is-left-alone ()
   (zettel-workspace-test-ws--with-fresh-record
@@ -255,8 +329,7 @@ Binds `resizes' to each (DELTA) asked and `noted' to each kind noted."
     (let ((want (max window-min-width (round (* 0.4 (frame-width))))))
       (zettel-workspace-test-ws--with-standing-sidebar want
         (zettel-workspace--sidebar-view-apply-width 'win)
-        (should-not resizes)
-        (should-not noted)))))
+        (should-not resizes)))))
 
 (ert-deftest zettel-workspace-window-sizes-test-input-height-uses-the-stored-fraction ()
   (zettel-workspace-test-ws--with-fresh-record
