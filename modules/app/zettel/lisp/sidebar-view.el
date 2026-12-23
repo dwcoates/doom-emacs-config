@@ -64,6 +64,7 @@
 (declare-function xwidget-webkit-uri "xwidget" (xwidget))
 (declare-function zettel-workspace-webhost-set-sidebar-offset "webhost" (pixels))
 (declare-function zettel-workspace-window--panel-window "window" (kind &optional ws frame))
+(declare-function zettel-workspace--frontend-fit-webview-to-window "frontend" (window))
 (declare-function zettel-workspace--ws-current-name "workspace" ())
 
 (defvar zettel-workspace--webhost-log-level)
@@ -384,13 +385,16 @@ resize is told to the size observer, which must not take it for the user's."
 A left side window: the frame's whole height, one for every workspace,
 whose mode line is the composer's border run on under it
 \(`zettel-workspace--sidebar-view-draw-bottom-border').  A standing one is
-only put back to the shared width.  Returns the window, or nil in
+only put back to the shared width.  Either way the page is then fitted to the
+window (`zettel-workspace--frontend-fit-webview-to-window').  Returns the
+window, or nil in
 fullscreen mode (`zettel-workspace-fullscreen-mode'), which keeps it off
 the frame."
   (unless zettel-workspace-fullscreen-mode
     (zettel-workspace-sidebar-view-ensure)
     (or (when-let ((standing (zettel-workspace-sidebar-view-window)))
           (zettel-workspace--sidebar-view-apply-width standing)
+          (zettel-workspace--frontend-fit-webview-to-window standing)
           standing)
         (let* ((buf (zettel-workspace-sidebar-view-buffer))
                (width (zettel-workspace--sidebar-view-width (selected-frame)))
@@ -401,6 +405,7 @@ the frame."
           (unless (window-live-p win)
             (error "zettel: the sidebar's window could not be made (buffer=%S)" buf))
           (window-preserve-size win t t)
+          (zettel-workspace--frontend-fit-webview-to-window win)
           (zettel-workspace--info zettel-workspace--sidebar-view-central "elisp.sidebar-view.shown window={window} width={width}" :window (prin1-to-string win) :width width)
           (zettel-workspace-sidebar-view-tell-offset)
           win))))

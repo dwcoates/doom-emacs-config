@@ -3174,7 +3174,7 @@ Binds `resized' to the resize calls made, newest first."
          (buf (generate-new-buffer "*agent-frontend-fit*")))
      (unwind-protect
          (with-current-buffer buf
-           (setq-local zettel-workspace-frontend-webview-mode t)
+           (insert (propertize "." 'display '(xwidget :xwidget xw)))
            (set-window-buffer (selected-window) buf)
            (cl-letf (((symbol-function 'zettel-workspace--frontend-webview-live-widget) (lambda (_b) 'xw))
                      ((symbol-function 'zettel-workspace--frontend-widget-size) (lambda (_xw) ,size))
@@ -3205,14 +3205,27 @@ Binds `resized' to the resize calls made, newest first."
       (should-not resized))))
 
 (ert-deftest zettel-workspace-test-a-window-showing-another-buffer-is-not-fitted ()
-  "Only Zettel webviews are sized; any other buffer is ignored."
+  "Only web views are sized; a window showing anything else is left alone."
   (zettel-workspace-test--with-fitted-window '(10 10)
     ;; Arrange
-    (setq-local zettel-workspace-frontend-webview-mode nil)
+    (remove-text-properties (point-min) (point-max) '(display nil))
     ;; Act
     (zettel-workspace--frontend-fit-webviews)
     ;; Assert
     (should-not resized)))
+
+(ert-deftest zettel-workspace-test-a-workspace-slot-is-fitted-to-its-window ()
+  "A workspace's slot, which displays another buffer's web view, is fitted."
+  (let ((slot (zettel-workspace--frontend-make-slot-buffer " *slot-fit*" 'xw)))
+    (unwind-protect
+        (zettel-workspace-test--with-fitted-window '(10 10)
+          ;; Arrange
+          (set-window-buffer (selected-window) slot)
+          ;; Act
+          (zettel-workspace--frontend-fit-webviews)
+          ;; Assert
+          (should (= (length resized) 1)))
+      (kill-buffer slot))))
 
 (ert-deftest zettel-workspace-test-webviews-are-fitted-on-size-and-buffer-changes ()
   "The fit runs whenever a window's size or buffer changes."

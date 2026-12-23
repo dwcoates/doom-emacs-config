@@ -428,16 +428,27 @@ Registered in `zettel-workspace--external-boundary-functions'."
 ;; some other page: a feed window's resize resized another workspace's
 ;; hidden page to it (2026-12-21, page cfd24b11 in xwidget-board's slot).  A page created while the composer window
 ;; was selected was therefore drawn 255 px tall inside a 1189 px window, the
-;; rest blank (observed 2026-10-06).  So Zettel fits each of its webviews
-;; to the window showing it whenever a window's size or buffer changes.
+;; rest blank (observed 2026-10-06).  So Zettel fits every web view a window
+;; shows to that window whenever a window's size or buffer changes.
+;;
+;; WHAT IS FITTED IS DECIDED BY WHAT THE BUFFER DISPLAYS, never by a mode its
+;; creator turns on.  The sidebar's buffer never had the webview mode, so
+;; once the stock adjust was off the hook it kept the composer's size, 2050x74
+;; in a 361x1237 window, and drew blank (2026-12-23).
 
 (defvar zettel-workspace-frontend-webview-mode)
 
+(defun zettel-workspace--frontend-displays-webview-p (buf)
+  "Non-nil when BUF displays a web view: an xwidget at its first character.
+That is how a web view's own buffer and a workspace's slot alike show one."
+  (with-current-buffer buf
+    (eq (car-safe (get-text-property (point-min) 'display)) 'xwidget)))
+
 (defun zettel-workspace--frontend-fit-webview-to-window (window)
-  "Resize the Zettel webview WINDOW shows to WINDOW's body, when they differ.
+  "Resize the web view WINDOW shows to WINDOW's body, when they differ.
 No-op for a window showing anything else, or a webview with no live widget."
   (let ((buf (window-buffer window)))
-    (when (buffer-local-value 'zettel-workspace-frontend-webview-mode buf)
+    (when (zettel-workspace--frontend-displays-webview-p buf)
       (when-let ((xw (zettel-workspace--frontend-webview-live-widget buf)))
         (let* ((edges (window-inside-pixel-edges window))
                (width (- (nth 2 edges) (nth 0 edges)))
@@ -450,7 +461,7 @@ No-op for a window showing anything else, or a webview with no live widget."
             (zettel-workspace--frontend-resize-widget xw width height)))))))
 
 (defun zettel-workspace--frontend-fit-webviews (&optional frame)
-  "Fit every Zettel webview on FRAME to the window showing it.
+  "Fit every web view on FRAME to the window showing it.
 Registered on `window-size-change-functions' and
 `window-buffer-change-functions', which call it with FRAME."
   (walk-windows #'zettel-workspace--frontend-fit-webview-to-window 'no-minibuf
