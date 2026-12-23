@@ -563,6 +563,34 @@ func TestAMergeOffItsQueueWithWorkOnMasterIsNotDrawn(t *testing.T) {
 	}
 }
 
+func TestAMergeWhoseWorkspaceEndedWhileItWasJudgedIsDropped(t *testing.T) {
+	// Arrange: the record was read, and its workspace is gone since.
+	h, _ := offQueueLandedHarness(t, landedScript{})
+	h.o.refreshOffQueueLanded(context.Background())
+	h.db.mu.Lock()
+	delete(h.db.workspaces, theWorkspace)
+	h.db.mu.Unlock()
+
+	// Act.
+	h.o.judgeOffQueue(context.Background())
+
+	// Assert: its judgement is dropped, recorded at debug and never an error.
+	h.o.offQueueLanded.mu.Lock()
+	_, kept := h.o.offQueueLanded.facts[theWorkspace]
+	h.o.offQueueLanded.mu.Unlock()
+	if kept {
+		t.Error("the ended workspace's judgement is still cached")
+	}
+	if _, ok := dlog.FindRecord(h.logs.Records(), dlog.RecordQuery{Level: "debug", Operation: "daemon.merge.off_queue_landed",
+		Message: "a merge off its queue ended with its workspace while it was judged"}); !ok {
+		t.Errorf("records = %+v, want the ended merge recorded at debug", h.logs.Records())
+	}
+	if _, ok := dlog.FindRecord(h.logs.Records(), dlog.RecordQuery{Level: "error", Operation: "daemon.merge.off_queue_landed",
+		Message: "could not judge whether a merge off its queue has work on master; its row is drawn as it was"}); ok {
+		t.Error("an ended workspace was recorded as a failed judgement")
+	}
+}
+
 func TestAHiddenMergeOffItsQueueIsStillRequeuedByName(t *testing.T) {
 	// Arrange.
 	h, _ := offQueueLandedHarness(t, landedScript{equivalent: true})
