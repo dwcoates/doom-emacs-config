@@ -87,6 +87,7 @@
 (declare-function zettel-workspace--frontend-kill-webview "frontend" (buf))
 (declare-function zettel-workspace-frontend-webview-url "frontend" (ws))
 (declare-function zettel-workspace--ws-by-ref-id "workspace" (id))
+(declare-function zettel-workspace--frontend-window-body-size "frontend" (window))
 (declare-function zettel-workspace-page-unload-wanted-p "page-unload" (ws))
 (declare-function zettel-workspace-page-unload-note-shown "page-unload" (ws))
 (declare-function zettel-workspace-roster-drawn-tab-order "roster" ())
@@ -911,8 +912,7 @@ The view is NOT recorded in any table; the caller places it."
     (zettel-workspace--webview-watch-load xw 'zettel-workspace--webhost-page-callback)
     ;; A NEW VIEW TAKES THE FEED WINDOW'S SIZE, not the size of whatever
     ;; window was selected when it was made, so it lays out once.
-    (let ((edges (window-inside-pixel-edges window)))
-      (zettel-workspace--frontend-resize-widget xw (- (nth 2 edges) (nth 0 edges)) (- (nth 3 edges) (nth 1 edges))))
+    (apply #'zettel-workspace--frontend-resize-widget xw (zettel-workspace--frontend-window-body-size window))
     (zettel-workspace--webhost-attach view)
     (zettel-workspace--info (zettel-workspace--webhost-answer-ws (list :id id))
                       "elisp.webhost.page-view-created id={id} url={url}" :id id :url url)

@@ -420,6 +420,18 @@ Binds `killed' to the buffers the kill function was handed."
 
 (defun zettel-workspace-test-wh--refuse () "A kill guard for the made-view tests." nil)
 
+(ert-deftest zettel-workspace-test-wh-a-new-page-view-takes-the-anchor-windows-body-size ()
+  "A new page view is sized to the window body size the shared helper says."
+  (zettel-workspace-test-wh--with-host
+    (let ((resized nil))
+      (cl-letf (((symbol-function 'zettel-workspace--frontend-window-body-size) (lambda (_w) '(7 9)))
+                ((symbol-function 'zettel-workspace--frontend-resize-widget)
+                 (lambda (_xw w h) (push (list w h) resized))))
+        ;; Act
+        (zettel-workspace--webhost-make-view "id-alpha" "http://x/")
+        ;; Assert
+        (should (equal resized '((7 9))))))))
+
 (ert-deftest zettel-workspace-test-wh-a-made-view-has-no-mode-line ()
   "A hidden web view shows no mode line in any window it is shown in."
   (zettel-workspace-test-wh--with-made-view t

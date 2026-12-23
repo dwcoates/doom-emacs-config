@@ -3166,6 +3166,11 @@ What Emacs mirrors of the page (`zettel-workspace-webhost-selection')."
   (should (eq (lookup-key zettel-workspace-frontend-webview-mode-map (kbd "C-="))
               #'zettel-workspace-feed-text-scale-increase)))
 
+(ert-deftest zettel-workspace-test-a-windows-body-size-is-its-inside-pixel-extent ()
+  "A window's body size is its inside pixel edges' width and height."
+  (cl-letf (((symbol-function 'window-inside-pixel-edges) (lambda (&optional _w) '(10 20 110 220))))
+    (should (equal (zettel-workspace--frontend-window-body-size 'win) '(100 200)))))
+
 (defmacro zettel-workspace-test--with-fitted-window (size &rest body)
   "Run BODY with a webview buffer in the selected window whose widget reports SIZE.
 Binds `resized' to the resize calls made, newest first."
@@ -3174,7 +3179,7 @@ Binds `resized' to the resize calls made, newest first."
          (buf (generate-new-buffer "*agent-frontend-fit*")))
      (unwind-protect
          (with-current-buffer buf
-           (setq-local zettel-workspace-frontend-webview-mode t)
+           (insert (propertize "." 'display '(xwidget :xwidget xw)))
            (set-window-buffer (selected-window) buf)
            (cl-letf (((symbol-function 'zettel-workspace--frontend-webview-live-widget) (lambda (_b) 'xw))
                      ((symbol-function 'zettel-workspace--frontend-widget-size) (lambda (_xw) ,size))
@@ -3190,14 +3195,11 @@ Binds `resized' to the resize calls made, newest first."
     ;; Act
     (zettel-workspace--frontend-fit-webviews)
     ;; Assert
-    (let ((edges (window-inside-pixel-edges (selected-window))))
-      (should (equal resized (list (list 'xw (- (nth 2 edges) (nth 0 edges))
-                                         (- (nth 3 edges) (nth 1 edges)))))))))
+    (should (equal resized (list (cons 'xw (zettel-workspace--frontend-window-body-size (selected-window))))))))
 
 (ert-deftest zettel-workspace-test-a-webview-already-its-windows-size-is-left-alone ()
   "A webview that already fits its window is not resized again."
-  (let* ((edges (window-inside-pixel-edges (selected-window)))
-         (fit (list (- (nth 2 edges) (nth 0 edges)) (- (nth 3 edges) (nth 1 edges)))))
+  (let ((fit (zettel-workspace--frontend-window-body-size (selected-window))))
     (zettel-workspace-test--with-fitted-window fit
       ;; Act
       (zettel-workspace--frontend-fit-webviews)
@@ -3205,14 +3207,36 @@ Binds `resized' to the resize calls made, newest first."
       (should-not resized))))
 
 (ert-deftest zettel-workspace-test-a-window-showing-another-buffer-is-not-fitted ()
-  "Only Zettel webviews are sized; any other buffer is ignored."
+  "Only web views are sized; a window showing anything else is left alone."
   (zettel-workspace-test--with-fitted-window '(10 10)
     ;; Arrange
-    (setq-local zettel-workspace-frontend-webview-mode nil)
+    (remove-text-properties (point-min) (point-max) '(display nil))
     ;; Act
     (zettel-workspace--frontend-fit-webviews)
     ;; Assert
     (should-not resized)))
+
+(ert-deftest zettel-workspace-test-a-fitted-web-view-takes-the-windows-body-size ()
+  "The fitter resizes a web view to the window body size the shared helper says."
+  (zettel-workspace-test--with-fitted-window '(10 10)
+    (cl-letf (((symbol-function 'zettel-workspace--frontend-window-body-size) (lambda (_w) '(7 9))))
+      ;; Act
+      (zettel-workspace--frontend-fit-webviews)
+      ;; Assert
+      (should (equal resized '((xw 7 9)))))))
+
+(ert-deftest zettel-workspace-test-a-workspace-slot-is-fitted-to-its-window ()
+  "A workspace's slot, which displays another buffer's web view, is fitted."
+  (let ((slot (zettel-workspace--frontend-make-slot-buffer " *slot-fit*" 'xw)))
+    (unwind-protect
+        (zettel-workspace-test--with-fitted-window '(10 10)
+          ;; Arrange
+          (set-window-buffer (selected-window) slot)
+          ;; Act
+          (zettel-workspace--frontend-fit-webviews)
+          ;; Assert
+          (should (= (length resized) 1)))
+      (kill-buffer slot))))
 
 (ert-deftest zettel-workspace-test-webviews-are-fitted-on-size-and-buffer-changes ()
   "The fit runs whenever a window's size or buffer changes."
