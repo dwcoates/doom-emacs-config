@@ -24,6 +24,7 @@ package rollout
 import (
 	"context"
 	"errors"
+	"fmt"
 	"time"
 
 	conversationv1 "zettel/proto/conversation/v1"
@@ -980,6 +981,25 @@ var (
 	// root, and the caller moves the workspace there instead.
 	ErrNotNewest = errors.New("rollout: this daemon is handing over itself, so it is no longer the newest")
 )
+
+// AttemptFailedError answers a participant whose wait ended with an adoption
+// attempt that failed while the daemon goes on retrying it (retryAdoption). It
+// IS an ErrNotYetAdopted: the workspace is not adopted yet and will be, so the
+// caller asks again. CAUSE is the attempt's own failure, for the record.
+//
+// Answered as the bare failure, the attempt read as an rpc that broke: on
+// 2026-12-23 13:54:02 two pages took it as final and closed their streams for
+// good, half a second before the daemon's first retry adopted both workspaces.
+type AttemptFailedError struct {
+	Cause error
+}
+
+func (e *AttemptFailedError) Error() string {
+	return fmt.Sprintf("%v: an adoption attempt failed and is retried: %v", ErrNotYetAdopted, e.Cause)
+}
+
+// Unwrap names both what the answer is and why.
+func (e *AttemptFailedError) Unwrap() []error { return []error{ErrNotYetAdopted, e.Cause} }
 
 // New builds the controller.
 func New(deps Deps) (Controller, error) {
