@@ -10,8 +10,8 @@ import (
 	frontendv1 "zettel/proto/frontend/v1"
 	zettelv1 "zettel/proto/zettel/v1"
 
-	"zettel/internal/dlog"
-	"zettel/internal/resolve/sidebar"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/resolve/sidebar"
 )
 
 // ListMergedWorkspaces answers one page of merged workspaces' rows, resolved

@@ -8,10 +8,10 @@ import (
 
 	conversationv1 "zettel/proto/conversation/v1"
 
-	"zettel/internal/dlog"
-	"zettel/internal/inflight"
-	"zettel/internal/replyquote"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/inflight"
+	"zettel/daemon/internal/replyquote"
+	"zettel/daemon/internal/wsm"
 )
 
 // opCreateFailedReport is the operation a failed create's report to its

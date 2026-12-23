@@ -15,11 +15,11 @@ import (
 
 	"zettel/testrun/roster"
 
-	"zettel/internal/dlog"
-	"zettel/internal/feedid"
-	"zettel/internal/ids"
-	"zettel/internal/testcases"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/feedid"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/testcases"
+	"zettel/daemon/internal/wsm"
 )
 
 // fixGateCards answers every FeedFixGate WS's feed was drawn, in order, with

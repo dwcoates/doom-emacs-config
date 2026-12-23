@@ -3205,7 +3205,7 @@ Binds `resized' to the resize calls made, newest first."
       (should-not resized))))
 
 (ert-deftest zettel-workspace-test-a-window-showing-another-buffer-is-not-fitted ()
-  "Only zettel webviews are sized; any other buffer is ignored."
+  "Only Zettel webviews are sized; any other buffer is ignored."
   (zettel-workspace-test--with-fitted-window '(10 10)
     ;; Arrange
     (setq-local zettel-workspace-frontend-webview-mode nil)

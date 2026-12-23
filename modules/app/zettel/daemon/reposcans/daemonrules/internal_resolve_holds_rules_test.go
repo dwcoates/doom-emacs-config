@@ -4,7 +4,7 @@ import (
 	"regexp"
 	"testing"
 
-	"zettel/reposcans/internal/sourcescan"
+	"zettel/daemon/reposcans/internal/sourcescan"
 )
 
 // internalResolveHoldsDir is the package these rules hold, under the daemon module's root.

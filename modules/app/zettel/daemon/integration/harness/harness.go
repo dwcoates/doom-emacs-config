@@ -74,7 +74,7 @@ import (
 	"strings"
 	"testing"
 
-	"zettel/internal/buildid"
+	"zettel/daemon/internal/buildid"
 	"zettel/testrun/testenv"
 )
 
@@ -553,10 +553,10 @@ func RepoRoot(t testing.TB) string {
 }
 
 // gitBinaryVar is the daemon's link-time git binary (internal/gitclient).
-const gitBinaryVar = "zettel/internal/gitclient.gitBinary"
+const gitBinaryVar = "zettel/daemon/internal/gitclient.gitBinary"
 
 // ghBinaryVar is the daemon's link-time `gh` binary (internal/ghclient).
-const ghBinaryVar = "zettel/internal/ghclient.ghBinary"
+const ghBinaryVar = "zettel/daemon/internal/ghclient.ghBinary"
 
 // NoGitHubLink is the -X binding that makes a daemon build's `gh` a path no
 // file can hold, so a test daemon cannot reach GitHub by construction: a call
@@ -564,7 +564,7 @@ const ghBinaryVar = "zettel/internal/ghclient.ghBinary"
 const NoGitHubLink = "-X " + ghBinaryVar + "=/dev/null/no-github-in-tests"
 
 // gnsBinaryVar is the daemon's link-time `gns` binary (internal/gnsclient).
-const gnsBinaryVar = "zettel/internal/gnsclient.gnsBinary"
+const gnsBinaryVar = "zettel/daemon/internal/gnsclient.gnsBinary"
 
 // NoSlackLink is the -X binding that makes a daemon build's `gns` a path no
 // file can hold, so a test daemon cannot reach Slack by construction. Every

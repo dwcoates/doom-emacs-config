@@ -7,7 +7,7 @@ contract yet: each section says what the owner has ruled and what is open.
 
 ## Principles (ruled)
 
-- Every agent-facing operation is an `zettel <noun> <verb>` command that
+- Every agent-facing operation is a `zettel <noun> <verb>` command that
   calls the daemon's RPCs directly. No agent-facing operation writes a command
   file.
 - A noun names what the command acts on. A command with no workspace argument
@@ -255,7 +255,7 @@ All on branch `contract/zettel-api`, 2026-10-17.
     message's turn, so the shim attributes it by the `command_lifecycle`
     frames naming the uuid it stamped, beside the echo every other send keeps.
     The prompt row is the daemon's as for every prompt, so the stream plane
-    and the sidecar withhold the vendor's own copy of an `zettel:` peer
+    and the sidecar withhold the vendor's own copy of a `zettel:` peer
     record. DECISION: the mode travels, not the class; the vendor's class rule
     is a vendor fact and lives in the shim, its adapter.
 

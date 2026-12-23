@@ -108,7 +108,7 @@ describe("the connectivity glyph's session dropdown", () => {
     began: "login" as const,
   };
 
-  it("opens zettel's session below the strip from the glyph", async () => {
+  it("opens Zettel's session below the strip from the glyph", async () => {
     // Arrange
     await withTopbar({ zettelSession: SESSION });
     // Act

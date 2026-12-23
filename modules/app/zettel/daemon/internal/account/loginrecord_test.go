@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"zettel/internal/account"
+	"zettel/daemon/internal/account"
 )
 
 // rootWithIdentity makes a config root whose identity file holds body.

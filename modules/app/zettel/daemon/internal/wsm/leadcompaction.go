@@ -4,8 +4,8 @@ import (
 	"context"
 	"database/sql"
 
-	"zettel/internal/dlog"
-	"zettel/internal/sqlrows"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/sqlrows"
 )
 
 // A WORKSPACE'S AUTO-COMPACTION (ruling B33). Every workspace's session

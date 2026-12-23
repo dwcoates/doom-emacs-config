@@ -7,7 +7,7 @@ import (
 
 	"google.golang.org/protobuf/proto"
 
-	"zettel/internal/feedid"
+	"zettel/daemon/internal/feedid"
 )
 
 // A SYNC MERGE BUBBLE IS OPEN BY DEFAULT AND NEVER COLLAPSES AUTOMATICALLY,

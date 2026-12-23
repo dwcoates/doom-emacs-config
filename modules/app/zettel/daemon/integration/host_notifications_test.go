@@ -14,8 +14,8 @@ import (
 	conversationv1 "zettel/proto/conversation/v1"
 	zettelv1 "zettel/proto/zettel/v1"
 
-	"zettel/integration/harness"
-	"zettel/internal/desktopnotify"
+	"zettel/daemon/integration/harness"
+	"zettel/daemon/internal/desktopnotify"
 )
 
 // ==========================================================================

@@ -12,8 +12,8 @@ import (
 	workspacev1 "zettel/proto/workspace/v1"
 	zettelv1 "zettel/proto/zettel/v1"
 
-	"zettel/internal/ids"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/wsm"
 )
 
 // THE DAEMON IS THE WATCHER'S PASSTHROUGH for these rpcs: it validates the

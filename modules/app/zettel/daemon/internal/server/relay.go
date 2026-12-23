@@ -6,7 +6,7 @@ import (
 
 	"connectrpc.com/connect"
 
-	"zettel/internal/dlog"
+	"zettel/daemon/internal/dlog"
 )
 
 // errSubscriptionMoved is what a relayed subscription's body returns when the

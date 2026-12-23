@@ -13,7 +13,7 @@
 package deployprogress
 
 import (
-	"zettel/internal/ids"
+	"zettel/daemon/internal/ids"
 )
 
 // Phase is where a deploy has got to.

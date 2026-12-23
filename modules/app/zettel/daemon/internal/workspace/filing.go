@@ -7,9 +7,9 @@ import (
 
 	workspacev1 "zettel/proto/workspace/v1"
 
-	"zettel/internal/dlog"
-	"zettel/internal/ids"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/wsm"
 )
 
 // opFileIntoSpace is the operation a filing's records carry.

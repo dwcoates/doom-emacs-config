@@ -12,10 +12,10 @@ import (
 	workspacev1 "zettel/proto/workspace/v1"
 	zettelv1 "zettel/proto/zettel/v1"
 
-	"zettel/internal/dlog"
-	"zettel/internal/ids"
-	"zettel/internal/resolve/feed"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/resolve/feed"
+	"zettel/daemon/internal/wsm"
 )
 
 // listRollbackPrompts calls ListRollbackPrompts for the harness workspace.

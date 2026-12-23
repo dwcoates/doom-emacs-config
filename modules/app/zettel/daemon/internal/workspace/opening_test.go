@@ -8,12 +8,12 @@ import (
 
 	conversationv1 "zettel/proto/conversation/v1"
 
-	"zettel/internal/dlog"
-	"zettel/internal/ids"
-	"zettel/internal/inflight"
-	"zettel/internal/sessionwatcher"
-	"zettel/internal/shimclient"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/inflight"
+	"zettel/daemon/internal/sessionwatcher"
+	"zettel/daemon/internal/shimclient"
+	"zettel/daemon/internal/wsm"
 )
 
 // openingPointer is the main-watch pointer the retired watcher in these

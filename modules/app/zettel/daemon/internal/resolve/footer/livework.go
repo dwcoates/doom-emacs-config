@@ -8,9 +8,9 @@ import (
 	"zettel/logging/logsite"
 	conversationv1 "zettel/proto/conversation/v1"
 
-	"zettel/internal/dlog"
-	"zettel/internal/ids"
-	"zettel/internal/sessionwatcher"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/sessionwatcher"
 )
 
 // LiveWorkSet is the watcher's set of live detached work. It aliases the

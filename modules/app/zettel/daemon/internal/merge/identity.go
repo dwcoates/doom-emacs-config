@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"strings"
 
-	"zettel/internal/dlog"
-	"zettel/internal/gitclient"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/gitclient"
 )
 
 // This file is the merge's IDENTITY CHECK: a target moves only when every

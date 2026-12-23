@@ -56,7 +56,7 @@ import (
 
 	"connectrpc.com/connect"
 
-	"zettel/integration/harness"
+	"zettel/daemon/integration/harness"
 )
 
 // dbOpenRootFeed opens a workspace's root feed and answers its initial page

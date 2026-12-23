@@ -5,8 +5,8 @@ import (
 	"database/sql"
 	"errors"
 
-	"zettel/internal/dlog"
-	"zettel/internal/sqlrows"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/sqlrows"
 )
 
 // THE VENDOR'S OWN TITLE for a workspace's conversation (its ai-title), kept

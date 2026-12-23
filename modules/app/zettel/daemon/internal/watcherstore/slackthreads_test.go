@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"zettel/internal/slacklink"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/slacklink"
+	"zettel/daemon/internal/wsm"
 )
 
 // slackKey is the thread every test follows.

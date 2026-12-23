@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
-	"zettel/internal/dlog"
-	"zettel/internal/ids"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/wsm"
 )
 
 func TestNewRefusesMissingCollaborators(t *testing.T) {
@@ -620,7 +620,7 @@ func TestOpenFaultRecordsAnEnvironmentFaultAtInfoAndEveryOtherAtWarn(t *testing.
 		want string
 	}{
 		{name: "an unreachable network is this machine's environment", kind: KindNetworkUnreachable, want: dlog.LevelInfo},
-		{name: "a shim that died is zettel's", kind: KindShimDied, want: dlog.LevelWarn},
+		{name: "a shim that died is Zettel's", kind: KindShimDied, want: dlog.LevelWarn},
 		{name: "a vendor that will not start is the vendor's", kind: KindVendorStartRetrying, want: dlog.LevelWarn},
 	}
 	for _, tt := range tests {

@@ -8,9 +8,9 @@ import (
 	"fmt"
 	"testing"
 
-	"zettel/internal/bounce"
-	"zettel/internal/dlog"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/bounce"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/wsm"
 )
 
 func TestSetModelGoesThroughTheQueue(t *testing.T) {

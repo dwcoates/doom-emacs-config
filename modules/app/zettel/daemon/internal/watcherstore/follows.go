@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"time"
 
-	"zettel/internal/dlog"
-	"zettel/internal/sqlrows"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/sqlrows"
 )
 
 // THE DERIVED FOLLOWS (watcher.v1.ReconcileFollows). Two kinds of

@@ -29,7 +29,7 @@ import (
 	"strings"
 	"time"
 
-	"zettel/internal/dlog"
+	"zettel/daemon/internal/dlog"
 )
 
 // DialTimeout is how long a liveness probe waits for a connect. It is a

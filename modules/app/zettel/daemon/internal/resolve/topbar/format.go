@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strings"
 
-	"zettel/internal/figures"
+	"zettel/daemon/internal/figures"
 )
 
 // formatTokens renders a token count the topbar carries as a SIGNED figure.

@@ -8,11 +8,11 @@ import (
 	conversationv1 "zettel/proto/conversation/v1"
 	frontendv1 "zettel/proto/frontend/v1"
 
-	kinds "zettel/internal/detachedkindtest"
-	"zettel/internal/dlog"
-	"zettel/internal/feedid"
-	"zettel/internal/ids"
-	"zettel/internal/sessionwatcher"
+	kinds "zettel/daemon/internal/detachedkindtest"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/feedid"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/sessionwatcher"
 
 	"google.golang.org/protobuf/proto"
 )

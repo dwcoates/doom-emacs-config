@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"zettel/internal/dlog"
-	"zettel/internal/scriptrunner"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/scriptrunner"
 )
 
 // fakeLines answers one scripted run and records what it was asked.

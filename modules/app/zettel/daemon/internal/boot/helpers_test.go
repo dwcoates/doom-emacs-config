@@ -9,21 +9,21 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
-	"zettel/internal/tempdirs/tempdirstest"
+	"zettel/daemon/internal/tempdirs/tempdirstest"
 
 	conversationv1 "zettel/proto/conversation/v1"
 
-	"zettel/internal/dlog"
-	"zettel/internal/ids"
-	"zettel/internal/merge"
-	"zettel/internal/promptqueue"
-	"zettel/internal/restarttiming/restarttimingtest"
-	"zettel/internal/rollout"
-	"zettel/internal/sessionlock"
-	"zettel/internal/shimclient"
-	"zettel/internal/shimsocket"
-	"zettel/internal/stateroot"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/merge"
+	"zettel/daemon/internal/promptqueue"
+	"zettel/daemon/internal/restarttiming/restarttimingtest"
+	"zettel/daemon/internal/rollout"
+	"zettel/daemon/internal/sessionlock"
+	"zettel/daemon/internal/shimclient"
+	"zettel/daemon/internal/shimsocket"
+	"zettel/daemon/internal/stateroot"
+	"zettel/daemon/internal/wsm"
 )
 
 // instant is the fixed instant every test stamps with: no test in this package

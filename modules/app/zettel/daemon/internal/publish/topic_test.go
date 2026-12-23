@@ -5,11 +5,11 @@ import (
 	"errors"
 	"testing"
 	"time"
-	"zettel/internal/inflight"
+	"zettel/daemon/internal/inflight"
 
 	workspacev1 "zettel/proto/workspace/v1"
 
-	"zettel/internal/publish"
+	"zettel/daemon/internal/publish"
 )
 
 func TestLatestBeforeAnyPublish(t *testing.T) {

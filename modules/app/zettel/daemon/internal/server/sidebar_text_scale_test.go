@@ -11,7 +11,7 @@ import (
 	frontendv1 "zettel/proto/frontend/v1"
 	zettelv1 "zettel/proto/zettel/v1"
 
-	"zettel/internal/dlog"
+	"zettel/daemon/internal/dlog"
 )
 
 // subscribeSidebarTextScale attaches page PAGE and subscribes it to the

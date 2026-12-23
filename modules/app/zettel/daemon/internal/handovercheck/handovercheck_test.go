@@ -16,7 +16,7 @@ import (
 	"testing"
 	"time"
 
-	"zettel/internal/childproc"
+	"zettel/daemon/internal/childproc"
 )
 
 // The test binary stands in for every program the check runs (git, go and
@@ -57,7 +57,7 @@ func actOut(scenario string, args []string) int {
 				return 128
 			}
 		case "show":
-			fmt.Print("module zettel\n\nreplace zettel/proto => ../proto/gen/go\nreplace example.com/x => example.com/y v1.0.0\n")
+			fmt.Print("module zettel/daemon\n\nreplace zettel/proto => ../proto/gen/go\nreplace example.com/x => example.com/y v1.0.0\n")
 		case "archive":
 			if fail("archive") {
 				fmt.Fprintln(os.Stderr, "fatal: not a tree")

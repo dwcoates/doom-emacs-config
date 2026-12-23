@@ -9,8 +9,8 @@ import (
 
 	zettelv1 "zettel/proto/zettel/v1"
 
-	"zettel/internal/dlog"
-	"zettel/internal/ids"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ids"
 )
 
 // A BUILD WHOSE STATE LAYOUT DIFFERS IS ROLLED OUT STOP-THEN-START, NEVER

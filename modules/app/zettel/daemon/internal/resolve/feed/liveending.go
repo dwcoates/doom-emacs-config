@@ -4,9 +4,9 @@ import (
 	conversationv1 "zettel/proto/conversation/v1"
 	frontendv1 "zettel/proto/frontend/v1"
 
-	"zettel/internal/dlog"
-	"zettel/internal/ids"
-	"zettel/internal/resolve/ladder"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/resolve/ladder"
 )
 
 // THE LIVE TURN ENDING, as the desktop banner reads it. The feed is the one

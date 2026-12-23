@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"zettel/internal/merge"
+	"zettel/daemon/internal/merge"
 	"zettel/testrun/roster"
 )
 
@@ -219,7 +219,7 @@ func TestRosterwalkIsTheOnlyChildWalk(t *testing.T) {
 	// Arrange: the Zettel root, two directories up.
 	root := moduleRootDir(t)
 	if _, err := os.Stat(filepath.Join(root, "daemon", "go.mod")); err != nil {
-		t.Fatalf("%s is not the zettel root: %v", root, err)
+		t.Fatalf("%s is not the Zettel root: %v", root, err)
 	}
 	generated := filepath.Join(root, "proto", "gen")
 	e2e := filepath.Join(root, "e2e") + string(filepath.Separator)
@@ -265,7 +265,7 @@ func TestRosterwalkIsTheOnlyChildWalk(t *testing.T) {
 
 	// Assert.
 	if err != nil {
-		t.Fatalf("walk zettel: %v", err)
+		t.Fatalf("walk Zettel: %v", err)
 	}
 	if len(offenders) > 0 {
 		t.Fatalf("these files walk RosterRow.children by hand; flatten through rosterwalk instead: %v", offenders)
@@ -321,7 +321,7 @@ func TestTheStoreAndEveryFakeValidateThroughThisPackage(t *testing.T) {
 		return nil
 	})
 	if err != nil {
-		t.Fatalf("walk zettel: %v", err)
+		t.Fatalf("walk Zettel: %v", err)
 	}
 }
 
@@ -484,7 +484,7 @@ func TestChildgroupIsTheOnlyRepositorySelectorList(t *testing.T) {
 
 	// Assert.
 	if err != nil {
-		t.Fatalf("walk zettel: %v", err)
+		t.Fatalf("walk Zettel: %v", err)
 	}
 	if len(offenders) > 0 {
 		t.Fatalf("these files restate the repository selector list; scrub through childgroup instead: %v", offenders)

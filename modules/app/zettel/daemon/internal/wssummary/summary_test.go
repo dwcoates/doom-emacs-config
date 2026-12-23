@@ -9,11 +9,11 @@ import (
 	"strings"
 	"testing"
 
-	"zettel/internal/dlog"
-	"zettel/internal/ids"
-	"zettel/internal/prompts"
-	"zettel/internal/textline"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/prompts"
+	"zettel/daemon/internal/textline"
+	"zettel/daemon/internal/wsm"
 )
 
 const testWS = ids.WorkspaceID("ws-1")

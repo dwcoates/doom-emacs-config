@@ -10,7 +10,7 @@ import (
 
 	conversationv1 "zettel/proto/conversation/v1"
 
-	"zettel/internal/dlog"
+	"zettel/daemon/internal/dlog"
 )
 
 // testStore opens a fresh IN-MEMORY store (OpenInMemory), with a capturing

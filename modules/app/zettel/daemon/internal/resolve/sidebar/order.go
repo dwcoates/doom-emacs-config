@@ -5,7 +5,7 @@ import (
 	"sort"
 	"time"
 
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/wsm"
 )
 
 // sortWorkspaces puts workspaces in ROSTER ORDER, which every client — the

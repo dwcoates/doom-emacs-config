@@ -6,9 +6,9 @@ import (
 	"zettel/logging/logsite"
 	frontendv1 "zettel/proto/frontend/v1"
 
-	"zettel/internal/deployprogress"
-	"zettel/internal/dlog"
-	"zettel/internal/ids"
+	"zettel/daemon/internal/deployprogress"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ids"
 )
 
 // THE UPDATE LINE: a deploy's progress on every workspace's strip (owner

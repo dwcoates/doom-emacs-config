@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"zettel/internal/scriptrunner"
+	"zettel/daemon/internal/scriptrunner"
 )
 
 // This file holds the synchronization every fake in the package shares: the

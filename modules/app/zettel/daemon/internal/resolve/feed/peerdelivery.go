@@ -9,15 +9,15 @@ import (
 	conversationv1 "zettel/proto/conversation/v1"
 	frontendv1 "zettel/proto/frontend/v1"
 
-	"zettel/internal/dlog"
-	"zettel/internal/ids"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ids"
 )
 
 // THE TWO ENDS OF A CROSS-SESSION MESSAGE, joined on its delivery id.
 //
 // A message one Claude session sends another is two rows on two feeds: the
 // SENDER's agent prompt (sendmessage.go) and the RECIPIENT's peer bubble
-// (peer.go). Neither record names the other end as an Zettel workspace: the
+// (peer.go). Neither record names the other end as a Zettel workspace: the
 // send names the address the caller wrote, and the peer message the session
 // name the sender asserted. The one value both records carry is the delivery id
 // the sending vendor minted (conversation.v1.PeerDeliveryId), so each row's

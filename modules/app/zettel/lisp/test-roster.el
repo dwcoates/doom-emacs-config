@@ -3494,7 +3494,7 @@ LEVEL is the logging rung's symbol, e.g. `zettel-workspace--info'."
         (should logs)))))
 
 (ert-deftest zettel-workspace-test-roster-running-to-turn-died-is-a-finish-edge ()
-  "A turn that died with zettel's machinery has ended: thinking -> turn-died
+  "A turn that died with Zettel's machinery has ended: thinking -> turn-died
 is the finish edge (owner ruling, 2026-10-06)."
   (should (zettel-workspace-roster--finish-edge-p :thinking :turn-died)))
 

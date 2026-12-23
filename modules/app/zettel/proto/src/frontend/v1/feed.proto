@@ -2044,7 +2044,7 @@ message FeedTurnEndedInterruptedInterjection {}
 // the SHARED vocabulary (proto/vocab/render-colors.json
 // `feed_outcome_marker` and `feed_outcome_marker_glyphs`): neutral grey for
 // the user's own acts, hooks and a notice on its own, turquoise for a vendor
-// fault, blue for an Zettel fault. Those are the colors the workspace
+// fault, blue for a Zettel fault. Those are the colors the workspace
 // status takes for the same event, so a card's border always matches the
 // status its event raised. The client holds no table of its own.
 //
@@ -2069,7 +2069,7 @@ message FeedOutcomeMarker {
     // `vendor_fault`). Turquoise; expands.
     FeedOutcomeMarkerVendorFault vendor_fault = 4;
     // Zettel's own machinery died under the work: the vendor query or the
-    // agent process (the workspace status takes an `zettel_fault`). Blue;
+    // agent process (the workspace status takes a `zettel_fault`). Blue;
     // expands.
     FeedOutcomeMarkerZettelFault zettel_fault = 5;
   }
@@ -2153,7 +2153,7 @@ message FeedOutcomeVendorFaultExpansion {
   // THE RESEND ACTION, when the turn produced nothing. UNSET otherwise.
   optional FeedOutcomeResend resend = 9;
 }
-// An ZETTEL FAULT'S EXPANSION, line by line, top to bottom.
+// A ZETTEL FAULT'S EXPANSION, line by line, top to bottom.
 //
 // NO EXIT CODE, NO PRINTED OUTPUT AND NO "OPEN LOG" LINE: a turn's close
 // carries only how and when it closed, and no request opens a workspace's
@@ -2654,7 +2654,7 @@ message FeedPermissionAbandoned {
 
 // The question card: the turn blocked on a choice the agent posed — a batch
 // of one to four questions, radios or checkboxes per question. Answers are
-// an zettel verb echoing this row's FeedId plus the SERVED VALUES
+// a zettel verb echoing this row's FeedId plus the SERVED VALUES
 // (question text, option labels — the echo-the-value convention); the
 // card's state change arrives as this row's re-push. The free-text "Other"
 // escape is ALWAYS available, whether or not the agent asked for one: it is
@@ -3098,7 +3098,7 @@ message FeedAgentPromptAddressReceived {
     FeedAgentPromptAddressWorkspace workspace = 2;
   }
 }
-// An Zettel workspace at the other end: WHAT `name` IS.
+// A Zettel workspace at the other end: WHAT `name` IS.
 message FeedAgentPromptAddressWorkspace {
   // THE ARM IS HOW FAR THE WORKSPACE IS NAMED.
   oneof identity {
@@ -4803,7 +4803,7 @@ message FeedMergeTestsRunSeatHolder {
   // Who started the holding run. Set-but-unassigned is a holder this schema
   // revision does not name.
   oneof holder {
-    // A run an Zettel workspace started: its own tests, or its merge's
+    // A run a Zettel workspace started: its own tests, or its merge's
     // gate.
     FeedMergeTestsRunSeatHolderWorkspace workspace = 1;
     // A run started outside Zettel, by hand: no workspace names it.
@@ -4811,7 +4811,7 @@ message FeedMergeTestsRunSeatHolder {
   }
 }
 
-// A holding run an Zettel workspace started.
+// A holding run a Zettel workspace started.
 message FeedMergeTestsRunSeatHolderWorkspace {
   // The workspace's name, drawn verbatim.
   string workspace_name = 1;

@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"zettel/internal/h2cclient"
-	"zettel/internal/tempdirs/tempdirstest"
+	"zettel/daemon/internal/h2cclient"
+	"zettel/daemon/internal/tempdirs/tempdirstest"
 )
 
 // testWait bounds a test's wait on a local unix socket exchange: each takes

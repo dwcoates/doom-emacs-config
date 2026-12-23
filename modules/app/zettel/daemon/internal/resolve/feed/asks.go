@@ -5,7 +5,7 @@ import (
 
 	conversationv1 "zettel/proto/conversation/v1"
 
-	"zettel/internal/ids"
+	"zettel/daemon/internal/ids"
 )
 
 // AsksStanding answers every ask whose card stands open on any of the

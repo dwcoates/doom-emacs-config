@@ -11,11 +11,11 @@ import (
 	"zettel/logging/logsite"
 	conversationv1 "zettel/proto/conversation/v1"
 
-	"zettel/internal/ctxend"
-	"zettel/internal/dlog"
-	"zettel/internal/feedid"
-	"zettel/internal/ids"
-	"zettel/internal/inflight"
+	"zettel/daemon/internal/ctxend"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/feedid"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/inflight"
 )
 
 // FEED PAGING ON DEMAND (docs/protobuf-design/feed-paging-on-demand.md).

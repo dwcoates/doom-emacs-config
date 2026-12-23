@@ -26,7 +26,7 @@
 ;; define it here when it has not landed yet.  The tests below need a
 ;; codec-shaped failure to raise, and the codec's failure IS this symbol.
 (unless (get 'zettel-workspace-wire-error 'error-conditions)
-  (define-error 'zettel-workspace-wire-error "zettel wire codec failure"))
+  (define-error 'zettel-workspace-wire-error "Zettel wire codec failure"))
 
 ;;;; ---- Harness ----
 

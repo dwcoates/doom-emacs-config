@@ -29,13 +29,13 @@ import (
 	conversationv1 "zettel/proto/conversation/v1"
 	"zettel/proto/shim/v1/shimv1connect"
 
-	"zettel/integration/fakestore"
+	"zettel/daemon/integration/fakestore"
 
 	"golang.org/x/net/http2"
 	"golang.org/x/net/http2/h2c"
 	"google.golang.org/protobuf/proto"
 
-	"zettel/internal/hangup"
+	"zettel/daemon/internal/hangup"
 )
 
 func main() {

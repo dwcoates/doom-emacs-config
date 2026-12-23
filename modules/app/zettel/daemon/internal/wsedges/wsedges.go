@@ -37,10 +37,10 @@ import (
 	"fmt"
 	"strings"
 
-	"zettel/internal/dlog"
-	"zettel/internal/ids"
-	"zettel/internal/merge"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/merge"
+	"zettel/daemon/internal/wsm"
 )
 
 const op = "daemon.wsedges"

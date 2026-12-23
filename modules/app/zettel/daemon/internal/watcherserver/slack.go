@@ -9,10 +9,10 @@ import (
 
 	watcherv1 "zettel/proto/watcher/v1"
 
-	"zettel/internal/dlog"
-	"zettel/internal/slacklink"
-	"zettel/internal/slackwatch"
-	"zettel/internal/watcherstore"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/slacklink"
+	"zettel/daemon/internal/slackwatch"
+	"zettel/daemon/internal/watcherstore"
 )
 
 // slackWorkspace reads the workspace a Slack verb acts for from the daemon's

@@ -88,7 +88,7 @@ Resolved on every call, never baked at load: the state root follows
 (defun zettel-workspace-held-ingress--hash (ws)
   "Return WS's directory hash, or signal: an entry must name its workspace."
   (or (zettel-workspace--ws-dir-hash-cached ws)
-      (error "zettel held-ingress: workspace %s has no project directory" ws)))
+      (error "Zettel held-ingress: workspace %s has no project directory" ws)))
 
 (defun zettel-workspace-held-ingress--name-regexp (hash &optional key)
   "Return the regexp matching HASH's entry names; KEY's alone when given."
@@ -118,7 +118,7 @@ Resolved on every call, never baked at load: the state root follows
 (defun zettel-workspace-held-ingress--entry-key (path)
   "Return the idempotency key the entry file PATH is named by."
   (unless (string-match "_\\([A-Za-z0-9-]+\\)\\.json\\'" path)
-    (error "zettel held-ingress: %s is not an entry name" path))
+    (error "Zettel held-ingress: %s is not an entry name" path))
   (match-string 1 path))
 
 (defun zettel-workspace-held-ingress--entry-view (ws path)
@@ -203,7 +203,7 @@ left as it is and its path returned: one attempt is one prompt, however
 many failure paths report it.  A failure to write SIGNALS -- the caller
 owns telling the user their words were not saved."
   (unless (and (stringp key) (string-match-p zettel-workspace-held-ingress--key-regexp key))
-    (error "zettel held-ingress: key %S cannot name an entry" key))
+    (error "Zettel held-ingress: key %S cannot name an entry" key))
   (let* ((dir (zettel-workspace-held-ingress-dir))
          (hash (zettel-workspace-held-ingress--hash ws))
          (existing (and (file-directory-p dir)

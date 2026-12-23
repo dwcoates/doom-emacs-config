@@ -7,7 +7,7 @@ import (
 	"reflect"
 	"testing"
 	"time"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/wsm"
 )
 
 // prKey is the pull request every test follows.

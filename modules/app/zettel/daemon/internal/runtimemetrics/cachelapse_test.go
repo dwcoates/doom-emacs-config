@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/wsm"
 )
 
 func TestCacheSeriesAreServed(t *testing.T) {

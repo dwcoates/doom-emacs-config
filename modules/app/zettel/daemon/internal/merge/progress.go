@@ -7,11 +7,11 @@ import (
 	"sort"
 	"time"
 
-	"zettel/internal/dlog"
-	"zettel/internal/gitclient"
-	"zettel/internal/ids"
-	"zettel/internal/resolve/footer"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/gitclient"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/resolve/footer"
+	"zettel/daemon/internal/wsm"
 )
 
 // This file is a merge's DURABLE PROGRESS: the record a run writes at every

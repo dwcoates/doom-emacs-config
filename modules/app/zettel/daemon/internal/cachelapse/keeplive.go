@@ -9,10 +9,10 @@ import (
 	shimv1 "zettel/proto/shim/v1"
 	zettelv1 "zettel/proto/zettel/v1"
 
-	"zettel/internal/dlog"
-	"zettel/internal/drain"
-	"zettel/internal/ids"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/drain"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/wsm"
 )
 
 // THE KEEP-LIVE VERB IS THE SCHEDULED BEAT, ASKED FOR NOW (owner request,

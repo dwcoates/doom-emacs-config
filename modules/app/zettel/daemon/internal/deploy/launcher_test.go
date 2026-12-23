@@ -12,9 +12,9 @@ import (
 
 	zettelv1 "zettel/proto/zettel/v1"
 
-	"zettel/internal/dlog"
-	"zettel/internal/restarttiming"
-	"zettel/internal/restarttiming/restarttimingtest"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/restarttiming"
+	"zettel/daemon/internal/restarttiming/restarttimingtest"
 )
 
 func TestTheLauncherIsInstalledAndRestartedWhenItsReportedBuildIsStale(t *testing.T) {

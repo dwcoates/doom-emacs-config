@@ -7,7 +7,7 @@ import (
 	"os"
 	"testing"
 
-	"zettel/internal/goldenfile"
+	"zettel/daemon/internal/goldenfile"
 
 	"google.golang.org/protobuf/encoding/protojson"
 )

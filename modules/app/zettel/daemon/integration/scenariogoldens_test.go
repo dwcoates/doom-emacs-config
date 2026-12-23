@@ -11,8 +11,8 @@ import (
 	conversationv1 "zettel/proto/conversation/v1"
 	frontendv1 "zettel/proto/frontend/v1"
 
-	"zettel/integration/harness"
-	"zettel/internal/scenariogolden"
+	"zettel/daemon/integration/harness"
+	"zettel/daemon/internal/scenariogolden"
 )
 
 // scenarioGoldensDir is the scenario goldens, from this package's directory.

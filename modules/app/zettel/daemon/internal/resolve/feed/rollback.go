@@ -9,10 +9,10 @@ import (
 	conversationv1 "zettel/proto/conversation/v1"
 	frontendv1 "zettel/proto/frontend/v1"
 
-	"zettel/internal/dlog"
-	"zettel/internal/feedid"
-	"zettel/internal/feedorder"
-	"zettel/internal/ids"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/feedid"
+	"zettel/daemon/internal/feedorder"
+	"zettel/daemon/internal/ids"
 )
 
 // ROLLED-BACK TURNS (zettel.v1.RollBack): turns the user rolled the

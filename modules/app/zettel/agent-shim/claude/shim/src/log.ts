@@ -218,7 +218,7 @@ export function configureLog(config: ShimLogConfiguration): void {
   }
   if (typeof config.cwd !== "string" || config.cwd.length === 0) throw new Error("shim log cwd is required");
   if (typeof config.zettelSessionId !== "string" || config.zettelSessionId.length === 0) {
-    throw new Error("shim zettel session id is required");
+    throw new Error("shim Zettel session id is required");
   }
   // A REFUSAL, NOT A DEFAULT. Every workspace record owes a `workspace_id`,
   // and one the fleet cannot recognize is worse than none: it files the record

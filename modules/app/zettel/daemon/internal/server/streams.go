@@ -12,14 +12,14 @@ import (
 	zettelv1 "zettel/proto/zettel/v1"
 	"zettel/protohelpers/rosterwalk"
 
-	"zettel/internal/deploy"
-	"zettel/internal/dlog"
-	"zettel/internal/ids"
-	"zettel/internal/inflight"
-	"zettel/internal/pageheld"
-	"zettel/internal/publish"
-	"zettel/internal/restarttiming"
-	"zettel/internal/workspace"
+	"zettel/daemon/internal/deploy"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/inflight"
+	"zettel/daemon/internal/pageheld"
+	"zettel/daemon/internal/publish"
+	"zettel/daemon/internal/restarttiming"
+	"zettel/daemon/internal/workspace"
 )
 
 // THE SUBSCRIPTION INVARIANT, served once here for every standing stream:

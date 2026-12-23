@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"zettel/internal/gitclient"
+	"zettel/daemon/internal/gitclient"
 )
 
 var (

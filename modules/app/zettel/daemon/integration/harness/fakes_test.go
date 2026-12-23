@@ -10,9 +10,9 @@ import (
 	"runtime"
 	"strings"
 	"testing"
-	"zettel/internal/tempdirs/tempdirstest"
+	"zettel/daemon/internal/tempdirs/tempdirstest"
 
-	"zettel/internal/audiooutput"
+	"zettel/daemon/internal/audiooutput"
 )
 
 // runRecorder runs the fake with args and answers its exit status.

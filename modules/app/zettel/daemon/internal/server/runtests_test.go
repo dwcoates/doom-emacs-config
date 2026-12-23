@@ -22,14 +22,14 @@ import (
 	workspacev1 "zettel/proto/workspace/v1"
 	zettelv1 "zettel/proto/zettel/v1"
 
-	"zettel/internal/dlog"
-	"zettel/internal/ids"
-	"zettel/internal/lifecycleconfig"
-	"zettel/internal/merge"
-	"zettel/internal/rollout"
-	"zettel/internal/scriptrunner"
-	"zettel/internal/workspace"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/lifecycleconfig"
+	"zettel/daemon/internal/merge"
+	"zettel/daemon/internal/rollout"
+	"zettel/daemon/internal/scriptrunner"
+	"zettel/daemon/internal/workspace"
+	"zettel/daemon/internal/wsm"
 )
 
 // fakeTests is the test script: it writes its scripted events to the events

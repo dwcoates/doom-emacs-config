@@ -5,7 +5,7 @@ import (
 	"database/sql"
 	"fmt"
 
-	"zettel/internal/dlog"
+	"zettel/daemon/internal/dlog"
 )
 
 // composerSelectionsDDL is the layout-204 addition: every candidate the reader

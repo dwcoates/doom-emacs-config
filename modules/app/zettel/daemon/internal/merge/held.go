@@ -4,9 +4,9 @@ import (
 	"context"
 	"time"
 
-	"zettel/internal/dlog"
-	"zettel/internal/ids"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/wsm"
 )
 
 // A MERGE IS HELD exactly while a resume record waits for it: from the

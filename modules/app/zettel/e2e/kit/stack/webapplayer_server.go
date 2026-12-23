@@ -28,9 +28,9 @@ import (
 	"testing"
 	"time"
 
+	"zettel/daemon/integration/grantedclock"
+	"zettel/daemon/integration/harness"
 	"zettel/e2e/kit"
-	"zettel/integration/grantedclock"
-	"zettel/integration/harness"
 	workspacev1 "zettel/proto/workspace/v1"
 )
 

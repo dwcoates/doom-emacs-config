@@ -5,11 +5,11 @@ import (
 	"errors"
 	"strings"
 	"testing"
-	"zettel/internal/vendorcall"
+	"zettel/daemon/internal/vendorcall"
 
-	"zettel/internal/envc"
-	"zettel/internal/headless"
-	"zettel/internal/prompts"
+	"zettel/daemon/internal/envc"
+	"zettel/daemon/internal/headless"
+	"zettel/daemon/internal/prompts"
 )
 
 func TestVendorJudgeTakesTheFastPathWithoutAskingTheGuard(t *testing.T) {

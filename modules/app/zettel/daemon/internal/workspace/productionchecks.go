@@ -4,11 +4,11 @@ import (
 	"context"
 	"fmt"
 
-	"zettel/internal/dlog"
-	"zettel/internal/ids"
-	"zettel/internal/merge"
-	"zettel/internal/resolve/topbar"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/merge"
+	"zettel/daemon/internal/resolve/topbar"
+	"zettel/daemon/internal/wsm"
 )
 
 // THE PRODUCTION-CHECKS CHIP (topbar productionchecks.go) states the

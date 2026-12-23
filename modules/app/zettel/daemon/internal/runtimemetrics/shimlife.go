@@ -5,7 +5,7 @@ import (
 
 	"github.com/prometheus/client_golang/prometheus"
 
-	"zettel/internal/ids"
+	"zettel/daemon/internal/ids"
 )
 
 // The shim lifecycle's series: why shims start and how long they take to load,

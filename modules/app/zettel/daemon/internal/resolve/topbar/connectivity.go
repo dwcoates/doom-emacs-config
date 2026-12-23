@@ -5,8 +5,8 @@ import (
 
 	frontendv1 "zettel/proto/frontend/v1"
 
-	"zettel/internal/shimclient"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/shimclient"
+	"zettel/daemon/internal/wsm"
 )
 
 // The link states the render-colors topbar_connectivity table is keyed by.

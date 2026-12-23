@@ -3,7 +3,7 @@ package merge
 import (
 	"context"
 
-	"zettel/internal/dlog"
+	"zettel/daemon/internal/dlog"
 )
 
 // This file is the MAIN SYNC'S HOLD on a repository's target: the daemon's

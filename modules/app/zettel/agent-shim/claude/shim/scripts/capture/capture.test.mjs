@@ -455,7 +455,7 @@ describe("createWorld", () => {
   });
 });
 
-describe("childEnvFor — a capture never reaches the live zettel state root", () => {
+describe("childEnvFor — a capture never reaches the live Zettel state root", () => {
   const TOKEN_AUTH = { mode: "inherited_token", tokenVar: "ANTHROPIC_API_KEY" };
   const WORLD = { configDir: "/scratch/config", zettelStateDir: "/scratch/zettel-workspace-state" };
 
@@ -498,7 +498,7 @@ describe("childEnvFor — a capture never reaches the live zettel state root", (
   });
 });
 
-describe("createWorld's zettel state root", () => {
+describe("createWorld's Zettel state root", () => {
   it("lives inside the world's scratch", () => {
     // Act
     const world = createWorld({ mode: "inherited_token", tokenVar: "ANTHROPIC_API_KEY" }, "state-root");
@@ -1148,7 +1148,7 @@ describe("waitForVendorChildExit — the ordering hole's structural fix", () => 
 });
 
 describe("findCaptureResidue", () => {
-  it("finds an zettel-capture-* directory left under projects/", () => {
+  it("finds a zettel-capture-* directory left under projects/", () => {
     const accountRoot = realpathSync(mkdtempSync(path.join(tmpdir(), "capture-residue-")));
     const residue = path.join(
       accountRoot,

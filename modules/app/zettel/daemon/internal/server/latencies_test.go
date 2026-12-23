@@ -5,7 +5,7 @@ import (
 	"math"
 	"testing"
 
-	"zettel/internal/runtimemetrics"
+	"zettel/daemon/internal/runtimemetrics"
 
 	"connectrpc.com/connect"
 

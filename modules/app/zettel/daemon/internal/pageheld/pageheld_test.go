@@ -8,10 +8,10 @@ import (
 	"testing"
 	"time"
 
-	"zettel/internal/clock/clocktest"
-	"zettel/internal/dlog"
-	"zettel/internal/ids"
-	"zettel/internal/viewquiet"
+	"zettel/daemon/internal/clock/clocktest"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/viewquiet"
 )
 
 // counts records what a table counted.

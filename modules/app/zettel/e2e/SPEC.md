@@ -13,7 +13,7 @@ looks like it does, that goes in section F, not into an assumption here.
 ## A. Module placement decision
 
 **Decision: `modules/app/zettel/e2e` gets its OWN `go.mod`
-(`module zettel/e2e`), importing `zettel/integration/harness` by
+(`module zettel/e2e`), importing `zettel/daemon/integration/harness` by
 `replace`.** Not a package inside `daemon/`.
 
 ### Why
@@ -23,7 +23,7 @@ module (`agent-shim/shim-store/go.mod`, `module zettel/shim-store`) are
 the only two Go modules under `modules/app/zettel` today; the sidecar
 (`agent-shim/claude/shim-sidecar/go.mod`, `module
 zettel/shim-claude-sidecar`) is a third. `daemon/integration/harness` is
-`package harness`, importable as `zettel/integration/harness` — it
+`package harness`, importable as `zettel/daemon/integration/harness` — it
 lives inside the `zettel` module but NOT under `internal/`, so nothing
 about Go's visibility rules stops another module from importing it.
 
@@ -45,7 +45,7 @@ wrinkle: Go replace directives are NOT transitive. `daemon/go.mod` replaces
 `zettel/proto => ../proto/gen/go` and `zettel/logging =>
 ../agent-shim/logging/go`, but those replaces apply only when `zettel`
 is the main module. When `zettel/e2e` is the main module and it imports
-`zettel/integration/harness`, which itself imports
+`zettel/daemon/integration/harness`, which itself imports
 `zettel/proto/...` and `zettel/logging`, the e2e module's own `go.mod`
 must repeat those two replaces itself, or the build fails to resolve
 `zettel/proto`/`zettel/logging` at all (there is no such module

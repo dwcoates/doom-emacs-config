@@ -5,10 +5,10 @@ import (
 	conversationv1 "zettel/proto/conversation/v1"
 	frontendv1 "zettel/proto/frontend/v1"
 
-	"zettel/internal/dlog"
-	"zettel/internal/ids"
-	"zettel/internal/prose"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/prose"
+	"zettel/daemon/internal/wsm"
 )
 
 // A FINAL RESPONSE REVISED FROM HIGHLIGHTED WORDS. The user highlighted words

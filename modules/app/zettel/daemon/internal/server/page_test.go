@@ -7,13 +7,13 @@ import (
 	"slices"
 	"testing"
 	"time"
-	"zettel/internal/dlog"
+	"zettel/daemon/internal/dlog"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
 
-	"zettel/internal/loginrpc"
-	"zettel/internal/publish"
+	"zettel/daemon/internal/loginrpc"
+	"zettel/daemon/internal/publish"
 
 	frontendv1 "zettel/proto/frontend/v1"
 	workspacev1 "zettel/proto/workspace/v1"

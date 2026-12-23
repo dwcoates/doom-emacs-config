@@ -5,7 +5,7 @@ import (
 
 	zettelv1 "zettel/proto/zettel/v1"
 
-	"zettel/internal/dlog"
+	"zettel/daemon/internal/dlog"
 )
 
 func sidebarOf(page string) *zettelv1.SidebarPopupSidebar {

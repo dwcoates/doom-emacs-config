@@ -8,8 +8,8 @@ import (
 
 	shimv1 "zettel/proto/shim/v1"
 
-	"zettel/internal/ids"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/wsm"
 )
 
 // transcript builds one shim-side transcript with the fields a case cares

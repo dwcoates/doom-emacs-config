@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-	"zettel/integration/harness"
+	"zettel/daemon/integration/harness"
 )
 
 func testNewRepoWorkspaceRegistersTheRepositoryItMinted(t *testing.T) {

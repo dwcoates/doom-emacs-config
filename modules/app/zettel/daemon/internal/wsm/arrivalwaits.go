@@ -11,9 +11,9 @@ import (
 
 	"google.golang.org/protobuf/proto"
 
-	"zettel/internal/dlog"
-	"zettel/internal/promptorigin"
-	"zettel/internal/sqlrows"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/promptorigin"
+	"zettel/daemon/internal/sqlrows"
 )
 
 // A PROMPT DELIVERED ON ARRIVAL IS NEVER HELD (owner ruling, 2026-11-21).

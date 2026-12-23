@@ -6,9 +6,9 @@ import (
 	"strings"
 	"testing"
 
-	"zettel/internal/dlog"
-	"zettel/internal/health"
-	"zettel/internal/prompts"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/health"
+	"zettel/daemon/internal/prompts"
 )
 
 // composeBriefName is the brief the composeBrief tests arrange.

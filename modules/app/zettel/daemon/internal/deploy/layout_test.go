@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/wsm"
 )
 
 // standInDaemon writes a stand-in daemon binary whose body is script, so the

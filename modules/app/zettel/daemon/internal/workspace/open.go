@@ -8,11 +8,11 @@ import (
 	"os"
 	"path/filepath"
 
-	"zettel/internal/dlog"
-	"zettel/internal/ids"
-	"zettel/internal/resolve/footer"
-	"zettel/internal/worktreereap"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/resolve/footer"
+	"zettel/daemon/internal/worktreereap"
+	"zettel/daemon/internal/wsm"
 )
 
 // Open opens a registered workspace: its worktree restored when gone, its

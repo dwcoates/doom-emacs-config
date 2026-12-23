@@ -10,7 +10,7 @@ import (
 
 	"golang.org/x/sys/unix"
 
-	"zettel/internal/tempdirs/tempdirstest"
+	"zettel/daemon/internal/tempdirs/tempdirstest"
 )
 
 // lockProbeEnv names the database a re-executed test binary probes for

@@ -11,10 +11,10 @@ import (
 	"zettel/logging/logsite"
 	zettelv1 "zettel/proto/zettel/v1"
 
-	"zettel/internal/dlog"
-	"zettel/internal/ids"
-	"zettel/internal/resolve/sidebar"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/resolve/sidebar"
+	"zettel/daemon/internal/wsm"
 )
 
 func TestSchedulePersistsTheScheduleInForce(t *testing.T) {

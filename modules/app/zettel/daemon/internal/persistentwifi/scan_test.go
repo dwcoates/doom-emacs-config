@@ -75,7 +75,7 @@ func TestUnauthorizedScan(t *testing.T) {
 		standing   string
 		wantRemedy string
 	}{
-		{standing: "not_determined", wantRemedy: "macOS never asked about it, so it is not yet listed in System Settings; allow it in the Location Services prompt zettel asks macOS to show, or run `bin/requirements.sh install` to ask again"},
+		{standing: "not_determined", wantRemedy: "macOS never asked about it, so it is not yet listed in System Settings; allow it in the Location Services prompt Zettel asks macOS to show, or run `bin/requirements.sh install` to ask again"},
 		{standing: "denied", wantRemedy: systemSettings},
 		{standing: "restricted", wantRemedy: systemSettings},
 		{standing: "unknown", wantRemedy: systemSettings},

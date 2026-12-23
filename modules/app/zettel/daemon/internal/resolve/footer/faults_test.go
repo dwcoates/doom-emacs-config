@@ -6,10 +6,10 @@ import (
 
 	frontendv1 "zettel/proto/frontend/v1"
 
-	"zettel/internal/health"
-	"zettel/internal/ids"
-	"zettel/internal/shimclient"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/health"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/shimclient"
+	"zettel/daemon/internal/wsm"
 )
 
 // faultOf is the fault the health package would hand the footer for one kind,
@@ -398,10 +398,10 @@ func TestTheFaultDomainsRankZettelThenNetworkThenVendor(t *testing.T) {
 		faults []Fault
 		want   string
 	}{
-		{name: "an zettel fault outranks a vendor fault opened after it",
+		{name: "a Zettel fault outranks a vendor fault opened after it",
 			faults: []Fault{faultOf(t, "severed", health.KindLinkSevered, false), vendorFaultOf(t, "vendor", health.KindVendorStartRetrying)},
 			want:   "zettel_fault"},
-		{name: "an zettel fault outranks a network fault opened after it",
+		{name: "a Zettel fault outranks a network fault opened after it",
 			faults: []Fault{faultOf(t, "severed", health.KindLinkSevered, false), faultOf(t, "net", health.KindNetworkUnreachable, false)},
 			want:   "zettel_fault"},
 		{name: "a network fault outranks a vendor fault opened after it",

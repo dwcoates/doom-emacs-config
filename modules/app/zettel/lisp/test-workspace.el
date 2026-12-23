@@ -610,7 +610,7 @@ scratch-bound and the feature withdrawn afterwards."
 ;;;; ---- Tests: an unasked kill of a tab's perspective is refused ----
 
 (defmacro zettel-workspace-test-ws--with-tab (asked &rest body)
-  "Run BODY with \"alpha\" a roster-owned tab and ASKED the kill zettel asked for.
+  "Run BODY with \"alpha\" a roster-owned tab and ASKED the kill Zettel asked for.
 A perspective is its name here.  Each INFO record is collected into `infos'."
   (declare (indent 1))
   `(zettel-workspace-test--with-clean-state
@@ -634,18 +634,18 @@ SPC j x."
       (let ((err (should-error (zettel-workspace--ws-refuse-unasked-persp-kill "alpha") :type 'user-error)))
         ;; Assert
         (should (equal (cadr err)
-                       "alpha is an zettel workspace: finish it with SPC j d, or kill its session with SPC j x"))
+                       "alpha is a Zettel workspace: finish it with SPC j d, or kill its session with SPC j x"))
         (should (member "elisp.workspace.persp-kill-refused: ws=alpha command=+workspace/kill" infos))))))
 
 (ert-deftest zettel-workspace-test-ws-zettels-own-kill-of-a-tab-is-let-through ()
-  "zettel's own teardown kill is not refused."
+  "Zettel's own teardown kill is not refused."
   (zettel-workspace-test-ws--with-tab "alpha"
     ;; Act / Assert
     (should-not (zettel-workspace--ws-refuse-unasked-persp-kill "alpha"))
     (should-not infos)))
 
 (ert-deftest zettel-workspace-test-ws-a-kill-of-a-perspective-that-is-no-tab-is-let-through ()
-  "A perspective with no roster-owned tab is not zettel's to refuse."
+  "A perspective with no roster-owned tab is not Zettel's to refuse."
   (zettel-workspace-test-ws--with-tab nil
     ;; Act / Assert
     (should-not (zettel-workspace--ws-refuse-unasked-persp-kill "scratch"))
@@ -761,7 +761,7 @@ target."
   "ws-del preserves `:project-dir' across the tombstone — the entire
 point of the tombstone model.  Without this guarantee, `--ws-dir'
 callers would resume firing `no :project-dir for workspace X' errors
-on persps that outlive their zettel session."
+on persps that outlive their Zettel session."
   (zettel-workspace-test--with-clean-state
     (zettel-workspace--ws-put "ws1" :project-dir "/tmp/ws1")
     (zettel-workspace--ws-del "ws1")
@@ -1388,7 +1388,7 @@ contract explicitly so a renderer relying on it stays predictable."
       (should (equal (zettel-workspace--ws-all-names) '("a" "b" "c"))))))
 
 (ert-deftest zettel-workspace-test-ws-all-names-unfiltered-by-known ()
-  "--ws-all-names returns names even when zettel never registered them."
+  "--ws-all-names returns names even when Zettel never registered them."
   (zettel-workspace-test--with-clean-state
     (cl-letf (((symbol-function '+workspace-list-names)
                (lambda () '("stray-persp"))))
@@ -1594,7 +1594,7 @@ gated push would then drop the very repaint this exists for."
       (should (equal asked '(t nil))))))
 
 (ert-deftest zettel-workspace-test-ws-a-persp-kill-is-unasked-outside-zettels-kill ()
-  "A kill made by anything but `--ws-persp-kill' is not zettel's own."
+  "A kill made by anything but `--ws-persp-kill' is not Zettel's own."
   ;; Act / Assert
   (should-not (zettel-workspace--ws-persp-kill-asked-p "doomed")))
 
@@ -2031,7 +2031,7 @@ gated push would then drop the very repaint this exists for."
 Doom's `+workspaces-switch-to-project-h\=' recycles the workspace being
 LEFT -- `+workspace-rename\=' onto the entered project's name -- whenever
 `+workspaces-on-switch-project-behavior\=' is `non-empty\=' and
-`+workspace-buffer-list\=' is empty.  An zettel workspace showing its
+`+workspace-buffer-list\=' is empty.  A Zettel workspace showing its
 agent IS empty by that test, because the panel is a webview buffer and
 deliberately not a `doom-real-buffer-list\=' member, so the abandoned
 workspace's persp left `persp-names-cache\=' under its old name while the
@@ -2050,7 +2050,7 @@ registry and the roster kept carrying it -- and its TAB vanished."
       (should (eq +workspaces-on-switch-project-behavior t)))))
 
 (ert-deftest zettel-workspace-test-persp-policy-lands-a-project-switch-on-the-panel ()
-  "The policy installs zettel's own switch-project display function."
+  "The policy installs Zettel's own switch-project display function."
   (zettel-workspace-test--with-clean-state
     ;; Arrange.
     (let ((+workspaces-on-switch-project-behavior nil)
@@ -2424,7 +2424,7 @@ runs."
         (kill-buffer buf)))))
 
 (ert-deftest zettel-workspace-test-ws-shared-unowned-buffer-p-answers-nil-for-an-owned-buffer ()
-  "A buffer an zettel workspace owns is answered by ownership, not sharing."
+  "A buffer a Zettel workspace owns is answered by ownership, not sharing."
   ;; Arrange
   (zettel-workspace-test--with-clean-state
     (let ((buf (generate-new-buffer " *owned*")))
@@ -2857,7 +2857,7 @@ must keep seeing what persp-mode actually says."
 
 (ert-deftest zettel-workspace-test-workspace-ws-log-name-demotes-a-persp-placeholder ()
   "A persp-mode placeholder name resolves to the global sink.
-\"main\" and \"none\" are real perspectives that are not zettel
+\"main\" and \"none\" are real perspectives that are not Zettel
 workspaces, so they own no `:project-dir' and no durable log sink."
   (zettel-workspace-test--with-clean-state
     ;; Arrange / Act
@@ -3108,7 +3108,7 @@ startup pre-created but has not opened are not drawn."
 
 (defmacro zettel-workspace-test-ws--with-teardown (current names &rest body)
   "Run BODY on a faked persp-mode: standing on CURRENT with NAMES live.
-NAMES serves as both the zettel workspace list and the full persp
+NAMES serves as both the Zettel workspace list and the full persp
 list.  `zettel-workspace--ws-switch' and `zettel-workspace--ws-persp-kill' are
 mocked
 and recorded, in call order, into `zettel-workspace-test-ws--events'; the kill
@@ -3152,7 +3152,7 @@ take; the lines are kept most recent first."
 ;;; --- The landing target rule
 
 (ert-deftest zettel-workspace-test-teardown-landing-target-prefers-an-zettel-workspace ()
-  "A surviving zettel workspace is chosen over a persp zettel does not own."
+  "A surviving Zettel workspace is chosen over a persp Zettel does not own."
   ;; Arrange
   (zettel-workspace-test--with-clean-state
     (cl-letf (((symbol-function 'zettel-workspace--ws-list-names) (lambda () '("keeper")))
@@ -3161,7 +3161,7 @@ take; the lines are kept most recent first."
       (should (equal (zettel-workspace--teardown-landing-target "gone") "keeper")))))
 
 (ert-deftest zettel-workspace-test-teardown-landing-target-falls-back-to-a-real-persp ()
-  "With no zettel workspace left, the first non-built-in persp is chosen."
+  "With no Zettel workspace left, the first non-built-in persp is chosen."
   ;; Arrange
   (zettel-workspace-test--with-clean-state
     (let ((persp-nil-name "none"))
@@ -4723,7 +4723,7 @@ The ladder files it centrally as its `unroutable_workspace'."
     (should (equal (zettel-workspace--ws-log-scope "gone-ws") "gone-ws"))))
 
 (ert-deftest zettel-workspace-test-ws-log-scope-unheld-name-is-central ()
-  "A name zettel holds no workspace under is the global scope."
+  "A name Zettel holds no workspace under is the global scope."
   (zettel-workspace-test--with-clean-state
     (should (eq (zettel-workspace--ws-log-scope "never-registered") zettel-workspace--global-log-scope))))
 

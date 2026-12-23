@@ -17,7 +17,7 @@ package wsrecord
 import (
 	"time"
 
-	"zettel/internal/ids"
+	"zettel/daemon/internal/ids"
 )
 
 // Workspace is one workspace record, as the sweeps judge it.

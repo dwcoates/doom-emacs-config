@@ -9,7 +9,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
-	"zettel/internal/kernelevent"
+	"zettel/daemon/internal/kernelevent"
 	"zettel/logging"
 )
 

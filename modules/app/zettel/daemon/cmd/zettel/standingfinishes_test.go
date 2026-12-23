@@ -4,7 +4,7 @@ import (
 	"slices"
 	"testing"
 
-	"zettel/internal/ids"
+	"zettel/daemon/internal/ids"
 )
 
 // recordingLeaseWatcher is a promptqueue.LeaseWatcher that records what it

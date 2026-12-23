@@ -12,13 +12,13 @@ import (
 	conversationv1 "zettel/proto/conversation/v1"
 	shimv1 "zettel/proto/shim/v1"
 
-	"zettel/internal/bounce"
-	"zettel/internal/dlog"
-	"zettel/internal/health"
-	"zettel/internal/hotreload"
-	"zettel/internal/ids"
-	"zettel/internal/shimclient"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/bounce"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/health"
+	"zettel/daemon/internal/hotreload"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/shimclient"
+	"zettel/daemon/internal/wsm"
 )
 
 // standDownWindow is the window the harness wires for the stand-down.

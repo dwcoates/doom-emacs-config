@@ -87,7 +87,7 @@ const CHESS_BOARD = scenario({
   name: "chess-board",
   prompt: "!chess-board",
   emits:
-    "a call of zettel's own `show_chess_board` tool naming a CEE session and its game, answered the way " +
+    "a call of Zettel's own `show_chess_board` tool naming a CEE session and its game, answered the way " +
     "the shim's in-process handler answers it",
   writes: "the tool_use line, the tool_result line, the closing text line",
   arms: "AgentChessBoard.start + Success with the session restated",

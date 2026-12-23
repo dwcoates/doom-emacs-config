@@ -10,10 +10,10 @@ import (
 
 	conversationv1 "zettel/proto/conversation/v1"
 
-	"zettel/internal/dlog"
-	"zettel/internal/ids"
-	"zettel/internal/promptqueue"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/promptqueue"
+	"zettel/daemon/internal/wsm"
 )
 
 // entryIn answers WS's entry in the harness's queue, failing the test when it

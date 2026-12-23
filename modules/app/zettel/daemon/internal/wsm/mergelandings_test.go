@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"zettel/internal/dlog"
+	"zettel/daemon/internal/dlog"
 )
 
 // testProcessStarted is when the test binary's package variables were set,

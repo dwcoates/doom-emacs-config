@@ -5,7 +5,7 @@ import (
 
 	zettelv1 "zettel/proto/zettel/v1"
 
-	"zettel/internal/server"
+	"zettel/daemon/internal/server"
 )
 
 // logsNoun is the agent API's noun over what the system logged.

@@ -7,9 +7,9 @@ import (
 
 	conversationv1 "zettel/proto/conversation/v1"
 
-	"zettel/internal/dlog"
-	"zettel/internal/ids"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/wsm"
 )
 
 // BriefMergeRevert is the brief a reopened merged workspace is given when the
@@ -26,7 +26,7 @@ const ArmNotMerged = "not_merged"
 
 // unrecordedParent is how the brief names a parent branch the registry did
 // not record: the merge still landed somewhere, and the agent finds where.
-const unrecordedParent = "the branch it was merged into (zettel did not record which; find it from the merge)"
+const unrecordedParent = "the branch it was merged into (Zettel did not record which; find it from the merge)"
 
 // OpenToRevertMerge reopens a MERGED workspace exactly as Open does, then
 // queues the merge-revert brief into its session, so its agent reverts the

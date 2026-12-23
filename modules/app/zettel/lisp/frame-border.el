@@ -36,7 +36,7 @@
   "The central log scope every frame border record is written under.")
 
 (defconst zettel-workspace--frame-border-panels 'zettel-workspace-frame-border-panels
-  "The frame parameter of a frame showing zettel's panels, non-nil.")
+  "The frame parameter of a frame showing Zettel's panels, non-nil.")
 
 (defconst zettel-workspace--frame-border-pinned 'zettel-workspace-frame-border-pinned
   "The frame parameter holding the color an orange title bar pinned, or nil.")
@@ -64,7 +64,7 @@
     (zettel-workspace-frame-border-sync frame)))
 
 (defun zettel-workspace-frame-border-set-panels (frame shows)
-  "Record whether FRAME SHOWS zettel's panels, and sync its border.
+  "Record whether FRAME SHOWS Zettel's panels, and sync its border.
 dividers.el's sync calls it on every window change, so an unchanged
 state does nothing."
   (zettel-workspace--frame-border-record frame zettel-workspace--frame-border-panels (and shows t)))

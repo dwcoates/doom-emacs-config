@@ -2,12 +2,12 @@ package workspace
 
 import (
 	"context"
-	"zettel/internal/inflight"
+	"zettel/daemon/internal/inflight"
 
-	"zettel/internal/dlog"
-	"zettel/internal/ids"
-	"zettel/internal/sessionwatcher"
-	"zettel/internal/shimclient"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/sessionwatcher"
+	"zettel/daemon/internal/shimclient"
 )
 
 // HISTORY IS REPLAYED ONLY WHEN A WORKSPACE IS OPENED OR A TRANSCRIPT IS

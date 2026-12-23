@@ -6,10 +6,10 @@ import (
 
 	conversationv1 "zettel/proto/conversation/v1"
 
-	"zettel/internal/dlog"
-	"zettel/internal/ids"
-	"zettel/internal/sessionwatcher"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/sessionwatcher"
+	"zettel/daemon/internal/wsm"
 )
 
 // A TURN THE DAEMON'S OWN STAND-DOWN CUT IS RESUMED ON THE NEXT SESSION THAT

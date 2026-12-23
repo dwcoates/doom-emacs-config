@@ -22,21 +22,21 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
-	"zettel/internal/holderensure"
-	"zettel/internal/ids"
-	"zettel/internal/procmetrics"
-	"zettel/internal/restarttiming"
-	"zettel/internal/tempdirs/tempdirstest"
+	"zettel/daemon/internal/holderensure"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/procmetrics"
+	"zettel/daemon/internal/restarttiming"
+	"zettel/daemon/internal/tempdirs/tempdirstest"
 
-	"zettel/internal/boot"
-	"zettel/internal/daemonaddr"
-	"zettel/internal/dlog"
-	"zettel/internal/features"
-	"zettel/internal/restarttiming/restarttimingtest"
-	"zettel/internal/rollout"
-	"zettel/internal/server"
-	"zettel/internal/server/servertest"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/boot"
+	"zettel/daemon/internal/daemonaddr"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/features"
+	"zettel/daemon/internal/restarttiming/restarttimingtest"
+	"zettel/daemon/internal/rollout"
+	"zettel/daemon/internal/server"
+	"zettel/daemon/internal/server/servertest"
+	"zettel/daemon/internal/wsm"
 
 	"zettel/logging"
 	"zettel/logging/sockethold/holdtest"
@@ -1764,7 +1764,7 @@ func TestABootRecordsALeftoverLifeLockAsADeath(t *testing.T) {
 			if err := os.MkdirAll(filepath.Join(root, "logs"), 0o755); err != nil {
 				t.Fatal(err)
 			}
-			stdio := `{"message":"x","pid":78035}` + "\npanic: boom\n\ngoroutine 1 [running]:\nzettel/internal/x.f(0x1)\n\tzettel/internal/x/x.go:9 +0x10\n"
+			stdio := `{"message":"x","pid":78035}` + "\npanic: boom\n\ngoroutine 1 [running]:\nzettel/internal/x.f(0x1)\n\tzettel/daemon/internal/x/x.go:9 +0x10\n"
 			if err := os.WriteFile(filepath.Join(root, "logs", dlog.StdioLogName), []byte(stdio), 0o644); err != nil {
 				t.Fatal(err)
 			}

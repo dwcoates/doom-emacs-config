@@ -9,11 +9,11 @@ import (
 
 	"zettel/logging/buildreport"
 
-	"zettel/internal/clock/clocktest"
-	"zettel/internal/dlog"
-	"zettel/internal/features"
-	"zettel/internal/hotspotpace"
-	"zettel/internal/slackwatch"
+	"zettel/daemon/internal/clock/clocktest"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/features"
+	"zettel/daemon/internal/hotspotpace"
+	"zettel/daemon/internal/slackwatch"
 )
 
 func TestNewNonceIsSixteenHexDigitsAndFresh(t *testing.T) {

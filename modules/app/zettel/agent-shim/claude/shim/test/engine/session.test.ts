@@ -20632,7 +20632,7 @@ describe("an agent's prompt delivered as a peer message", () => {
     );
   });
 
-  it("marks the send a peer message from zettel, declaring the sender's class", async () => {
+  it("marks the send a peer message from Zettel, declaring the sender's class", async () => {
     // Arrange
     const sends: SdkUserMessage[] = [];
     const h = harness({ drainSends: sends });

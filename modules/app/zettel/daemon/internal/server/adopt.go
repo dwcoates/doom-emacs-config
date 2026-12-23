@@ -5,10 +5,10 @@ import (
 	"fmt"
 	"net/http"
 	"time"
-	"zettel/internal/dlog"
-	"zettel/internal/ids"
-	"zettel/internal/rollout"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/rollout"
+	"zettel/daemon/internal/wsm"
 
 	"connectrpc.com/connect"
 

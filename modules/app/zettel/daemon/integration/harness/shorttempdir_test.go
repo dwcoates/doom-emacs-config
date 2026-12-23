@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"zettel/internal/stateroot"
+	"zettel/daemon/internal/stateroot"
 )
 
 // TestShortTempDirYieldsASocketPathBudgetEvenUnderARidiculouslyLongTestNameThatWouldOtherwiseOverflowTheUnixDomainSocketLimit

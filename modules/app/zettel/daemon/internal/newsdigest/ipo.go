@@ -8,8 +8,8 @@ import (
 
 	newsdigestv1 "zettel/proto/newsdigest/v1"
 
-	"zettel/internal/headless"
-	"zettel/internal/prompts"
+	"zettel/daemon/internal/headless"
+	"zettel/daemon/internal/prompts"
 )
 
 // "IPO outlook": the best guess at when Anthropic and OpenAI go public, drawn

@@ -13,12 +13,12 @@ import (
 	conversationv1 "zettel/proto/conversation/v1"
 	shimv1 "zettel/proto/shim/v1"
 
-	"zettel/internal/dlog"
-	"zettel/internal/ids"
-	"zettel/internal/sessionwhy"
-	"zettel/internal/shimclient"
-	"zettel/internal/shimlife"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/sessionwhy"
+	"zettel/daemon/internal/shimclient"
+	"zettel/daemon/internal/shimlife"
+	"zettel/daemon/internal/wsm"
 )
 
 func TestSweepHibernatesAnIdleFreeSession(t *testing.T) {

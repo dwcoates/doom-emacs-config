@@ -9,9 +9,9 @@ import (
 	"slices"
 	"strings"
 
-	"zettel/internal/dlog"
-	"zettel/internal/handovercheck"
-	"zettel/internal/resolve/footer"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/handovercheck"
+	"zettel/daemon/internal/resolve/footer"
 )
 
 // This file is the gate's HANDOVER CHECK (internal/handovercheck): once a

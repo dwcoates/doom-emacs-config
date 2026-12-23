@@ -8,8 +8,8 @@ import (
 	conversationv1 "zettel/proto/conversation/v1"
 	frontendv1 "zettel/proto/frontend/v1"
 
-	"zettel/internal/dlog"
-	"zettel/internal/feedorder"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/feedorder"
 )
 
 // ROW ORDER: WHERE A ROW BELONGS, NEVER WHEN IT ARRIVED (owner ruling

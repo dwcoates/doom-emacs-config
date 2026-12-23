@@ -5,7 +5,7 @@ import (
 
 	conversationv1 "zettel/proto/conversation/v1"
 
-	"zettel/internal/feedid"
+	"zettel/daemon/internal/feedid"
 )
 
 // THE HEADER OF A PROMPT BETWEEN TWO AGENTS OF ONE SESSION: the subagent by its

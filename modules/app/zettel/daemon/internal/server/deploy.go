@@ -13,11 +13,11 @@ import (
 
 	zettelv1 "zettel/proto/zettel/v1"
 
-	"zettel/internal/deploy"
-	"zettel/internal/dlog"
-	"zettel/internal/ids"
-	"zettel/internal/protoarm"
-	"zettel/internal/rollout"
+	"zettel/daemon/internal/deploy"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/protoarm"
+	"zettel/daemon/internal/rollout"
 )
 
 // Deployer is the daemon's deploy, as the Deploy rpc asks it.

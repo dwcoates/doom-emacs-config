@@ -7,11 +7,11 @@ import (
 	"testing"
 	"time"
 
-	"zettel/internal/dlog"
-	"zettel/internal/ids"
-	"zettel/internal/sessionwhy"
-	"zettel/internal/shimlife"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/sessionwhy"
+	"zettel/daemon/internal/shimlife"
+	"zettel/daemon/internal/wsm"
 )
 
 // beatAfter is a keep-alive asked an hour after the harness's engagement

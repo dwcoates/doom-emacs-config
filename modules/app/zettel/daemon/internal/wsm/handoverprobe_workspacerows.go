@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"time"
 
-	"zettel/internal/pullrefs"
+	"zettel/daemon/internal/pullrefs"
 )
 
 // corpusWorkspaceRows writes one row of every shape of the registry's rows:

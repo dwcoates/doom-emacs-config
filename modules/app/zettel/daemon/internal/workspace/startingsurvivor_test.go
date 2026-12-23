@@ -8,10 +8,10 @@ import (
 	"testing"
 	"time"
 
-	"zettel/internal/dlog"
-	"zettel/internal/ids"
-	"zettel/internal/sessionlock"
-	"zettel/internal/shimsocket"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/sessionlock"
+	"zettel/daemon/internal/shimsocket"
 )
 
 // TestASpawnRecordsItsIdentityAtTheForkAndRetiresItAtTheAnnouncement pins

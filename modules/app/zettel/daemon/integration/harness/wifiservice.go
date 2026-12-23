@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"zettel/internal/persistentwifi"
-	"zettel/internal/wifirpc"
+	"zettel/daemon/internal/persistentwifi"
+	"zettel/daemon/internal/wifirpc"
 )
 
 // EVERY DAEMON'S PERSISTENT WIFI RUNS ON A REAL PERSISTENT-WIFI SERVICE OF ITS

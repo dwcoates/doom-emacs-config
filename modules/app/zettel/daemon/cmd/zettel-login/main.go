@@ -33,12 +33,12 @@ import (
 	"zettel/logging/buildreport"
 	"zettel/logging/metrics"
 
-	"zettel/internal/dlog"
-	"zettel/internal/envc"
-	"zettel/internal/loginpty"
-	"zettel/internal/loginrpc"
-	"zettel/internal/servicemain"
-	"zettel/internal/stateroot"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/envc"
+	"zettel/daemon/internal/loginpty"
+	"zettel/daemon/internal/loginrpc"
+	"zettel/daemon/internal/servicemain"
+	"zettel/daemon/internal/stateroot"
 )
 
 // holderSocketName is the name of the listener the service takes from its

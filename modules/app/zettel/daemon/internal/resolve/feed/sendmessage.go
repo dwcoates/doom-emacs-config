@@ -1,13 +1,13 @@
 package feed
 
 import (
-	"zettel/internal/prose"
+	"zettel/daemon/internal/prose"
 	"zettel/logging/logsite"
 	conversationv1 "zettel/proto/conversation/v1"
 	frontendv1 "zettel/proto/frontend/v1"
 
-	"zettel/internal/dlog"
-	"zettel/internal/feedid"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/feedid"
 )
 
 // ①c THE OUTGOING SEND. A SendMessage is a prompt one agent addressed to

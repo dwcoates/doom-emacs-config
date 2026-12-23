@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"zettel/internal/dlog"
+	"zettel/daemon/internal/dlog"
 )
 
 const op = "daemon.test.sweep"

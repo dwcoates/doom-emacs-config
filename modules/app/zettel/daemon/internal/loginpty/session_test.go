@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"zettel/internal/dlog"
+	"zettel/daemon/internal/dlog"
 )
 
 // bareSession builds a session with no child attached. Every method under test

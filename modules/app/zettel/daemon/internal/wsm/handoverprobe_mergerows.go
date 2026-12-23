@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"time"
 
-	"zettel/internal/semver"
+	"zettel/daemon/internal/semver"
 )
 
 // corpusMergeRows writes one row of every shape of the merge queue and its

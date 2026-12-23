@@ -3,7 +3,7 @@ package envc_test
 import (
 	"testing"
 
-	"zettel/internal/envc"
+	"zettel/daemon/internal/envc"
 )
 
 func TestLoadFake(t *testing.T) {

@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"zettel/internal/ids"
+	"zettel/daemon/internal/ids"
 )
 
 // parentFamily is one repository with a main checkout and the workspaces a

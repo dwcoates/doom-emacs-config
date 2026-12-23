@@ -17,7 +17,7 @@ import (
 	"sync"
 	"time"
 
-	"zettel/internal/ids"
+	"zettel/daemon/internal/ids"
 )
 
 // Reason is why a live session is up.

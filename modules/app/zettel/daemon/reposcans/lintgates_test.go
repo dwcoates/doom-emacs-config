@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"zettel/internal/merge"
+	"zettel/daemon/internal/merge"
 	"zettel/testrun/roster"
 )
 

@@ -369,7 +369,7 @@ describe("the activity cell", () => {
     // Arrange / Act
     await withFooter({ status: "zettelFault" });
     // Assert
-    expect(harness.text(".footer-activity-cause")).toBe("zettel lost this workspace's agent");
+    expect(harness.text(".footer-activity-cause")).toBe("Zettel lost this workspace's agent");
   });
 
   it("replaces a fault's cause when the status recovers", async () => {

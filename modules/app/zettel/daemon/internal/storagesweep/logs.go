@@ -7,8 +7,8 @@ import (
 	"regexp"
 	"time"
 
-	"zettel/internal/dlog"
-	"zettel/internal/wsrecord"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/wsrecord"
 	"zettel/logging/logsite"
 )
 

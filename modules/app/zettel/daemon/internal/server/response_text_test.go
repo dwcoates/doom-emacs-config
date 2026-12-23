@@ -12,10 +12,10 @@ import (
 	frontendv1 "zettel/proto/frontend/v1"
 	zettelv1 "zettel/proto/zettel/v1"
 
-	"zettel/internal/prompthandler"
-	"zettel/internal/resolve/feed"
-	"zettel/internal/revision"
-	"zettel/internal/workspace"
+	"zettel/daemon/internal/prompthandler"
+	"zettel/daemon/internal/resolve/feed"
+	"zettel/daemon/internal/revision"
+	"zettel/daemon/internal/workspace"
 )
 
 // withRevisable seeds row-1 as a final response a highlight may name.

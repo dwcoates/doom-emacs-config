@@ -6,14 +6,14 @@ import (
 	"fmt"
 	"time"
 
-	"zettel/internal/bounce"
-	"zettel/internal/ctxend"
-	"zettel/internal/dlog"
-	"zettel/internal/ids"
-	"zettel/internal/inflight"
-	"zettel/internal/rollout"
-	"zettel/internal/shimclient"
-	"zettel/internal/shimlife"
+	"zettel/daemon/internal/bounce"
+	"zettel/daemon/internal/ctxend"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/inflight"
+	"zettel/daemon/internal/rollout"
+	"zettel/daemon/internal/shimclient"
+	"zettel/daemon/internal/shimlife"
 )
 
 // DefaultRestartStopBound bounds the ONE stop a restart asks of the shim before

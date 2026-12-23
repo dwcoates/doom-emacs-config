@@ -8,8 +8,8 @@ import (
 
 	zettelv1 "zettel/proto/zettel/v1"
 
-	"zettel/internal/dlog"
-	"zettel/internal/inflight"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/inflight"
 )
 
 // opAwaitIdle is the test barrier's record.

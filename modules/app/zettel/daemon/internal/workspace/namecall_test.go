@@ -7,10 +7,10 @@ import (
 	"strings"
 	"testing"
 
-	"zettel/internal/dlog"
-	"zettel/internal/headless"
-	"zettel/internal/netstate"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/headless"
+	"zettel/daemon/internal/netstate"
+	"zettel/daemon/internal/wsm"
 )
 
 // script points the fixture's naming call at a sequence of answers, one per
@@ -209,7 +209,7 @@ func TestCreateHandsTheRejectedNameBackToBeShortened(t *testing.T) {
 		want    string
 		present bool
 	}{
-		{name: "the rejected answer is quoted back", want: "zettel-input-box-shorter", present: true},
+		{name: "the rejected answer is quoted back", want: "zettel-input-box-much-shorter", present: true},
 		{name: "the retry is the shorten brief", want: "shorten the name:", present: true},
 		{name: "the naming question is not asked again", want: "name the work:", present: false},
 	}
@@ -218,7 +218,7 @@ func TestCreateHandsTheRejectedNameBackToBeShortened(t *testing.T) {
 			// Arrange.
 			f := newFixture(t)
 			script(f,
-				headlessAnswer{text: "zettel-input-box-shorter"},
+				headlessAnswer{text: "zettel-input-box-much-shorter"},
 				headlessAnswer{text: "input-shorter"})
 
 			// Act.
@@ -250,7 +250,7 @@ func TestShortenRetryStatesTheLimitAndTheCount(t *testing.T) {
 			// Arrange.
 			f := newFixture(t)
 			script(f,
-				headlessAnswer{text: "zettel-input-box-shorter"},
+				headlessAnswer{text: "zettel-input-box-much-shorter"},
 				headlessAnswer{text: "input-shorter"})
 
 			// Act.
@@ -407,12 +407,12 @@ func TestTheShippedShortenBriefStatesTheLimit(t *testing.T) {
 
 	// Act.
 	got, err := brief.Splice(map[string]string{
-		"answer": "zettel-input-box-shorter", "problem": "the answer is 5 words", "limit": fmt.Sprint(SlugWordLimit),
+		"answer": "zettel-input-box-much-shorter", "problem": "the answer is 5 words", "limit": fmt.Sprint(SlugWordLimit),
 	})
 
 	// Assert.
 	want := fmt.Sprintf("AT MOST %d WORDS", SlugWordLimit)
-	if err != nil || !strings.Contains(got, want) || !strings.Contains(got, "zettel-input-box-shorter") {
+	if err != nil || !strings.Contains(got, want) || !strings.Contains(got, "zettel-input-box-much-shorter") {
 		t.Fatalf("Splice = %q, %v; want the answer and the limit %q", got, err, want)
 	}
 }

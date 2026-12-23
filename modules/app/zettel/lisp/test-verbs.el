@@ -1922,7 +1922,7 @@ refusal still reaches the generic reporting."
                                                        :temporary-root "/private/tmp")))))))
     (zettel-workspace-verb-create (zettel-workspace-test-verbs--repo-ref) :standard)
     (should (zettel-workspace-test-verbs--messaged-p
-             "zettel: workspace creation FAILED: /private/tmp/scratch is inside the temporary directory /private/tmp; zettel does not register temporary folders"))))
+             "zettel: workspace creation FAILED: /private/tmp/scratch is inside the temporary directory /private/tmp; Zettel does not register temporary folders"))))
 
 (ert-deftest zettel-workspace-verbs-register-refusal-sentence-falls-through-an-unknown-arm ()
   "A RegisterWorkspace arm with no sentence is named by keyword, never dropped."
@@ -1959,14 +1959,14 @@ refusal still reaches the generic reporting."
              "zettel: workspace creation FAILED: the name \"a b/fix\" is not a workspace name: its prefix \"a b\" must be letters and digits joined by single . _ or -"))))
 
 (ert-deftest zettel-workspace-verbs-create-invalid-name-reserved-names-the-standing-name ()
-  "A name ending in a standing workspace's name says the name is zettel's."
+  "A name ending in a standing workspace's name says the name is Zettel's."
   (zettel-workspace-test-verbs--with
       (list (cons :create (list :response (list :arm :error
                                                 :value (zettel-workspace-test-verbs--invalid-name-refusal
                                                         "fix/prod-mediator" "prod-mediator" :reserved)))))
     (zettel-workspace-verb-create (zettel-workspace-test-verbs--repo-ref) :standard :name "fix/prod-mediator")
     (should (zettel-workspace-test-verbs--messaged-p
-             "zettel: workspace creation FAILED: the name \"fix/prod-mediator\" is not a workspace name: \"prod-mediator\" is the name zettel keeps for its own standing workspace"))))
+             "zettel: workspace creation FAILED: the name \"fix/prod-mediator\" is not a workspace name: \"prod-mediator\" is the name Zettel keeps for its own standing workspace"))))
 
 (ert-deftest zettel-workspace-verbs-create-invalid-name-empty-part-says-so ()
   "An empty part between slashes is named as such, not quoted as \"\"."
@@ -2601,7 +2601,7 @@ current workspace is the forked context, and the relationship is peer."
 ;;;; ---- The name minibuffer asks the daemon before it closes ----
 
 (unless (get 'zettel-workspace-connect-error 'error-conditions)
-  (define-error 'zettel-workspace-connect-error "zettel transport failure"))
+  (define-error 'zettel-workspace-connect-error "Zettel transport failure"))
 
 (defvar zettel-workspace-test-verbs--name-checks nil
   "The names the stubbed ValidateWorkspaceName was asked about, newest first.")
@@ -3953,7 +3953,7 @@ That is what survives a crash: nothing waits for the read to end."
 ;;;; ---- Create: Zettel's own repository ----
 
 (defmacro zettel-workspace-test-verbs--with-zettel-repo (common-dir &rest body)
-  "Run BODY with zettel's module root resolving to COMMON-DIR.
+  "Run BODY with Zettel's module root resolving to COMMON-DIR.
 COMMON-DIR is the git common-dir `zettel-workspace--repo-key-for-dir' answers
 for the module root (nil: not a git repository).  Paths canonicalize by
 trailing-slash removal alone, so the fixture directories need not exist."
@@ -3963,7 +3963,7 @@ trailing-slash removal alone, so the fixture directories need not exist."
      ,@body))
 
 (defun zettel-workspace-test-verbs--zettel-spaces ()
-  "Return two spaces: zettel's repository, and the current workspace's other one."
+  "Return two spaces: Zettel's repository, and the current workspace's other one."
   (list (zettel-workspace-test-verbs--space
          (zettel-workspace-test-verbs--repo-ref "zettel-workspace-repo" "/tmp/zettel-workspace-test/doom")
          "doom" nil)
@@ -4394,7 +4394,7 @@ error."
                            logged)))))))
 
 (ert-deftest zettel-workspace-verbs-zettel-repository-refuses-when-the-repository-is-not-on-the-roster ()
-  "zettel's repository missing from the roster is refused and logged as a warning."
+  "Zettel's repository missing from the roster is refused and logged as a warning."
   ;; Arrange.
   (let ((zettel-workspace-roster-view
          (zettel-workspace-test-verbs--roster (list (zettel-workspace-test-verbs--row))))
@@ -5145,7 +5145,7 @@ and the verb acts on it, never on the workspace the failed switch named."
     (zettel-workspace-test-verbs--with-registry nil nil "main"
       ;; Act / Assert
       (should (equal (should-error (zettel-workspace-finish-workspace) :type 'user-error)
-                     '(user-error "No zettel workspaces registered")))
+                     '(user-error "No Zettel workspaces registered")))
       (should (null zettel-workspace-test-verbs--sent)))))
 
 (ert-deftest zettel-workspace-verbs-finish-with-only-pseudo-workspaces-refuses ()
@@ -5153,7 +5153,7 @@ and the verb acts on it, never on the workspace the failed switch named."
   (zettel-workspace-test-verbs--with nil
     (zettel-workspace-test-verbs--with-registry '("main" "none") nil "main"
       (should (equal (should-error (zettel-workspace-finish-workspace nil :delivered) :type 'user-error)
-                     '(user-error "No zettel workspaces registered"))))))
+                     '(user-error "No Zettel workspaces registered"))))))
 
 (ert-deftest zettel-workspace-verbs-finish-from-a-pseudo-perspective-picks ()
   "Current is \"main\" but real workspaces exist: the user PICKS one."
@@ -5240,7 +5240,7 @@ and the verb acts on it, never on the workspace the failed switch named."
   (zettel-workspace-test-verbs--with nil
     (zettel-workspace-test-verbs--with-registry nil nil "main"
       (should (equal (should-error (zettel-workspace-kill-workspace) :type 'user-error)
-                     '(user-error "No zettel workspaces registered")))
+                     '(user-error "No Zettel workspaces registered")))
       (should (null zettel-workspace-test-verbs--sent)))))
 
 (ert-deftest zettel-workspace-verbs-restart-with-an-empty-registry-refuses ()
@@ -5248,7 +5248,7 @@ and the verb acts on it, never on the workspace the failed switch named."
   (zettel-workspace-test-verbs--with nil
     (zettel-workspace-test-verbs--with-registry nil nil "main"
       (should (equal (should-error (zettel-workspace-restart-workspace) :type 'user-error)
-                     '(user-error "No zettel workspaces registered")))
+                     '(user-error "No Zettel workspaces registered")))
       (should (null zettel-workspace-test-verbs--sent)))))
 
 (ert-deftest zettel-workspace-verbs-land-command-asks-as-the-user-at-the-back ()
@@ -5284,7 +5284,7 @@ goes on is an async merge, which Emacs does not offer."
   (zettel-workspace-test-verbs--with nil
     (zettel-workspace-test-verbs--with-registry nil nil "main"
       (should (equal (should-error (zettel-workspace-land-workspace) :type 'user-error)
-                     '(user-error "No zettel workspaces registered")))
+                     '(user-error "No Zettel workspaces registered")))
       (should (null zettel-workspace-test-verbs--sent)))))
 
 
@@ -5994,7 +5994,7 @@ user where they were."
       (zettel-workspace-register-repository)
       ;; Assert.
       (should (zettel-workspace-test-verbs--messaged-p
-               "/private/tmp/scratch is inside the temporary directory /private/tmp; zettel does not register temporary folders")))))
+               "/private/tmp/scratch is inside the temporary directory /private/tmp; Zettel does not register temporary folders")))))
 
 (ert-deftest zettel-workspace-verbs-register-repository-refusal-is-recorded-as-an-answer ()
   "The handler records a refusal at INFO: an answer, not a fault (no WARN)."

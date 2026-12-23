@@ -9,8 +9,8 @@ import (
 	workspacev1 "zettel/proto/workspace/v1"
 	zettelv1 "zettel/proto/zettel/v1"
 
-	"zettel/internal/resolve/feed"
-	"zettel/internal/workspace"
+	"zettel/daemon/internal/resolve/feed"
+	"zettel/daemon/internal/workspace"
 )
 
 // UpdateQuestionDraft: one click on a standing question card, decoded to the

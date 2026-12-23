@@ -18,16 +18,16 @@ import (
 
 	frontendv1 "zettel/proto/frontend/v1"
 
-	"zettel/internal/deployedversion"
-	"zettel/internal/dlog"
-	"zettel/internal/ids"
-	"zettel/internal/publish"
-	"zettel/internal/repodivergence"
-	"zettel/internal/resolve/footer"
-	"zettel/internal/sessionwatcher"
-	"zettel/internal/viewquiet"
-	"zettel/internal/vocab"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/deployedversion"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/publish"
+	"zettel/daemon/internal/repodivergence"
+	"zettel/daemon/internal/resolve/footer"
+	"zettel/daemon/internal/sessionwatcher"
+	"zettel/daemon/internal/viewquiet"
+	"zettel/daemon/internal/vocab"
+	"zettel/daemon/internal/wsm"
 )
 
 // Registry is the WSM-derived half of the roster: everything the durable

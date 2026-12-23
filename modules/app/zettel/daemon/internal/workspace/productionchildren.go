@@ -4,10 +4,10 @@ import (
 	"context"
 	"fmt"
 
-	"zettel/internal/dlog"
-	"zettel/internal/ids"
-	"zettel/internal/lifecycleconfig"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/lifecycleconfig"
+	"zettel/daemon/internal/wsm"
 )
 
 // THE PRODUCTION MEDIATOR'S CHILDREN (docs/investigations/

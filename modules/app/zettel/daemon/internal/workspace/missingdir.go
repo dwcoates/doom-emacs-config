@@ -7,8 +7,8 @@ import (
 	"io/fs"
 	"os"
 
-	"zettel/internal/dlog"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/wsm"
 )
 
 // AN OPEN WORKSPACE WHOSE DIRECTORY IS GONE IS SETTLED IN ONE PLACE (owner

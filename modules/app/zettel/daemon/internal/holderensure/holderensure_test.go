@@ -11,8 +11,8 @@ import (
 
 	"zettel/logging/sockethold"
 
-	"zettel/internal/dlog"
-	"zettel/internal/features"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/features"
 )
 
 // writeManifests writes the root manifest and its includes under a fresh

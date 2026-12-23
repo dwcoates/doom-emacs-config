@@ -7,8 +7,8 @@ import (
 
 	zettelv1 "zettel/proto/zettel/v1"
 
-	"zettel/internal/dlog"
-	"zettel/internal/publish"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/publish"
 )
 
 // NewsDigest is the server's view of the daily news digest

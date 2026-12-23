@@ -37,7 +37,7 @@ import (
 	"os"
 	"strconv"
 
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/wsm"
 )
 
 // The exit codes of the contract.

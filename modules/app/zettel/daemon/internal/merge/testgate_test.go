@@ -10,7 +10,7 @@ import (
 
 	frontendv1 "zettel/proto/frontend/v1"
 
-	"zettel/internal/paint"
+	"zettel/daemon/internal/paint"
 )
 
 // reusedLine is the runner's line for a suite an earlier run's pass covers,

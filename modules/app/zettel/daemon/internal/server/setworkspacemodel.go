@@ -9,9 +9,9 @@ import (
 
 	zettelv1 "zettel/proto/zettel/v1"
 
-	"zettel/internal/dlog"
-	"zettel/internal/workspace"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/workspace"
+	"zettel/daemon/internal/wsm"
 )
 
 const opSetWorkspaceModel = "daemon.server.set_workspace_model"

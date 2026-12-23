@@ -8,7 +8,7 @@ import (
 	frontendv1 "zettel/proto/frontend/v1"
 	zettelv1 "zettel/proto/zettel/v1"
 
-	"zettel/internal/viewquiet"
+	"zettel/daemon/internal/viewquiet"
 )
 
 // quietGate puts the harness's resolver behind a quiet gate, followed as the

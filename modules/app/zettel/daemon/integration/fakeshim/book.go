@@ -8,8 +8,8 @@ import (
 
 	"google.golang.org/protobuf/proto"
 
-	"zettel/integration/fakeshim/shimfacts"
-	"zettel/integration/fakestore"
+	"zettel/daemon/integration/fakeshim/shimfacts"
+	"zettel/daemon/integration/fakestore"
 )
 
 // THE FAKE STORE'S BOOK. The real shim reads history off the store: every

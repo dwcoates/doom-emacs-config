@@ -5,7 +5,7 @@ import (
 	"errors"
 	"testing"
 
-	"zettel/internal/dlog"
+	"zettel/daemon/internal/dlog"
 )
 
 // waitingForFree admits the harness's merge into its wait for the workspace to

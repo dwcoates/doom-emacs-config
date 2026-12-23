@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"zettel/internal/dlog"
-	"zettel/internal/sqlrows"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/sqlrows"
 )
 
 // logSiteHour is the hour every tally row of these tests falls in.

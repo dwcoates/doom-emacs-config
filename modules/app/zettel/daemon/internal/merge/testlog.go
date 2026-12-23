@@ -9,15 +9,15 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
-	"zettel/internal/dirpath"
+	"zettel/daemon/internal/dirpath"
 
 	"zettel/logging"
 	frontendv1 "zettel/proto/frontend/v1"
 
-	"zettel/internal/dlog"
-	"zettel/internal/ids"
-	"zettel/internal/refusalarm"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/refusalarm"
+	"zettel/daemon/internal/wsm"
 )
 
 // This file is a merge's TEST LOG as a link: the token the tests tab serves,

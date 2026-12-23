@@ -6,9 +6,9 @@ import (
 	"io/fs"
 	"testing"
 
-	"zettel/internal/account"
-	"zettel/internal/dlog"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/account"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/wsm"
 )
 
 // fixture is a registry of workspaces, each with a session and a sidecar dir,

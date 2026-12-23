@@ -13,7 +13,7 @@ at all.
 
 - Objective: one verb that forgets a repository, or every repository under a
   root directory, without touching disk (the owner's request, 2026-12-03).
-- What is built: an zettel.v1 rpc, its daemon verb, and the
+- What is built: a zettel.v1 rpc, its daemon verb, and the
   `zettel repository forget` command. No frontend component: the editor
   and the webapp already drop roster rows that stop arriving
   (`zettel-workspace-roster-reconcile` tears down every tab whose row is gone), so

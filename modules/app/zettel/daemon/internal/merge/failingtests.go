@@ -13,10 +13,10 @@ import (
 
 	"zettel/testrun/roster"
 
-	"zettel/internal/dlog"
-	"zettel/internal/ids"
-	"zettel/internal/shellword"
-	"zettel/internal/testcases"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/shellword"
+	"zettel/daemon/internal/testcases"
 )
 
 // This file reads a failing gate run's archive for every failing TEST, not

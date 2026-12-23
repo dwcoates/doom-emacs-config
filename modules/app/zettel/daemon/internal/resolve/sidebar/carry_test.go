@@ -5,10 +5,10 @@ import (
 
 	conversationv1 "zettel/proto/conversation/v1"
 
-	"zettel/internal/dlog"
-	"zettel/internal/ids"
-	"zettel/internal/resolve/footer"
-	"zettel/internal/shimclient"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/resolve/footer"
+	"zettel/daemon/internal/shimclient"
 )
 
 // carriedChanges counts the status and visibility changes R recorded after

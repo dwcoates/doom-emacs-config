@@ -5,8 +5,8 @@ import (
 	"database/sql"
 	"time"
 
-	"zettel/internal/dlog"
-	"zettel/internal/sqlrows"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/sqlrows"
 )
 
 // OrphanedMergeState is what one sweep of the merge state no queue entry

@@ -23,10 +23,10 @@ const deadStack = `{"timestamp":"t1","level":"info","message":"booted","pid":618
 panic: topbar: a frame for workspace "886cb100626540ab", whose directory was never bound
 
 goroutine 9724 [running]:
-zettel/internal/resolve/topbar.(*resolver).logOf(0x14000c183c0?, {0x1400cfd57c0, 0x10}, 0x14001198608?)
-	zettel/internal/resolve/topbar/resolver.go:153 +0x1a8
-zettel/internal/resolve/topbar.(*resolver).mutate(0x14000a1d000)
-	zettel/internal/resolve/topbar/resolver.go:188 +0x280
+zettel/daemon/internal/resolve/topbar.(*resolver).logOf(0x14000c183c0?, {0x1400cfd57c0, 0x10}, 0x14001198608?)
+	zettel/daemon/internal/resolve/topbar/resolver.go:153 +0x1a8
+zettel/daemon/internal/resolve/topbar.(*resolver).mutate(0x14000a1d000)
+	zettel/daemon/internal/resolve/topbar/resolver.go:188 +0x280
 `
 
 func TestLastPanicReadsThePredecessorsPanic(t *testing.T) {
@@ -39,7 +39,7 @@ func TestLastPanicReadsThePredecessorsPanic(t *testing.T) {
 	}{
 		{name: "the predecessor's panic and its first zettel frame", body: deadStack, pid: 61885, wantFound: true,
 			want: Panic{Message: `panic: topbar: a frame for workspace "886cb100626540ab", whose directory was never bound`,
-				Site: "zettel/internal/resolve/topbar.(*resolver).logOf at zettel/internal/resolve/topbar/resolver.go:153"}},
+				Site: "zettel/daemon/internal/resolve/topbar.(*resolver).logOf at zettel/daemon/internal/resolve/topbar/resolver.go:153"}},
 		{name: "an older daemon's panic is not the predecessor's", body: deadStack + `{"timestamp":"t3","message":"booted","pid":70000}` + "\n", pid: 70000},
 		{name: "a panic another process's record precedes is not the predecessor's", body: deadStack, pid: 6188},
 		{name: "a fatal runtime error is a panic", body: `{"message":"x","pid":7}` + "\nfatal error: concurrent map writes\n", pid: 7, wantFound: true,

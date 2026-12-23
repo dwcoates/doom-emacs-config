@@ -7,7 +7,7 @@ import (
 	"slices"
 	"testing"
 
-	"zettel/internal/dlog"
+	"zettel/daemon/internal/dlog"
 )
 
 // following is SUBSCRIBER's subscription to FOLLOWED's EVENTS, taken at

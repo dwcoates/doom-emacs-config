@@ -13,18 +13,18 @@ import (
 	frontendv1 "zettel/proto/frontend/v1"
 	zettelv1 "zettel/proto/zettel/v1"
 
-	"zettel/internal/buildid"
-	"zettel/internal/deploy"
-	"zettel/internal/deployprogress"
-	"zettel/internal/dlog"
-	"zettel/internal/feedid"
-	"zettel/internal/health"
-	"zettel/internal/hotreload"
-	"zettel/internal/ids"
-	"zettel/internal/restarttiming"
-	"zettel/internal/restarttiming/restarttimingtest"
-	"zettel/internal/rollout"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/buildid"
+	"zettel/daemon/internal/deploy"
+	"zettel/daemon/internal/deployprogress"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/feedid"
+	"zettel/daemon/internal/health"
+	"zettel/daemon/internal/hotreload"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/restarttiming"
+	"zettel/daemon/internal/restarttiming/restarttimingtest"
+	"zettel/daemon/internal/rollout"
+	"zettel/daemon/internal/wsm"
 )
 
 func envOf(values map[string]string) func(string) string {
@@ -99,7 +99,7 @@ func TestTheServiceManagerIsThePlatformsOwn(t *testing.T) {
 	}{
 		{name: "launchd on darwin", goos: "darwin", wantDefinition: "/agents/x.plist"},
 		{name: "systemd's user manager on linux", goos: "linux", wantDefinition: "/units/x.service"},
-		{name: "no service manager anywhere else", goos: "plan9", wantErr: "plan9 has no service manager zettel knows"},
+		{name: "no service manager anywhere else", goos: "plan9", wantErr: "plan9 has no service manager Zettel knows"},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {

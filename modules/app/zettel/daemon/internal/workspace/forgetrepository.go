@@ -7,9 +7,9 @@ import (
 	"path/filepath"
 	"strings"
 
-	"zettel/internal/dlog"
-	"zettel/internal/ids"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/wsm"
 )
 
 // opForgetRepository is the operation every record of a repository forget is
@@ -54,7 +54,7 @@ func (v *verbs) ForgetRepository(ctx context.Context, path string) (ForgottenRep
 		return forgotten[0], nil
 	}
 	return ForgottenRepository{}, refuseWith(log, rpcForgetRepository, ArmUnknownRepository,
-		fmt.Sprintf("%q lies in the repository %q, which zettel does not know", path, dir), false,
+		fmt.Sprintf("%q lies in the repository %q, which Zettel does not know", path, dir), false,
 		map[string]any{"dir": dir})
 }
 

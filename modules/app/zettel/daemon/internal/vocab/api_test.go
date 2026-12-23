@@ -720,7 +720,7 @@ func TestTheColorAssignmentsFollowTheOwnersColorMeaningsWithNothingParked(t *tes
 		{name: "a booting session is grey on the footer", table: "footer", arm: "starting", want: "none"},
 		{name: "a degraded view is turquoise on the footer", table: "footer", arm: "degraded", want: "turquoise"},
 		{name: "a vendor fault is turquoise on the footer", table: "footer", arm: "vendor_fault", want: "turquoise"},
-		{name: "an zettel fault is blue on the footer", table: "footer", arm: "zettel_fault", want: "blue"},
+		{name: "a Zettel fault is blue on the footer", table: "footer", arm: "zettel_fault", want: "blue"},
 		{name: "a network fault is blue on the footer", table: "footer", arm: "network_fault", want: "blue"},
 	}
 	for _, tc := range tests {

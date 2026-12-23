@@ -150,7 +150,7 @@ a legacy file is exactly its first line."
 
 (defun zettel-workspace-connect-daemon-addr-file ()
   "Return the absolute path of the daemon's address file.
-Lives at `daemon.addr' under zettel's canonical state dir
+Lives at `daemon.addr' under Zettel's canonical state dir
 \(`$ZETTEL_STATE_DIR', default `~/.claude-emacs'), which is the one
 state root shared by the daemon, Emacs, the skills and the tests."
   (zettel-workspace--global-state-file zettel-workspace-connect--daemon-addr-basename))

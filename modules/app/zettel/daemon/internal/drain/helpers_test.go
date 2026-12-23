@@ -8,22 +8,22 @@ import (
 	"sync"
 	"testing"
 	"time"
-	"zettel/internal/shimclient"
-	"zettel/internal/shimlife"
-	"zettel/internal/tempdirs/tempdirstest"
+	"zettel/daemon/internal/shimclient"
+	"zettel/daemon/internal/shimlife"
+	"zettel/daemon/internal/tempdirs/tempdirstest"
 
 	conversationv1 "zettel/proto/conversation/v1"
 	shimv1 "zettel/proto/shim/v1"
 	zettelv1 "zettel/proto/zettel/v1"
 
-	"zettel/internal/bringup"
-	"zettel/internal/dlog"
-	"zettel/internal/ids"
-	"zettel/internal/lifecycle"
-	"zettel/internal/lifecycle/ordinary"
-	"zettel/internal/lifecycle/remote"
-	"zettel/internal/resolve/sidebar"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/bringup"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/lifecycle"
+	"zettel/daemon/internal/lifecycle/ordinary"
+	"zettel/daemon/internal/lifecycle/remote"
+	"zettel/daemon/internal/resolve/sidebar"
+	"zettel/daemon/internal/wsm"
 )
 
 // instant is the fixed instant every test's arithmetic starts from: no test in

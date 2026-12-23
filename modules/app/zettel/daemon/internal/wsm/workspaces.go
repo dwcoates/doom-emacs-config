@@ -10,10 +10,10 @@ import (
 	"strings"
 	"time"
 
-	"zettel/internal/dirpath"
-	"zettel/internal/dlog"
-	"zettel/internal/sqlrows"
-	"zettel/internal/tempdirs"
+	"zettel/daemon/internal/dirpath"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/sqlrows"
+	"zettel/daemon/internal/tempdirs"
 	"zettel/logging/logsite"
 )
 

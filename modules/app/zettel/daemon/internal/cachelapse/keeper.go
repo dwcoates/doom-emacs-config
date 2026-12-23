@@ -78,16 +78,16 @@ import (
 	shimv1 "zettel/proto/shim/v1"
 	zettelv1 "zettel/proto/zettel/v1"
 
-	"zettel/internal/bringup"
-	"zettel/internal/clock"
-	"zettel/internal/dlog"
-	"zettel/internal/drain"
-	"zettel/internal/ids"
-	"zettel/internal/lifecycle"
-	"zettel/internal/netstate"
-	"zettel/internal/sessionwhy"
-	"zettel/internal/shimclient"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/bringup"
+	"zettel/daemon/internal/clock"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/drain"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/lifecycle"
+	"zettel/daemon/internal/netstate"
+	"zettel/daemon/internal/sessionwhy"
+	"zettel/daemon/internal/shimclient"
+	"zettel/daemon/internal/wsm"
 )
 
 // The operations this package records under.

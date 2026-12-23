@@ -48,7 +48,7 @@ describe("plan mode", () => {
 });
 
 describe("chess board", () => {
-  it("calls zettel's own board tool with a CEE session and its game", async () => {
+  it("calls Zettel's own board tool with a CEE session and its game", async () => {
     // Arrange + Act
     const driven = await driveScenario(["!chess-board"]);
 

@@ -5,7 +5,7 @@ import (
 	"os"
 	"testing"
 
-	"zettel/internal/vendorspend"
+	"zettel/daemon/internal/vendorspend"
 )
 
 // The vendor spend vocabulary's tests live here, beside the vocabulary the

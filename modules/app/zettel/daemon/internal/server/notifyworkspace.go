@@ -9,8 +9,8 @@ import (
 
 	zettelv1 "zettel/proto/zettel/v1"
 
-	"zettel/internal/desktopnotify"
-	"zettel/internal/dlog"
+	"zettel/daemon/internal/desktopnotify"
+	"zettel/daemon/internal/dlog"
 )
 
 // opNotifyWorkspace is the operation NotifyWorkspace's records carry.

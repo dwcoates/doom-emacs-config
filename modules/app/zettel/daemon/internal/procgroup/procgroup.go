@@ -8,7 +8,7 @@ import (
 	"context"
 	"fmt"
 
-	"zettel/internal/kernelevent"
+	"zettel/daemon/internal/kernelevent"
 
 	"zettel/logging/childgroup"
 )

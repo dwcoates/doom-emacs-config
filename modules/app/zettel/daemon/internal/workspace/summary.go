@@ -4,11 +4,11 @@ import (
 	"context"
 	"fmt"
 
-	"zettel/internal/dlog"
-	"zettel/internal/ids"
-	"zettel/internal/refusalarm"
-	"zettel/internal/wsm"
-	"zettel/internal/wssummary"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/refusalarm"
+	"zettel/daemon/internal/wsm"
+	"zettel/daemon/internal/wssummary"
 )
 
 // rpcSetSummary is the rpc a summary's refusals are spelled under.

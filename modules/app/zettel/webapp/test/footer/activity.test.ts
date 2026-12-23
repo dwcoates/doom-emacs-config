@@ -323,7 +323,7 @@ describe("the vendor call being retried", () => {
       { attempt: 9, next: { case: "nextAttempt", value: { atMs: BigInt(NOW + 12_000) } } },
       "attempt 9 · next try in 12s",
     ],
-    ["zettel's retry being made", { attempt: 2, next: { case: "retryingNow", value: {} } }, "attempt 2 · retrying now"],
+    ["Zettel's retry being made", { attempt: 2, next: { case: "retryingNow", value: {} } }, "attempt 2 · retrying now"],
     [
       "a retry waiting for the network",
       { attempt: 3, next: { case: "awaitingNetwork", value: {} } },

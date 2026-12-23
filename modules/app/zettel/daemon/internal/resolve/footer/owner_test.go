@@ -5,11 +5,11 @@ import (
 
 	conversationv1 "zettel/proto/conversation/v1"
 
-	"zettel/internal/deployprogress"
-	kinds "zettel/internal/detachedkindtest"
-	"zettel/internal/dlog"
-	"zettel/internal/feedid"
-	"zettel/internal/shimclient"
+	"zettel/daemon/internal/deployprogress"
+	kinds "zettel/daemon/internal/detachedkindtest"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/feedid"
+	"zettel/daemon/internal/shimclient"
 )
 
 // productionSubagent is the subagent whose own monitor and shell the owner saw

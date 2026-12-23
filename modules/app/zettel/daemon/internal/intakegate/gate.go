@@ -26,7 +26,7 @@ package intakegate
 import (
 	"sync"
 
-	"zettel/internal/dlog"
+	"zettel/daemon/internal/dlog"
 )
 
 // Gate answers, before each sweep, whether this daemon takes intake now, and

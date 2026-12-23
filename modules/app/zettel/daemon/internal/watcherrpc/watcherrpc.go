@@ -21,11 +21,11 @@ import (
 	watcherv1 "zettel/proto/watcher/v1"
 	"zettel/proto/watcher/v1/watcherv1connect"
 
-	"zettel/internal/daemonaddr"
-	"zettel/internal/dlog"
-	"zettel/internal/h2cclient"
-	"zettel/internal/h2cserver"
-	"zettel/internal/servicemain"
+	"zettel/daemon/internal/daemonaddr"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/h2cclient"
+	"zettel/daemon/internal/h2cserver"
+	"zettel/daemon/internal/servicemain"
 )
 
 // EnvSocket overrides the service socket's default path, so a test harness

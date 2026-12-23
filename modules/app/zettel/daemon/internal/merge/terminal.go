@@ -10,13 +10,13 @@ import (
 	"zettel/logging/logsite"
 	frontendv1 "zettel/proto/frontend/v1"
 
-	"zettel/internal/dlog"
-	"zettel/internal/gitclient"
-	"zettel/internal/ids"
-	"zettel/internal/landedbranch"
-	"zettel/internal/resolve/footer"
-	"zettel/internal/shimlife"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/gitclient"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/landedbranch"
+	"zettel/daemon/internal/resolve/footer"
+	"zettel/daemon/internal/shimlife"
+	"zettel/daemon/internal/wsm"
 )
 
 // This file holds a merge's THREE DISTINCT ENDS and the teardown they share.

@@ -5,7 +5,7 @@ import (
 
 	"zettel/logging/logsite"
 
-	"zettel/internal/ids"
+	"zettel/daemon/internal/ids"
 )
 
 // THE VENDOR-WAIT GRACE.

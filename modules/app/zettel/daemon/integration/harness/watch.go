@@ -11,7 +11,7 @@ import (
 	zettelv1 "zettel/proto/zettel/v1"
 	"zettel/proto/zettel/v1/zettelv1connect"
 
-	"zettel/integration/grantedclock"
+	"zettel/daemon/integration/grantedclock"
 
 	"connectrpc.com/connect"
 )

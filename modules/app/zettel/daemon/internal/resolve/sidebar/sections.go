@@ -8,10 +8,10 @@ import (
 	workspacev1 "zettel/proto/workspace/v1"
 	"zettel/protohelpers/rosterwalk"
 
-	"zettel/internal/dlog"
-	"zettel/internal/ids"
-	"zettel/internal/repodivergence"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/repodivergence"
+	"zettel/daemon/internal/wsm"
 )
 
 // MergedSectionLabel is the Recently Merged section's heading (owner

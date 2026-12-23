@@ -11,8 +11,8 @@ import (
 	workspacev1 "zettel/proto/workspace/v1"
 	zettelv1 "zettel/proto/zettel/v1"
 
-	"zettel/internal/dlog"
-	"zettel/internal/workspace"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/workspace"
 )
 
 // holdHostStream opens the workspace's host stream and waits for its opening

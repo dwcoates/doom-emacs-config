@@ -8,9 +8,9 @@ import (
 
 	conversationv1 "zettel/proto/conversation/v1"
 
-	"zettel/internal/dlog"
-	"zettel/internal/lifecycle/ordinary"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/lifecycle/ordinary"
+	"zettel/daemon/internal/wsm"
 )
 
 // A GATE RAISED THE MOMENT THE CACHE LAPSES (owner ruling, 2026-11-23). The

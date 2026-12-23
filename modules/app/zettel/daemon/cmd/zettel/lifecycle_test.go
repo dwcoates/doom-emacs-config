@@ -12,16 +12,16 @@ import (
 	shimv1 "zettel/proto/shim/v1"
 	zettelv1 "zettel/proto/zettel/v1"
 
-	"zettel/internal/bounce"
-	"zettel/internal/dlog"
-	"zettel/internal/drain"
-	"zettel/internal/health"
-	"zettel/internal/ids"
-	"zettel/internal/promptqueue"
-	"zettel/internal/rollout"
-	"zettel/internal/sessionwatcher"
-	"zettel/internal/workspace"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/bounce"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/drain"
+	"zettel/daemon/internal/health"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/promptqueue"
+	"zettel/daemon/internal/rollout"
+	"zettel/daemon/internal/sessionwatcher"
+	"zettel/daemon/internal/workspace"
+	"zettel/daemon/internal/wsm"
 )
 
 // fakeReporter records the fault opens and closes the lifecycle sink makes.

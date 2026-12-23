@@ -17,8 +17,8 @@ import (
 	zettelv1 "zettel/proto/zettel/v1"
 	"zettel/proto/zettel/v1/zettelv1connect"
 
-	"zettel/internal/ids"
-	"zettel/internal/workspace"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/workspace"
 )
 
 // relayBound bounds one relayed frame's arrival in these tests: two in-process

@@ -5,10 +5,10 @@ import (
 	"fmt"
 	"strings"
 
-	"zettel/internal/dlog"
-	"zettel/internal/ids"
-	"zettel/internal/prompts"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/prompts"
+	"zettel/daemon/internal/wsm"
 )
 
 // The brief names the one-shot decoration reads from the prompts directory AT

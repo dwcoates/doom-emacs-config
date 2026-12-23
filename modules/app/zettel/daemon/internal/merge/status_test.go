@@ -7,8 +7,8 @@ import (
 	"reflect"
 	"testing"
 
-	"zettel/internal/resolve/footer"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/resolve/footer"
+	"zettel/daemon/internal/wsm"
 )
 
 // statusHarness is a harness whose registered repository keys the queue its

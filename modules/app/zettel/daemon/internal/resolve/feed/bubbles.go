@@ -3,14 +3,14 @@ package feed
 import (
 	"fmt"
 	"strings"
-	"zettel/internal/prose"
+	"zettel/daemon/internal/prose"
 
 	conversationv1 "zettel/proto/conversation/v1"
 	frontendv1 "zettel/proto/frontend/v1"
 
-	"zettel/internal/dlog"
-	"zettel/internal/effortlevel"
-	"zettel/internal/feedid"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/effortlevel"
+	"zettel/daemon/internal/feedid"
 )
 
 // The response-styled bubbles: the plan, the findings report, the published

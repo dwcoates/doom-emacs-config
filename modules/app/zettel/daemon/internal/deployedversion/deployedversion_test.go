@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"zettel/internal/dlog"
-	"zettel/internal/semver"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/semver"
 )
 
 // fakeGit answers a scripted HEAD and tag sets, signalling each resolution.

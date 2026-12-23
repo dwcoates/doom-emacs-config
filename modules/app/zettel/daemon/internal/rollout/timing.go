@@ -4,10 +4,10 @@ import (
 	"context"
 	"time"
 
-	"zettel/internal/bounce"
-	"zettel/internal/dlog"
-	"zettel/internal/ids"
-	"zettel/internal/restarttiming"
+	"zettel/daemon/internal/bounce"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/restarttiming"
 )
 
 // timeBounce answers req with its run timed: once a run ENDS (finished or

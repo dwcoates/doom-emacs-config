@@ -3,9 +3,9 @@ package classifier
 import (
 	"context"
 	"testing"
-	"zettel/internal/vendorcall"
+	"zettel/daemon/internal/vendorcall"
 
-	"zettel/internal/headless"
+	"zettel/daemon/internal/headless"
 )
 
 // TestNewBuildsTheVendorJudge pins that the production constructor hands back

@@ -6,8 +6,8 @@ import (
 
 	"github.com/godbus/dbus/v5"
 
-	"zettel/internal/inflight"
-	"zettel/internal/kernelevent"
+	"zettel/daemon/internal/inflight"
+	"zettel/daemon/internal/kernelevent"
 )
 
 // ON LINUX THE MODE IS HEARD FROM logind (linuxHost): every inhibitor taken

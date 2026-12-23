@@ -78,7 +78,7 @@
      (:failed . "registering the repository FAILED: %s"))
     (:forget-repository
      (:requested . "forgetting the repository %s…")
-     (:completed . "repository forgotten: %s, %s workspace(s) removed from zettel, no file touched")
+     (:completed . "repository forgotten: %s, %s workspace(s) removed from Zettel, no file touched")
      (:failed . "forgetting the repository FAILED: %s")))
   "The sentence every workspace create/open/register phase is echoed as.
 

@@ -5,7 +5,7 @@ import (
 
 	conversationv1 "zettel/proto/conversation/v1"
 
-	"zettel/internal/ids"
+	"zettel/daemon/internal/ids"
 )
 
 // HOW FULL THE CONTEXT WAS BEFORE A PROMPT (context.go): the newest main-agent

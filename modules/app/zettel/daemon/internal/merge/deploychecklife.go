@@ -6,9 +6,9 @@ import (
 	"fmt"
 	"sync"
 
-	"zettel/internal/dlog"
-	"zettel/internal/inflight"
-	"zettel/internal/sessionwatcher"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/inflight"
+	"zettel/daemon/internal/sessionwatcher"
 	"zettel/logging/logsite"
 )
 

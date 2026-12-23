@@ -13,12 +13,12 @@ import (
 
 	"google.golang.org/protobuf/encoding/protojson"
 
-	"zettel/internal/bounce"
-	"zettel/internal/dlog"
-	"zettel/internal/ids"
-	"zettel/internal/sessionlock"
-	"zettel/internal/sessionwatcher"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/bounce"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/sessionlock"
+	"zettel/daemon/internal/sessionwatcher"
+	"zettel/daemon/internal/wsm"
 )
 
 // previousDaemon is the outgoing daemon writeHandoverManifest names, and so

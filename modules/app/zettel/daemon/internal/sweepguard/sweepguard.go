@@ -9,8 +9,8 @@ import (
 	"fmt"
 	"sync"
 
-	"zettel/internal/dlog"
-	"zettel/internal/recordlock"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/recordlock"
 )
 
 // ErrRunning is Do's refusal while another sweep of the same guard is in

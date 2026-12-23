@@ -10,8 +10,8 @@ import (
 	"syscall"
 	"testing"
 
-	"zettel/integration/grantedclock"
-	"zettel/internal/newsdigestfront"
+	"zettel/daemon/integration/grantedclock"
+	"zettel/daemon/internal/newsdigestfront"
 )
 
 // EVERY DAEMON'S NEWS DIGEST RUNS ON A REAL NEWS DIGEST SERVICE OF ITS TEST,

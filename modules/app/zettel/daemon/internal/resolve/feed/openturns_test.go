@@ -4,9 +4,9 @@ import (
 	"errors"
 	"testing"
 
-	"zettel/internal/feedid"
-	"zettel/internal/ids"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/feedid"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/wsm"
 )
 
 // A TURN AN EARLIER DAEMON OPENED IS DRAWN FROM ITS RECORD (openturns.go): its

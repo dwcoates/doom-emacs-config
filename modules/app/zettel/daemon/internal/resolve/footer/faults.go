@@ -1,9 +1,9 @@
 package footer
 
 import (
-	"zettel/internal/dlog"
-	"zettel/internal/health"
-	"zettel/internal/ids"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/health"
+	"zettel/daemon/internal/ids"
 	"zettel/logging/logsite"
 )
 

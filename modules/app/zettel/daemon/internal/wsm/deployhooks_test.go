@@ -9,7 +9,7 @@ import (
 	"reflect"
 	"slices"
 	"testing"
-	"zettel/internal/lifecycleconfig"
+	"zettel/daemon/internal/lifecycleconfig"
 
 	frontendv1 "zettel/proto/frontend/v1"
 	repoconfigv1 "zettel/proto/repoconfig/v1"

@@ -6,9 +6,9 @@ import (
 	"strings"
 	"time"
 
-	"zettel/internal/envc"
-	"zettel/internal/headless"
-	"zettel/internal/prompts"
+	"zettel/daemon/internal/envc"
+	"zettel/daemon/internal/headless"
+	"zettel/daemon/internal/prompts"
 )
 
 // BriefRouting is the routing question's brief, read from the prompts

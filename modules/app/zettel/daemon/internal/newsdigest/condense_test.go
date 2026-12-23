@@ -8,8 +8,8 @@ import (
 
 	newsdigestv1 "zettel/proto/newsdigest/v1"
 
-	"zettel/internal/headless"
-	"zettel/internal/prompts"
+	"zettel/daemon/internal/headless"
+	"zettel/daemon/internal/prompts"
 )
 
 // allowedFixture is the link set the answer tests validate against.
@@ -32,7 +32,7 @@ func TestParseAnswerOrdersSectionsByRankWithTheDaemonsHeadings(t *testing.T) {
 	if len(sections) != 2 || sections[0].GetKind().GetBackend() == nil || sections[1].GetKind().GetFeature() == nil {
 		t.Fatalf("sections = %v, want backend then feature", sections)
 	}
-	if sections[0].GetHeading().GetText() != "Affects the zettel backend" || sections[1].GetHeading().GetText() != "New features" {
+	if sections[0].GetHeading().GetText() != "Affects the Zettel backend" || sections[1].GetHeading().GetText() != "New features" {
 		t.Fatalf("headings = %q, %q, want the daemon's", sections[0].GetHeading().GetText(), sections[1].GetHeading().GetText())
 	}
 }
@@ -317,7 +317,7 @@ func TestTheBriefAsksForTheRiskMark(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Load: %v", err)
 	}
-	if !strings.Contains(brief.Body, `"risk":"..."`) || !strings.Contains(brief.Body, "REGRESS zettel") {
+	if !strings.Contains(brief.Body, `"risk":"..."`) || !strings.Contains(brief.Body, "REGRESS Zettel") {
 		t.Fatalf("the brief does not ask for the risk mark:\n%s", brief.Body)
 	}
 }

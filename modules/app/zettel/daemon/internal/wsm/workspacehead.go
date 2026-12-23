@@ -7,9 +7,9 @@ import (
 	"fmt"
 	"strings"
 
-	"zettel/internal/dlog"
-	"zettel/internal/ids"
-	"zettel/internal/sqlrows"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/sqlrows"
 	workspacev1 "zettel/proto/workspace/v1"
 )
 

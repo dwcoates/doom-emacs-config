@@ -10,7 +10,7 @@ import (
 	frontendv1 "zettel/proto/frontend/v1"
 	zettelv1 "zettel/proto/zettel/v1"
 
-	"zettel/integration/harness"
+	"zettel/daemon/integration/harness"
 )
 
 // toggleRemoteControl turns the fixture workspace's remote control over and

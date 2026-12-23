@@ -572,7 +572,7 @@ func TestRunEverySuitePassing(t *testing.T) {
 	for _, want := range []string{
 		"[zettel-tests] ert: passed in ",
 		"timings were not recorded, pass --record only for a canonical history run",
-		"[zettel-tests] all zettel test suites passed",
+		"[zettel-tests] all Zettel test suites passed",
 		"[zettel-tests] distribution: ",
 		"timing summary, most unit time first (unit-wall-sum is what --record keeps; the span depends on the interleaving)",
 		"[zettel-tests] timing: ert ",
@@ -640,7 +640,7 @@ func TestRunFailsAScriptSuiteThatExitsTheOldDeclinedStatus(t *testing.T) {
 	if !strings.Contains(h.out.String()+h.errOut.String(), "proto failed after ") {
 		t.Errorf("output lacks proto's failure line:\n%s\n%s", h.out.String(), h.errOut.String())
 	}
-	if strings.Contains(h.out.String(), "all zettel test suites passed") {
+	if strings.Contains(h.out.String(), "all Zettel test suites passed") {
 		t.Error("a run with a suite that could not run was called passed")
 	}
 }
@@ -661,7 +661,7 @@ func TestRunWithSuitesRunsOnlyThoseAndNamesTheRest(t *testing.T) {
 	}
 	for _, want := range []string{
 		"webapp: not selected by --suites, skipping",
-		"selected zettel suites passed: ert daemon",
+		"selected Zettel suites passed: ert daemon",
 		"not selected, NOT run: orchestrator-harness",
 	} {
 		if !strings.Contains(h.out.String(), want) {
@@ -687,7 +687,7 @@ func TestRunWithTheStoreAndShimSuitesRunsExactlyTheNamedFour(t *testing.T) {
 	if got := len(h.exec.ran); got != 4 {
 		t.Fatalf("ran %v, want only shim, store, daemon and e2e", h.exec.ran)
 	}
-	if !strings.Contains(h.out.String(), "selected zettel suites passed: shim store daemon e2e") {
+	if !strings.Contains(h.out.String(), "selected Zettel suites passed: shim store daemon e2e") {
 		t.Fatalf("stdout lacks the four named suites as the selection:\n%s", h.out.String())
 	}
 }

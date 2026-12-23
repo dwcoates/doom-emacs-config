@@ -24,7 +24,7 @@ import (
 	workspacev1 "zettel/proto/workspace/v1"
 	"zettel/testrun/testenv"
 
-	"zettel/integration/grantedclock"
+	"zettel/daemon/integration/grantedclock"
 
 	"google.golang.org/protobuf/proto"
 )

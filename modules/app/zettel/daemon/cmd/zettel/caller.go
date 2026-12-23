@@ -9,7 +9,7 @@ import (
 
 	workspacev1 "zettel/proto/workspace/v1"
 
-	"zettel/internal/shimclient"
+	"zettel/daemon/internal/shimclient"
 )
 
 // Which workspace a command's `here` names: the one whose own worktree the

@@ -22,7 +22,7 @@ import (
 	"sort"
 	"strings"
 
-	"zettel/internal/reqmanifest"
+	"zettel/daemon/internal/reqmanifest"
 )
 
 // EnvFile names the env file Emacs states on the daemon's spawn: Doom's

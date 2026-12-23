@@ -11,7 +11,7 @@ import (
 
 	rmv1 "zettel/proto/resourcemanager/v1"
 
-	"zettel/internal/worktreereap"
+	"zettel/daemon/internal/worktreereap"
 )
 
 // WorktreeReaper is the landed-worktree reaper ReapWorktrees runs

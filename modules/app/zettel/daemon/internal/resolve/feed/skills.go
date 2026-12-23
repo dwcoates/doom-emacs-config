@@ -4,9 +4,9 @@ import (
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/reflect/protoreflect"
 
-	"zettel/internal/dlog"
-	"zettel/internal/ids"
-	"zettel/internal/skillrefs"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/skillrefs"
 	"zettel/logging/logsite"
 
 	frontendv1 "zettel/proto/frontend/v1"

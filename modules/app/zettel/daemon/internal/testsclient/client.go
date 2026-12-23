@@ -19,7 +19,7 @@ import (
 
 	"connectrpc.com/connect"
 
-	"zettel/internal/h2cclient"
+	"zettel/daemon/internal/h2cclient"
 )
 
 // EnvSocket overrides the test service socket's default path, so a test

@@ -164,7 +164,7 @@ if [ "${!OWNER_OVERRIDE:-}" = "1" ]; then
 fi
 
 cat >&2 <<EOF
-[merge-queue] REFUSED: master moves only through the zettel merge queue.
+[merge-queue] REFUSED: master moves only through the Zettel merge queue.
 [merge-queue] master did not move. Land the work with /zettel-merge-queue
 [merge-queue] ($SKILL), which merges, runs the test gate and fast-forwards master:
 [merge-queue]   - conclude this workspace:      zettel workspace merge here -placement back   (it closes once it lands)

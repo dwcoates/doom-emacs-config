@@ -3,7 +3,7 @@ package topbar
 import (
 	"reflect"
 	"testing"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/wsm"
 )
 
 func TestAnEmptyStateIsNotReady(t *testing.T) {

@@ -23,7 +23,7 @@ import (
 	"fmt"
 	"time"
 
-	"zettel/internal/dlog"
+	"zettel/daemon/internal/dlog"
 )
 
 // Roots are the two config roots the daemon routes between.

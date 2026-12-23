@@ -543,7 +543,7 @@ are deleted by the verbs agent once verbs.el replaces them.
   `zettel-workspace-connect-connection`: address, streams, alive-p).
 - Unary: `(zettel-workspace-connect-unary CONN METHOD JSON-STRING &key
   on-response on-failure timeout)` async; `on-response` receives the parsed
-  alist; `on-failure` receives an `zettel-workspace-connect-error` datum. Also
+  alist; `on-failure` receives a `zettel-workspace-connect-error` datum. Also
   `(zettel-workspace-connect-unary-sync CONN METHOD JSON-STRING &optional
   TIMEOUT)` → alist or signal. Default timeout `zettel-connect-unary-
   timeout-seconds` (10). METHOD is the bare rpc name ("RegisterWorkspace");

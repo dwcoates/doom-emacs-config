@@ -221,7 +221,7 @@ entry."
         (push (cadr form) out)))))
 
 (defun zettel-workspace-test-pu--source-forms ()
-  "Every top-level form of zettel's elisp sources, tests excluded."
+  "Every top-level form of Zettel's elisp sources, tests excluded."
   (let ((dir (file-name-directory (or load-file-name buffer-file-name
                                       (locate-library "test-page-unload"))))
         forms)
@@ -688,7 +688,7 @@ registry scan per row (`zettel-workspace--ws-ref-id-table')."
   "The `lisp/' directory this suite lives in, captured at LOAD time.")
 
 (ert-deftest zettel-workspace-test-no-source-calls-doom-workspace-kill ()
-  "No zettel source under `lisp/' calls or references Doom's `+workspace/kill'
+  "No Zettel source under `lisp/' calls or references Doom's `+workspace/kill'
 as code.  Its current-workspace branch puts `doom-fallback-buffer' into
 the landing workspace's panel window; teardown goes through
 `zettel-workspace--ws-land-then-kill' instead.  Mentions in docstrings and

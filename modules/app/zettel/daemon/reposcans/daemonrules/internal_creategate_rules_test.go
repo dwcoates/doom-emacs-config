@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"zettel/reposcans/internal/sourcescan"
+	"zettel/daemon/reposcans/internal/sourcescan"
 )
 
 // internalCreategateDir is the package these rules hold, under the daemon module's root.
@@ -26,7 +26,7 @@ func TestEveryWaitOnTheGateGoesThroughAwaitIdle(t *testing.T) {
 	sourcescan.EachDaemonSource(t, sourcescan.DaemonRoot(t), []string{"internal/creategate"}, func(fset *token.FileSet, file *ast.File) {
 		imports := false
 		for _, spec := range file.Imports {
-			if p, _ := strconv.Unquote(spec.Path.Value); p == "zettel/internal/creategate" {
+			if p, _ := strconv.Unquote(spec.Path.Value); p == "zettel/daemon/internal/creategate" {
 				imports = true
 			}
 		}

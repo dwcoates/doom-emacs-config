@@ -1,6 +1,6 @@
 {
   "system": "zettel",
-  "about": "What zettel needs on a machine to run (profile run) and to be built and tested (profile dev). bin/requirements.sh reads this file and every file it includes; see the Requirements section of AGENTS.md.",
+  "about": "What Zettel needs on a machine to run (profile run) and to be built and tested (profile dev). bin/requirements.sh reads this file and every file it includes; see the Requirements section of AGENTS.md.",
   "includes": [
     "proto/requirements.json",
     "daemon/requirements.json",
@@ -70,7 +70,7 @@
     {
       "id": "emacs",
       "kind": "emacs",
-      "why": "zettel is a Doom Emacs module, and its panel is an xwidget-webkit webview; it runs on zettel-emacs, Emacs 30.2 with the patches its webviews need: on macOS each web view's own mouse cursor and the keyboard handed back to Emacs when its window is left or a web view leaves its window, and every web view inspectable in Safari's Web Inspector, and the primitives that give every workspace page a web view and web content process of its own (a page view attached hidden to its window so WebKit keeps it live, a page's script messages delivered as xwidget events, and each view's process id; the feature `xwidget-zettel-pages`), a killed xwidget never drawn, so a display spec naming one cannot crash redisplay, and on Linux the WebKitGTK and tree-sitter of current distributions, a web view's first page load kept, and GTK's own GLX errors left to GTK, backported from Emacs 31.1 where upstream has them (4e855f90, d587ce8c, 6df1d33b)",
+      "why": "Zettel is a Doom Emacs module, and its panel is an xwidget-webkit webview; it runs on zettel-emacs, Emacs 30.2 with the patches its webviews need: on macOS each web view's own mouse cursor and the keyboard handed back to Emacs when its window is left or a web view leaves its window, and every web view inspectable in Safari's Web Inspector, and the primitives that give every workspace page a web view and web content process of its own (a page view attached hidden to its window so WebKit keeps it live, a page's script messages delivered as xwidget events, and each view's process id; the feature `xwidget-zettel-pages`), a killed xwidget never drawn, so a display spec naming one cannot crash redisplay, and on Linux the WebKitGTK and tree-sitter of current distributions, a web view's first page load kept, and GTK's own GLX errors left to GTK, backported from Emacs 31.1 where upstream has them (4e855f90, d587ce8c, 6df1d33b)",
       "profile": "run",
       "platforms": [
         "darwin",
@@ -260,7 +260,7 @@
     {
       "id": "doom",
       "kind": "program",
-      "why": "zettel loads as a module of this Doom configuration (`doom sync`, `doom env`)",
+      "why": "Zettel loads as a module of this Doom configuration (`doom sync`, `doom env`)",
       "profile": "run",
       "platforms": [
         "darwin",
@@ -347,7 +347,7 @@
       "platforms": [
         "darwin"
       ],
-      "name": "zettel local signing"
+      "name": "Zettel local signing"
     },
     {
       "id": "wifi-helper",
@@ -433,7 +433,7 @@
       ],
       "command": "systemd-inhibit",
       "install": {
-        "manual": "systemd-inhibit ships with systemd; zettel runs only on a systemd host."
+        "manual": "systemd-inhibit ships with systemd; Zettel runs only on a systemd host."
       }
     },
     {
@@ -585,7 +585,7 @@
     {
       "id": "skill-zettel-tests",
       "kind": "skill_link",
-      "why": "retired from the global skills: /zettel-tests is needed only for zettel's own tests, so it is linked in the repository alone and every machine's global link comes out",
+      "why": "retired from the global skills: /zettel-tests is needed only for Zettel's own tests, so it is linked in the repository alone and every machine's global link comes out",
       "profile": "run",
       "name": "zettel-tests",
       "source": {
@@ -647,7 +647,7 @@
     {
       "id": "skill-zettel-debug",
       "kind": "skill_link",
-      "why": "the /zettel-debug skill, which investigates the running zettel from any repository",
+      "why": "the /zettel-debug skill, which investigates the running Zettel from any repository",
       "profile": "run",
       "name": "zettel-debug",
       "source": {
@@ -657,7 +657,7 @@
     {
       "id": "skill-zettel-help",
       "kind": "skill_link",
-      "why": "the /zettel-help skill, which answers questions about zettel from any repository",
+      "why": "the /zettel-help skill, which answers questions about Zettel from any repository",
       "profile": "run",
       "name": "zettel-help",
       "source": {
@@ -667,7 +667,7 @@
     {
       "id": "skill-zettel-install",
       "kind": "skill_link",
-      "why": "the /zettel-install skill, which sets a machine up for zettel from any repository",
+      "why": "the /zettel-install skill, which sets a machine up for Zettel from any repository",
       "profile": "run",
       "name": "zettel-install",
       "source": {

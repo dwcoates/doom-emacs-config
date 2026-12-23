@@ -237,7 +237,7 @@ describe("drawOutcomeCard: the closed face", () => {
     expect(said(el)).toEqual(["Internal server error", "API Error: 500", "API Error: 500 again"]);
   });
 
-  it("shows an zettel fault's notices, which has no vendor message", () => {
+  it("shows a Zettel fault's notices, which has no vendor message", () => {
     const el = drawCard({ ...ZETTEL, notices: [{ text: "Claude's response was interrupted" }] } as MarkerInit);
     expect(said(el)).toEqual(["Claude's response was interrupted"]);
   });
@@ -314,7 +314,7 @@ describe("drawOutcomeMarker: a vendor fault's expansion", () => {
   });
 });
 
-describe("drawOutcomeMarker: an zettel fault's expansion", () => {
+describe("drawOutcomeMarker: a Zettel fault's expansion", () => {
   it("draws the time", () => {
     const { el } = draw(ZETTEL);
     expect(lineValue(el, "time")).toBe(formatMarkerTime(1_000_000));
@@ -356,7 +356,7 @@ describe("drawOutcomeMarker: an zettel fault's expansion", () => {
     expect(el.querySelector('[data-line="restarted"]')).toBeNull();
   });
 
-  it("refuses an zettel fault that says nothing of what died", () => {
+  it("refuses a Zettel fault that says nothing of what died", () => {
     expect(() =>
       draw({
         label: { text: "zettel" },
@@ -421,7 +421,7 @@ describe("drawOutcomeMarker: the actions", () => {
     expect(el.querySelector('.outcome-marker-actions .refusal')?.getAttribute("data-arm")).toBe("noSession");
   });
 
-  it("offers a resend on an zettel fault too", () => {
+  it("offers a resend on a Zettel fault too", () => {
     const { el } = draw(zettel({ resend: { said: SAID } }));
     expect(el.querySelector('[data-action="resend"]')).not.toBeNull();
   });

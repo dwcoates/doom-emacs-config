@@ -3,8 +3,8 @@ package promptqueue
 import (
 	"context"
 
-	"zettel/internal/dlog"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/wsm"
 )
 
 // A SUBMISSION WHILE PROMPTS ARE HELD AND NOTHING RUNS IS THE USER'S "TRY NOW"

@@ -6,9 +6,9 @@ import (
 	"path/filepath"
 	"time"
 
-	"zettel/internal/dlog"
-	"zettel/internal/merge"
-	"zettel/internal/scriptrunner"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/merge"
+	"zettel/daemon/internal/scriptrunner"
 )
 
 // The deploy's window read is one read of every system's warnings and errors over a

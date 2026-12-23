@@ -571,7 +571,7 @@ compare unequal to itself and raises that prompt.  Nothing in a workspace
 bring-up can answer it, and the reader's recursive edit stops the command
 loop for good."
   (cl-letf (((symbol-function 'magit-status)
-             (lambda (&rest _) (error "zettel called the prompting magit-status")))
+             (lambda (&rest _) (error "Zettel called the prompting magit-status")))
             ((symbol-function 'magit-status-setup-buffer) #'ignore))
     (zettel-workspace--magit-status-same-window "/tmp/proj")))
 

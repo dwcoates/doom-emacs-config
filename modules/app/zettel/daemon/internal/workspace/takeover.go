@@ -7,10 +7,10 @@ import (
 
 	shimv1 "zettel/proto/shim/v1"
 
-	"zettel/internal/dlog"
-	"zettel/internal/ids"
-	"zettel/internal/rollout"
-	"zettel/internal/shimclient"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/rollout"
+	"zettel/daemon/internal/shimclient"
 )
 
 // A RUNNING SESSION MOVES FROM ONE SHIM TO THE NEXT (rollout, the carry). The

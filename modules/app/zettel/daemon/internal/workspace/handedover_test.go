@@ -8,9 +8,9 @@ import (
 
 	conversationv1 "zettel/proto/conversation/v1"
 
-	"zettel/internal/bringup"
-	"zettel/internal/dlog"
-	"zettel/internal/shimclient"
+	"zettel/daemon/internal/bringup"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/shimclient"
 )
 
 // A START IN FLIGHT WHEN ITS WORKSPACE IS HANDED OVER serves nothing: the

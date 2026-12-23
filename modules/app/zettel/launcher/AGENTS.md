@@ -30,12 +30,12 @@ click selects. It is the SERVER of the posts and the reporter of the clicks.
   dial made while the launcher restarts queues in the held socket's backlog.
 - Each connection is one exchange on the `launcher.v1` wire (`proto/src/launcher/v1/launcher.proto`),
   protobuf length-delimited (a varint length, then the message): the daemon
-  writes a `PostBannerRequest` (an `zettel.v1.DesktopBanner` and the posting
+  writes a `PostBannerRequest` (a `zettel.v1.DesktopBanner` and the posting
   daemon's pid), the launcher posts it through `UNUserNotificationCenter`, using
   the banner's group as the notification's identifier (a newer banner of a
   workspace replaces its older one), with no sound (the daemon rings the one
   chime), and answers a `PostBannerResponse` once macOS's notification center
-  took or refused it: an `zettel.v1.DesktopBannerPostOutcome` (posted,
+  took or refused it: a `zettel.v1.DesktopBannerPostOutcome` (posted,
   not_allowed or failed) or a `PostBannerRefused`. `posted` means Zettel's
   settings draw the banner on screen: before each post it reads them
   (`offScreenSetting`), and a banner they keep off (denied, alerts off, style

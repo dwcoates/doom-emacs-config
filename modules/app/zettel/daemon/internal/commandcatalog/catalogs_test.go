@@ -6,8 +6,8 @@ import (
 	"google.golang.org/protobuf/proto"
 	conversationv1 "zettel/proto/conversation/v1"
 
-	"zettel/internal/commandcatalog/catalogtest"
-	"zettel/internal/ids"
+	"zettel/daemon/internal/commandcatalog/catalogtest"
+	"zettel/daemon/internal/ids"
 )
 
 func TestCatalog(t *testing.T) {

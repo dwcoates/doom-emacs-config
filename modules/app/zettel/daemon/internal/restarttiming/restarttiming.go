@@ -25,7 +25,7 @@ import (
 	"fmt"
 	"time"
 
-	"zettel/internal/ids"
+	"zettel/daemon/internal/ids"
 )
 
 // Restart names the kind of restart, the series' `restart` label.

@@ -6,7 +6,7 @@ import (
 	"regexp"
 	"strings"
 
-	"zettel/internal/watcherstore"
+	"zettel/daemon/internal/watcherstore"
 )
 
 // DefaultPostLimit is how many posts a subscription makes before it pauses

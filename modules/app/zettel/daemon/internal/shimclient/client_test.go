@@ -19,8 +19,8 @@ import (
 
 	"connectrpc.com/connect"
 
-	"zettel/internal/dlog"
-	"zettel/internal/ids"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ids"
 )
 
 // newBareClient builds a client with no process and no connection, for the

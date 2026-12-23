@@ -116,7 +116,7 @@ func TestRosterAndFooterAgreeOnBlocked(t *testing.T) {
 					return rosterRow(r, f.ws.GetId()).GetVendorBlocked() != nil
 				})
 			case "zettel":
-				// A TURN THE QUERY'S DEATH ENDED IS AN ZETTEL FAULT (owner
+				// A TURN THE QUERY'S DEATH ENDED IS A ZETTEL FAULT (owner
 				// ruling, 2026-10-06): zettel_fault · turn_died and turn_died.
 				awaitFooter(t, f, footer, "the footer draws zettel_fault · turn_died", func(v *frontendv1.FooterView) bool {
 					return v.GetStrip().GetStatus().GetZettelFault().GetTurnDied() != nil

@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"zettel/internal/dlog"
+	"zettel/daemon/internal/dlog"
 )
 
 // TestEntryPointIsNoStore pins that the ENTRY POINT is answered no-store, which

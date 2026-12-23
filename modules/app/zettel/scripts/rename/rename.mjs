@@ -190,6 +190,15 @@ function isProse(line, path) {
   return path.endsWith(".md") || /^\s*(\/\/|#|;|\*|\/\*|<!--)/.test(line);
 }
 
+// readsAsProse answers whether the bare name between BEFORE and AFTER is a
+// word of a sentence: a message, a docstring line or a test's title. A name
+// alone in its quotes is an identifier, and stays lowercase.
+function readsAsProse(before, after) {
+  const follows = /[A-Za-z,.:;)] $/.test(before);
+  const opens = before === "" || /(^|\s|["'`(>])$/.test(before);
+  return (opens && /^('s\b| [a-z]{2,})/.test(after)) || (follows && /^([,;:)"'`]|\.($|[\s"'`])|$)/.test(after));
+}
+
 function insideBackticks(line, at) {
   let ticks = 0;
   for (let i = 0; i < at; i++) if (line[i] === "`") ticks++;
@@ -213,12 +222,24 @@ function productHyphenated(token, line, from, to, path, context) {
     const opensWord = before === "" || /[\s(]$/.test(before);
     const closesWord = after === "" || /^([\s,;:)']|\.(\s|$))/.test(after);
     if (isProse(line, path) && opensWord && closesWord && !insideBackticks(line, from)) return "Zettel";
+    if (!isProse(line, path) && readsAsProse(before, after)) return "Zettel";
   }
   return "zettel";
 }
 
+// daemonModule renames the daemon's Go module. It was `agent-repld`, which
+// the command's own rule would make `zettel`: a prefix of every other
+// module's path, so Go would let them import the daemon's internal packages.
+// It is `zettel/daemon` instead.
+export function daemonModule(line, path) {
+  const imported = line.replace(/(^|\\t|[^\w./-])agent-repld(?=\/(?:internal|integration|reposcans)(?![\w-]))/g, "$1zettel/daemon");
+  if (/(^|\/)go\.mod$/.test(path)) return imported.replace(/(^|\s)agent-repld(?=$|\s)/g, "$1zettel/daemon");
+  if (/(^|\/)coverage-baseline\.json$/.test(path)) return imported.replace('"agent-repld"', '"zettel/daemon"');
+  return imported;
+}
+
 export function productLine(line, path, context) {
-  return line.replace(OLD_NAME, (matched, offset) => {
+  return daemonModule(line, path).replace(OLD_NAME, (matched, offset) => {
     const end = offset + matched.length;
     if (matched === "agent-repl") {
       const { token, from, to } = tokenAround(line, offset, end);
@@ -237,7 +258,9 @@ export function productLine(line, path, context) {
     // loses the product's name twice over.
     .replace(/\u0000d/g, "")
     .replace(/\u0000/g, "")
-    .replace(/\u0001-zettel-directory/g, "zettel-directory");
+    .replace(/\u0001-zettel-directory/g, "zettel-directory")
+    // "an agent-repl workspace" is "a Zettel workspace".
+    .replace(/\b([Aa])n (?=[`"']?zettel)/gi, "$1 ");
 }
 
 export const PASSES = {

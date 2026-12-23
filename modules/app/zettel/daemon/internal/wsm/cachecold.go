@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"time"
 
-	"zettel/internal/dlog"
+	"zettel/daemon/internal/dlog"
 )
 
 // cacheColdDDL is the layout-90 addition: cache_cold_turn_at, the turn clock

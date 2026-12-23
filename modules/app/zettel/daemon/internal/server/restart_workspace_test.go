@@ -9,7 +9,7 @@ import (
 
 	zettelv1 "zettel/proto/zettel/v1"
 
-	"zettel/internal/workspace"
+	"zettel/daemon/internal/workspace"
 )
 
 func TestRestartWorkspaceChoosesItsMode(t *testing.T) {

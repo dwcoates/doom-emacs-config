@@ -321,7 +321,7 @@ new window.  Returns the window magit should select."
 
 (defun zettel-workspace--magit-displaying (display-fn open-fn)
   "Call OPEN-FN with magit loaded and DISPLAY-FN showing its buffers.
-Every magit buffer zettel opens at a place of its own choosing goes
+Every magit buffer Zettel opens at a place of its own choosing goes
 through here: magit is required (NOERROR) FIRST, and only then is
 `magit-display-buffer-function' let-bound to DISPLAY-FN around OPEN-FN.
 OPEN-FN receives the `require' result, for its caller's log record.
@@ -411,7 +411,7 @@ wants anyway."
   "Open BRANCH's log in the repository at DIR with point on COMMIT, for WS.
 The click on a landed merge's commit in the merge bubble's head
 \(`zettel.v1' WatchHostWorkspace's `open_commit_log' arm).  The log
-opens in the ONE shared zettel popup (`zettel-workspace-popup-show'), where
+opens in the ONE shared Zettel popup (`zettel-workspace-popup-show'), where
 `q' closes it, with the log arguments magit would use itself.
 
 A COMMIT THE LOG DOES NOT SHOW is an old landing beyond the log's commit
@@ -447,7 +447,7 @@ refusal leaves both exactly as they were.
 
 Always replaces the current buffer with the target's magit-status
 — no splits, no window reuse — regardless of the prior layout or
-zettel panel state.  Forces same-window display by let-binding
+Zettel panel state.  Forces same-window display by let-binding
 `magit-display-buffer-function' for this call only, so other magit
 buffers (diffs, logs, etc.) keep their normal display behavior.
 
@@ -455,7 +455,7 @@ If the selected window is a side window, first pops to the frame's
 main window so magit replaces the main buffer rather than failing on
 the dedicated side window.
 
-When the current workspace is tracked by zettel, the workspace's
+When the current workspace is tracked by Zettel, the workspace's
 directory is its `:project-dir'.  When the workspace is NOT tracked by
 zettel (e.g., the main \"doom\" workspace, or a workspace whose
 entry has been killed), the workspace's directory is

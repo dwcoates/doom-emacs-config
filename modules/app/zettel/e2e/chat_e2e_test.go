@@ -21,7 +21,7 @@ import (
 	workspacev1 "zettel/proto/workspace/v1"
 	zettelv1 "zettel/proto/zettel/v1"
 
-	"zettel/integration/harness"
+	"zettel/daemon/integration/harness"
 )
 
 // exchangesOf is a chat view's shown path, or none for an empty view.

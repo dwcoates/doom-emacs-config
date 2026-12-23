@@ -11,9 +11,9 @@ import (
 
 	repoconfigv1 "zettel/proto/repoconfig/v1"
 
-	"zettel/internal/dlog"
-	"zettel/internal/lifecycleconfig"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/lifecycleconfig"
+	"zettel/daemon/internal/wsm"
 )
 
 // theScope names the harness's registered repository.

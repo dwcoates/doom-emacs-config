@@ -6,7 +6,7 @@ import (
 	"sort"
 	"strings"
 
-	"zettel/internal/restarttiming"
+	"zettel/daemon/internal/restarttiming"
 )
 
 // The process label's values, spelled once in restarttiming, whose resource

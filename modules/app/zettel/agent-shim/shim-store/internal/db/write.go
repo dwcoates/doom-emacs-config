@@ -942,7 +942,7 @@ func (d *DB) restamp(ctx context.Context, tx *sql.Tx, fields logging.Fields, r r
 // last.
 //
 // THE PLANES DO NOT KNOW THE SAME THINGS. The shim stamps the turn it had open;
-// the sidecar stamps only a turn the vendor's records name, and an Zettel
+// the sidecar stamps only a turn the vendor's records name, and a Zettel
 // turn's id is in none of them — so the file plane's copy of a unit the stream
 // plane already stamped arrives unstamped, and superseding the row whole would
 // erase the stamp. An unstamped write therefore inherits the stored turn, and a

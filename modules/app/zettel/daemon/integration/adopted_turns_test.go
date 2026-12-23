@@ -10,9 +10,9 @@ import (
 	frontendv1 "zettel/proto/frontend/v1"
 	zettelv1 "zettel/proto/zettel/v1"
 
-	"zettel/integration/harness"
-	"zettel/internal/ids"
-	"zettel/internal/rollout"
+	"zettel/daemon/integration/harness"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/rollout"
 
 	"connectrpc.com/connect"
 )

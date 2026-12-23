@@ -6,7 +6,7 @@ import (
 
 	"zettel/logging/storesocket"
 
-	"zettel/integration/fakestore"
+	"zettel/daemon/integration/fakestore"
 )
 
 // fakeStores names every store socket whose read-only face is served in this

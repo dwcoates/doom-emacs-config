@@ -53,7 +53,7 @@ environment would land on.")
 ;; can `setq' after load.
 
 (defconst zettel-workspace-emacs-data-subdir ".claude/emacs"
-  "Per-project subdirectory (relative to project root) for zettel data.
+  "Per-project subdirectory (relative to project root) for Zettel data.
 Files inside use plain (non-hidden) names since the parent directory
 is already hidden via `.claude/'.  Auto-created on first write.")
 
@@ -224,7 +224,7 @@ through `zettel-workspace-default-frontend'."
 ;;;; Persistence file paths
 
 (defun zettel-workspace--data-dir (root)
-  "Return the absolute path to the zettel data directory under ROOT.
+  "Return the absolute path to the Zettel data directory under ROOT.
 Used by writers to compose the destination path; readers use the
 `-for-read' resolvers below to also consider the legacy project-root
 locations."

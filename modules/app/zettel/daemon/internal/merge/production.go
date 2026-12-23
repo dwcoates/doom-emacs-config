@@ -13,12 +13,12 @@ import (
 	conversationv1 "zettel/proto/conversation/v1"
 	repoconfigv1 "zettel/proto/repoconfig/v1"
 
-	"zettel/internal/dlog"
-	"zettel/internal/ids"
-	"zettel/internal/inflight"
-	"zettel/internal/logsites"
-	"zettel/internal/slugrule"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/inflight"
+	"zettel/daemon/internal/logsites"
+	"zettel/daemon/internal/slugrule"
+	"zettel/daemon/internal/wsm"
 )
 
 // THE PRODUCTION CHECKS (repoconfig.v1.LifecycleConfig.production_checks;

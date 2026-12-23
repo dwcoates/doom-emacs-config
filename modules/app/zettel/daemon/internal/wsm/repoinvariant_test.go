@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"zettel/internal/dlog"
+	"zettel/daemon/internal/dlog"
 )
 
 // orphanFixture writes a database whose single workspace names a repository

@@ -4,9 +4,9 @@ import (
 	"context"
 	"slices"
 
-	"zettel/internal/dlog"
-	"zettel/internal/ids"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/wsm"
 )
 
 // repairOrigins are the origins of the turns the queue gives a merge's own

@@ -71,7 +71,7 @@ func (c *Converter) userLine(record map[string]any, at Attribution) []*storev1.S
 		// row, so this copy is withheld exactly as an SDK prompt is, and never
 		// drawn as another session's message too.
 		c.log.With(at.ctxFor("user-prompt")).
-			LogVerbose("file-plane peer record withheld as vendor_specific (R15: zettel's own peer message from \"{peer_sender}\", entrypoint=\"{entrypoint}\", is daemon-minted and drawn live)", logging.Values{"peer_sender": env.peerSender, "entrypoint": str(record["entrypoint"])})
+			LogVerbose("file-plane peer record withheld as vendor_specific (R15: Zettel's own peer message from \"{peer_sender}\", entrypoint=\"{entrypoint}\", is daemon-minted and drawn live)", logging.Values{"peer_sender": env.peerSender, "entrypoint": str(record["entrypoint"])})
 		return append(out, VendorSpecificEntry(at, "user_prompt", record))
 	case env.originKind == "peer":
 		// A MESSAGE FROM ANOTHER CLAUDE — an inter-session peer message or a
@@ -163,7 +163,7 @@ func isOwnPeerInjection(record map[string]any) bool {
 func (c *Converter) humanPrompt(record, message map[string]any, at Attribution, env envelope, agent string) *storev1.StoreEntry {
 	if entrypoint := str(record["entrypoint"]); isSDKEntrypoint(entrypoint) {
 		c.log.With(at.ctxFor("user-prompt")).
-			LogVerbose("file-plane user prompt withheld as vendor_specific (R15: zettel's own SDK prompt (entrypoint=\"{entrypoint}\") is daemon-minted and drawn live)", logging.Values{"entrypoint": entrypoint})
+			LogVerbose("file-plane user prompt withheld as vendor_specific (R15: Zettel's own SDK prompt (entrypoint=\"{entrypoint}\") is daemon-minted and drawn live)", logging.Values{"entrypoint": entrypoint})
 		return VendorSpecificEntry(at, "user_prompt", record)
 	}
 	if boolean(record["isSidechain"]) {
@@ -214,7 +214,7 @@ func (c *Converter) externalPrompt(record, message map[string]any, at Attributio
 			Log("an edited or re-sent prompt shares an unanswered version's parent; it supersedes that version's row instead of drawing a second one", nil)
 	} else {
 		c.log.With(at.ctxFor("user-prompt")).With(logging.Context{UpsertKey: PromptKey(turn)}).
-			LogVerbose("adopted external prompt emitted as a page line on a uuid-derived identity (entrypoint=\"{entrypoint}\", not zettel's own SDK entrypoint)", logging.Values{"entrypoint": str(record["entrypoint"])})
+			LogVerbose("adopted external prompt emitted as a page line on a uuid-derived identity (entrypoint=\"{entrypoint}\", not Zettel's own SDK entrypoint)", logging.Values{"entrypoint": str(record["entrypoint"])})
 	}
 	return c.landPrompt(at, agent, PromptKey(turn), "agent_prompt", prompt)
 }

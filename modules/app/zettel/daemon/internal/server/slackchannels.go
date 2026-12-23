@@ -7,7 +7,7 @@ import (
 
 	zettelv1 "zettel/proto/zettel/v1"
 
-	"zettel/internal/dlog"
+	"zettel/daemon/internal/dlog"
 )
 
 // SlackChannels answers what the daemon knows of the user's Slack channels,

@@ -6,8 +6,8 @@ import (
 	"errors"
 	"fmt"
 
-	"zettel/internal/dlog"
-	"zettel/internal/sqlrows"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/sqlrows"
 )
 
 // PutCreationJob records a workspace's merge geometry, deploy hooks and

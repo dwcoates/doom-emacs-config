@@ -6,7 +6,7 @@ import (
 	"sync"
 	"testing"
 
-	"zettel/internal/dlog"
+	"zettel/daemon/internal/dlog"
 )
 
 var errScripted = errors.New("scripted failure")

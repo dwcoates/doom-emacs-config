@@ -147,10 +147,10 @@ func TestNormalizeFunctionKeepsOnlyTheEnclosingNamedFunction(t *testing.T) {
 	tests := []struct {
 		name, full, want string
 	}{
-		{name: "function", full: "zettel/internal/merge.dispatch", want: "zettel/internal/merge.dispatch"},
-		{name: "pointer method", full: "zettel/internal/merge.(*orchestrator).Mediate", want: "zettel/internal/merge.(*orchestrator).Mediate"},
+		{name: "function", full: "zettel/daemon/internal/merge.dispatch", want: "zettel/daemon/internal/merge.dispatch"},
+		{name: "pointer method", full: "zettel/daemon/internal/merge.(*orchestrator).Mediate", want: "zettel/daemon/internal/merge.(*orchestrator).Mediate"},
 		{name: "value method", full: "zettel/logging.Selection.Note", want: "zettel/logging.Selection.Note"},
-		{name: "closure", full: "zettel/internal/merge.(*orchestrator).Mediate.func1", want: "zettel/internal/merge.(*orchestrator).Mediate"},
+		{name: "closure", full: "zettel/daemon/internal/merge.(*orchestrator).Mediate.func1", want: "zettel/daemon/internal/merge.(*orchestrator).Mediate"},
 		{name: "nested closure", full: "a/b.F.func2.3", want: "a/b.F"},
 		{name: "go wrapper", full: "a/b.F.gowrap1", want: "a/b.F"},
 		{name: "defer wrapper", full: "a/b.(*T).M.deferwrap2", want: "a/b.(*T).M"},

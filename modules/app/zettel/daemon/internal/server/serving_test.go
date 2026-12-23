@@ -15,9 +15,9 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
-	"zettel/internal/dlog"
-	"zettel/internal/inflight"
-	"zettel/internal/server/servertest"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/inflight"
+	"zettel/daemon/internal/server/servertest"
 
 	"zettel/proto/watcher/v1/watcherv1connect"
 )

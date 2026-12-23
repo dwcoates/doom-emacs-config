@@ -10,9 +10,9 @@ import (
 	"strings"
 	"time"
 
-	"zettel/internal/dlog"
-	"zettel/internal/hotspotpace"
-	"zettel/internal/watcherstore"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/hotspotpace"
+	"zettel/daemon/internal/watcherstore"
 )
 
 // THE REACTION INITIATOR (zettel.v1 slack_reactions.proto): an emoji the

@@ -64,10 +64,10 @@ import (
 	"sync"
 	"time"
 
-	"zettel/internal/clock"
-	"zettel/internal/dlog"
-	"zettel/internal/ids"
-	"zettel/internal/viewquiet"
+	"zettel/daemon/internal/clock"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/viewquiet"
 )
 
 // LoadReason is why a page was loaded: the moment Emacs's one load path took.

@@ -3,8 +3,8 @@ package sidebar
 import (
 	"slices"
 
-	"zettel/internal/ids"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/wsm"
 )
 
 // Landing names which rule chose where the user lands when the workspace

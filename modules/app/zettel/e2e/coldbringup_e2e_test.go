@@ -29,7 +29,7 @@ import (
 	"testing"
 	"zettel/e2e/kit/stack"
 
-	"zettel/integration/harness"
+	"zettel/daemon/integration/harness"
 )
 
 // cbuStoreOpenRefusals is every `unknown_agent` refusal the REAL store logged

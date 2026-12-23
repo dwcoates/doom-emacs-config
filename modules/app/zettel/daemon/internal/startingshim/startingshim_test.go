@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"zettel/internal/ids"
-	"zettel/internal/shimsocket"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/shimsocket"
 )
 
 // boundClock is a Clock whose bound elapses only when the test fires it.

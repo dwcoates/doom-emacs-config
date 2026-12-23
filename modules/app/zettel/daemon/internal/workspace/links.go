@@ -12,11 +12,11 @@ import (
 
 	zettelv1 "zettel/proto/zettel/v1"
 
-	"zettel/internal/dirpath"
-	"zettel/internal/dlog"
-	"zettel/internal/ids"
-	"zettel/internal/resolve/footer"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/dirpath"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/resolve/footer"
+	"zettel/daemon/internal/wsm"
 )
 
 // OpenExternal opens a clicked link in the Chrome profile the session's

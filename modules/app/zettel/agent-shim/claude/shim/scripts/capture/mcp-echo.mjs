@@ -41,7 +41,7 @@ export const TOOLS = [
   {
     name: "echo",
     description:
-      "Echo the given text straight back. Used by the zettel capture harness " +
+      "Echo the given text straight back. Used by the Zettel capture harness " +
       "as a tool whose schema the shim cannot know.",
     inputSchema: {
       type: "object",

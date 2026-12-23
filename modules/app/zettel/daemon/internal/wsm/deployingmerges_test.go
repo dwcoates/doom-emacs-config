@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"zettel/internal/dlog"
+	"zettel/daemon/internal/dlog"
 )
 
 // deployingMergeOf is merge workspace WS's landing in the queue keyed REPO,

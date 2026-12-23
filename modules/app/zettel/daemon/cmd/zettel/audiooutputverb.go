@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"io"
 
-	"zettel/internal/audiooutput"
+	"zettel/daemon/internal/audiooutput"
 )
 
 // runAudioOutputVerb is the audio-output verb (audiooutput.Verb): it prints

@@ -15,14 +15,14 @@ import (
 	shimv1 "zettel/proto/shim/v1"
 
 	"fmt"
-	"zettel/internal/dlog"
-	"zettel/internal/drain"
-	"zettel/internal/ids"
-	"zettel/internal/sessionwatcher"
-	"zettel/internal/shimclient"
-	"zettel/internal/shimlife"
-	"zettel/internal/shimsocket"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/drain"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/sessionwatcher"
+	"zettel/daemon/internal/shimclient"
+	"zettel/daemon/internal/shimlife"
+	"zettel/daemon/internal/shimsocket"
+	"zettel/daemon/internal/wsm"
 )
 
 func TestWorkspaceFleetTransitionsRecordTheirBeforeAndAfter(t *testing.T) {

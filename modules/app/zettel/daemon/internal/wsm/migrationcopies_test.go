@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"zettel/internal/dlog"
+	"zettel/daemon/internal/dlog"
 )
 
 // writeCopy writes a stand-in pre-migration copy beside path, aged to at.

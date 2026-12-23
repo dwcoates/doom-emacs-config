@@ -6,7 +6,7 @@ import (
 	"errors"
 	"fmt"
 
-	"zettel/internal/procmetrics"
+	"zettel/daemon/internal/procmetrics"
 )
 
 // startStamp reads the kernel's start stamp of PID, false when no process

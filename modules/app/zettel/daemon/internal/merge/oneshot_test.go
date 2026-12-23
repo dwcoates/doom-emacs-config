@@ -5,8 +5,8 @@ import (
 	"errors"
 	"testing"
 
-	"zettel/internal/semver"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/semver"
+	"zettel/daemon/internal/wsm"
 )
 
 func TestAOneShotRequestMarksTheRequesterAndRepublishesTheRoster(t *testing.T) {

@@ -7,9 +7,9 @@ import (
 
 	zettelv1 "zettel/proto/zettel/v1"
 
-	"zettel/internal/dlog"
-	"zettel/internal/feedid"
-	"zettel/internal/ids"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/feedid"
+	"zettel/daemon/internal/ids"
 )
 
 // THE HOST VIEW'S ASK (zettel.v1.HostWorkspace.ask): the root feed's oldest

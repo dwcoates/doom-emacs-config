@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"zettel/internal/dlog"
+	"zettel/daemon/internal/dlog"
 )
 
 // listedSubsection reads the subsection ID as the store lists it, false when it

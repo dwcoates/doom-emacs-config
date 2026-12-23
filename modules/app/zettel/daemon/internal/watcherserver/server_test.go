@@ -7,13 +7,13 @@ import (
 
 	watcherv1 "zettel/proto/watcher/v1"
 
-	"zettel/internal/dlog"
-	"zettel/internal/ids"
-	"zettel/internal/prwatch"
-	"zettel/internal/slackwatch"
-	"zettel/internal/watcherstore"
-	"zettel/internal/watcherstore/watcherstoretest"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/prwatch"
+	"zettel/daemon/internal/slackwatch"
+	"zettel/daemon/internal/watcherstore"
+	"zettel/daemon/internal/watcherstore/watcherstoretest"
+	"zettel/daemon/internal/wsm"
 )
 
 // THE STORE IS THE WATCHER'S REAL ONE over the daemon's real one

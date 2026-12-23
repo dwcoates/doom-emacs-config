@@ -16,7 +16,7 @@
   cold has no running Claude process, so it is missing there however open it
   is. Find workspaces with `workspace list`, `workspace status` and
   `workspace find`. Zettel's shim notes this on every `ListAgents`
-  answer, and refuses a `SendMessage` to an `zettel:NAME` address.
+  answer, and refuses a `SendMessage` to a `zettel:NAME` address.
 - `workspace prompt WS TEXT` submits TEXT to WS as this agent's prompt, from
   this workspace: WS's feed heads it with a left arrow, then this workspace's
   name, and this workspace's feed shows it sent, with WS's name then a right

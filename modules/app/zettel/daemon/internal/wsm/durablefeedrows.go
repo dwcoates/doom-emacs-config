@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"strings"
 
-	"zettel/internal/dlog"
+	"zettel/daemon/internal/dlog"
 )
 
 // DurableFeedRow is one daemon-synthesized feed row a new daemon draws again:

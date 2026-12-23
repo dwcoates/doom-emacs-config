@@ -21,10 +21,10 @@
 	<key>LSUIElement</key>
 	<true/>
 	<key>NSLocationUsageDescription</key>
-	<string>zettel reads which Wi-Fi networks are nearby so persistent wifi mode can rejoin a network you know, or your hotspot, when the connection drops with the lid closed.</string>
+	<string>Zettel reads which Wi-Fi networks are nearby so persistent wifi mode can rejoin a network you know, or your hotspot, when the connection drops with the lid closed.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>zettel reads which Wi-Fi networks are nearby so persistent wifi mode can rejoin a network you know, or your hotspot, when the connection drops with the lid closed.</string>
+	<string>Zettel reads which Wi-Fi networks are nearby so persistent wifi mode can rejoin a network you know, or your hotspot, when the connection drops with the lid closed.</string>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
-	<string>zettel reads which Wi-Fi networks are nearby so persistent wifi mode can rejoin a network you know, or your hotspot, when the connection drops with the lid closed.</string>
+	<string>Zettel reads which Wi-Fi networks are nearby so persistent wifi mode can rejoin a network you know, or your hotspot, when the connection drops with the lid closed.</string>
 </dict>
 </plist>

@@ -46,9 +46,9 @@ work_profile() {
 renew() {
   local env="${1:-production}" email profile started url waited=0 rc status
   email="$(work_email)" || true
-  [ -n "${email:-}" ] || die "no work account is signed in under $WORK_CONFIG; see the Setup section of the zettel user guide" 3
+  [ -n "${email:-}" ] || die "no work account is signed in under $WORK_CONFIG; see the Setup section of the Zettel user guide" 3
   profile="$(work_profile "$email")" || true
-  [ -n "${profile:-}" ] || die "no Chrome profile is signed in as $email in $CHROME_STATE; see the Setup section of the zettel user guide" 3
+  [ -n "${profile:-}" ] || die "no Chrome profile is signed in as $email in $CHROME_STATE; see the Setup section of the Zettel user guide" 3
 
   started="$(gns auth login --env "$env" --device 2>&1)" || die "the device-code sign-in could not start: $started"
   printf '%s\n' "$started"

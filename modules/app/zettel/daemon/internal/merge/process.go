@@ -13,14 +13,14 @@ import (
 	conversationv1 "zettel/proto/conversation/v1"
 	frontendv1 "zettel/proto/frontend/v1"
 
-	"zettel/internal/ctxend"
-	"zettel/internal/dlog"
-	"zettel/internal/gitclient"
-	"zettel/internal/ids"
-	"zettel/internal/lifecycleconfig"
-	"zettel/internal/resolve/footer"
-	"zettel/internal/shorthash"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/ctxend"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/gitclient"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/lifecycleconfig"
+	"zettel/daemon/internal/resolve/footer"
+	"zettel/daemon/internal/shorthash"
+	"zettel/daemon/internal/wsm"
 )
 
 // This file is the Emacs-repo method: the process a merge goes through once it

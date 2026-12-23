@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"zettel/internal/dlog"
+	"zettel/daemon/internal/dlog"
 )
 
 // guardBound bounds a wait on a fake holder in these tests: a guard against a

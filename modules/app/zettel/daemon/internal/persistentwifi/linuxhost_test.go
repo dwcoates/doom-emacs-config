@@ -26,7 +26,7 @@ const (
 	lConnections  = "/t/nmcli -t -f NAME,TYPE connection show"
 	lScan         = "/t/nmcli -t -f IN-USE,SSID,SIGNAL device wifi list --rescan yes"
 	lRadio        = "/t/nmcli radio wifi"
-	ourInhibitor  = "zettel persistent wifi 1000 u 4242 systemd-inhibit sleep:handle-lid-switch lid-closed operation block\n"
+	ourInhibitor  = "Zettel persistent wifi 1000 u 4242 systemd-inhibit sleep:handle-lid-switch lid-closed operation block\n"
 	someInhibitor = "NetworkManager 0 root 812 NetworkManager sleep NetworkManager needs to turn off networks delay\n"
 )
 
@@ -62,10 +62,10 @@ func TestParseInhibitors(t *testing.T) {
 		out  string
 		want []int
 	}{
-		{name: "zettel's sleep inhibitor among others", out: someInhibitor + ourInhibitor, want: []int{4242}},
+		{name: "Zettel's sleep inhibitor among others", out: someInhibitor + ourInhibitor, want: []int{4242}},
 		{name: "another program's inhibitor is not the mode", out: someInhibitor},
-		{name: "an zettel inhibitor of something other than sleep is not the mode",
-			out: "zettel persistent wifi 1000 u 4242 systemd-inhibit shutdown x block\n"},
+		{name: "a Zettel inhibitor of something other than sleep is not the mode",
+			out: "Zettel persistent wifi 1000 u 4242 systemd-inhibit shutdown x block\n"},
 		{name: "no inhibitors at all", out: ""},
 	}
 	for _, tt := range tests {
@@ -190,7 +190,7 @@ func TestLinuxSetSleepDisabled(t *testing.T) {
 	}{
 		{name: "turning on starts the inhibitor", list: someInhibitor, on: true, wantSpawned: true},
 		{name: "turning on with the inhibitor held starts no second one", list: ourInhibitor, on: true},
-		{name: "turning off ends zettel's inhibitor and no other", list: someInhibitor + ourInhibitor, on: false, wantKilled: []int{4242}},
+		{name: "turning off ends Zettel's inhibitor and no other", list: someInhibitor + ourInhibitor, on: false, wantKilled: []int{4242}},
 		{name: "turning off with none held ends nothing", list: someInhibitor, on: false},
 	}
 	for _, tt := range tests {

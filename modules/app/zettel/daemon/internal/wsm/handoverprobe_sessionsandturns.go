@@ -12,7 +12,7 @@ import (
 
 	"google.golang.org/protobuf/proto"
 
-	"zettel/internal/feedid"
+	"zettel/daemon/internal/feedid"
 )
 
 // corpusSessionsAndTurns writes one row of every shape of the sessions, their turns and held prompts, the leases, the feed's durable rows, the news digest and the Slack and GitHub subscriptions (handoverprobe.go).
@@ -571,7 +571,7 @@ var corpusSessionsAndTurns = []corpusStep{
 		now := time.Now().UTC()
 		return db.PutDrainSchedule(ctx, DrainSchedule{Reason: "deploy", Deadline: now.Add(time.Minute), SetAt: now})
 	}},
-	{"the zettel session", func(ctx context.Context, db DB, _ *corpus) error {
+	{"the Zettel session", func(ctx context.Context, db DB, _ *corpus) error {
 		return db.PutZettelSession(ctx, ZettelSession{StartedAt: time.Now().UTC(), Began: SessionBeganLogin})
 	}},
 	// ProbeEveryWrite quiesces every open workspace under a lease of its own,

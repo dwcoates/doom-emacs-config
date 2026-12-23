@@ -7,10 +7,10 @@ import (
 
 	conversationv1 "zettel/proto/conversation/v1"
 
-	"zettel/internal/bounce"
-	"zettel/internal/classifier"
-	"zettel/internal/ids"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/bounce"
+	"zettel/daemon/internal/classifier"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/wsm"
 )
 
 // sealedBusyMove starts a dispatch-quiet move over a running turn and

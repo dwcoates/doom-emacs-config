@@ -4,8 +4,8 @@ import (
 	"context"
 	"time"
 
-	"zettel/internal/dlog"
-	"zettel/internal/sqlrows"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/sqlrows"
 )
 
 // ConversationPrompt is one prompt of a workspace's conversation as a reader of

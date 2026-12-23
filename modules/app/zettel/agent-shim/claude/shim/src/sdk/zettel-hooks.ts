@@ -4,7 +4,7 @@
  *
  * The vendor's `ListAgents` lists the Claude sessions it can reach right now:
  * this session's subagents, teammates, and the other Claude processes running
- * on the machine. An Zettel workspace is none of those as such. A workspace
+ * on the machine. A Zettel workspace is none of those as such. A workspace
  * that is open but idle or cold has no running vendor process, so it is simply
  * absent, and a workspace whose agent IS running shows only as an anonymous
  * peer session. Its own `SendMessage` then answers a workspace's name with "No
@@ -22,7 +22,7 @@
  *     ({@link LIST_AGENTS_WORKSPACES_NOTE}). The omission can no longer be
  *     silent, and the list of workspaces stays zettel's alone, never a
  *     second copy here that could go stale;
- *   - a `SendMessage` to an `zettel:<name>` address (the address a
+ *   - a `SendMessage` to a `zettel:<name>` address (the address a
  *     workspace's prompt arrives from) is refused before it runs, naming the
  *     `workspace prompt` call that reaches it. No vendor session answers to
  *     that address, so the send could only fail or go around zettel;
@@ -49,7 +49,7 @@ const ZETTELD_COMMAND = "~/.claude/skills/zettel-workspaces/zettel";
 
 /** What every `ListAgents` answer is told about Zettel's workspaces. */
 export const LIST_AGENTS_WORKSPACES_NOTE =
-  "zettel: this list never includes zettel workspaces. A workspace that is open but idle " +
+  "zettel: this list never includes Zettel workspaces. A workspace that is open but idle " +
   "or cold, in any repository, is missing from it, and a peer session listed here may itself be " +
   "a workspace's agent. Never message a workspace with SendMessage. List the open workspaces " +
   `with \`${ZETTELD_COMMAND} workspace list\` (one with \`workspace status NAME\`, closed ones ` +
@@ -59,7 +59,7 @@ export const LIST_AGENTS_WORKSPACES_NOTE =
 /** Why a `SendMessage` to the workspace NAME's `zettel:` address is refused. */
 export function workspaceAddressRefusal(name: string): string {
   return (
-    `zettel: '${ZETTEL_PEER_PREFIX}${name}' is the zettel workspace ${name}, which ` +
+    `zettel: '${ZETTEL_PEER_PREFIX}${name}' is the Zettel workspace ${name}, which ` +
     "SendMessage cannot reach. Message it with " +
     `\`${ZETTELD_COMMAND} workspace prompt ${name} TEXT\`, which holds the prompt behind its ` +
     "running work, wakes it if it is cold, and shows the send in both workspaces' feeds."
@@ -69,7 +69,7 @@ export function workspaceAddressRefusal(name: string): string {
 /** What a failed `SendMessage` to RECIPIENT is told about workspaces. */
 export function sendMessageFailureNote(recipient: string): string {
   return (
-    `zettel: if '${recipient}' is an zettel workspace, SendMessage cannot reach it, and an ` +
+    `zettel: if '${recipient}' is a Zettel workspace, SendMessage cannot reach it, and an ` +
     "idle or cold workspace is never among the peer sessions. Look it up with " +
     `\`${ZETTELD_COMMAND} workspace status ${recipient}\` (or \`workspace list\`) and message ` +
     `it with \`${ZETTELD_COMMAND} workspace prompt ${recipient} TEXT\`.`
@@ -91,7 +91,7 @@ export function sendMessageRecipient(input: unknown): string {
       { cause: "the SendMessage input carries no string `to`", input_type: typeof input },
       "a SendMessage call reached its hook without a recipient",
     );
-    throw new Error("shim zettel hooks: a SendMessage input carries no string `to`");
+    throw new Error("shim Zettel hooks: a SendMessage input carries no string `to`");
   }
   return to;
 }
@@ -104,9 +104,9 @@ function expectEvent<E extends HookInput["hook_event_name"]>(
   if (input.hook_event_name !== event) {
     LOGGER.error(
       { cause: `registered for ${event}, called for ${input.hook_event_name}`, expected: event, got: input.hook_event_name },
-      "an zettel hook ran for an event it is not registered for",
+      "a Zettel hook ran for an event it is not registered for",
     );
-    throw new Error(`shim zettel hooks: a ${event} hook ran for ${input.hook_event_name}`);
+    throw new Error(`shim Zettel hooks: a ${event} hook ran for ${input.hook_event_name}`);
   }
   return input as Extract<HookInput, { hook_event_name: E }>;
 }
@@ -114,7 +114,7 @@ function expectEvent<E extends HookInput["hook_event_name"]>(
 /** `ListAgents` answered: tell the agent about the workspaces the list leaves out. */
 export const listAgentsWorkspacesHook: HookCallback = (input): Promise<HookJSONOutput> => {
   const post = expectEvent(input, "PostToolUse");
-  LOGGER.debug({ tool_use_id: post.tool_use_id }, "a ListAgents answer was told about zettel workspaces");
+  LOGGER.debug({ tool_use_id: post.tool_use_id }, "a ListAgents answer was told about Zettel workspaces");
   return Promise.resolve({
     hookSpecificOutput: { hookEventName: "PostToolUse", additionalContext: LIST_AGENTS_WORKSPACES_NOTE },
   });
@@ -128,7 +128,7 @@ export const sendMessageWorkspaceAddressHook: HookCallback = (input): Promise<Ho
   const name = to.slice(ZETTEL_PEER_PREFIX.length);
   LOGGER.info(
     { tool_use_id: pre.tool_use_id, recipient: to, workspace_name: name },
-    "refused a SendMessage to an zettel workspace address, pointing the agent at workspace prompt",
+    "refused a SendMessage to a Zettel workspace address, pointing the agent at workspace prompt",
   );
   return Promise.resolve({
     hookSpecificOutput: {
@@ -145,7 +145,7 @@ export const sendMessageFailureHook: HookCallback = (input): Promise<HookJSONOut
   const to = sendMessageRecipient(failure.tool_input);
   LOGGER.debug(
     { tool_use_id: failure.tool_use_id, recipient: to, error: failure.error },
-    "a failed SendMessage was told how an zettel workspace is reached",
+    "a failed SendMessage was told how a Zettel workspace is reached",
   );
   return Promise.resolve({
     hookSpecificOutput: { hookEventName: "PostToolUseFailure", additionalContext: sendMessageFailureNote(to) },

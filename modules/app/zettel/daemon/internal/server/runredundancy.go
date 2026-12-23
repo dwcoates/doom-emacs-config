@@ -12,9 +12,9 @@ import (
 
 	zettelv1 "zettel/proto/zettel/v1"
 
-	"zettel/internal/dlog"
-	"zettel/internal/merge"
-	"zettel/internal/scriptrunner"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/merge"
+	"zettel/daemon/internal/scriptrunner"
 )
 
 // runredundancy.go — RunRedundancy: a `testrun redundancy` measurement, run

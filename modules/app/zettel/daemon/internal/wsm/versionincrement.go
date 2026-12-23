@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strings"
 
-	"zettel/internal/semver"
+	"zettel/daemon/internal/semver"
 )
 
 // This file is the durable half of a MERGE'S VERSION INCREMENT

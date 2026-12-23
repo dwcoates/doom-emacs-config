@@ -14,14 +14,14 @@ import (
 	"errors"
 	"fmt"
 
-	"zettel/internal/dlog"
-	"zettel/internal/ids"
-	"zettel/internal/promptqueue"
-	"zettel/internal/publish"
-	"zettel/internal/resolve/footer"
-	"zettel/internal/resolve/sidebar"
-	"zettel/internal/resolve/topbar"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/promptqueue"
+	"zettel/daemon/internal/publish"
+	"zettel/daemon/internal/resolve/footer"
+	"zettel/daemon/internal/resolve/sidebar"
+	"zettel/daemon/internal/resolve/topbar"
+	"zettel/daemon/internal/wsm"
 )
 
 // The operation names this package logs under.

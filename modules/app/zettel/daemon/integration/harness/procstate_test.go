@@ -10,7 +10,7 @@ import (
 	"syscall"
 	"testing"
 	"time"
-	"zettel/internal/procgroup"
+	"zettel/daemon/internal/procgroup"
 )
 
 // startIdle starts a process that runs until killed, and reaps it at cleanup.

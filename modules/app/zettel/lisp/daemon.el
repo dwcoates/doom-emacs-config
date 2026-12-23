@@ -651,12 +651,12 @@ the daemon's own bring-up lifecycle, which outranks the short-lived
          (zettel-workspace-daemon-launch-failure "daemon: launch failed")
          (zettel-workspace-daemon-build-failure "daemon: build failed")
          ((eq zettel-workspace-daemon--build-state 'building)
-          "building zettel stack\u2026")
+          "building Zettel stack\u2026")
          ((cdr (assq zettel-workspace-daemon--lifecycle
                      zettel-workspace-daemon--lifecycle-labels)))
          ((and (eq zettel-workspace-daemon--build-state 'built)
                zettel-workspace-daemon--build-duration)
-          (format "zettel stack built in %.1fs"
+          (format "Zettel stack built in %.1fs"
                   zettel-workspace-daemon--build-duration))
          ((zettel-workspace-daemon--workspace-bringup-label))))
   (zettel-workspace--log '(:zettel-workspace-central "the resident daemon lifecycle spans workspaces") "elisp.daemon.segment segment={segment}"

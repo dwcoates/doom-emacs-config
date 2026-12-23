@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"time"
 
-	"zettel/internal/dlog"
-	"zettel/internal/sqlrows"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/sqlrows"
 )
 
 // userAttentionDDL is the layout-186 addition: when the user last gave a

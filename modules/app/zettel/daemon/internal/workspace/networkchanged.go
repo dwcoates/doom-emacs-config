@@ -8,10 +8,10 @@ import (
 
 	shimv1 "zettel/proto/shim/v1"
 
-	"zettel/internal/dlog"
-	"zettel/internal/hoststall"
-	"zettel/internal/ids"
-	"zettel/internal/shimclient"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/hoststall"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/shimclient"
 )
 
 // THE NETWORK CHANGING REACHES EVERY SHIM (owner ruling, 2026-10-27). The

@@ -7,10 +7,10 @@ import (
 	"testing"
 	"time"
 
-	"zettel/internal/clock/clocktest"
-	"zettel/internal/dlog"
-	"zettel/internal/ghclient"
-	"zettel/internal/watcherstore"
+	"zettel/daemon/internal/clock/clocktest"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ghclient"
+	"zettel/daemon/internal/watcherstore"
 )
 
 // unreached is a call that got no answer from GitHub.

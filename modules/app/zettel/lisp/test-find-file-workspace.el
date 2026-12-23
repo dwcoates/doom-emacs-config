@@ -92,7 +92,7 @@
 ;;;; ---- Window selection ----
 
 (ert-deftest zettel-workspace-test-ffw-candidate-windows-excludes-panel-windows ()
-  "A window showing an zettel panel is never a placement candidate."
+  "A window showing a Zettel panel is never a placement candidate."
   (zettel-workspace-test--with-clean-state
     (zettel-workspace-test--ffw-with-one-window
       (let ((panel (window-buffer (selected-window))))
@@ -125,7 +125,7 @@
 ;;;; ---- Placement ----
 
 (ert-deftest zettel-workspace-test-ffw-place-uses-the-largest-non-panel-window ()
-  "The file lands in the largest window that is not an zettel panel."
+  "The file lands in the largest window that is not a Zettel panel."
   (zettel-workspace-test--with-clean-state
     (zettel-workspace-test--ffw-with-one-window
       (zettel-workspace-test--ffw-with-file-buffer buf "ffw-repo/a.el"

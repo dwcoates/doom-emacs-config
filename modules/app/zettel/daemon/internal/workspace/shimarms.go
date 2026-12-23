@@ -6,8 +6,8 @@ import (
 
 	shimv1 "zettel/proto/shim/v1"
 
-	"zettel/internal/promptqueue"
-	"zettel/internal/shimclient"
+	"zettel/daemon/internal/promptqueue"
+	"zettel/daemon/internal/shimclient"
 )
 
 // The shim's own refusal arm names, spelled exactly as the shim.v1 failure

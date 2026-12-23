@@ -6,7 +6,7 @@ import (
 	"sort"
 	"time"
 
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/wsm"
 )
 
 // A Site is one log site at one level, as it fired in a window.

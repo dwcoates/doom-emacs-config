@@ -6,7 +6,7 @@ import (
 	"strings"
 	"sync"
 
-	"zettel/internal/ids"
+	"zettel/daemon/internal/ids"
 )
 
 // This file is the ONE place a workspace name is HANDED OUT.

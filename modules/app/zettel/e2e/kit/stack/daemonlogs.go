@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-	"zettel/integration/harness"
+	"zettel/daemon/integration/harness"
 )
 
 // The daemon's own idle-sweep log operation and the two message strings this

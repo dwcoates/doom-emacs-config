@@ -231,7 +231,7 @@ func TestLoggerStampsEachRecordsSiteAndTemplate(t *testing.T) {
 			if len(records) != 1 {
 				t.Fatalf("records = %d, want 1", len(records))
 			}
-			wantSite := logsite.Key(RuntimeDaemon, "zettel/internal/dlog.TestLoggerStampsEachRecordsSiteAndTemplate", tc.wantTemplate)
+			wantSite := logsite.Key(RuntimeDaemon, "zettel/daemon/internal/dlog.TestLoggerStampsEachRecordsSiteAndTemplate", tc.wantTemplate)
 			got := records[0]
 			if got["site"] != wantSite || got["template"] != tc.wantTemplate || got["message"] != tc.wantMessage || got["level"] != tc.level {
 				t.Fatalf("record = %v, want site %s, template %q, message %q at %s", got, wantSite, tc.wantTemplate, tc.wantMessage, tc.level)

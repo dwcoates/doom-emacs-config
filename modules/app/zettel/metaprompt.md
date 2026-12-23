@@ -319,7 +319,7 @@
   - When it does, the fix is rework of that workspace's change, and goes to that workspace as "Rework" says, never to a new child.
   - Only when no such workspace owns the code being fixed is the fix dispatched to a new child, as follows.
 - The fix is implemented by a one-shot child of this workspace, which lands into its repository's main branch.
-  - The fix belongs in a repository, which for an Zettel failure is Zettel's own, even from an unrelated repository.
+  - The fix belongs in a repository, which for a Zettel failure is Zettel's own, even from an unrelated repository.
   - The child starts fresh, never forking this workspace's conversation, because its prompt carries everything the fix needs: the root cause, the log records, and the change to make.
   - When that is this workspace's own repository: `zettel workspace create -relationship child -parent here -lands-into main -context fresh -one-shot -prompt <the fix>`.
   - When it is another repository, the child names it: `zettel workspace create -repository <repository> -relationship child -parent here -lands-into main -context fresh -one-shot -prompt <the fix>`.

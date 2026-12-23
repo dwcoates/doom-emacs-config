@@ -72,7 +72,7 @@ that replaced this one.")
   "Keymap of `zettel-workspace-popup-mode'; `q' is bound in Evil normal state.")
 
 (define-minor-mode zettel-workspace-popup-mode
-  "Buffer-local behavior every zettel popup shares: `q' closes it.
+  "Buffer-local behavior every Zettel popup shares: `q' closes it.
 Enabled by `zettel-workspace-popup-show', never by hand."
   :keymap zettel-workspace-popup-mode-map)
 
@@ -179,7 +179,7 @@ Its `kill-buffer-hook' puts back what it stood in for."
 
 ;;;###autoload
 (defun zettel-workspace-popup-show (buffer)
-  "Show BUFFER in the shared zettel popup and return its window.
+  "Show BUFFER in the shared Zettel popup and return its window.
 Takes the window `zettel-workspace-popup--host-window' names (the current
 workspace's view, normally), selects it, and enables
 `zettel-workspace-popup-mode' in BUFFER, so `q' closes it, kills it and puts
@@ -219,8 +219,8 @@ back what the window showed.  No other window moves or resizes."
     win))
 
 (defun zettel-workspace-popup-quit ()
-  "Close the current zettel popup and put back what it stood in for.
-Bound to `q' in Evil normal state inside every zettel popup."
+  "Close the current Zettel popup and put back what it stood in for.
+Bound to `q' in Evil normal state inside every Zettel popup."
   (interactive)
   (zettel-workspace--log zettel-workspace-popup--log-scope "elisp.popup.quit: buffer={buffer}" :buffer (buffer-name))
   (zettel-workspace-popup--close (current-buffer)))
@@ -250,7 +250,7 @@ still open the file."
 
 ;;;###autoload
 (defun zettel-workspace-popup-open (path &optional line)
-  "Open PATH in the shared zettel popup.
+  "Open PATH in the shared Zettel popup.
 A directory opens in dired; a file opens at LINE when given (1-indexed)
 and at its top otherwise.  Returns the buffer.
 

@@ -9,10 +9,10 @@ import (
 
 	conversationv1 "zettel/proto/conversation/v1"
 
-	"zettel/internal/classifier"
-	"zettel/internal/holdfold"
-	"zettel/internal/ids"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/classifier"
+	"zettel/daemon/internal/holdfold"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/wsm"
 )
 
 // olderQueued holds "older" behind the running turn with a waiting verdict.

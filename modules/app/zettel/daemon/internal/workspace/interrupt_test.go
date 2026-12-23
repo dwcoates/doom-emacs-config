@@ -10,12 +10,12 @@ import (
 
 	conversationv1 "zettel/proto/conversation/v1"
 
-	"zettel/internal/dlog"
-	"zettel/internal/feedid"
-	"zettel/internal/ids"
-	"zettel/internal/promptqueue"
-	"zettel/internal/sessionwatcher"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/feedid"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/promptqueue"
+	"zettel/daemon/internal/sessionwatcher"
+	"zettel/daemon/internal/wsm"
 )
 
 // runningTurn arranges an open turn with the given number of live detached

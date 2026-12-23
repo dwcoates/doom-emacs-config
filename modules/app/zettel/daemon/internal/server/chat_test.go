@@ -17,15 +17,15 @@ import (
 	workspacev1 "zettel/proto/workspace/v1"
 	zettelv1 "zettel/proto/zettel/v1"
 
-	"zettel/internal/chat"
-	"zettel/internal/dlog"
-	"zettel/internal/ids"
-	"zettel/internal/prompthandler"
-	"zettel/internal/publish"
-	"zettel/internal/resolve/feed"
-	"zettel/internal/rollout"
-	"zettel/internal/workspace"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/chat"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/prompthandler"
+	"zettel/daemon/internal/publish"
+	"zettel/daemon/internal/resolve/feed"
+	"zettel/daemon/internal/rollout"
+	"zettel/daemon/internal/workspace"
+	"zettel/daemon/internal/wsm"
 )
 
 // THE CHAT VERBS, over the real transport.

@@ -4,7 +4,7 @@ import (
 	"context"
 	"database/sql"
 
-	"zettel/internal/dlog"
+	"zettel/daemon/internal/dlog"
 )
 
 // This file is layout 238's row repair: the landed workspace event is retired

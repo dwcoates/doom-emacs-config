@@ -3,7 +3,7 @@ package workspace
 import (
 	"testing"
 
-	"zettel/internal/lifecycleconfig"
+	"zettel/daemon/internal/lifecycleconfig"
 )
 
 func TestNewCreateSpecStatesItsOriginator(t *testing.T) {

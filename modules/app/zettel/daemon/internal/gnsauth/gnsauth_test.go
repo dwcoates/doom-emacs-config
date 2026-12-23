@@ -8,10 +8,10 @@ import (
 	"testing"
 	"time"
 
-	"zettel/internal/clock/clocktest"
-	"zettel/internal/dlog"
-	"zettel/internal/scriptrunner"
-	"zettel/internal/unconfigured"
+	"zettel/daemon/internal/clock/clocktest"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/scriptrunner"
+	"zettel/daemon/internal/unconfigured"
 )
 
 const (

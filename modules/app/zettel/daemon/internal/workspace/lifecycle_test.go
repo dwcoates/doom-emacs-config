@@ -11,10 +11,10 @@ import (
 
 	repoconfigv1 "zettel/proto/repoconfig/v1"
 
-	"zettel/internal/dlog"
-	"zettel/internal/lifecycleconfig"
-	"zettel/internal/scriptrunner"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/lifecycleconfig"
+	"zettel/daemon/internal/scriptrunner"
+	"zettel/daemon/internal/wsm"
 )
 
 // creationThread is the Slack message an emoji-ack create is dispatched for.

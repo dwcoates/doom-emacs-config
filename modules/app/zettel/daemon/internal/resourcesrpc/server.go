@@ -25,13 +25,13 @@ import (
 	rmv1 "zettel/proto/resourcemanager/v1"
 	"zettel/proto/resourcemanager/v1/resourcemanagerv1connect"
 
-	"zettel/internal/dlog"
-	"zettel/internal/h2cserver"
-	"zettel/internal/ids"
-	"zettel/internal/procmetrics"
-	"zettel/internal/restarttiming"
-	"zettel/internal/servicemain"
-	"zettel/internal/webfootprint"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/h2cserver"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/procmetrics"
+	"zettel/daemon/internal/restarttiming"
+	"zettel/daemon/internal/servicemain"
+	"zettel/daemon/internal/webfootprint"
 )
 
 // EnvSocket overrides the service socket's default path, so a test harness

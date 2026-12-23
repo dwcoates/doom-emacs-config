@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
-	"zettel/internal/procgroup"
+	"zettel/daemon/internal/procgroup"
 
 	"zettel/logging/procstat"
 )

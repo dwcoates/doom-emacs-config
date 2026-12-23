@@ -48,19 +48,19 @@ import (
 
 	"github.com/prometheus/client_golang/prometheus"
 
-	"zettel/internal/clock"
-	"zettel/internal/dlog"
-	"zettel/internal/durationknob"
-	"zettel/internal/gitclient"
-	"zettel/internal/ids"
-	"zettel/internal/powerlabels"
-	"zettel/internal/procmetrics"
-	"zettel/internal/resourcesrpc"
-	"zettel/internal/servicemain"
-	"zettel/internal/sessionlock"
-	"zettel/internal/stateroot"
-	"zettel/internal/webfootprint"
-	"zettel/internal/wsrecord"
+	"zettel/daemon/internal/clock"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/durationknob"
+	"zettel/daemon/internal/gitclient"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/powerlabels"
+	"zettel/daemon/internal/procmetrics"
+	"zettel/daemon/internal/resourcesrpc"
+	"zettel/daemon/internal/servicemain"
+	"zettel/daemon/internal/sessionlock"
+	"zettel/daemon/internal/stateroot"
+	"zettel/daemon/internal/webfootprint"
+	"zettel/daemon/internal/wsrecord"
 )
 
 // holderSocketName is the name of the listener the service takes from its

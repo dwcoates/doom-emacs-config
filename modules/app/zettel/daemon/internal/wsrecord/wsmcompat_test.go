@@ -6,9 +6,9 @@ import (
 	"testing"
 	"time"
 
-	"zettel/internal/tempdirs/tempdirstest"
-	"zettel/internal/wsm"
-	"zettel/internal/wsrecord"
+	"zettel/daemon/internal/tempdirs/tempdirstest"
+	"zettel/daemon/internal/wsm"
+	"zettel/daemon/internal/wsrecord"
 )
 
 // TestTheReaderReadsWhatWsmWrites holds the reader's named columns to the

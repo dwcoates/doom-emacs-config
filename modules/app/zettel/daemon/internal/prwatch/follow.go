@@ -12,10 +12,10 @@ import (
 
 	watcherv1 "zettel/proto/watcher/v1"
 
-	"zettel/internal/dlog"
-	"zettel/internal/ghclient"
-	"zettel/internal/ids"
-	"zettel/internal/watcherstore"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ghclient"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/watcherstore"
 )
 
 // Anchor reads PR as it stands now and answers the subscription a workspace

@@ -458,7 +458,7 @@ PROTO_GENERATOR_STAMP="$PROTO_DIR/.generators"
 # -trimpath: without it Go keys each compiled package on its absolute
 # directory, so every worktree caches its own copy of every package; with it
 # every worktree shares one cache entry. The daemon names the checkout it was
-# built from by a link-time stamp instead (zettel/internal/checkout).
+# built from by a link-time stamp instead (zettel/daemon/internal/checkout).
 GO_BUILD_FLAGS=(-buildvcs=false -trimpath)
 
 # The link flag every `go build` here passes, before a target's own.
@@ -474,7 +474,7 @@ GO_BUILD_FLAGS=(-buildvcs=false -trimpath)
 GO_LINK_FLAGS="-w"
 
 # The daemon's one link-time identity: the checkout it was built from.
-DAEMON_LDFLAGS="-X zettel/internal/checkout.builtFrom=$ROOT"
+DAEMON_LDFLAGS="-X zettel/daemon/internal/checkout.builtFrom=$ROOT"
 
 # go_link_flags [LDFLAGS] — the one -ldflags argument a build here passes:
 # GO_LINK_FLAGS, then LDFLAGS when given.

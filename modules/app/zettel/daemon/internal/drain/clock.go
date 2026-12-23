@@ -1,6 +1,6 @@
 package drain
 
-import "zettel/internal/clock"
+import "zettel/daemon/internal/clock"
 
 // Clock is the controller's view of time; see internal/clock.
 type Clock = clock.Clock

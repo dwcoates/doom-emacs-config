@@ -7,7 +7,7 @@ import (
 	"slices"
 	"testing"
 
-	"zettel/internal/dlog"
+	"zettel/daemon/internal/dlog"
 )
 
 // storedParentOf reads WS's stored parent and whether that parent follows it.

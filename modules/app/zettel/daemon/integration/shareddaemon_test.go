@@ -6,7 +6,7 @@ import (
 	"sync"
 	"testing"
 
-	"zettel/integration/harness"
+	"zettel/daemon/integration/harness"
 )
 
 // THE CANONICAL DAEMON AND ITS GROUPS: one daemon per test process, which

@@ -14,7 +14,7 @@
 ;; persists the notes however it closes.
 ;;
 ;; OPENER: the shared popup subroutine `zettel-workspace-popup-open' (popup.el),
-;; the one place Emacs puts an Zettel popup on screen.
+;; the one place Emacs puts a Zettel popup on screen.
 
 ;;; Code:
 

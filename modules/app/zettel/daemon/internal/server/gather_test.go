@@ -11,13 +11,13 @@ import (
 	workspacev1 "zettel/proto/workspace/v1"
 	zettelv1 "zettel/proto/zettel/v1"
 
-	"zettel/internal/gather"
-	"zettel/internal/ids"
-	"zettel/internal/prompthandler"
-	"zettel/internal/promptqueue"
-	"zettel/internal/resolve/feed"
-	"zettel/internal/workspace"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/gather"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/prompthandler"
+	"zettel/daemon/internal/promptqueue"
+	"zettel/daemon/internal/resolve/feed"
+	"zettel/daemon/internal/workspace"
+	"zettel/daemon/internal/wsm"
 )
 
 // fakeGathers is the gather service: Create submits once to the harness

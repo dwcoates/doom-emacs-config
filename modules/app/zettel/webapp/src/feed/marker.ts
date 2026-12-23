@@ -258,7 +258,7 @@ function drawVendorExpansion(x: FeedOutcomeVendorFaultExpansion, mc: MarkerConte
   return box;
 }
 
-/** An Zettel fault's expansion. */
+/** A Zettel fault's expansion. */
 function drawZettelExpansion(x: FeedOutcomeZettelFaultExpansion, mc: MarkerContext, path: string): HTMLElement {
   const box = expansionBox();
   box.append(line("time", "time", formatMarkerTime(msOf(requireMessage(x.time, `${path}.time`).atMs, `${path}.time.at_ms`))));

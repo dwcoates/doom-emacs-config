@@ -890,13 +890,13 @@ BOTH the idle and ready render states resolve here."
 
 (defun zettel-workspace-wire-decode-roster-row-status-turn-died (value)
   "Decode VALUE as the empty `RosterRowStatusTurnDied'.
-The last turn died with zettel's own machinery (its vendor query, or
-the agent process): an zettel fault, standing until the next turn."
+The last turn died with Zettel's own machinery (its vendor query, or
+the agent process): a Zettel fault, standing until the next turn."
   (zettel-workspace-wire--decode-empty "RosterRowStatusTurnDied" value))
 
 (defun zettel-workspace-wire-decode-roster-row-status-vendor-fault (value)
   "Decode VALUE as the empty `RosterRowStatusVendorFault'.
-The vendor will not start while zettel serves: a vendor fault."
+The vendor will not start while Zettel serves: a vendor fault."
   (zettel-workspace-wire--decode-empty "RosterRowStatusVendorFault" value))
 
 (defun zettel-workspace-wire-decode-roster-row-status-network-fault (value)
@@ -916,7 +916,7 @@ status."
 
 (defun zettel-wire-decode-roster-row-status-daemon-impaired (value)
   "Decode VALUE as the empty `RosterRowStatusDaemonImpaired'.
-The daemon itself cannot serve the workspace: an zettel fault."
+The daemon itself cannot serve the workspace: a Zettel fault."
   (zettel-workspace-wire--decode-empty "RosterRowStatusDaemonImpaired" value))
 
 (defun zettel-workspace-wire-decode-roster-row-status-waiting (value)
@@ -1998,7 +1998,7 @@ other tab is drawn (`zettel-workspace--teardown-landing-target')."
 
 (defun zettel-workspace-wire-decode-roster-version (value)
   "Decode VALUE as `RosterVersion', a plist `(:text :released-at)'.
-The zettel release the webview draws in the rail's header; the tab
+The Zettel release the webview draws in the rail's header; the tab
 bar reads nothing off it.  `released-at' is the release's date as the
 RFC 3339 string protobuf's JSON mapping gives a Timestamp.  Decoded
 because the codec refuses unknown fields."

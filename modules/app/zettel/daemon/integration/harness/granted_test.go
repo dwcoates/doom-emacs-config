@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"zettel/integration/grantedclock"
+	"zettel/daemon/integration/grantedclock"
 )
 
 func TestRequireGrantedClockRefusesARunThatCannotReadIt(t *testing.T) {

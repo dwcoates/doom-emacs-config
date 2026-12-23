@@ -238,7 +238,7 @@ func TestResolveRootRefusesWhenNothingNamesACheckout(t *testing.T) {
 // variable it sets: a rename of the package or the variable fails here rather
 // than leaving every deploy build silently unstamped.
 func TestBuiltFromLinkBindsTheStamp(t *testing.T) {
-	if got, want := BuiltFromLink("/r"), "zettel/internal/checkout.builtFrom=/r"; got != want {
+	if got, want := BuiltFromLink("/r"), "zettel/daemon/internal/checkout.builtFrom=/r"; got != want {
 		t.Fatalf("BuiltFromLink() = %q, want %q", got, want)
 	}
 }

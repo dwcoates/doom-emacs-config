@@ -4,9 +4,9 @@ import (
 	"testing"
 	"time"
 
-	"zettel/internal/ids"
-	"zettel/internal/resolve/sidebar"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/resolve/sidebar"
+	"zettel/daemon/internal/wsm"
 )
 
 // The shown section follows the selection (followshown.go).

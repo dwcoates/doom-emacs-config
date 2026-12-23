@@ -18,11 +18,11 @@ import (
 	zettelv1 "zettel/proto/zettel/v1"
 	"zettel/proto/zettel/v1/zettelv1connect"
 
-	"zettel/internal/dlog"
-	"zettel/internal/resolve/footer"
-	"zettel/internal/resolve/sidebar"
-	"zettel/internal/vocab"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/resolve/footer"
+	"zettel/daemon/internal/resolve/sidebar"
+	"zettel/daemon/internal/vocab"
+	"zettel/daemon/internal/wsm"
 )
 
 // mergedRow is a merged page's row of workspace ID.

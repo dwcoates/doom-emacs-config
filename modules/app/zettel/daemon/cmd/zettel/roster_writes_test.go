@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"zettel/internal/ids"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/wsm"
 )
 
 // heldSinks are the roster's four writes, recorded, and held mid-write on

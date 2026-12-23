@@ -6,11 +6,11 @@ import (
 	"path/filepath"
 	"time"
 
-	"zettel/internal/clock"
-	"zettel/internal/dlog"
-	"zettel/internal/ids"
-	"zettel/internal/worktreedir"
-	"zettel/internal/worktreereap"
+	"zettel/daemon/internal/clock"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/worktreedir"
+	"zettel/daemon/internal/worktreereap"
 )
 
 // envWorktreeReapIdle is the landed-worktree reaper's idle threshold: how long

@@ -7,8 +7,8 @@ import (
 	conversationv1 "zettel/proto/conversation/v1"
 	frontendv1 "zettel/proto/frontend/v1"
 
-	"zettel/internal/ids"
-	"zettel/internal/promptqueue"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/promptqueue"
 )
 
 // permissionEdge is a consent ask's edge: open, or decided.

@@ -7,10 +7,10 @@ import (
 	conversationv1 "zettel/proto/conversation/v1"
 	frontendv1 "zettel/proto/frontend/v1"
 
-	"zettel/internal/account"
-	"zettel/internal/ids"
-	"zettel/internal/replyquote"
-	"zettel/internal/resolve/feed"
+	"zettel/daemon/internal/account"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/replyquote"
+	"zettel/daemon/internal/resolve/feed"
 )
 
 // quoteBubble is SAID replying to QUOTED, the root-feed bubble ROW names, in

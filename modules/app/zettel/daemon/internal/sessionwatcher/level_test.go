@@ -3,7 +3,7 @@ package sessionwatcher
 import (
 	"testing"
 
-	"zettel/internal/dlog"
+	"zettel/daemon/internal/dlog"
 	conversationv1 "zettel/proto/conversation/v1"
 )
 

@@ -6,7 +6,7 @@ import (
 
 	frontendv1 "zettel/proto/frontend/v1"
 
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/wsm"
 )
 
 // The Backlog grouped as the Open section is (sections.go's backlogSpaces;

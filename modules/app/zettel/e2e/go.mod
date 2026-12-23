@@ -3,7 +3,7 @@ module zettel/e2e
 go 1.24.0
 
 require (
-	zettel v0.0.0-00010101000000-000000000000
+	zettel/daemon v0.0.0-00010101000000-000000000000
 	zettel/e2e/kit v0.0.0
 	zettel/logging v0.0.0
 	zettel/proto v0.0.0
@@ -44,7 +44,7 @@ require (
 	modernc.org/memory v1.12.1 // indirect
 )
 
-replace zettel => ../daemon
+replace zettel/daemon => ../daemon
 
 replace zettel/proto => ../proto/gen/go
 

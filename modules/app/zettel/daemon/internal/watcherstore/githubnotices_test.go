@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"zettel/internal/dlog"
-	"zettel/internal/sqlrows"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/sqlrows"
 )
 
 func TestKeyWhereMatchesEveryKeyColumn(t *testing.T) {

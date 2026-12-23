@@ -9,8 +9,8 @@ import (
 	conversationv1 "zettel/proto/conversation/v1"
 	frontendv1 "zettel/proto/frontend/v1"
 
-	"zettel/internal/resolve/turnfault"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/resolve/turnfault"
+	"zettel/daemon/internal/wsm"
 )
 
 // THE OUTCOME MARKER (owner ruling, 2026-10-06): each ending's marker family

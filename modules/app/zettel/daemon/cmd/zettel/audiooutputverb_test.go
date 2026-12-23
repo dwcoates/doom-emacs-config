@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"zettel/internal/audiooutput"
+	"zettel/daemon/internal/audiooutput"
 )
 
 // failingWriter refuses every write.

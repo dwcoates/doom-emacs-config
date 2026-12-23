@@ -58,7 +58,7 @@ export function bindZettelSessionReveal(
 export function drawZettelSession(u: TopbarZettelSession, tc: TopbarContext): HTMLElement {
   const began = requireCase(u.began, "TopbarZettelSession.began");
   const startedAt = msOf(u.startedAtMs, "TopbarZettelSession.started_at_ms");
-  log.debug("drawing zettel's session", {
+  log.debug("drawing Zettel's session", {
     operation: "topbar.zettel-workspace-session",
     context: { began: began.case, started_at_ms: startedAt },
   });

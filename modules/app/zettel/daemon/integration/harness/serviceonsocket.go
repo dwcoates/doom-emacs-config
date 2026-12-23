@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"zettel/integration/grantedclock"
+	"zettel/daemon/integration/grantedclock"
 )
 
 // serviceOnSocket is one service of a test, started over a socket the

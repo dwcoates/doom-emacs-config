@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"zettel/reposcans/internal/sourcescan"
+	"zettel/daemon/reposcans/internal/sourcescan"
 )
 
 // unsharedShortHelpers answers every function in FILE named short or

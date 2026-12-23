@@ -8,8 +8,8 @@ import (
 	workspacev1 "zettel/proto/workspace/v1"
 	zettelv1 "zettel/proto/zettel/v1"
 
-	"zettel/internal/outputtext"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/outputtext"
+	"zettel/daemon/internal/wsm"
 )
 
 // The DAEMON-scope fault kinds, spelled exactly as DaemonFault's kind oneof

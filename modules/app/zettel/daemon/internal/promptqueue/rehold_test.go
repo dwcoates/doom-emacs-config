@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"zettel/internal/ids"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/wsm"
 )
 
 // triedUnderBlock holds t1 under a usage limit, then sends t2 with nothing

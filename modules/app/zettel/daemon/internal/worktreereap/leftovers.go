@@ -7,8 +7,8 @@ import (
 	"os"
 	"path/filepath"
 
-	"zettel/internal/dlog"
-	"zettel/internal/gitclient"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/gitclient"
 	"zettel/logging/logsite"
 )
 

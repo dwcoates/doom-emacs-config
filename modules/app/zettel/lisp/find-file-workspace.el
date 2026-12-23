@@ -147,7 +147,7 @@ outside the user's home directory."
 
 (defun zettel-workspace--ffw-candidate-windows ()
   "Return the windows of the selected frame a file may be displayed in.
-Excludes zettel panel windows (the file must not evict the agent) and
+Excludes Zettel panel windows (the file must not evict the agent) and
 side windows (a popup is not where a file belongs)."
   (cl-remove-if
    (lambda (win)
@@ -165,7 +165,7 @@ Ties keep the first window in WINDOWS, so the answer is deterministic."
 
 (defun zettel-workspace--ffw-split-left ()
   "Split the frame's main window so a new window takes its LEFT half.
-The zettel panels stay in the surviving right half.  Splits the MAIN
+The Zettel panels stay in the surviving right half.  Splits the MAIN
 window rather than the frame root so frame-level side windows are left
 alone; `window-main-window' is the accessor for that, with the root
 window as the fallback where it does not exist."
@@ -191,7 +191,7 @@ could be obtained."
 ;;;; ---- Workspace acquisition ---------------------------------------------
 
 (defun zettel-workspace--ffw-open-workspace (ws)
-  "Open the closed workspace WS and its zettel panel.
+  "Open the closed workspace WS and its Zettel panel.
 The daemon owns the reopen, so this asks for it and nothing more; the
 caller places the file only if the tab is actually open afterwards."
   (zettel-workspace-verb-open (zettel-workspace-verbs--ref ws))
@@ -205,7 +205,7 @@ create/register path — rather than minting a second onboarding verb."
   (zettel-workspace--ffw-open-panel))
 
 (defun zettel-workspace--ffw-open-panel ()
-  "Open the zettel panel in the current workspace when that is possible."
+  "Open the Zettel panel in the current workspace when that is possible."
   (when (fboundp 'zettel-workspace-frontend-open-panel)
     (funcall 'zettel-workspace-frontend-open-panel)))
 

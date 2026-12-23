@@ -8,8 +8,8 @@ import (
 	"slices"
 	"strings"
 
-	"zettel/internal/dlog"
-	"zettel/internal/sqlrows"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/sqlrows"
 )
 
 // A FAMILY STAYS IN ONE LIST OF THE ROSTER (zettel.v1 family.proto). A

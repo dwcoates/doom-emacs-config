@@ -6,14 +6,14 @@ import (
 	conversationv1 "zettel/proto/conversation/v1"
 	shimv1 "zettel/proto/shim/v1"
 
-	"zettel/internal/cachelapse"
-	"zettel/internal/dlog"
-	"zettel/internal/ids"
-	"zettel/internal/lifecycle"
-	"zettel/internal/lifecycle/ordinary"
-	"zettel/internal/lifecycle/remote"
-	"zettel/internal/workspace"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/cachelapse"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/lifecycle"
+	"zettel/daemon/internal/lifecycle/ordinary"
+	"zettel/daemon/internal/lifecycle/remote"
+	"zettel/daemon/internal/workspace"
+	"zettel/daemon/internal/wsm"
 )
 
 // newLifecycleRegistry builds the registry of each workspace's one session

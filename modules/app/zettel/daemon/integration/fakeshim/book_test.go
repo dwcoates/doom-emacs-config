@@ -5,7 +5,7 @@ import (
 
 	conversationv1 "zettel/proto/conversation/v1"
 
-	"zettel/integration/harness"
+	"zettel/daemon/integration/harness"
 )
 
 // pushed files N prompts on the main agent's book.

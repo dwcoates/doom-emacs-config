@@ -3,8 +3,8 @@ package main
 import (
 	"testing"
 
-	"zettel/internal/ids"
-	"zettel/internal/resolve/topbar"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/resolve/topbar"
 )
 
 func TestColumnsFanHandsTheColumnsToTheTrackerAndTheTitleToTheRoster(t *testing.T) {

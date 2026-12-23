@@ -4,13 +4,13 @@ import (
 	"context"
 	"fmt"
 
-	"zettel/internal/classifier"
-	"zettel/internal/dlog"
-	"zettel/internal/holdfold"
-	"zettel/internal/ids"
-	"zettel/internal/resolve/footer"
-	"zettel/internal/resolve/holds"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/classifier"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/holdfold"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/resolve/footer"
+	"zettel/daemon/internal/resolve/holds"
+	"zettel/daemon/internal/wsm"
 )
 
 // A PROMPT IS JUDGED ONLY AGAINST THE ITEM IMMEDIATELY AHEAD OF IT (owner rule,

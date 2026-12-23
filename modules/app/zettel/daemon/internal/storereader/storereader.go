@@ -30,7 +30,7 @@ import (
 
 	"zettel/logging/storesocket"
 
-	"zettel/internal/h2cclient"
+	"zettel/daemon/internal/h2cclient"
 )
 
 // The arms a refusal is named by, as the store's failure arm names them.

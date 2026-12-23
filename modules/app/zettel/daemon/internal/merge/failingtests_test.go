@@ -12,8 +12,8 @@ import (
 
 	testrunv1 "zettel/proto/testrun/v1"
 
-	"zettel/internal/dlog"
-	"zettel/internal/testcases"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/testcases"
 )
 
 // testWorktree is the worktree a test gate run tested, which every

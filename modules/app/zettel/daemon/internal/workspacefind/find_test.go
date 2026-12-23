@@ -9,7 +9,7 @@ import (
 
 	conversationv1 "zettel/proto/conversation/v1"
 
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/wsm"
 )
 
 // at is a fixed instant DAYS days into the fixture's calendar.

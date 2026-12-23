@@ -3,8 +3,8 @@ package footer
 import (
 	"testing"
 
-	"zettel/internal/health"
-	"zettel/internal/shimclient"
+	"zettel/daemon/internal/health"
+	"zettel/daemon/internal/shimclient"
 )
 
 func TestABringUpOnARouteNeverSeenIsStarting(t *testing.T) {

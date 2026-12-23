@@ -9,9 +9,9 @@ import (
 
 	shimv1 "zettel/proto/shim/v1"
 
-	"zettel/internal/dlog"
-	"zettel/internal/ids"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/wsm"
 )
 
 // A WORKSPACE IN REMOTE CONTROL IS NEVER GATED (owner ruling, 2026-11-27) AND

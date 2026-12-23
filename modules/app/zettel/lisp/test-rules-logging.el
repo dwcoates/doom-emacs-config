@@ -234,7 +234,7 @@ Each result is `(RELATIVE-FILE OWNER FORM)'."
      "[zettel] verbose logging to disk: %s%s"
      "confirms the interactive verbose-record toggle")
     ("core.el" zettel-workspace-print-git-branch
-     "zettel loaded on branch: %s"
+     "Zettel loaded on branch: %s"
      "answers the interactive branch-report command")
     ("daemon-link.el" zettel-workspace-link--faults-standing "zettel: %s"
      "surfaces a failed deploy (the daemon's loud faults) however it was started")
@@ -514,7 +514,7 @@ Each result is `(RELATIVE-FILE OWNER FORM)'."
     (should (equal actual allowed))))
 
 (ert-deftest zettel-workspace-test-log-excerpt-is-every-excerpt-s-one-cut ()
-  "No zettel source but core.el writes the excerpt marker by hand."
+  "No Zettel source but core.el writes the excerpt marker by hand."
   ;; Arrange
   (let ((dir (file-name-directory (symbol-file 'zettel-workspace--log-excerpt)))
         (hand-rolled nil))

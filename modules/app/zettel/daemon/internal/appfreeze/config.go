@@ -80,7 +80,7 @@ func AppsFromEnv(goos string, getenv func(string) string) ([]string, error) {
 		case seen[strings.ToLower(name)]:
 			return nil, fmt.Errorf("appfreeze: %s names %q twice", EnvApps, name)
 		case isNeverFrozen(name):
-			return nil, fmt.Errorf("appfreeze: %s entry %q names the editor, a terminal or zettel itself, which is never frozen", EnvApps, name)
+			return nil, fmt.Errorf("appfreeze: %s entry %q names the editor, a terminal or Zettel itself, which is never frozen", EnvApps, name)
 		}
 		seen[strings.ToLower(name)] = true
 		apps = append(apps, name)

@@ -43,8 +43,8 @@ import (
 	"path/filepath"
 	"sort"
 
-	"zettel/internal/dirpath"
-	"zettel/internal/envc"
+	"zettel/daemon/internal/dirpath"
+	"zettel/daemon/internal/envc"
 )
 
 // FixedRoots are the temporary roots every host is checked against, in the
@@ -80,7 +80,7 @@ func (e *InsideError) MissingSeam() string {
 
 // Error is the sentence the user and the log read.
 func (e *InsideError) Error() string {
-	return fmt.Sprintf("%s is inside the temporary directory %s; zettel does not register temporary folders", e.Dir, e.Root)
+	return fmt.Sprintf("%s is inside the temporary directory %s; Zettel does not register temporary folders", e.Dir, e.Root)
 }
 
 // AsInside reports whether err is (or wraps) the temporary-directory refusal.

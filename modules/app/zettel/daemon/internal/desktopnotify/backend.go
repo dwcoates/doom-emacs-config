@@ -8,8 +8,8 @@ import (
 	"strings"
 	"time"
 
-	"zettel/internal/childproc"
-	"zettel/internal/ids"
+	"zettel/daemon/internal/childproc"
+	"zettel/daemon/internal/ids"
 )
 
 // EnvNotifierCmd overrides the banner program's binary. The platform's argv

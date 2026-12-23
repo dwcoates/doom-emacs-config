@@ -7,7 +7,7 @@ import (
 
 	conversationv1 "zettel/proto/conversation/v1"
 
-	"zettel/internal/feedid"
+	"zettel/daemon/internal/feedid"
 )
 
 func TestToStoredFeedRefusesAFeedWithNoArm(t *testing.T) {

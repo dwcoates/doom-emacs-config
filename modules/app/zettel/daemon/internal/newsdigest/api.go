@@ -35,12 +35,12 @@ import (
 
 	newsdigestv1 "zettel/proto/newsdigest/v1"
 
-	"zettel/internal/clock"
-	"zettel/internal/dlog"
-	"zettel/internal/headless"
-	store "zettel/internal/newsdigeststore"
-	"zettel/internal/publish"
-	"zettel/internal/sweepguard"
+	"zettel/daemon/internal/clock"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/headless"
+	store "zettel/daemon/internal/newsdigeststore"
+	"zettel/daemon/internal/publish"
+	"zettel/daemon/internal/sweepguard"
 )
 
 // The records this package writes.

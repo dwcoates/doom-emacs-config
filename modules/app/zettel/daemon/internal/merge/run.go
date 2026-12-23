@@ -6,20 +6,20 @@ import (
 	"fmt"
 	"sync"
 	"time"
-	"zettel/internal/lifecycleconfig"
+	"zettel/daemon/internal/lifecycleconfig"
 
 	"zettel/logging/logsite"
 	conversationv1 "zettel/proto/conversation/v1"
 	frontendv1 "zettel/proto/frontend/v1"
 
-	"zettel/internal/ctxend"
-	"zettel/internal/dlog"
-	"zettel/internal/gitclient"
-	"zettel/internal/ids"
-	"zettel/internal/promptqueue"
-	"zettel/internal/resolve/footer"
-	"zettel/internal/shimlife"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/ctxend"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/gitclient"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/promptqueue"
+	"zettel/daemon/internal/resolve/footer"
+	"zettel/daemon/internal/shimlife"
+	"zettel/daemon/internal/wsm"
 )
 
 // This file is ONE MERGE, from admission to its method.

@@ -3,7 +3,7 @@ package runtimemetrics
 import (
 	"sync/atomic"
 
-	"zettel/internal/deployedversion"
+	"zettel/daemon/internal/deployedversion"
 
 	"github.com/prometheus/client_golang/prometheus"
 )

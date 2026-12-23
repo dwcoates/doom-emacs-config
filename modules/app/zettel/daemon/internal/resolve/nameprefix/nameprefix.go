@@ -17,7 +17,7 @@ import (
 
 	frontendv1 "zettel/proto/frontend/v1"
 
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/wsm"
 )
 
 // EmojiAck is the glyph a workspace the Slack emoji-ack reaction system

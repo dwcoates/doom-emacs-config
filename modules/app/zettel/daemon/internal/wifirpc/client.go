@@ -12,10 +12,10 @@ import (
 	persistentwifiv1 "zettel/proto/persistentwifi/v1"
 	"zettel/proto/persistentwifi/v1/persistentwifiv1connect"
 
-	"zettel/internal/clock"
-	"zettel/internal/dlog"
-	"zettel/internal/h2cclient"
-	"zettel/internal/publish"
+	"zettel/daemon/internal/clock"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/h2cclient"
+	"zettel/daemon/internal/publish"
 )
 
 // Operations the client's records carry.

@@ -14,15 +14,15 @@ import (
 	conversationv1 "zettel/proto/conversation/v1"
 	zettelv1 "zettel/proto/zettel/v1"
 
-	"zettel/internal/ctxend"
-	"zettel/internal/dirpath"
-	"zettel/internal/dlog"
-	"zettel/internal/ids"
-	"zettel/internal/inflight"
-	"zettel/internal/lifecycleconfig"
-	"zettel/internal/promptqueue"
-	"zettel/internal/resolve/sidebar"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/ctxend"
+	"zettel/daemon/internal/dirpath"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/inflight"
+	"zettel/daemon/internal/lifecycleconfig"
+	"zettel/daemon/internal/promptqueue"
+	"zettel/daemon/internal/resolve/sidebar"
+	"zettel/daemon/internal/wsm"
 )
 
 // THE DEPLOY CHECKS (repoconfig.v1.LifecycleConfig.deploy_checks; owner

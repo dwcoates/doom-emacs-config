@@ -7,8 +7,8 @@ import (
 
 	shimv1 "zettel/proto/shim/v1"
 
-	"zettel/internal/cachelapse"
-	"zettel/internal/shimclient"
+	"zettel/daemon/internal/cachelapse"
+	"zettel/daemon/internal/shimclient"
 )
 
 type fakeBeatTransport struct {

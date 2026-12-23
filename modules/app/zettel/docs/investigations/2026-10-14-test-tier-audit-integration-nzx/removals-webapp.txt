@@ -353,7 +353,7 @@ test/integration/sidebar.integration.test.ts:a roster with no current workspace 
 test/integration/sidebar.integration.test.ts:a task section's done check > draws the done state the header carries
 test/integration/sidebar.integration.test.ts:a task section's done check > offers the reopen change on a done task
 test/integration/sidebar.integration.test.ts:a task section's done check > offers the complete change on an open task
-test/integration/topbar.integration.test.ts:the connectivity glyph's session dropdown > opens zettel's session below the strip from the glyph
+test/integration/topbar.integration.test.ts:the connectivity glyph's session dropdown > opens Zettel's session below the strip from the glyph
 test/integration/topbar.integration.test.ts:the connectivity glyph's session dropdown > states what began the session
 test/integration/topbar.integration.test.ts:the connectivity glyph's session dropdown > carries a newer push's session into the dropdown the reader has open
 test/integration/topbar.integration.test.ts:the connectivity glyph's session dropdown > opens the account options from a glyph that carries no session

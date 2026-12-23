@@ -7,22 +7,22 @@ import (
 	"sync"
 	"testing"
 	"time"
-	"zettel/internal/clock/clocktest"
+	"zettel/daemon/internal/clock/clocktest"
 	"zettel/protohelpers/rosterwalk"
 
 	conversationv1 "zettel/proto/conversation/v1"
 	frontendv1 "zettel/proto/frontend/v1"
 
-	kinds "zettel/internal/detachedkindtest"
-	"zettel/internal/dlog"
-	"zettel/internal/health"
-	"zettel/internal/ids"
-	"zettel/internal/resolve/footer"
-	"zettel/internal/resolve/sidebar"
-	"zettel/internal/shimclient"
-	"zettel/internal/vocab"
-	"zettel/internal/wsm"
-	"zettel/internal/wsm/wsmtest"
+	kinds "zettel/daemon/internal/detachedkindtest"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/health"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/resolve/footer"
+	"zettel/daemon/internal/resolve/sidebar"
+	"zettel/daemon/internal/shimclient"
+	"zettel/daemon/internal/vocab"
+	"zettel/daemon/internal/wsm"
+	"zettel/daemon/internal/wsm/wsmtest"
 )
 
 // epoch is the instant every test's timestamps are relative to, so no

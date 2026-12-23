@@ -43,7 +43,7 @@ func TestTheSuiteTrackerFollowsEachLine(t *testing.T) {
 		{name: "a seat wait moves the view", line: seatWaitLine(), wantMoved: true},
 		{name: "a seat taken after a wait moves the view", before: []string{seatWaitLine()}, line: seatTookLine(), wantMoved: true},
 		{name: "a seat taken with no wait moves nothing", line: seatTookLine()},
-		{name: "an ordinary line moves nothing", line: "ok  	zettel/internal/merge	1.2s"},
+		{name: "an ordinary line moves nothing", line: "ok  	zettel/daemon/internal/merge	1.2s"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

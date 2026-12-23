@@ -9,7 +9,7 @@
 // still exactly the change, only drawn without its shared lines.
 package linediff
 
-import "zettel/internal/textline"
+import "zettel/daemon/internal/textline"
 
 // Kind says what one diffed line is.
 type Kind int

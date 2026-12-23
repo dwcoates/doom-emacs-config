@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"strings"
 
-	"zettel/internal/dlog"
+	"zettel/daemon/internal/dlog"
 )
 
 // A WORKSPACE ROW WHOSE `dir` IS NOT THE DIRECTORY'S ON-DISK SPELLING is left

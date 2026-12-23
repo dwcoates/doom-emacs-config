@@ -19,7 +19,7 @@ import (
 
 	conversationv1 "zettel/proto/conversation/v1"
 
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/wsm"
 )
 
 // Words is how one failed turn is told.
@@ -157,7 +157,7 @@ func OfApiFailure(failed *conversationv1.ApiRequestFailed) Words {
 		// handle the reader has on what happened.
 		return Words{
 			Sentence: "the vendor reported an error class we do not model yet",
-			Plain:    "the vendor reported an error zettel does not know yet",
+			Plain:    "the vendor reported an error Zettel does not know yet",
 			Cause:    kind.Unmodeled.GetType(),
 			Detail:   kind.Unmodeled.GetType(),
 		}

@@ -9,8 +9,8 @@ import (
 
 	"connectrpc.com/connect"
 
-	"zettel/internal/merge"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/merge"
+	"zettel/daemon/internal/wsm"
 )
 
 // productionDispatch is a decision dispatching one remediation child.

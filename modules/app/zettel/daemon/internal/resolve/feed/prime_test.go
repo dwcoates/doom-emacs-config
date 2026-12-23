@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"zettel/internal/ids"
+	"zettel/daemon/internal/ids"
 )
 
 func TestPrimingReadsAWorkspacesFactsOnce(t *testing.T) {

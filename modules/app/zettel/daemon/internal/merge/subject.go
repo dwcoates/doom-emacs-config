@@ -6,10 +6,10 @@ import (
 	"os"
 	"path/filepath"
 
-	"zettel/internal/dlog"
-	"zettel/internal/gitclient"
-	"zettel/internal/ids"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/gitclient"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/wsm"
 )
 
 // This file resolves a request's SOURCE into what the merge works on: the

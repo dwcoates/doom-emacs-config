@@ -8,9 +8,9 @@ import (
 
 	"zettel/logging/logsite"
 
-	"zettel/internal/dlog"
-	"zettel/internal/ids"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/wsm"
 )
 
 // THE PRODUCTION PAUSE (zettel.v1.UpdateProductionPause; the store's half

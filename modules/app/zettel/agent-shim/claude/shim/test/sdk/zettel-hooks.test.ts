@@ -78,7 +78,7 @@ describe("listAgentsWorkspacesHook", () => {
 
   it("says idle and cold workspaces are missing and how to list and message them", () => {
     expect(LIST_AGENTS_WORKSPACES_NOTE).toBe(
-      "zettel: this list never includes zettel workspaces. A workspace that is open but idle " +
+      "zettel: this list never includes Zettel workspaces. A workspace that is open but idle " +
         "or cold, in any repository, is missing from it, and a peer session listed here may itself be " +
         "a workspace's agent. Never message a workspace with SendMessage. List the open workspaces " +
         "with `~/.claude/skills/zettel-workspaces/zettel workspace list` (one with " +
@@ -102,7 +102,7 @@ describe("listAgentsWorkspacesHook", () => {
 
   it("throws when called for an event it is not registered for", () => {
     expect(() => call(listAgentsWorkspacesHook, preToolUse({ to: "x" }))).toThrow(
-      "shim zettel hooks: a PostToolUse hook ran for PreToolUse",
+      "shim Zettel hooks: a PostToolUse hook ran for PreToolUse",
     );
   });
 
@@ -120,7 +120,7 @@ describe("listAgentsWorkspacesHook", () => {
 });
 
 describe("sendMessageWorkspaceAddressHook", () => {
-  it("refuses a SendMessage to a workspace's zettel address, naming workspace prompt", async () => {
+  it("refuses a SendMessage to a workspace's Zettel address, naming workspace prompt", async () => {
     // Act.
     const output = await call(sendMessageWorkspaceAddressHook, preToolUse({ to: "zettel:torch-human-support-ceac", message: "hi" }));
 
@@ -136,7 +136,7 @@ describe("sendMessageWorkspaceAddressHook", () => {
 
   it("says how the refused workspace is reached", () => {
     expect(workspaceAddressRefusal("torch-human-support-ceac")).toBe(
-      "zettel: 'zettel:torch-human-support-ceac' is the zettel workspace " +
+      "zettel: 'zettel:torch-human-support-ceac' is the Zettel workspace " +
         "torch-human-support-ceac, which SendMessage cannot reach. Message it with " +
         "`~/.claude/skills/zettel-workspaces/zettel workspace prompt torch-human-support-ceac TEXT`, " +
         "which holds the prompt behind its running work, wakes it if it is cold, and shows the send " +
@@ -170,7 +170,7 @@ describe("sendMessageWorkspaceAddressHook", () => {
 
   it("throws when called for an event it is not registered for", () => {
     expect(() => call(sendMessageWorkspaceAddressHook, postToolUse(SEND_MESSAGE_TOOL))).toThrow(
-      "shim zettel hooks: a PreToolUse hook ran for PostToolUse",
+      "shim Zettel hooks: a PreToolUse hook ran for PostToolUse",
     );
   });
 });
@@ -191,7 +191,7 @@ describe("sendMessageFailureHook", () => {
 
   it("names the status and prompt calls for the recipient", () => {
     expect(sendMessageFailureNote("torch-human-support-ceac")).toBe(
-      "zettel: if 'torch-human-support-ceac' is an zettel workspace, SendMessage cannot reach it, " +
+      "zettel: if 'torch-human-support-ceac' is a Zettel workspace, SendMessage cannot reach it, " +
         "and an idle or cold workspace is never among the peer sessions. Look it up with " +
         "`~/.claude/skills/zettel-workspaces/zettel workspace status torch-human-support-ceac` " +
         "(or `workspace list`) and message it with " +
@@ -217,7 +217,7 @@ describe("sendMessageFailureHook", () => {
 
   it("throws when called for an event it is not registered for", () => {
     expect(() => call(sendMessageFailureHook, preToolUse({ to: "x" }))).toThrow(
-      "shim zettel hooks: a PostToolUseFailure hook ran for PreToolUse",
+      "shim Zettel hooks: a PostToolUseFailure hook ran for PreToolUse",
     );
   });
 });
@@ -233,7 +233,7 @@ describe("sendMessageRecipient", () => {
     ["an input that is not an object", "researcher"],
     ["a null input", null],
   ])("throws on %s", (_label, input) => {
-    expect(() => sendMessageRecipient(input)).toThrow("shim zettel hooks: a SendMessage input carries no string `to`");
+    expect(() => sendMessageRecipient(input)).toThrow("shim Zettel hooks: a SendMessage input carries no string `to`");
   });
 
   it("logs the recipient-less input it refused", () => {

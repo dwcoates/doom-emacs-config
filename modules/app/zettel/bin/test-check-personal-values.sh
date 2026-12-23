@@ -181,9 +181,9 @@ test_real_module_is_clean() {
     RUN_RC=$?
     set -e
     if [ "$RUN_RC" -eq 0 ]; then
-        pass "the real zettel module carries no personal value of whoever runs this"
+        pass "the real Zettel module carries no personal value of whoever runs this"
     else
-        fail "the real zettel module carries no personal value of whoever runs this"
+        fail "the real Zettel module carries no personal value of whoever runs this"
         printf '%s\n' "$out" >&2
     fi
 }

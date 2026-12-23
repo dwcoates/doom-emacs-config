@@ -9,7 +9,7 @@ import (
 
 	zettelv1 "zettel/proto/zettel/v1"
 
-	"zettel/internal/prompthandler"
+	"zettel/daemon/internal/prompthandler"
 )
 
 // updateRequest is a submission asking for the update delivery with TEXT.

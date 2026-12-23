@@ -7,7 +7,7 @@ import (
 	"sync"
 	"time"
 
-	"zettel/internal/dlog"
+	"zettel/daemon/internal/dlog"
 )
 
 // THE DAEMON'S OWN RESTART OF THE TEST SERVICE TAKES EVERY RUN THE

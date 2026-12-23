@@ -6,8 +6,8 @@ import (
 
 	"github.com/prometheus/client_golang/prometheus"
 
-	"zettel/internal/sessionwhy"
-	"zettel/internal/shimlife"
+	"zettel/daemon/internal/sessionwhy"
+	"zettel/daemon/internal/shimlife"
 )
 
 // The session series: why each session this daemon holds up is up, read

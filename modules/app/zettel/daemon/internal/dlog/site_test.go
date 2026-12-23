@@ -5,12 +5,12 @@ import (
 	"strings"
 	"testing"
 
-	"zettel/internal/dlog"
+	"zettel/daemon/internal/dlog"
 	"zettel/logging/logsite"
 )
 
 // sitePackage is this test package's path, as a calling function names it.
-const sitePackage = "zettel/internal/dlog_test."
+const sitePackage = "zettel/daemon/internal/dlog_test."
 
 // only answers the one record LOG captured, failing the test otherwise.
 func only(t *testing.T, log *dlog.TestLogger) dlog.Record {

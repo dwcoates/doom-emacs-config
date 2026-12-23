@@ -10,11 +10,11 @@ import (
 	"sync"
 	"time"
 
-	"zettel/internal/dlog"
-	"zettel/internal/ids"
-	"zettel/internal/keyedmutex"
-	"zettel/internal/lifecycleconfig"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/keyedmutex"
+	"zettel/daemon/internal/lifecycleconfig"
+	"zettel/daemon/internal/wsm"
 
 	"zettel/testrun/seatwait"
 )

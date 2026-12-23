@@ -10,12 +10,12 @@ import (
 	conversationv1 "zettel/proto/conversation/v1"
 	frontendv1 "zettel/proto/frontend/v1"
 
-	"zettel/internal/feedid"
-	"zettel/internal/ids"
-	"zettel/internal/prose"
-	"zettel/internal/resolve/holds"
-	"zettel/internal/sessionwatcher"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/feedid"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/prose"
+	"zettel/daemon/internal/resolve/holds"
+	"zettel/daemon/internal/sessionwatcher"
+	"zettel/daemon/internal/wsm"
 )
 
 // THE HELD SECTION (held.go): what has not yet settled into the root feed's

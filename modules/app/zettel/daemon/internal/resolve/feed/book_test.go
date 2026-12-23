@@ -12,9 +12,9 @@ import (
 	conversationv1 "zettel/proto/conversation/v1"
 	frontendv1 "zettel/proto/frontend/v1"
 
-	"zettel/internal/ctxend"
-	"zettel/internal/feedid"
-	"zettel/internal/ids"
+	"zettel/daemon/internal/ctxend"
+	"zettel/daemon/internal/feedid"
+	"zettel/daemon/internal/ids"
 )
 
 // ---- the fake store ----

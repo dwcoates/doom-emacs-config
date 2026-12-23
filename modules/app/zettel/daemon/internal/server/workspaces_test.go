@@ -17,16 +17,16 @@ import (
 	workspacev1 "zettel/proto/workspace/v1"
 	zettelv1 "zettel/proto/zettel/v1"
 
-	"zettel/internal/dlog"
-	"zettel/internal/features"
-	"zettel/internal/ids"
-	"zettel/internal/lifecycleconfig"
-	"zettel/internal/merge"
-	"zettel/internal/promptqueue"
-	"zettel/internal/refusalarm"
-	"zettel/internal/semver"
-	"zettel/internal/workspace"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/features"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/lifecycleconfig"
+	"zettel/daemon/internal/merge"
+	"zettel/daemon/internal/promptqueue"
+	"zettel/daemon/internal/refusalarm"
+	"zettel/daemon/internal/semver"
+	"zettel/daemon/internal/workspace"
+	"zettel/daemon/internal/wsm"
 )
 
 // TestUnknownWorkspaceIsRefusedByArm pins that a ref naming an id the registry

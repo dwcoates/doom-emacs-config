@@ -19,10 +19,10 @@ import (
 	"golang.org/x/net/http2/h2c"
 	"google.golang.org/protobuf/reflect/protoreflect"
 
-	"zettel/internal/ctxend"
-	"zettel/internal/dlog"
-	"zettel/internal/inflight"
-	"zettel/internal/publish"
+	"zettel/daemon/internal/ctxend"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/inflight"
+	"zettel/daemon/internal/publish"
 )
 
 // RequestGate is what an orderly exit waits on before it stops serving: the

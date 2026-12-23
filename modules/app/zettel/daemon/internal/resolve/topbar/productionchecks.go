@@ -6,8 +6,8 @@ import (
 	frontendv1 "zettel/proto/frontend/v1"
 	workspacev1 "zettel/proto/workspace/v1"
 
-	"zettel/internal/dlog"
-	"zettel/internal/ids"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ids"
 )
 
 // THE PRODUCTION-CHECKS CHIP is the daemon's view of the workspace's

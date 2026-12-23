@@ -8,7 +8,7 @@ import (
 
 	zettelv1 "zettel/proto/zettel/v1"
 
-	"zettel/internal/buildid"
+	"zettel/daemon/internal/buildid"
 )
 
 // installedWebapp is the harness's installed webapp build.

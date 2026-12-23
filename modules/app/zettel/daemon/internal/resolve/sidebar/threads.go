@@ -5,7 +5,7 @@ import (
 
 	frontendv1 "zettel/proto/frontend/v1"
 
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/wsm"
 )
 
 // THE SIDEBAR'S APPS: Zettel's workspaces and learn's chat threads. The

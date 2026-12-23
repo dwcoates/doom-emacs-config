@@ -147,9 +147,9 @@ fi
 if grep -q '"pid":101,"cpu_s":1.50,"rss_kb":51200,"name":"daemon"' "$W/root/$session/samples.jsonl" &&
     grep -q '"pid":404,"cpu_s":62.00,"rss_kb":20480,"name":"shim"' "$W/root/$session/samples.jsonl" &&
     ! grep -q '"pid":505' "$W/root/$session/samples.jsonl"; then
-    pass "the sampler records every zettel process and nothing else"
+    pass "the sampler records every Zettel process and nothing else"
 else
-    fail "the sampler records every zettel process and nothing else" "$(cat "$W/root/$session/samples.jsonl" 2>&1)"
+    fail "the sampler records every Zettel process and nothing else" "$(cat "$W/root/$session/samples.jsonl" 2>&1)"
 fi
 
 # --- start refusals ------------------------------------------------------------

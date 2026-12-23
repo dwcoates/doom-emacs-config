@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"zettel/internal/dlog"
+	"zettel/daemon/internal/dlog"
 )
 
 func TestOpeningPhasesFieldsAreEachPhaseInMilliseconds(t *testing.T) {

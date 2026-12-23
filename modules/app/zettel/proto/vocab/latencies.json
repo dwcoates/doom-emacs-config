@@ -2,7 +2,7 @@
   "_comment": [
     "THE cross-runtime latency vocabulary (docs/PLAN-runtime-metrics.md,",
     "docs/protobuf-design/runtime-metrics.md). Every user-facing latency",
-    "zettel measures is named here once, with where it starts and ends,",
+    "Zettel measures is named here once, with where it starts and ends,",
     "which runtime measures it, how soon it is felt, and how it is bucketed.",
     "",
     "Readers, each of which asserts its own table against this file:",

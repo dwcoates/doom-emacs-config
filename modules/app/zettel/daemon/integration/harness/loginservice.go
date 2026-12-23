@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"zettel/integration/grantedclock"
-	"zettel/internal/loginrpc"
+	"zettel/daemon/integration/grantedclock"
+	"zettel/daemon/internal/loginrpc"
 )
 
 // EVERY DAEMON'S LOGIN VERBS PASS THROUGH TO A REAL LOGIN SERVICE OF ITS TEST,

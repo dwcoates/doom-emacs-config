@@ -15,7 +15,7 @@ import (
 
 	testrunv1 "zettel/proto/testrun/v1"
 
-	"zettel/internal/shellword"
+	"zettel/daemon/internal/shellword"
 )
 
 // Of answers every case SELS name, each its own selection, in order: one

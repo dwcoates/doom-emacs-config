@@ -20,9 +20,9 @@ import (
 	conversationv1 "zettel/proto/conversation/v1"
 	shimv1 "zettel/proto/shim/v1"
 
-	"zettel/internal/ids"
-	"zettel/internal/proflabel"
-	"zettel/internal/shimclient"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/proflabel"
+	"zettel/daemon/internal/shimclient"
 )
 
 // waitDeadline bounds every wait the fake makes on its test's behalf.

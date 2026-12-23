@@ -9,9 +9,9 @@ import (
 
 	"google.golang.org/protobuf/proto"
 
-	"zettel/internal/dlog"
-	"zettel/internal/feedid"
-	"zettel/internal/feedorder"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/feedid"
+	"zettel/daemon/internal/feedorder"
 )
 
 // storedPromptCarrying is the stored row id and row of a prompt row of ws-1's

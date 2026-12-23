@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"zettel/internal/prompts"
+	"zettel/daemon/internal/prompts"
 )
 
 // testPolicy is the policy source the decoration unit tests read from. The

@@ -13,8 +13,8 @@ package desktopnotify
 import (
 	"errors"
 
-	"zettel/internal/dlog"
-	"zettel/internal/streamslot"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/streamslot"
 )
 
 // opFocus is the operation Emacs's focus records carry.

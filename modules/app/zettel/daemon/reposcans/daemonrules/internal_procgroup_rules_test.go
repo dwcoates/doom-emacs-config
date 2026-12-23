@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
+	"zettel/daemon/reposcans/internal/sourcescan"
 	"zettel/logging/procstat"
-	"zettel/reposcans/internal/sourcescan"
 )
 
 // internalProcgroupDir is the package these rules hold, under the daemon module's root.

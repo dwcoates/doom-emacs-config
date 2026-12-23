@@ -121,7 +121,7 @@ func TestEnsureInvestigationFailsWithoutADaemon(t *testing.T) {
 	_, err := m.EnsureInvestigation(inv, leakTrouble)
 
 	// Assert
-	if err == nil || !strings.Contains(err.Error(), "no zettel daemon serves") || len(f.dispatched) != 0 {
+	if err == nil || !strings.Contains(err.Error(), "no Zettel daemon serves") || len(f.dispatched) != 0 {
 		t.Fatalf("EnsureInvestigation = %v with %d dispatches; want the missing daemon named", err, len(f.dispatched))
 	}
 }

@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"zettel/internal/dlog"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/wsm"
 )
 
 // fakeStatusChangeWriter records SetStatusChangedAt calls and answers err.

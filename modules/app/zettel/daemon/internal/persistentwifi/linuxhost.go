@@ -15,9 +15,9 @@ import (
 
 	persistentwifiv1 "zettel/proto/persistentwifi/v1"
 
-	"zettel/internal/childproc"
-	"zettel/internal/dlog"
-	"zettel/internal/inflight"
+	"zettel/daemon/internal/childproc"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/inflight"
 )
 
 // LINUX IS UNTESTED ON A REAL LAPTOP (owner ruling, 2026-11-14): no Linux
@@ -73,7 +73,7 @@ func LinuxToolsIn(dir string) LinuxTools {
 
 // inhibitorWho names Zettel's inhibitor in logind's list, which is how
 // every daemon finds the one that holds the mode.
-const inhibitorWho = "zettel persistent wifi"
+const inhibitorWho = "Zettel persistent wifi"
 
 // inhibitorWhat is what the inhibitor blocks: sleep, and logind's own
 // handling of the lid switch, so a closed lid neither suspends the machine

@@ -13,11 +13,11 @@ import (
 	frontendv1 "zettel/proto/frontend/v1"
 	zettelv1 "zettel/proto/zettel/v1"
 
-	"zettel/internal/dlog"
-	"zettel/internal/envc"
-	"zettel/internal/loginrpc"
-	"zettel/internal/merge"
-	"zettel/internal/workspace"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/envc"
+	"zettel/daemon/internal/loginrpc"
+	"zettel/daemon/internal/merge"
+	"zettel/daemon/internal/workspace"
 )
 
 // TestOpenLoginAnswersTheConfigDir pins that the caller learns which account

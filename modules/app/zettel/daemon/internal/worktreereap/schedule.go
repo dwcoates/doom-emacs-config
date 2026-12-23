@@ -4,8 +4,8 @@ import (
 	"context"
 	"errors"
 
-	"zettel/internal/clock"
-	"zettel/internal/dlog"
+	"zettel/daemon/internal/clock"
+	"zettel/daemon/internal/dlog"
 )
 
 // Run drives the schedule for the daemon's whole serving lifetime: the

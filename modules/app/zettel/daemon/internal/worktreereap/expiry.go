@@ -12,8 +12,8 @@ import (
 	"strings"
 	"time"
 
-	"zettel/internal/ids"
-	"zettel/internal/wsrecord"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/wsrecord"
 )
 
 // THE EXPIRY RULE. A linked worktree that survived every safety gate but is

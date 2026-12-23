@@ -87,7 +87,7 @@ live at a time per implementer.
   (and a bubble's sub-feed), `TurnId` names a turn, `WorkspaceRef.id` names a
   workspace, `FeedWatchToken` names an opened tail. Echo them verbatim; never
   parse or construct one.
-- EVERY CLICK IS AN zettel RPC with plain fields; refusals (`<Method>Error`
+- EVERY CLICK IS A zettel RPC with plain fields; refusals (`<Method>Error`
   arms — TYPED since landing 4: a `cause` oneof with the cross-cutting four on every
   per-workspace rpc — unknown_workspace, workspace_ref_mismatch{registry_dir},
   transferring_away{address}, not_yet_adopted — plus per-rpc arms; render EVERY arm as

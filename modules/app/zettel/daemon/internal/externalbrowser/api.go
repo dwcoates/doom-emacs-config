@@ -19,8 +19,8 @@ import (
 	"os/exec"
 	"time"
 
-	"zettel/internal/dlog"
-	"zettel/internal/unconfigured"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/unconfigured"
 )
 
 // EnvBrowserCmd overrides the launcher command. It is the operator/test knob

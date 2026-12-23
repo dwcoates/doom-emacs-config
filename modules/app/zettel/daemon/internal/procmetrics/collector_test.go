@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"zettel/internal/clock/clocktest"
-	"zettel/internal/dlog"
+	"zettel/daemon/internal/clock/clocktest"
+	"zettel/daemon/internal/dlog"
 
 	"github.com/prometheus/client_golang/prometheus"
 	dto "github.com/prometheus/client_model/go"

@@ -9,9 +9,9 @@ import (
 	"path/filepath"
 	"regexp"
 
-	"zettel/internal/dlog"
-	"zettel/internal/gitclient"
-	"zettel/internal/refusalarm"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/gitclient"
+	"zettel/daemon/internal/refusalarm"
 )
 
 // opCreateProject is the operation every record CreateProject writes is filed

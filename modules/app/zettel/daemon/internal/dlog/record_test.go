@@ -248,7 +248,7 @@ func TestASiteRecordIsKeyedByTheFunctionThatMadeItsMessage(t *testing.T) {
 	rec := newSiteRecord(time.Now(), RuntimeDaemon, LevelError, "daemon.dlog.test", logsite.Msg("a sink failed"), nil, 42)
 
 	// Assert.
-	if want := logsite.Key(RuntimeDaemon, "zettel/internal/dlog.TestASiteRecordIsKeyedByTheFunctionThatMadeItsMessage", "a sink failed"); rec.Site != want {
+	if want := logsite.Key(RuntimeDaemon, "zettel/daemon/internal/dlog.TestASiteRecordIsKeyedByTheFunctionThatMadeItsMessage", "a sink failed"); rec.Site != want {
 		t.Fatalf("site = %s, want %s", rec.Site, want)
 	}
 }

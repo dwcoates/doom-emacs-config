@@ -8,7 +8,7 @@ import (
 	conversationv1 "zettel/proto/conversation/v1"
 	frontendv1 "zettel/proto/frontend/v1"
 
-	"zettel/internal/replyquote"
+	"zettel/daemon/internal/replyquote"
 )
 
 // A COMPOSER'S ENTRIES target responses by the rule a sent prompt's entries

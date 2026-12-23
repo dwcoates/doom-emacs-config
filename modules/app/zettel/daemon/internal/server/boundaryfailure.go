@@ -1,7 +1,7 @@
 package server
 
 import (
-	"zettel/internal/ctxend"
+	"zettel/daemon/internal/ctxend"
 
 	"connectrpc.com/connect"
 )

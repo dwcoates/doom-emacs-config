@@ -76,17 +76,17 @@ func TestGroup(t *testing.T) {
 			in: "goroutine 7 [select, 3 minutes]:\n" +
 				"database/sql.(*DB).conn(0x1401226f790, {0x105c22288, 0x1401185e660}, 0x1)\n" +
 				"\t/go/src/database/sql/sql.go:1369 +0x49c\n" +
-				"created by zettel/internal/server.start in goroutine 291\n" +
+				"created by zettel/daemon/internal/server.start in goroutine 291\n" +
 				"\t/src/server.go:10 +0x28\n\n" +
 				"goroutine 9 [select]:\n" +
 				"database/sql.(*DB).conn(0x1401226f790, {0x105c22288?, 0x14015c97f50?}, 0x1)\n" +
 				"\t/go/src/database/sql/sql.go:1369 +0x4a0\n" +
-				"created by zettel/internal/server.start in goroutine 4599\n" +
+				"created by zettel/daemon/internal/server.start in goroutine 4599\n" +
 				"\t/src/server.go:10 +0x30",
 			want: "2 goroutines [select]: 7, 9\n" +
 				"database/sql.(*DB).conn(...)\n" +
 				"\t/go/src/database/sql/sql.go:1369\n" +
-				"created by zettel/internal/server.start\n" +
+				"created by zettel/daemon/internal/server.start\n" +
 				"\t/src/server.go:10",
 		},
 		{

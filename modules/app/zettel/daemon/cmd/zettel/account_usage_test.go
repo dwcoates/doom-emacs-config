@@ -5,7 +5,7 @@ import (
 	"errors"
 	"testing"
 
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/wsm"
 )
 
 // fakeUsageWriter records SetAccountUsage calls and answers err.

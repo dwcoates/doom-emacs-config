@@ -6,10 +6,10 @@ import (
 
 	"github.com/prometheus/client_golang/prometheus"
 
-	"zettel/internal/dlog"
-	"zettel/internal/ids"
-	"zettel/internal/pageheld"
-	"zettel/internal/sessionwhy"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/pageheld"
+	"zettel/daemon/internal/sessionwhy"
 
 	"zettel/logging/causelog"
 )

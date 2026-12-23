@@ -7,7 +7,7 @@ import (
 	"slices"
 	"testing"
 
-	"zettel/internal/kernelevent"
+	"zettel/daemon/internal/kernelevent"
 )
 
 // awaitChange answers true once check holds, checking now and again at every

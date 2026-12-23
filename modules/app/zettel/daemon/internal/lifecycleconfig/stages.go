@@ -145,7 +145,7 @@ const (
 // only post a forwarded thread gets.
 func SlackForwardPrompt(thread, name string) string {
 	return "This prompt forwards a Slack message to this workspace: " + thread + ". " +
-		"Post one brief reply in that message's thread, in your own words, saying that the zettel workspace `" + name + "` has picked it up. " +
+		"Post one brief reply in that message's thread, in your own words, saying that the Zettel workspace `" + name + "` has picked it up. " +
 		"Post it with the send-to-slack skill, and post nothing else there unless the work calls for it."
 }
 
@@ -168,7 +168,7 @@ func (b Builtins) defaultHooks(stage Stage, kind Originator) []*repoconfigv1.Hoo
 		return []*repoconfigv1.Hook{PromptHook(DefaultFinishPrompt)}
 	case StagePostDeploy:
 		if b.CheckoutRoot == "" {
-			panic("lifecycleconfig: the post-deploy default asked for with no zettel checkout to find its script in")
+			panic("lifecycleconfig: the post-deploy default asked for with no Zettel checkout to find its script in")
 		}
 		return []*repoconfigv1.Hook{ScriptHook(filepath.Join(b.CheckoutRoot, DefaultPostDeployScript), DefaultPostDeployTimeoutSeconds)}
 	}

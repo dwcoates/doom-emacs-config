@@ -6,9 +6,9 @@ import (
 	conversationv1 "zettel/proto/conversation/v1"
 	frontendv1 "zettel/proto/frontend/v1"
 
-	kinds "zettel/internal/detachedkindtest"
-	"zettel/internal/feedid"
-	"zettel/internal/sessionwatcher"
+	kinds "zettel/daemon/internal/detachedkindtest"
+	"zettel/daemon/internal/feedid"
+	"zettel/daemon/internal/sessionwatcher"
 )
 
 // watchedCommand is the start a command monitor is armed with.

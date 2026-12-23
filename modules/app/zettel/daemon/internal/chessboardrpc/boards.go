@@ -15,10 +15,10 @@ import (
 	"zettel/proto/chessboard/v1/chessboardv1connect"
 	frontendv1 "zettel/proto/frontend/v1"
 
-	"zettel/internal/dlog"
-	"zettel/internal/h2cclient"
-	"zettel/internal/inflight"
-	"zettel/internal/unconfigured"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/h2cclient"
+	"zettel/daemon/internal/inflight"
+	"zettel/daemon/internal/unconfigured"
 )
 
 // EnvSocket overrides the service socket's default path, so a test harness

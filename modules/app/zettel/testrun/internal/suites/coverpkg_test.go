@@ -17,7 +17,7 @@ func systemTree(t *testing.T) Layout {
 	t.Helper()
 	root := t.TempDir()
 	mods := map[string]string{
-		"daemon":                         "module zettel\n\ngo 1.24\n\nrequire (\n\tzettel/logging v0.0.0 // indirect\n\tzettel/proto v0.0.0\n)\n",
+		"daemon":                         "module zettel/daemon\n\ngo 1.24\n\nrequire (\n\tzettel/logging v0.0.0 // indirect\n\tzettel/proto v0.0.0\n)\n",
 		"agent-shim/claude/shim-sidecar": "module zettel/shim-claude-sidecar\n\nrequire zettel/shim-lock v0.0.0\n",
 		"agent-shim/shim-store":          "module zettel/shim-store\n",
 		"agent-shim/shim-lock":           "module zettel/shim-lock\n",
@@ -49,7 +49,7 @@ func TestGoModFileReadsTheModuleAndItsRequires(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if module != "zettel" || !reflect.DeepEqual(requires, []string{"zettel/logging", "zettel/proto"}) {
+	if module != "zettel/daemon" || !reflect.DeepEqual(requires, []string{"zettel/logging", "zettel/proto"}) {
 		t.Fatalf("module %q, requires %v", module, requires)
 	}
 }
@@ -91,7 +91,7 @@ func TestSystemModulesMapsEveryGoCoverageSystem(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := map[string]string{
-		"zettel": "daemon", "zettel/shim-claude-sidecar": "sidecar", "zettel/shim-store": "store",
+		"zettel/daemon": "daemon", "zettel/shim-claude-sidecar": "sidecar", "zettel/shim-store": "store",
 		"zettel/shim-lock": "lock", "zettel/vendor-holder": "vendor-holder", "zettel/logging": "logging", "zettel/protohelpers": "protohelpers",
 	}
 	if !reflect.DeepEqual(got, want) {

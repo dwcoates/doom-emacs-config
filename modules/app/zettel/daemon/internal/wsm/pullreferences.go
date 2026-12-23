@@ -5,8 +5,8 @@ import (
 	"database/sql"
 	"time"
 
-	"zettel/internal/dlog"
-	"zettel/internal/pullrefs"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/pullrefs"
 )
 
 // pullReferencesDDL is the layout-136 addition: every pull request a

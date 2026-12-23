@@ -7,7 +7,7 @@ import (
 
 	conversationv1 "zettel/proto/conversation/v1"
 
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/wsm"
 )
 
 func failureOf(arm any) *conversationv1.AgentFailure {
@@ -171,7 +171,7 @@ func TestOfApiFailureWordsEveryClass(t *testing.T) {
 		{name: "max output tokens", kind: &conversationv1.ApiRequestFailed_MaxOutputTokens{MaxOutputTokens: &conversationv1.ApiMaxOutputTokens{}},
 			want: Words{Sentence: "the request asked for more output than the model will produce", Cause: "max_output_tokens", Detail: "max output tokens"}},
 		{name: "unmodeled keeps the vendor's class verbatim", kind: &conversationv1.ApiRequestFailed_Unmodeled{Unmodeled: &conversationv1.ApiUnmodeledError{Type: "quota_exceeded_v2"}},
-			want: Words{Sentence: "the vendor reported an error class we do not model yet", Plain: "the vendor reported an error zettel does not know yet", Cause: "quota_exceeded_v2", Detail: "quota_exceeded_v2"}},
+			want: Words{Sentence: "the vendor reported an error class we do not model yet", Plain: "the vendor reported an error Zettel does not know yet", Cause: "quota_exceeded_v2", Detail: "quota_exceeded_v2"}},
 		{name: "unreachable names the socket's code", kind: &conversationv1.ApiRequestFailed_Unreachable{Unreachable: &conversationv1.ApiUnreachable{Code: "ECONNRESET"}},
 			want: Words{Sentence: "the connection to the API failed (ECONNRESET)", Plain: "the connection to the API failed", Cause: "unreachable", Detail: "unreachable"}},
 		{name: "unreachable with no code", kind: &conversationv1.ApiRequestFailed_Unreachable{Unreachable: &conversationv1.ApiUnreachable{}},

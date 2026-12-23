@@ -5,7 +5,7 @@ import (
 	"errors"
 	"testing"
 
-	"zettel/internal/ids"
+	"zettel/daemon/internal/ids"
 )
 
 // TestInflightAcquireTakesAFreeKeyAtOnce pins the ordinary case: nothing else

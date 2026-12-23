@@ -3,9 +3,9 @@ package merge
 import (
 	"errors"
 	"fmt"
-	"zettel/internal/dlog"
+	"zettel/daemon/internal/dlog"
 
-	"zettel/internal/ids"
+	"zettel/daemon/internal/ids"
 	"zettel/logging/logsite"
 )
 

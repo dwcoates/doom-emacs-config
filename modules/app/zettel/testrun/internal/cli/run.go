@@ -784,10 +784,10 @@ func FinishRecord(d Deps, moduleRoot, recordOut string) int {
 // ones it did not select.
 func printClosing(log *run.Log, a Args) {
 	if len(a.Selected) == 0 {
-		log.Infof("all zettel test suites passed")
+		log.Infof("all Zettel test suites passed")
 		return
 	}
-	log.Infof("selected zettel suites passed: %s", strings.Join(a.Selected, " "))
+	log.Infof("selected Zettel suites passed: %s", strings.Join(a.Selected, " "))
 	var skipped []string
 	for _, s := range roster.Suites {
 		if !a.Selects(s.Name) {

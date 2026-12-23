@@ -76,7 +76,7 @@ after it."
 
 (defvar zettel-workspace-prompt-entries--library-dir
   (expand-file-name ".cache/zettel/tree-sitter" "~")
-  "Where the built grammar library lives, zettel's own.
+  "Where the built grammar library lives, Zettel's own.
 It is put on `treesit-extra-load-path', never the user's own grammar dir.")
 
 (defvar zettel-workspace-prompt-entries--compiler "cc"
@@ -279,7 +279,7 @@ wears `zettel-workspace-prompt-entry-unanswered'; every other label
 
 (defun zettel-workspace-prompt-entries--host-updated (ws _host)
   "Re-mark WS's composer after a host push, which may move what answers nothing.
-An `zettel-workspace-host-update-functions' entry."
+A `zettel-workspace-host-update-functions' entry."
   (let ((buf (zettel-workspace--input-buffer ws)))
     (when (buffer-live-p buf)
       (with-current-buffer buf

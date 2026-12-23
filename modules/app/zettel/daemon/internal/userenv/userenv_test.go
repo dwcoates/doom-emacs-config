@@ -38,7 +38,7 @@ func TestSettingNamesAreTheManifestsEnvRequirements(t *testing.T) {
 	got, err := SettingNames(write(t, "requirements.json", manifest))
 
 	// Assert
-	if err != nil || !slices.Equal(got, []string{"ZETTEL_PERSISTENT_WIFI_HOTSPOT", "MULTI_REPO_ROOT"}) {
+	if err != nil || !slices.Equal(got, []string{"MULTI_REPO_ROOT", "ZETTEL_PERSISTENT_WIFI_HOTSPOT"}) {
 		t.Fatalf("SettingNames = %v, %v; want the two env requirements", got, err)
 	}
 }

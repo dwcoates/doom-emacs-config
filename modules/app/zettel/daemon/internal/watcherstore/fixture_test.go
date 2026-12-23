@@ -6,10 +6,10 @@ import (
 	"testing"
 	"time"
 
-	"zettel/internal/dlog"
-	"zettel/internal/tempdirs"
-	"zettel/internal/watcherstore/watcherstoretest"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/tempdirs"
+	"zettel/daemon/internal/watcherstore/watcherstoretest"
+	"zettel/daemon/internal/wsm"
 )
 
 // THE DAEMON'S SIDE OF EVERY CASE IS THE REAL STATE STORE

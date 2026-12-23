@@ -11,10 +11,10 @@ import (
 
 	"google.golang.org/protobuf/proto"
 
-	"zettel/internal/feedid"
-	"zettel/internal/feedorder"
-	"zettel/internal/ids"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/feedid"
+	"zettel/daemon/internal/feedorder"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/wsm"
 )
 
 // ---- helpers: entries stated at a conversation place ----

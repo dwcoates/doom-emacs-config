@@ -7,7 +7,7 @@ import (
 	conversationv1 "zettel/proto/conversation/v1"
 	zettelv1 "zettel/proto/zettel/v1"
 
-	"zettel/internal/dlog"
+	"zettel/daemon/internal/dlog"
 )
 
 // THE HOST VIEW'S ASK: the root feed's oldest standing card, projected onto

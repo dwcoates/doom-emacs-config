@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	"zettel/internal/recordlock"
-	"zettel/internal/recordlock/locktest"
+	"zettel/daemon/internal/recordlock"
+	"zettel/daemon/internal/recordlock/locktest"
 )
 
 // The record locks' guarantees are about OTHER processes, so these cases run

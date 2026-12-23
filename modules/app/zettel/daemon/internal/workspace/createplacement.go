@@ -5,9 +5,9 @@ import (
 	"errors"
 	"fmt"
 
-	"zettel/internal/dlog"
-	"zettel/internal/lifecycleconfig"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/lifecycleconfig"
+	"zettel/daemon/internal/wsm"
 )
 
 // The arm names a create's placement is refused under

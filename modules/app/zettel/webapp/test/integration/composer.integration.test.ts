@@ -450,7 +450,7 @@ describe("the bubble composer's gate", () => {
     ).toBe(false);
   });
 
-  it("re-opens when the footer leaves an zettel fault", async () => {
+  it("re-opens when the footer leaves a Zettel fault", async () => {
     // Arrange
     await withBubble("zettelFault");
     // Act

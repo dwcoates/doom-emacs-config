@@ -594,7 +594,7 @@ describe("the connectivity glyph's session dropdown", () => {
       }).connectivity,
     });
 
-  it("opens zettel's session from the glyph, not the account options", () => {
+  it("opens Zettel's session from the glyph, not the account options", () => {
     // ARRANGE
     const { host, tc } = topbarContext();
     host.append(drawTopbarView(withSession(), tc));

@@ -6,8 +6,8 @@ import (
 	frontendv1 "zettel/proto/frontend/v1"
 	"zettel/protohelpers/rosterwalk"
 
-	"zettel/internal/dlog"
-	"zettel/internal/ids"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ids"
 )
 
 // THE NUMBER KEYS' NARROWING (docs/protobuf-design/2026-12-05-narrowed-keys.md;

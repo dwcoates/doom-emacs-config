@@ -143,7 +143,7 @@ gui."
 (defun zettel-workspace-register-frontend (frontend)
   "Register FRONTEND in `zettel-workspace--frontends', replacing any same-named
 one.
-Signals when FRONTEND is not an `zettel-workspace-frontend' struct or a
+Signals when FRONTEND is not a `zettel-workspace-frontend' struct or a
 required slot is missing — a partially-defined frontend is a bug, not
 a configuration to cope with."
   (unless (zettel-workspace-frontend-p frontend)

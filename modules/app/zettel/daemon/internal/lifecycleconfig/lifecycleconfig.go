@@ -25,7 +25,7 @@ import (
 	"go.yaml.in/yaml/v3"
 	"google.golang.org/protobuf/encoding/protojson"
 
-	"zettel/internal/gitlayout"
+	"zettel/daemon/internal/gitlayout"
 )
 
 // Rel is the config's path relative to a repository's main checkout root, as

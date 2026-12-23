@@ -6,10 +6,10 @@ import (
 	"errors"
 	"fmt"
 
-	"zettel/internal/dlog"
-	"zettel/internal/gnsurl"
-	"zettel/internal/slacklink"
-	"zettel/internal/sqlrows"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/gnsurl"
+	"zettel/daemon/internal/slacklink"
+	"zettel/daemon/internal/sqlrows"
 )
 
 // workspaceLinksDDL is the layout-85 addition: every link an agent stored for

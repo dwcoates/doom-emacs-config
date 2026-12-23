@@ -5,8 +5,8 @@ import (
 
 	zettelv1 "zettel/proto/zettel/v1"
 
-	"zettel/internal/outputtext"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/outputtext"
+	"zettel/daemon/internal/wsm"
 )
 
 // The steps a `deploy_failed` fault names, spelled as DaemonFaultDeployFailed's

@@ -9,11 +9,11 @@ import (
 	conversationv1 "zettel/proto/conversation/v1"
 	shimv1 "zettel/proto/shim/v1"
 
-	"zettel/internal/dlog"
-	"zettel/internal/ids"
-	"zettel/internal/lifecycle/ordinary"
-	"zettel/internal/lifecycle/remote"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/lifecycle/ordinary"
+	"zettel/daemon/internal/lifecycle/remote"
+	"zettel/daemon/internal/wsm"
 )
 
 type fakeStandings struct {

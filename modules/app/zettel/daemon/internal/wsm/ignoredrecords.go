@@ -8,8 +8,8 @@ import (
 	"strings"
 	"time"
 
-	"zettel/internal/dlog"
-	"zettel/internal/sqlrows"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/sqlrows"
 )
 
 // THE RECORDS THE DEPLOY CHECKS LEAVE OUT (owner ruling, 2026-11-19). A

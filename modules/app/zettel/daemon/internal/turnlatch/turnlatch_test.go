@@ -3,8 +3,8 @@ package turnlatch
 import (
 	"testing"
 
-	"zettel/internal/ids"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/wsm"
 )
 
 // isClosed reports whether LATCH is closed.

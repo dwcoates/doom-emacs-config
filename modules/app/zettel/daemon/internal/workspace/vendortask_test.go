@@ -8,7 +8,7 @@ import (
 	conversationv1 "zettel/proto/conversation/v1"
 	shimv1 "zettel/proto/shim/v1"
 
-	"zettel/internal/resolve/feed"
+	"zettel/daemon/internal/resolve/feed"
 )
 
 // fakeVendorTaskResolver answers one scripted ResolveVendorTask and records the

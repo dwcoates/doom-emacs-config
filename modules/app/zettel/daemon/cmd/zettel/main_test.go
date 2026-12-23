@@ -11,12 +11,12 @@ import (
 	"testing"
 	"time"
 
-	"zettel/internal/account"
-	"zettel/internal/audiooutput"
-	"zettel/internal/daemonaddr"
-	"zettel/internal/merge"
-	"zettel/internal/wifirpc"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/account"
+	"zettel/daemon/internal/audiooutput"
+	"zettel/daemon/internal/daemonaddr"
+	"zettel/daemon/internal/merge"
+	"zettel/daemon/internal/wifirpc"
+	"zettel/daemon/internal/wsm"
 )
 
 // TestTheChessboardSocketPrecedence pins the chess board service's socket's

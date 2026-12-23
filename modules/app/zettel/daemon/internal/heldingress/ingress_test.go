@@ -14,16 +14,16 @@ import (
 
 	conversationv1 "zettel/proto/conversation/v1"
 
-	"zettel/internal/bounce"
-	"zettel/internal/dlog"
-	"zettel/internal/feedid"
-	"zettel/internal/ids"
-	"zettel/internal/kernelevent"
-	"zettel/internal/prompthandler"
-	"zettel/internal/promptqueue"
-	"zettel/internal/recordlock"
-	"zettel/internal/resolve/holds"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/bounce"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/feedid"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/kernelevent"
+	"zettel/daemon/internal/prompthandler"
+	"zettel/daemon/internal/promptqueue"
+	"zettel/daemon/internal/recordlock"
+	"zettel/daemon/internal/resolve/holds"
+	"zettel/daemon/internal/wsm"
 )
 
 func TestNewRefusesAMissingCollaborator(t *testing.T) {

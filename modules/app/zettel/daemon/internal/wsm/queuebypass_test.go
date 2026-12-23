@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"zettel/internal/dlog"
+	"zettel/daemon/internal/dlog"
 )
 
 // swappedOnce answers a store holding one workspace whose queue conversation

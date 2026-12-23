@@ -22,7 +22,7 @@
   - A lead is never filed, and the merge queue's space is joined only by
     joining the queue (`/zettel-merge-queue`), never by a filing. Read the
     printed arm of any refusal.
-- NAMES: every name an `zettel` verb takes may be a space's name, which
+- NAMES: every name a `zettel` verb takes may be a space's name, which
   reaches its lead: a repository's name from any repository; `merge queue`,
   the one-shots' name and a subsection's name within the calling workspace's
   repository (within the filed or created workspace's repository for

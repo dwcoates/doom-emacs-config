@@ -10,8 +10,8 @@ import (
 	workspacev1 "zettel/proto/workspace/v1"
 	zettelv1 "zettel/proto/zettel/v1"
 
-	"zettel/internal/merge"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/merge"
+	"zettel/daemon/internal/wsm"
 )
 
 // landingAt is a landing of HEAD by PATH at second AT.

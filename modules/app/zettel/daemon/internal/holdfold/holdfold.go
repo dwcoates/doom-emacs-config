@@ -14,11 +14,11 @@ import (
 
 	conversationv1 "zettel/proto/conversation/v1"
 
-	"zettel/internal/feedid"
-	"zettel/internal/ids"
-	"zettel/internal/promptorigin"
-	"zettel/internal/sessioncommand"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/feedid"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/promptorigin"
+	"zettel/daemon/internal/sessioncommand"
+	"zettel/daemon/internal/wsm"
 )
 
 // SaidText renders a submission's text: the text blocks, joined by a newline.

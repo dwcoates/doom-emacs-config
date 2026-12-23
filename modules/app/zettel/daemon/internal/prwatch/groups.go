@@ -1,6 +1,6 @@
 package prwatch
 
-import "zettel/internal/watcherstore"
+import "zettel/daemon/internal/watcherstore"
 
 // grouped is ITEMS grouped under KEY, each as VALUE spells it, with the keys
 // in the order each first appears: how a tick reads every subject once for

@@ -5,14 +5,14 @@ import (
 
 	frontendv1 "zettel/proto/frontend/v1"
 
-	"zettel/internal/ids"
-	"zettel/internal/repodivergence"
-	"zettel/internal/resolve/footer"
-	"zettel/internal/resolve/ladder"
-	"zettel/internal/semver"
-	"zettel/internal/shimclient"
-	"zettel/internal/streamslot"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/repodivergence"
+	"zettel/daemon/internal/resolve/footer"
+	"zettel/daemon/internal/resolve/ladder"
+	"zettel/daemon/internal/semver"
+	"zettel/daemon/internal/shimclient"
+	"zettel/daemon/internal/streamslot"
+	"zettel/daemon/internal/wsm"
 )
 
 // wsState is one workspace's live session accumulation — the half of a row the

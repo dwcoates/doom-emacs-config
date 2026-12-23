@@ -18,7 +18,7 @@ import (
 	"golang.org/x/net/http2"
 	"golang.org/x/net/http2/h2c"
 
-	"zettel/internal/hangup"
+	"zettel/daemon/internal/hangup"
 )
 
 // fakeShim is an in-process shim.v1 server on a unix socket: the test double

@@ -199,7 +199,7 @@ Nil disables the on-demand re-read entirely."
   :group 'zettel-workspace)
 
 (defcustom zettel-workspace-command-prefix-template
-  "Please re-read the zettel metaprompt at %s and follow it for this request."
+  "Please re-read the Zettel metaprompt at %s and follow it for this request."
   "Format string for the on-demand metaprompt read-directive.
 %s is replaced with the metaprompt path the workspace should read."
   :type 'string

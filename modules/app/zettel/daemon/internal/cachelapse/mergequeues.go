@@ -3,8 +3,8 @@ package cachelapse
 import (
 	"context"
 
-	"zettel/internal/ids"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/wsm"
 )
 
 // MergeQueueSink is told of every entry entering or leaving a merge queue

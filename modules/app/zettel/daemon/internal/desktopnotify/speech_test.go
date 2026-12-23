@@ -12,10 +12,10 @@ import (
 	"testing"
 	"time"
 
-	"zettel/internal/audiooutput"
-	"zettel/internal/dlog"
-	"zettel/internal/unconfigured/unconfiguredtest"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/audiooutput"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/unconfigured/unconfiguredtest"
+	"zettel/daemon/internal/wsm"
 	zettelv1 "zettel/proto/zettel/v1"
 )
 

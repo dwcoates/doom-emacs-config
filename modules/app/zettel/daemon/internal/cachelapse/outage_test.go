@@ -8,9 +8,9 @@ import (
 
 	shimv1 "zettel/proto/shim/v1"
 
-	"zettel/internal/dlog"
-	"zettel/internal/netstate"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/netstate"
+	"zettel/daemon/internal/wsm"
 )
 
 // longOutage is an outage long enough to pull beats forward.

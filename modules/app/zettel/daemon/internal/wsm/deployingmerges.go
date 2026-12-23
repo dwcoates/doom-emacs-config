@@ -7,8 +7,8 @@ import (
 	"fmt"
 	"time"
 
-	"zettel/internal/dlog"
-	"zettel/internal/sqlrows"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/sqlrows"
 )
 
 // This file is each queue's LANDED MERGE STILL DEPLOYING (owner request,

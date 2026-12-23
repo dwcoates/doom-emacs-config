@@ -14,8 +14,8 @@ import (
 	zettelv1 "zettel/proto/zettel/v1"
 	"zettel/proto/zettel/v1/zettelv1connect"
 
-	"zettel/internal/ids"
-	"zettel/internal/proflabel"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/proflabel"
 )
 
 func TestRepresentativeRPCHandlersRecordRequestBoundaries(t *testing.T) {

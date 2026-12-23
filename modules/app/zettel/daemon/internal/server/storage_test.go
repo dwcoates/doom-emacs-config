@@ -13,7 +13,7 @@ import (
 	rmv1 "zettel/proto/resourcemanager/v1"
 	zettelv1 "zettel/proto/zettel/v1"
 
-	"zettel/internal/dlog"
+	"zettel/daemon/internal/dlog"
 )
 
 func TestPruneStoragePassesTheSweepsReportThroughOneToOne(t *testing.T) {

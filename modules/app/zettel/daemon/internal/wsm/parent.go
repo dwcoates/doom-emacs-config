@@ -7,8 +7,8 @@ import (
 	"fmt"
 	"time"
 
-	"zettel/internal/dlog"
-	"zettel/internal/ids"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ids"
 )
 
 // THE PARENT AND THE MERGE TARGET ARE TWO FACTS, CHANGED TOGETHER. A

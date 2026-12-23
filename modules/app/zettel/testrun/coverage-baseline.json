@@ -2,7 +2,7 @@
   "Commit": "9e2f7e48747bf2097391bf451e5cfcaf263984f2",
   "Measured": "2026-10-15T05:52:25Z",
   "Systems": {
-    "zettel": {
+    "zettel/daemon": {
       "Percent": 87.85222732632839,
       "Statements": 56817,
       "Floor": 82.85222732632839,

@@ -5,7 +5,7 @@
 package powerlabels
 
 import (
-	"zettel/internal/dlog"
+	"zettel/daemon/internal/dlog"
 
 	"zettel/logging/hostpower"
 )

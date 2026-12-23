@@ -19,9 +19,9 @@ import (
 	workspacev1 "zettel/proto/workspace/v1"
 	zettelv1 "zettel/proto/zettel/v1"
 
-	"zettel/internal/workspace"
+	"zettel/daemon/internal/workspace"
 
-	"zettel/integration/harness"
+	"zettel/daemon/integration/harness"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"

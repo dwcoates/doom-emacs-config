@@ -8,7 +8,7 @@ import (
 
 	zettelv1 "zettel/proto/zettel/v1"
 
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/wsm"
 )
 
 // UpdateRemoteControlMode turns a workspace's remote control (its session

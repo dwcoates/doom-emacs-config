@@ -129,7 +129,7 @@ func TestTheSharedNestedRefusalSentences(t *testing.T) {
 		}, want: `the name "A/b" breaks the naming rule: its component "A" before the last is not a prefix`},
 		{name: "a standing workspace's name", say: func() (string, error) {
 			return sayInvalidName(&zettelv1.CreateWorkspaceInvalidName{Name: "fix/prod-mediator", Component: "prod-mediator", Rule: &zettelv1.CreateWorkspaceInvalidName_Reserved{Reserved: &zettelv1.CreateWorkspaceInvalidNameReserved{}}})
-		}, want: `the name "fix/prod-mediator" ends in "prod-mediator", a name zettel keeps for its own standing workspace`},
+		}, want: `the name "fix/prod-mediator" ends in "prod-mediator", a name Zettel keeps for its own standing workspace`},
 		{name: "version unexpected, unversioned", say: func() (string, error) {
 			return sayVersionUnexpected(&zettelv1.MergeWorkspaceVersionIncrementUnexpected{Reason: &zettelv1.MergeWorkspaceVersionIncrementUnexpected_UnversionedRepository{UnversionedRepository: &zettelv1.MergeWorkspaceVersionIncrementUnexpectedUnversionedRepository{}}})
 		}, want: "its repository's deploy config versions nothing"},
@@ -199,7 +199,7 @@ func TestASharedNestedSentenceWithNoChoiceIsABug(t *testing.T) {
 }
 
 func TestSayFinishStandsNamesWhatItWaitsOn(t *testing.T) {
-	const tail = "; zettel finishes ws once nothing blocks it, unless it is withdrawn first with `zettel workspace finished ws -cancel` (any prompt the user sends it withdraws it too)"
+	const tail = "; Zettel finishes ws once nothing blocks it, unless it is withdrawn first with `zettel workspace finished ws -cancel` (any prompt the user sends it withdraws it too)"
 	blocked := &zettelv1.WorkspaceFinishBlocked{Summary: "a turn runs"}
 	children := &zettelv1.WorkspaceHasOpenChildren{Children: []*workspacev1.WorkspaceRef{{Id: "c1"}}, LandingInto: []*workspacev1.WorkspaceRef{{Id: "l1"}, {Id: "l2"}}}
 	tests := []struct {

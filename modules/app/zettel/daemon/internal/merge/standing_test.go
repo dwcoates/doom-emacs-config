@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/wsm"
 )
 
 func TestTheHoldsSplitTheHeadFromSpeculativeWork(t *testing.T) {

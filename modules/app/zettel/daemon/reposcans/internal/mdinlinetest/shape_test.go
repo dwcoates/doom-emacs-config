@@ -9,7 +9,7 @@ import (
 
 const source = `package x
 
-import "zettel/internal/mdinline"
+import "zettel/daemon/internal/mdinline"
 
 func Shared(md string) string {
 	return mdinline.RewriteProse(md, false, nil)

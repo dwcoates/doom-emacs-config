@@ -1545,7 +1545,7 @@ session died while they were reading. The test is not "is this an error", it is
 `zettel.v1.FailureKind` served both roles from one 62-arm oneof, and the
 evidence that it must not is in the imports. `src/frontend/v1/feed.proto` line
 20 imported `zettel/v1/shared.proto` so that
-`frontend.v1.FailureCardView.kind` could be an `zettel.v1.FailureKind` — a
+`frontend.v1.FailureCardView.kind` could be a `zettel.v1.FailureKind` — a
 MODEL package importing a BOUNDARY package, backwards under the ownership
 scheme this document establishes. The model surface reached into the API
 surface because the API surface owned the word for "what went wrong".
@@ -1571,7 +1571,7 @@ It goes to `conversation.v1`, where feed.proto's own comment had already
 claimed it lived, and where the argument that moved it out of `frontend.v1` in
 the first place — a stored conversation record cannot depend on the daemon's
 resolved output surface — is satisfied rather than reversed. A vocabulary that
-the feed, the footer, the daemon's recognizer and an zettel refusal all read
+the feed, the footer, the daemon's recognizer and a zettel refusal all read
 belongs in the leaf every surface may import.
 
 ### Nothing is duplicated across the split

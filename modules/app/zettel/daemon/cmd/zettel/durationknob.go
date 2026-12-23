@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"time"
 
-	"zettel/internal/durationknob"
+	"zettel/daemon/internal/durationknob"
 )
 
 // parsePositiveDuration reads one duration knob's value through the one

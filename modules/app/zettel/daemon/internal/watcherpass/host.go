@@ -11,15 +11,15 @@ import (
 	watcherv1 "zettel/proto/watcher/v1"
 	"zettel/proto/watcher/v1/watcherv1connect"
 
-	"zettel/internal/briefprompt"
-	"zettel/internal/dlog"
-	"zettel/internal/ids"
-	"zettel/internal/lifecycleconfig"
-	"zettel/internal/merge"
-	"zettel/internal/prompthandler"
-	"zettel/internal/untoldnotice"
-	"zettel/internal/workspace"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/briefprompt"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/lifecycleconfig"
+	"zettel/daemon/internal/merge"
+	"zettel/daemon/internal/prompthandler"
+	"zettel/daemon/internal/untoldnotice"
+	"zettel/daemon/internal/workspace"
+	"zettel/daemon/internal/wsm"
 )
 
 // opHost is the operation every host call's record carries.

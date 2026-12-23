@@ -7,8 +7,8 @@ import (
 	conversationv1 "zettel/proto/conversation/v1"
 	frontendv1 "zettel/proto/frontend/v1"
 
-	"zettel/internal/contextcut"
-	"zettel/internal/ids"
+	"zettel/daemon/internal/contextcut"
+	"zettel/daemon/internal/ids"
 )
 
 // THE DRAWN DIVIDER BOUNDS EXACTLY WHEN ITS CUT DOES: the feed reads the bound

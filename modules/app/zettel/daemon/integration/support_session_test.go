@@ -18,11 +18,11 @@ import (
 	workspacev1 "zettel/proto/workspace/v1"
 	zettelv1 "zettel/proto/zettel/v1"
 
-	"zettel/integration/grantedclock"
-	"zettel/integration/harness"
-	"zettel/internal/ids"
-	"zettel/internal/rollout"
-	"zettel/internal/stateroot"
+	"zettel/daemon/integration/grantedclock"
+	"zettel/daemon/integration/harness"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/rollout"
+	"zettel/daemon/internal/stateroot"
 )
 
 // prelaunchControlSocket names the control socket a relaunch's Nth prelaunch

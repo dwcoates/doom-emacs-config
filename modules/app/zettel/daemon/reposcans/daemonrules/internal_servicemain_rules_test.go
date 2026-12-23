@@ -3,7 +3,7 @@ package daemonrules
 import (
 	"testing"
 
-	"zettel/reposcans/internal/sourcescan"
+	"zettel/daemon/reposcans/internal/sourcescan"
 )
 
 // TestEveryServiceCommandListensReportsAndRecordsThroughServicemain pins every

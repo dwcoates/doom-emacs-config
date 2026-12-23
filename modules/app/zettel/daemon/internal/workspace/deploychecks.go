@@ -10,10 +10,10 @@ import (
 	repoconfigv1 "zettel/proto/repoconfig/v1"
 	zettelv1 "zettel/proto/zettel/v1"
 
-	"zettel/internal/dlog"
-	"zettel/internal/lifecycleconfig"
-	"zettel/internal/shimlife"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/lifecycleconfig"
+	"zettel/daemon/internal/shimlife"
+	"zettel/daemon/internal/wsm"
 )
 
 // THE DEPLOY MEDIATOR (repoconfig.v1.LifecycleConfig.deploy_checks; owner

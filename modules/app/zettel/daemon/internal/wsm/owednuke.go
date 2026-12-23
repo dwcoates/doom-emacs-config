@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"time"
 
-	"zettel/internal/dlog"
-	"zettel/internal/sqlrows"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/sqlrows"
 )
 
 // owedNukeDDL is the layout-142 addition: when a PURGE of the workspace began

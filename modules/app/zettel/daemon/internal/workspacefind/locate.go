@@ -8,8 +8,8 @@ import (
 	frontendv1 "zettel/proto/frontend/v1"
 	"zettel/protohelpers/rosterwalk"
 
-	"zettel/internal/dirpath"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/dirpath"
+	"zettel/daemon/internal/wsm"
 )
 
 // Locating answers zettel.v1.LocateWorkspace: which workspace a name, a

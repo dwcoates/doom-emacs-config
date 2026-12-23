@@ -10,9 +10,9 @@ import (
 	"strings"
 	"time"
 
-	"zettel/internal/prompthandler"
-	"zettel/internal/promptorigin"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/prompthandler"
+	"zettel/daemon/internal/promptorigin"
+	"zettel/daemon/internal/wsm"
 )
 
 // Standing narrows a find to one standing. AnyStanding narrows nothing.

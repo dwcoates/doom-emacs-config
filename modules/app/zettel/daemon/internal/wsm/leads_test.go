@@ -5,7 +5,7 @@ import (
 	"errors"
 	"testing"
 
-	"zettel/internal/dlog"
+	"zettel/daemon/internal/dlog"
 )
 
 // leadsFixture is a store holding a repository's lead (its main workspace)

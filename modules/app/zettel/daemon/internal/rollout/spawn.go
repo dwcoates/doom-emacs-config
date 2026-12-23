@@ -12,10 +12,10 @@ import (
 	"syscall"
 	"time"
 
-	"zettel/internal/atomicfile"
-	"zettel/internal/childproc"
-	"zettel/internal/inflight"
-	"zettel/internal/kernelevent"
+	"zettel/daemon/internal/atomicfile"
+	"zettel/daemon/internal/childproc"
+	"zettel/daemon/internal/inflight"
+	"zettel/daemon/internal/kernelevent"
 )
 
 // JoiningFlag is the successor's binding argv spelling. Go's flag package

@@ -5,8 +5,8 @@ import (
 	"database/sql"
 	"errors"
 
-	"zettel/internal/dlog"
-	"zettel/internal/sqlrows"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/sqlrows"
 )
 
 // THE WORKSPACE SUMMARY the topbar draws: the long summary and the one-sentence

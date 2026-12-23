@@ -10,7 +10,7 @@ import (
 
 	"zettel/logging/logsite"
 
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/wsm"
 )
 
 // windowFixture is a fixture whose log holds, in the hour after t0, siteA at

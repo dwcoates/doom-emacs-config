@@ -56,7 +56,7 @@ inside BODY."
     (should-not (zettel-workspace--prev-buffer-skip-agent-panel nil buf nil))))
 
 (ert-deftest zettel-workspace-prevent-select-test-do-not-skip-utility-buffer ()
-  "Predicate returns nil for a non-panel zettel utility buffer.
+  "Predicate returns nil for a non-panel Zettel utility buffer.
 The skip rule is scoped to panel buffers — utility scratch buffers
 like *zettel-workspace-dump* should still be reachable via cycling."
   (zettel-workspace-prevent-select-test--with-buffers

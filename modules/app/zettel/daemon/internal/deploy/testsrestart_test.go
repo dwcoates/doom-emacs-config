@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"zettel/internal/testsclient"
+	"zettel/daemon/internal/testsclient"
 )
 
 // testsLoaded makes the harness's test service loaded from its definition, so

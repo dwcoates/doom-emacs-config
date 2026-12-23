@@ -93,7 +93,7 @@ observable."
            (zettel-workspace-test-keybindings--source))))
 
 (ert-deftest zettel-workspace-test-keybindings-spc-j-C-r-reloads-the-config ()
-  "`SPC j C-r' reloads the zettel config, `SPC j R' being the keep-alives."
+  "`SPC j C-r' reloads the Zettel config, `SPC j R' being the keep-alives."
   (should (string-match-p
            (regexp-quote "\"C-r\" #'zettel-workspace-reload-config")
            (zettel-workspace-test-keybindings--source))))

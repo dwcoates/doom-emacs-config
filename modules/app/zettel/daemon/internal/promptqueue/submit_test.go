@@ -10,16 +10,16 @@ import (
 
 	conversationv1 "zettel/proto/conversation/v1"
 
-	"zettel/internal/bounce"
-	"zettel/internal/bringup"
-	"zettel/internal/dlog"
-	"zettel/internal/drain"
-	"zettel/internal/ids"
-	"zettel/internal/promptorigin"
-	"zettel/internal/resolve/footer"
-	"zettel/internal/sessionwatcher"
-	"zettel/internal/shimlife"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/bounce"
+	"zettel/daemon/internal/bringup"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/drain"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/promptorigin"
+	"zettel/daemon/internal/resolve/footer"
+	"zettel/daemon/internal/sessionwatcher"
+	"zettel/daemon/internal/shimlife"
+	"zettel/daemon/internal/wsm"
 )
 
 func TestQueueStateTransitionsRecordTheirBeforeAndAfter(t *testing.T) {

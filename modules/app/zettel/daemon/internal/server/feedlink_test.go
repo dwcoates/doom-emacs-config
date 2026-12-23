@@ -14,11 +14,11 @@ import (
 	frontendv1 "zettel/proto/frontend/v1"
 	zettelv1 "zettel/proto/zettel/v1"
 
-	"zettel/internal/account"
-	"zettel/internal/ids"
-	"zettel/internal/replyquote"
-	"zettel/internal/workspace"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/account"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/replyquote"
+	"zettel/daemon/internal/workspace"
+	"zettel/daemon/internal/wsm"
 )
 
 // openFeedLink clicks one feed link in the source row.

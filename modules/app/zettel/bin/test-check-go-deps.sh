@@ -228,9 +228,9 @@ test_real_module_tree_passes() {
     rc=$?
     set -e
     if [ "$rc" -eq 0 ]; then
-        pass "the real zettel module tree pins every shared dependency at one version"
+        pass "the real Zettel module tree pins every shared dependency at one version"
     else
-        fail "the real zettel module tree pins every shared dependency at one version"
+        fail "the real Zettel module tree pins every shared dependency at one version"
         printf '%s\n' "$out" >&2
     fi
 }

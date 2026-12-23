@@ -20,15 +20,15 @@ import (
 	conversationv1 "zettel/proto/conversation/v1"
 	frontendv1 "zettel/proto/frontend/v1"
 
-	"zettel/internal/deployprogress"
-	"zettel/internal/dlog"
-	"zettel/internal/ids"
-	"zettel/internal/publish"
-	"zettel/internal/resolve/viewbind"
-	"zettel/internal/sessionwatcher"
-	"zettel/internal/viewquiet"
-	"zettel/internal/vocab"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/deployprogress"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/publish"
+	"zettel/daemon/internal/resolve/viewbind"
+	"zettel/daemon/internal/sessionwatcher"
+	"zettel/daemon/internal/viewquiet"
+	"zettel/daemon/internal/vocab"
+	"zettel/daemon/internal/wsm"
 )
 
 // MergeFacts is what the merge orchestrator tells the footer and the sidebar

@@ -9,7 +9,7 @@ describe.each([
   { name: "vitest.config.ts", config: unitConfig },
   { name: "vitest.integration.config.ts", config: integrationConfig },
 ])("$name", ({ config }) => {
-  it("serves the zettel module through bin/vite-server.mjs", () => {
+  it("serves the Zettel module through bin/vite-server.mjs", () => {
     expect(config.server).toBe(zettelViteServer);
   });
 });

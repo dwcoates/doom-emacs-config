@@ -59,7 +59,7 @@ function spec(overrides: Partial<RealQuerySpec> = {}): RealQuerySpec {
 }
 
 describe("realQueryOptions", () => {
-  it("hands the session zettel's own MCP servers", () => {
+  it("hands the session Zettel's own MCP servers", () => {
     // Arrange.
     const servers = { "zettel": { type: "sdk", name: "zettel" } } as never;
 
@@ -70,7 +70,7 @@ describe("realQueryOptions", () => {
     expect(options.mcpServers).toBe(servers);
   });
 
-  it("pre-allows zettel's own board tool so it never raises a permission prompt", () => {
+  it("pre-allows Zettel's own board tool so it never raises a permission prompt", () => {
     // Arrange, Act.
     const options = realQueryOptions(spec(), NO_SERVERS);
 
@@ -148,7 +148,7 @@ describe("realQueryOptions", () => {
     });
   });
 
-  it("hooks the vendor's ListAgents and SendMessage so they point at zettel's workspaces", () => {
+  it("hooks the vendor's ListAgents and SendMessage so they point at Zettel's workspaces", () => {
     // Arrange, Act.
     const options = realQueryOptions(spec(), NO_SERVERS);
 
@@ -226,7 +226,7 @@ describe("realQueryOptions", () => {
     expect(options.env?.CLAUDE_CONFIG_DIR).toBe("/accounts/secondary");
   });
 
-  it("turns the vendor's own API retries off, so zettel owns the cadence", () => {
+  it("turns the vendor's own API retries off, so Zettel owns the cadence", () => {
     // Arrange, Act.
     const options = realQueryOptions(spec(), NO_SERVERS);
 
@@ -627,7 +627,7 @@ describe("createRealQuery", () => {
     expect(records.map((record) => record.context.vendor_session_id)).toEqual(["vendor-resumed-7"]);
   });
 
-  it("hands the live query zettel's own MCP server, built from the live SDK, when the profile offers its tool", async () => {
+  it("hands the live query Zettel's own MCP server, built from the live SDK, when the profile offers its tool", async () => {
     // Arrange.
     const { createRealQuery, calls } = await withMockedSdk();
     const offering = spec({ profile: { kind: "agent", standing: { kind: "linked_workspace" }, landing: "through_queue", tools: { chessBoard: true } } });

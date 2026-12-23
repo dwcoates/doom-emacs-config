@@ -20,7 +20,7 @@ describe("agentProfile", () => {
     expect(() => validateSessionProfile(agentProfile(), "profile")).not.toThrow();
   });
 
-  it("is a linked workspace landing through the queue, offering no zettel tool", () => {
+  it("is a linked workspace landing through the queue, offering no Zettel tool", () => {
     // Arrange, Act.
     const got = profileFromProto(agentProfile());
 

@@ -213,7 +213,7 @@ frozen; anything that looks like a schema gap is surfaced upward, never patched 
   never expected to assemble partial state. Reconnect = re-open the stream (state is "now"),
   no resume tokens, no fences, no epochs — a stream's own order is the only order.
 - Drawn vs called. `frontend.v1` is what is DRAWN; `zettel.v1` is what is CALLED. A click
-  is always an zettel request with plain fields; a request type is never frontend.
+  is always a zettel request with plain fields; a request type is never frontend.
 - Liveness is structural, in the data. No keepalive frames exist anywhere. The current turn
   is live precisely while its feed has no `turn_ended` row; a connection dying without a
   terminal frame is a transport failure, never meaning.

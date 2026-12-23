@@ -7,10 +7,10 @@ import (
 
 	conversationv1 "zettel/proto/conversation/v1"
 
-	"zettel/internal/classifier"
-	"zettel/internal/ids"
-	"zettel/internal/resolve/holds"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/classifier"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/resolve/holds"
+	"zettel/daemon/internal/wsm"
 )
 
 // queuedPrompts parks each TURN with its TEXT, in order, behind a running

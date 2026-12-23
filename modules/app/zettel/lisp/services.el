@@ -234,7 +234,7 @@ or accepted shutdown request is not completion."
       :pending)))
 
 (defun zettel-workspace-runtime-restart ()
-  "Rebuild and restart the whole zettel runtime.
+  "Rebuild and restart the whole Zettel runtime.
 Build script, then the services' binaries, then the daemon: stop it (a
 request, never a kill) and ensure a fresh one, whose boot restarts the
 services onto what was built."

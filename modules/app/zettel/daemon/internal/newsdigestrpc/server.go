@@ -17,11 +17,11 @@ import (
 	newsdigestv1 "zettel/proto/newsdigest/v1"
 	"zettel/proto/newsdigest/v1/newsdigestv1connect"
 
-	"zettel/internal/dlog"
-	"zettel/internal/h2cserver"
-	"zettel/internal/inflight"
-	"zettel/internal/publish"
-	"zettel/internal/servicemain"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/h2cserver"
+	"zettel/daemon/internal/inflight"
+	"zettel/daemon/internal/publish"
+	"zettel/daemon/internal/servicemain"
 )
 
 // EnvSocket overrides the service socket's default path, so a test harness

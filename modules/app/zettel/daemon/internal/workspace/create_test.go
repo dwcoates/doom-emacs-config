@@ -17,14 +17,14 @@ import (
 	conversationv1 "zettel/proto/conversation/v1"
 	workspacev1 "zettel/proto/workspace/v1"
 
-	"zettel/internal/account"
-	"zettel/internal/dlog"
-	"zettel/internal/gitclient"
-	"zettel/internal/ids"
-	"zettel/internal/lifecycleconfig"
-	"zettel/internal/promptqueue"
-	"zettel/internal/prompts"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/account"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/gitclient"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/lifecycleconfig"
+	"zettel/daemon/internal/promptqueue"
+	"zettel/daemon/internal/prompts"
+	"zettel/daemon/internal/wsm"
 )
 
 // mainWorktree makes a directory that looks like a repository's MAIN worktree,

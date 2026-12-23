@@ -3,7 +3,7 @@ package skillrefs
 import (
 	"testing"
 
-	"zettel/internal/dirpath"
+	"zettel/daemon/internal/dirpath"
 )
 
 const home = "/h"

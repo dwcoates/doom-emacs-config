@@ -1,9 +1,9 @@
-module zettel/reposcans
+module zettel/daemon/reposcans
 
 go 1.24.0
 
 require (
-	zettel v0.0.0
+	zettel/daemon v0.0.0
 	zettel/proto v0.0.0
 	zettel/testrun v0.0.0
 	google.golang.org/protobuf v1.36.11
@@ -33,7 +33,7 @@ require (
 	modernc.org/sqlite v1.46.1 // indirect
 )
 
-replace zettel => ../
+replace zettel/daemon => ../
 
 replace zettel/proto => ../../proto/gen/go
 

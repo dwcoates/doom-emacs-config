@@ -3,10 +3,10 @@ package main
 import (
 	"time"
 
-	"zettel/internal/ids"
-	"zettel/internal/latestwrite"
-	"zettel/internal/resolve/sidebar"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/latestwrite"
+	"zettel/daemon/internal/resolve/sidebar"
+	"zettel/daemon/internal/wsm"
 )
 
 // rosterWrites makes the roster's durable writes off the roster's callers.

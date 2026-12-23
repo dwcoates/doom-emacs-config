@@ -10,7 +10,7 @@ import (
 	frontendv1 "zettel/proto/frontend/v1"
 	zettelv1 "zettel/proto/zettel/v1"
 
-	"zettel/internal/feedid"
+	"zettel/daemon/internal/feedid"
 )
 
 // tailRows adapts a tail's publications to the rows they carry, in order: a

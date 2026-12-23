@@ -8,11 +8,11 @@ import (
 
 	conversationv1 "zettel/proto/conversation/v1"
 
-	"zettel/internal/classifier"
-	"zettel/internal/dlog"
-	"zettel/internal/ids"
-	"zettel/internal/promptorigin"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/classifier"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/promptorigin"
+	"zettel/daemon/internal/wsm"
 )
 
 // arrivalOrigins are every origin delivered on arrival.

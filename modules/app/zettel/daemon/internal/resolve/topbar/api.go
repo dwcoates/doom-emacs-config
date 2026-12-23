@@ -32,15 +32,15 @@ import (
 	frontendv1 "zettel/proto/frontend/v1"
 	zettelv1 "zettel/proto/zettel/v1"
 
-	"zettel/internal/claudesettings"
-	"zettel/internal/dlog"
-	"zettel/internal/ids"
-	"zettel/internal/publish"
-	"zettel/internal/resolve/viewbind"
-	"zettel/internal/sessionwatcher"
-	"zettel/internal/viewquiet"
-	"zettel/internal/vocab"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/claudesettings"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/publish"
+	"zettel/daemon/internal/resolve/viewbind"
+	"zettel/daemon/internal/sessionwatcher"
+	"zettel/daemon/internal/viewquiet"
+	"zettel/daemon/internal/vocab"
+	"zettel/daemon/internal/wsm"
 )
 
 // Account is the topbar's account cell: which root the session spends as, and

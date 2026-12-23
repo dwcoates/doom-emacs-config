@@ -3,8 +3,8 @@ package cachelapse
 import (
 	"context"
 
-	"zettel/internal/ids"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/wsm"
 )
 
 // ClosureSink is told of every close and reopen once it is recorded. The

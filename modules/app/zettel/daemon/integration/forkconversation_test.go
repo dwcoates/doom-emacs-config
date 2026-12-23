@@ -13,7 +13,7 @@ import (
 
 	"connectrpc.com/connect"
 
-	"zettel/integration/harness"
+	"zettel/daemon/integration/harness"
 )
 
 // A FORK READS ITS INHERITED PAST FROM ITS PARENT'S BOOK. The child's own book

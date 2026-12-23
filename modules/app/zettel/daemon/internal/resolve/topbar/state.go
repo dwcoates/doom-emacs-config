@@ -4,10 +4,10 @@ import (
 	conversationv1 "zettel/proto/conversation/v1"
 	frontendv1 "zettel/proto/frontend/v1"
 
-	"zettel/internal/claudesettings"
-	"zettel/internal/dlog"
-	"zettel/internal/shimclient"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/claudesettings"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/shimclient"
+	"zettel/daemon/internal/wsm"
 )
 
 // usageFingerprint is a usage's figures, the operand of the session totals'

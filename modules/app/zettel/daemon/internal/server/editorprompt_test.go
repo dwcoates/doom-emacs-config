@@ -8,7 +8,7 @@ import (
 
 	zettelv1 "zettel/proto/zettel/v1"
 
-	"zettel/internal/dlog"
+	"zettel/daemon/internal/dlog"
 )
 
 // editorPromptVerbs are every verb that relays an editor prompt, each called

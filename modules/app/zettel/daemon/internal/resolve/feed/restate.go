@@ -4,7 +4,7 @@ import (
 	"zettel/logging/logsite"
 	frontendv1 "zettel/proto/frontend/v1"
 
-	"zettel/internal/dlog"
+	"zettel/daemon/internal/dlog"
 
 	"google.golang.org/protobuf/proto"
 )

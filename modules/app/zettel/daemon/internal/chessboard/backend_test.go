@@ -8,7 +8,7 @@ import (
 	"sync"
 	"testing"
 
-	"zettel/internal/dlog"
+	"zettel/daemon/internal/dlog"
 )
 
 // readyBackend builds a backend over a fake checkout and plugin directory,

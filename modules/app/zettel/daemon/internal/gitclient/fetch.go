@@ -6,7 +6,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"zettel/internal/dlog"
+	"zettel/daemon/internal/dlog"
 )
 
 // This file holds the daemon's ONE network git: FetchBranch.

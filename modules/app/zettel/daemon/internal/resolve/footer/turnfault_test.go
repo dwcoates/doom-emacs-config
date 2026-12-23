@@ -7,9 +7,9 @@ import (
 	conversationv1 "zettel/proto/conversation/v1"
 	frontendv1 "zettel/proto/frontend/v1"
 
-	"zettel/internal/resolve/turnfault"
-	"zettel/internal/shimclient"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/resolve/turnfault"
+	"zettel/daemon/internal/shimclient"
+	"zettel/daemon/internal/wsm"
 )
 
 // THE TURN FAULT (owner ruling, 2026-10-06): a failed turn's cause puts its
@@ -140,7 +140,7 @@ func TestANewTurnEndsTheTurnFault(t *testing.T) {
 		failure *conversationv1.AgentFailure
 	}{
 		{name: "a vendor turn fault", failure: maxTurns()},
-		{name: "an zettel turn fault", failure: queryDiedFailure()},
+		{name: "a Zettel turn fault", failure: queryDiedFailure()},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

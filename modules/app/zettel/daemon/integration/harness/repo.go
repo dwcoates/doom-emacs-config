@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"zettel/integration/fakegit"
+	"zettel/daemon/integration/fakegit"
 )
 
 // GIT IS NEVER CALLED DURING TESTING. A `Repo` here is a FAKE repository: a

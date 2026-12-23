@@ -11,13 +11,13 @@ import (
 	conversationv1 "zettel/proto/conversation/v1"
 	learnv1 "zettel/proto/learn/v1"
 
-	"zettel/internal/classifier"
-	"zettel/internal/dlog"
-	"zettel/internal/ids"
-	"zettel/internal/netstate"
-	"zettel/internal/resolve/footer"
-	"zettel/internal/resolve/holds"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/classifier"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/netstate"
+	"zettel/daemon/internal/resolve/footer"
+	"zettel/daemon/internal/resolve/holds"
+	"zettel/daemon/internal/wsm"
 )
 
 // running installs a recorded running turn and tells the watcher about it, so

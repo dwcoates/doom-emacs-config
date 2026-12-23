@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"zettel/internal/chessboard"
-	"zettel/internal/chessboardrpc"
+	"zettel/daemon/internal/chessboard"
+	"zettel/daemon/internal/chessboardrpc"
 )
 
 // EVERY DAEMON'S CHESS BOARDS RUN ON A REAL CHESS BOARD SERVICE OF ITS TEST,

@@ -7,7 +7,7 @@ import (
 
 	shimv1 "zettel/proto/shim/v1"
 
-	"zettel/internal/ids"
+	"zettel/daemon/internal/ids"
 )
 
 func TestHibernateRetryDelay(t *testing.T) {

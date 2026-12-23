@@ -19,15 +19,15 @@ package convert
 //     `promptId` is remembered as the turn's.
 //   - A USER record carrying a `promptId` belongs to that prompt's turn: the
 //     external turn it names, or none when the prompt it names opened a turn
-//     this plane cannot name (an Zettel prompt) or predates this file's
+//     this plane cannot name (a Zettel prompt) or predates this file's
 //     window.
-//   - A USER record that opens a prompt this plane does not emit (an Zettel
+//   - A USER record that opens a prompt this plane does not emit (a Zettel
 //     prompt, a sidechain commission) opens a turn with no nameable id.
 //   - EVERY OTHER RECORD FOLLOWS ITS PARENT (`parentUuid`); a record with no
 //     parent belongs to no nameable turn.
 //
 // WHAT IT HOLDS: the uuids of records that belong to a nameable turn, and the
-// promptIds of the prompts that opened one. An Zettel session's file holds
+// promptIds of the prompts that opened one. A Zettel session's file holds
 // neither, so the memory is the adopted transcripts' alone.
 
 import (

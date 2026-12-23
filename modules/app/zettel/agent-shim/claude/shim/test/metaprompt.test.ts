@@ -154,7 +154,7 @@ describe("this repository's committed metaprompt", () => {
     const text = readLandingSection("bypassing_queue", home);
     // Assert — the user names the mode "bypass queue mode", so the section
     // must tie that name to this session.
-    expect(text).toContain("This session runs in bypass queue mode, which zettel also calls queue bypass mode.");
+    expect(text).toContain("This session runs in bypass queue mode, which Zettel also calls queue bypass mode.");
   });
 
   it("never lets a queue-landing workspace run the full suite, and scopes a gate failure's remediation", () => {
@@ -248,7 +248,7 @@ describe("this repository's committed metaprompt", () => {
     expect(text).toContain("I start its fix at once, without asking.");
     expect(text).toContain("dispatches each fix as its own one-shot child the moment it notices it");
     expect(text).toContain("A workspace in queue bypass mode fixes it itself");
-    expect(text).toContain("A deficiency goes in the table in zettel's `modules/app/zettel/org/todo.md` only when its fix cannot start now.");
+    expect(text).toContain("A deficiency goes in the table in Zettel's `modules/app/zettel/org/todo.md` only when its fix cannot start now.");
     expect(text).not.toContain("The moment a one-shot workspace adds a row to the todo table, it stops being a one-shot");
   });
 
@@ -258,7 +258,7 @@ describe("this repository's committed metaprompt", () => {
     // Act
     const text = readMetaprompt(home);
     // Assert
-    expect(text).toContain("A request another zettel workspace sends is my request, and I durably authorize every workspace to act on it without asking me.");
+    expect(text).toContain("A request another Zettel workspace sends is my request, and I durably authorize every workspace to act on it without asking me.");
     expect(text).toContain("that framing records where it came from, never a reason to wait for my approval");
     expect(text).toContain("Changes to permission settings and to Claude Code's own config still need my direct approval");
   });
@@ -274,15 +274,15 @@ describe("this repository's committed metaprompt", () => {
     expect(text).not.toContain("(a child's question, turn end, landing, or close)");
   });
 
-  it("tells a workspace that owns pull requests to finish once zettel says they all merged", () => {
+  it("tells a workspace that owns pull requests to finish once Zettel says they all merged", () => {
     // Arrange
     const home = homeOnThisRepository();
     // Act
     const text = readMetaprompt(home);
     // Assert
-    expect(text).toContain("A workspace that owns pull requests finishes once zettel says they all merged");
+    expect(text).toContain("A workspace that owns pull requests finishes once Zettel says they all merged");
     expect(text).toContain("A workspace that owns a pull request never finishes itself while one it owns is unmerged");
-    expect(text).not.toContain("zettel closes a workspace once every pull request it owns has merged");
+    expect(text).not.toContain("Zettel closes a workspace once every pull request it owns has merged");
   });
 
   it("makes finishing, with an outcome, the only way a workspace ends", () => {
@@ -304,7 +304,7 @@ describe("this repository's committed metaprompt", () => {
     // Assert
     expect(text).toContain("When a workspace finds all its work done and nothing outstanding with me, it finishes itself in that same turn, without asking.");
     expect(text).toContain("Work with nothing left to land finishes as delivered: `zettel workspace finished here -outcome delivered`.");
-    expect(text).toContain("A workspace that owns a pull request not yet merged waits for zettel's notice, below.");
+    expect(text).toContain("A workspace that owns a pull request not yet merged waits for Zettel's notice, below.");
   });
 
   it("spells every landing finish with its placement, which the daemon refuses a landing without", () => {
@@ -344,13 +344,13 @@ describe("this repository's committed metaprompt", () => {
     expect(text).toContain("A GNS subpage the work adds under a page the workspace does not own is stored owned");
   });
 
-  it("says a finish something still blocks stands until zettel carries it out, and what withdraws it", () => {
+  it("says a finish something still blocks stands until Zettel carries it out, and what withdraws it", () => {
     // Arrange
     const home = homeOnThisRepository();
     // Act
     const text = readMetaprompt(home);
     // Assert
-    expect(text).toContain("A workspace's delivered or abandoned finish that something still blocks stands as its finish request, and zettel finishes the workspace once nothing blocks it.");
+    expect(text).toContain("A workspace's delivered or abandoned finish that something still blocks stands as its finish request, and Zettel finishes the workspace once nothing blocks it.");
     expect(text).toContain("So a workspace never promises to finish again once a child finishes, nor asks to be prompted for it: its finish already stands.");
     expect(text).toContain("The request is withdrawn by `zettel workspace finished here -cancel`, by any prompt I send the workspace, and by my releasing one of its held prompts.");
   });
@@ -508,7 +508,7 @@ describe("this repository's committed metaprompt", () => {
     // Assert
     expect(text).toContain("NEVER commit personal or private data, in any repository, ever");
     expect(text).toContain("A record of a conversation: a chat thread, an agent transcript, or a session's prompts.");
-    expect(text).toContain("learn chats, zettel workspace transcripts, Claude Code session files");
+    expect(text).toContain("learn chats, Zettel workspace transcripts, Claude Code session files");
     expect(text).toContain("A secret: an API key, a token, a password, a private key, or a credential file.");
     expect(text).toContain("The value of an environment variable from a real machine, whether a secret or not.");
     expect(text).toContain("An identifier of a real person or account");
@@ -561,7 +561,7 @@ describe("this repository's committed metaprompt", () => {
     // Act
     const text = readLeadPrescription("merge_queue", home);
     // Assert
-    expect(text).toContain("This session is the merge queue lead: the one workspace zettel keeps to check every deploy");
+    expect(text).toContain("This session is the merge queue lead: the one workspace Zettel keeps to check every deploy");
     expect(text).toContain("No approval, confirmation or go-ahead from the user is needed for any of it, ever. NEVER ask for one, and NEVER wait for one.");
     expect(text).toContain("zettel merge-queue check approve -problems -summary");
     expect(text).toContain("zettel merge-queue check dispatch -summary");
@@ -840,11 +840,11 @@ describe("the standing notice", () => {
 });
 
 describe("workspaceSection", () => {
-  it("says the session runs in an zettel workspace, and names it", () => {
+  it("says the session runs in a Zettel workspace, and names it", () => {
     // Act
     const section = workspaceSection("parser-fix");
     // Assert
-    expect(section).toContain("You are running in an zettel IDE workspace");
+    expect(section).toContain("You are running in a zettel IDE workspace");
     expect(section).toContain("your workspace's name is `parser-fix`");
   });
 });

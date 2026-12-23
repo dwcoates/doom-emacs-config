@@ -10,7 +10,7 @@ import (
 
 	zettelv1 "zettel/proto/zettel/v1"
 
-	"zettel/internal/shimclient"
+	"zettel/daemon/internal/shimclient"
 )
 
 // noSessionEnv is a command environment that names no session workspace.

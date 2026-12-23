@@ -5,7 +5,7 @@ import (
 	"errors"
 	"testing"
 
-	"zettel/internal/promptorigin"
+	"zettel/daemon/internal/promptorigin"
 )
 
 // agentSent is PROMPT_ORIGIN_AGENT_SENT as the origin columns spell it.

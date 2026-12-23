@@ -11,12 +11,12 @@ import (
 
 	"google.golang.org/protobuf/proto"
 
-	"zettel/internal/dlog"
-	"zettel/internal/ghclient"
-	"zettel/internal/hotspotpace"
-	"zettel/internal/ids"
-	"zettel/internal/watcherhost"
-	"zettel/internal/watcherstore"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ghclient"
+	"zettel/daemon/internal/hotspotpace"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/watcherhost"
+	"zettel/daemon/internal/watcherstore"
 )
 
 func TestANewCommentIsToldOnceUnderItsOrigin(t *testing.T) {
@@ -162,7 +162,7 @@ func TestRejectedCredentialsAreToldOncePerFailure(t *testing.T) {
 
 	// Assert
 	told := r.told()
-	if len(told) != 1 || !contains(told[0], "GitHub rejected zettel's credentials") {
+	if len(told) != 1 || !contains(told[0], "GitHub rejected Zettel's credentials") {
 		t.Fatalf("told = %q, want one notice of the rejected credentials", told)
 	}
 	if _, ok := dlog.FindRecord(r.log.Records(), dlog.RecordQuery{Level: "info", Operation: opPoll,

@@ -8,12 +8,12 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-	"zettel/internal/powerlabels/powerlabelstest"
+	"zettel/daemon/internal/powerlabels/powerlabelstest"
 
-	"zettel/internal/daemonaddr"
-	"zettel/internal/dlog"
-	"zettel/internal/runtimemetrics"
-	"zettel/internal/server"
+	"zettel/daemon/internal/daemonaddr"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/runtimemetrics"
+	"zettel/daemon/internal/server"
 
 	"zettel/logging/metrics"
 )

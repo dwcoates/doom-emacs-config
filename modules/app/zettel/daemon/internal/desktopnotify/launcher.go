@@ -14,8 +14,8 @@ import (
 	launcherv1 "zettel/proto/launcher/v1"
 	zettelv1 "zettel/proto/zettel/v1"
 
-	"zettel/internal/dlog"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/wsm"
 )
 
 // opLauncher is the operation every post to the launcher is recorded under.

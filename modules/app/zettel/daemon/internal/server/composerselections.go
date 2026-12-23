@@ -7,9 +7,9 @@ import (
 
 	zettelv1 "zettel/proto/zettel/v1"
 
-	"zettel/internal/dlog"
-	"zettel/internal/publish"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/publish"
+	"zettel/daemon/internal/wsm"
 )
 
 // ComposerSelections is the record of every candidate the reader took from a

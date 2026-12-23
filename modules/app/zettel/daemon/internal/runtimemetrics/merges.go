@@ -3,7 +3,7 @@ package runtimemetrics
 import (
 	"time"
 
-	"zettel/internal/powerlabels"
+	"zettel/daemon/internal/powerlabels"
 
 	"github.com/prometheus/client_golang/prometheus"
 )

@@ -7,9 +7,9 @@ import (
 	"path/filepath"
 	"sync"
 
-	"zettel/internal/daemonaddr"
-	"zettel/internal/dlog"
-	"zettel/internal/kernelevent"
+	"zettel/daemon/internal/daemonaddr"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/kernelevent"
 )
 
 // A DAEMON WHOSE STATE ROOT IS DELETED MUST NOTICE. Nothing a booted daemon

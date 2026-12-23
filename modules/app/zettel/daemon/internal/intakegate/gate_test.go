@@ -4,7 +4,7 @@ import (
 	"reflect"
 	"testing"
 
-	"zettel/internal/dlog"
+	"zettel/daemon/internal/dlog"
 )
 
 func TestAdmitsAnswersWhetherThisDaemonServes(t *testing.T) {

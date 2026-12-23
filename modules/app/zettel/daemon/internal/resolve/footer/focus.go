@@ -1,7 +1,7 @@
 package footer
 
 import (
-	"zettel/internal/sessionwatcher"
+	"zettel/daemon/internal/sessionwatcher"
 	conversationv1 "zettel/proto/conversation/v1"
 	frontendv1 "zettel/proto/frontend/v1"
 )

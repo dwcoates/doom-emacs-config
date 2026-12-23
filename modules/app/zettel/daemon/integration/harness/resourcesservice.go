@@ -6,7 +6,7 @@ import (
 	"sync"
 	"testing"
 
-	"zettel/integration/fakegit"
+	"zettel/daemon/integration/fakegit"
 )
 
 // EVERY DAEMON'S RESOURCE MEASURES AND SWEEPS RUN ON A REAL RESOURCE MANAGER

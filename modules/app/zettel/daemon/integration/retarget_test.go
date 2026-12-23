@@ -14,7 +14,7 @@ import (
 	workspacev1 "zettel/proto/workspace/v1"
 	zettelv1 "zettel/proto/zettel/v1"
 
-	"zettel/integration/harness"
+	"zettel/daemon/integration/harness"
 )
 
 // retarget_test.go exercises SetWorkspaceParent and the command file's

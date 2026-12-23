@@ -6,9 +6,9 @@ import (
 	"testing"
 	"time"
 
-	"zettel/internal/powerlabels"
-	"zettel/internal/powerlabels/powerlabelstest"
-	"zettel/internal/restarttiming"
+	"zettel/daemon/internal/powerlabels"
+	"zettel/daemon/internal/powerlabels/powerlabelstest"
+	"zettel/daemon/internal/restarttiming"
 )
 
 // observeEveryDeploymentSeries drives one observation into each deployment

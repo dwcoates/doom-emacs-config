@@ -14,11 +14,11 @@ import (
 
 	"google.golang.org/protobuf/encoding/protojson"
 
-	"zettel/internal/atomicfile"
-	"zettel/internal/bounce"
-	"zettel/internal/dlog"
-	"zettel/internal/ids"
-	"zettel/internal/sessionwatcher"
+	"zettel/daemon/internal/atomicfile"
+	"zettel/daemon/internal/bounce"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/sessionwatcher"
 )
 
 // opCarry is the operation the handover carry records under.

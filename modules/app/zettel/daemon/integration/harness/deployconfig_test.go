@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"zettel/internal/lifecycleconfig"
+	"zettel/daemon/internal/lifecycleconfig"
 )
 
 func TestAFixtureRepositoryDeploysItsHooksAlone(t *testing.T) {
@@ -35,7 +35,7 @@ func TestZettelDeployStatesZettelsPipeline(t *testing.T) {
 	// Assert
 	cfg, err := lifecycleconfig.OnDisk{}.Load(repo.Dir)
 	if err != nil {
-		t.Fatalf("Load = %v, want zettel's config", err)
+		t.Fatalf("Load = %v, want Zettel's config", err)
 	}
 	if cfg.GetPreDeploy().GetLocalMerge().GetVersionTag() == nil || cfg.GetDeploy().GetUserOrWorkspace().GetRunsFor().GetMain() == nil ||
 		cfg.GetDeploy().GetUserOrWorkspace().GetHook().GetScript().GetPath() != DeployLandingScript {
@@ -55,7 +55,7 @@ func TestTheFrontDoorIsReadOffTheRealDeployScript(t *testing.T) {
 
 	// Assert
 	if door != "modules/app/zettel/skills/zettel-workspaces/zettel" {
-		t.Fatalf("front door = %q, want zettel's own", door)
+		t.Fatalf("front door = %q, want Zettel's own", door)
 	}
 }
 

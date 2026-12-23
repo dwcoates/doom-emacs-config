@@ -4,11 +4,11 @@ import (
 	"context"
 	"time"
 
-	"zettel/internal/dlog"
-	"zettel/internal/ids"
-	"zettel/internal/lifecycle/remote"
-	"zettel/internal/sessionwhy"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/lifecycle/remote"
+	"zettel/daemon/internal/sessionwhy"
+	"zettel/daemon/internal/wsm"
 )
 
 // EVERY LIVE SESSION HAS EXACTLY ONE STAND-DOWN OWNER (owner request,

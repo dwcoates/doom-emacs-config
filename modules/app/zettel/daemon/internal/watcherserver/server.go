@@ -22,11 +22,11 @@ import (
 	watcherv1 "zettel/proto/watcher/v1"
 	"zettel/proto/watcher/v1/watcherv1connect"
 
-	"zettel/internal/dlog"
-	"zettel/internal/ids"
-	"zettel/internal/prwatch"
-	"zettel/internal/slackwatch"
-	"zettel/internal/watcherstore"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/prwatch"
+	"zettel/daemon/internal/slackwatch"
+	"zettel/daemon/internal/watcherstore"
 )
 
 // The operations this package records under.

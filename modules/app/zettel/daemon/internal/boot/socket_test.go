@@ -8,8 +8,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"zettel/internal/sessionlock"
-	"zettel/internal/shimsocket"
+	"zettel/daemon/internal/sessionlock"
+	"zettel/daemon/internal/shimsocket"
 )
 
 // TestAdoptsASurvivorTheLockDoesNotClaimButTheSocketReaches pins the run-9

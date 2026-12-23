@@ -11,7 +11,7 @@ import (
 	frontendv1 "zettel/proto/frontend/v1"
 	shimv1 "zettel/proto/shim/v1"
 
-	"zettel/integration/harness"
+	"zettel/daemon/integration/harness"
 )
 
 // A BACKLOGGED WORKSPACE'S CACHE IS KEPT UNTIL IT LAPSES (owner request,

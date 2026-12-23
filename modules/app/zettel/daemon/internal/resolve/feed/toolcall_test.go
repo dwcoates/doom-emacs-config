@@ -8,7 +8,7 @@ import (
 	conversationv1 "zettel/proto/conversation/v1"
 	frontendv1 "zettel/proto/frontend/v1"
 
-	kinds "zettel/internal/detachedkindtest"
+	kinds "zettel/daemon/internal/detachedkindtest"
 
 	"google.golang.org/protobuf/types/known/structpb"
 )

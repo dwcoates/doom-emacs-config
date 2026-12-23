@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"zettel/internal/ids"
+	"zettel/daemon/internal/ids"
 )
 
 func TestDo(t *testing.T) {

@@ -7,8 +7,8 @@ import (
 
 	repoconfigv1 "zettel/proto/repoconfig/v1"
 
-	"zettel/internal/dlog"
-	"zettel/internal/lifecycleconfig"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/lifecycleconfig"
 )
 
 // A repository's DEPLOY HOLD (zettel.v1.UpdateDeployHold) skips its

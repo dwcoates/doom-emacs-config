@@ -7,12 +7,12 @@ import (
 	conversationv1 "zettel/proto/conversation/v1"
 	frontendv1 "zettel/proto/frontend/v1"
 
-	"zettel/internal/dlog"
-	"zettel/internal/feedid"
-	"zettel/internal/ids"
-	"zettel/internal/resolve/ladder"
-	"zettel/internal/resolve/turnfault"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/feedid"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/resolve/ladder"
+	"zettel/daemon/internal/resolve/turnfault"
+	"zettel/daemon/internal/wsm"
 )
 
 // THE DOOR'S FEED HALF. A turn's durable row closes only through the prompt

@@ -7,11 +7,11 @@ import (
 
 	conversationv1 "zettel/proto/conversation/v1"
 
-	"zettel/internal/dlog"
-	"zettel/internal/holdfold"
-	"zettel/internal/ids"
-	"zettel/internal/resolve/holds"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/holdfold"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/resolve/holds"
+	"zettel/daemon/internal/wsm"
 )
 
 // FOLDING A HELD PROMPT INTO THE ONE AHEAD (owner request, 2026-09-30;

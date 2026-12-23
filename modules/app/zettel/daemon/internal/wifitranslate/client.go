@@ -11,10 +11,10 @@ import (
 	"zettel/proto/persistentwifi/v1/persistentwifiv1connect"
 	zettelv1 "zettel/proto/zettel/v1"
 
-	"zettel/internal/clock"
-	"zettel/internal/dlog"
-	"zettel/internal/publish"
-	"zettel/internal/wifirpc"
+	"zettel/daemon/internal/clock"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/publish"
+	"zettel/daemon/internal/wifirpc"
 )
 
 // Operations the translation's records carry.

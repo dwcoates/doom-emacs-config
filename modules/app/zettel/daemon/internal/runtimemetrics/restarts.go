@@ -4,9 +4,9 @@ import (
 	"sort"
 	"sync"
 
-	"zettel/internal/ids"
-	"zettel/internal/powerlabels"
-	"zettel/internal/restarttiming"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/powerlabels"
+	"zettel/daemon/internal/restarttiming"
 
 	"github.com/prometheus/client_golang/prometheus"
 )

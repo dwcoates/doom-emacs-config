@@ -5,9 +5,9 @@ import (
 	"path/filepath"
 	"testing"
 
-	"zettel/internal/checkout"
-	"zettel/internal/dlog"
-	"zettel/internal/userenv"
+	"zettel/daemon/internal/checkout"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/userenv"
 )
 
 // hotspotManifest is a requirements manifest (paths.RequirementsManifest)

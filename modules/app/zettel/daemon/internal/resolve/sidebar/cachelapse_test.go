@@ -6,7 +6,7 @@ import (
 
 	frontendv1 "zettel/proto/frontend/v1"
 
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/wsm"
 )
 
 // backloggedLapsing is the one workspace, backlogged, its cache lapsing D after the

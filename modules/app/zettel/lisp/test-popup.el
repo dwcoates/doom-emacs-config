@@ -311,7 +311,7 @@ window."
             (should-not (zettel-workspace-popup-buffer-p shown))))))))
 
 (ert-deftest zettel-workspace-test-popup-show-marks-the-buffer ()
-  "A shown buffer is an zettel popup."
+  "A shown buffer is a Zettel popup."
   (zettel-workspace-test-popup--in-frame
     (with-temp-buffer
       ;; Act

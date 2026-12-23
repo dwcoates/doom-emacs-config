@@ -10,8 +10,8 @@ import (
 	"strings"
 	"time"
 
-	"zettel/internal/childproc"
-	"zettel/internal/envc"
+	"zettel/daemon/internal/childproc"
+	"zettel/daemon/internal/envc"
 )
 
 // execFunc is the one exec site, as a seam so the client's own tests never

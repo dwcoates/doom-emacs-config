@@ -11,14 +11,14 @@ import (
 	conversationv1 "zettel/proto/conversation/v1"
 	zettelv1 "zettel/proto/zettel/v1"
 
-	"zettel/internal/briefprompt"
-	"zettel/internal/briefprompt/briefprompttest"
-	"zettel/internal/dlog"
-	"zettel/internal/feedid"
-	"zettel/internal/ids"
-	"zettel/internal/prompthandler"
-	"zettel/internal/usersetup"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/briefprompt"
+	"zettel/daemon/internal/briefprompt/briefprompttest"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/feedid"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/prompthandler"
+	"zettel/daemon/internal/usersetup"
+	"zettel/daemon/internal/wsm"
 )
 
 const ws = ids.WorkspaceID("ws-1")

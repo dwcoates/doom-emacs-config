@@ -18,9 +18,9 @@ import (
 	"context"
 	"errors"
 
-	"zettel/internal/ctxend"
-	"zettel/internal/dlog"
-	"zettel/internal/kernelevent"
+	"zettel/daemon/internal/ctxend"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/kernelevent"
 	"zettel/logging/logsite"
 )
 

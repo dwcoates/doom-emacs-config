@@ -140,7 +140,7 @@ Doom shows each with the key that runs its `:action'.")
               (cdr banner)))))
 
 (defun zettel-workspace-splash-release ()
-  "Return the zettel release the daemon last pushed, or nil before one."
+  "Return the Zettel release the daemon last pushed, or nil before one."
   (plist-get (plist-get zettel-workspace-roster-view :version) :text))
 
 (defun zettel-workspace-splash-mode-name ()

@@ -7,8 +7,8 @@ import (
 	"sort"
 	"sync"
 
-	"zettel/internal/dlog"
-	"zettel/internal/ids"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ids"
 
 	shimv1 "zettel/proto/shim/v1"
 	zettelv1 "zettel/proto/zettel/v1"
@@ -175,7 +175,7 @@ func newLatencies(log dlog.Logger) *latencies {
 		runs:              map[ids.WorkspaceID]*shimRun{},
 		heaps:             map[ids.WorkspaceID]*shimv1.ShimHeap{},
 		culprits:          map[StallCulprit]*histogram{},
-		culpritDesc:       prometheus.NewDesc(EditorStallCulpritName, "The editor's command-loop stalls by the work that held the loop longest across each: source (timer, process_filter, process_sentinel, command, garbage_collection, unattributed, unknown) and function (zettel's own function, other, anonymous, an Zettel rpc method, or empty).", []string{"source", "function"}, nil),
+		culpritDesc:       prometheus.NewDesc(EditorStallCulpritName, "The editor's command-loop stalls by the work that held the loop longest across each: source (timer, process_filter, process_sentinel, command, garbage_collection, unattributed, unknown) and function (Zettel's own function, other, anonymous, a Zettel rpc method, or empty).", []string{"source", "function"}, nil),
 		gcCollectionsDesc: prometheus.NewDesc(EditorGCCollectionsName, "The garbage collections the editor ran, summed over the windows it reported.", nil, nil),
 		gcSecondsDesc:     prometheus.NewDesc(EditorGCSecondsName, "The seconds the editor's garbage collections took together, summed over the windows it reported.", nil, nil),
 		allocatedDesc:     prometheus.NewDesc(EditorAllocatedBytesName, "The bytes the editor allocated, weighed from its allocation counters, summed over the windows it reported.", nil, nil),

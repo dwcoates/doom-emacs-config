@@ -3,10 +3,10 @@ package sidebar
 import (
 	"sync"
 
-	"zettel/internal/dlog"
-	"zettel/internal/ids"
-	"zettel/internal/inflight"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/inflight"
+	"zettel/daemon/internal/wsm"
 	"zettel/logging/logsite"
 )
 

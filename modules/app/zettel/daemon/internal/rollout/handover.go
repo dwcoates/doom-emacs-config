@@ -13,14 +13,14 @@ import (
 	"zettel/logging/logsite"
 	zettelv1 "zettel/proto/zettel/v1"
 
-	"zettel/internal/backoff"
-	"zettel/internal/bounce"
-	"zettel/internal/daemonaddr"
-	"zettel/internal/dlog"
-	"zettel/internal/health"
-	"zettel/internal/ids"
-	"zettel/internal/inflight"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/backoff"
+	"zettel/daemon/internal/bounce"
+	"zettel/daemon/internal/daemonaddr"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/health"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/inflight"
+	"zettel/daemon/internal/wsm"
 )
 
 // FaultAdoptionExpired is the fault kind an expired adoption window records.

@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"zettel/internal/dlog"
+	"zettel/daemon/internal/dlog"
 )
 
 func heldCreate(key, id string, at int64, ops ...string) QueuedCreate {

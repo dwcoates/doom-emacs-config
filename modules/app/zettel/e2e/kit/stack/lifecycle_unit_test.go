@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"zettel/integration/harness"
+	"zettel/daemon/integration/harness"
 )
 
 func TestALifecycleFamilyIsOneFamilyPerName(t *testing.T) {

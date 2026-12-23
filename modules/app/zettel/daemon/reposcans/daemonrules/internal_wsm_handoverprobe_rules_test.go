@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"zettel/reposcans/internal/sourcescan"
+	"zettel/daemon/reposcans/internal/sourcescan"
 )
 
 // handoverProbeRoots are the entry points the merge queue's handover gate

@@ -9,12 +9,12 @@ import (
 	conversationv1 "zettel/proto/conversation/v1"
 	frontendv1 "zettel/proto/frontend/v1"
 
-	"zettel/internal/dlog"
-	"zettel/internal/figures"
-	"zettel/internal/ids"
-	"zettel/internal/protoarm"
-	"zettel/internal/resolve/ladder"
-	"zettel/internal/resolve/turnfault"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/figures"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/protoarm"
+	"zettel/daemon/internal/resolve/ladder"
+	"zettel/daemon/internal/resolve/turnfault"
 )
 
 // OnActivity advances the status tree, the token accounting, the live-work

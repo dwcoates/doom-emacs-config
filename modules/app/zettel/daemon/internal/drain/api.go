@@ -24,14 +24,14 @@ import (
 	shimv1 "zettel/proto/shim/v1"
 	zettelv1 "zettel/proto/zettel/v1"
 
-	"zettel/internal/bringup"
+	"zettel/daemon/internal/bringup"
 
-	"zettel/internal/dlog"
-	"zettel/internal/ids"
-	"zettel/internal/lifecycle/ordinary"
-	"zettel/internal/sessionwhy"
-	"zettel/internal/shimclient"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/lifecycle/ordinary"
+	"zettel/daemon/internal/sessionwhy"
+	"zettel/daemon/internal/shimclient"
+	"zettel/daemon/internal/wsm"
 )
 
 // Controller is the drain and idle-sweep surface.

@@ -5,10 +5,10 @@ import (
 	"errors"
 	"testing"
 
-	"zettel/internal/dlog"
-	"zettel/internal/ids"
-	"zettel/internal/sessionlock"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/sessionlock"
+	"zettel/daemon/internal/wsm"
 )
 
 func TestHandOverIsRefusedOnASuccessorThatIsStillJoining(t *testing.T) {

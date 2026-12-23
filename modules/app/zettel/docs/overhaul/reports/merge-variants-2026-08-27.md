@@ -235,7 +235,7 @@ Findings below. All paths absolute.
 
 Chain, in order:
 
-1. **Arming (once, at boot).** `daemon/internal/server/postmergehook.go:70-104` `buildSelfReloadTrigger`. It resolves the checkout the running binary came from: `reload.ResolveSelf(context.Background(), exe)`; if `!deployed` it logs "self-merge redeploy DISABLED for this process: the running binary (%s) is not inside an Zettel checkout" and returns `(nil,false,nil)`. Otherwise "self-merge redeploy ARMED {checkout=%s script=%s}".
+1. **Arming (once, at boot).** `daemon/internal/server/postmergehook.go:70-104` `buildSelfReloadTrigger`. It resolves the checkout the running binary came from: `reload.ResolveSelf(context.Background(), exe)`; if `!deployed` it logs "self-merge redeploy DISABLED for this process: the running binary (%s) is not inside a Zettel checkout" and returns `(nil,false,nil)`. Otherwise "self-merge redeploy ARMED {checkout=%s script=%s}".
 2. **Identity of "self".** `daemon/internal/reload/selfrepo.go:14` `DeployScriptRelPath = stackPrefix + "bin/deploy-all.sh"` is the marker; `checkoutContaining` walks up from the binary. `SelfRepo{Root, CommonDir}` — Root = worktree, CommonDir = `rev-parse --git-common-dir` canonicalized (`IdentifyRepo`, `selfrepo.go:117-160`).
 3. **Firing.** `daemon/internal/reload/reload.go` `Trigger.AfterMerged`, a `merge.PostMergeHook` run exactly once per `merged` terminal outcome, off the drain goroutine (contract at `daemon/internal/workspace/merge/posthook.go:16-36`). Deciding conditions, verbatim:
    - `if ident.CommonDir != t.self.CommonDir { return nil }` — different repository, one `git rev-parse` and out.

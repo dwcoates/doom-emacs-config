@@ -11,13 +11,13 @@ import (
 
 	conversationv1 "zettel/proto/conversation/v1"
 
-	"zettel/internal/bounce"
-	"zettel/internal/dlog"
-	"zettel/internal/holdfold"
-	"zettel/internal/ids"
-	"zettel/internal/lockwatch"
-	"zettel/internal/resolve/holds"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/bounce"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/holdfold"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/lockwatch"
+	"zettel/daemon/internal/resolve/holds"
+	"zettel/daemon/internal/wsm"
 )
 
 // The queue's operation names. Every logical branch records under one of them,

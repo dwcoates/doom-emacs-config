@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"zettel/internal/dlog"
+	"zettel/daemon/internal/dlog"
 	"zettel/logging/logsite"
 )
 
@@ -68,7 +68,7 @@ func TestLogSplitsByWhetherTheContextEnded(t *testing.T) {
 				t.Fatalf("records = %v, want one", records)
 			}
 			got := records[0]
-			wantSite := logsite.Key(dlog.RuntimeDaemon, "zettel/internal/ctxend.TestLogSplitsByWhetherTheContextEnded", tt.wantTemplate)
+			wantSite := logsite.Key(dlog.RuntimeDaemon, "zettel/daemon/internal/ctxend.TestLogSplitsByWhetherTheContextEnded", tt.wantTemplate)
 			if got.Level != tt.wantLevel || got.Template != tt.wantTemplate || got.Operation != "daemon.test" || got.Context["k"] != "v" || got.Site != wantSite {
 				t.Fatalf("recorded %+v, want %s %q with the fields, site %s", got, tt.wantLevel, tt.wantTemplate, wantSite)
 			}

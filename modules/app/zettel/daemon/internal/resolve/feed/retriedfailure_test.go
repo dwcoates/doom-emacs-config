@@ -5,7 +5,7 @@ import (
 
 	conversationv1 "zettel/proto/conversation/v1"
 
-	"zettel/internal/dlog"
+	"zettel/daemon/internal/dlog"
 )
 
 // A FAILURE ZETTEL RETRIES DRAWS NO ROW (retriedfailure.go): a terminal

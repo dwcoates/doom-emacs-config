@@ -246,7 +246,7 @@ make_fresh_artifacts_files() {
     write_webapp_index "$root/webapp/dist/index.html"
     # The Go binaries are shaped as the go stub builds them (make_stubs): what
     # a build here links, so the stub's build leaves them untouched.
-    fake_go_binary "$root" go1.0 "-w -X zettel/internal/checkout.builtFrom=$root" > "$root/daemon/bin/zettel"
+    fake_go_binary "$root" go1.0 "-w -X zettel/daemon/internal/checkout.builtFrom=$root" > "$root/daemon/bin/zettel"
     mkdir -p "$root/home/.cache/zettel/bin"
     local name
     for name in shim-store shim-claude-sidecar shim-lock vendor-holder; do
@@ -1389,7 +1389,7 @@ t_in_place_go_builds_pass_buildvcs_false() {
 # Without -trimpath Go keys each compiled package on its absolute directory, so
 # every worktree caches its own copy of every package. -trimpath removes the
 # source paths the daemon once found its checkout by, so its build stamps the
-# checkout instead, under the symbol zettel/internal/checkout declares.
+# checkout instead, under the symbol zettel/daemon/internal/checkout declares.
 
 t_in_place_go_builds_pass_trimpath() {
     local root; root="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXXXXXX")"
@@ -1736,7 +1736,7 @@ setup_mismatched_stamp() {
 setup_missing_artifact() { rm -f "$1/daemon/bin/zettel" "$1/home/.cache/zettel/bin/shim-store"; }
 setup_other_toolchain() { export FAKE_GO_TOOLCHAIN=go2.0; }
 setup_daemon_built_for_another_checkout() {
-    fake_go_binary "$1" go1.0 "-w -X zettel/internal/checkout.builtFrom=/elsewhere" > "$1/daemon/bin/zettel"
+    fake_go_binary "$1" go1.0 "-w -X zettel/daemon/internal/checkout.builtFrom=/elsewhere" > "$1/daemon/bin/zettel"
     rm -f "$1/home/.cache/zettel/bin/.shim-store.source-tree"
 }
 

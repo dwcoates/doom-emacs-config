@@ -9,9 +9,9 @@ import (
 
 	zettelv1 "zettel/proto/zettel/v1"
 
-	"zettel/internal/dlog"
-	"zettel/internal/resolve/topbar"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/resolve/topbar"
+	"zettel/daemon/internal/wsm"
 )
 
 // ListRollbackPrompts answers the prompts a rollback can reach, newest first,

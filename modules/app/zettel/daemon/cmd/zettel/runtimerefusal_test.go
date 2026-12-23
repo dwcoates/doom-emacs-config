@@ -72,7 +72,7 @@ var runtimeRefusals = func() []describedRefusal {
 					want: "the path lies inside no git work tree, or inside a bare repository, which has no main worktree"},
 				{name: "unreadable_path", err: armed(forget, "unreadable_path", nil), want: "the path cannot be read: it is not there, or its directory cannot be stat'ed"},
 				{name: "unknown_repository", err: armedWith(forget, "unknown_repository", map[string]any{"dir": "/r"}),
-					want: "zettel does not know the repository at /r, so there is nothing to forget"},
+					want: "Zettel does not know the repository at /r, so there is nothing to forget"},
 				{name: "merge_pending", err: armedWith(forget, "merge_pending", map[string]any{
 					"workspace": (&workspacev1.WorkspaceRef{Id: "ws", Dir: "/w/ws"}).ProtoReflect(), "merge_state": "merging"}),
 					want: "workspace /w/ws has a merge merging; evict it from the merge queue first"},

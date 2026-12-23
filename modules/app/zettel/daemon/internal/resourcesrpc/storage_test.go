@@ -10,7 +10,7 @@ import (
 
 	rmv1 "zettel/proto/resourcemanager/v1"
 
-	"zettel/internal/storagesweep"
+	"zettel/daemon/internal/storagesweep"
 )
 
 func TestPruneStorageAnswersTheSweepsReport(t *testing.T) {

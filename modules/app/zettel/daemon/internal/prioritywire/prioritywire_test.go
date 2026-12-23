@@ -6,8 +6,8 @@ import (
 
 	zettelv1 "zettel/proto/zettel/v1"
 
-	"zettel/internal/watchkeys"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/watchkeys"
+	"zettel/daemon/internal/wsm"
 )
 
 var levels = []wsm.Priority{wsm.PriorityP05, wsm.PriorityP1, wsm.PriorityP2, wsm.PriorityP3}

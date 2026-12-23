@@ -77,7 +77,7 @@ func sayFinishStands(ws string, waits *zettelv1.WorkspaceFinishWaits) string {
 	if f := waits.GetOpenChildren(); f != nil {
 		on = append(on, fmt.Sprintf("%d open children and %d open workspaces landing into it", len(f.Children), len(f.LandingInto)))
 	}
-	return fmt.Sprintf("%s's finish now stands, waiting on %s; zettel finishes %s once nothing blocks it, unless it is withdrawn first with `zettel workspace finished %s -cancel` (any prompt the user sends it withdraws it too)",
+	return fmt.Sprintf("%s's finish now stands, waiting on %s; Zettel finishes %s once nothing blocks it, unless it is withdrawn first with `zettel workspace finished %s -cancel` (any prompt the user sends it withdraws it too)",
 		ws, strings.Join(on, "; and "), ws, ws)
 }
 
@@ -116,7 +116,7 @@ func sayInvalidName(n *zettelv1.CreateWorkspaceInvalidName) (string, error) {
 	case *zettelv1.CreateWorkspaceInvalidName_Prefix:
 		return fmt.Sprintf("the name %q breaks the naming rule: its component %q before the last is not a prefix", n.GetName(), n.GetComponent()), nil
 	case *zettelv1.CreateWorkspaceInvalidName_Reserved:
-		return fmt.Sprintf("the name %q ends in %q, a name zettel keeps for its own standing workspace", n.GetName(), n.GetComponent()), nil
+		return fmt.Sprintf("the name %q ends in %q, a name Zettel keeps for its own standing workspace", n.GetName(), n.GetComponent()), nil
 	}
 	return "", undescribed("invalid_name", n)
 }

@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"zettel/internal/durationknob"
+	"zettel/daemon/internal/durationknob"
 )
 
 // TestEveryDurationKnobRefusesInTheSharedWords pins that the service's knobs

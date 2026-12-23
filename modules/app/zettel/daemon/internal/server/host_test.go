@@ -15,13 +15,13 @@ import (
 	frontendv1 "zettel/proto/frontend/v1"
 	zettelv1 "zettel/proto/zettel/v1"
 
-	"zettel/internal/dlog"
-	"zettel/internal/health"
-	"zettel/internal/ids"
-	"zettel/internal/promptqueue"
-	"zettel/internal/replyquote"
-	"zettel/internal/resolve/feed"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/health"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/promptqueue"
+	"zettel/daemon/internal/replyquote"
+	"zettel/daemon/internal/resolve/feed"
+	"zettel/daemon/internal/wsm"
 )
 
 // liveFacts is the arrangement a live session needs: an identity and a

@@ -5,7 +5,7 @@ import (
 
 	"github.com/prometheus/client_golang/prometheus"
 
-	"zettel/internal/chessboard"
+	"zettel/daemon/internal/chessboard"
 )
 
 func TestCountResolutionCountsByOutcome(t *testing.T) {

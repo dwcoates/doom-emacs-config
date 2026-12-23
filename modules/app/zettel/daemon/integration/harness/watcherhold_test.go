@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"zettel/internal/workspace"
+	"zettel/daemon/internal/workspace"
 )
 
 // dialHoldLikeTheDaemon connects to a hold and reads until it is released,

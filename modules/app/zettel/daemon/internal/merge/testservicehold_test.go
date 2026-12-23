@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"zettel/internal/testsclient"
+	"zettel/daemon/internal/testsclient"
 )
 
 // takenOffMidGate runs the chain's head into its gate, its run held on the

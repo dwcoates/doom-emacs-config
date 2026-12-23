@@ -4,7 +4,7 @@ import (
 	"context"
 	"fmt"
 
-	"zettel/internal/dlog"
+	"zettel/daemon/internal/dlog"
 )
 
 // opSpawnPreflight is the operation a daemon's proof that it can spawn its own

@@ -6,7 +6,7 @@ import (
 	"errors"
 	"fmt"
 
-	"zettel/internal/dlog"
+	"zettel/daemon/internal/dlog"
 )
 
 // THE LAYOUT STAMP IS TWO NUMBERS, because a deploy is a handover.

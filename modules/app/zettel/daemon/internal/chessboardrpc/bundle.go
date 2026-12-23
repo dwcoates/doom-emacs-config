@@ -11,7 +11,7 @@ import (
 
 	chessboardv1 "zettel/proto/chessboard/v1"
 
-	"zettel/internal/dlog"
+	"zettel/daemon/internal/dlog"
 )
 
 // ServeHTTP serves the widget bundle: BundleRoute, a build stamp, and one of

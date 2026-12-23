@@ -5,9 +5,9 @@ import (
 	"os/signal"
 	"syscall"
 
-	"zettel/internal/dlog"
-	"zettel/internal/goroutinedump"
-	"zettel/internal/inflight"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/goroutinedump"
+	"zettel/daemon/internal/inflight"
 	"zettel/logging/logsite"
 )
 

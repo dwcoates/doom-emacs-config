@@ -13,9 +13,9 @@ import (
 	workspacev1 "zettel/proto/workspace/v1"
 	zettelv1 "zettel/proto/zettel/v1"
 
-	"zettel/internal/dlog"
-	"zettel/internal/rollout"
-	"zettel/internal/workspace"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/rollout"
+	"zettel/daemon/internal/workspace"
 )
 
 // TestAdoptWebAnswersNoTransferAnnouncedOnAnOrdinaryBoot pins the project-lead

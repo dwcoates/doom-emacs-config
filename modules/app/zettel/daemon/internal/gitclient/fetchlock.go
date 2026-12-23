@@ -6,7 +6,7 @@ import (
 	"os/exec"
 	"syscall"
 
-	"zettel/internal/recordlock"
+	"zettel/daemon/internal/recordlock"
 )
 
 // THE FETCH LOCK IS WAITED FOR IN A PROCESS THAT HOLDS NO OTHER LOCK.
@@ -70,6 +70,6 @@ func runFetchLockHelper(path, git string, args []string) int {
 // child for one fetch, and the daemon records the stderr of a git that failed
 // in its own ERROR record (client.run), so stderr is the failure's one channel.
 func helperFailed(format string, args ...any) int {
-	fmt.Fprintf(os.Stderr, "zettel fetch lock: "+format+"\n", args...)
+	fmt.Fprintf(os.Stderr, "Zettel fetch lock: "+format+"\n", args...)
 	return fetchLockHelperFailed
 }

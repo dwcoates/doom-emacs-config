@@ -5,9 +5,9 @@ import (
 	"fmt"
 	"slices"
 
-	"zettel/internal/dlog"
-	"zettel/internal/ids"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/wsm"
 )
 
 // NO QUEUE LOCK IS EVER HELD ACROSS A CALL TO THE SHIM.

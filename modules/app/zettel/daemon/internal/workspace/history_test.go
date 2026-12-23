@@ -11,12 +11,12 @@ import (
 	conversationv1 "zettel/proto/conversation/v1"
 	shimv1 "zettel/proto/shim/v1"
 
-	"zettel/internal/dlog"
-	"zettel/internal/ids"
-	"zettel/internal/resolve/feed"
-	"zettel/internal/shimclient"
-	"zettel/internal/storereader"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/resolve/feed"
+	"zettel/daemon/internal/shimclient"
+	"zettel/daemon/internal/storereader"
+	"zettel/daemon/internal/wsm"
 )
 
 // storePromptPage is a root page of one prompt AGENT was sent, as the store

@@ -2,15 +2,15 @@ package feed
 
 import (
 	"fmt"
-	"zettel/internal/prose"
+	"zettel/daemon/internal/prose"
 
 	conversationv1 "zettel/proto/conversation/v1"
 	frontendv1 "zettel/proto/frontend/v1"
 
-	"zettel/internal/dlog"
-	"zettel/internal/feedid"
-	"zettel/internal/figures"
-	"zettel/internal/ids"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/feedid"
+	"zettel/daemon/internal/figures"
+	"zettel/daemon/internal/ids"
 )
 
 // clearCutRowID is the divider identity for a /clear the daemon issued. It is

@@ -8,10 +8,10 @@ import (
 
 	conversationv1 "zettel/proto/conversation/v1"
 
-	"zettel/internal/dlog"
-	"zettel/internal/ids"
-	"zettel/internal/lifecycle/ordinary"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/lifecycle/ordinary"
+	"zettel/daemon/internal/wsm"
 )
 
 // projectedCold is the gate a shim projected for vendor-1, with no model.

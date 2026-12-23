@@ -18,9 +18,9 @@ import (
 	"path/filepath"
 	"strings"
 
-	"zettel/internal/account"
-	"zettel/internal/dlog"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/account"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/wsm"
 )
 
 const op = "daemon.subagentmaker.find"

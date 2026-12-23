@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"zettel/internal/newsdigest"
+	"zettel/daemon/internal/newsdigest"
 )
 
 func TestHostNeutralNewsDigestEnvDelaysTheScheduleBeyondAnyTest(t *testing.T) {

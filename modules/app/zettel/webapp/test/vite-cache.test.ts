@@ -67,7 +67,7 @@ describe("the shared vitest module cache directory", () => {
 });
 
 describe.each(configs)("$name", ({ config }) => {
-  it("lets the server serve the zettel module, where the stubs and images live", () => {
+  it("lets the server serve the Zettel module, where the stubs and images live", () => {
     expect(config.server).toBe(zettelViteServer);
   });
 });

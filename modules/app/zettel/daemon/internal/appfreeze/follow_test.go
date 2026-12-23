@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"zettel/internal/dlog"
+	"zettel/daemon/internal/dlog"
 )
 
 // handshakeBound bounds each wait on the follower's loop in these tests: a

@@ -14,10 +14,10 @@ import (
 	"strings"
 	"time"
 
-	"zettel/internal/merge"
-	"zettel/internal/metricsquery"
-	"zettel/internal/resolve/footer"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/merge"
+	"zettel/daemon/internal/metricsquery"
+	"zettel/daemon/internal/resolve/footer"
+	"zettel/daemon/internal/wsm"
 )
 
 // recentLandings is how many of the window's last landings the summary lists.

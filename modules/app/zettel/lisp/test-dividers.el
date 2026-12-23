@@ -306,7 +306,7 @@ edge."
 ;;;; ---- Which frames show Zettel ----
 
 (ert-deftest zettel-workspace-test-dividers-shows-panels-for-a-panel-buffer ()
-  "A frame with a window on an zettel panel buffer shows panels."
+  "A frame with a window on a Zettel panel buffer shows panels."
   (cl-letf (((symbol-function 'zettel-workspace--agent-panel-buffer-p) (lambda (&optional _buf) t))
             ((symbol-function 'zettel-workspace-sidebar-view-window-p) (lambda (_win) nil)))
     ;; Act + Assert

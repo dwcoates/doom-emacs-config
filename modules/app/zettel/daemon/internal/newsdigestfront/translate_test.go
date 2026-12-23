@@ -35,7 +35,7 @@ func fullDigest() *newsdigestv1.DigestOverlay {
 			Period: &newsdigestv1.DigestPeriod{FromMs: 1, ToMs: 2},
 		},
 		Sections: []*newsdigestv1.DigestSection{{
-			Heading: &newsdigestv1.DigestSectionHeading{Text: "Affects the zettel backend"},
+			Heading: &newsdigestv1.DigestSectionHeading{Text: "Affects the Zettel backend"},
 			Kind:    &newsdigestv1.DigestSectionKind{Kind: &newsdigestv1.DigestSectionKind_Backend{Backend: &newsdigestv1.DigestKindBackend{}}},
 			Items:   []*newsdigestv1.DigestItem{item},
 		}},

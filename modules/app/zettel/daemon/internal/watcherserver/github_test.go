@@ -8,9 +8,9 @@ import (
 
 	watcherv1 "zettel/proto/watcher/v1"
 
-	"zettel/internal/ghclient"
-	"zettel/internal/prwatch"
-	"zettel/internal/watcherstore"
+	"zettel/daemon/internal/ghclient"
+	"zettel/daemon/internal/prwatch"
+	"zettel/daemon/internal/watcherstore"
 )
 
 var runKey = watcherstore.GithubWorkflowRunKey{Owner: "o", Repo: "r", RunID: 43}

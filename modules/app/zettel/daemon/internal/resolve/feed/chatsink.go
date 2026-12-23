@@ -3,8 +3,8 @@ package feed
 import (
 	frontendv1 "zettel/proto/frontend/v1"
 
-	"zettel/internal/dlog"
-	"zettel/internal/ids"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ids"
 )
 
 // THE ANSWER SINK'S EDGES (api.go, AnswerSink). The feed is the one place

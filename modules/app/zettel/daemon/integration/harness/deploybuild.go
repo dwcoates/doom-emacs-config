@@ -11,9 +11,9 @@ import (
 
 	"zettel/logging/buildreport"
 
-	"zettel/internal/persistentwifi"
-	"zettel/internal/shellword"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/persistentwifi"
+	"zettel/daemon/internal/shellword"
+	"zettel/daemon/internal/wsm"
 )
 
 // THE DEPLOY'S FAKE BUILD.

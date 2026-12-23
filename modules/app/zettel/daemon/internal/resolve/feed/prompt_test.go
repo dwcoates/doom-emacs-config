@@ -4,18 +4,18 @@ import (
 	"context"
 	"fmt"
 	"testing"
-	"zettel/internal/prose"
+	"zettel/daemon/internal/prose"
 
 	"google.golang.org/protobuf/proto"
 
 	conversationv1 "zettel/proto/conversation/v1"
 	frontendv1 "zettel/proto/frontend/v1"
 
-	"zettel/internal/dlog"
-	"zettel/internal/feedid"
-	"zettel/internal/ids"
-	"zettel/internal/replyquote"
-	"zettel/internal/sessionwatcher"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/feedid"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/replyquote"
+	"zettel/daemon/internal/sessionwatcher"
 )
 
 // THE PROMPT ROWS. The author label is the origin's business, the drawn text

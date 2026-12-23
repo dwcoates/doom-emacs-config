@@ -9,7 +9,7 @@ import (
 
 	zettelv1 "zettel/proto/zettel/v1"
 
-	"zettel/internal/ids"
+	"zettel/daemon/internal/ids"
 )
 
 func TestParkWorkspaceAsksTheCycleToParkTheWorkspace(t *testing.T) {

@@ -14,12 +14,12 @@ import (
 
 	"google.golang.org/protobuf/proto"
 
-	"zettel/internal/account"
-	"zettel/internal/dlog"
-	"zettel/internal/ids"
-	"zettel/internal/resolve/nameprefix"
-	"zettel/internal/resolve/topbar"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/account"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/resolve/nameprefix"
+	"zettel/daemon/internal/resolve/topbar"
+	"zettel/daemon/internal/wsm"
 )
 
 // worktreeDir makes a directory that looks like a git worktree to the

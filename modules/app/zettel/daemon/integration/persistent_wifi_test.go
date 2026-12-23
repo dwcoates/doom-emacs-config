@@ -10,8 +10,8 @@ import (
 
 	zettelv1 "zettel/proto/zettel/v1"
 
-	"zettel/integration/harness"
-	"zettel/internal/persistentwifi"
+	"zettel/daemon/integration/harness"
+	"zettel/daemon/internal/persistentwifi"
 )
 
 // recordedEnergyMode answers the energy mode d's quiet state recorded, empty

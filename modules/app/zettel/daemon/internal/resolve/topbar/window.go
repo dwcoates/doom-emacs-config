@@ -3,7 +3,7 @@ package topbar
 import (
 	"fmt"
 
-	"zettel/internal/ids"
+	"zettel/daemon/internal/ids"
 )
 
 // THE CONTEXT CHIP'S WINDOW FILL (topbar.proto TopbarContextChip.window_fill;

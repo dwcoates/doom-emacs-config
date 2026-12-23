@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"zettel/internal/dlog"
+	"zettel/daemon/internal/dlog"
 )
 
 // summaryFor is a whole summary whose short summary is SHORT.

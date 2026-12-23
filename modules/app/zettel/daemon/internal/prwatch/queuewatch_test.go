@@ -11,10 +11,10 @@ import (
 
 	watcherv1 "zettel/proto/watcher/v1"
 
-	"zettel/internal/dlog"
-	"zettel/internal/ghclient"
-	"zettel/internal/watcherhost"
-	"zettel/internal/watcherstore"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ghclient"
+	"zettel/daemon/internal/watcherhost"
+	"zettel/daemon/internal/watcherstore"
 )
 
 var mainQueue = watcherstore.GithubMergeQueueKey{Owner: "o", Repo: "r", Branch: "main"}
@@ -204,7 +204,7 @@ func TestAQueueWhoseCredentialsAreRejectedIsToldOnce(t *testing.T) {
 	r.tick()
 
 	// Assert
-	if told := r.told(); len(told) != 1 || !contains(told[0], "GitHub rejected zettel's credentials") {
+	if told := r.told(); len(told) != 1 || !contains(told[0], "GitHub rejected Zettel's credentials") {
 		t.Fatalf("told = %v, want one notice of the rejected credentials", told)
 	}
 }

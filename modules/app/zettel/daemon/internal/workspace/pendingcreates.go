@@ -19,12 +19,12 @@ import (
 
 	"google.golang.org/protobuf/proto"
 
-	"zettel/internal/dlog"
-	"zettel/internal/ids"
-	"zettel/internal/inflight"
-	"zettel/internal/lifecycleconfig"
-	"zettel/internal/netstate"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/inflight"
+	"zettel/daemon/internal/lifecycleconfig"
+	"zettel/daemon/internal/netstate"
+	"zettel/daemon/internal/wsm"
 )
 
 // A CREATE IS PENDING from the moment it is asked for until its outcome is
@@ -626,9 +626,9 @@ func (v *verbs) RecoverQueuedCreates(ctx context.Context) error {
 // HELDFOR (holdReason.cause).
 func heldWhy(heldFor string) string {
 	if heldFor == "requester_turn" {
-		return "because it forked your own conversation from inside its first turn, which had nothing finished to carry yet, so zettel held it until that turn ended"
+		return "because it forked your own conversation from inside its first turn, which had nothing finished to carry yet, so Zettel held it until that turn ended"
 	}
-	return "because this machine could not reach the network, so zettel held it until the network was back"
+	return "because this machine could not reach the network, so Zettel held it until the network was back"
 }
 
 // tellRequesterDequeued tells a held create's requesting workspace how it

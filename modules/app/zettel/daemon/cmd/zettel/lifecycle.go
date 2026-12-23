@@ -12,16 +12,16 @@ import (
 	conversationv1 "zettel/proto/conversation/v1"
 	shimv1 "zettel/proto/shim/v1"
 
-	"zettel/internal/dlog"
-	"zettel/internal/drain"
-	"zettel/internal/health"
-	"zettel/internal/ids"
-	"zettel/internal/inflight"
-	"zettel/internal/promptqueue"
-	"zettel/internal/rollout"
-	"zettel/internal/sessionwatcher"
-	"zettel/internal/shimclient"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/drain"
+	"zettel/daemon/internal/health"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/inflight"
+	"zettel/daemon/internal/promptqueue"
+	"zettel/daemon/internal/rollout"
+	"zettel/daemon/internal/sessionwatcher"
+	"zettel/daemon/internal/shimclient"
+	"zettel/daemon/internal/wsm"
 )
 
 // THE LIFECYCLE SINK.

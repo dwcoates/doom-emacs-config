@@ -5,7 +5,7 @@ import (
 	"go/token"
 	"testing"
 
-	"zettel/reposcans/internal/sourcescan"
+	"zettel/daemon/reposcans/internal/sourcescan"
 )
 
 // internalGitclientDir is the package these rules hold, under the daemon module's root.

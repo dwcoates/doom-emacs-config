@@ -10,7 +10,7 @@ import (
 	"net/http"
 	"sync"
 	"time"
-	"zettel/internal/h2cclient"
+	"zettel/daemon/internal/h2cclient"
 )
 
 // udsBaseURL is the base URL every shim connection uses. The authority is
@@ -33,7 +33,7 @@ func newUDSClient(udsPath string, conns *dialedConns) *http.Client {
 // IT EXISTS SO THE DAEMON CAN HANG UP, which `http2.Transport` has no verb
 // for: CloseIdleConnections leaves a connection carrying a standing watch
 // open. A shim that answered KillSession exits on this hang-up, never on its
-// answer leaving (zettel/internal/hangup carries the account),
+// answer leaving (zettel/daemon/internal/hangup carries the account),
 // so the daemon hangs up once it has read the answer.
 type dialedConns struct {
 	mu   sync.Mutex

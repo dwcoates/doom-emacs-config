@@ -27,13 +27,13 @@ import (
 	"strings"
 	"time"
 
-	"zettel/internal/childproc"
-	"zettel/internal/dlog"
+	"zettel/daemon/internal/childproc"
+	"zettel/daemon/internal/dlog"
 )
 
 // gnsBinary is the `gns` every call runs: "gns", found on PATH, unless the
 // build named another. Test builds of the daemon link an unreachable path in
-// here (`-ldflags -X zettel/internal/gnsclient.gnsBinary=<path>`), so a
+// here (`-ldflags -X zettel/daemon/internal/gnsclient.gnsBinary=<path>`), so a
 // test daemon cannot reach Slack whatever its PATH holds.
 var gnsBinary = "gns"
 

@@ -5,7 +5,7 @@ import (
 
 	conversationv1 "zettel/proto/conversation/v1"
 
-	"zettel/internal/vendorcall"
+	"zettel/daemon/internal/vendorcall"
 )
 
 // Call is one vendor call of a one-shot run: its model and its usage.

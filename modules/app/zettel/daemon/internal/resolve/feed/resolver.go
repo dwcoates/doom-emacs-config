@@ -13,18 +13,18 @@ import (
 
 	"google.golang.org/protobuf/proto"
 
-	"zettel/internal/dlog"
-	"zettel/internal/feedid"
-	"zettel/internal/feedorder"
-	"zettel/internal/ids"
-	"zettel/internal/inflight"
-	"zettel/internal/keyedmutex"
-	"zettel/internal/latestmodel"
-	"zettel/internal/paint"
-	"zettel/internal/publish"
-	"zettel/internal/pullrefs"
-	"zettel/internal/sessionwatcher"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/feedid"
+	"zettel/daemon/internal/feedorder"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/inflight"
+	"zettel/daemon/internal/keyedmutex"
+	"zettel/daemon/internal/latestmodel"
+	"zettel/daemon/internal/paint"
+	"zettel/daemon/internal/publish"
+	"zettel/daemon/internal/pullrefs"
+	"zettel/daemon/internal/sessionwatcher"
+	"zettel/daemon/internal/wsm"
 )
 
 // errNotARow is what a family function answers for a frame that DRAWS NOTHING

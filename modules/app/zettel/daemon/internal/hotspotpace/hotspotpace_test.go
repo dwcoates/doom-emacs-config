@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"zettel/internal/clock/clocktest"
-	"zettel/internal/dlog"
+	"zettel/daemon/internal/clock/clocktest"
+	"zettel/daemon/internal/dlog"
 )
 
 var cadence = Cadence{Normal: time.Minute, OnHotspot: 10 * time.Minute}

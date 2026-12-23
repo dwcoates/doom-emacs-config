@@ -13,10 +13,10 @@ import (
 	newsdigestv1 "zettel/proto/newsdigest/v1"
 	"zettel/proto/newsdigest/v1/newsdigestv1connect"
 
-	"zettel/internal/dlog"
-	"zettel/internal/h2cclient"
-	"zettel/internal/publish"
-	"zettel/internal/tempdirs/tempdirstest"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/h2cclient"
+	"zettel/daemon/internal/publish"
+	"zettel/daemon/internal/tempdirs/tempdirstest"
 )
 
 var errStore = errors.New("the state file is locked")

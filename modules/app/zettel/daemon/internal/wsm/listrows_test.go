@@ -5,7 +5,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
-	"zettel/internal/sqlrows"
+	"zettel/daemon/internal/sqlrows"
 )
 
 func TestListRowsDecodesEveryRowInOrder(t *testing.T) {

@@ -5,10 +5,10 @@ import (
 	"fmt"
 	"time"
 
-	"zettel/internal/dlog"
-	"zettel/internal/ids"
-	"zettel/internal/semver"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/semver"
+	"zettel/daemon/internal/wsm"
 )
 
 // The facts the merge queue summary (zettel.v1.GetMergeQueueSummary) is

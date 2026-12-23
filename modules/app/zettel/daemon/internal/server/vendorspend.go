@@ -5,9 +5,9 @@ import (
 	"errors"
 	"fmt"
 
-	"zettel/internal/dlog"
-	"zettel/internal/ids"
-	"zettel/internal/vendorspend"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/vendorspend"
 
 	"connectrpc.com/connect"
 

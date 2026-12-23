@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 	"unsafe"
-	"zettel/internal/dlog"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/wsm"
 )
 
 // recordedDoc reads the harness workspace's progress record.

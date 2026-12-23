@@ -46,7 +46,7 @@ import (
 
 	"connectrpc.com/connect"
 
-	"zettel/integration/harness"
+	"zettel/daemon/integration/harness"
 )
 
 // expectedSkillDocument reproduces, byte for byte, the DOCUMENT body the real

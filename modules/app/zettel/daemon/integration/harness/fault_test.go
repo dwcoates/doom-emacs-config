@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"zettel/integration/grantedclock"
+	"zettel/daemon/integration/grantedclock"
 )
 
 func TestProcessEndFaultClassifiesEveryEnd(t *testing.T) {

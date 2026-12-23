@@ -11,9 +11,9 @@ import (
 	"testing"
 	"time"
 
-	"zettel/internal/dlog"
-	"zettel/internal/lifecycleconfig"
-	"zettel/internal/sqlrows"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/lifecycleconfig"
+	"zettel/daemon/internal/sqlrows"
 )
 
 func TestNormalizeDirCollapsesEverySpelling(t *testing.T) {

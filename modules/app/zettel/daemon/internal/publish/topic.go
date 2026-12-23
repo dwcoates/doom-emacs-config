@@ -13,8 +13,8 @@ import (
 	"fmt"
 	"reflect"
 	"sync"
-	"zettel/internal/changesignal"
-	"zettel/internal/inflight"
+	"zettel/daemon/internal/changesignal"
+	"zettel/daemon/internal/inflight"
 
 	"google.golang.org/protobuf/proto"
 )

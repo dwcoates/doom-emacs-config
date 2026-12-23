@@ -6,7 +6,7 @@ import (
 
 	"zettel/logging/logsite/scan"
 
-	"zettel/reposcans/internal/sourcescan"
+	"zettel/daemon/reposcans/internal/sourcescan"
 )
 
 // daemonLogCalls are the shapes of every dlog call: the four levels, each

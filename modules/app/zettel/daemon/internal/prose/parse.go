@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strings"
 
-	"zettel/internal/dlog"
+	"zettel/daemon/internal/dlog"
 
 	frontendv1 "zettel/proto/frontend/v1"
 )

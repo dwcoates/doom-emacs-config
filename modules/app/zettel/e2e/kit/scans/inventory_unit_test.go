@@ -160,7 +160,7 @@ func TestSeamClaimsReadsEachFormOfTheSeamLine(t *testing.T) {
 // seamExempt are the scenarios whose steps prove no seam, with why. A
 // scenario named here is exempt with every step it lists.
 var seamExempt = map[string]string{
-	"TestHarness": "its subject is the e2e harness's own World machinery, which needs a world to test but is no system of zettel",
+	"TestHarness": "its subject is the e2e harness's own World machinery, which needs a world to test but is no system of Zettel",
 }
 
 func TestEveryScenarioAndStepNamesItsSeam(t *testing.T) {

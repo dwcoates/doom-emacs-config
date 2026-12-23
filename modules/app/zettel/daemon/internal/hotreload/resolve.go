@@ -5,7 +5,7 @@ import (
 
 	frontendv1 "zettel/proto/frontend/v1"
 
-	"zettel/internal/shorthash"
+	"zettel/daemon/internal/shorthash"
 )
 
 // THE CARD IS RESOLVED HERE, AND ONLY HERE: every service's state, its

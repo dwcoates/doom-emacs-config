@@ -3,13 +3,13 @@ package feed
 import (
 	"slices"
 	"testing"
-	"zettel/internal/prose"
+	"zettel/daemon/internal/prose"
 
 	conversationv1 "zettel/proto/conversation/v1"
 	frontendv1 "zettel/proto/frontend/v1"
 
-	"zettel/internal/feedid"
-	"zettel/internal/ids"
+	"zettel/daemon/internal/feedid"
+	"zettel/daemon/internal/ids"
 )
 
 // completedWith is the success terminal that names its answering response unit —

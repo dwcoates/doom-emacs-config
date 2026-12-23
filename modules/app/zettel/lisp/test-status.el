@@ -2276,7 +2276,7 @@ columns could overflow the frame and wrap to a further physical row."
 
 The live Emacs 30 runtime does not provide `backtrace-to-string', even though
 batch test startup can incidentally load the library that defines it.  This
-test deliberately exercises zettel's portable `backtrace' capture helper
+test deliberately exercises Zettel's portable `backtrace' capture helper
 without a stub so the suite covers the live-runtime dependency surface."
   ;; Arrange / Act / Assert — the load of status.el is the code under test.
   (should (stringp (zettel-workspace--tabbar-backtrace-string))))
@@ -3211,8 +3211,8 @@ The buffer and the prior window configuration are both restored after."
 
 (ert-deftest zettel-workspace-test-status-the-blue-band-is-the-unusable-workspace ()
   "Blue is every way the workspace is UNUSABLE right now (owner ruling,
-2026-10-02): an zettel fault, a network fault and a refused close.  A
-turn that died with zettel's machinery is one (owner ruling,
+2026-10-02): a Zettel fault, a network fault and a refused close.  A
+turn that died with Zettel's machinery is one (owner ruling,
 2026-10-06), and so is the daemon itself being impaired.  Every wait on
 the vendor (submitting, awaiting a response, a silent vendor) is blue too
 (owner ruling, 2026-12-01), which leaves the composer open."

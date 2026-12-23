@@ -7,9 +7,9 @@ import (
 	"fmt"
 	"time"
 
-	"zettel/internal/dlog"
-	"zettel/internal/promptorigin"
-	"zettel/internal/sqlrows"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/promptorigin"
+	"zettel/daemon/internal/sqlrows"
 )
 
 // turnColumns is the one select list every turn read shares.

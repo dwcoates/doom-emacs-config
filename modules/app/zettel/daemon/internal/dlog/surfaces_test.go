@@ -16,7 +16,7 @@ import (
 	"time"
 	"zettel/logging"
 
-	"zettel/internal/dirpath"
+	"zettel/daemon/internal/dirpath"
 	"zettel/logging/logsite"
 )
 

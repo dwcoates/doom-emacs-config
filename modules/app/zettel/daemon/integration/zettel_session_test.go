@@ -7,7 +7,7 @@ import (
 
 	frontendv1 "zettel/proto/frontend/v1"
 
-	"zettel/integration/harness"
+	"zettel/daemon/integration/harness"
 )
 
 // hasSession reports whether a topbar's connectivity indicator carries

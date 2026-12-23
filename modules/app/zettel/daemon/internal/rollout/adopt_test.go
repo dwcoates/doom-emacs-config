@@ -14,14 +14,14 @@ import (
 	workspacev1 "zettel/proto/workspace/v1"
 	zettelv1 "zettel/proto/zettel/v1"
 
-	"zettel/internal/daemonaddr"
-	"zettel/internal/dlog"
-	"zettel/internal/health"
-	"zettel/internal/ids"
-	"zettel/internal/rostermirror"
-	"zettel/internal/rostermirror/rostermirrortest"
-	"zettel/internal/sessionlock"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/daemonaddr"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/health"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/rostermirror"
+	"zettel/daemon/internal/rostermirror/rostermirrortest"
+	"zettel/daemon/internal/sessionlock"
+	"zettel/daemon/internal/wsm"
 )
 
 // writeHandoverManifest writes the incumbent's intent manifest naming one

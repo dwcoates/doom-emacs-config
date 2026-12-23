@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"zettel/internal/vendorcall"
+	"zettel/daemon/internal/vendorcall"
 )
 
 // spendSink records every run's spend it is told.

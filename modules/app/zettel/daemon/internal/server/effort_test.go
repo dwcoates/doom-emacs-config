@@ -9,7 +9,7 @@ import (
 	conversationv1 "zettel/proto/conversation/v1"
 	zettelv1 "zettel/proto/zettel/v1"
 
-	"zettel/internal/workspace"
+	"zettel/daemon/internal/workspace"
 )
 
 // setEffortRequest picks LEVEL for the fixture workspace.

@@ -8,11 +8,11 @@ import (
 
 	conversationv1 "zettel/proto/conversation/v1"
 
-	"zettel/internal/briefprompt/briefprompttest"
-	"zettel/internal/feedid"
-	"zettel/internal/ids"
-	"zettel/internal/prompthandler"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/briefprompt/briefprompttest"
+	"zettel/daemon/internal/feedid"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/prompthandler"
+	"zettel/daemon/internal/wsm"
 )
 
 type fakePrompts struct {

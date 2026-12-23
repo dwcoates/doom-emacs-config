@@ -9,7 +9,7 @@ import (
 
 	zettelv1 "zettel/proto/zettel/v1"
 
-	"zettel/internal/merge"
+	"zettel/daemon/internal/merge"
 )
 
 // productionRunRequest asks RunProductionCheck of theHeldRepository.

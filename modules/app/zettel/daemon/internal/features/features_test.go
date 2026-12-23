@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"zettel/internal/usersetup"
+	"zettel/daemon/internal/usersetup"
 )
 
 func TestFromEnv(t *testing.T) {

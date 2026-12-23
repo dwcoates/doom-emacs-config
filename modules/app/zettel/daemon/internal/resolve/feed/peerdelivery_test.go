@@ -9,8 +9,8 @@ import (
 	conversationv1 "zettel/proto/conversation/v1"
 	frontendv1 "zettel/proto/frontend/v1"
 
-	"zettel/internal/feedid"
-	"zettel/internal/ids"
+	"zettel/daemon/internal/feedid"
+	"zettel/daemon/internal/ids"
 )
 
 // THE TWO ENDS OF A CROSS-SESSION MESSAGE. The sender's send and the

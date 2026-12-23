@@ -237,7 +237,7 @@ here, which is what makes this the painted/unpainted answer."
                           #'zettel-workspace--open-progress-fill-map)
 
 (define-derived-mode zettel-workspace-open-progress-mode special-mode "Agent-Opening"
-  "Major mode for the zettel workspace-open placeholder."
+  "Major mode for the Zettel workspace-open placeholder."
   (setq-local cursor-type nil))
 
 (defun zettel-workspace--open-progress-stage-line (phase entry-phase)

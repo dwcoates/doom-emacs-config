@@ -5,7 +5,7 @@ import (
 
 	zettelv1 "zettel/proto/zettel/v1"
 
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/wsm"
 )
 
 func TestDeliveryOfMapsEveryValue(t *testing.T) {

@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"zettel/internal/dlog"
+	"zettel/daemon/internal/dlog"
 )
 
 func TestInstallingAFileReplacesItWithItsStamps(t *testing.T) {

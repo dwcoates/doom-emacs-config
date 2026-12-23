@@ -5,7 +5,7 @@ import (
 	"slices"
 	"testing"
 
-	"zettel/internal/shimlife"
+	"zettel/daemon/internal/shimlife"
 )
 
 func TestAStartIsCountedByTheCauseItsCallerStated(t *testing.T) {

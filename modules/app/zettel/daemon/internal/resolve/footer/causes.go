@@ -5,8 +5,8 @@ import (
 
 	frontendv1 "zettel/proto/frontend/v1"
 
-	"zettel/internal/dlog"
-	"zettel/internal/health"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/health"
 )
 
 // WHY A FAULT STANDS, in one fixed plain English sentence per cause (owner
@@ -101,7 +101,7 @@ func (r *resolver) networkFaultActivity(s *wsState, fault *Fault) *frontendv1.Fo
 	return activity
 }
 
-// zettelCause resolves the cause of an Zettel fault drawn at SUBSTATUS:
+// zettelCause resolves the cause of a Zettel fault drawn at SUBSTATUS:
 // the bring-up failure; then the strongest recorded fault of the session's
 // own, the step's own first; then the link's own state, standing since it took
 // it. An impaired daemon and a turn that died state their own causes

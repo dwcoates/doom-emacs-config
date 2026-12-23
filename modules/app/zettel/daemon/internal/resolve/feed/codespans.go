@@ -1,8 +1,8 @@
 package feed
 
 import (
-	"zettel/internal/codespans"
-	"zettel/internal/ids"
+	"zettel/daemon/internal/codespans"
+	"zettel/daemon/internal/ids"
 
 	frontendv1 "zettel/proto/frontend/v1"
 )

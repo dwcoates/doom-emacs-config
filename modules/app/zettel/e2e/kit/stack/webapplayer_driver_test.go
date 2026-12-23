@@ -7,8 +7,8 @@ import (
 	"syscall"
 	"testing"
 	"time"
-	"zettel/integration/grantedclock"
-	"zettel/integration/harness"
+	"zettel/daemon/integration/grantedclock"
+	"zettel/daemon/integration/harness"
 )
 
 // TestWebappLayerParticipantHoldOutlivesTheWaitBound pins the bound the host

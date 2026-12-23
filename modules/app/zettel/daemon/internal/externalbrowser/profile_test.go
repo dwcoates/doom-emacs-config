@@ -3,7 +3,7 @@ package externalbrowser_test
 import (
 	"testing"
 
-	"zettel/internal/externalbrowser"
+	"zettel/daemon/internal/externalbrowser"
 )
 
 // twoProfiles is a Chrome Local State document with a personal and a work

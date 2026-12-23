@@ -109,7 +109,7 @@ A doubled brace is a literal one.  Signals an error naming the fault for a
 placeholder that never closes, one whose name is not a lowercase
 identifier, and a lone closing brace -- the Go reference's grammar."
   (unless (stringp template)
-    (error "zettel log site: the template %S is not a string" template))
+    (error "Zettel log site: the template %S is not a string" template))
   (let ((parts nil) (run nil) (i 0) (n (length template)))
     (cl-flet ((flush () (when run
                           (push (apply #'string (nreverse run)) parts)
@@ -124,18 +124,18 @@ identifier, and a lone closing brace -- the Go reference's grammar."
            ((eq c ?{)
             (let ((end (string-search "}" template (1+ i))))
               (unless end
-                (error "zettel log site: the template %S opens a placeholder at %d that never closes (a literal brace is written {{)"
+                (error "Zettel log site: the template %S opens a placeholder at %d that never closes (a literal brace is written {{)"
                        template i))
               (let ((name (substring template (1+ i) end)))
                 (unless (let ((case-fold-search nil))
                           (string-match-p zettel-workspace-log-site--name-regexp name))
-                  (error "zettel log site: the template %S names the placeholder {%s}, which is not a lowercase identifier (a literal brace is written {{)"
+                  (error "Zettel log site: the template %S names the placeholder {%s}, which is not a lowercase identifier (a literal brace is written {{)"
                          template name))
                 (flush)
                 (push (list name) parts)
                 (setq i (1+ end)))))
            ((eq c ?})
-            (error "zettel log site: the template %S has a lone closing brace at %d (a literal brace is written }})"
+            (error "Zettel log site: the template %S has a lone closing brace at %d (a literal brace is written }})"
                    template i))
            (t (push c run) (setq i (1+ i))))))
       (flush))
@@ -224,10 +224,10 @@ placeholders and NAMES differ."
          (missing (cl-set-difference placeholders names :test #'equal))
          (extra (cl-set-difference names placeholders :test #'equal)))
     (when missing
-      (error "zettel log site: the template %S names {%s}, which the call's named values do not hold"
+      (error "Zettel log site: the template %S names {%s}, which the call's named values do not hold"
              template (string-join missing "}, {")))
     (when extra
-      (error "zettel log site: the call names the value(s) :%s, which the template %S never places"
+      (error "Zettel log site: the call names the value(s) :%s, which the template %S never places"
              (string-join extra ", :") template))
     (vector (zettel-workspace-log-site-key zettel-workspace-log-site-runtime function template)
             function template (vconcat names)
@@ -415,13 +415,13 @@ macro embeds its arguments where it does not copy them."
                (or (eq found :none)
                    (not (zettel-workspace-log-site--defines-anything-p toplevel))))
           (or (zettel-workspace-log-site--file-name)
-              (error "zettel log site: %S is expanded in no file, so its site has no function"
+              (error "Zettel log site: %S is expanded in no file, so its site has no function"
                      whole)))
          (toplevel
-          (error "zettel log site: %S is not written inside the top-level form expanding it, which defines several functions, so its function is ambiguous"
+          (error "Zettel log site: %S is not written inside the top-level form expanding it, which defines several functions, so its function is ambiguous"
                  whole))
          (t
-          (error "zettel log site: %S is expanded outside any file load or compile, so its site has no function (bind `zettel-workspace-log-site-function')"
+          (error "Zettel log site: %S is expanded outside any file load or compile, so its site has no function (bind `zettel-workspace-log-site-function')"
                  whole))))))
 
 ;;;; ---- The macros ----
@@ -433,24 +433,24 @@ template that is not a string literal, one that does not parse, a
 malformed NAMED list, or names that do not match the placeholders."
   (let ((whole (cl-list* rung template named)))
   (unless (stringp template)
-    (error "zettel log site: the template of %S is not a string literal; a template is the site's summary and part of its key, so every dynamic value goes in a named argument"
+    (error "Zettel log site: the template of %S is not a string literal; a template is the site's summary and part of its key, so every dynamic value goes in a named argument"
            whole))
   (let ((names nil) (printed nil) (forms nil) (rest named))
     (while rest
       (let ((key (car rest)))
         (unless (keywordp key)
-          (error "zettel log site: %S passes %S where a :name keyword is expected"
+          (error "Zettel log site: %S passes %S where a :name keyword is expected"
                  whole key))
         (unless (cdr rest)
-          (error "zettel log site: %S names %S with no value" whole key))
+          (error "Zettel log site: %S names %S with no value" whole key))
         (let ((name (substring (symbol-name key) 1))
               (value (cadr rest)))
           (unless (let ((case-fold-search nil))
                     (string-match-p zettel-workspace-log-site--name-regexp name))
-            (error "zettel log site: %S names the value %S, which is not a lowercase identifier"
+            (error "Zettel log site: %S names the value %S, which is not a lowercase identifier"
                    whole key))
           (when (member name names)
-            (error "zettel log site: %S names the value %S twice" whole key))
+            (error "Zettel log site: %S names the value %S twice" whole key))
           (push name names)
           (if (and (consp value)
                    (eq (zettel-workspace-log-site--bare (car value)) 'prin1-to-string)

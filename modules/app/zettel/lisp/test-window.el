@@ -754,7 +754,7 @@ a view would mean creating a webview/session from a window-change hook."
 ;;;; ---- delete-where: benign-error suppression ----
 
 (ert-deftest zettel-workspace-window-test-delete-where-skips-main-window-quietly ()
-  "Regression for `SPC w f' in zettel: when iteration reaches a
+  "Regression for `SPC w f' in Zettel: when iteration reaches a
 window that has collapsed to the sole main-area window, `delete-window'
 errors with 'Attempt to delete main window of frame', and the old
 code dumped that into *Messages* via `message'.  After the fix, the

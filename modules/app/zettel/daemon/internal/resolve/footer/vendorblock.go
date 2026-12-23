@@ -1,8 +1,8 @@
 package footer
 
 import (
-	"zettel/internal/dlog"
-	"zettel/internal/ids"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ids"
 )
 
 // A MID-SESSION VENDOR BLOCK is the vendor or the account refusing a session

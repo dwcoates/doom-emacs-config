@@ -17,9 +17,9 @@ import (
 	zettelv1 "zettel/proto/zettel/v1"
 	"zettel/protohelpers/rosterwalk"
 
-	"zettel/internal/dlog"
-	"zettel/internal/ids"
-	"zettel/internal/rostermirror/rostermirrortest"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/rostermirror/rostermirrortest"
 )
 
 // awaitBound bounds every wait on the mirror's goroutine. Each wait is for an

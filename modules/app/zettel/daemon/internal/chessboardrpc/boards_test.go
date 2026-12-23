@@ -14,9 +14,9 @@ import (
 
 	chessboardv1 "zettel/proto/chessboard/v1"
 
-	"zettel/internal/dlog"
-	"zettel/internal/tempdirs/tempdirstest"
-	"zettel/internal/unconfigured"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/tempdirs/tempdirstest"
+	"zettel/daemon/internal/unconfigured"
 )
 
 func readyState(widget string) *chessboardv1.BoardState {

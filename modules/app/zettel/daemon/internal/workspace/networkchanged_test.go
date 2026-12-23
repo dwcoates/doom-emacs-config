@@ -9,7 +9,7 @@ import (
 
 	shimv1 "zettel/proto/shim/v1"
 
-	"zettel/internal/dlog"
+	"zettel/daemon/internal/dlog"
 )
 
 // networkRecord finds the fleet's record of a network change by level and

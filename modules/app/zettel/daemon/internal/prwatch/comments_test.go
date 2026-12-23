@@ -7,9 +7,9 @@ import (
 
 	watcherv1 "zettel/proto/watcher/v1"
 
-	"zettel/internal/dlog"
-	"zettel/internal/ghclient"
-	"zettel/internal/watcherstore"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ghclient"
+	"zettel/daemon/internal/watcherstore"
 )
 
 func TestCommentsSomeoneElseWroteRaiseOneBannerEach(t *testing.T) {

@@ -312,7 +312,7 @@ hand any more:
   short, plain words a person reads: "enqueued 3/5", "conflict resolution",
   never `merge_conflict`, `awaitingTurnEnd` or any other camelCase,
   snake_case or identifier spelling. It carries only what matters to a user
-  who is not an Zettel developer, never debug detail or an internal
+  who is not a Zettel developer, never debug detail or an internal
   mechanism (what gates a surface, which component holds what). The code
   underneath may spell things however suits it; what reaches the footer
   follows this rule.

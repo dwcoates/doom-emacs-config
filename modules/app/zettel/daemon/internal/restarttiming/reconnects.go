@@ -4,7 +4,7 @@ import (
 	"sync"
 	"time"
 
-	"zettel/internal/ids"
+	"zettel/daemon/internal/ids"
 )
 
 // WorkspaceReconnect is ONE workspace's client connection coming back after

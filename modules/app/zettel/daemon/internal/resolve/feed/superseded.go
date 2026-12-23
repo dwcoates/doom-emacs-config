@@ -4,8 +4,8 @@ import (
 	"zettel/logging/logsite"
 	frontendv1 "zettel/proto/frontend/v1"
 
-	"zettel/internal/dlog"
-	"zettel/internal/feedid"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/feedid"
 )
 
 // A THINKING BUBBLE IS SUPERSEDED ONCE A LATER AGENT RESPONSE LANDS IN ITS FEED

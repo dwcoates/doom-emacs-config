@@ -10,11 +10,11 @@ import (
 	conversationv1 "zettel/proto/conversation/v1"
 	frontendv1 "zettel/proto/frontend/v1"
 
-	kinds "zettel/internal/detachedkindtest"
-	"zettel/internal/feedid"
-	"zettel/internal/ids"
-	"zettel/internal/sessionwatcher"
-	"zettel/internal/wsm"
+	kinds "zettel/daemon/internal/detachedkindtest"
+	"zettel/daemon/internal/feedid"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/sessionwatcher"
+	"zettel/daemon/internal/wsm"
 )
 
 // HISTORY REPLAY goes through THE SAME per-family functions a live frame does,

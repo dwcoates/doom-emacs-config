@@ -4,10 +4,10 @@ import (
 	"context"
 	"fmt"
 
-	"zettel/internal/dlog"
-	"zettel/internal/ids"
-	"zettel/internal/promptorigin"
-	"zettel/internal/resolve/feed"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/promptorigin"
+	"zettel/daemon/internal/resolve/feed"
 )
 
 // A JOIN A PREDECESSOR DAEMON SENT IS RESTORED FROM THE SESSION'S FACTS

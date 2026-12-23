@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"zettel/integration/harness"
+	"zettel/daemon/integration/harness"
 )
 
 // reaperEnv runs the landed-worktree reaper's schedule fast enough to observe:

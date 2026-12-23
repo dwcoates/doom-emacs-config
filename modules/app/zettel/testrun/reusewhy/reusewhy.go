@@ -1,7 +1,7 @@
 // Package reusewhy names why a test unit runs rather than being reused, as
 // a run's reuse lines tally it ("2 failed before, 1 inputs changed"): the one
 // vocabulary the runner prints (internal/reuse) and the daemon reads back
-// from a merge gate's log (zettel/internal/merge's reuse fact).
+// from a merge gate's log (zettel/daemon/internal/merge's reuse fact).
 package reusewhy
 
 const (

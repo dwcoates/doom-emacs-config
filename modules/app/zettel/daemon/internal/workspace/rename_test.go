@@ -10,14 +10,14 @@ import (
 
 	workspacev1 "zettel/proto/workspace/v1"
 
-	"zettel/internal/bounce"
-	"zettel/internal/dlog"
-	"zettel/internal/gitclient"
-	"zettel/internal/ids"
-	"zettel/internal/refusalarm"
-	"zettel/internal/resolve/sidebar"
-	"zettel/internal/rollout"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/bounce"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/gitclient"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/refusalarm"
+	"zettel/daemon/internal/resolve/sidebar"
+	"zettel/daemon/internal/rollout"
+	"zettel/daemon/internal/wsm"
 )
 
 // renameFixture is a fixture with no workspace-name prefix and workspace w1,

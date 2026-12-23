@@ -8,7 +8,7 @@ import (
 	"net/http"
 	"path/filepath"
 	"testing"
-	"zettel/internal/tempdirs/tempdirstest"
+	"zettel/daemon/internal/tempdirs/tempdirstest"
 
 	"golang.org/x/net/http2"
 	"golang.org/x/net/http2/h2c"

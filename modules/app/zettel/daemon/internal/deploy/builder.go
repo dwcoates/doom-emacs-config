@@ -9,10 +9,10 @@ import (
 	"strings"
 	"sync"
 
-	"zettel/internal/dlog"
-	"zettel/internal/outputtext"
-	"zettel/internal/persistentwifi"
-	"zettel/internal/restarttiming"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/outputtext"
+	"zettel/daemon/internal/persistentwifi"
+	"zettel/daemon/internal/restarttiming"
 )
 
 const opBuild = "daemon.deploy.build"

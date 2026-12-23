@@ -216,7 +216,7 @@ out to real `git'."
 ;; `zettel-workspace-version' surfaces it interactively.
 
 (defvar zettel-workspace--version nil
-  "Git SHA of the doom config this zettel module was last loaded from.
+  "Git SHA of the doom config this Zettel module was last loaded from.
 Invalidated on every load (including `M-x doom/reload') by the `setq'
 below, so it always reflects the version actually running rather than a
 stale first-startup value.  nil when the SHA has not been computed yet,
@@ -272,7 +272,7 @@ returning the SHA string (or the sentinel \"unknown\" when undetermined)."
     (zettel-workspace--log '(:zettel-workspace-central "the loaded module version is process-wide")
                      "version command: cached-sha={cached_sha} display={display}"
                      :cached_sha (prin1-to-string zettel-workspace--version) :display (prin1-to-string version))
-    (message "zettel version: %s" version)
+    (message "Zettel version: %s" version)
     version))
 
 (zettel-workspace--load-module "log-site")
@@ -597,7 +597,7 @@ signal `void-function' when it runs."
                            :what what :hook hook :fn fn)))
 
 (defun zettel-workspace--register-lifecycle-hooks (batch)
-  "Register zettel's lifecycle hooks, whatever modules failed to load.
+  "Register Zettel's lifecycle hooks, whatever modules failed to load.
 BATCH non-nil (a batch run, `noninteractive') registers nothing: a batch
 run must never build or spawn a daemon, save composers or sweep logs.
 

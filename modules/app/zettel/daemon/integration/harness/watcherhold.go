@@ -8,8 +8,8 @@ import (
 	"sync"
 	"testing"
 
-	"zettel/integration/grantedclock"
-	"zettel/internal/workspace"
+	"zettel/daemon/integration/grantedclock"
+	"zettel/daemon/internal/workspace"
 )
 
 // WatcherStartHold is a test's hold on a daemon's FIRST session watcher start

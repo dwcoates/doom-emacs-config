@@ -4,7 +4,7 @@ import (
 	"context"
 	"fmt"
 
-	"zettel/internal/dlog"
+	"zettel/daemon/internal/dlog"
 )
 
 // opHomeRepository is the operation every record EnsureHomeRepository writes
@@ -29,13 +29,13 @@ func (v *verbs) EnsureHomeRepository(ctx context.Context, dir string) error {
 	}
 	main, inRepository, err := v.deps.Git.RepositoryOf(ctx, dir)
 	if err != nil {
-		global.Error(opHomeRepository, "git could not be asked what repository zettel's checkout is in", dlog.Context{
+		global.Error(opHomeRepository, "git could not be asked what repository Zettel's checkout is in", dlog.Context{
 			"cause": err.Error(),
 		})
 		return fmt.Errorf("ensure the home repository of %q: %w", dir, err)
 	}
 	if !inRepository {
-		global.Info(opHomeRepository, "zettel's checkout is in no git repository; there is no home repository to register", nil)
+		global.Info(opHomeRepository, "Zettel's checkout is in no git repository; there is no home repository to register", nil)
 		return nil
 	}
 	normalized, err := normalizeDir(main)
@@ -61,7 +61,7 @@ func (v *verbs) EnsureHomeRepository(ctx context.Context, dir string) error {
 		// RegisterRepository recorded its own failure or refusal.
 		return fmt.Errorf("ensure the home repository of %q: %w", dir, err)
 	}
-	global.Info(opHomeRepository, "registered zettel's own repository, and opened its main worktree", dlog.Context{
+	global.Info(opHomeRepository, "registered Zettel's own repository, and opened its main worktree", dlog.Context{
 		"dir": registered.Repository.Dir, "repository": string(registered.Repository.ID),
 		"workspace": string(registered.Workspace.ID),
 	})

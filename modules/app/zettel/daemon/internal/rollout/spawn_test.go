@@ -12,7 +12,7 @@ import (
 	"syscall"
 	"testing"
 	"time"
-	"zettel/internal/kernelevent"
+	"zettel/daemon/internal/kernelevent"
 )
 
 func TestReportJoiningAddrRoundTripsTheAddress(t *testing.T) {

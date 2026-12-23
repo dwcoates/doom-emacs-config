@@ -5,7 +5,7 @@ import (
 	"runtime"
 	"testing"
 
-	"zettel/internal/appfreeze"
+	"zettel/daemon/internal/appfreeze"
 )
 
 func TestConfigFromEnv(t *testing.T) {

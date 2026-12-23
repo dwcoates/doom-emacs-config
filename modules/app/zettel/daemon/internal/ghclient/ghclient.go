@@ -36,13 +36,13 @@ import (
 	"sync"
 	"time"
 
-	"zettel/internal/childproc"
-	"zettel/internal/dlog"
+	"zettel/daemon/internal/childproc"
+	"zettel/daemon/internal/dlog"
 )
 
 // ghBinary is the `gh` every call runs: "gh", found on PATH, unless the build
 // named another. Test builds of the daemon link a fake in here
-// (`-ldflags -X zettel/internal/ghclient.ghBinary=<path>`), so a test
+// (`-ldflags -X zettel/daemon/internal/ghclient.ghBinary=<path>`), so a test
 // daemon cannot reach GitHub whatever its PATH holds.
 var ghBinary = "gh"
 

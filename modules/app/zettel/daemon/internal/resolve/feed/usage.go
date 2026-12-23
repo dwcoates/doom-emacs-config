@@ -7,10 +7,10 @@ import (
 	conversationv1 "zettel/proto/conversation/v1"
 	frontendv1 "zettel/proto/frontend/v1"
 
-	"zettel/internal/dlog"
-	"zettel/internal/figures"
-	"zettel/internal/freshinput"
-	"zettel/internal/ids"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/figures"
+	"zettel/daemon/internal/freshinput"
+	"zettel/daemon/internal/ids"
 )
 
 // THE FEED'S TOKEN FIGURES ARE FRESH INPUT, ONE AGENT AT A TIME.

@@ -5,7 +5,7 @@ import (
 	"database/sql"
 	"fmt"
 
-	"zettel/internal/dlog"
+	"zettel/daemon/internal/dlog"
 )
 
 // THE MODEL A MERGE'S WORKSPACE RETURNS TO. A workspace whose own merge enters

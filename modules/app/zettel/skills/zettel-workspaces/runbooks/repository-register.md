@@ -5,7 +5,7 @@ creating workspaces there with `-repository DIR`.
 
 - `zettel repository register here|PATH`: PATH is any path inside a git
   repository (relative paths count from the cwd); `here` is the cwd, which
-  need NOT be an Zettel workspace.
+  need NOT be a Zettel workspace.
 - One unary call to the daemon's RegisterRepository: it resolves the
   repository's main worktree through git and is idempotent by that dir
   (success prints `already_known: true` when it was already registered). It

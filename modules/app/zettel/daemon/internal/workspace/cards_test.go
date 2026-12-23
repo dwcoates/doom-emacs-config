@@ -5,9 +5,9 @@ import (
 
 	conversationv1 "zettel/proto/conversation/v1"
 
-	"zettel/internal/ids"
-	"zettel/internal/resolve/feed"
-	"zettel/internal/resolve/topbar"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/resolve/feed"
+	"zettel/daemon/internal/resolve/topbar"
 )
 
 // fakeServedFeed is a feed.Resolver that answers only the served-ask reads.

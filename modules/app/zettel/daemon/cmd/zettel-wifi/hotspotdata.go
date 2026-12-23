@@ -7,8 +7,8 @@ import (
 	"os"
 	"runtime"
 
-	"zettel/internal/hotspotdata"
-	"zettel/internal/stateroot"
+	"zettel/daemon/internal/hotspotdata"
+	"zettel/daemon/internal/stateroot"
 )
 
 // hotspotDataVerb is the install skill's verb for the hotspot's Low Data Mode

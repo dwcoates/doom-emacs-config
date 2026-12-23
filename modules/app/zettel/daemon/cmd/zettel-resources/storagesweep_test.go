@@ -9,9 +9,9 @@ import (
 	"strings"
 	"testing"
 
-	"zettel/internal/dlog"
-	"zettel/internal/stateroot"
-	"zettel/internal/storagesweep"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/stateroot"
+	"zettel/daemon/internal/storagesweep"
 )
 
 func TestOpenProfileSession(t *testing.T) {

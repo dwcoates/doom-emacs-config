@@ -61,7 +61,7 @@ answer this quickly is a finding rather than something to wait on.")
 
 (defun zettel-workspace--doctor-emit (message)
   "Record the doctor's MESSAGE, (SITE . VALUES), at debug, centrally.
-`doom doctor' loads this file independently of the full zettel module,
+`doom doctor' loads this file independently of the full Zettel module,
 so the core logger is not guaranteed to be initialized yet; when it is,
 every event goes through it, centrally: the doctor is host-wide, owned by
 no workspace."
@@ -265,7 +265,7 @@ fix the runner gave."
 
 (defun zettel-workspace--doctor-requirements-issues ()
   "Return every unmet requirement as a (LEVEL . MESSAGE) doctor issue.
-The manifests are the one record of what zettel needs, and
+The manifests are the one record of what Zettel needs, and
 bin/requirements.sh the one reader of them, so the doctor asks it rather
 than checking anything itself.  A runner that refuses the manifests (exit
 2) or answers something that is not its report is itself an error."

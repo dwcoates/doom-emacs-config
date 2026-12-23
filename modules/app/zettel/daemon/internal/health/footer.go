@@ -5,9 +5,9 @@ import (
 	"sync"
 	"time"
 
-	"zettel/internal/dlog"
-	"zettel/internal/ids"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/wsm"
 )
 
 // THE FAULT PARTITION — where every recorded fault kind lands on the footer.
@@ -124,7 +124,7 @@ const (
 	causeSevered     = "the connection to the agent process was lost"
 )
 
-// SubStatusCause is the cause of an Zettel fault step that stands on the
+// SubStatusCause is the cause of a Zettel fault step that stands on the
 // link's own state, with no fault recorded. It answers "" for a step the link
 // never claims.
 func SubStatusCause(subStatus string) string {

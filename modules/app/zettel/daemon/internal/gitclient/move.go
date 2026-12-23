@@ -4,7 +4,7 @@ import (
 	"context"
 	"fmt"
 
-	"zettel/internal/dlog"
+	"zettel/daemon/internal/dlog"
 )
 
 // MoveWorktree moves the worktree at FROM to TO with `git worktree move`,

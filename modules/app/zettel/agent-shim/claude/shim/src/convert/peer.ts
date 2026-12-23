@@ -163,7 +163,7 @@ export function convertPeerMessage(
   if (isOwnPeerAddress((record.origin as RawPeerOrigin).from)) {
     LOGGER.logVerbose(
       { uuid: record.uuid ?? "", sender: facts.sender },
-      "zettel's own peer message is the prompt the shim already wrote; it is not drawn again as a peer message",
+      "Zettel's own peer message is the prompt the shim already wrote; it is not drawn again as a peer message",
     );
     return undefined;
   }

@@ -3,7 +3,7 @@ package main
 import (
 	"context"
 	"sync"
-	"zettel/internal/inflight"
+	"zettel/daemon/internal/inflight"
 )
 
 // noticeLifetime runs the notifiers' delivery loops (the merge queue's

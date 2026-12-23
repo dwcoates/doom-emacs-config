@@ -323,7 +323,7 @@ describe("a failed turn", () => {
     await failedTurnEnds(h, "turn-1");
 
     // Assert
-    const opened = recordsSaying(logRecordsSince(before), "the turn ended on a failure zettel retries; a retry chain opened");
+    const opened = recordsSaying(logRecordsSince(before), "the turn ended on a failure Zettel retries; a retry chain opened");
     expect(opened.map((record) => record.context["turn_id"])).toEqual(["turn-1"]);
   });
 });
@@ -508,7 +508,7 @@ describe("the vendor-error cadence", () => {
     // Assert
     const records = recordsSaying(
       logRecordsSince(before),
-      "the vendor kept failing the turn for the whole retry window; zettel stopped retrying and the turn keeps its failure",
+      "the vendor kept failing the turn for the whole retry window; Zettel stopped retrying and the turn keeps its failure",
     );
     expect(records.map((record) => ({ level: record.level, retries: record.context["retries"] }))).toEqual([
       { level: "error", retries: 1 },
@@ -574,7 +574,7 @@ describe("delivering a retry", () => {
     // Assert
     const records = recordsSaying(
       logRecordsSince(before),
-      "the vendor refused the retry prompt; zettel stopped retrying and the turn keeps its failure",
+      "the vendor refused the retry prompt; Zettel stopped retrying and the turn keeps its failure",
     );
     expect(records.map((record) => ({ level: record.level, cause: record.context["cause"] }))).toEqual([
       { level: "error", cause: "the prompt queue is closed" },
@@ -729,7 +729,7 @@ describe("a usage-limit failure", () => {
     // Assert
     const records = recordsSaying(
       logRecordsSince(before),
-      "the vendor kept refusing the turn's usage after the window reset; zettel stopped retrying and the turn keeps its failure",
+      "the vendor kept refusing the turn's usage after the window reset; Zettel stopped retrying and the turn keeps its failure",
     );
     expect(records.map((record) => ({ level: record.level, window: record.context["window"] }))).toEqual([
       { level: "error", window: "session" },
@@ -1186,7 +1186,7 @@ describe("networkFaultOpened", () => {
     expect(
       recordsSaying(
         logRecordsSince(before),
-        "the network fault opened while a retry waited out its interval; zettel makes it when the fault resolves, on no timer",
+        "the network fault opened while a retry waited out its interval; Zettel makes it when the fault resolves, on no timer",
       ).map((record) => record.level),
     ).toEqual(["info"]);
   });
@@ -1488,7 +1488,7 @@ describe("a failure that never reached the API", () => {
     // Assert
     const records = recordsSaying(
       logRecordsSince(before),
-      "the turn failed because the API could not be reached; zettel retries it when the network fault resolves, on no timer",
+      "the turn failed because the API could not be reached; Zettel retries it when the network fault resolves, on no timer",
     );
     expect(records.map((record) => [record.level, record.context["unreachable"], record.context["fault_stood"]])).toEqual([["info", true, true]]);
   });
@@ -1505,7 +1505,7 @@ describe("a failure that never reached the API", () => {
     await settle();
 
     // Assert
-    const records = recordsSaying(logRecordsSince(before), "the network fault resolved; zettel makes the retry that waited for the network");
+    const records = recordsSaying(logRecordsSince(before), "the network fault resolved; Zettel makes the retry that waited for the network");
     expect(records.map((record) => [record.context["attempt"], record.context["how"]])).toEqual([[1, "the reachability probe answered"]]);
   });
 });
@@ -1631,7 +1631,7 @@ describe("retryNow", () => {
     await h.retry.retryNow();
 
     // Assert
-    const records = recordsSaying(logRecordsSince(before), "a retry was asked for now; zettel makes it at once");
+    const records = recordsSaying(logRecordsSince(before), "a retry was asked for now; Zettel makes it at once");
     expect(records.map((record) => record.context["attempt"])).toEqual([1]);
   });
 });
@@ -1801,7 +1801,7 @@ describe("the retry a failed terminal promises", () => {
     // Assert
     const records = recordsSaying(
       logRecordsSince(before),
-      "the failed turn's terminal promises zettel's retry; the feed draws no failure for it",
+      "the failed turn's terminal promises Zettel's retry; the feed draws no failure for it",
     );
     expect(records.map((record) => ({ level: record.level, turn: record.context["turn_id"], attempt: record.context["attempt"] }))).toEqual([
       { level: "info", turn: "turn-1", attempt: 1 },
@@ -1948,7 +1948,7 @@ describe("a promised retry abandoned", () => {
     // Assert
     const records = recordsSaying(
       logRecordsSince(before),
-      "the vendor refused the retry prompt; zettel stopped retrying and the turn keeps its failure",
+      "the vendor refused the retry prompt; Zettel stopped retrying and the turn keeps its failure",
     );
     expect(records.map((record) => ({ level: record.level, turn: record.context["failed_turn"], abandoned: record.context["abandoned"] }))).toEqual([
       { level: "error", turn: "turn-1", abandoned: true },

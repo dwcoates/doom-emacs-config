@@ -11,7 +11,7 @@ import (
 	workspacev1 "zettel/proto/workspace/v1"
 	zettelv1 "zettel/proto/zettel/v1"
 
-	"zettel/integration/grantedclock"
+	"zettel/daemon/integration/grantedclock"
 
 	"connectrpc.com/connect"
 )

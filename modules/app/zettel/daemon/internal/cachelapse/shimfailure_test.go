@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"testing"
 
-	"zettel/internal/dlog"
-	"zettel/internal/shimclient"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/shimclient"
 	"zettel/logging/logsite"
 )
 

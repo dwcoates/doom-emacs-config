@@ -17,7 +17,7 @@ import (
 	"os"
 	"testing"
 
-	"zettel/internal/tempdirs"
+	"zettel/daemon/internal/tempdirs"
 )
 
 // guard is the run's guard, built by Main before any test runs and only read

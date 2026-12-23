@@ -9,14 +9,14 @@ import (
 	"zettel/logging/logsite"
 	shimv1 "zettel/proto/shim/v1"
 
-	"zettel/internal/bringup"
-	"zettel/internal/dlog"
-	"zettel/internal/ids"
-	"zettel/internal/lifecycle/ordinary"
-	"zettel/internal/sessionwhy"
-	"zettel/internal/shimclient"
-	"zettel/internal/shimlife"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/bringup"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/lifecycle/ordinary"
+	"zettel/daemon/internal/sessionwhy"
+	"zettel/daemon/internal/shimclient"
+	"zettel/daemon/internal/shimlife"
+	"zettel/daemon/internal/wsm"
 )
 
 // Sweep runs one pass of the idle sweep and reports what it parked.

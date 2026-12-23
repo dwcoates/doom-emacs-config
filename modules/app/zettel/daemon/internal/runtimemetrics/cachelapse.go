@@ -5,9 +5,9 @@ import (
 
 	"github.com/prometheus/client_golang/prometheus"
 
-	"zettel/internal/ids"
-	"zettel/internal/vendorspend"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/vendorspend"
+	"zettel/daemon/internal/wsm"
 )
 
 // The prompt cache's series (cachelapse.Telemetry).

@@ -83,7 +83,7 @@
 //     workspace at once, and a failed deploy's `successor_spawn_failed` drew
 //     every workspace mid-turn as impaired, hiding what each was doing. So
 //     every rung that says what the session is doing or what is wrong with
-//     IT outranks the daemon's own state. Still BLUE, an Zettel fault,
+//     IT outranks the daemon's own state. Still BLUE, a Zettel fault,
 //     so it is the one unusable rung ranked below usable ones. SKIPPED while
 //     PARKED, as it was when it stood inside zettel_fault: a parked
 //     session draws idle, and the daemon fault stands on the topbar.
@@ -95,7 +95,7 @@
 // startup-and-fault-domains.md): zettel_fault > network_fault >
 // vendor_fault. The first two are BLUE and close the composer; a vendor fault
 // is TURQUOISE and leaves it open. The precedence is the SESSION's faults':
-// an impaired daemon, though an Zettel fault, ranks below them all on its
+// an impaired daemon, though a Zettel fault, ranks below them all on its
 // own daemon_impaired rung (owner ruling, 2026-11-13).
 //
 // THE COLORS FOLLOW THE RUNGS (owner rulings, 2026-09-28, 2026-10-02 and

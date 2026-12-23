@@ -11,8 +11,8 @@ import (
 
 	"google.golang.org/protobuf/proto"
 
-	"zettel/internal/headless"
-	"zettel/internal/prompts"
+	"zettel/daemon/internal/headless"
+	"zettel/daemon/internal/prompts"
 )
 
 // ipoGuessJSON is one well-formed company guess.

@@ -8,8 +8,8 @@ import (
 	"sync"
 	"time"
 
-	"zettel/internal/clock"
-	"zettel/internal/dlog"
+	"zettel/daemon/internal/clock"
+	"zettel/daemon/internal/dlog"
 
 	"zettel/logging/causelog"
 
@@ -163,7 +163,7 @@ func New(deps Deps) (*Collector, error) {
 		seen:            map[int]pidState{},
 		totals:          map[Group]*totals{},
 		hostBase:        map[string]float64{},
-		cpu:             desc("zettel_process_cpu_seconds_total", "CPU seconds (user and system) a group of zettel processes, and every child they reaped, used since the daemon started.", labels),
+		cpu:             desc("zettel_process_cpu_seconds_total", "CPU seconds (user and system) a group of Zettel processes, and every child they reaped, used since the daemon started.", labels),
 		read:            desc("zettel_process_disk_read_bytes_total", "Bytes a group read from disk since the daemon started.", labels),
 		write:           desc("zettel_process_disk_written_bytes_total", "Bytes a group wrote to disk since the daemon started.", labels),
 		energy:          desc("zettel_process_energy_joules_total", "Energy the kernel attributes to a group since the daemon started (macOS only: Linux attributes none).", labels),

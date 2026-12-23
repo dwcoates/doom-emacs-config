@@ -9,7 +9,7 @@ import (
 	"strconv"
 	"strings"
 
-	"zettel/internal/dlog"
+	"zettel/daemon/internal/dlog"
 )
 
 // The static asset origin. The webapp's dist directory is served BENEATH the

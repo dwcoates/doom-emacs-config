@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"zettel/internal/dlog"
+	"zettel/daemon/internal/dlog"
 )
 
 func sortedSelections(ss []ComposerSelection) []ComposerSelection {

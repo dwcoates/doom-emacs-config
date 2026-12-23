@@ -6,8 +6,8 @@ import (
 	"errors"
 	"time"
 
-	"zettel/internal/dlog"
-	"zettel/internal/sqlrows"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/sqlrows"
 )
 
 // owedPlacementNotesDDL is the layout-143 addition: the root workspaces whose

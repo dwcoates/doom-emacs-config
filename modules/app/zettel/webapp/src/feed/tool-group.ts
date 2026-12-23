@@ -88,7 +88,7 @@ export const GROUP_TAB_MEMBER_ATTRIBUTE = "data-group-tab-member";
  * ONE KIND IS NOT A TOOL CARD: a turn's vendor-fault ending, the "vendor
  * error" outcome card, groups with the vendor-fault endings beside it under
  * {@link VENDOR_FAULT_KIND}, so an outage's endings stack as one card. Every
- * other ending (a conclusion, a stop, an Zettel fault) breaks a run.
+ * other ending (a conclusion, a stop, a Zettel fault) breaks a run.
  */
 export function groupKindOf(row: FeedRow): string | null {
   switch (row.row.case) {

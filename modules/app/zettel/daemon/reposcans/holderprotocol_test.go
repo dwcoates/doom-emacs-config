@@ -54,7 +54,7 @@ func TestOnlyTheSocketHolderPackageSpeaksItsProtocol(t *testing.T) {
 
 	// Assert
 	if err != nil {
-		t.Fatalf("walk zettel: %v", err)
+		t.Fatalf("walk Zettel: %v", err)
 	}
 	if len(offenders) > 0 {
 		t.Fatalf("these files speak the socket holder's protocol themselves; use zettel/logging/sockethold: %v", offenders)

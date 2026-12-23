@@ -11,30 +11,30 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"zettel/internal/lifecycleconfig"
+	"zettel/daemon/internal/lifecycleconfig"
 
-	"zettel/internal/chessboardrpc"
-	"zettel/internal/dlog"
-	"zettel/internal/drain"
-	"zettel/internal/envc"
-	"zettel/internal/externalbrowser"
-	"zettel/internal/features"
-	"zettel/internal/health"
-	"zettel/internal/ids"
-	"zettel/internal/opentabs"
-	"zettel/internal/resolve/footer"
-	"zettel/internal/resolve/sidebar"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/chessboardrpc"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/drain"
+	"zettel/daemon/internal/envc"
+	"zettel/daemon/internal/externalbrowser"
+	"zettel/daemon/internal/features"
+	"zettel/daemon/internal/health"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/opentabs"
+	"zettel/daemon/internal/resolve/footer"
+	"zettel/daemon/internal/resolve/sidebar"
+	"zettel/daemon/internal/wsm"
 
-	"zettel/internal/rollout"
-	"zettel/internal/slackchannels"
+	"zettel/daemon/internal/rollout"
+	"zettel/daemon/internal/slackchannels"
 
 	"testing"
 	"time"
-	"zettel/internal/boot"
-	"zettel/internal/metricsquery"
-	"zettel/internal/sessionlock"
-	"zettel/internal/workspace"
+	"zettel/daemon/internal/boot"
+	"zettel/daemon/internal/metricsquery"
+	"zettel/daemon/internal/sessionlock"
+	"zettel/daemon/internal/workspace"
 )
 
 func TestAnUnsetHoldoutWarnCadenceLeavesTheDefaultToTheController(t *testing.T) {
@@ -418,7 +418,7 @@ func TestTheFaultSinkStandsOnlyANetworkFaultOnTheRoster(t *testing.T) {
 		{"a workspace's network fault stands on the roster", "ws-1",
 			health.FaultLine{ID: "f-1", Kind: health.KindNetworkUnreachable, Cell: health.FaultCell{Status: health.FaultStatusNetworkFault, SubStatus: health.FaultSubStatusOffline}},
 			[]string{"f-1"}},
-		{"an zettel fault does not", "ws-1",
+		{"a Zettel fault does not", "ws-1",
 			health.FaultLine{ID: "f-2", Kind: health.KindShimDied, Cell: health.FaultCell{Status: health.FaultStatusZettelFault, SubStatus: health.FaultSubStatusDead}},
 			nil},
 		{"a vendor fault does not: the vendor-start run states it", "ws-1",
@@ -1060,7 +1060,7 @@ func TestServiceLogsDirIsWhereTheServicesWriteTheirLogs(t *testing.T) {
 		cache string
 		want  string
 	}{
-		{name: "the cache home's zettel log directory", cache: "/xdg", want: "/xdg/zettel/log"},
+		{name: "the cache home's Zettel log directory", cache: "/xdg", want: "/xdg/zettel/log"},
 		{name: "the home's .cache with no cache home set", want: "/home/u/.cache/zettel/log"},
 	}
 	for _, tt := range tests {

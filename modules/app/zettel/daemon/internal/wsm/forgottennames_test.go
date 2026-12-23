@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"testing"
 
-	"zettel/internal/dlog"
+	"zettel/daemon/internal/dlog"
 )
 
 // nameOf reads WS's display name, failing the test on an error.

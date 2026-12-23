@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"zettel/internal/dlog"
+	"zettel/daemon/internal/dlog"
 )
 
 // forgePark writes a park straight onto WS's session row, as an earlier build

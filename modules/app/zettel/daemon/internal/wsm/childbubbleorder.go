@@ -12,8 +12,8 @@ import (
 
 	"google.golang.org/protobuf/proto"
 
-	"zettel/internal/dlog"
-	"zettel/internal/feedorder"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/feedorder"
 )
 
 // LAYOUT 228 RE-KEYS EVERY STORED CHILD BUBBLE AT ITS CHILD'S CREATION. A

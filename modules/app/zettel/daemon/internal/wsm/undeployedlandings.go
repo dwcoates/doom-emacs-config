@@ -6,8 +6,8 @@ import (
 	"sort"
 	"time"
 
-	"zettel/internal/dlog"
-	"zettel/internal/sqlrows"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/sqlrows"
 )
 
 // This file is every landing in the daemon's own checkout waiting for the

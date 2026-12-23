@@ -18,10 +18,10 @@ import (
 	zettelv1 "zettel/proto/zettel/v1"
 	"zettel/proto/zettel/v1/zettelv1connect"
 
-	"zettel/internal/dlog"
-	"zettel/internal/h2cclient"
-	"zettel/internal/ids"
-	"zettel/internal/workspace"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/h2cclient"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/workspace"
 )
 
 // hostOf answers the host:port of a harness's server.

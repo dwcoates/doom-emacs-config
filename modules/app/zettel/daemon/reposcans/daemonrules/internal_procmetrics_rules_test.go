@@ -3,7 +3,7 @@ package daemonrules
 import (
 	"testing"
 
-	"zettel/reposcans/internal/sourcescan"
+	"zettel/daemon/reposcans/internal/sourcescan"
 )
 
 // internalProcmetricsDir is the package these rules hold, under the daemon module's root.

@@ -222,7 +222,7 @@ only when the streams hold no row for it
               (ref-in (zettel-workspace-verbs--merged-rows))))))))
 
 (defun zettel-workspace-verbs--registered-ws-names ()
-  "Return the live registry entries that are really zettel workspaces.
+  "Return the live registry entries that are really Zettel workspaces.
 persp-mode's and Doom's own perspectives (`persp-nil-name', \"main\") can
 be live registry entries while intentionally owning no `:project-dir'
 (see `zettel-workspace--pseudo-workspace-name-p'), and a verb must never act on
@@ -269,7 +269,7 @@ refuses with the picker's own message before any wire call is made."
         (unless known
           (zettel-workspace--warn '(:zettel-workspace-central "no workspace is registered")
                             "elisp.verbs.no-workspaces-registered prompt={prompt}" :prompt (prin1-to-string prompt))
-          (user-error "No zettel workspaces registered"))
+          (user-error "No Zettel workspaces registered"))
         (zettel-workspace--read-known-workspace prompt))))
 
 (defun zettel-workspace-verbs--conn (&optional ws)
@@ -1682,7 +1682,7 @@ arm is named by its keyword and its own fields."
   "Word an `inside_temporary_directory\=' refusal whose fields are FIELDS.
 FIELDS is the decoded (:dir DIR :temporary-root ROOT); the sentence names
 both, because the directory and why it was refused are the whole answer."
-  (format "%s is inside the temporary directory %s; zettel does not register temporary folders"
+  (format "%s is inside the temporary directory %s; Zettel does not register temporary folders"
           (plist-get fields :dir) (plist-get fields :temporary-root)))
 
 (defun zettel-workspace-verbs-register-refusal-sentence (dir value)
@@ -1748,7 +1748,7 @@ name that keeps it."
                            "it has an empty part between slashes"
                          (format "its prefix %S must be letters and digits joined by single . _ or -"
                                  component)))
-              (:reserved (format "%S is the name zettel keeps for its own standing workspace"
+              (:reserved (format "%S is the name Zettel keeps for its own standing workspace"
                                  component))))))
 
 (defun zettel-workspace-verbs--create-policy-refusal-sentence (missing)
@@ -2356,14 +2356,14 @@ whole repository instead."
       (zettel-workspace-roster-ws-repository ws))))
 
 (defun zettel-workspace-forget-repository (ws repository)
-  "Make zettel stop tracking REPOSITORY, the project WS leads.
+  "Make Zettel stop tracking REPOSITORY, the project WS leads.
 Bound through `zettel-workspace-finish-workspace\=' (`SPC TAB d\=') when the
 workspace is a repository\='s lead.  Asks y/n first, since every workspace
 of the repository, open ones included, is stood down and its record
 deleted.  NO FILE IS TOUCHED: the repository, its worktrees and its
 branches stay on disk (`ForgetRepository\=')."
   (let ((dir (plist-get repository :dir)))
-    (if (y-or-n-p (format "Stop tracking %s in zettel, standing down all its workspaces? (no file is touched) " dir))
+    (if (y-or-n-p (format "Stop tracking %s in Zettel, standing down all its workspaces? (no file is touched) " dir))
         (zettel-workspace-verb-forget-repository ws repository)
       (zettel-workspace--info ws "elisp.verbs.forget-repository-declined ws={ws} dir={dir}"
                         :ws ws :dir dir))))
@@ -3670,13 +3670,13 @@ user\='s act."
       (zettel-workspace--error zettel-workspace-verbs--create-log-scope
                          "elisp.verbs.zettel-workspace-repository-unresolved module-root={module_root} cause=not-a-git-repository"
                          :module_root module-root)
-      (user-error "zettel: zettel's source at %s is in no git repository" module-root))
+      (user-error "zettel: Zettel's source at %s is in no git repository" module-root))
     (or (zettel-workspace-verbs--roster-repository-at main)
         (progn
           (zettel-workspace--warn zettel-workspace-verbs--create-log-scope
                             "elisp.verbs.zettel-workspace-repository-unregistered module-root={module_root} main={main}"
                             :module_root module-root :main main)
-          (user-error "zettel: zettel's repository %s is not on the roster; register it with SPC TAB p"
+          (user-error "zettel: Zettel's repository %s is not on the roster; register it with SPC TAB p"
                       main)))))
 
 ;;;; ---- Shutdown and merge-queue commands --------------------------------

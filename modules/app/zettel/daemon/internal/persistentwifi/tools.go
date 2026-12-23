@@ -31,7 +31,7 @@ import (
 
 	"path/filepath"
 	"strings"
-	"zettel/internal/appfreeze"
+	"zettel/daemon/internal/appfreeze"
 )
 
 // EnvToolsDir replaces the directory EVERY host tool is resolved from: each

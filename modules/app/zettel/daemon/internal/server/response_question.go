@@ -11,13 +11,13 @@ import (
 	frontendv1 "zettel/proto/frontend/v1"
 	zettelv1 "zettel/proto/zettel/v1"
 
-	"zettel/internal/dlog"
-	"zettel/internal/ids"
-	"zettel/internal/publish"
-	"zettel/internal/replyquote"
-	"zettel/internal/resolve/feed"
-	"zettel/internal/workspace"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/publish"
+	"zettel/daemon/internal/replyquote"
+	"zettel/daemon/internal/resolve/feed"
+	"zettel/daemon/internal/workspace"
+	"zettel/daemon/internal/wsm"
 )
 
 const opResponseQuestion = "daemon.server.response_question"

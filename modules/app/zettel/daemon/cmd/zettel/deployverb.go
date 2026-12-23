@@ -12,8 +12,8 @@ import (
 
 	zettelv1 "zettel/proto/zettel/v1"
 
-	"zettel/internal/envc"
-	"zettel/internal/stateroot"
+	"zettel/daemon/internal/envc"
+	"zettel/daemon/internal/stateroot"
 )
 
 // THE `deploy` VERB: `zettel deploy [-force] [-state-dir DIR]`.

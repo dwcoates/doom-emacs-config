@@ -8,7 +8,7 @@ import (
 
 	shimv1 "zettel/proto/shim/v1"
 
-	"zettel/internal/dlog"
+	"zettel/daemon/internal/dlog"
 )
 
 // overdue is a visible workspace whose last turn ended more than an interval

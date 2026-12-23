@@ -5,7 +5,7 @@ import (
 	"database/sql"
 	"fmt"
 
-	"zettel/internal/dlog"
+	"zettel/daemon/internal/dlog"
 )
 
 // THE COLUMN WIDTH A WORKSPACE'S NUMBERED RESPONSE TREES WRAP TO

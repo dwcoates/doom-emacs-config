@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"zettel/internal/ids"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/wsm"
 )
 
 // endingDB is the slice of a state client DropBannersOnEnd wraps: the writes

@@ -4,9 +4,9 @@ import (
 	"strings"
 	"testing"
 
-	"zettel/internal/pageheld"
-	"zettel/internal/resolve/sidebar"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/pageheld"
+	"zettel/daemon/internal/resolve/sidebar"
+	"zettel/daemon/internal/wsm"
 )
 
 func TestAClosedVocabResolvesEveryValueOnce(t *testing.T) {

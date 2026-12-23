@@ -53,8 +53,8 @@ import (
 	frontendv1 "zettel/proto/frontend/v1"
 	workspacev1 "zettel/proto/workspace/v1"
 
-	"zettel/integration/grantedclock"
-	"zettel/integration/harness"
+	"zettel/daemon/integration/grantedclock"
+	"zettel/daemon/integration/harness"
 )
 
 // sfNewWorkspace builds one World and registers a fresh scripted-fake-git

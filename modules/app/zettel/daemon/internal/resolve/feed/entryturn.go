@@ -3,8 +3,8 @@ package feed
 import (
 	conversationv1 "zettel/proto/conversation/v1"
 
-	"zettel/internal/dlog"
-	"zettel/internal/ids"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ids"
 )
 
 // ATTRIBUTION BY TURN ID. Every entry the shim serves carries the turn it was

@@ -8,12 +8,12 @@ import (
 
 	"google.golang.org/protobuf/proto"
 
-	"zettel/internal/dlog"
-	"zettel/internal/prwatch"
-	"zettel/internal/slackwatch"
-	"zettel/internal/watcherhost"
-	"zettel/internal/watcherhost/watcherhosttest"
-	"zettel/internal/watcherstore"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/prwatch"
+	"zettel/daemon/internal/slackwatch"
+	"zettel/daemon/internal/watcherhost"
+	"zettel/daemon/internal/watcherhost/watcherhosttest"
+	"zettel/daemon/internal/watcherstore"
 )
 
 var testPR = watcherstore.PullRequestKey{Owner: "o", Repo: "r", Number: 7}

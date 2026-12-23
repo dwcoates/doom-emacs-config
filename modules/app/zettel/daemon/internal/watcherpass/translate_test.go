@@ -14,7 +14,7 @@ import (
 )
 
 // THE MIRRORS ARE CHECKED BY THEIR DESCRIPTORS. Every watcher.v1 message
-// named like an zettel.v1 one is its mirror, field for field and number for
+// named like a zettel.v1 one is its mirror, field for field and number for
 // number, but for the exceptions below; so a core change that gains, loses or
 // respells a field fails here before Translate ever drops it.
 

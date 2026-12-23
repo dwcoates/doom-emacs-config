@@ -9,13 +9,13 @@ import (
 	"zettel/logging/logsite"
 	conversationv1 "zettel/proto/conversation/v1"
 
-	"zettel/internal/bounce"
-	"zettel/internal/classifier"
-	"zettel/internal/dlog"
-	"zettel/internal/ids"
-	"zettel/internal/inflight"
-	"zettel/internal/resolve/footer"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/bounce"
+	"zettel/daemon/internal/classifier"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/inflight"
+	"zettel/daemon/internal/resolve/footer"
+	"zettel/daemon/internal/wsm"
 )
 
 // hold parks a submission. It records the durable hold FIRST — the tray is a
@@ -471,7 +471,7 @@ func (q *queue) verdictFor(ctx context.Context, sub Submission, running ids.Turn
 // logJudgeFailure records a classifier that failed, at the level its cause
 // earns. A CLASSIFIER THE NETWORK FAILED is the expected consequence of an
 // outage this machine is in (2026-11-08: a 16-minute DNS outage killed two
-// `claude -p` runs at their timeout), not an Zettel defect, so it is
+// `claude -p` runs at their timeout), not a Zettel defect, so it is
 // recorded at info with the network's evidence; any other cause is a defect,
 // at error. The verdict is the same either way: the prompt waits for the
 // running turn to end.

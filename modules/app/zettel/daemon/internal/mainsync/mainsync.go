@@ -36,17 +36,17 @@ import (
 	workspacev1 "zettel/proto/workspace/v1"
 	zettelv1 "zettel/proto/zettel/v1"
 
-	"zettel/internal/briefprompt"
-	"zettel/internal/clock"
-	"zettel/internal/dlog"
-	"zettel/internal/gitclient"
-	"zettel/internal/ids"
-	"zettel/internal/intakegate"
-	"zettel/internal/merge"
-	"zettel/internal/prompthandler"
-	"zettel/internal/promptqueue"
-	"zettel/internal/repodivergence"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/briefprompt"
+	"zettel/daemon/internal/clock"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/gitclient"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/intakegate"
+	"zettel/daemon/internal/merge"
+	"zettel/daemon/internal/prompthandler"
+	"zettel/daemon/internal/promptqueue"
+	"zettel/daemon/internal/repodivergence"
+	"zettel/daemon/internal/wsm"
 )
 
 // The operations this package records under.

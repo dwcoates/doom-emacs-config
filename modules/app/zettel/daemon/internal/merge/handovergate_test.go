@@ -9,9 +9,9 @@ import (
 	"strings"
 	"testing"
 
-	"zettel/internal/dlog"
-	"zettel/internal/handovercheck"
-	"zettel/internal/resolve/footer"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/handovercheck"
+	"zettel/daemon/internal/resolve/footer"
 )
 
 // daemonChange is a change the state probe builds from.

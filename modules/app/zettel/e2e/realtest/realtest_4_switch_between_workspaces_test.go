@@ -949,7 +949,7 @@ func rt4AssertComposer(t *testing.T, sources []Source, snap Snapshot, since time
 	t.Helper()
 
 	if after.SelectedIsInput != "t" {
-		t.Errorf("%s: after selecting %q the cursor is in %q, not in that workspace's zettel input "+
+		t.Errorf("%s: after selecting %q the cursor is in %q, not in that workspace's Zettel input "+
 			"composer (%s). A switch is navigation and lands the user in the composer "+
 			"(lisp/panels.el, `zettel-workspace--maybe-autoselect-input`)",
 			act.Chord.Emacs, target, after.SelectedBuffer, rt4OrNone(after.InputBuffer))

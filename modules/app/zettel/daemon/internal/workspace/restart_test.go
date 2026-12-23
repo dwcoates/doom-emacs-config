@@ -7,11 +7,11 @@ import (
 	"testing"
 	"time"
 
-	"zettel/internal/bounce"
-	"zettel/internal/dlog"
-	"zettel/internal/rollout"
-	"zettel/internal/shimclient"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/bounce"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/rollout"
+	"zettel/daemon/internal/shimclient"
+	"zettel/daemon/internal/wsm"
 )
 
 func TestRestartDelegatesToTheRelaunchEngine(t *testing.T) {

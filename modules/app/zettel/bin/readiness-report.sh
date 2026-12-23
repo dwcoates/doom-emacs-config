@@ -113,7 +113,7 @@ ROOT="$(cd "$THIS_DIR/.." && pwd)"
 
 usage() {
     echo "usage: readiness-report.sh [--require-ready SYSTEM]" >&2
-    echo "  prints one JSON deploy-readiness document for zettel" >&2
+    echo "  prints one JSON deploy-readiness document for Zettel" >&2
 }
 
 REQUIRED_SYSTEM=""

@@ -121,7 +121,7 @@ daemon/
                    keeps what is new, has Sonnet condense it (through headless/), stands it until dismissed;
                    a durable daily cadence in its own file (newsdigeststore/), served over newsdigestrpc/;
                    the daemon's side is newsdigestfront/, a translating passthrough (see AGENTS.md)
-    zettelsession/ Zettel's session (since the later of an Zettel login and the editor's
+    zettelsession/ Zettel's session (since the later of a Zettel login and the editor's
                    start), durable in wsm; the topbar's
                    connectivity dropdown states it (see AGENTS.md)
     runecap/       the one rune bound for every composed model prompt

@@ -5,7 +5,7 @@
     {
       "id": "victoria-metrics",
       "kind": "program",
-      "why": "stores 30 days of zettel's runtime metrics for agents to query (the zettel-metrics skill)",
+      "why": "stores 30 days of Zettel's runtime metrics for agents to query (the zettel-metrics skill)",
       "profile": "run",
       "platforms": [
         "darwin",

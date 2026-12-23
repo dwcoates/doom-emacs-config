@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"zettel/internal/recordlock/locktest"
+	"zettel/daemon/internal/recordlock/locktest"
 )
 
 // TestHoldLifeLocksUnderLifePendingPathFirst pins LifePendingPath to the name

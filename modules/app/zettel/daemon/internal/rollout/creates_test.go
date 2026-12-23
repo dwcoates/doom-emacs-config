@@ -5,7 +5,7 @@ import (
 	"errors"
 	"testing"
 
-	"zettel/internal/creategate"
+	"zettel/daemon/internal/creategate"
 )
 
 func refusedSuccessor(t *testing.T, g *creategate.Gate) (string, bool) {

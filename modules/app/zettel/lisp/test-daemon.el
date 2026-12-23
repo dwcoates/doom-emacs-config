@@ -2418,7 +2418,7 @@ free, and the stale address it left behind is what the boot overwrites."
     (zettel-workspace-daemon--build nil #'ignore)
     ;; Assert
     (should (equal zettel-workspace-daemon-mode-line-segment
-                   "building zettel stack…"))))
+                   "building Zettel stack…"))))
 
 (ert-deftest zettel-workspace-test-daemon-segment-reports-the-build-duration ()
   "A finished build says how long it took, for a short while."
@@ -2431,7 +2431,7 @@ free, and the stale address it left behind is what the boot overwrites."
     (funcall (car zettel-workspace-test-daemon--build-exits) 0)
     ;; Assert
     (should (equal zettel-workspace-daemon-mode-line-segment
-                   "zettel stack built in 2.0s"))))
+                   "Zettel stack built in 2.0s"))))
 
 (ert-deftest zettel-workspace-test-daemon-segment-failure-outranks-the-duration ()
   "A failed build reports the failure, never a duration."
@@ -2569,7 +2569,7 @@ free, and the stale address it left behind is what the boot overwrites."
     (zettel-workspace-daemon--set-build-status 'building nil)
     ;; Assert
     (should (equal zettel-workspace-daemon-mode-line-segment
-                   "building zettel stack…"))))
+                   "building Zettel stack…"))))
 
 (ert-deftest zettel-workspace-test-daemon-the-lifecycle-outranks-the-just-built-note ()
   "\"built in 1.0s\" must not hide the bring-up that is still going."

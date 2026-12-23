@@ -2,7 +2,7 @@
  * verbs — the workspace actions a roster row offers, and the requests they
  * are.
  *
- * EVERY CLICK IS AN zettel RPC with plain fields, and every refusal is
+ * EVERY CLICK IS A zettel RPC with plain fields, and every refusal is
  * drawn AT THE CONTROL THAT MADE THE CALL. Nothing here waits for a pushed
  * view to say what happened: a verb's answer is its own response, and the
  * roster's new state arrives separately on the stream — so a success draws

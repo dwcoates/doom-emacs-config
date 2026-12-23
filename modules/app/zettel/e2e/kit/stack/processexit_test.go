@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"zettel/integration/grantedclock"
+	"zettel/daemon/integration/grantedclock"
 )
 
 // TestProcessExitAnswersEveryObserver pins the property whose absence turned

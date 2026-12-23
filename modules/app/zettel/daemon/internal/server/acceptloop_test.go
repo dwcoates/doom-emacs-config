@@ -7,7 +7,7 @@ import (
 	"syscall"
 	"testing"
 
-	"zettel/internal/dlog"
+	"zettel/daemon/internal/dlog"
 )
 
 // scriptedListener answers Accept from a script, one entry per call.

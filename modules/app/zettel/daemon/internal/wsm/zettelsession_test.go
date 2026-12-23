@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
-	"zettel/internal/sqlrows"
+	"zettel/daemon/internal/sqlrows"
 )
 
 // sessionAt is a fixed instant the session tests record against.

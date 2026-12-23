@@ -14,15 +14,15 @@ import (
 	"zettel/logging/buildreport"
 	zettelv1 "zettel/proto/zettel/v1"
 
-	"zettel/internal/deployprogress"
-	"zettel/internal/dlog"
-	"zettel/internal/features"
-	"zettel/internal/gitclient"
-	"zettel/internal/holderensure"
-	"zettel/internal/ids"
-	"zettel/internal/restarttiming"
-	"zettel/internal/rollout"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/deployprogress"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/features"
+	"zettel/daemon/internal/gitclient"
+	"zettel/daemon/internal/holderensure"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/restarttiming"
+	"zettel/daemon/internal/rollout"
+	"zettel/daemon/internal/wsm"
 )
 
 // outcome answers one component's decision out of a result.

@@ -6,10 +6,10 @@ import (
 	"fmt"
 	"testing"
 
-	"zettel/internal/ids"
-	"zettel/internal/sessionlock"
-	"zettel/internal/shimsocket"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/sessionlock"
+	"zettel/daemon/internal/shimsocket"
+	"zettel/daemon/internal/wsm"
 )
 
 // THE SERVING CLAIM IS MADE WHERE THE FLEET BEGINS HOLDING A CLIENT, so every

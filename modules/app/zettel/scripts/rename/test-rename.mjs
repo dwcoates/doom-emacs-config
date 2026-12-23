@@ -106,6 +106,18 @@ check("product never takes a log file's name as an elisp name", context.elisp.ha
 // ---- product: lines ----
 for (const [name, path, line, want] of [
   ["product renames the command", "a.go", "run `agent-repld workspace list`", "run `zettel workspace list`"],
+  ["product renames an import of the daemon's module", "a.go", 'import "agent-repld/internal/feed"', 'import "zettel/daemon/internal/feed"'],
+  ["product renames a link-time symbol of the daemon's module", "a.sh", "-X agent-repld/internal/checkout.builtFrom=x", "-X zettel/daemon/internal/checkout.builtFrom=x"],
+  ["product renames the daemon's module after an escaped tab", "a.ts", '"ok  \\tagent-repld/internal/feed"', '"ok  \\tzettel/daemon/internal/feed"'],
+  ["product renames the daemon's module in go.mod", "daemon/go.mod", "module agent-repld", "module zettel/daemon"],
+  ["product renames a replaced daemon module in go.mod", "e2e/go.mod", "replace agent-repld => ../daemon", "replace zettel/daemon => ../daemon"],
+  ["product renames the daemon's coverage entry", "testrun/coverage-baseline.json", '    "agent-repld": {', '    "zettel/daemon": {'],
+  ["product keeps a source path under the command's directory a path", "a.md", "cmd/agent-repld/main.go", "cmd/zettel/main.go"],
+  ["product capitalizes the name in a message", "a.go", 'return "agent-repl could not start"', 'return "Zettel could not start"'],
+  ["product capitalizes the name's possessive in a message", "a.ts", '"a call of agent-repl\'s own tool"', '"a call of Zettel\'s own tool"'],
+  ["product capitalizes the name ending a message", "a.ts", 'it("a message from agent-repl", f)', 'it("a message from Zettel", f)'],
+  ["product keeps a name alone in its quotes an identifier", "a.go", 'name := "agent-repl"', 'name := "zettel"'],
+  ["product corrects the article", "a.md", "an agent-repl workspace", "a Zettel workspace"],
   ["product renames the command in a path", "a.sh", "daemon/bin/agent-repld --serve", "daemon/bin/zettel --serve"],
   ["product renames the command's own documents", "a.md", "see agent-repld-api.md", "see zettel-api.md"],
   ["product renames an elisp name", "a.go", "(agent-repl-send ws)", "(zettel-workspace-send ws)"],

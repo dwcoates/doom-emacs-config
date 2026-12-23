@@ -124,7 +124,7 @@ func main() {
 	base := defaultCacheDir()
 	storeSocket := flag.String("store-socket", defaultStoreSocket(base), "store UDS path (default $"+StoreSocketEnv+")")
 	stateDir := flag.String("state-dir", "",
-		"zettel state root holding the shim's identity records (default $"+StateDirEnv+", else ~/"+DefaultStateDirName+")")
+		"Zettel state root holding the shim's identity records (default $"+StateDirEnv+", else ~/"+DefaultStateDirName+")")
 	configRoots := flag.String("config-roots", "~/.claude", "comma-separated config roots (the service passes every Claude config root the installer knows)")
 	spoolRoot := flag.String("spool-root", "/tmp", "task-spool root (resolves claude-<uid>/ itself)")
 	logPath := flag.String("log", filepath.Join(base, "log", "shim-claude-sidecar.log"), "log file path (size-capped, rotated into N generations)")
@@ -465,7 +465,7 @@ func openLoggerTo(terminal io.Writer, storeSocket, stateDir, logPath string) (*l
 		return nil, nil, bootstrapError{err}
 	}
 	if strings.TrimSpace(stateDir) == "" {
-		return nil, nil, bootstrapError{fmt.Errorf("zettel state directory is empty; daemon.addr cannot be resolved")}
+		return nil, nil, bootstrapError{fmt.Errorf("Zettel state directory is empty; daemon.addr cannot be resolved")}
 	}
 	// WARN AND ERROR RECORDS GO TO THEIR OWN FILE (zettel/logging
 	// warnings.go), each file rotated and aged on its own.

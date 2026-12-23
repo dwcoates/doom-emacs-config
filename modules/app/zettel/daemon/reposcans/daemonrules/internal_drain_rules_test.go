@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"zettel/reposcans/internal/sourcescan"
+	"zettel/daemon/reposcans/internal/sourcescan"
 )
 
 // internalDrainDir is the package these rules hold, under the daemon module's root.
@@ -20,7 +20,7 @@ func TestEveryDrainReadIsLevelledThroughReadFailed(t *testing.T) {
 	var sites []string
 	for _, f := range sourcescan.Production(t, internalDrainDir) {
 		for i, line := range strings.Split(string(f.Source), "\n") {
-			if strings.Contains(line, "ctxend.") && !strings.Contains(line, "\"zettel/internal/ctxend\"") {
+			if strings.Contains(line, "ctxend.") && !strings.Contains(line, "\"zettel/daemon/internal/ctxend\"") {
 				sites = append(sites, fmt.Sprintf("%s:%d", f.Name, i+1))
 			}
 		}

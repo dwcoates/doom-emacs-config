@@ -10,9 +10,9 @@ import (
 	frontendv1 "zettel/proto/frontend/v1"
 	zettelv1 "zettel/proto/zettel/v1"
 
-	"zettel/internal/dlog"
-	"zettel/internal/ids"
-	"zettel/internal/memorypopup"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/memorypopup"
 )
 
 // MemoryPopups is what the rail's memory popups read (memorypopup.Popups).
@@ -45,7 +45,7 @@ func (s *server) GetMemoryOverview(
 	case errors.Is(err, memorypopup.ErrMeasurementFailed):
 		resp.Result = &zettelv1.GetMemoryOverviewResponse_Error{Error: &zettelv1.GetMemoryOverviewError{
 			Cause: &zettelv1.GetMemoryOverviewError_MeasurementFailed{MeasurementFailed: &zettelv1.GetMemoryOverviewMeasurementFailed{
-				Reason: "the latest sample could not list zettel's processes",
+				Reason: "the latest sample could not list Zettel's processes",
 			}},
 		}}
 	case err != nil:

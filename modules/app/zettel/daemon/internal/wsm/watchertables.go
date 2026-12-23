@@ -3,10 +3,10 @@ package wsm
 import (
 	"context"
 	"database/sql"
-	"zettel/internal/dlog"
-	"zettel/internal/pullrefs"
-	"zettel/internal/slacklink"
-	"zettel/internal/watchkeys"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/pullrefs"
+	"zettel/daemon/internal/slacklink"
+	"zettel/daemon/internal/watchkeys"
 )
 
 // THE WATCHER'S FORMER TABLES (watcherservice.go). Every table below lives in

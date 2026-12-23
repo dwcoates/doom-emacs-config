@@ -10,7 +10,7 @@ import (
 
 	rmv1 "zettel/proto/resourcemanager/v1"
 
-	"zettel/internal/worktreereap"
+	"zettel/daemon/internal/worktreereap"
 )
 
 func TestReapWorktreesAnswersTheSweepsReport(t *testing.T) {

@@ -29,7 +29,7 @@
   - After it, EACH LATER ANSWER as its own notice, naming the workspace and
     how many are still outstanding.
   - A target that finishes before answering resolves as `finished`.
-  - Each notice carries an `zettel.v1.GatherNotice` as JSON in a fenced
+  - Each notice carries a `zettel.v1.GatherNotice` as JSON in a fenced
     block: `firstUpdate` (`trigger` allResolved|timedOut, `resolved[]` each
     with `target.name` and `answered.text` or `finished`, `outstanding[]` each
     with `target.name` and its reason arm) or `laterAnswer` (`resolved`,

@@ -10,8 +10,8 @@ import (
 
 	"google.golang.org/protobuf/proto"
 
-	"zettel/internal/dlog"
-	"zettel/internal/feedid"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/feedid"
 )
 
 // LAYOUT 155 FOLDS A QUEUED MERGE'S EXTRA LEDGERS INTO ITS ONE. Before every

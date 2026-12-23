@@ -6,12 +6,12 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"zettel/internal/shimlife"
+	"zettel/daemon/internal/shimlife"
 
-	"zettel/internal/chat"
-	"zettel/internal/dlog"
-	"zettel/internal/prompts"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/chat"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/prompts"
+	"zettel/daemon/internal/wsm"
 )
 
 // A LEARN CHAT THREAD is a workspace with no repository, branch or worktree:

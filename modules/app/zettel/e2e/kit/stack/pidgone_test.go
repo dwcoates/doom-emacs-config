@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"zettel/integration/grantedclock"
+	"zettel/daemon/integration/grantedclock"
 )
 
 func TestAwaitPIDsGone(t *testing.T) {

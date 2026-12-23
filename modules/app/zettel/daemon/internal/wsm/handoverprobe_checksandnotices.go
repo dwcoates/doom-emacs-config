@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"time"
 
-	"zettel/internal/semver"
+	"zettel/daemon/internal/semver"
 )
 
 // corpusChecksAndNotices writes one row of every shape of the deploy and production checks, their findings and the log site tallies (handoverprobe.go).

@@ -55,7 +55,7 @@
 MARKER is the value of ZETTEL_BACKGROUND_PRIORITY.  An interactive
 load (BATCH-P nil) is already inert and is never refused."
   (when (and batch-p (or (null marker) (string-empty-p marker)))
-    (error (concat "zettel tests REFUSED TO START: tests run only at "
+    (error (concat "Zettel tests REFUSED TO START: tests run only at "
                    "background priority, through bin/background.sh.  Run "
                    "`bin/background.sh emacs -batch -Q -l ert -l "
                    "lisp/test-<module>.el -f ert-run-tests-batch-and-exit' "
@@ -635,7 +635,7 @@ the REAL implementations, not a previously-installed guard).")
     (if (not noninteractive)
         (let ((orig (cdr (assq fn-name zettel-workspace-test--external-original-functions))))
           (unless orig
-            (error "zettel test guard: `%s' invoked in an interactive session with no captured original to delegate to" fn-name))
+            (error "Zettel test guard: `%s' invoked in an interactive session with no captured original to delegate to" fn-name))
           (display-warning
            'zettel-workspace-test
            (format "external-boundary guard for `%s' invoked in an interactive session — delegating to the real implementation (harness leak; report this)" fn-name)
@@ -795,7 +795,7 @@ in what they pretend a webview is."
       buf)))
 
 (defmacro zettel-workspace-test--with-clean-state (&rest body)
-  "Execute BODY with fresh zettel global state.
+  "Execute BODY with fresh Zettel global state.
 
 `zettel-workspace-default-frontend' is scratch-bound here, at the choke point
 every test already passes through, because the selection commands ADOPT
@@ -1041,7 +1041,7 @@ vocabulary assertions would silently assert nothing."
   (let ((path (expand-file-name (concat "proto/gen/go/" relative)
                                 zettel-workspace-test--module-root)))
     (unless (file-readable-p path)
-      (error "zettel test: generated proto binding not readable: %s" path))
+      (error "Zettel test: generated proto binding not readable: %s" path))
     (with-temp-buffer
       (insert-file-contents path)
       (buffer-string))))
@@ -1081,9 +1081,9 @@ would make every pin built on it pass vacuously."
   (let* ((text (zettel-workspace-test--generated-go-text relative))
          (head (concat "^type " (regexp-quote message) " struct {\n"))
          (start (or (string-match head text)
-                    (error "zettel test: no struct %s in %s" message relative)))
+                    (error "Zettel test: no struct %s in %s" message relative)))
          (end (or (string-match "^}" text (match-end 0))
-                  (error "zettel test: struct %s in %s does not close" message relative)))
+                  (error "Zettel test: struct %s in %s does not close" message relative)))
          (body (substring text start end))
          (re "protobuf:\"[^\"]*?,name=\\([a-z0-9_]+\\)\\(?:,json=\\([A-Za-z0-9]+\\)\\)?")
          (pos 0)

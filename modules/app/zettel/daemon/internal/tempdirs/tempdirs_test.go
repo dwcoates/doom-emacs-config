@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"zettel/internal/dirpath"
-	"zettel/internal/envc"
+	"zettel/daemon/internal/dirpath"
+	"zettel/daemon/internal/envc"
 )
 
 // canon is dirpath.Canonical for a test, failing it on error.
@@ -173,7 +173,7 @@ func TestInsideErrorNamesTheDirectoryAndTheRoot(t *testing.T) {
 	got := err.Error()
 
 	// Assert
-	want := "/private/tmp/scratch is inside the temporary directory /private/tmp; zettel does not register temporary folders"
+	want := "/private/tmp/scratch is inside the temporary directory /private/tmp; Zettel does not register temporary folders"
 	if got != want {
 		t.Fatalf("Error() = %q, want %q", got, want)
 	}

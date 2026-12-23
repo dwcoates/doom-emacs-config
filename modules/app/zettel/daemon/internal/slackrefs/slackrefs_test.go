@@ -3,7 +3,7 @@ package slackrefs
 import (
 	"testing"
 
-	"zettel/internal/externalbrowser"
+	"zettel/daemon/internal/externalbrowser"
 )
 
 var channels = Channels{Subdomain: "acme", IDs: map[string]string{

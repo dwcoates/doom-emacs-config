@@ -4,7 +4,7 @@
 
 ;; Emacs's corner of the contract in proto/vocab/log-timestamp.json.
 ;;
-;; That file is the ONE answer to how an Zettel record writes down the
+;; That file is the ONE answer to how a Zettel record writes down the
 ;; instant it observed.  Go asserts against it from `agent-shim/logging/go',
 ;; TypeScript asserts against it from `agent-shim/logging/ts', and this file is
 ;; the third corner — which is what makes a divergence between the three fail

@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"zettel/internal/dlog"
+	"zettel/daemon/internal/dlog"
 )
 
 // subsectionAt is a subsection named NAME at PLACE.

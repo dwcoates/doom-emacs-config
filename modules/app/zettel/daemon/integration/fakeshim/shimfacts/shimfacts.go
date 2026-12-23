@@ -10,7 +10,7 @@ import (
 	conversationv1 "zettel/proto/conversation/v1"
 	shimv1 "zettel/proto/shim/v1"
 
-	"zettel/integration/fakestore"
+	"zettel/daemon/integration/fakestore"
 )
 
 // The fake's default session facts. They are the ones SPEC.md fixes, so a

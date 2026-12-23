@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"zettel/internal/appfreeze"
+	"zettel/daemon/internal/appfreeze"
 )
 
 // answer is one scripted run result.

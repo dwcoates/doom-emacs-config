@@ -13,13 +13,13 @@ import (
 	"zettel/logging/buildreport"
 	"zettel/logging/logsite"
 
-	"zettel/internal/buildid"
-	"zettel/internal/deployprogress"
-	"zettel/internal/dlog"
-	"zettel/internal/features"
-	"zettel/internal/holderensure"
-	"zettel/internal/kernelevent"
-	"zettel/internal/restarttiming"
+	"zettel/daemon/internal/buildid"
+	"zettel/daemon/internal/deployprogress"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/features"
+	"zettel/daemon/internal/holderensure"
+	"zettel/daemon/internal/kernelevent"
+	"zettel/daemon/internal/restarttiming"
 )
 
 // The labels of the services a deploy restarts: each is the launchd label,

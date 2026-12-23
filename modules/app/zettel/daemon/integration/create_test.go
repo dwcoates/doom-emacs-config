@@ -11,7 +11,7 @@ import (
 	zettelv1 "zettel/proto/zettel/v1"
 	"zettel/protohelpers/rosterwalk"
 
-	"zettel/integration/harness"
+	"zettel/daemon/integration/harness"
 
 	"connectrpc.com/connect"
 )

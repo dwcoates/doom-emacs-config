@@ -14,7 +14,7 @@ import (
 	"golang.org/x/net/http2"
 	"golang.org/x/net/http2/h2c"
 
-	"zettel/internal/hangup"
+	"zettel/daemon/internal/hangup"
 )
 
 // pipeListener hands the server the far end of every connection the test's

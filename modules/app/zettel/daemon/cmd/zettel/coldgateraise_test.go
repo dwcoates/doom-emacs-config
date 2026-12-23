@@ -6,9 +6,9 @@ import (
 	"slices"
 	"testing"
 
-	"zettel/internal/dlog"
-	"zettel/internal/ids"
-	"zettel/internal/workspace"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/workspace"
 )
 
 // recordingQueue records each edge the merge queue is told.

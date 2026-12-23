@@ -8,8 +8,8 @@ import (
 	"strings"
 	"time"
 
-	"zettel/internal/inflight"
-	"zettel/internal/recordlock"
+	"zettel/daemon/internal/inflight"
+	"zettel/daemon/internal/recordlock"
 )
 
 // LockName is the boot-exclusivity lock file beside daemon.addr.

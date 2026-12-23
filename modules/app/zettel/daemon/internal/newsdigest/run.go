@@ -12,9 +12,9 @@ import (
 
 	"google.golang.org/protobuf/proto"
 
-	"zettel/internal/dlog"
-	store "zettel/internal/newsdigeststore"
-	"zettel/internal/sweepguard"
+	"zettel/daemon/internal/dlog"
+	store "zettel/daemon/internal/newsdigeststore"
+	"zettel/daemon/internal/sweepguard"
 )
 
 // The triggers a run records.

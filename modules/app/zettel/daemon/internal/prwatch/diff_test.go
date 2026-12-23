@@ -7,7 +7,7 @@ import (
 
 	watcherv1 "zettel/proto/watcher/v1"
 
-	"zettel/internal/watcherstore"
+	"zettel/daemon/internal/watcherstore"
 )
 
 // kinds names each activity's arm, in order.

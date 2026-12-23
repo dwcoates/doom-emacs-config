@@ -6,9 +6,9 @@ import (
 	"strconv"
 	"strings"
 
-	"zettel/internal/dlog"
-	"zettel/internal/headless"
-	"zettel/internal/ids"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/headless"
+	"zettel/daemon/internal/ids"
 )
 
 // EVERY DYNAMICALLY CREATED WORKSPACE IS NAMED BY THE MODEL (owner ruling,

@@ -8,9 +8,9 @@ import (
 	"strings"
 	"testing"
 
-	"zettel/internal/bounce"
-	"zettel/internal/ids"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/bounce"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/wsm"
 )
 
 // requestAndWait files the harness workspace's own-branch finish and runs its

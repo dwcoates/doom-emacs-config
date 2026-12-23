@@ -5,12 +5,12 @@ import (
 	"errors"
 	"fmt"
 
-	"zettel/internal/dlog"
-	"zettel/internal/ids"
-	"zettel/internal/restarttiming"
-	"zettel/internal/runtimemetrics"
-	"zettel/internal/workspace"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/restarttiming"
+	"zettel/daemon/internal/runtimemetrics"
+	"zettel/daemon/internal/workspace"
+	"zettel/daemon/internal/wsm"
 
 	"connectrpc.com/connect"
 

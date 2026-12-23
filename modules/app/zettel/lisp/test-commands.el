@@ -582,7 +582,7 @@ when the daemon answered the register with REFUSAL, a decoded error."
                    '(:cause (:arm :inside-temporary-directory
                              :value (:dir "/private/tmp/proj" :temporary-root "/private/tmp"))))))
     ;; Assert.
-    (should (equal sentence "/private/tmp/proj is inside the temporary directory /private/tmp; zettel does not register temporary folders"))))
+    (should (equal sentence "/private/tmp/proj is inside the temporary directory /private/tmp; Zettel does not register temporary folders"))))
 
 (ert-deftest zettel-workspace-test-commands-add-project-says-a-not-a-worktree-refusal ()
   "A register refused because the directory is no worktree says so."

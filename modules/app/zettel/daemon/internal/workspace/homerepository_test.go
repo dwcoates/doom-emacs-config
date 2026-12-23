@@ -18,7 +18,7 @@ func TestEnsureHomeRepository(t *testing.T) {
 		wantErr      error
 	}{
 		{
-			name: "an empty registry gains zettel's repository with its main worktree open",
+			name: "an empty registry gains Zettel's repository with its main worktree open",
 			arrange: func(t *testing.T, f *fixture) string {
 				dir := worktreeDir(t)
 				f.git.mainWorktree = dir

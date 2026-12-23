@@ -22,11 +22,11 @@ func readZettelToolsVocab(t *testing.T) zettelToolsVocab {
 	t.Helper()
 	raw, err := os.ReadFile("../../../../../proto/vocab/zettel-tools.json")
 	if err != nil {
-		t.Fatalf("read the zettel tools vocabulary: %v", err)
+		t.Fatalf("read the Zettel tools vocabulary: %v", err)
 	}
 	var vocab zettelToolsVocab
 	if err := json.Unmarshal(raw, &vocab); err != nil {
-		t.Fatalf("decode the zettel tools vocabulary: %v", err)
+		t.Fatalf("decode the Zettel tools vocabulary: %v", err)
 	}
 	return vocab
 }
@@ -47,7 +47,7 @@ func TestZettelToolNamesMatchTheVocabulary(t *testing.T) {
 
 	// Assert.
 	if len(got) != len(want) {
-		t.Fatalf("zettel tools = %v, want exactly the vocabulary's %v", got, want)
+		t.Fatalf("Zettel tools = %v, want exactly the vocabulary's %v", got, want)
 	}
 	for name := range want {
 		if !got[name] {
@@ -72,6 +72,6 @@ func TestClassifyToolLeavesAnotherMcpToolUnknown(t *testing.T) {
 
 	// Assert.
 	if known {
-		t.Fatal("an zettel server tool with no conversion must stay unknown, for the MCP card")
+		t.Fatal("a Zettel server tool with no conversion must stay unknown, for the MCP card")
 	}
 }

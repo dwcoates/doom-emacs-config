@@ -3,7 +3,7 @@ package topbar
 import (
 	conversationv1 "zettel/proto/conversation/v1"
 
-	"zettel/internal/ids"
+	"zettel/daemon/internal/ids"
 )
 
 // THE SHARED COLUMNS a parent's footer draws on its child's row

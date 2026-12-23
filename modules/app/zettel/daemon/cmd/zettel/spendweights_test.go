@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"zettel/internal/vendorspend"
+	"zettel/daemon/internal/vendorspend"
 )
 
 // The skill's weights are read here, not in vendorspend: the test roster

@@ -6,8 +6,8 @@ import (
 	"syscall"
 	"time"
 
-	"zettel/internal/backoff"
-	"zettel/internal/dlog"
+	"zettel/daemon/internal/backoff"
+	"zettel/daemon/internal/dlog"
 )
 
 // acceptBackoffFloor and acceptBackoffCeiling bound the wait between retries of

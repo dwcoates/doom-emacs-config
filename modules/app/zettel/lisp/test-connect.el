@@ -486,7 +486,7 @@ A CONTENTS of nil means the file is absent — the legal no-daemon state."
        (when (file-exists-p file) (delete-file file)))))
 
 (ert-deftest zettel-workspace-test-connect-daemon-addr-file-lives-under-the-state-dir ()
-  "The address file is `daemon.addr' under zettel's one state root."
+  "The address file is `daemon.addr' under Zettel's one state root."
   ;; Arrange / Act
   (let ((file (zettel-workspace-connect-daemon-addr-file)))
     ;; Assert

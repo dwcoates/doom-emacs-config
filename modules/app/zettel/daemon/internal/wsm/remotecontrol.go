@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"strings"
 
-	"zettel/internal/dlog"
+	"zettel/daemon/internal/dlog"
 )
 
 // remoteControlDDL is the layout-95 addition: each workspace's remote-control

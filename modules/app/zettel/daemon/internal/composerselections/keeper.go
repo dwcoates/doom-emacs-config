@@ -27,10 +27,10 @@ import (
 
 	zettelv1 "zettel/proto/zettel/v1"
 
-	"zettel/internal/dlog"
-	"zettel/internal/publish"
-	"zettel/internal/recency"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/publish"
+	"zettel/daemon/internal/recency"
+	"zettel/daemon/internal/wsm"
 )
 
 // The keeper's operations, one per logical branch.

@@ -14,8 +14,8 @@ import (
 	zettelv1 "zettel/proto/zettel/v1"
 	"zettel/proto/zettel/v1/zettelv1connect"
 
-	"zettel/internal/rollout"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/rollout"
+	"zettel/daemon/internal/wsm"
 )
 
 // newestDaemon is the newest daemon's half of AcceptHandedWorkspace: it

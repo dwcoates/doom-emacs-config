@@ -30,7 +30,7 @@ import (
 	"syscall"
 	"testing"
 
-	"zettel/internal/dlog"
+	"zettel/daemon/internal/dlog"
 )
 
 // The fake's channel to itself. None of these names is repository-selecting,

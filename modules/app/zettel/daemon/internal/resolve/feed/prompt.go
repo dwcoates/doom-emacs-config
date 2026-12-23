@@ -3,16 +3,16 @@ package feed
 import (
 	"fmt"
 	"strings"
-	"zettel/internal/prose"
+	"zettel/daemon/internal/prose"
 
 	conversationv1 "zettel/proto/conversation/v1"
 	frontendv1 "zettel/proto/frontend/v1"
 
-	"zettel/internal/dlog"
-	"zettel/internal/feedid"
-	"zettel/internal/ids"
-	"zettel/internal/promptorigin"
-	"zettel/internal/replyquote"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/feedid"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/promptorigin"
+	"zettel/daemon/internal/replyquote"
 )
 
 // ① THE PROMPT ROWS. Two kinds, one shape of thing: what a PERSON typed, and

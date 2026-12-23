@@ -7,7 +7,7 @@ import (
 	"sort"
 	"testing"
 
-	"zettel/internal/dlog"
+	"zettel/daemon/internal/dlog"
 )
 
 // countedFromMembers counts the roster's members (Arrangement.Workspaces) the

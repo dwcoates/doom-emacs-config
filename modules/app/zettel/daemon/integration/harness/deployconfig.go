@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"zettel/internal/lifecycleconfig"
+	"zettel/daemon/internal/lifecycleconfig"
 )
 
 // EVERY FIXTURE REPOSITORY STATES ITS DEPLOY. A repository with no

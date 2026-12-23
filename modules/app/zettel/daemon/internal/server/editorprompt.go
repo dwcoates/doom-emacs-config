@@ -6,7 +6,7 @@ import (
 
 	zettelv1 "zettel/proto/zettel/v1"
 
-	"zettel/internal/dlog"
+	"zettel/daemon/internal/dlog"
 )
 
 // THE EDITOR PROMPTS: a sidebar button whose answer must be typed or picked,

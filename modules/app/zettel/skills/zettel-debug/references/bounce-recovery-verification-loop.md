@@ -250,7 +250,7 @@ met; it is unmeasured.
    - **A deploy that reloads the webviews cannot measure this criterion
      cleanly.** The deploy's own `reload_webapp` lands inside the window and the affected
      workspaces come back `not-measured reason=deploy_refresh`, correctly.
-     Measure criterion 6 across an `zettel-workspace-runtime-restart` bounce (step
+     Measure criterion 6 across a `zettel-workspace-runtime-restart` bounce (step
      3), which reloads no webview — the same restriction
      criterion 7 already carries.
    - **`emacs_ms` is not comparable across single bounces.** It has been seen

@@ -31,12 +31,12 @@ import (
 	"sync"
 	"time"
 
-	"zettel/internal/atomicfile"
-	"zettel/internal/classifier"
-	"zettel/internal/dlog"
-	"zettel/internal/headless"
-	"zettel/internal/mdfence"
-	"zettel/internal/prompts"
+	"zettel/daemon/internal/atomicfile"
+	"zettel/daemon/internal/classifier"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/headless"
+	"zettel/daemon/internal/mdfence"
+	"zettel/daemon/internal/prompts"
 	"zettel/logging/logsite"
 )
 

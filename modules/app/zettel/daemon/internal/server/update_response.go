@@ -10,7 +10,7 @@ import (
 	frontendv1 "zettel/proto/frontend/v1"
 	zettelv1 "zettel/proto/zettel/v1"
 
-	"zettel/internal/prose"
+	"zettel/daemon/internal/prose"
 )
 
 // A PROMPT THAT UPDATES A RESPONSE FROM ITS ENTRIES

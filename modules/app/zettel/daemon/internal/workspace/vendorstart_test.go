@@ -14,12 +14,12 @@ import (
 	conversationv1 "zettel/proto/conversation/v1"
 	shimv1 "zettel/proto/shim/v1"
 
-	"zettel/internal/dlog"
-	"zettel/internal/health"
-	"zettel/internal/netstate"
-	"zettel/internal/resolve/sidebar"
-	"zettel/internal/rollout"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/health"
+	"zettel/daemon/internal/netstate"
+	"zettel/daemon/internal/resolve/sidebar"
+	"zettel/daemon/internal/rollout"
+	"zettel/daemon/internal/wsm"
 )
 
 func TestVendorRetryDelayFollowsTheOwnersSchedule(t *testing.T) {

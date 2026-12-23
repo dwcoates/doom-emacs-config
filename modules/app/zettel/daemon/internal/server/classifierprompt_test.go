@@ -9,9 +9,9 @@ import (
 
 	zettelv1 "zettel/proto/zettel/v1"
 
-	"zettel/internal/classifier"
-	"zettel/internal/classifierupdate"
-	"zettel/internal/dlog"
+	"zettel/daemon/internal/classifier"
+	"zettel/daemon/internal/classifierupdate"
+	"zettel/daemon/internal/dlog"
 )
 
 func classifierPromptRequest() *zettelv1.UpdateClassifierPromptRequest {

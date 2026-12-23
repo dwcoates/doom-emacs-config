@@ -12,8 +12,8 @@ import (
 	conversationv1 "zettel/proto/conversation/v1"
 	zettelv1 "zettel/proto/zettel/v1"
 
-	"zettel/internal/prompthandler"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/prompthandler"
+	"zettel/daemon/internal/wsm"
 )
 
 // FormatVersion is the one entry format this ingress reads. A file naming any

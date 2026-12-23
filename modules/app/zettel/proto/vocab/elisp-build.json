@@ -19,7 +19,7 @@
           "content": ";;; status.el\n(defvar zettel-workspace--x 1)\n"
         }
       ],
-      "want": "4f1cf57208e44c4bfec171e76ab8a0f1daf22dcc39d8cd0651c9a51a659c8570"
+      "want": "a26ff3510b4547003fbc0bb8e3edcf32567bcbe87720ec91da917ef0a2f766d5"
     },
     {
       "name": "the same files in the other order hash differently",
@@ -33,7 +33,7 @@
           "content": ";;; core.el\n(provide 'zettel-workspace-core)\n"
         }
       ],
-      "want": "9b45f4ddeadc95d605d88f593f5a01ba1228480f6f1aa3b3f9cb9a92999f8b03"
+      "want": "c9952bdffdd008bbb0c66d253e657378399219e69e5f8fff09c8e2a0ec2513dd"
     },
     {
       "name": "a module the loader names with no file contributes nothing",
@@ -51,7 +51,7 @@
           "content": ";;; status.el\n(defvar zettel-workspace--x 1)\n"
         }
       ],
-      "want": "4f1cf57208e44c4bfec171e76ab8a0f1daf22dcc39d8cd0651c9a51a659c8570"
+      "want": "a26ff3510b4547003fbc0bb8e3edcf32567bcbe87720ec91da917ef0a2f766d5"
     },
     {
       "name": "non-ASCII bytes are hashed as the file's bytes",

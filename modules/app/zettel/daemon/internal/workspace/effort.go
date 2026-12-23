@@ -5,17 +5,17 @@ import (
 	"errors"
 	"fmt"
 	"slices"
-	"zettel/internal/standdown"
+	"zettel/daemon/internal/standdown"
 
 	conversationv1 "zettel/proto/conversation/v1"
 	shimv1 "zettel/proto/shim/v1"
 
-	"zettel/internal/claudesettings"
-	"zettel/internal/dlog"
-	"zettel/internal/effortlevel"
-	"zettel/internal/ids"
-	"zettel/internal/shimclient"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/claudesettings"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/effortlevel"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/shimclient"
+	"zettel/daemon/internal/wsm"
 )
 
 // THE EFFORT SELECTOR'S VERB AND ITS STARTING LEVEL (design record

@@ -12,16 +12,16 @@ import (
 	workspacev1 "zettel/proto/workspace/v1"
 	zettelv1 "zettel/proto/zettel/v1"
 
-	"zettel/internal/dlog"
-	"zettel/internal/feedid"
-	"zettel/internal/ids"
-	"zettel/internal/prompthandler"
-	"zettel/internal/promptorigin"
-	"zettel/internal/promptqueue"
-	"zettel/internal/refusalarm"
-	"zettel/internal/resolve/feed"
-	"zettel/internal/workspace"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/feedid"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/prompthandler"
+	"zettel/daemon/internal/promptorigin"
+	"zettel/daemon/internal/promptqueue"
+	"zettel/daemon/internal/refusalarm"
+	"zettel/daemon/internal/resolve/feed"
+	"zettel/daemon/internal/workspace"
+	"zettel/daemon/internal/wsm"
 )
 
 // SubmitPrompt is the composer's submission, whole. The handler validates,

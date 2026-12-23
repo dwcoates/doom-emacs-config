@@ -3,9 +3,9 @@ package merge
 import (
 	"context"
 
-	"zettel/internal/dlog"
-	"zettel/internal/ids"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/wsm"
 )
 
 // This file is the PULL REQUEST A MERGE'S HEAD NAMES: the target of a merge

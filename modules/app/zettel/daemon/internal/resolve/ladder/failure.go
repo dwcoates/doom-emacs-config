@@ -23,7 +23,7 @@ const (
 	// run reported. Its turn raises a VENDOR TURN FAULT (ResolveTurnFault).
 	VendorFailed
 	// ZettelFailed is a turn Zettel's own machinery ended: the vendor
-	// query died under it. Its turn raises an ZETTEL TURN FAULT.
+	// query died under it. Its turn raises a ZETTEL TURN FAULT.
 	ZettelFailed
 	// NetworkFailed is a turn whose request never reached the API: the
 	// connection failed below any answer (conversation.v1.ApiUnreachable).

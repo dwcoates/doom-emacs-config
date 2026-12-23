@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"zettel/reposcans/internal/sourcescan"
+	"zettel/daemon/reposcans/internal/sourcescan"
 )
 
 // coreProtoPackages are the proto packages every auxiliary service stays

@@ -10,8 +10,8 @@ import (
 
 	zettelv1 "zettel/proto/zettel/v1"
 
-	"zettel/internal/watchkeys"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/watchkeys"
+	"zettel/daemon/internal/wsm"
 )
 
 // Of reads a contract priority, false when its level is unset.

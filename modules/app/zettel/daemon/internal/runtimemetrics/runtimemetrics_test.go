@@ -6,9 +6,9 @@ import (
 	"os"
 	"strings"
 	"testing"
-	"zettel/internal/powerlabels/powerlabelstest"
+	"zettel/daemon/internal/powerlabels/powerlabelstest"
 
-	"zettel/internal/dlog"
+	"zettel/daemon/internal/dlog"
 
 	"zettel/logging/metrics"
 )

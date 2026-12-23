@@ -6,7 +6,7 @@ import (
 	conversationv1 "zettel/proto/conversation/v1"
 	frontendv1 "zettel/proto/frontend/v1"
 
-	"zettel/internal/commandcatalog/catalogtest"
+	"zettel/daemon/internal/commandcatalog/catalogtest"
 )
 
 // THE TEXT'S SKILL LINKS. A code span naming one of the workspace's skills

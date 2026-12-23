@@ -8,9 +8,9 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
-	"zettel/integration/grantedclock"
-	"zettel/internal/h2cclient"
-	"zettel/internal/rollout"
+	"zettel/daemon/integration/grantedclock"
+	"zettel/daemon/internal/h2cclient"
+	"zettel/daemon/internal/rollout"
 
 	"connectrpc.com/connect"
 

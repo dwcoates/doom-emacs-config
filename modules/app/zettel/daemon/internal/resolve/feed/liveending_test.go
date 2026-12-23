@@ -6,9 +6,9 @@ import (
 	conversationv1 "zettel/proto/conversation/v1"
 	frontendv1 "zettel/proto/frontend/v1"
 
-	"zettel/internal/ids"
-	"zettel/internal/resolve/ladder"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/resolve/ladder"
+	"zettel/daemon/internal/wsm"
 )
 
 // THE LIVE TURN ENDING: what a turn's end said, filed for the desktop banner

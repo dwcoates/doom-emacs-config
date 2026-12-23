@@ -13,10 +13,10 @@ import (
 	workspacev1 "zettel/proto/workspace/v1"
 	"zettel/protohelpers/rosterwalk"
 
-	"zettel/internal/ids"
-	"zettel/internal/resolve/sidebar"
-	"zettel/internal/shimclient"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/resolve/sidebar"
+	"zettel/daemon/internal/shimclient"
+	"zettel/daemon/internal/wsm"
 )
 
 // mergedAt is a merged workspace whose merge landed AGO before epoch.

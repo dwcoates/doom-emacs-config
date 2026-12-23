@@ -5,9 +5,9 @@ import (
 	"fmt"
 	"time"
 
-	"zettel/internal/ids"
-	"zettel/internal/restarttiming"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/restarttiming"
+	"zettel/daemon/internal/wsm"
 
 	shimv1 "zettel/proto/shim/v1"
 	zettelv1 "zettel/proto/zettel/v1"

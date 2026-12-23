@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"zettel/integration/harness"
+	"zettel/daemon/integration/harness"
 )
 
 // TestADaemonStandsDownWhenWhatItOwnsOnDiskVanishes removes, from under a

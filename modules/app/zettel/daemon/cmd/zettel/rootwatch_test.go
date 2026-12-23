@@ -11,10 +11,10 @@ import (
 	"testing"
 	"time"
 
-	"zettel/internal/daemonaddr"
-	"zettel/internal/dlog"
-	"zettel/internal/kernelevent"
-	"zettel/internal/recordlock/locktest"
+	"zettel/daemon/internal/daemonaddr"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/kernelevent"
+	"zettel/daemon/internal/recordlock/locktest"
 )
 
 // fakeChanges is the watch's change source in the test's hands: each send

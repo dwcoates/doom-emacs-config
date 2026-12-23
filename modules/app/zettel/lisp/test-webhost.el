@@ -2516,7 +2516,7 @@ WARN."
                           records)))))
 
 (ert-deftest zettel-workspace-test-wh-emacs-stock-webkit-resizer-is-off-the-size-hook ()
-  "Emacs's stock auto-adjust never resizes zettel's pages."
+  "Emacs's stock auto-adjust never resizes Zettel's pages."
   (require 'xwidget nil t)
   (should-not (memq 'xwidget-webkit-adjust-size-in-frame window-size-change-functions)))
 

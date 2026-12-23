@@ -5,9 +5,9 @@ import (
 
 	zettelv1 "zettel/proto/zettel/v1"
 
-	"zettel/internal/dlog"
-	"zettel/internal/hotspotpace"
-	"zettel/internal/viewquiet"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/hotspotpace"
+	"zettel/daemon/internal/viewquiet"
 )
 
 type recordingTopbar struct {

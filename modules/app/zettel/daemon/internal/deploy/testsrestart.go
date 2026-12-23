@@ -8,8 +8,8 @@ import (
 	"time"
 	"zettel/logging/logsite"
 
-	"zettel/internal/dlog"
-	"zettel/internal/kernelevent"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/kernelevent"
 )
 
 // A RESTART OF THE TEST SERVICE TAKES EVERY MERGE GATE'S RUN OFF IT FIRST,

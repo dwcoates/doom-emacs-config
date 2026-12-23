@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"zettel/internal/account"
-	"zettel/internal/dlog"
+	"zettel/daemon/internal/account"
+	"zettel/daemon/internal/dlog"
 )
 
 // recordAt is a well-formed vendor record carrying one RFC3339 timestamp, so a

@@ -8,7 +8,7 @@ import (
 	"testing"
 	"unicode/utf8"
 
-	"zettel/internal/mdfence"
+	"zettel/daemon/internal/mdfence"
 )
 
 // The old webapp line parser's own answers, recorded before the grammar

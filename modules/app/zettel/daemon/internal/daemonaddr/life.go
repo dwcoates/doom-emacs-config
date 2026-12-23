@@ -11,8 +11,8 @@ import (
 	"strings"
 	"time"
 
-	"zettel/internal/inflight"
-	"zettel/internal/recordlock"
+	"zettel/daemon/internal/inflight"
+	"zettel/daemon/internal/recordlock"
 )
 
 // THE LIFE LOCKS (docs/investigations/2026-11-16-several-daemons-plan.md).

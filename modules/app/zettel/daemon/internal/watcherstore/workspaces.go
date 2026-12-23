@@ -6,7 +6,7 @@ import (
 	"errors"
 	"fmt"
 
-	"zettel/internal/dlog"
+	"zettel/daemon/internal/dlog"
 )
 
 // WorkspaceRecord is what the Watcher reads of a workspace in the daemon's

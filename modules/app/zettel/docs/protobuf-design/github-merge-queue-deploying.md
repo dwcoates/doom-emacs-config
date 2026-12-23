@@ -1,4 +1,4 @@
-# A GitHub merge queue place drawn as an Zettel merge queue place
+# A GitHub merge queue place drawn as a Zettel merge queue place
 
 When a workspace's pull request enters its repository's GitHub merge queue, the
 workspace reads as deploying (the merging status, purple) and stands in the

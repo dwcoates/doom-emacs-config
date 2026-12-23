@@ -13,9 +13,9 @@ import (
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/reflect/protoreflect"
 
-	"zettel/internal/dlog"
-	"zettel/internal/feedmarker"
-	"zettel/internal/prose"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/feedmarker"
+	"zettel/daemon/internal/prose"
 )
 
 // LAYOUT 77 CARRIES THE RETIRED ROW SHAPES STILL STORED ONTO TODAY'S. Each

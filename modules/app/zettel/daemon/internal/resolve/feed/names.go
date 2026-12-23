@@ -3,7 +3,7 @@ package feed
 import (
 	"fmt"
 
-	"zettel/internal/ids"
+	"zettel/daemon/internal/ids"
 )
 
 // A ROW THAT NAMES ANOTHER WORKSPACE DRAWS A NAME READ BEFORE THE LOCK

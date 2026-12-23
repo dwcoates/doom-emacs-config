@@ -8,7 +8,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
-	"zettel/internal/dlog"
+	"zettel/daemon/internal/dlog"
 )
 
 // rebaseDirFixture answers `rev-parse --git-path rebase-merge` with a path

@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"zettel/internal/ids"
-	"zettel/internal/wsrecord"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/wsrecord"
 )
 
 // hoursAgo is an instant that many hours before now.

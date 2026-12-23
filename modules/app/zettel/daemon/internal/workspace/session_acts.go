@@ -7,10 +7,10 @@ import (
 	"errors"
 	"fmt"
 
-	"zettel/internal/bounce"
-	"zettel/internal/dlog"
-	"zettel/internal/ids"
-	"zettel/internal/promptqueue"
+	"zettel/daemon/internal/bounce"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/promptqueue"
 )
 
 // The session-act kinds, as the queue's one delivery path names them. They

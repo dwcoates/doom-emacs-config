@@ -3,7 +3,7 @@
 // Every test here drives a REAL daemon, a REAL shim-store, a REAL sidecar,
 // and the REAL shim (its `--fake` scripted vendor), per kit/stack/world.go and
 // kit/stack/main.go. Git is the harness's scripted fake-git world
-// (zettel/integration/harness.NewRepo) — never a real git process —
+// (zettel/daemon/integration/harness.NewRepo) — never a real git process —
 // exactly like every other daemon/integration test; only the daemon, store,
 // sidecar, and shim are real. No test seeds the store with hand-written
 // rows: #47 and #48 use driveScenarioToCompletion (kit/stack/world.go) to drive a
@@ -84,8 +84,8 @@ import (
 	"connectrpc.com/connect"
 	"golang.org/x/net/http2"
 
-	"zettel/integration/grantedclock"
-	"zettel/integration/harness"
+	"zettel/daemon/integration/grantedclock"
+	"zettel/daemon/integration/harness"
 )
 
 // ===========================================================================

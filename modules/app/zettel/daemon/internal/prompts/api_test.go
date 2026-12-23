@@ -846,7 +846,7 @@ func TestTheDeployIntakeBriefMakesAFailureOfTheChecksTheLeads(t *testing.T) {
 func TestTheCheckNotRunBriefSaysWhereTheLeadStood(t *testing.T) {
 	// Arrange
 	want := []string{
-		"zettel's own handling of the check of the deploy of `{{repo_dir}}` that began at {{deploy_started}} failed {{told_standing}} This says nothing",
+		"Zettel's own handling of the check of the deploy of `{{repo_dir}}` that began at {{deploy_started}} failed {{told_standing}} This says nothing",
 		"This says nothing about whether the deploy broke anything.",
 		"- What failed: {{what}}",
 		"- The cause: {{cause}}",

@@ -5,7 +5,7 @@ import (
 	"strings"
 	"sync"
 
-	"zettel/internal/dlog"
+	"zettel/daemon/internal/dlog"
 
 	tldrprompt "zettel/tldrprompt"
 

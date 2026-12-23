@@ -33,15 +33,15 @@ import (
 	"zettel/logging/buildreport"
 	"zettel/logging/metrics"
 
-	"zettel/internal/clock"
-	"zettel/internal/dlog"
-	"zettel/internal/netwatch"
-	"zettel/internal/persistentwifi"
-	"zettel/internal/scriptrunner"
-	"zettel/internal/servicemain"
-	"zettel/internal/stateroot"
-	"zettel/internal/wifimetrics"
-	"zettel/internal/wifirpc"
+	"zettel/daemon/internal/clock"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/netwatch"
+	"zettel/daemon/internal/persistentwifi"
+	"zettel/daemon/internal/scriptrunner"
+	"zettel/daemon/internal/servicemain"
+	"zettel/daemon/internal/stateroot"
+	"zettel/daemon/internal/wifimetrics"
+	"zettel/daemon/internal/wifirpc"
 )
 
 // holderSocketName is the name of the listener the service takes from its

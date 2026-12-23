@@ -14,7 +14,7 @@ global:
   scrape_timeout: 10s
 
 scrape_configs:
-  - job_name: zettel
+  - job_name: Zettel
     file_sd_configs:
       - files:
           - "%{ZETTEL_METRICS_ROOT}/targets/*.json"

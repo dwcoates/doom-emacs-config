@@ -6,11 +6,11 @@ import (
 
 	"google.golang.org/protobuf/reflect/protoreflect"
 
-	"zettel/internal/dlog"
-	"zettel/internal/health"
-	"zettel/internal/protoarm"
-	"zettel/internal/resolve/ladder"
-	"zettel/internal/shimclient"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/health"
+	"zettel/daemon/internal/protoarm"
+	"zettel/daemon/internal/resolve/ladder"
+	"zettel/daemon/internal/shimclient"
 )
 
 // status resolves the whole status family — the coarse status, its step and
@@ -251,7 +251,7 @@ func (r *resolver) zettelFault(s *wsState, log dlog.Logger) *frontendv1.FooterSt
 		if !s.zettelTurnFault() {
 			return nil
 		}
-		log.Debug("daemon.footer.status_decision", "selected a footer status branch: an zettel turn fault stands", dlog.Context{"function": "status", "branch": "an zettel turn fault stands", "cause": s.turnFault.words.Cause})
+		log.Debug("daemon.footer.status_decision", "selected a footer status branch: a Zettel turn fault stands", dlog.Context{"function": "status", "branch": "a Zettel turn fault stands", "cause": s.turnFault.words.Cause})
 		arm.Substatus = &frontendv1.FooterStatusZettelFault_TurnDied{
 			TurnDied: &frontendv1.FooterSubStatusZettelFaultTurnDied{}}
 		arm.Activity = cause(s.turnFault.words.Plainly(), s.turnFault.at)
@@ -307,16 +307,16 @@ func (r *resolver) zettelByFault(s *wsState, log dlog.Logger) *frontendv1.Footer
 			Severed: &frontendv1.FooterSubStatusZettelFaultSevered{}}
 	default:
 		log.Error("daemon.footer.fault_bucket_unknown",
-			"a standing fault claims the zettel fault status with a step this resolver cannot draw",
+			"a standing fault claims the Zettel fault status with a step this resolver cannot draw",
 			dlog.Context{
 				"kind": fault.Kind, "substatus": fault.SubStatus,
-				"invariant_violation": "every zettel fault bucket has a drawing",
+				"invariant_violation": "every Zettel fault bucket has a drawing",
 				"remediation":         "add the bucket to zettelByFault",
 			})
 		return nil
 	}
-	log.Debug("daemon.footer.status_decision", "selected a footer status branch: zettel fault by standing fault",
-		dlog.Context{"function": "status", "branch": "zettel fault by standing fault", "kind": fault.Kind})
+	log.Debug("daemon.footer.status_decision", "selected a footer status branch: Zettel fault by standing fault",
+		dlog.Context{"function": "status", "branch": "Zettel fault by standing fault", "kind": fault.Kind})
 	arm.Activity = faultCause(fault)
 	return &frontendv1.FooterStatus{
 		Status: &frontendv1.FooterStatus_ZettelFault{ZettelFault: arm}}

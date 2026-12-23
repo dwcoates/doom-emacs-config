@@ -129,10 +129,10 @@ func sitesBy(t testing.TB, dir string, count func(source []byte) int) []string {
 }
 
 // daemonModule is the daemon module's go.mod line, which names its root.
-const daemonModule = "module zettel\n"
+const daemonModule = "module zettel/daemon\n"
 
 // DaemonRoot answers the daemon module's root: the nearest directory at or
-// above the package under test whose go.mod declares the zettel module
+// above the package under test whose go.mod declares the zettel/daemon module
 // (reposcans' own go.mod, between them, declares another).
 func DaemonRoot(t testing.TB) string {
 	t.Helper()

@@ -8,8 +8,8 @@ import (
 	conversationv1 "zettel/proto/conversation/v1"
 	shimv1 "zettel/proto/shim/v1"
 
-	"zettel/internal/ids"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/wsm"
 )
 
 // frameFailed is the main agent's failed terminal, with the retry Zettel
@@ -61,7 +61,7 @@ func TestAwaitTurnSettledFollowsTheRetryChain(t *testing.T) {
 			want:  wsm.CloseCompleted,
 		},
 		{
-			name:  "a failure zettel does not retry is its own end",
+			name:  "a failure Zettel does not retry is its own end",
 			steps: []retryStep{{main: entryFrameAt(frameFailed("main-1", false), "ptr-2")}},
 			want:  wsm.CloseFailed,
 		},

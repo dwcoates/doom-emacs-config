@@ -8,8 +8,8 @@ import (
 	frontendv1 "zettel/proto/frontend/v1"
 	zettelv1 "zettel/proto/zettel/v1"
 
-	"zettel/internal/features"
-	"zettel/internal/unconfigured"
+	"zettel/daemon/internal/features"
+	"zettel/daemon/internal/unconfigured"
 )
 
 // OffReason is the line an off daemon's board draws in place of the widget.

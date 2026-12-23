@@ -4,7 +4,7 @@ import (
 	"reflect"
 	"testing"
 
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/wsm"
 )
 
 func TestAllowanceWindowLiveVerdict(t *testing.T) {

@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"zettel/internal/buildid"
+	"zettel/daemon/internal/buildid"
 )
 
 // TestBuildIdentityEnvPinsOneString pins the invariant the whole suite depends

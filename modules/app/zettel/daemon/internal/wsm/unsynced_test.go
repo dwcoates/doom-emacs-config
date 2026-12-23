@@ -3,7 +3,7 @@ package wsm
 import (
 	"testing"
 
-	"zettel/internal/envc"
+	"zettel/daemon/internal/envc"
 )
 
 func TestUnsyncedFromEnv(t *testing.T) {

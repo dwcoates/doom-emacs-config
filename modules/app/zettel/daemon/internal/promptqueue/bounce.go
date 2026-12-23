@@ -8,13 +8,13 @@ import (
 
 	conversationv1 "zettel/proto/conversation/v1"
 
-	"zettel/internal/bounce"
-	"zettel/internal/dlog"
-	"zettel/internal/ids"
-	"zettel/internal/inflight"
-	"zettel/internal/sessionwatcher"
-	"zettel/internal/startslots"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/bounce"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/inflight"
+	"zettel/daemon/internal/sessionwatcher"
+	"zettel/daemon/internal/startslots"
+	"zettel/daemon/internal/wsm"
 	"zettel/logging/logsite"
 )
 

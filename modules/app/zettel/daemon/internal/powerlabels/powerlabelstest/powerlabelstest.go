@@ -1,7 +1,7 @@
 // Package powerlabelstest is a scripted powerlabels.Reader for tests.
 package powerlabelstest
 
-import "zettel/internal/powerlabels"
+import "zettel/daemon/internal/powerlabels"
 
 // Reader answers the labels it holds.
 type Reader struct {

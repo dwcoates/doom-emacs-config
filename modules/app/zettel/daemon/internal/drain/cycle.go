@@ -5,12 +5,12 @@ import (
 	"errors"
 	"time"
 
-	"zettel/internal/bringup"
-	"zettel/internal/dlog"
-	"zettel/internal/ids"
-	"zettel/internal/sessionwhy"
-	"zettel/internal/shimlife"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/bringup"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/sessionwhy"
+	"zettel/daemon/internal/shimlife"
+	"zettel/daemon/internal/wsm"
 	"zettel/logging/logsite"
 )
 

@@ -25,8 +25,8 @@
 package handovercheck
 
 import (
-	"zettel/internal/childproc"
-	"zettel/internal/shorthash"
+	"zettel/daemon/internal/childproc"
+	"zettel/daemon/internal/shorthash"
 
 	"archive/tar"
 	"bufio"

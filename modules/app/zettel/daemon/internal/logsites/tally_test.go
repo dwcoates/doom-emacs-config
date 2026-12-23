@@ -11,8 +11,8 @@ import (
 
 	"zettel/logging/logsite"
 
-	"zettel/internal/dlog"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/wsm"
 )
 
 // The sites the fixtures write, by the function and template that key them.

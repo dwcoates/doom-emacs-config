@@ -13,9 +13,9 @@ import (
 	"sync/atomic"
 	"time"
 
-	"zettel/internal/dlog"
-	"zettel/internal/powerlabels"
-	"zettel/internal/restarttiming"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/powerlabels"
+	"zettel/daemon/internal/restarttiming"
 
 	"zettel/logging/metrics"
 

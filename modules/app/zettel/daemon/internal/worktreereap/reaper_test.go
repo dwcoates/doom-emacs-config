@@ -10,10 +10,10 @@ import (
 	"testing"
 	"time"
 
-	"zettel/internal/gitclient"
-	"zettel/internal/ids"
-	"zettel/internal/recordlock"
-	"zettel/internal/wsrecord"
+	"zettel/daemon/internal/gitclient"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/recordlock"
+	"zettel/daemon/internal/wsrecord"
 )
 
 // --- New ---------------------------------------------------------------------

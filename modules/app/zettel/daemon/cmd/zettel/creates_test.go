@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"zettel/internal/creategate"
-	"zettel/internal/dlog"
+	"zettel/daemon/internal/creategate"
+	"zettel/daemon/internal/dlog"
 )
 
 // controlledAfter is a cadence the test fires: asked reports each arm, and

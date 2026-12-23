@@ -3,9 +3,9 @@ package main
 import (
 	"context"
 
-	"zettel/internal/dlog"
-	"zettel/internal/resolve/sidebar"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/resolve/sidebar"
+	"zettel/daemon/internal/wsm"
 	"zettel/logging/logsite"
 )
 

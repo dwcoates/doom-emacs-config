@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"zettel/integration/fakegit"
+	"zettel/daemon/integration/fakegit"
 )
 
 func TestReflogEntriesWritesOneGitShapedEntryPerInstant(t *testing.T) {

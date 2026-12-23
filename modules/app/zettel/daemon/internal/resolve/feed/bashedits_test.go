@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	"zettel/internal/linediff"
-	"zettel/internal/pyedit"
+	"zettel/daemon/internal/linediff"
+	"zettel/daemon/internal/pyedit"
 
 	conversationv1 "zettel/proto/conversation/v1"
 	frontendv1 "zettel/proto/frontend/v1"

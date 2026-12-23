@@ -4,8 +4,8 @@ import (
 	"context"
 	"sync"
 
-	"zettel/internal/dlog"
-	"zettel/internal/publish"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/publish"
 )
 
 // A TEXT ZOOM is one daemon-global scale a surface's text multiplies into:

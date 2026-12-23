@@ -7,8 +7,8 @@ import (
 
 	"zettel/protohelpers/rosterwalk"
 
-	"zettel/internal/resolve/sidebar"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/resolve/sidebar"
+	"zettel/daemon/internal/wsm"
 )
 
 // The one section heading (shownsection.go): the menu, and the number keys

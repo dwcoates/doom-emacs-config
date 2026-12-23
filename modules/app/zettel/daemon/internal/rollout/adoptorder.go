@@ -5,9 +5,9 @@ import (
 	"sort"
 	"sync"
 
-	"zettel/internal/changesignal"
-	"zettel/internal/dlog"
-	"zettel/internal/ids"
+	"zettel/daemon/internal/changesignal"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ids"
 )
 
 // THE SUCCESSOR ADOPTS WHAT THE USER IS LOOKING AT FIRST. Every workspace a

@@ -12,10 +12,10 @@ import (
 	frontendv1 "zettel/proto/frontend/v1"
 	zettelv1 "zettel/proto/zettel/v1"
 
-	"zettel/internal/dlog"
-	"zettel/internal/ids"
-	"zettel/internal/publish"
-	"zettel/internal/revision"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/publish"
+	"zettel/daemon/internal/revision"
 )
 
 // WORDS HIGHLIGHTED IN A FINAL RESPONSE. The daemon is the only holder of each

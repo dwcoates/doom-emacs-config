@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"strconv"
 
-	"zettel/internal/envc"
-	"zettel/internal/ids"
+	"zettel/daemon/internal/envc"
+	"zettel/daemon/internal/ids"
 )
 
 // A SMALL CONTEXT IS NOT KEPT WARM (owner request, 2026-11-26). A keep-alive

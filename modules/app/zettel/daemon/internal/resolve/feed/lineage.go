@@ -3,9 +3,9 @@ package feed
 import (
 	conversationv1 "zettel/proto/conversation/v1"
 
-	"zettel/internal/dlog"
-	"zettel/internal/feedid"
-	"zettel/internal/ids"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/feedid"
+	"zettel/daemon/internal/ids"
 )
 
 // A FORK'S INHERITED PAST IS ITS PARENT'S BOOK (docs/protobuf-design/

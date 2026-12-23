@@ -37,8 +37,8 @@ import (
 
 	_ "modernc.org/sqlite"
 
-	"zettel/internal/dlog"
-	"zettel/internal/ids"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ids"
 )
 
 // WorkspaceID is the daemon-minted workspace identity.

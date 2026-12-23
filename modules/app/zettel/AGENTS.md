@@ -3327,8 +3327,8 @@ exactly ONE of three domains, named for whose services are failing.
   (`daemon/internal/resolve/ladder`: `ZettelFault` above `NetworkFault`
   above `VendorFault`). A vendor that cannot be reached because the machine is
   offline is a network fault, and a network that cannot be judged because the
-  shim is down is an Zettel fault. The one exception is an IMPAIRED
-  DAEMON (`daemon_impaired`): it is an Zettel fault and stays blue, but
+  shim is down is a Zettel fault. The one exception is an IMPAIRED
+  DAEMON (`daemon_impaired`): it is a Zettel fault and stays blue, but
   it stands on its own ladder rung directly above idle, below every other
   rung (owner ruling, 2026-11-13: "daemon impaired should only override the
   idle status, it shouldn't override the working status"). A daemon-wide
@@ -3384,7 +3384,7 @@ exactly ONE of three domains, named for whose services are failing.
   `agent-shim/claude/shim/src/engine/vendor-error-retry.ts`; the footer's
   half in `daemon/internal/resolve/footer/vendorretry.go`.
 - **`network_unreachable` is recorded at INFO**, in the shim and the daemon:
-  the machine being offline is the environment, not an Zettel defect.
+  the machine being offline is the environment, not a Zettel defect.
 
 The rules that keep this true:
 
@@ -3404,7 +3404,7 @@ The rules that keep this true:
   during the retry is held after reconnect, unclassified (owner ruling,
   2026-10-06, superseding 2026-10-01's interrupt-the-wait), and is classified
   against the running turn when the retry ends.
-- **Blue is only "unusable", and only an Zettel or a network fault is
+- **Blue is only "unusable", and only a Zettel or a network fault is
   blue.** Something that went wrong while the workspace stays usable is
   turquoise, never blue; a vendor fault is always turquoise. An expected state that awaits you (a
   permission ask) is green, never blue. A merge never parks: one that gives up

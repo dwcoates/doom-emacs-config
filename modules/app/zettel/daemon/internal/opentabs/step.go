@@ -31,7 +31,7 @@ package opentabs
 import (
 	"fmt"
 
-	"zettel/internal/ids"
+	"zettel/daemon/internal/ids"
 )
 
 // StepKind is one step of one workspace's bring-up, as the fleet reports it.

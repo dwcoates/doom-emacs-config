@@ -17,15 +17,15 @@ import (
 
 	conversationv1 "zettel/proto/conversation/v1"
 
-	"zettel/internal/dlog"
-	"zettel/internal/health"
-	"zettel/internal/ids"
-	"zettel/internal/restarttiming"
-	"zettel/internal/rollout"
-	"zettel/internal/sessionlock"
-	"zettel/internal/shimclient"
-	"zettel/internal/shimsocket"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/health"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/restarttiming"
+	"zettel/daemon/internal/rollout"
+	"zettel/daemon/internal/sessionlock"
+	"zettel/daemon/internal/shimclient"
+	"zettel/daemon/internal/shimsocket"
+	"zettel/daemon/internal/wsm"
 )
 
 // TestAdoptsASurvivingShimRatherThanRespawningIt pins the adoption path: a held

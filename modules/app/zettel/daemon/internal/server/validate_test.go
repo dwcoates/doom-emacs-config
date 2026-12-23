@@ -13,7 +13,7 @@ import (
 	workspacev1 "zettel/proto/workspace/v1"
 	zettelv1 "zettel/proto/zettel/v1"
 
-	"zettel/internal/workspace"
+	"zettel/daemon/internal/workspace"
 )
 
 // said is one well-formed composed prompt.

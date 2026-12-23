@@ -4,8 +4,8 @@ import (
 	"context"
 	"sync"
 
-	"zettel/internal/dlog"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/wsm"
 )
 
 const opRepositoryName = "daemon.merge.repository_name"

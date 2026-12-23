@@ -7,9 +7,9 @@ import (
 
 	conversationv1 "zettel/proto/conversation/v1"
 
-	"zettel/internal/dlog"
-	"zettel/internal/feedid"
-	"zettel/internal/sessionwatcher"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/feedid"
+	"zettel/daemon/internal/sessionwatcher"
 )
 
 // THE FOOTER DRAWS ONLY THE MAIN AGENT'S WORK (owner ruling, 2026-09-30:

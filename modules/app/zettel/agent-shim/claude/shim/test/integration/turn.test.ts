@@ -2455,7 +2455,7 @@ describe("StartTurn of an agent's prompt", () => {
     expect([prompt.origin, entryFrame(terminal)?.result.case]).toEqual([conversationv1.PromptOrigin.AGENT_SENT, "success"]);
   });
 
-  test("the vendor files the prompt as a peer message from zettel", async () => {
+  test("the vendor files the prompt as a peer message from Zettel", async () => {
     const { shim, started } = await canonicalSession();
     const mine = since(shim, [started.vendorSessionId]);
     const watch = openStream((options) => shim.clients.h1.watchAgent(watchAgentRequest(), options));

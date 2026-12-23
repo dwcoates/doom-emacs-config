@@ -1,8 +1,8 @@
 package workspace
 
 import (
-	"zettel/internal/slugrule"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/slugrule"
+	"zettel/daemon/internal/wsm"
 
 	"fmt"
 	"os"
@@ -10,10 +10,10 @@ import (
 	"regexp"
 	"strings"
 
-	"zettel/internal/dirpath"
-	"zettel/internal/dlog"
-	"zettel/internal/refusalarm"
-	"zettel/internal/worktreedir"
+	"zettel/daemon/internal/dirpath"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/refusalarm"
+	"zettel/daemon/internal/worktreedir"
 )
 
 // The naming rule's constants. The rule itself — lowercase, hyphenated, at

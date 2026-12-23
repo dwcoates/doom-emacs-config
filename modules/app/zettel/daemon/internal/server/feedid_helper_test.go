@@ -3,8 +3,8 @@ package server
 import (
 	frontendv1 "zettel/proto/frontend/v1"
 
-	"zettel/internal/feedid"
-	"zettel/internal/ids"
+	"zettel/daemon/internal/feedid"
+	"zettel/daemon/internal/ids"
 )
 
 // feedIDFor encodes a root-feed row id for one workspace, which is how a test

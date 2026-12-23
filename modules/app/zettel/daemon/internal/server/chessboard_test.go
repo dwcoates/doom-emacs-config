@@ -14,7 +14,7 @@ import (
 	frontendv1 "zettel/proto/frontend/v1"
 	zettelv1 "zettel/proto/zettel/v1"
 
-	"zettel/internal/chessboardrpc"
+	"zettel/daemon/internal/chessboardrpc"
 )
 
 // fakeChessSquares answers square clicks from a fixed answer or error, and

@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"slices"
 
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/wsm"
 )
 
 // THE MERGE'S VIEW IS ONE PROJECTION OF ITS LEDGER (owner ruling,

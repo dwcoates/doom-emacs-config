@@ -10,17 +10,17 @@ import (
 	conversationv1 "zettel/proto/conversation/v1"
 	shimv1 "zettel/proto/shim/v1"
 
-	"zettel/internal/dlog"
-	"zettel/internal/drain"
-	"zettel/internal/ids"
-	"zettel/internal/restarttiming"
-	"zettel/internal/rollout"
-	"zettel/internal/sessionlock"
-	"zettel/internal/sessionwatcher"
-	"zettel/internal/shimclient"
-	"zettel/internal/shimlife"
-	"zettel/internal/shimsocket"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/drain"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/restarttiming"
+	"zettel/daemon/internal/rollout"
+	"zettel/daemon/internal/sessionlock"
+	"zettel/daemon/internal/sessionwatcher"
+	"zettel/daemon/internal/shimclient"
+	"zettel/daemon/internal/shimlife"
+	"zettel/daemon/internal/shimsocket"
+	"zettel/daemon/internal/wsm"
 )
 
 // The fleet's ROLLOUT and LEASE-HOLDER surfaces.

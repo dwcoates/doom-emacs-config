@@ -482,7 +482,7 @@ session behind it. The webapp logger was already built for this — its
 RuntimeLogContext has both identity fields and `restampRecordIdentity` restamps
 both — and nothing ever bound them.
 
-WHY THIS FRAME. failure.proto states the rule that "an Zettel session
+WHY THIS FRAME. failure.proto states the rule that "a Zettel session
 identity is a vocabulary a rendering frontend does not have", which bars
 frontend/v1 (the topbar's session line included). WatchWebWorkspace is the
 page's standing, per-workspace, explicitly NOT DRAWN link stream — the

@@ -13,14 +13,14 @@ import (
 	frontendv1 "zettel/proto/frontend/v1"
 	repoconfigv1 "zettel/proto/repoconfig/v1"
 
-	"zettel/internal/dirpath"
-	"zettel/internal/dlog"
-	"zettel/internal/ids"
-	"zettel/internal/lifecycleconfig"
-	"zettel/internal/resolve/footer"
-	"zettel/internal/scriptrunner"
-	"zettel/internal/shorthash"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/dirpath"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/lifecycleconfig"
+	"zettel/daemon/internal/resolve/footer"
+	"zettel/daemon/internal/scriptrunner"
+	"zettel/daemon/internal/shorthash"
+	"zettel/daemon/internal/wsm"
 )
 
 // This file is a merge's DEPLOY: the three deploy stages its repository's

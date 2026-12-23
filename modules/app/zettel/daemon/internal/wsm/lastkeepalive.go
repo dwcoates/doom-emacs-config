@@ -5,8 +5,8 @@ import (
 	"database/sql"
 	"time"
 
-	"zettel/internal/dlog"
-	"zettel/internal/sqlrows"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/sqlrows"
 )
 
 // lastKeepaliveDDL is the layout-81 addition: last_keepalive_at, when the

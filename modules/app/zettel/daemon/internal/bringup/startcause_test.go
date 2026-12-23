@@ -3,8 +3,8 @@ package bringup
 import (
 	"testing"
 
-	"zettel/internal/restarttiming"
-	"zettel/internal/shimlife"
+	"zettel/daemon/internal/restarttiming"
+	"zettel/daemon/internal/shimlife"
 )
 
 func TestStartCauseNamesTheBringUp(t *testing.T) {

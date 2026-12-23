@@ -10,9 +10,9 @@ import (
 
 	conversationv1 "zettel/proto/conversation/v1"
 
-	"zettel/internal/dlog"
-	"zettel/internal/feedid"
-	"zettel/internal/resolve/feed"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/feedid"
+	"zettel/daemon/internal/resolve/feed"
 )
 
 // THE TWO INPUTS TO A STANDING ASK: the card's clicks edit the question draft,

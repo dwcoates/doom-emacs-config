@@ -16,8 +16,8 @@ import (
 
 	"zettel/logging/childgroup"
 
-	"zettel/integration/grantedclock"
-	"zettel/internal/testsclient"
+	"zettel/daemon/integration/grantedclock"
+	"zettel/daemon/internal/testsclient"
 )
 
 // EVERY DAEMON'S MERGE GATES RUN ON A REAL TEST SERVICE OF ITS TEST, never

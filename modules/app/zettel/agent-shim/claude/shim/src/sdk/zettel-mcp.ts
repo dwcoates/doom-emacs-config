@@ -41,7 +41,7 @@ export const ZETTEL_AUTO_ALLOWED_TOOLS: readonly string[] = [SHOW_CHESS_BOARD_TO
 
 /** What the agent is told the board tool does. */
 export const SHOW_CHESS_BOARD_DESCRIPTION =
-  "Show the reader an interactive chess board in the zettel feed, for the game loaded in a " +
+  "Show the reader an interactive chess board in the Zettel feed, for the game loaded in a " +
   "CEE CLI session. The board is the CEE CLI webapp's own widget: the reader can step through " +
   "the game, read the engine's lines, and click pieces for the engine's account of a square. " +
   "Name the session by its id (`gns cee session list`) and the game loaded in it by its game " +

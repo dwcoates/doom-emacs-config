@@ -12,18 +12,18 @@ import (
 	"sync"
 	"time"
 
-	"zettel/internal/bringup"
-	"zettel/internal/ctxend"
-	"zettel/internal/dlog"
-	"zettel/internal/health"
-	"zettel/internal/ids"
-	"zettel/internal/restarttiming"
-	"zettel/internal/rollout"
-	"zettel/internal/sessionlock"
-	"zettel/internal/shimclient"
-	"zettel/internal/shimsocket"
-	"zettel/internal/startingshim"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/bringup"
+	"zettel/daemon/internal/ctxend"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/health"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/restarttiming"
+	"zettel/daemon/internal/rollout"
+	"zettel/daemon/internal/sessionlock"
+	"zettel/daemon/internal/shimclient"
+	"zettel/daemon/internal/shimsocket"
+	"zettel/daemon/internal/startingshim"
+	"zettel/daemon/internal/wsm"
 )
 
 // sequence is the boot sequence.
@@ -168,7 +168,7 @@ func (s *sequence) Run(ctx context.Context) (Report, error) {
 		// main worktree. It is registered after the gone repositories are
 		// retired, so a stale row for it never stands in for it.
 		if err := s.deps.EnsureHomeRepository(ctx); err != nil {
-			log.Error("daemon.boot.run", "zettel's own repository could not be ensured", dlog.Context{
+			log.Error("daemon.boot.run", "Zettel's own repository could not be ensured", dlog.Context{
 				"error": err.Error(),
 			})
 			return Report{}, fmt.Errorf("boot: ensure the home repository: %w", err)

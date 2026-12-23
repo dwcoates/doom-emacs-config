@@ -16,7 +16,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"zettel/internal/mdinline"
+	"zettel/daemon/internal/mdinline"
 )
 
 // minLength is the shortest span worth marking: a one-character span would

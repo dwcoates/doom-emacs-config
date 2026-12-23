@@ -8,7 +8,7 @@ import (
 	"sync"
 	"testing"
 	"time"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/wsm"
 
 	"google.golang.org/protobuf/proto"
 
@@ -16,11 +16,11 @@ import (
 	frontendv1 "zettel/proto/frontend/v1"
 	workspacev1 "zettel/proto/workspace/v1"
 
-	"zettel/internal/dlog"
-	"zettel/internal/gnsurl"
-	"zettel/internal/ids"
-	"zettel/internal/shimclient"
-	"zettel/internal/vocab"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/gnsurl"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/shimclient"
+	"zettel/daemon/internal/vocab"
 )
 
 // instant is the fixed clock every test starts from.
@@ -1687,7 +1687,7 @@ func TestAnUnboundWorkspaceIsResolvedThroughTheRegistry(t *testing.T) {
 				rec := violations[0]
 				source, _ := rec.Context["source"].([]string)
 				if rec.Context["workspace_id"] != "ws-unbound" || rec.Context["cause"] == nil ||
-					!slices.Contains(source, "zettel/internal/resolve/topbar.(*resolver).SetParticipants") {
+					!slices.Contains(source, "zettel/daemon/internal/resolve/topbar.(*resolver).SetParticipants") {
 					t.Fatalf("record = %+v, want ws-unbound with the registry's cause and SetParticipants in its source", rec)
 				}
 				return

@@ -5,7 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"zettel/internal/inflight"
+	"zettel/daemon/internal/inflight"
 )
 
 // ErrNothingToWatch is Follow's error once none of its paths exists.

@@ -12,9 +12,9 @@ import (
 	"sync"
 	"time"
 
-	"zettel/internal/audiooutput"
-	"zettel/internal/dlog"
-	"zettel/internal/standdown"
+	"zettel/daemon/internal/audiooutput"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/standdown"
 	zettelv1 "zettel/proto/zettel/v1"
 )
 

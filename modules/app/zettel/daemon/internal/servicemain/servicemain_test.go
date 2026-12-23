@@ -16,8 +16,8 @@ import (
 	"zettel/logging/buildreport"
 	"zettel/logging/logsite"
 
-	"zettel/internal/dlog"
-	"zettel/internal/tempdirs/tempdirstest"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/tempdirs/tempdirstest"
 )
 
 // testService is a service as its command names itself.

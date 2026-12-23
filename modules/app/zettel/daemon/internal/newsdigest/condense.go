@@ -12,9 +12,9 @@ import (
 
 	newsdigestv1 "zettel/proto/newsdigest/v1"
 
-	"zettel/internal/headless"
-	"zettel/internal/mdfence"
-	"zettel/internal/prompts"
+	"zettel/daemon/internal/headless"
+	"zettel/daemon/internal/mdfence"
+	"zettel/daemon/internal/prompts"
 )
 
 // The condensing call.
@@ -52,7 +52,7 @@ type kindSpec struct {
 
 // kinds are the section kinds, most important first.
 var kinds = []kindSpec{
-	{token: "backend", heading: "Affects the zettel backend", arm: func() *newsdigestv1.DigestSectionKind {
+	{token: "backend", heading: "Affects the Zettel backend", arm: func() *newsdigestv1.DigestSectionKind {
 		return &newsdigestv1.DigestSectionKind{Kind: &newsdigestv1.DigestSectionKind_Backend{Backend: &newsdigestv1.DigestKindBackend{}}}
 	}},
 	{token: "deprecation", heading: "Deprecations", arm: func() *newsdigestv1.DigestSectionKind {

@@ -3,11 +3,11 @@ package workspace
 import (
 	conversationv1 "zettel/proto/conversation/v1"
 
-	"zettel/internal/feedid"
-	"zettel/internal/ids"
-	"zettel/internal/resolve/feed"
-	"zettel/internal/resolve/topbar"
-	"zettel/internal/sessionwatcher"
+	"zettel/daemon/internal/feedid"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/resolve/feed"
+	"zettel/daemon/internal/resolve/topbar"
+	"zettel/daemon/internal/sessionwatcher"
 )
 
 // THE SERVED-CARD RECORD.

@@ -3,7 +3,7 @@ package workspace
 import (
 	"time"
 
-	"zettel/internal/startslots"
+	"zettel/daemon/internal/startslots"
 )
 
 // vendorSlotWaitReported is how long a start waits for a slot before the wait

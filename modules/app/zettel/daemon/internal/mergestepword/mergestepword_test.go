@@ -6,7 +6,7 @@ import (
 
 	frontendv1 "zettel/proto/frontend/v1"
 
-	"zettel/internal/resolve/footer"
+	"zettel/daemon/internal/resolve/footer"
 )
 
 func TestOfIsTheOwnersWordForEachStep(t *testing.T) {

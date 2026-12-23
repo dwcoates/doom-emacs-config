@@ -3,9 +3,9 @@ package main
 import (
 	conversationv1 "zettel/proto/conversation/v1"
 
-	"zettel/internal/ids"
-	"zettel/internal/resolve/ladder"
-	"zettel/internal/sessionwatcher"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/resolve/ladder"
+	"zettel/daemon/internal/sessionwatcher"
 )
 
 // signInRequester is the topbar's half of a needed sign-in: every strip

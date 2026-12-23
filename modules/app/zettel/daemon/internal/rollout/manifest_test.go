@@ -7,10 +7,10 @@ import (
 	"sync"
 	"testing"
 
-	"zettel/internal/health"
-	"zettel/internal/ids"
-	"zettel/internal/sessionlock"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/health"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/sessionlock"
+	"zettel/daemon/internal/wsm"
 )
 
 func TestTheReconciliationMatrixNamesEachDisposition(t *testing.T) {

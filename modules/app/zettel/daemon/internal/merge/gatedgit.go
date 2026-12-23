@@ -7,7 +7,7 @@ import (
 	"sync"
 	"time"
 
-	"zettel/internal/gitclient"
+	"zettel/daemon/internal/gitclient"
 )
 
 // This file is a run's GIT GATE: every git command a merge run makes goes

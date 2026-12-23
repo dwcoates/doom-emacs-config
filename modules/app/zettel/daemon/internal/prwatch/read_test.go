@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	"zettel/internal/ghclient"
-	"zettel/internal/watcherstore"
+	"zettel/daemon/internal/ghclient"
+	"zettel/daemon/internal/watcherstore"
 )
 
 func TestAFullPageIsFollowedByTheNext(t *testing.T) {

@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"zettel/internal/sessionlock"
+	"zettel/daemon/internal/sessionlock"
 )
 
 // writeRecord writes CONTENT as the identity record of the workspace at DIR

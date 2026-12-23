@@ -12,11 +12,11 @@ import (
 	conversationv1 "zettel/proto/conversation/v1"
 	shimv1 "zettel/proto/shim/v1"
 
-	"zettel/internal/dlog"
-	"zettel/internal/ids"
-	"zettel/internal/ratelimittest"
-	"zettel/internal/shimclient"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/ratelimittest"
+	"zettel/daemon/internal/shimclient"
+	"zettel/daemon/internal/wsm"
 )
 
 // TestRouteActivityGoesToTheFourSinksThatDrawFromIt covers the ordinary
@@ -1171,7 +1171,7 @@ func TestRouteSessionUpdateArms(t *testing.T) {
 		{
 			// The countdown, and the hold it lifts, are the footer's; an
 			// abandoned retry draws the failure the feed withheld.
-			name:   "zettel's vendor-error retry is the footer's, then the feed's",
+			name:   "Zettel's vendor-error retry is the footer's, then the feed's",
 			update: vendorErrorRetryUpdate(),
 			want:   []string{"footer.OnSessionUpdate", "feed.OnSessionUpdate"},
 		},
@@ -1476,7 +1476,7 @@ func TestActivityToolName(t *testing.T) {
 			want: "SubagentHandback",
 		},
 		{
-			name: "zettel's board call is named by its qualified tool",
+			name: "Zettel's board call is named by its qualified tool",
 			act: &conversationv1.AgentActivity{
 				ActivityId: &conversationv1.AgentActivityId{Value: "act-1"},
 				Item:       &conversationv1.AgentActivity_ChessBoard{ChessBoard: &conversationv1.AgentChessBoard{}},
@@ -3277,7 +3277,7 @@ func TestSessionArmNamesTheCompactionAndNetworkResumeArms(t *testing.T) {
 		{name: "the standing network-resume waits", update: networkResumeWaitsUpdate(), want: "network_resume_waits"},
 		{name: "a network-resume outcome", update: networkResumeOutcomeUpdate(), want: "network_resume_outcome"},
 		{name: "the vendor's effort", update: effortChangedUpdate(), want: "effort_changed"},
-		{name: "zettel's vendor-error retry", update: vendorErrorRetryUpdate(), want: "vendor_error_retry"},
+		{name: "Zettel's vendor-error retry", update: vendorErrorRetryUpdate(), want: "vendor_error_retry"},
 		{name: "a joining prompt withdrawn", update: joinWithdrawnUpdate("turn-2", "turn-1"), want: "join_withdrawn"},
 	}
 	for _, tt := range tests {
@@ -3754,7 +3754,7 @@ func TestShowChessBoardToolNameMatchesTheVocabulary(t *testing.T) {
 	// Arrange.
 	raw, err := os.ReadFile("../../../proto/vocab/zettel-tools.json")
 	if err != nil {
-		t.Fatalf("read the zettel tools vocabulary: %v", err)
+		t.Fatalf("read the Zettel tools vocabulary: %v", err)
 	}
 	var vocab struct {
 		Tools []struct {

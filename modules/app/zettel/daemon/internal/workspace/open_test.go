@@ -15,14 +15,14 @@ import (
 
 	conversationv1 "zettel/proto/conversation/v1"
 
-	"zettel/internal/dlog"
-	"zettel/internal/gitclient"
-	"zettel/internal/ids"
-	"zettel/internal/resolve/footer"
-	"zettel/internal/rollout"
-	"zettel/internal/sessionwatcher"
-	"zettel/internal/worktreereap"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/gitclient"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/resolve/footer"
+	"zettel/daemon/internal/rollout"
+	"zettel/daemon/internal/sessionwatcher"
+	"zettel/daemon/internal/worktreereap"
+	"zettel/daemon/internal/wsm"
 )
 
 // TestOpenStartsNoShim pins the owner ruling of 2026-10-28: opening a

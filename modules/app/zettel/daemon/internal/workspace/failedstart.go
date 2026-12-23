@@ -5,9 +5,9 @@ import (
 	"errors"
 	"fmt"
 
-	"zettel/internal/bringup"
-	"zettel/internal/dlog"
-	"zettel/internal/ids"
+	"zettel/daemon/internal/bringup"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ids"
 )
 
 // ErrAdoptOwnSpawn is the refusal of an adoption whose target is a shim THIS

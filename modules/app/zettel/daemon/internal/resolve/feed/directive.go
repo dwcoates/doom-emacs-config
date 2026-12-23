@@ -5,7 +5,7 @@ import (
 
 	conversationv1 "zettel/proto/conversation/v1"
 
-	"zettel/internal/sessioncommand"
+	"zettel/daemon/internal/sessioncommand"
 )
 
 // A CONTEXT-CUT DIRECTIVE IS RECOGNISED FROM ITS OWN PROMPT TEXT, so the

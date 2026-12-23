@@ -8,9 +8,9 @@ import (
 
 	zettelv1 "zettel/proto/zettel/v1"
 
-	"zettel/internal/classifier"
-	"zettel/internal/classifierupdate"
-	"zettel/internal/dlog"
+	"zettel/daemon/internal/classifier"
+	"zettel/daemon/internal/classifierupdate"
+	"zettel/daemon/internal/dlog"
 )
 
 // ClassifierPrompt is the server's view of the routing brief's updater

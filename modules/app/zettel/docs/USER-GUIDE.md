@@ -204,7 +204,7 @@ These clicks jump to an entry in the feed:
 ## What agents can do with workspaces
 
 Every agent knows which workspace it runs in.
-- Its system prompt ends by saying it runs in an Zettel workspace, and gives that workspace's name.
+- Its system prompt ends by saying it runs in a Zettel workspace, and gives that workspace's name.
 - That part is added when the session starts, after `metaprompt.md`, and is not in the file.
 
 Agents work with Zettel through the `zettel` command line and four skills:
@@ -478,7 +478,7 @@ Clicking a link to a file (not a web address) in a prompt or response bubble ope
   - The footer shows "unknown file" with the name for a moment, and the status is unchanged.
   - The workspace's agent is asked, after its running turn and never interrupting it, which file it meant.
   - The question quotes the bubble you clicked in, as a reply to a selected bubble does.
-  - The agent is also asked to propose an Zettel change that avoids such links or teaches the resolver a further fallback.
+  - The agent is also asked to propose a Zettel change that avoids such links or teaches the resolver a further fallback.
 
 ## Pull request links in prompts and responses
 
@@ -1393,7 +1393,7 @@ An event that is not a message is drawn in the feed as an **outcome marker**: a 
   - Click a turquoise or blue marker (it draws a `›` chevron) to open its details in place; click it again to close them.
   - A grey marker has no chevron and does not open.
   - A vendor fault shows when it happened, the vendor's error type and message, the retries the vendor made, a countdown to its stated wait, and the model and account the turn ran on, each only when known.
-  - An Zettel fault shows when it happened, what died (the query or the agent process), what the query threw, and whether the session started again afterwards.
+  - A Zettel fault shows when it happened, what died (the query or the agent process), what the query threw, and whether the session started again afterwards.
 - **Its actions:**
   - **sign in** appears when the vendor rejected the credential or the organization; it opens the same login flow as the topbar's account cell.
   - **resend this prompt** appears when the turn produced nothing; it sends the same prompt again as a new turn.

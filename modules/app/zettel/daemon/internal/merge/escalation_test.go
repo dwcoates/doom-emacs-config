@@ -9,11 +9,11 @@ import (
 	"testing"
 	"time"
 
-	"zettel/internal/desktopnotify"
-	"zettel/internal/dlog"
-	"zettel/internal/ids"
-	"zettel/internal/promptqueue"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/desktopnotify"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/promptqueue"
+	"zettel/daemon/internal/wsm"
 )
 
 // bannerRaisedFor reports whether a banner of KIND was raised whose click
@@ -749,7 +749,7 @@ func TestTheCheckNotRunBriefSaysWhetherTheLeadWasTold(t *testing.T) {
 			arrange: func(h *harness) {
 				onBriefThenNext(h, BriefDeployIntake+" ", setQueueErr(h, errors.New("queue closed")), setQueueErr(h, nil))
 			}},
-		{name: "an await of the turn the lead was told in, lost", want: "after you were told of it, so zettel no longer follows what you do with the check: decide it yourself as below.",
+		{name: "an await of the turn the lead was told in, lost", want: "after you were told of it, so Zettel no longer follows what you do with the check: decide it yourself as below.",
 			arrange: func(h *harness) { h.awaitErr = errors.New("the session watcher is gone") }},
 	}
 	for _, tt := range tests {

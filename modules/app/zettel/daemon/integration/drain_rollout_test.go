@@ -19,9 +19,9 @@ import (
 	zettelv1 "zettel/proto/zettel/v1"
 	"zettel/proto/zettel/v1/zettelv1connect"
 
-	"zettel/integration/grantedclock"
-	"zettel/integration/harness"
-	"zettel/internal/rollout"
+	"zettel/daemon/integration/grantedclock"
+	"zettel/daemon/integration/harness"
+	"zettel/daemon/internal/rollout"
 
 	"connectrpc.com/connect"
 	"golang.org/x/net/http2"

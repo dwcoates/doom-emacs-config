@@ -12,8 +12,8 @@ import (
 
 	frontendv1 "zettel/proto/frontend/v1"
 
-	"zettel/integration/harness"
-	"zettel/internal/shimclient"
+	"zettel/daemon/integration/harness"
+	"zettel/daemon/internal/shimclient"
 )
 
 // runWorkspaceCLI runs `zettel workspace ARGS...` against D, answering

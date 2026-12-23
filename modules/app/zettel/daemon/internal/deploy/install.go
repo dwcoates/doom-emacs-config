@@ -10,7 +10,7 @@ import (
 	"strconv"
 	"strings"
 
-	"zettel/internal/dlog"
+	"zettel/daemon/internal/dlog"
 )
 
 const opInstall = "daemon.deploy.install"

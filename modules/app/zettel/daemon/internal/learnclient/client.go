@@ -18,10 +18,10 @@ import (
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
 
-	"zettel/internal/h2cclient"
-	"zettel/internal/ids"
-	"zettel/internal/protoarm"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/h2cclient"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/protoarm"
+	"zettel/daemon/internal/wsm"
 )
 
 // EnvSocket overrides the learn socket's default path, so a test harness can

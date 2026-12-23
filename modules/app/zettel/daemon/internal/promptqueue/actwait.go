@@ -6,9 +6,9 @@ import (
 	"sync"
 	"time"
 
-	"zettel/internal/dlog"
-	"zettel/internal/ids"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/wsm"
 )
 
 // AN ACT ITS CALLER AWAITS ANSWERS ONCE THE SESSION HAS APPLIED IT

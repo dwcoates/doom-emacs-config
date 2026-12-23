@@ -9,7 +9,7 @@ import (
 
 	frontendv1 "zettel/proto/frontend/v1"
 
-	"zettel/internal/resolve/ladder"
+	"zettel/daemon/internal/resolve/ladder"
 )
 
 // THE ACTIVITY CELL is the strip's finest cell, and every status arm ALWAYS

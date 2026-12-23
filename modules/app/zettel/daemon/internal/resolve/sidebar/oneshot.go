@@ -3,7 +3,7 @@ package sidebar
 import (
 	frontendv1 "zettel/proto/frontend/v1"
 
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/wsm"
 )
 
 // oneShot resolves the row's one-shot mark (frontend.v1.RosterRowOneShot): nil

@@ -6,8 +6,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"zettel/internal/holderensure"
-	"zettel/internal/restarttiming"
+	"zettel/daemon/internal/holderensure"
+	"zettel/daemon/internal/restarttiming"
 )
 
 // serviceRestarts answers the (service, outcome) of every timed service

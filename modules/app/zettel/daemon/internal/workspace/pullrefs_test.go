@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"zettel/internal/pullrefs"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/pullrefs"
+	"zettel/daemon/internal/wsm"
 )
 
 func TestBindPullTarget(t *testing.T) {

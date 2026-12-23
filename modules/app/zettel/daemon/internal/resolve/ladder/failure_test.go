@@ -5,7 +5,7 @@ import (
 
 	conversationv1 "zettel/proto/conversation/v1"
 
-	"zettel/internal/ratelimittest"
+	"zettel/daemon/internal/ratelimittest"
 )
 
 func TestClassifyFailurePlacesEveryAgentFailureArm(t *testing.T) {

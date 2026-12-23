@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"zettel/integration/harness"
+	"zettel/daemon/integration/harness"
 
 	"zettel/testrun/testenv"
 )

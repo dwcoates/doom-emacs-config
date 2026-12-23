@@ -6750,7 +6750,7 @@ bubble-body.bubble-body { display: block; }
    2026-10-20): a fault marker, and a vendor notice drawn on its own. A tool
    card's shell, width and type, framed by the response bubble's 0.3px
    hairline in the family's color, which is the color of the workspace status
-   the event raised: turquoise for a vendor fault, blue for an zettel
+   the event raised: turquoise for a vendor fault, blue for a Zettel
    fault, grey for a notice that raised none. A fault card is a `.tool-fold`
    whose expansion is its `.tool-output`, so it opens and closes on a click
    exactly as a tool card does (the `.tool-fold` rules above). The root's tone

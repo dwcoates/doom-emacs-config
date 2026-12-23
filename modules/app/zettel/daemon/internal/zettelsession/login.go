@@ -6,8 +6,8 @@ import (
 	"sync"
 	"time"
 
-	"zettel/internal/account"
-	"zettel/internal/dlog"
+	"zettel/daemon/internal/account"
+	"zettel/daemon/internal/dlog"
 )
 
 // LoginSessions is what a completed login begins: the tracker.
@@ -125,7 +125,7 @@ func (w *LoginWatch) LoginEnded(configDir string) {
 		at = after.ProfileFetchedAt
 	}
 	fields["at"] = at.UTC().Format(time.RFC3339Nano)
-	w.log.Info(op, "a login made through zettel completed", fields)
+	w.log.Info(op, "a login made through Zettel completed", fields)
 	w.sessions.LoginCompleted(context.Background(), at)
 	// THE SAME LOGIN ANSWERS every account failure standing on the root.
 	w.signIns.SignedIn(context.Background(), configDir)

@@ -632,7 +632,7 @@ func TestMeasureRefusesANonPositiveHangBound(t *testing.T) {
 	}
 }
 
-// rootTree is an Zettel root the roster's program builds resolve in.
+// rootTree is a Zettel root the roster's program builds resolve in.
 func rootTree(t *testing.T) string {
 	t.Helper()
 	root := t.TempDir()

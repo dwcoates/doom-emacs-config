@@ -12,7 +12,7 @@ reference.
 
 Scoping closed on 2026-10-07. The owner then delegated every remaining design
 decision ("just take it home, i dont want anymore input"), so the decisions
-below from "The agent asks through an Zettel MCP tool" onward were made by
+below from "The agent asks through a Zettel MCP tool" onward were made by
 the orchestrator without further review, and the iteration sequence was walked
 without per-increment agreement: the agent's request, then `conversation.v1`,
 then `frontend.v1`, then the square-click endpoint, then the skill text.
@@ -108,7 +108,7 @@ then `frontend.v1`, then the square-click endpoint, then the skill text.
   browsable, but square clicks would still fail against a missing session, so
   the board would work only partly.
 
-### The agent asks through an Zettel MCP tool, so a board is a conversation entry
+### The agent asks through a Zettel MCP tool, so a board is a conversation entry
 
 - **Decision:** the shim hosts an in-process MCP server named `zettel`
   with one tool, `show_chess_board`, taking a CEE session id and game id. The

@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/wsm"
 )
 
 // rec is a log record of OP and MSG at LEVEL, its raw line naming them.

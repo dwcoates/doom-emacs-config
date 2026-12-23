@@ -10,7 +10,7 @@ import (
 
 	"google.golang.org/protobuf/proto"
 
-	"zettel/internal/feedid"
+	"zettel/daemon/internal/feedid"
 )
 
 // THE QUESTION DRAFT: one daemon-owned record per standing batch, edited by the

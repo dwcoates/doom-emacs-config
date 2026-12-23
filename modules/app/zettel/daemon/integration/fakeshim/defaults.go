@@ -4,7 +4,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"fmt"
-	"zettel/integration/fakeshim/shimfacts"
+	"zettel/daemon/integration/fakeshim/shimfacts"
 )
 
 // The fake's default session facts live in shimfacts, which the in-process

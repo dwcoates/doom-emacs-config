@@ -3,8 +3,8 @@ package runtimemetrics
 import (
 	"github.com/prometheus/client_golang/prometheus"
 
-	"zettel/internal/resolve/sidebar"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/resolve/sidebar"
+	"zettel/daemon/internal/wsm"
 )
 
 // The visibility series: how many workspaces stand in each visibility and

@@ -29,10 +29,10 @@ import (
 	"fmt"
 	"time"
 
-	"zettel/internal/clock"
-	"zettel/internal/dlog"
-	"zettel/internal/sweepguard"
-	"zettel/internal/wsrecord"
+	"zettel/daemon/internal/clock"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/sweepguard"
+	"zettel/daemon/internal/wsrecord"
 )
 
 // The records this package writes.
@@ -233,7 +233,7 @@ func (s *Sweeper) guarded(dryRun bool, pass func(*Report) error) (Report, error)
 // sweep is one sweep, run under the guard.
 func (s *Sweeper) sweep(ctx context.Context, report *Report) error {
 	now := s.deps.Clock.Now()
-	s.deps.Log.Info(opSweep, "sweeping zettel's stored data", dlog.Context{
+	s.deps.Log.Info(opSweep, "sweeping Zettel's stored data", dlog.Context{
 		"dry_run": report.DryRun, "landed_after": s.deps.LandedAfter.String(), "closed_after": s.deps.ClosedAfter.String(),
 		"logs_after": s.deps.LogsAfter.String(),
 	})

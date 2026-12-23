@@ -36,12 +36,12 @@ import (
 	"zettel/logging/buildreport"
 	"zettel/logging/metrics"
 
-	"zettel/internal/chessboard"
-	"zettel/internal/chessboardmetrics"
-	"zettel/internal/dlog"
-	"zettel/internal/scriptrunner"
-	"zettel/internal/servicemain"
-	"zettel/internal/stateroot"
+	"zettel/daemon/internal/chessboard"
+	"zettel/daemon/internal/chessboardmetrics"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/scriptrunner"
+	"zettel/daemon/internal/servicemain"
+	"zettel/daemon/internal/stateroot"
 )
 
 // holderSocketName is the name of the listener the service takes from its

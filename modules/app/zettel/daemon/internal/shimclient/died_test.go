@@ -5,8 +5,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"zettel/internal/dlog"
-	"zettel/internal/ids"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ids"
 )
 
 func TestDied(t *testing.T) {

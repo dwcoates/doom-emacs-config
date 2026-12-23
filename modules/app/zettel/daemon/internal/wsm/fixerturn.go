@@ -5,7 +5,7 @@ import (
 	"errors"
 	"time"
 
-	"zettel/internal/dlog"
+	"zettel/daemon/internal/dlog"
 )
 
 // mediationFixerTurnDDL is the layout-166 addition: the latest brief the

@@ -15,10 +15,10 @@ import (
 	"google.golang.org/protobuf/reflect/protoreflect"
 	"google.golang.org/protobuf/reflect/protoregistry"
 
+	"zettel/daemon/reposcans/internal/sourcescan"
 	"zettel/logging/profiling/profilingtest"
 	_ "zettel/proto/zettel/v1" // registers the zettel.v1 messages the rules look up
 	"zettel/proto/zettel/v1/zettelv1connect"
-	"zettel/reposcans/internal/sourcescan"
 )
 
 // cmdZetteldDir is the package these rules hold, under the daemon module's root.

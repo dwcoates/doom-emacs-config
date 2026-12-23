@@ -89,7 +89,7 @@ func describeForgetRepositoryRefusal(e *zettelv1.ForgetRepositoryError) (string,
 	case *zettelv1.ForgetRepositoryError_UnreadablePath:
 		return "the path cannot be read: it is not there, or its directory cannot be stat'ed", nil
 	case *zettelv1.ForgetRepositoryError_UnknownRepository:
-		return fmt.Sprintf("zettel does not know the repository at %s, so there is nothing to forget", r.UnknownRepository.GetDir()), nil
+		return fmt.Sprintf("Zettel does not know the repository at %s, so there is nothing to forget", r.UnknownRepository.GetDir()), nil
 	case *zettelv1.ForgetRepositoryError_MergePending:
 		return fmt.Sprintf("workspace %s has a merge %s; evict it from the merge queue first", r.MergePending.GetWorkspace().GetDir(), r.MergePending.GetMergeState()), nil
 	case *zettelv1.ForgetRepositoryError_TransferringAway:

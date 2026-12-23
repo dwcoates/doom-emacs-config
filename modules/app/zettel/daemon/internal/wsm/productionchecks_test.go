@@ -6,7 +6,7 @@ import (
 	"slices"
 	"testing"
 	"time"
-	"zettel/internal/sqlrows"
+	"zettel/daemon/internal/sqlrows"
 )
 
 // productionRepo is a repository key for the production check tests, and

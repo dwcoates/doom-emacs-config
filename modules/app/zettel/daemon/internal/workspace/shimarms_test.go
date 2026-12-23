@@ -9,9 +9,9 @@ import (
 	conversationv1 "zettel/proto/conversation/v1"
 	shimv1 "zettel/proto/shim/v1"
 
-	"zettel/internal/ids"
-	"zettel/internal/promptqueue"
-	"zettel/internal/shimclient"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/promptqueue"
+	"zettel/daemon/internal/shimclient"
 )
 
 func TestUpdateAgentArmNamesEveryLandedKind(t *testing.T) {

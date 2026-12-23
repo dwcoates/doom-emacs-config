@@ -32,15 +32,15 @@ import (
 	conversationv1 "zettel/proto/conversation/v1"
 	zettelv1 "zettel/proto/zettel/v1"
 
-	"zettel/internal/briefprompt"
-	"zettel/internal/dlog"
-	"zettel/internal/ids"
-	"zettel/internal/merge"
-	"zettel/internal/noticeloop"
-	"zettel/internal/prompthandler"
-	"zettel/internal/unconfigured"
-	"zettel/internal/usersetup"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/briefprompt"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/merge"
+	"zettel/daemon/internal/noticeloop"
+	"zettel/daemon/internal/prompthandler"
+	"zettel/daemon/internal/unconfigured"
+	"zettel/daemon/internal/usersetup"
+	"zettel/daemon/internal/wsm"
 )
 
 // op is the operation every record of this package carries.

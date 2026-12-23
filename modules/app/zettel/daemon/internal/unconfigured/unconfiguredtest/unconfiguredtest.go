@@ -9,9 +9,9 @@ import (
 
 	zettelv1 "zettel/proto/zettel/v1"
 
-	"zettel/internal/ids"
-	"zettel/internal/protoarm"
-	"zettel/internal/unconfigured"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/protoarm"
+	"zettel/daemon/internal/unconfigured"
 )
 
 // Reported is one unconfigured feature reported for a workspace.

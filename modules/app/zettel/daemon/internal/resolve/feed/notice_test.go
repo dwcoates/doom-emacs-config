@@ -201,7 +201,7 @@ func TestOnlyAFaultEndingTakesNotices(t *testing.T) {
 		fault bool
 	}{
 		{name: "a vendor fault", row: ending(&frontendv1.FeedOutcomeMarker{Family: &frontendv1.FeedOutcomeMarker_VendorFault{VendorFault: &frontendv1.FeedOutcomeMarkerVendorFault{}}}), fault: true},
-		{name: "an zettel fault", row: ending(&frontendv1.FeedOutcomeMarker{Family: &frontendv1.FeedOutcomeMarker_ZettelFault{ZettelFault: &frontendv1.FeedOutcomeMarkerZettelFault{}}}), fault: true},
+		{name: "a Zettel fault", row: ending(&frontendv1.FeedOutcomeMarker{Family: &frontendv1.FeedOutcomeMarker_ZettelFault{ZettelFault: &frontendv1.FeedOutcomeMarkerZettelFault{}}}), fault: true},
 		{name: "a neutral ending", row: ending(neutralMarker("Stop hook ended the run", ""))},
 		{name: "a row that is no ending", row: &frontendv1.FeedRow{}},
 	}

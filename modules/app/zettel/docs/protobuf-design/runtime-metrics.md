@@ -269,7 +269,7 @@ owner's delegation.
 
 - What:
   - `zettel.v1.ReportedLatencyKind` gains `PAGE_STALL` (a shown page's main thread late by at least the vocabulary's detection floor) and `RELOAD_BLANK` (a reload's start to the reloaded page drawn, measured only by a page shown when it draws).
-  - `zettel.v1.ReportLatenciesRequest` gains `repeated ReportedEditorLatency editor_latencies = 3`, each an `zettel.v1.EditorLatencyKind` (`STALL`, `ELISP_RELOAD`) and its seconds.
+  - `zettel.v1.ReportLatenciesRequest` gains `repeated ReportedEditorLatency editor_latencies = 3`, each a `zettel.v1.EditorLatencyKind` (`STALL`, `ELISP_RELOAD`) and its seconds.
   - 2026-10-25: `zettel.v1.EditorLatencyKind` gains `EDITOR_LATENCY_KIND_INPUT_WAIT = 3`, typed input left unread while the command loop ran filters and timers (a deploy's handover burst), which the `STALL` sampler cannot see because the loop stays free enough to run it.
   - 2026-11-22: `zettel.v1.EditorLatencyKind` gains `EDITOR_LATENCY_KIND_VIEWED_REATTACH = 4`, the viewed workspace's outage across a daemon change that reloaded no page, measured by Emacs when the reattach walk lands. The page's `VIEWED_DOWNTIME` measures the outages that reload it, so an outage is measured by exactly one of the two.
   - The host-to-page presence message (webapp `host/protocol.ts`, not a protobuf) gains `reloadStartedAtMs`, which Emacs hands the host with the `ensure` or `reload` call a reload makes.

@@ -15,7 +15,7 @@ import (
 	"syscall"
 	"testing"
 	"time"
-	"zettel/internal/procgroup"
+	"zettel/daemon/internal/procgroup"
 )
 
 // TestKillNeverSignalsAReapedProcess pins the property that keeps the cleanup

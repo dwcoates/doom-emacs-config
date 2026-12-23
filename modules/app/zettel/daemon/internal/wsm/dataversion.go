@@ -3,7 +3,7 @@ package wsm
 import (
 	"context"
 
-	"zettel/internal/dlog"
+	"zettel/daemon/internal/dlog"
 )
 
 // DataVersion answers `PRAGMA data_version` on the handle's one connection.

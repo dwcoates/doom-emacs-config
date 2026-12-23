@@ -76,7 +76,7 @@ reload, and each run's record names its slowest compiles (`slowest=').")
 `:started' (`zettel-workspace--now'), `:files', `:compiled', `:failed',
 `:closures', `:slices', `:interrupted', `:cpu' (seconds spent in slices) and
 `:slowest', the run's slowest compiles so far, each `(SYMBOL . COST)' with
-COST an `zettel-workspace-stall-culprit-cost' plist, slowest first.")
+COST a `zettel-workspace-stall-culprit-cost' plist, slowest first.")
 
 (defun zettel-workspace-bytecode--top-level-p (fn)
   "Return non-nil when interpreted function FN captured no lexical binding.

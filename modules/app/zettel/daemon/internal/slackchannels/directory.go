@@ -34,10 +34,10 @@ import (
 
 	zettelv1 "zettel/proto/zettel/v1"
 
-	"zettel/internal/backoff"
-	"zettel/internal/dlog"
-	"zettel/internal/gnsclient"
-	"zettel/internal/inflight"
+	"zettel/daemon/internal/backoff"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/gnsclient"
+	"zettel/daemon/internal/inflight"
 )
 
 // opRead is the operation of every record about a read of the channels.

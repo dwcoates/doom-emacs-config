@@ -29,7 +29,7 @@ func TestValidateEditorStall(t *testing.T) {
 		stall *zettelv1.ReportedEditorStall
 		want  StallCulprit
 	}{
-		{name: "an zettel timer is labeled by its name", stall: stallOf(timer(named("zettel-workspace-roster--reconcile"))), want: StallCulprit{Source: "timer", Function: "zettel-workspace-roster--reconcile"}},
+		{name: "a Zettel timer is labeled by its name", stall: stallOf(timer(named("zettel-workspace-roster--reconcile"))), want: StallCulprit{Source: "timer", Function: "zettel-workspace-roster--reconcile"}},
 		{name: "a foreign timer is labeled other", stall: stallOf(timer(named("doom-modeline-update"))), want: StallCulprit{Source: "timer", Function: "other"}},
 		{name: "a closure timer is labeled anonymous", stall: stallOf(timer(anonymous())), want: StallCulprit{Source: "timer", Function: "anonymous"}},
 		{name: "a command", stall: stallOf(&zettelv1.EditorStallCulprit{Work: &zettelv1.EditorStallCulprit_Command{Command: &zettelv1.EditorStallCommand{Function: named("zettel-workspace-switch")}}}), want: StallCulprit{Source: "command", Function: "zettel-workspace-switch"}},

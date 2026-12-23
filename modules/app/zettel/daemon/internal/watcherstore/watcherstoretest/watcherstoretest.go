@@ -15,10 +15,10 @@ import (
 	"sync"
 	"testing"
 
-	"zettel/internal/dlog"
-	"zettel/internal/stateroot"
-	"zettel/internal/tempdirs"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/stateroot"
+	"zettel/daemon/internal/tempdirs"
+	"zettel/daemon/internal/wsm"
 )
 
 var (

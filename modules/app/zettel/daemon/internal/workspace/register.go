@@ -8,12 +8,12 @@ import (
 	"os"
 	"path/filepath"
 
-	"zettel/internal/account"
-	"zettel/internal/dlog"
-	"zettel/internal/resolve/nameprefix"
-	"zettel/internal/resolve/sidebar"
-	"zettel/internal/resolve/topbar"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/account"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/resolve/nameprefix"
+	"zettel/daemon/internal/resolve/sidebar"
+	"zettel/daemon/internal/resolve/topbar"
+	"zettel/daemon/internal/wsm"
 	"zettel/logging/logsite"
 )
 

@@ -14,7 +14,7 @@ import (
 
 	"connectrpc.com/connect"
 
-	"zettel/internal/h2cclient/h2ctest"
+	"zettel/daemon/internal/h2cclient/h2ctest"
 )
 
 // fakeTests answers each call with what the test set.

@@ -4,10 +4,10 @@ import (
 	"context"
 	"time"
 
-	"zettel/internal/dlog"
-	"zettel/internal/ids"
-	"zettel/internal/restarttiming"
-	"zettel/internal/shimlife"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/restarttiming"
+	"zettel/daemon/internal/shimlife"
 )
 
 // ShimLifeTelemetry is where the fleet counts its shims' lives

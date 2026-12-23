@@ -24,7 +24,7 @@ import (
 
 	_ "modernc.org/sqlite"
 
-	"zettel/internal/dlog"
+	"zettel/daemon/internal/dlog"
 )
 
 // pragmas are the pragmas of every connection on the file: WAL for durable

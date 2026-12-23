@@ -26,7 +26,7 @@
 ;; wire-common.el owns this definition; define it when the sibling module is
 ;; not present so this suite runs standalone.
 (unless (get 'zettel-workspace-wire-error 'error-conditions)
-  (define-error 'zettel-workspace-wire-error "zettel wire contract breach"))
+  (define-error 'zettel-workspace-wire-error "Zettel wire contract breach"))
 
 
 ;;;; ---- Fixtures --------------------------------------------------------

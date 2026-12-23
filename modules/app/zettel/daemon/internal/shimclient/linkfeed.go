@@ -2,7 +2,7 @@ package shimclient
 
 import (
 	"sync"
-	"zettel/internal/inflight"
+	"zettel/daemon/internal/inflight"
 )
 
 // linkFeed publishes LinkState transitions to one consumer IN ORDER and

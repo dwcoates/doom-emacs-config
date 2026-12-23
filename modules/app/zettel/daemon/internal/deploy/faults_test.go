@@ -11,9 +11,9 @@ import (
 	"zettel/logging/buildreport"
 	zettelv1 "zettel/proto/zettel/v1"
 
-	"zettel/internal/health"
-	"zettel/internal/ids"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/health"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/wsm"
 )
 
 // failInstall makes the fresh daemon uninstallable: its live directory is

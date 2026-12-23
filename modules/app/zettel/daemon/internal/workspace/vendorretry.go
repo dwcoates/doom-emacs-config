@@ -6,8 +6,8 @@ import (
 
 	shimv1 "zettel/proto/shim/v1"
 
-	"zettel/internal/dlog"
-	"zettel/internal/ids"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ids"
 )
 
 // THE VENDOR-ERROR RETRY ASKED FOR NOW (owner ruling, 2026-10-20). The shim

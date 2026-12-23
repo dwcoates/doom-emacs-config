@@ -20,10 +20,10 @@ import (
 	"zettel/proto/newsdigest/v1/newsdigestv1connect"
 	zettelv1 "zettel/proto/zettel/v1"
 
-	"zettel/internal/clock"
-	"zettel/internal/dlog"
-	"zettel/internal/h2cclient"
-	"zettel/internal/publish"
+	"zettel/daemon/internal/clock"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/h2cclient"
+	"zettel/daemon/internal/publish"
 )
 
 // EnvSocket overrides the service socket's default path (the service's own

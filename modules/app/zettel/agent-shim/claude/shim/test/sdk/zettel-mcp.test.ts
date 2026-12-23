@@ -88,7 +88,7 @@ describe("zettelMcpServers", () => {
     expect(tools).toEqual([]);
   });
 
-  it("registers one server under the zettel name", () => {
+  it("registers one server under the Zettel name", () => {
     // Arrange.
     const { factory } = recordingFactory();
 
@@ -99,7 +99,7 @@ describe("zettelMcpServers", () => {
     expect(Object.keys(servers)).toEqual([ZETTEL_MCP_SERVER]);
   });
 
-  it("names the server zettel", () => {
+  it("names the server Zettel", () => {
     // Arrange.
     const { factory, servers } = recordingFactory();
 

@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"zettel/internal/dlog"
+	"zettel/daemon/internal/dlog"
 )
 
 // THE WI-FI SCAN (owner ruling, 2026-11-14): the failover joins only networks
@@ -79,7 +79,7 @@ func (s wifiScan) sighting(name string) (visibleNetwork, bool) {
 
 // errScanUnauthorized is a scan whose helper is not allowed Location
 // Services, so it names no network: only the owner can allow it.
-var errScanUnauthorized = errors.New("zettel's Wi-Fi helper is not allowed Location Services, so no network can be named")
+var errScanUnauthorized = errors.New("Zettel's Wi-Fi helper is not allowed Location Services, so no network can be named")
 
 // unauthorizedRemedy is what the owner does to allow the helper Location
 // Services from STANDING. The remedy turns on the standing (2026-11-16): a
@@ -88,7 +88,7 @@ var errScanUnauthorized = errors.New("zettel's Wi-Fi helper is not allowed Locat
 // allowed only in System Settings.
 func unauthorizedRemedy(standing string) string {
 	if standing == standingNotDetermined {
-		return "macOS never asked about it, so it is not yet listed in System Settings; allow it in the Location Services prompt zettel asks macOS to show, or run `bin/requirements.sh install` to ask again"
+		return "macOS never asked about it, so it is not yet listed in System Settings; allow it in the Location Services prompt Zettel asks macOS to show, or run `bin/requirements.sh install` to ask again"
 	}
 	return "allow it in System Settings > Privacy & Security > Location Services"
 }

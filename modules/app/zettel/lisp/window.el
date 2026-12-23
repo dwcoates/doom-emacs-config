@@ -582,7 +582,7 @@ FALLBACK defaults to `doom-fallback-buffer'.  WS is used only for
 workspace-scoped diagnostics.
 
 Unhardens WIN first (`zettel-workspace-window--unharden'): a hardened
-zettel panel is STRONGLY dedicated, which blocks both the deletion
+Zettel panel is STRONGLY dedicated, which blocks both the deletion
 and the buffer switch that stands in for it.
 
 The minibuffer window is never a valid target and is neutralized-by-doing

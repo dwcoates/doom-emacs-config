@@ -7,9 +7,9 @@ import (
 	"fmt"
 	"time"
 
-	"zettel/internal/dlog"
-	"zettel/internal/sqlrows"
-	"zettel/internal/watchkeys"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/sqlrows"
+	"zettel/daemon/internal/watchkeys"
 )
 
 // This file is the durable STATE OF EVERY LINKED PULL REQUEST: whether each

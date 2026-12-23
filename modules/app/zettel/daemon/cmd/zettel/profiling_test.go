@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"zettel/internal/dlog"
+	"zettel/daemon/internal/dlog"
 	"zettel/logging"
 	"zettel/logging/profiling"
 )

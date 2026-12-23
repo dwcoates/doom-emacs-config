@@ -5,7 +5,7 @@ import (
 	"slices"
 	"testing"
 
-	"zettel/integration/fakegit"
+	"zettel/daemon/integration/fakegit"
 )
 
 func TestTheResourcesSocketIsASiblingOfTheStateRoot(t *testing.T) {

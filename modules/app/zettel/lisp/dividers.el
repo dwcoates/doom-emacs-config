@@ -76,7 +76,7 @@ Its value is an alist of each of `zettel-workspace--dividers-faces' to the
 frame\='s foreground for it from before; nil when not hidden.")
 
 (defun zettel-workspace--dividers-shows-panels-p (frame)
-  "Return non-nil when a window of FRAME shows an zettel panel.
+  "Return non-nil when a window of FRAME shows a Zettel panel.
 The sidebar, a workspace\='s page or its composer, a chat thread\='s
 included."
   (seq-some (lambda (win)
@@ -143,8 +143,8 @@ one already at its buffer\='s width is left alone."
         (set-window-fringes win width width)))))
 
 (defun zettel-workspace-dividers-sync (&optional frame)
-  "Hide FRAME\='s dividers while it shows zettel, restore them otherwise.
-Whether it shows zettel is recorded with the frame\='s border owner
+  "Hide FRAME\='s dividers while it shows Zettel, restore them otherwise.
+Whether it shows Zettel is recorded with the frame\='s border owner
 \=(`zettel-workspace-frame-border-set-panels'), which paints the border round
 its edge the ground while it does.  Every window of FRAME showing a
 buffer with fixed fringes gets them.  FRAME defaults to the selected

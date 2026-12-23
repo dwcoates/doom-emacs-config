@@ -6,7 +6,7 @@ import (
 	conversationv1 "zettel/proto/conversation/v1"
 	frontendv1 "zettel/proto/frontend/v1"
 
-	"zettel/internal/ids"
+	"zettel/daemon/internal/ids"
 )
 
 // A VENDOR THAT SERVES AGAIN ANSWERS ITS OUTAGE (vendorrecovery.go): the

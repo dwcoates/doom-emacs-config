@@ -17,8 +17,8 @@ import (
 	testrunv1 "zettel/proto/testrun/v1"
 	zettelv1 "zettel/proto/zettel/v1"
 
-	"zettel/internal/promptqueue"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/promptqueue"
+	"zettel/daemon/internal/wsm"
 )
 
 // unit is a unit verdict of SUITE whose unit and tests are under DIGEST (""
@@ -225,7 +225,7 @@ func TestAGateFailureThatPassesInTheRepairsRerunIsARaceAndTheSuitesRunAgain(t *t
 		t.Fatalf("findings = (%+v, %v), want TestRacy found in the merge with its failure", findings, err)
 	}
 	if !slices.Contains(h.meter.recordedFor("zettel"), "race_finding:new") {
-		t.Fatalf("metrics %v, want the new finding counted for zettel", h.meter.byRepository)
+		t.Fatalf("metrics %v, want the new finding counted for Zettel", h.meter.byRepository)
 	}
 	if got := h.recordsFor("info", "daemon.merge.fixes", "the fixing attempt committed nothing, but every test the gate failed passed on its inputs and is a race finding the merge queue lead owns; the suites run again"); len(got) != 1 {
 		t.Fatalf("records %+v, want the rerun of the suites recorded once", got)

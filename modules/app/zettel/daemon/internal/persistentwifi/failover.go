@@ -9,7 +9,7 @@ import (
 
 	persistentwifiv1 "zettel/proto/persistentwifi/v1"
 
-	"zettel/internal/dlog"
+	"zettel/daemon/internal/dlog"
 )
 
 const opFailover = "daemon.persistentwifi.failover"

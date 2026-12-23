@@ -8,9 +8,9 @@ import (
 	"slices"
 	"strings"
 
-	"zettel/internal/dlog"
-	"zettel/internal/ids"
-	"zettel/internal/sqlrows"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/sqlrows"
 )
 
 // THE SIDEBAR'S ARRANGEMENT is three durable orders (zettel.v1

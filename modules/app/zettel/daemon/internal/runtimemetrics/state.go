@@ -7,8 +7,8 @@ import (
 	"strings"
 	"time"
 
-	"zettel/internal/dlog"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/wsm"
 
 	"zettel/logging/causelog"
 	"zettel/logging/metrics"
@@ -159,8 +159,8 @@ func (s *Surface) RegisterState(logsDir, dbPath string, counter WorkspaceCounter
 	}
 	c := &stateCollector{
 		logsDir: logsDir, counter: counter, log: s.log,
-		logBytes:   prometheus.NewDesc(LogBytesName, "Bytes of zettel's log files, by the runtime that wrote them.", []string{"runtime"}, nil),
-		logFiles:   prometheus.NewDesc(LogFilesName, "zettel's log files, by the runtime that wrote them.", []string{"runtime"}, nil),
+		logBytes:   prometheus.NewDesc(LogBytesName, "Bytes of Zettel's log files, by the runtime that wrote them.", []string{"runtime"}, nil),
+		logFiles:   prometheus.NewDesc(LogFilesName, "Zettel's log files, by the runtime that wrote them.", []string{"runtime"}, nil),
 		workspaces: prometheus.NewDesc(WorkspacesName, "Workspaces in the registry, by repository and state (open, backlogged, closed).", []string{"repository", "state"}, nil),
 	}
 	if err := s.srv.Registry().Register(c); err != nil {

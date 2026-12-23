@@ -6,7 +6,7 @@
 ;; the user did, then replay it hands-free into a freshly bounced stack
 ;; until the sequence runs clean.
 ;;
-;; The problem this solves is that the expensive part of an Zettel
+;; The problem this solves is that the expensive part of a Zettel
 ;; investigation is not the fix, it is the REPRODUCTION.  A user hits a
 ;; stall or a wrong color after some particular sequence of commands, and
 ;; every fix-verify iteration then needs a human to perform that sequence
@@ -122,7 +122,7 @@ trim-to-exactly-capacity policy would walk the whole list on every
 command once the cap is reached.")
 
 (defcustom zettel-workspace-interaction-recordings-dir-name "interaction-recordings"
-  "Directory under the zettel state dir holding saved recordings."
+  "Directory under the Zettel state dir holding saved recordings."
   :type 'string
   :group 'zettel-workspace)
 
@@ -273,7 +273,7 @@ event) so the replayer never has to re-derive the schedule, and a
          (print-length nil)
          (print-quoted t))
     (concat
-     ";;; zettel interaction recording -*- lexical-binding: t; -*-\n"
+     ";;; Zettel interaction recording -*- lexical-binding: t; -*-\n"
      ";;\n"
      ";; DATA, not code.  Replay with:\n"
      ";;   (zettel-workspace-interaction-replay \"<this-file>\")\n"

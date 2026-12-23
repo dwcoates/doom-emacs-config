@@ -276,7 +276,7 @@ type ProgramLink struct {
 // harness's MockedGitLink).
 var Programs = []Program{
 	{Name: "zettel", Owner: "daemon", Module: "daemon", Package: "./cmd/zettel",
-		Links: []ProgramLink{{Var: "zettel/internal/gitclient.gitBinary", Program: "git"}}},
+		Links: []ProgramLink{{Var: "zettel/daemon/internal/gitclient.gitBinary", Program: "git"}}},
 	{Name: "fakeshim", Owner: "daemon", Module: "daemon", Package: "./integration/fakeshim", Fake: true},
 	{Name: "git", Owner: "daemon", Module: "daemon", Package: "./integration/fakegit/git", Fake: true},
 	{Name: "shim-store", Owner: "store", Module: "agent-shim/shim-store", Package: "."},
@@ -292,7 +292,7 @@ var Programs = []Program{
 	// The Resource Manager's reaper runs git, so it is linked to the scripted
 	// git as the daemon is.
 	{Name: "zettel-resources", Owner: "daemon", Module: "daemon", Package: "./cmd/zettel-resources",
-		Links: []ProgramLink{{Var: "zettel/internal/gitclient.gitBinary", Program: "git"}}},
+		Links: []ProgramLink{{Var: "zettel/daemon/internal/gitclient.gitBinary", Program: "git"}}},
 }
 
 // CoverageSystems are the suites whose code is a system the coverage

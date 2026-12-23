@@ -3,8 +3,8 @@ package desktopnotify
 import (
 	"maps"
 
-	"zettel/internal/dlog"
-	"zettel/internal/ids"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ids"
 )
 
 // opClaim is the operation the held banners' records carry: each banner held

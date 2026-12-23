@@ -16,7 +16,7 @@ import (
 	"fmt"
 	"path/filepath"
 
-	"zettel/internal/reqmanifest"
+	"zettel/daemon/internal/reqmanifest"
 	shared "zettel/testrun/emacsapp"
 )
 

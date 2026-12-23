@@ -10,10 +10,10 @@ import (
 	"strings"
 	"time"
 
-	"zettel/internal/clock"
-	"zettel/internal/dlog"
-	"zettel/internal/stateroot"
-	"zettel/internal/storagesweep"
+	"zettel/daemon/internal/clock"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/stateroot"
+	"zettel/daemon/internal/storagesweep"
 )
 
 // storageSweepLockName is the storage sweep's cross-process lock, in the

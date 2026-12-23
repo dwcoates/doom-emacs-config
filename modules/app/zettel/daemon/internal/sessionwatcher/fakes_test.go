@@ -9,19 +9,19 @@ import (
 	"sync"
 	"testing"
 	"time"
-	"zettel/internal/sessionwatcher/watchtest"
+	"zettel/daemon/internal/sessionwatcher/watchtest"
 
 	"connectrpc.com/connect"
 
 	conversationv1 "zettel/proto/conversation/v1"
 	shimv1 "zettel/proto/shim/v1"
 
-	"zettel/internal/commandcatalog/catalogtest"
-	"zettel/internal/dlog"
-	"zettel/internal/feedid"
-	"zettel/internal/ids"
-	"zettel/internal/lockwatch"
-	"zettel/internal/shimclient"
+	"zettel/daemon/internal/commandcatalog/catalogtest"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/feedid"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/lockwatch"
+	"zettel/daemon/internal/shimclient"
 )
 
 // waitDeadline is how long a test waits for a frame to reach a sink before it

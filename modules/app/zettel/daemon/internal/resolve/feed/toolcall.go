@@ -12,9 +12,9 @@ import (
 
 	"google.golang.org/protobuf/types/known/structpb"
 
-	"zettel/internal/dlog"
-	"zettel/internal/feedid"
-	"zettel/internal/textline"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/feedid"
+	"zettel/daemon/internal/textline"
 )
 
 // ② THE GREY TOOL-CALL BUBBLE. ONE shared shell — head, input line, output by

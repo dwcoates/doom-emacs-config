@@ -7,7 +7,7 @@ import (
 
 	watcherv1 "zettel/proto/watcher/v1"
 
-	"zettel/internal/dlog"
+	"zettel/daemon/internal/dlog"
 )
 
 // HotspotPace is whether the Mac is on the phone hotspot, as the daemon's

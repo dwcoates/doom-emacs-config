@@ -3,7 +3,7 @@ package harness
 import (
 	"testing"
 
-	"zettel/internal/userenv"
+	"zettel/daemon/internal/userenv"
 )
 
 func TestHostNeutralUserEnvEnvClearsWhatEmacsStates(t *testing.T) {

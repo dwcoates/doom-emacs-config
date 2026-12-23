@@ -6,7 +6,7 @@ import (
 
 	zettelv1 "zettel/proto/zettel/v1"
 
-	"zettel/internal/agentverbs"
+	"zettel/daemon/internal/agentverbs"
 )
 
 // errUndescribedRefusal is a SubmitPromptError whose arm this command has no

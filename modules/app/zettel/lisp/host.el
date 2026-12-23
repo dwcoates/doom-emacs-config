@@ -313,7 +313,7 @@ neither stands, which every caller treats as having no connection."
   (plist-get (zettel-workspace-host--entry ws) :host))
 
 (defun zettel-workspace-host-session-id (ws)
-  "Return WS's daemon-minted zettel session id, or nil.
+  "Return WS's daemon-minted Zettel session id, or nil.
 The id is an echo token published on the `existing' session arm.  Nil is the
 ordinary state before the first host push and when WS has no session."
   ;; Called while every workspace log record is being constructed.  Logging

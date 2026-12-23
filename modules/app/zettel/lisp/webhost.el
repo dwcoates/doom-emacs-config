@@ -816,7 +816,7 @@ A name `rename-buffer' made unique keeps the id before its suffix."
     (unless (string-match (concat "\\`" (regexp-quote zettel-workspace--webhost-page-buffer-prefix)
                                   "\\([^*]+\\)\\*")
                           name)
-      (error "zettel webhost: %s is not a page view buffer" name))
+      (error "Zettel webhost: %s is not a page view buffer" name))
     (match-string 1 name)))
 
 (defun zettel-workspace--webhost-refuse-page-kill ()
@@ -931,7 +931,7 @@ WHY names the end in the record."
                          "elisp.webhost.page-view-kill-failed id={id} why={why} buffer={buffer}"
                          :id (zettel-workspace-webhost-view-id view) :why why
                          :buffer (buffer-name buf))
-      (error "zettel webhost: page view %s outlived its kill (%s)"
+      (error "Zettel webhost: page view %s outlived its kill (%s)"
              (zettel-workspace-webhost-view-id view) why)))
   ;; THE KILL POINTED EVERY SLOT THAT DISPLAYED THE VIEW at what outlives
   ;; it, in the same command (`zettel-workspace--frontend-release-slots').

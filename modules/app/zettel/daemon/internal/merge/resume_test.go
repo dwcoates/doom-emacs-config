@@ -16,11 +16,11 @@ import (
 
 	"google.golang.org/protobuf/encoding/prototext"
 
-	"zettel/internal/dlog"
-	"zettel/internal/feedid"
-	"zettel/internal/gitclient"
-	"zettel/internal/ids"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/feedid"
+	"zettel/daemon/internal/gitclient"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/wsm"
 )
 
 // The resumed merge's fixtures: the lease the dead run held, the tip it

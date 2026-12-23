@@ -70,7 +70,7 @@
 (defvar zettel-workspace--input-border-line-format)
 
 (defgroup zettel-workspace-sidebar-view nil
-  "The zettel sidebar's own window."
+  "The Zettel sidebar's own window."
   :group 'zettel-workspace)
 
 (defcustom zettel-workspace-sidebar-view-width-fraction 0.177165
@@ -440,7 +440,7 @@ Non-nil when a window was removed."
 (defun zettel-workspace-toggle-fullscreen-mode ()
   "Enter or leave fullscreen mode, bound to `SPC o f'.
 In the mode the sidebar's window is off the frame and the tab bar shows, as
-it does with no zettel window open.  Leaving it brings the sidebar back
+it does with no Zettel window open.  Leaving it brings the sidebar back
 beside the panels when they are on screen."
   (interactive)
   (setq zettel-workspace-fullscreen-mode (not zettel-workspace-fullscreen-mode))

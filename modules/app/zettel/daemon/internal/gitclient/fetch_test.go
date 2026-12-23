@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"zettel/internal/recordlock"
+	"zettel/daemon/internal/recordlock"
 )
 
 func TestPrivateRemoteRefNamesTheDaemonsOwnNamespace(t *testing.T) {
@@ -149,7 +149,7 @@ func TestFetchBranchWhoseLockCannotBeTakenFetchesNothingAndSaysWhy(t *testing.T)
 	fake.assertNever("fetch")
 	record, found := recordFor(surfaces.records(), "error", "daemon.gitclient.fetch_branch")
 	stderr, _ := record.Context["stderr"].(string)
-	if !found || record.Context["dir"] != repoDir || !strings.Contains(stderr, "zettel fetch lock: taking "+filepath.Join(commonDir, fetchLockName)) {
+	if !found || record.Context["dir"] != repoDir || !strings.Contains(stderr, "Zettel fetch lock: taking "+filepath.Join(commonDir, fetchLockName)) {
 		t.Fatalf("the ERROR record = %+v (found %v), want the dir and the lock the helper could not take", record.Context, found)
 	}
 }

@@ -2753,7 +2753,7 @@ now that vterm is gone: the input composer and the webview."
     (should (zettel-workspace--agent-panel-buffer-p))))
 
 (ert-deftest zettel-workspace-test-agent-panel-buffer-p-workspace-log ()
-  "The workspace-owned live log buffer is an zettel buffer."
+  "The workspace-owned live log buffer is a Zettel buffer."
   (zettel-workspace-test--with-temp-buffer "*agent-panel-log-abcd1234*"
     (should (zettel-workspace--agent-panel-buffer-p))))
 
@@ -2919,7 +2919,7 @@ format string\" seen when running `zettel-workspace-reset-sentinel-watchers'."
 ;;;; ---- Tests: file-write decoupled from debug gate ----
 
 (defmacro zettel-workspace-test--with-temp-logfile (sym &rest body)
-  "Bind a fresh per-test logfile path to SYM and route zettel writes to it.
+  "Bind a fresh per-test logfile path to SYM and route Zettel writes to it.
 The temp file is deleted after BODY runs.  `zettel-workspace-log-to-file' is
 forced on inside BODY (test-helpers globally turns it off to keep other
 tests pollution-free).  Every retained generation is removed afterwards."
@@ -4421,7 +4421,7 @@ held `main' -> \".../marcos-pr-remediation/\" and
 routable and 60 of 60 `recovery-slo:' records in each of those two
 workspaces' durable logs named the perspective instead of the workspace.
 The reversal costs nothing real: persp-mode owns \"none\" and Doom owns
-\"main\", so an zettel workspace cannot hold either name without
+\"main\", so a Zettel workspace cannot hold either name without
 colliding with the perspective itself."
   ;; Arrange
   (zettel-workspace-test--with-clean-state
@@ -5431,7 +5431,7 @@ name -- but it never claims the unregistered workspace as its sink."
       ;; Act
       (zettel-workspace--user-message "ws" "nothing verbose here" nil)
       ;; Assert
-      (should (equal logged '(("ws" "user-message: zettel: nothing verbose here")))))))
+      (should (equal logged '(("ws" "user-message: Zettel: nothing verbose here")))))))
 
 (ert-deftest zettel-workspace-test-user-message-empty-detail-files-only-the-user-line ()
   "An empty DETAIL string is treated as no detail, not as a blank record."

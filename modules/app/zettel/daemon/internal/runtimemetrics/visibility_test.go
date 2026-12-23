@@ -3,8 +3,8 @@ package runtimemetrics
 import (
 	"testing"
 
-	"zettel/internal/resolve/sidebar"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/resolve/sidebar"
+	"zettel/daemon/internal/wsm"
 )
 
 func TestVisibilityCountsAreServedByVisibilityAndReason(t *testing.T) {

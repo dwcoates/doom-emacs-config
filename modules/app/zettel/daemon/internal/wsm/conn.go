@@ -11,8 +11,8 @@ import (
 	"sync"
 	"time"
 
-	"zettel/internal/dlog"
-	"zettel/internal/ratewindow"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ratewindow"
 )
 
 // THE STATE DATABASE HAS ONE CONNECTION (SetMaxOpenConns(1)), and every read
@@ -53,7 +53,7 @@ const callerFramesNamed = 4
 
 // wsmFunctionPrefix is the qualified-name prefix of this package's functions,
 // which a hold's caller is found past (callerOutsideStore).
-const wsmFunctionPrefix = "zettel/internal/wsm."
+const wsmFunctionPrefix = "zettel/daemon/internal/wsm."
 
 // The connection's operations.
 const (
@@ -135,7 +135,7 @@ func callerOutsideStore() string {
 
 // framesPast names the first callerFramesNamed frames of its caller's stack
 // past the leading run of frames INSIDE reports true for, innermost first,
-// joined by "<-", each without its "zettel/internal/" prefix.
+// joined by "<-", each without its "zettel/daemon/internal/" prefix.
 func framesPast(inside func(function string) bool) string {
 	var pcs [24]uintptr
 	n := runtime.Callers(2, pcs[:])
@@ -144,7 +144,7 @@ func framesPast(inside func(function string) bool) string {
 	for len(named) < callerFramesNamed {
 		frame, more := frames.Next()
 		if frame.Function != "" && (len(named) > 0 || !inside(frame.Function)) {
-			named = append(named, strings.TrimPrefix(frame.Function, "zettel/internal/"))
+			named = append(named, strings.TrimPrefix(frame.Function, "zettel/daemon/internal/"))
 		}
 		if !more {
 			break

@@ -80,7 +80,7 @@ func (m Manager) EnsureInvestigation(inv Investigation, t *Trouble) (Investigati
 	}
 	addr := filepath.Join(inv.StateDir, "daemon.addr")
 	if _, err := os.Stat(addr); err != nil {
-		return InvestigationOutcome{}, fmt.Errorf("no zettel daemon serves to create the investigation workspace (%w)", err)
+		return InvestigationOutcome{}, fmt.Errorf("no Zettel daemon serves to create the investigation workspace (%w)", err)
 	}
 	printed, dispatchErr := inv.Dispatch(createArgs(root, investigationPrompt(t, inv.RunLog)))
 	if dispatchErr == nil {
@@ -163,7 +163,7 @@ func readMainWorktree(porcelain string) string {
 // evidence, and what the owner wants done with it.
 func investigationPrompt(t *Trouble, runLog string) string {
 	var b strings.Builder
-	b.WriteString("The zettel test runner (modules/app/zettel/testrun, package internal/ramdisk) refused to attach its RAM disk and ran on the ordinary disk instead, because ")
+	b.WriteString("The Zettel test runner (modules/app/zettel/testrun, package internal/ramdisk) refused to attach its RAM disk and ran on the ordinary disk instead, because ")
 	switch {
 	case t.Lock != nil:
 		fmt.Fprintf(&b, "the RAM disk registry lock %s was not taken within %s (processes with it open: %s).\n\n", t.Lock.Path, t.Lock.Bound, t.Lock.Holders)

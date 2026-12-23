@@ -9,7 +9,7 @@ import (
 
 	zettelv1 "zettel/proto/zettel/v1"
 
-	"zettel/internal/resolve/feed"
+	"zettel/daemon/internal/resolve/feed"
 )
 
 // workspaceGather asks every workspace -workspaces names the same question on

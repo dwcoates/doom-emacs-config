@@ -3,7 +3,7 @@ package harness
 import (
 	"testing"
 
-	"zettel/internal/features"
+	"zettel/daemon/internal/features"
 )
 
 func TestFeaturesOnEnvTurnsEveryFeatureOn(t *testing.T) {

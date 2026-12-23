@@ -3,7 +3,7 @@ package main
 import (
 	"fmt"
 
-	"zettel/internal/dlog"
+	"zettel/daemon/internal/dlog"
 	"zettel/logging/profiling"
 )
 

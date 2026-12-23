@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"zettel/internal/recordlock"
+	"zettel/daemon/internal/recordlock"
 )
 
 // scheduled is one schedule run on its own goroutine.

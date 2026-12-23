@@ -4,7 +4,7 @@ import (
 	"errors"
 	"testing"
 
-	"zettel/internal/bounce"
+	"zettel/daemon/internal/bounce"
 )
 
 func TestEdgeSetRejudgesOnlyOnAnEdgeThatEndsWhatTheRunWasDeferredBehind(t *testing.T) {

@@ -145,11 +145,11 @@ func TestApplyBudgetRefuses(t *testing.T) {
 }
 
 func TestSystemOfIsTheLongestModulePrefix(t *testing.T) {
-	modules := []string{"zettel", "zettel/shim-store", "zettel/shim-store/sub"}
+	modules := []string{"zettel/daemon", "zettel/shim-store", "zettel/shim-store/sub"}
 	tests := []struct {
 		block, want, wantErr string
 	}{
-		{block: "zettel/internal/x/y.go:1.1,2.2", want: "zettel"},
+		{block: "zettel/daemon/internal/x/y.go:1.1,2.2", want: "zettel/daemon"},
 		{block: "zettel/shim-store/internal/db/x.go:1.1,2.2", want: "zettel/shim-store"},
 		{block: "zettel/shim-store/sub/x.go:1.1,2.2", want: "zettel/shim-store/sub"},
 		{block: "zettel/shim-storex/x.go:1.1,2.2", wantErr: "belongs to none of the measured modules"},
@@ -174,7 +174,7 @@ func TestReadBaseline(t *testing.T) {
 		body string
 		want string
 	}{
-		{name: "a whole baseline", body: `{"Commit":"abc","Measured":"2026-10-14","Systems":{"zettel":{"Percent":91.5,"Statements":1000,"Floor":86.5}}}`},
+		{name: "a whole baseline", body: `{"Commit":"abc","Measured":"2026-10-14","Systems":{"zettel/daemon":{"Percent":91.5,"Statements":1000,"Floor":86.5}}}`},
 		{name: "no commit", body: `{"Systems":{"a":{"Percent":1,"Statements":1,"Floor":0}}}`, want: "names no commit or no system"},
 		{name: "no system", body: `{"Commit":"abc"}`, want: "names no commit or no system"},
 		{name: "a floor above the percent", body: `{"Commit":"abc","Systems":{"a":{"Percent":50,"Statements":10,"Floor":60}}}`, want: "impossible entry for a"},
@@ -194,7 +194,7 @@ func TestReadBaseline(t *testing.T) {
 
 			// Assert
 			if tt.want == "" {
-				if err != nil || got.Systems["zettel"].Floor != 86.5 {
+				if err != nil || got.Systems["zettel/daemon"].Floor != 86.5 {
 					t.Fatalf("ReadBaseline = %+v, %v", got, err)
 				}
 				return
@@ -238,7 +238,7 @@ func TestApplyBudgetHoldsARequestTighterThanTheBaselineFloor(t *testing.T) {
 }
 
 func TestSystemForAnswersFalseForABlockOfNoModule(t *testing.T) {
-	if _, ok := SystemFor("zettel/e2e/h.go:1.1,2.1", []string{"zettel"}); ok {
+	if _, ok := SystemFor("zettel/e2e/h.go:1.1,2.1", []string{"zettel/daemon"}); ok {
 		t.Fatal("a block of no module was given a system")
 	}
 }
@@ -247,7 +247,7 @@ func TestBaselineRoundTrips(t *testing.T) {
 	// Arrange
 	path := filepath.Join(t.TempDir(), "coverage-baseline.json")
 	want := &BaselineFile{Commit: "abc", Measured: "2026-10-15T00:00:00Z", Systems: map[string]SystemBaseline{
-		"zettel": {Percent: 80, Statements: 100, Floor: 75, Tiers: "go"},
+		"zettel/daemon": {Percent: 80, Statements: 100, Floor: 75, Tiers: "go"},
 	}}
 
 	// Act
@@ -295,7 +295,7 @@ func TestTheCheckedInBaselineHoldsEveryCoverageSystem(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, sys := range []string{"zettel", "zettel/shim-claude-sidecar", "zettel/shim-store", "zettel/shim-lock", "zettel/logging", "zettel/protohelpers", "shim", "webapp"} {
+	for _, sys := range []string{"zettel/daemon", "zettel/shim-claude-sidecar", "zettel/shim-store", "zettel/shim-lock", "zettel/logging", "zettel/protohelpers", "shim", "webapp"} {
 		if _, ok := f.Systems[sys]; !ok {
 			t.Errorf("the baseline names no %s", sys)
 		}

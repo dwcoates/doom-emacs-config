@@ -8,8 +8,8 @@ import (
 	conversationv1 "zettel/proto/conversation/v1"
 	frontendv1 "zettel/proto/frontend/v1"
 
-	"zettel/integration/harness"
-	"zettel/internal/ratelimittest"
+	"zettel/daemon/integration/harness"
+	"zettel/daemon/internal/ratelimittest"
 )
 
 // rateLimitVerdict is a five-hour rate-limit status with the given verdict.

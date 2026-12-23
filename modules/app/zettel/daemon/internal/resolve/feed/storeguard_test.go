@@ -9,9 +9,9 @@ import (
 
 	conversationv1 "zettel/proto/conversation/v1"
 
-	"zettel/internal/ids"
-	"zettel/internal/pullrefs"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/pullrefs"
+	"zettel/daemon/internal/wsm"
 )
 
 // THE RESOLVER NEVER HOLDS ITS MUTEX ACROSS A STATE-DATABASE CALL, nor across

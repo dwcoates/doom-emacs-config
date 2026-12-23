@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"time"
 
-	"zettel/internal/dlog"
+	"zettel/daemon/internal/dlog"
 )
 
 // THE COLD READ A USER PAID FOR, kept until the read is spent.

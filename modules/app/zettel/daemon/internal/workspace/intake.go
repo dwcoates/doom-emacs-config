@@ -10,10 +10,10 @@ import (
 
 	zettelv1 "zettel/proto/zettel/v1"
 
-	"zettel/internal/dlog"
-	"zettel/internal/ids"
-	"zettel/internal/lifecycleconfig"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/lifecycleconfig"
+	"zettel/daemon/internal/wsm"
 )
 
 // opIntake is the operation an intake workspace's creation is recorded under,
@@ -136,7 +136,7 @@ func (v *verbs) AskAboutCard(ctx context.Context, card wsm.IntakeCard, question 
 	}
 	home, err := v.deps.Git.MainWorktree(ctx, v.deps.CheckoutRoot)
 	if err != nil {
-		log.Error(opIntake, "git could not name the main worktree of zettel's own checkout, where a question's intake workspace is cut", dlog.WithCause(dlog.Context{"checkout": v.deps.CheckoutRoot}, err))
+		log.Error(opIntake, "git could not name the main worktree of Zettel's own checkout, where a question's intake workspace is cut", dlog.WithCause(dlog.Context{"checkout": v.deps.CheckoutRoot}, err))
 		return CardQuestionAnswer{}, fmt.Errorf("ask about a card of %s: %w", card.Asker, err)
 	}
 	created, err := v.CreateIntake(ctx, IntakeSpec{

@@ -674,7 +674,7 @@ A zombie awaiting its reaper counts as gone: it holds no fds."
     (should-not (zettel-workspace-test--said (list record)))))
 
 (ert-deftest zettel-workspace-test-helpers-said-keeps-what-the-user-was-told ()
-  "A message the user reads is kept, even one naming zettel."
+  "A message the user reads is kept, even one naming Zettel."
   ;; Act / Assert
   (should (equal (zettel-workspace-test--said '("zettel: remote control on for ws-one"
                                           "[zettel] ws-one is already tab 2"))

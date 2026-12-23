@@ -65,7 +65,7 @@ Every skill Zettel ships, and where agents can load it. A GLOBAL skill is linked
 - Meeting is a request: a value the user's own action needed. A passive brush with a feature, such as typing `#` in the composer, tells no workspace.
 - A value whose default is complete is never reported: leaving it unset is a choice.
 - Adding one:
-  - Give it an `zettel.v1.UnconfiguredFeature` arm, and its words in the daemon's Configuration Monitor (`configmonitor.Describe`).
+  - Give it a `zettel.v1.UnconfiguredFeature` arm, and its words in the daemon's Configuration Monitor (`configmonitor.Describe`).
   - Report it where it is met while serving a workspace: a daemon site through the `unconfigured.Gaps` (or the server's monitor) its caller hands it, any other system through `zettel.v1.ReportUnconfiguredFeature`.
   - Add its row to the user guide's Configuration Monitor table, in the same change.
 

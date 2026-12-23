@@ -16,7 +16,7 @@ import (
 	"syscall"
 	"testing"
 
-	"zettel/internal/shellword"
+	"zettel/daemon/internal/shellword"
 )
 
 // Recorder is a fake executable that appends its argv to a record file, so a

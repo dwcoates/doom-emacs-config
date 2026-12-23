@@ -17,10 +17,10 @@ import (
 	"zettel/logging/sockethold"
 	"zettel/logging/sockethold/holdtest"
 
-	"zettel/internal/daemonaddr"
-	"zettel/internal/dlog"
-	"zettel/internal/ids"
-	"zettel/internal/server"
+	"zettel/daemon/internal/daemonaddr"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/server"
 )
 
 // advertisingClaim records what the shared take advertises.

@@ -157,7 +157,7 @@ settle directly."
        '(:zettel-workspace-central "a malformed async git process has no captured workspace")
        "elisp.worktree.async-git-missing-log-scope proc={proc}"
        :proc (process-name proc))
-      (error "zettel async git process %S has no log workspace"
+      (error "Zettel async git process %S has no log workspace"
              (process-name proc)))
     (zettel-workspace--log log-ws "elisp.worktree.async-git-settle proc={proc} status={status} exit={exit}"
                      :proc (process-name proc) :status (process-status proc) :exit (process-exit-status proc))

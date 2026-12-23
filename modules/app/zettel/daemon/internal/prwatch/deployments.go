@@ -4,8 +4,8 @@ import (
 	"context"
 	"time"
 
-	"zettel/internal/dlog"
-	"zettel/internal/watcherstore"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/watcherstore"
 )
 
 // The GITHUB DEPLOYMENTS: each owned pull request (its one owned-link

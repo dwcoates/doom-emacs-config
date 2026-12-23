@@ -21,7 +21,7 @@ opened as a workspace), and land the editor on that workspace.
 
 ## Iteration sequence
 
-Default sequence, walked in order: transport (an `zettel.v1` unary rpc, as
+Default sequence, walked in order: transport (a `zettel.v1` unary rpc, as
 every sidebar gesture is), inventory (one rpc, `CreateProject`, plus one
 WatchDaemon push, `DaemonProjectCreated`), the standing success/error outcome
 convention, then the one endpoint's shapes.

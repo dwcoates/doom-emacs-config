@@ -4,9 +4,9 @@ import (
 	"errors"
 	"fmt"
 
-	"zettel/internal/account"
-	"zettel/internal/dlog"
-	"zettel/internal/namingdigest"
+	"zettel/daemon/internal/account"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/namingdigest"
 )
 
 // A TRANSCRIPT FORK (zettel.v1.WorkspaceContextOriginTranscript) forks a

@@ -7,17 +7,17 @@ import (
 	"slices"
 	"strings"
 	"testing"
-	"zettel/internal/inflight"
+	"zettel/daemon/internal/inflight"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
 
 	zettelv1 "zettel/proto/zettel/v1"
 
-	"zettel/internal/bounce"
-	"zettel/internal/deploy"
-	"zettel/internal/ids"
-	"zettel/internal/rollout"
+	"zettel/daemon/internal/bounce"
+	"zettel/daemon/internal/deploy"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/rollout"
 )
 
 func TestDeployPassesTheForceThrough(t *testing.T) {

@@ -28,10 +28,10 @@ import (
 	"path/filepath"
 	"time"
 
-	"zettel/internal/clock"
-	"zettel/internal/ids"
-	"zettel/internal/kernelevent"
-	"zettel/internal/shimsocket"
+	"zettel/daemon/internal/clock"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/kernelevent"
+	"zettel/daemon/internal/shimsocket"
 )
 
 // Clock is this package's view of time; see internal/clock.

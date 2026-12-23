@@ -7,7 +7,7 @@ import (
 
 	"connectrpc.com/connect"
 
-	"zettel/internal/dlog"
+	"zettel/daemon/internal/dlog"
 
 	conversationv1 "zettel/proto/conversation/v1"
 	workspacev1 "zettel/proto/workspace/v1"

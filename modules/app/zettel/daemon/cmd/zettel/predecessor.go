@@ -3,8 +3,8 @@ package main
 import (
 	"time"
 
-	"zettel/internal/daemonaddr"
-	"zettel/internal/dlog"
+	"zettel/daemon/internal/daemonaddr"
+	"zettel/daemon/internal/dlog"
 	"zettel/logging/logsite"
 )
 

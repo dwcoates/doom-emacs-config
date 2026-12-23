@@ -6,8 +6,8 @@ import (
 	"slices"
 	"testing"
 
-	"zettel/internal/dlog"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/wsm"
 )
 
 // fakeViewedWriter records SetViewedStatus calls and answers err.

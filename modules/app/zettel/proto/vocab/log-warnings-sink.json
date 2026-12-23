@@ -1,6 +1,6 @@
 {
   "_comment": [
-    "THE cross-language warnings-sink contract. Every zettel runtime writes",
+    "THE cross-language warnings-sink contract. Every Zettel runtime writes",
     "its warn and error records ONLY to a warnings file beside its log, and its",
     "debug and info records only to the log itself, so a reader that wants",
     "warnings and errors (bin/logs.sh --level warn, the deploy intake, the",

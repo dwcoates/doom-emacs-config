@@ -10,7 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
-	"zettel/internal/standdown"
+	"zettel/daemon/internal/standdown"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/encoding/protodelim"
@@ -20,15 +20,15 @@ import (
 	workspacev1 "zettel/proto/workspace/v1"
 	zettelv1 "zettel/proto/zettel/v1"
 
-	"zettel/internal/ctxend"
-	"zettel/internal/daemonaddr"
-	"zettel/internal/dlog"
-	"zettel/internal/gitlayout"
-	"zettel/internal/ids"
-	"zettel/internal/lifecycleconfig"
-	"zettel/internal/merge"
-	"zettel/internal/scriptrunner"
-	"zettel/internal/workspace"
+	"zettel/daemon/internal/ctxend"
+	"zettel/daemon/internal/daemonaddr"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/gitlayout"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/lifecycleconfig"
+	"zettel/daemon/internal/merge"
+	"zettel/daemon/internal/scriptrunner"
+	"zettel/daemon/internal/workspace"
 )
 
 // runtests.go — RunTests: the daemon is the one runner of tests on the host.

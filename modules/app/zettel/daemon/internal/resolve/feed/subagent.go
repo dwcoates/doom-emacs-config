@@ -1,14 +1,14 @@
 package feed
 
 import (
-	"zettel/internal/prose"
+	"zettel/daemon/internal/prose"
 	conversationv1 "zettel/proto/conversation/v1"
 	frontendv1 "zettel/proto/frontend/v1"
 
-	"zettel/internal/dlog"
-	"zettel/internal/feedid"
-	"zettel/internal/protoarm"
-	"zettel/internal/sessionwatcher"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/feedid"
+	"zettel/daemon/internal/protoarm"
+	"zettel/daemon/internal/sessionwatcher"
 	"zettel/logging/logsite"
 )
 

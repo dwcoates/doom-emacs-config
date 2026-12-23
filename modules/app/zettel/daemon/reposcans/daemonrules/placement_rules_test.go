@@ -12,7 +12,7 @@ import (
 	"strings"
 	"testing"
 
-	"zettel/reposcans/internal/sourcescan"
+	"zettel/daemon/reposcans/internal/sourcescan"
 )
 
 // EVERY RULE TEST OF THE DAEMON LIVES IN REPOSCANS. A rule test, one that

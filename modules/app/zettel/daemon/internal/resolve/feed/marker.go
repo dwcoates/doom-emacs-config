@@ -6,12 +6,12 @@ import (
 	conversationv1 "zettel/proto/conversation/v1"
 	frontendv1 "zettel/proto/frontend/v1"
 
-	"zettel/internal/dlog"
-	"zettel/internal/feedmarker"
-	"zettel/internal/ids"
-	"zettel/internal/resolve/ladder"
-	"zettel/internal/resolve/turnfault"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/feedmarker"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/resolve/ladder"
+	"zettel/daemon/internal/resolve/turnfault"
+	"zettel/daemon/internal/wsm"
 )
 
 // THE OUTCOME MARKER (owner ruling, 2026-10-06; feed.proto FeedOutcomeMarker):
@@ -83,7 +83,7 @@ type ending struct {
 	retryAfter *time.Duration
 	// signIn reports an account cause the existing login flow can cure.
 	signIn bool
-	// died is what died, for an Zettel fault: nil otherwise.
+	// died is what died, for a Zettel fault: nil otherwise.
 	died *frontendv1.FeedOutcomeWhatDied
 }
 
@@ -191,7 +191,7 @@ func (r *resolver) endingMarker(s *wsState, e ending) *frontendv1.FeedOutcomeMar
 			WhatDied: died,
 			Resend:   r.resendFor(s, e.turn),
 		}
-		log.Debug("daemon.feed.outcome_marker", "a turn's ending drew an zettel-fault marker",
+		log.Debug("daemon.feed.outcome_marker", "a turn's ending drew a zettel-fault marker",
 			dlog.Context{"turn": string(e.turn), "cause": e.words.Cause, "resend": expansion.Resend != nil})
 		return &frontendv1.FeedOutcomeMarker{
 			Label:  &frontendv1.FeedOutcomeMarkerLabel{Text: markerLabelZettel},
@@ -240,7 +240,7 @@ func (s *wsState) noteProduced(row *frontendv1.FeedRow) {
 	s.turnProduced[ids.TurnID(turn)] = true
 }
 
-// awaitRestart records an zettel-fault ending drawn LIVE, so the session's
+// awaitRestart records a zettel-fault ending drawn LIVE, so the session's
 // next start can say on it that the restart that followed worked.
 func (s *wsState) awaitRestart(at placement, row *frontendv1.FeedRow) {
 	if s.plane != planeLive {
@@ -294,7 +294,7 @@ func (r *resolver) OnSessionStarted(ws ids.WorkspaceID, started *conversationv1.
 		expansion := watch.row.GetTurnEnded().GetErrored().GetMarker().GetZettelFault().GetExpansion()
 		expansion.Restarted = &frontendv1.FeedOutcomeRestarted{AtMs: now}
 		r.logger(ws).Info("daemon.feed.outcome_restarted",
-			"the session started again after an zettel fault ended a turn; its marker says the restart worked",
+			"the session started again after a Zettel fault ended a turn; its marker says the restart worked",
 			dlog.Context{"turn": watch.row.GetTurn().GetValue(), "vendor_session_id": started.GetVendorSessionId()})
 		r.upsert(s, watch.at, watch.row, true)
 	}

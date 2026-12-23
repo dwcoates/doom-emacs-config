@@ -11,7 +11,7 @@ import (
 	conversationv1 "zettel/proto/conversation/v1"
 	testrunv1 "zettel/proto/testrun/v1"
 
-	"zettel/internal/testcases"
+	"zettel/daemon/internal/testcases"
 )
 
 // editorAccountsInstant is the instant the area's rows are stamped at: a

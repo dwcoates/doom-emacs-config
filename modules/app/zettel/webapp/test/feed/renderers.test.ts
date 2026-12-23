@@ -526,7 +526,7 @@ describe("arrangeSubfeedRows tabbed grouping", () => {
     expect(host.querySelector(".feed-group")).toBeNull();
   });
 
-  it("breaks a vendor-fault stack on an zettel fault ending between two", () => {
+  it("breaks a vendor-fault stack on a Zettel fault ending between two", () => {
     // Arrange
     const host = document.createElement("div");
     const rows = [

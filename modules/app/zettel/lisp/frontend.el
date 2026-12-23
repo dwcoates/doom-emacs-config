@@ -264,7 +264,7 @@ records it.  The one text both the open's refusal
 (defun zettel-workspace--frontend-require-xwidget (&optional ws)
   "Signal a `user-error' unless this Emacs can host WKWebView xwidgets.
 
-The gui is the only frontend zettel has, so an Emacs without
+The gui is the only frontend Zettel has, so an Emacs without
 xwidget-webkit cannot open a workspace AT ALL — there is nothing to fall
 back to (vterm was the fallback, and it is gone).  That makes this the
 one error in the module a user can hit with no way forward, so it hands
@@ -433,7 +433,7 @@ Registered in `zettel-workspace--external-boundary-functions'."
 (defvar zettel-workspace-frontend-webview-mode)
 
 (defun zettel-workspace--frontend-fit-webview-to-window (window)
-  "Resize the zettel webview WINDOW shows to WINDOW's body, when they differ.
+  "Resize the Zettel webview WINDOW shows to WINDOW's body, when they differ.
 No-op for a window showing anything else, or a webview with no live widget."
   (let ((buf (window-buffer window)))
     (when (buffer-local-value 'zettel-workspace-frontend-webview-mode buf)
@@ -449,7 +449,7 @@ No-op for a window showing anything else, or a webview with no live widget."
             (zettel-workspace--frontend-resize-widget xw width height)))))))
 
 (defun zettel-workspace--frontend-fit-webviews (&optional frame)
-  "Fit every zettel webview on FRAME to the window showing it.
+  "Fit every Zettel webview on FRAME to the window showing it.
 Registered on `window-size-change-functions' and
 `window-buffer-change-functions', which call it with FRAME."
   (walk-windows #'zettel-workspace--frontend-fit-webview-to-window 'no-minibuf
@@ -705,7 +705,7 @@ here would abort a webview mount, which is a far worse outcome than a
 missing decoration.")
 
 (defun zettel-workspace--frontend-adopt-webview-buffer (buf name owner)
-  "Make webview BUF an zettel panel called NAME owned by OWNER, and return it.
+  "Make webview BUF a Zettel panel called NAME owned by OWNER, and return it.
 Every mount site (the workspace gui panel) adopts its webview through
 here, so the four properties that make a webview OURS never drift
 apart:
@@ -849,7 +849,7 @@ other stock xwidget binding still resolves through the parent."
                           #'zettel-workspace--frontend-fill-webview-map)
 
 (define-minor-mode zettel-workspace-frontend-webview-mode
-  "Give an zettel webview its copy chords: `y', `C-c' and `s-c'.
+  "Give a Zettel webview its copy chords: `y', `C-c' and `s-c'.
 Enabled on every webview the module adopts, and nowhere else, so plain
 `xwidget-webkit-mode' browsing keeps its own bindings."
   :lighter nil
@@ -939,7 +939,7 @@ exactly as it always did."
 
 (defun zettel-workspace-frontend-copy-selection ()
   "Copy the webview's highlighted text, or do what this key did before.
-Bound to `y', `C-c' and Command-c (`s-c') in every zettel webview,
+Bound to `y', `C-c' and Command-c (`s-c') in every Zettel webview,
 the ONE copy path for all three.  When the page holds a nonempty
 selection and has focus, the text goes onto the kill ring and the
 system clipboard through `kill-new'; otherwise the key runs as though

@@ -70,7 +70,7 @@ import (
 
 	"connectrpc.com/connect"
 
-	"zettel/integration/harness"
+	"zettel/daemon/integration/harness"
 )
 
 // testInterruptAfterTextDelta drives the `interrupt` golden (#18): a real

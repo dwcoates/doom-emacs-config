@@ -34,7 +34,7 @@ package latestwrite
 import (
 	"sync"
 
-	"zettel/internal/inflight"
+	"zettel/daemon/internal/inflight"
 )
 
 // Writer writes the latest value of each key, a workspace's id, on a goroutine

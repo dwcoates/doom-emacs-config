@@ -1,10 +1,10 @@
 package server
 
 import (
-	"zettel/internal/lifecycleconfig"
-	"zettel/internal/merge"
-	"zettel/internal/persistentwifi"
-	"zettel/internal/wifitranslate"
+	"zettel/daemon/internal/lifecycleconfig"
+	"zettel/daemon/internal/merge"
+	"zettel/daemon/internal/persistentwifi"
+	"zettel/daemon/internal/wifitranslate"
 	"zettel/logging/logsite"
 
 	"fmt"
@@ -19,9 +19,9 @@ import (
 	workspacev1 "zettel/proto/workspace/v1"
 	zettelv1 "zettel/proto/zettel/v1"
 
-	"zettel/internal/prompthandler"
-	"zettel/internal/promptorigin"
-	"zettel/internal/slacklink"
+	"zettel/daemon/internal/prompthandler"
+	"zettel/daemon/internal/promptorigin"
+	"zettel/daemon/internal/slacklink"
 )
 
 // THE VALIDATION INVARIANT (ARCHITECTURE.md "Cross-cutting conventions"): one

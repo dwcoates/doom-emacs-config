@@ -35,7 +35,7 @@ has a local value: a caller with a local list of its own left the default
 standing, BUF's local list ran up to its `t', and the global
 `xwidget-kill-buffer-query-function' asked whether to kill a buffer that
 has xwidgets (2026-12-15, page views killed from workspace teardowns).
-Every kill zettel means to make goes through here, so none can stop
+Every kill Zettel means to make goes through here, so none can stop
 to ask."
   (when (buffer-live-p buf)
     (with-current-buffer buf
@@ -64,7 +64,7 @@ to ask."
 ;; `zettel-workspace--assert-heartbeat-armed' at the bottom of this file.
 
 (defvar zettel-workspace--timers nil
-  "List of active timers created by zettel.
+  "List of active timers created by Zettel.
 Cancelled and reset whenever this file is re-evaluated.  Every entry is
 also reachable by key through `zettel-workspace--keyed-timers'.")
 
@@ -124,7 +124,7 @@ leaving the quiet state re-arms it.")
 KEY is a keyword naming the job (see `zettel-workspace--required-timer-keys').
 Returns TIMER.
 
-This is the ONLY sanctioned way to arm a long-lived zettel timer:
+This is the ONLY sanctioned way to arm a long-lived Zettel timer:
 going through the key is what makes re-loading an owner file idempotent
 instead of additive.
 
@@ -447,7 +447,7 @@ Honored identically by the managed shell scripts.  Unset in production;
 the test suite sets it to a temp dir to isolate state.")
 
 (defconst zettel-workspace--state-dir-default "~/.claude-emacs"
-  "Fallback root for zettel state when `zettel-workspace--state-dir-env' is unset.
+  "Fallback root for Zettel state when `zettel-workspace--state-dir-env' is unset.
 A fixed sibling of the Claude CLI config dir (~/.claude).")
 
 (defun zettel-workspace--now ()
@@ -458,13 +458,13 @@ clock by stubbing this alone."
 
 (defun zettel-workspace--now-unix-ms ()
   "The host\='s wall clock now, in Unix milliseconds.
-The one spelling of the instants zettel puts on the wire and compares:
+The one spelling of the instants Zettel puts on the wire and compares:
 the daemon and the page read the same host clock, so an instant stamped
 here measures against theirs."
   (truncate (* 1000 (float-time))))
 
 (defun zettel-workspace--global-state-dir ()
-  "Return zettel's canonical state directory (with trailing slash).
+  "Return Zettel's canonical state directory (with trailing slash).
 Resolves the `zettel-workspace--state-dir-env' override, else
 `zettel-workspace--state-dir-default' (~/.claude-emacs).  See the commentary
 above for why this is a fixed sibling dir rather than `doom-data-dir'.
@@ -521,8 +521,8 @@ NEW-RELATIVE), so `~/.claude/emacs/workspaces.el' becomes
 `~/.claude-emacs/workspaces.el'.")
 
 (defun zettel-workspace--migrate-legacy-state ()
-  "One-time move of zettel state out of the legacy ~/.claude location.
-Historically zettel kept its own state and IPC under the Claude CLI
+  "One-time move of Zettel state out of the legacy ~/.claude location.
+Historically Zettel kept its own state and IPC under the Claude CLI
 config dir; it now lives under `zettel-workspace--global-state-dir'.  For each
 entry
 in `zettel-workspace--legacy-state-migrations' whose legacy path still exists
@@ -581,7 +581,7 @@ what you want is a smaller LOG FILE, this is the wrong knob — set
   :group 'zettel-workspace)
 
 (defcustom zettel-workspace-log-to-file t
-  "Master kill-switch for file-writing of zettel log lines.
+  "Master kill-switch for file-writing of Zettel log lines.
 When non-nil (the default), every call to `zettel-workspace--log',
 `zettel-workspace--info', `zettel-workspace--warn',
 `zettel-workspace--error', or `zettel-workspace--fatal' appends its JSONL record
@@ -745,7 +745,7 @@ that identity is minted by the daemon and only received here."
   :group 'zettel-workspace)
 
 (defun zettel-workspace--default-log-directory ()
-  "Return zettel's private directory under the OS temporary root.
+  "Return Zettel's private directory under the OS temporary root.
 It held the central sink until the sink moved under the state root's
 `logs/' (see `zettel-workspace--default-log-file-name'); it is still validated
 as private whenever `zettel-workspace-log-file-name' is customized into it.
@@ -772,7 +772,7 @@ daemon's own `daemon.run.log'.")
 (defconst zettel-workspace--default-log-file-name
   (zettel-workspace--global-state-file
    (concat "logs/" zettel-workspace--central-log-file-basename))
-  "Default durable path for workspace-agnostic zettel records.
+  "Default durable path for workspace-agnostic Zettel records.
 
 THE CENTRAL SINK LIVES BESIDE EVERY OTHER DURABLE TARGET (owner ruling,
 2026-09-27): `~/.claude-emacs/logs/emacs.central.log'.  Creation, fork,
@@ -804,7 +804,7 @@ preserved.  No file is moved, copied, read, or deleted."
     value))
 
 (defcustom zettel-workspace-log-file-name zettel-workspace--default-log-file-name
-  "Path to the workspace-agnostic zettel log file.
+  "Path to the workspace-agnostic Zettel log file.
 Defaults to `emacs.central.log' in the state root's `logs/' directory,
 normally ~/.claude-emacs/logs/emacs.central.log, beside the daemon's
 `daemon.run.log' and every workspace's log target.
@@ -1081,7 +1081,7 @@ one target and one link, whatever names resolve to it.")
 
 (defun zettel-workspace--workspace-log-target-key (identity)
   "Return the durable-target registry key for IDENTITY.
-IDENTITY is an `zettel-workspace--workspace-log-identity' plist.  Both halves
+IDENTITY is a `zettel-workspace--workspace-log-identity' plist.  Both halves
 are in the key because either changing rebinds the sink: a directory-hash
 change is a different workspace at the same path, and a project-dir
 change is the same workspace at a different path.  NUL-joined because it
@@ -1126,7 +1126,7 @@ in `json-serialize'."
       (puthash (car pair) (cdr pair) object))))
 
 (defconst zettel-workspace--log-timestamp-format "%FT%T.%6N%:z"
-  "The log timestamp representation shared by every zettel runtime.
+  "The log timestamp representation shared by every Zettel runtime.
 RFC 3339 in the machine's local zone, on a 24-hour clock, with fixed-width
 microseconds and an explicit numeric offset.  Fixed width keeps records from
 different runtimes lexically comparable.")
@@ -1249,7 +1249,7 @@ Those are `persp-nil-name' (\"none\", the perspective that is active outside
 any perspective) and Doom's startup perspective (`+workspaces-main', read
 through `zettel-workspace--ws-main-name').  Both are real, live perspectives
 that
-zettel never created and that intentionally own no `:project-dir', so a
+Zettel never created and that intentionally own no `:project-dir', so a
 record attributed to one is not an anomaly — it is simply a record about
 something that is not a workspace.
 
@@ -1260,7 +1260,7 @@ bound means the built-in does not exist in this session, and nothing can be
 that perspective.
 
 This is deliberately NOT \"any name without a registered directory\": a real
-zettel workspace whose registration is missing is exactly the anomaly
+Zettel workspace whose registration is missing is exactly the anomaly
 `zettel-workspace--note-unroutable-log-workspace' exists to shout about, and it
 must
 keep shouting."
@@ -1375,7 +1375,7 @@ and logging its own resolution would recurse through the same boundary."
      ((plist-get routing :central)
       (list zettel-workspace--central-log-scope-tag (plist-get routing :central)))
      (t
-      (error "zettel cannot capture log scope: offender=%S reason=%s"
+      (error "Zettel cannot capture log scope: offender=%S reason=%s"
              (plist-get routing :offender)
              (plist-get routing :reason))))))
 
@@ -1750,7 +1750,7 @@ an invariant violation and signals; it is never rewritten to the central sink."
            canonical)))
    ((zettel-workspace--pseudo-workspace-name-p ws) nil)
    (t
-    (error "zettel log routing invariant violated: workspace %S has no durable sink" ws))))
+    (error "Zettel log routing invariant violated: workspace %S has no durable sink" ws))))
 
 (defun zettel-workspace--log-scope-candidate (ws fmt)
   "Return the scope WS names for FMT before any sink is resolved.
@@ -1797,7 +1797,7 @@ The return value is `(:workspace NAME)', `(:central REASON)', or a plist with
       (list :routing-error t :offender nil
             :reason "no explicit, request, buffer, or current-workspace scope"))
      ((zettel-workspace--pseudo-workspace-name-p candidate)
-      (list :central "perspective is not an zettel workspace" :pseudo candidate))
+      (list :central "perspective is not a Zettel workspace" :pseudo candidate))
      (t
       (condition-case err
           (list :workspace (zettel-workspace--log-sink-workspace candidate))
@@ -1829,13 +1829,13 @@ not."
                    (zettel-workspace--ws-get ws :project-dir)))
          (canonical (and (stringp dir) (zettel-workspace--log-dir-truename dir))))
     (unless canonical
-      (error "zettel log routing invariant violated: workspace %S has no registered project directory" ws))
+      (error "Zettel log routing invariant violated: workspace %S has no registered project directory" ws))
     (list :project-dir canonical
           ;; The directory hash is what this runtime can always derive, so it
           ;; is what the sink is keyed and named by.  `:workspace-id' is the
           ;; daemon's, so it is nil until the roster push carries it here.
           :workspace-dir-hash (or (zettel-workspace--ws-dir-hash-cached ws)
-                                  (error "zettel log routing invariant violated: workspace %S has no workspace directory hash" ws))
+                                  (error "Zettel log routing invariant violated: workspace %S has no workspace directory hash" ws))
           :workspace-id (zettel-workspace--ws-daemon-log-id ws))))
 
 (defun zettel-workspace--workspace-log-session-ids (ws)
@@ -1855,7 +1855,7 @@ identifier is omitted and any other value signals the identity invariant.
          ((and (stringp value) (not (string-empty-p value)))
           (push (cons field value) fields))
          (t
-          (error "zettel log routing invariant violated: workspace %S has invalid %s: %S"
+          (error "Zettel log routing invariant violated: workspace %S has invalid %s: %S"
                  ws field value)))))
     (nreverse fields)))
 
@@ -1864,7 +1864,7 @@ identifier is omitted and any other value signals the identity invariant.
   (when zettel-workspace--log-context-request-id
     (unless (and (stringp zettel-workspace--log-context-request-id)
                  (not (string-empty-p zettel-workspace--log-context-request-id)))
-      (error "zettel log identity invariant violated: invalid request_id=%S"
+      (error "Zettel log identity invariant violated: invalid request_id=%S"
              zettel-workspace--log-context-request-id))
     zettel-workspace--log-context-request-id))
 
@@ -1926,7 +1926,7 @@ hand-made `apply' of an emitter can pass the wrong count; a dropped record
 is never rendered, so this keeps the check on every call at any level."
   (when (and (zettel-workspace-log-site-p site)
              (/= (length values) (length (zettel-workspace-log-site-names site))))
-    (error "zettel log site %s (%S) takes %d value(s), got %d"
+    (error "Zettel log site %s (%S) takes %d value(s), got %d"
            (zettel-workspace-log-site-key-of site) (zettel-workspace-log-site-template site)
            (length (zettel-workspace-log-site-names site)) (length values)))
   nil)
@@ -2029,7 +2029,7 @@ signals."
         (puthash "oversize_bytes" bytes context)
         (let ((cut (json-serialize record)))
           (when (> (string-bytes cut) zettel-workspace-log-record-max-bytes)
-            (error "zettel log record still %d bytes after cutting its message and values (operation %s)"
+            (error "Zettel log record still %d bytes after cutting its message and values (operation %s)"
                    (string-bytes cut) (gethash "operation" record)))
           cut)))))
 
@@ -2043,16 +2043,16 @@ signals."
   ;; sees it, so normalize before every safety check.
   (let ((component (directory-file-name path)))
     (when (file-symlink-p component)
-      (error "zettel log routing invariant violated: directory component is a symlink: %s" component))
+      (error "Zettel log routing invariant violated: directory component is a symlink: %s" component))
     (cond
      ((file-exists-p component)
       (unless (file-directory-p component)
-        (error "zettel log routing invariant violated: directory component is not a directory: %s" component)))
+        (error "Zettel log routing invariant violated: directory component is not a directory: %s" component)))
      (t
       (make-directory component)))
     ;; Recheck after creation because the path is workspace-controlled.
     (when (or (file-symlink-p component) (not (file-directory-p component)))
-      (error "zettel log routing invariant violated: unsafe directory component: %s" component))
+      (error "Zettel log routing invariant violated: unsafe directory component: %s" component))
     component))
 
 (defun zettel-workspace--install-workspace-log-link (canonical target)
@@ -2070,7 +2070,7 @@ Never logs: this runs inside the file sink (see
         (link-tmp nil))
     (zettel-workspace--ensure-real-log-directory canonical-dir)
     (when (file-directory-p canonical)
-      (error "zettel log routing invariant violated: canonical log path is a directory: %s" canonical))
+      (error "Zettel log routing invariant violated: canonical log path is a directory: %s" canonical))
     (unwind-protect
         (progn
           (setq link-tmp (make-temp-file
@@ -2089,7 +2089,7 @@ Never logs: this runs inside the file sink (see
   (equal (file-symlink-p canonical) target))
 
 (defun zettel-workspace--emacs-log-target-directory ()
-  "Return zettel's own durable directory for Emacs log targets.
+  "Return Zettel's own durable directory for Emacs log targets.
 `~/.claude-emacs/logs/' — a STABLE directory, the same one the daemon keeps
 its targets in, never the OS temporary root.  A durable log a person is
 asked to read must not live where the operating system may sweep it, must
@@ -2156,7 +2156,7 @@ Never logs: this runs inside the file sink."
          (id (or (plist-get identity :workspace-id)
                  (plist-get identity :workspace-dir-hash))))
     (unless (and (stringp id) (not (string-empty-p id)))
-      (error "zettel log routing invariant violated: no identity to name a log target: %S"
+      (error "Zettel log routing invariant violated: no identity to name a log target: %S"
              identity))
     (make-directory dir t)
     (zettel-workspace--ensure-real-log-directory dir)
@@ -2248,7 +2248,7 @@ the day of invisible records that keying by name cost."
           (unless (and (equal (plist-get cached :project-dir) (plist-get identity :project-dir))
                        (equal (plist-get cached :workspace-dir-hash)
                               (plist-get identity :workspace-dir-hash)))
-            (error "zettel log routing invariant violated: workspace %S retained a target after identity rebinding" ws))
+            (error "Zettel log routing invariant violated: workspace %S retained a target after identity rebinding" ws))
           ;; THE LINK IS PART OF THE OWNERSHIP, not a one-time side effect of
           ;; minting the target.  Everything that reads a workspace's records
           ;; -- an operator, the log reader, the integration harness -- reaches
@@ -2290,7 +2290,7 @@ the day of invisible records that keying by name cost."
           (zettel-workspace--ensure-real-log-directory (expand-file-name ".claude" project-dir))
           (zettel-workspace--ensure-real-log-directory (file-name-directory canonical))
           (when (file-directory-p canonical)
-            (error "zettel log routing invariant violated: canonical log path is a directory: %s" canonical))
+            (error "Zettel log routing invariant violated: canonical log path is a directory: %s" canonical))
           ;; Target creation happens only after both workspace-controlled
           ;; directory components are proven real, so a hostile parent leaves no
           ;; runtime-owned temporary artifact behind.
@@ -2326,8 +2326,8 @@ the day of invisible records that keying by name cost."
 
 (defcustom zettel-workspace-log-retention-seconds (* 3 86400)
   "How long after its last write an Emacs log file is kept: three days.
-It is the same retention every zettel runtime keeps its logs by
-\(`DefaultRetention' in zettel/logging), so nothing zettel logs
+It is the same retention every Zettel runtime keeps its logs by
+\(`DefaultRetention' in zettel/logging), so nothing Zettel logs
 outlives a few days anywhere.  Emacs opens each file per write, so a file
 removed here is simply created afresh by the next record written to it."
   :type 'integer
@@ -2683,7 +2683,7 @@ generations."
          ;; Sink failure cannot enter its own failed sink.  This emergency
          ;; message is therefore the sole permitted alternate output channel.
          (message "[zettel] LOG SINK FAILURE path=%s error=%S" path err)
-         (error "zettel log sink failure for %s: %S" path err))))))
+         (error "Zettel log sink failure for %s: %S" path err))))))
 
 (defun zettel-workspace--build-log-text (ws message)
   "Build the displayed log line for WS from the record's rendered MESSAGE.
@@ -2716,7 +2716,7 @@ at 71,425 records, and it scales with ALL workspace-scoped logging, not with
 any one noisy caller.")
 
 (defun zettel-workspace--workspace-log-buffer (ws)
-  "Return WS's workspace-owned live zettel log buffer.
+  "Return WS's workspace-owned live Zettel log buffer.
 The buffer is created through `zettel-workspace--create-buffer', which sets its
 permanent-local owner and attaches it through workspace.el's perspective
 boundary.  Its contents are an in-memory view only; the durable logfile
@@ -3078,7 +3078,7 @@ formatted message and the display text are not built."
 With ECHO nil, `inhibit-message' is bound so TEXT still lands in the
 *Messages* buffer (and, via the caller, the log file) but never flashes
 in the echo area / modeline.  This is the single chokepoint separating
-zettel's quiet sink from its loud one."
+Zettel's quiet sink from its loud one."
   (let ((inhibit-message (not echo)))
     (message "%s" text)))
 
@@ -3775,7 +3775,7 @@ A TIMER CALLBACK\='s ERROR NEVER REACHES THE LOG ON ITS OWN:
 `timer-event-handler' turns it into a *Messages* line nobody reads, which
 is how a switch whose activation died on \"Attempt to delete main window\"
 left only a composer on screen with nothing in the log to say why
-\(2026-11-20).  So an zettel timer entry point runs its body through
+\(2026-11-20).  So a Zettel timer entry point runs its body through
 here: the error is recorded through `zettel-workspace--error' as
 \"OPERATION-failed ws=WS cause=ERR\", and then signalled again unchanged,
 so the failure stays as loud as it was.  Answers FN\='s value."
@@ -4291,7 +4291,7 @@ Populated lazily on first call; remains nil until then.  Do not rely
 on this being set at load time.")
 
 (defun zettel-workspace-print-git-branch ()
-  "Print the git branch that was active when zettel config was loaded.
+  "Print the git branch that was active when Zettel config was loaded.
 Lazily computes and caches the value on first invocation."
   (interactive)
   (let ((cache-hit (not (null zettel-workspace-git-branch))))
@@ -4300,7 +4300,7 @@ Lazily computes and caches the value on first invocation."
             (zettel-workspace--git-string-quiet "rev-parse" "--abbrev-ref" "HEAD")))
     (zettel-workspace--log '(:zettel-workspace-central "process-wide logging and utility state") "print-git-branch: cache-hit={cache_hit} branch={branch}"
                       :cache_hit cache-hit :branch (prin1-to-string zettel-workspace-git-branch)))
-  (message "zettel loaded on branch: %s" zettel-workspace-git-branch))
+  (message "Zettel loaded on branch: %s" zettel-workspace-git-branch))
 
 (defvar zettel-workspace--path-canonical-cache nil
   "A `let'-bound memo table for `zettel-workspace--path-canonical', or nil.
@@ -4554,7 +4554,7 @@ log here would recursively create and append log lines."
     buf))
 
 (defun zettel-workspace--agent-panel-buffer-p (&optional buf)
-  "Return non-nil if BUF (default: current buffer) is an zettel buffer.
+  "Return non-nil if BUF (default: current buffer) is a Zettel buffer.
 Matches the input composer, webview, and workspace-owned live log buffer."
   (let ((name (buffer-name (or buf (current-buffer)))))
     (or (string-match-p zettel-workspace--input-buffer-re name)

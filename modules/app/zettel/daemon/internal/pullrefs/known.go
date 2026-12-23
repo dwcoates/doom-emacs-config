@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"strings"
 
-	"zettel/internal/mdinline"
+	"zettel/daemon/internal/mdinline"
 )
 
 // Ref is one pull request: pull request NUMBER of the repository it names.

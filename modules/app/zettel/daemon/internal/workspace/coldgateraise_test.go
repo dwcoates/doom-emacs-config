@@ -4,7 +4,7 @@ import (
 	"context"
 	"testing"
 
-	"zettel/internal/ids"
+	"zettel/daemon/internal/ids"
 )
 
 func TestColdGateRaiseAnsweredAutomatically(t *testing.T) {

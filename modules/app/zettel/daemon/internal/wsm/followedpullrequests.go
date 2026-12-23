@@ -4,8 +4,8 @@ import (
 	"context"
 	"database/sql"
 
-	"zettel/internal/dlog"
-	"zettel/internal/sqlrows"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/sqlrows"
 )
 
 // This file is how a FOLLOWER LEARNS ITS FOLLOWED WORKSPACE'S PULL REQUESTS:

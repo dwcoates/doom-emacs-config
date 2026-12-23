@@ -65,7 +65,7 @@ func TestTheFetchLockHelperThatCannotTakeTheLockSaysWhy(t *testing.T) {
 	code, stderr := runHelper(t, lock, "/bin/true")
 
 	// Assert.
-	if code != fetchLockHelperFailed || !strings.Contains(stderr, "zettel fetch lock: taking "+lock) {
+	if code != fetchLockHelperFailed || !strings.Contains(stderr, "Zettel fetch lock: taking "+lock) {
 		t.Fatalf("exit = %d, stderr %q; want the helper's failure naming the lock", code, stderr)
 	}
 }
@@ -79,7 +79,7 @@ func TestTheFetchLockHelperThatCannotFindGitSaysWhy(t *testing.T) {
 	code, stderr := runHelper(t, filepath.Join(dir, fetchLockName), missing)
 
 	// Assert.
-	if code != fetchLockHelperFailed || !strings.Contains(stderr, "zettel fetch lock: finding git \""+missing+"\"") {
+	if code != fetchLockHelperFailed || !strings.Contains(stderr, "Zettel fetch lock: finding git \""+missing+"\"") {
 		t.Fatalf("exit = %d, stderr %q; want the helper's failure naming the git", code, stderr)
 	}
 }

@@ -1,7 +1,7 @@
 package feed
 
 import (
-	"zettel/internal/figures"
+	"zettel/daemon/internal/figures"
 
 	"strings"
 	"testing"
@@ -9,8 +9,8 @@ import (
 	conversationv1 "zettel/proto/conversation/v1"
 	frontendv1 "zettel/proto/frontend/v1"
 
-	"zettel/internal/feedid"
-	"zettel/internal/ids"
+	"zettel/daemon/internal/feedid"
+	"zettel/daemon/internal/ids"
 )
 
 // THE PROSE FOLD: the daemon accumulates and re-pushes the whole row, so the

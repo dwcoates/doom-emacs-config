@@ -3,9 +3,9 @@ package feed
 import (
 	conversationv1 "zettel/proto/conversation/v1"
 
-	"zettel/internal/dlog"
-	"zettel/internal/freshinput"
-	"zettel/internal/ids"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/freshinput"
+	"zettel/daemon/internal/ids"
 )
 
 // HOW FULL THE CONTEXT WAS BEFORE A PROMPT (zettel.v1 RollbackPromptEntry

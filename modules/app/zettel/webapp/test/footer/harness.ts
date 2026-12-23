@@ -228,7 +228,7 @@ export function feedId(value: string): FeedId {
 }
 
 /** A cause line, as every fault status carries one. */
-const QUIET_CAUSE = { at: { atMs: 0n }, text: "zettel hit a fault" };
+const QUIET_CAUSE = { at: { atMs: 0n }, text: "Zettel hit a fault" };
 
 /**
  * The quietest legal activity for STATUSCASE: the account's usage, never

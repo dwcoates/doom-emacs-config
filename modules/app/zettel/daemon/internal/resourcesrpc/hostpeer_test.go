@@ -11,8 +11,8 @@ import (
 
 	rmv1 "zettel/proto/resourcemanager/v1"
 
-	"zettel/internal/dlog"
-	"zettel/internal/procmetrics"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/procmetrics"
 )
 
 // advertised is a daemon.addr naming address.

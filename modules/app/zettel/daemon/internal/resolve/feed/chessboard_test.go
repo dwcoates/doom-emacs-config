@@ -8,9 +8,9 @@ import (
 	conversationv1 "zettel/proto/conversation/v1"
 	frontendv1 "zettel/proto/frontend/v1"
 
-	"zettel/internal/chessboardrpc"
-	"zettel/internal/unconfigured"
-	"zettel/internal/unconfigured/unconfiguredtest"
+	"zettel/daemon/internal/chessboardrpc"
+	"zettel/daemon/internal/unconfigured"
+	"zettel/daemon/internal/unconfigured/unconfiguredtest"
 )
 
 // fakeChessBoards answers each session's bubble from a table the test sets,

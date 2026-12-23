@@ -10,9 +10,9 @@ import (
 	watcherv1 "zettel/proto/watcher/v1"
 	zettelv1 "zettel/proto/zettel/v1"
 
-	"zettel/internal/dlog"
-	"zettel/internal/ghrefs"
-	"zettel/internal/watcherpass"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ghrefs"
+	"zettel/daemon/internal/watcherpass"
 )
 
 // The agent API's GitHub merge-queue follows: a workspace's subscription to

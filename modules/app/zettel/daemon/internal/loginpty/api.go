@@ -32,8 +32,8 @@ import (
 
 	"github.com/creack/pty"
 
-	"zettel/internal/dlog"
-	"zettel/internal/envc"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/envc"
 )
 
 // EnvClaudeBin names the vendor binary the login pty runs. AGENTS.md pins it
@@ -116,7 +116,7 @@ func New(guard envc.VendorGuard, vendorBin string, log dlog.Logger, observer Obs
 		return nil, errors.New("loginpty: a logger is required")
 	}
 	if observer == nil {
-		return nil, errors.New("loginpty: an observer is required (a completed login begins zettel's session)")
+		return nil, errors.New("loginpty: an observer is required (a completed login begins Zettel's session)")
 	}
 	return newManager(guard, vendorBin, log, observer), nil
 }

@@ -53,7 +53,7 @@ Only the `evil-ex-search' highlight owns the overlay."
     (setq +dwc/evil-search-current-overlay nil)))
 
 (defun +dwc/evil-search-current-face-background ()
-  "Return the current match's background: zettel's one purple.
+  "Return the current match's background: Zettel's one purple.
 The purple status color the webapp paints its purple in, read from
 render-colors.json by `zettel-workspace-status--color-value'."
   (zettel-workspace-status--color-value "purple"))

@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"zettel/internal/dlog"
+	"zettel/daemon/internal/dlog"
 )
 
 // SLACK IS NEVER CALLED: every run is a fake `gns` that writes a scripted

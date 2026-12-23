@@ -10,10 +10,10 @@ import (
 
 	zettelv1 "zettel/proto/zettel/v1"
 
-	"zettel/internal/dlog"
-	"zettel/internal/workspace"
-	"zettel/internal/workspacesubs"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/workspace"
+	"zettel/daemon/internal/workspacesubs"
+	"zettel/daemon/internal/wsm"
 )
 
 // The agent API's workspace reads and follows: a workspace's status, and one

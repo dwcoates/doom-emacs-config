@@ -13,9 +13,9 @@ import (
 
 	newsdigestv1 "zettel/proto/newsdigest/v1"
 
-	"zettel/internal/dlog"
-	"zettel/internal/newsdigest"
-	"zettel/internal/stateroot"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/newsdigest"
+	"zettel/daemon/internal/stateroot"
 
 	_ "modernc.org/sqlite"
 )

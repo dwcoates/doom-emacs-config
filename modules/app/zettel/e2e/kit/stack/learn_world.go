@@ -18,7 +18,7 @@ import (
 	learnv1 "zettel/proto/learn/v1"
 	"zettel/proto/learn/v1/learnv1connect"
 
-	"zettel/integration/grantedclock"
+	"zettel/daemon/integration/grantedclock"
 )
 
 var learnProgram = &ProgramOnce{Name: "learn", Build: func() (string, error) {

@@ -5,7 +5,7 @@ import (
 	"reflect"
 	"testing"
 
-	"zettel/internal/dlog"
+	"zettel/daemon/internal/dlog"
 )
 
 // untoldStores are the two untold-notice tables through their public methods,

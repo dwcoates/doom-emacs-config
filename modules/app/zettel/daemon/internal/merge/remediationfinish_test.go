@@ -11,13 +11,13 @@ import (
 
 	conversationv1 "zettel/proto/conversation/v1"
 
-	"zettel/internal/desktopnotify"
-	"zettel/internal/dlog"
-	"zettel/internal/handovercheck"
-	"zettel/internal/ids"
-	"zettel/internal/resolve/sidebar"
-	"zettel/internal/semver"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/desktopnotify"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/handovercheck"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/resolve/sidebar"
+	"zettel/daemon/internal/semver"
+	"zettel/daemon/internal/wsm"
 )
 
 // The main branch's tip before and after the remediation lands.

@@ -11,7 +11,7 @@ import (
 	"fmt"
 	"os"
 
-	"zettel/integration/fakegit"
+	"zettel/daemon/integration/fakegit"
 )
 
 func main() {

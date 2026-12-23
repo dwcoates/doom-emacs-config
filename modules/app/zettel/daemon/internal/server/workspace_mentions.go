@@ -11,7 +11,7 @@ import (
 	zettelv1 "zettel/proto/zettel/v1"
 	"zettel/protohelpers/rosterwalk"
 
-	"zettel/internal/dlog"
+	"zettel/daemon/internal/dlog"
 )
 
 // WatchWorkspaceMentions serves one page's workspace mention targets: the

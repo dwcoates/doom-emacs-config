@@ -12,8 +12,8 @@ import (
 
 	"connectrpc.com/connect"
 
-	"zettel/internal/h2cclient/h2ctest"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/h2cclient/h2ctest"
+	"zettel/daemon/internal/wsm"
 )
 
 // fakeLearn answers each call with what the test set.

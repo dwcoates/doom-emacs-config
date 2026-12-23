@@ -1,6 +1,6 @@
 // Package emacsapp is the one parse of the requirements manifest's `emacs`
 // entry for the app bundle the installer puts on a platform. The daemon
-// (zettel/internal/emacsapp) puts that app's Emacs first on every merge
+// (zettel/daemon/internal/emacsapp) puts that app's Emacs first on every merge
 // gate's PATH, and the test runner (internal/reuse) on its own.
 package emacsapp
 

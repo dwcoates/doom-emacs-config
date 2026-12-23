@@ -2,7 +2,7 @@ package harness
 
 import (
 	"testing"
-	"zettel/internal/h2cclient"
+	"zettel/daemon/internal/h2cclient"
 
 	"zettel/proto/zettel/v1/zettelv1connect"
 )

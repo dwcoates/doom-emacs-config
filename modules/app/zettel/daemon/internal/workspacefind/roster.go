@@ -6,8 +6,8 @@ import (
 	frontendv1 "zettel/proto/frontend/v1"
 	"zettel/protohelpers/rosterwalk"
 
-	"zettel/internal/protoarm"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/protoarm"
+	"zettel/daemon/internal/wsm"
 )
 
 // Section is the roster section a workspace's row is drawn in.

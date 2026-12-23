@@ -11,7 +11,7 @@ import (
 	"slices"
 	"testing"
 
-	"zettel/internal/composermentions"
+	"zettel/daemon/internal/composermentions"
 )
 
 // slashWordVocab is proto/vocab/slash-word.json, the one rule the daemon, the

@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"zettel/internal/semver"
+	"zettel/daemon/internal/semver"
 )
 
 // beginFinish records workspace "remedy"'s finish of REPO at AT.

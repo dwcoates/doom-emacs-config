@@ -1076,7 +1076,7 @@ generalized wording; the frontend-state live-branch guard dies with the
 decoder; teal dies (palette contracts to five, cross-system);
 log/diagnostic prose kept and reworded lazily.
 
-### HIBERNATION LEAVES THE CONTRACT ENTIRELY — an zettel implementation detail; revival is implicit
+### HIBERNATION LEAVES THE CONTRACT ENTIRELY — a zettel implementation detail; revival is implicit
 
 **The user's ruling.** "I'm not sure that emacs should know about
 hibernation at all… all the useful information that's practically cared
@@ -6652,7 +6652,7 @@ the two corrections above.
   third face" sentence is gone. Arm set unchanged (26 empty arms); `none`
   re-described as "registered, no session ever created".
 - Kept, marked for stage 3a: `nav_dir` and `folded` — UI preference the
-  daemon holds only if an `zettel.v1` verb tells it; else deleted or made
+  daemon holds only if a `zettel.v1` verb tells it; else deleted or made
   webview-local there.
 
 **Why, in the user's terms.** "Looks good", with the `RosterSection` reuse.

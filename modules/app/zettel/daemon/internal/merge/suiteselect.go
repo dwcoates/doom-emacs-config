@@ -358,7 +358,7 @@ func SelectSuites(paths []string) SuiteSelection {
 	}
 	suites := inRosterOrder(selected)
 	if len(suites) == 0 {
-		return SuiteSelection{Reason: fmt.Sprintf("%s select no suite: documentation, or paths outside zettel that no suite reads", namePaths(paths))}
+		return SuiteSelection{Reason: fmt.Sprintf("%s select no suite: documentation, or paths outside Zettel that no suite reads", namePaths(paths))}
 	}
 	return SuiteSelection{Suites: suites,
 		Reason: fmt.Sprintf("%s select %s", namePaths(paths), strings.Join(suites, ", "))}

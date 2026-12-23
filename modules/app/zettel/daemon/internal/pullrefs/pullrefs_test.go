@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"zettel/internal/usersetup"
+	"zettel/daemon/internal/usersetup"
 )
 
 var work = Target{Owner: "ChessCom", Repo: "explanation-engine"}

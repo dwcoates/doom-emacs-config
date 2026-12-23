@@ -9,9 +9,9 @@ import (
 	"strings"
 	"time"
 
-	"zettel/internal/dlog"
-	"zettel/internal/sqlrows"
-	"zettel/internal/worktreedir"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/sqlrows"
+	"zettel/daemon/internal/worktreedir"
 )
 
 // EVERY SPACE IS ITS LEAD'S ROW (stage 1 of the spaces plan,

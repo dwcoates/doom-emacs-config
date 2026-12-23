@@ -14,7 +14,7 @@ import (
 	"time"
 	"zettel/logging/hostpower"
 
-	"zettel/internal/dlog"
+	"zettel/daemon/internal/dlog"
 )
 
 // darwinHost is macOS's Host: pmset for the power settings, the energy mode

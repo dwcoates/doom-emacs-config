@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"zettel/integration/harness"
+	"zettel/daemon/integration/harness"
 	shimv1 "zettel/proto/shim/v1"
 )
 

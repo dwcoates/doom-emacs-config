@@ -12,11 +12,11 @@ import (
 
 	shimv1 "zettel/proto/shim/v1"
 
-	"zettel/internal/bringup"
-	"zettel/internal/dlog"
-	"zettel/internal/ids"
-	"zettel/internal/shimclient"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/bringup"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/shimclient"
+	"zettel/daemon/internal/wsm"
 )
 
 // parkedSession is a session stood down while idle: the one park.

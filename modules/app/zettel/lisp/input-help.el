@@ -199,7 +199,7 @@
                 (zettel-workspace-fullscreen-and-focus "Focus the composer, or maximize a window that is not an agent's.")
                 (zettel-workspace-toggle-fullscreen-mode "Hide the sidebar and show the tab bar, or bring the sidebar back.")
                 (zettel-workspace-copy-reference "Copy the current file and line as a reference.")
-                (zettel-workspace-popup-quit "Close an zettel popup, like this one.")
+                (zettel-workspace-popup-quit "Close a Zettel popup, like this one.")
                 (quit-window "Close the workspace-opening progress buffer.")))
     ;; ---- Agent commands ----
     (:id explain
@@ -292,7 +292,7 @@
      :bindings ((zettel-workspace-set-log-file-level "Set the log file's level.")
                 (zettel-workspace-toggle-debug "Show or hide debug logging in *Messages*.")
                 (zettel-workspace-toggle-verbose-to-disk "Write verbose logging to the log file, or stop.")
-                (zettel-workspace-reload-config "Reload zettel's config.")
+                (zettel-workspace-reload-config "Reload Zettel's config.")
                 (zettel-workspace-revert-and-eval-buffer "Revert this buffer from disk, then evaluate it as Elisp.")))
     ;; ---- Settings ----
     (:id settings
@@ -305,7 +305,7 @@
      :features ("Click a key to change or remove it, and + to add one; a key is any sequence of keys, ended by ESC."
                 "A changed command shows changed, and reset puts its keys back."
                 "Changes are saved in ~/zettel/settings.eld and laid over the defaults at every start.")))
-  "Every topic of zettel's help, in menu order.
+  "Every topic of Zettel's help, in menu order.
 Each is a plist: `:id' (a symbol), `:group' (the menu's submenu),
 `:title' (the menu item's label and the popup's heading), `:keymaps' (the
 keymap variables its keys are read from beside the global and leader
@@ -317,7 +317,7 @@ keymaps when the popup opens, and each VARIABLE whose value shapes what
 COMMAND does is shown with its current value.  `:features' are lines
 describing what goes with those keys.
 
-Every binding zettel sets is in a topic, or in
+Every binding Zettel sets is in a topic, or in
 `zettel-workspace-input-help-unlisted-commands': test-input-help.el scans every
 binding form of the module and every one of its keymaps.")
 
@@ -331,7 +331,7 @@ binding form of the module and every one of its keymaps.")
     (zettel-workspace-prompt-evil-paste-after . "Evil's p in a creation prompt's minibuffer, not the composer, described in USER-GUIDE.md")
     (zettel-workspace-prompt-evil-paste-before . "Evil's P in a creation prompt's minibuffer, not the composer, described in USER-GUIDE.md")
     (zettel-workspace-verbs-name-minibuffer-exit . "RET in a creation's name minibuffer, not the composer, which checks the name with the daemon before it closes"))
-  "Commands zettel binds that no help topic lists, each with why.")
+  "Commands Zettel binds that no help topic lists, each with why.")
 
 (defconst zettel-workspace-input-help-button-background "#202020"
   "A help button's fill: a little darker than the sidebar's selected row.
@@ -685,7 +685,7 @@ Its lines wrap at word boundaries, each under its own column."
     buf))
 
 (defun zettel-workspace-input-help-show (id)
-  "Show help topic ID's keys and features in the shared zettel popup."
+  "Show help topic ID's keys and features in the shared Zettel popup."
   (let* ((topic (zettel-workspace--input-help-topic :id id))
          (buf (zettel-workspace--input-help-buffer topic (zettel-workspace--input-help-binding-context topic))))
     (zettel-workspace--log zettel-workspace-input-help--log-scope "elisp.input-help.show: id={id} buffer={buffer}"
@@ -699,7 +699,7 @@ Its lines wrap at word boundaries, each under its own column."
 (defun zettel-workspace-input-help (choice)
   "Show the help topic CHOICE names, read with completion as GROUP: TITLE."
   (interactive
-   (list (completing-read "zettel help: "
+   (list (completing-read "Zettel help: "
                           (mapcar #'zettel-workspace--input-help-choice zettel-workspace-input-help-topics)
                           nil t)))
   (zettel-workspace-input-help-show

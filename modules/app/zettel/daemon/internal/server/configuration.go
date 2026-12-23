@@ -7,9 +7,9 @@ import (
 
 	zettelv1 "zettel/proto/zettel/v1"
 
-	"zettel/internal/configmonitor"
-	"zettel/internal/dlog"
-	"zettel/internal/ids"
+	"zettel/daemon/internal/configmonitor"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ids"
 )
 
 // ConfigurationMonitor is the server's view of the Configuration Monitor

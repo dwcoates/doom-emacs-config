@@ -10,10 +10,10 @@ import (
 	"zettel/logging/logsite"
 	conversationv1 "zettel/proto/conversation/v1"
 
-	"zettel/internal/dlog"
-	"zettel/internal/ids"
-	"zettel/internal/logsites"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/logsites"
+	"zettel/daemon/internal/wsm"
 )
 
 // THE ON-DEMAND PRODUCTION RUN (zettel.v1.RunProductionCheck). A run tells

@@ -7,7 +7,7 @@ import (
 	conversationv1 "zettel/proto/conversation/v1"
 	frontendv1 "zettel/proto/frontend/v1"
 
-	"zettel/internal/resolve/holds"
+	"zettel/daemon/internal/resolve/holds"
 )
 
 func TestIngressPromptDrawsTheBodyItsDrawerResolves(t *testing.T) {

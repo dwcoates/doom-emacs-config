@@ -2648,7 +2648,7 @@ states none:
   `headless.Request.Tools`, which it must name. Only the IPO outlook is this
   kind today.
 
-When an agent adds a headless call to an Zettel backend, it asks the user
+When an agent adds a headless call to a Zettel backend, it asks the user
 which kind the call is, and never picks one itself.
 
 ## Workspace naming: one call, and a fork brings its conversation

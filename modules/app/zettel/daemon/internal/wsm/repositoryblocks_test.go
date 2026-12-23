@@ -6,7 +6,7 @@ import (
 	"slices"
 	"testing"
 
-	"zettel/internal/dlog"
+	"zettel/daemon/internal/dlog"
 )
 
 // blockFamily registers a parent in repository "a" with one child in each of

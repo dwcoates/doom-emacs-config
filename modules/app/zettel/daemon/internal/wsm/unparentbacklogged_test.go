@@ -4,7 +4,7 @@ import (
 	"context"
 	"testing"
 
-	"zettel/internal/dlog"
+	"zettel/daemon/internal/dlog"
 )
 
 // backloggedChildrenFixture is a layout-233 file holding a shown parent, a

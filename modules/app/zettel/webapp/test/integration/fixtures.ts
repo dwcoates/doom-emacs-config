@@ -1904,7 +1904,7 @@ export const accountUsage = (overage?: FooterAllowanceArm, weekly?: FooterAllowa
 /** Every line a status can show besides the usage, by the arm the cell stamps, with a complete payload. */
 export const FOOTER_LINES: Record<string, object> = {
   sentence: { text: "Moved the footer's stall detail into its own row." },
-  cause: { text: "zettel lost this workspace's agent" },
+  cause: { text: "Zettel lost this workspace's agent" },
   vendorSilence: { response: { case: "stalled", value: { lastHeard: { text: "thinking" } } } },
   wakeup: { wakeAtMs: 60_000n, reason: { text: "the cron fires" } },
   interrupting: {},

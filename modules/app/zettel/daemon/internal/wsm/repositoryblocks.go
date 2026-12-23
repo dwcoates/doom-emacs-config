@@ -8,9 +8,9 @@ import (
 	"slices"
 	"sort"
 
-	"zettel/internal/dlog"
-	"zettel/internal/ids"
-	"zettel/internal/sqlrows"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/sqlrows"
 )
 
 // REPOSITORY BLOCKS (owner ruling, 2026-11-09; zettel.v1

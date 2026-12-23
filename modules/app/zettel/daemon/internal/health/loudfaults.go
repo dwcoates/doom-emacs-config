@@ -5,9 +5,9 @@ import (
 
 	zettelv1 "zettel/proto/zettel/v1"
 
-	"zettel/internal/dlog"
-	"zettel/internal/ids"
-	"zettel/internal/publish"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/publish"
 )
 
 // THE DAEMON'S STANDING LOUD FAULTS, as Emacs is told them (owner request,

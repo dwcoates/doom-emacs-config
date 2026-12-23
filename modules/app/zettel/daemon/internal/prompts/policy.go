@@ -5,7 +5,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"zettel/internal/dirpath"
+	"zettel/daemon/internal/dirpath"
 )
 
 // A REPOSITORY DEFINES ITS OWN ONE-SHOT AND MERGE POLICY, in files in its own

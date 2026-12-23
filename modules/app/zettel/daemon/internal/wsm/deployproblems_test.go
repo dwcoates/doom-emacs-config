@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"zettel/internal/dlog"
+	"zettel/daemon/internal/dlog"
 )
 
 var sinkWarning = ProblemKey{Operation: "zettel.elisp-core-log-central-fallback", Message: "elisp.core.log-central-fallback"}

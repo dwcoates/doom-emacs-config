@@ -11,7 +11,7 @@ import (
 	"strconv"
 	"strings"
 
-	"zettel/internal/dlog"
+	"zettel/daemon/internal/dlog"
 )
 
 // A FAILED DEPLOY ROLLS BACK (owner ruling, 2026-09-28). Before the install

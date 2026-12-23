@@ -11,10 +11,10 @@ import (
 	watcherv1 "zettel/proto/watcher/v1"
 	zettelv1 "zettel/proto/zettel/v1"
 
-	"zettel/internal/dlog"
-	"zettel/internal/ghrefs"
-	"zettel/internal/watcherpass"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ghrefs"
+	"zettel/daemon/internal/watcherpass"
+	"zettel/daemon/internal/wsm"
 )
 
 // The agent API's pull-request follows: a workspace's subscription to a

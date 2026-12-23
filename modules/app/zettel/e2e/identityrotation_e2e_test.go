@@ -65,7 +65,7 @@ import (
 
 	"connectrpc.com/connect"
 
-	"zettel/integration/harness"
+	"zettel/daemon/integration/harness"
 )
 
 // awaitClearedSeparations opens (or re-opens) the workspace's root feed and

@@ -9,9 +9,9 @@ import (
 
 	"zettel/logging/buildreport"
 
-	"zettel/internal/dlog"
-	"zettel/internal/stateroot"
-	"zettel/internal/tempdirs/tempdirstest"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/stateroot"
+	"zettel/daemon/internal/tempdirs/tempdirstest"
 )
 
 // shortDir is a directory whose path fits a unix socket's length limit.

@@ -7,11 +7,11 @@ import (
 
 	frontendv1 "zettel/proto/frontend/v1"
 
-	"zettel/internal/dlog"
-	"zettel/internal/feedid"
-	"zettel/internal/ids"
-	"zettel/internal/mergetab"
-	"zettel/internal/promptqueue"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/feedid"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/mergetab"
+	"zettel/daemon/internal/promptqueue"
 )
 
 // conflictHeld starts a merge whose rebase conflicts and holds it in its

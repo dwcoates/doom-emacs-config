@@ -7,10 +7,10 @@ import (
 	conversationv1 "zettel/proto/conversation/v1"
 	frontendv1 "zettel/proto/frontend/v1"
 
-	"zettel/internal/claudesettings"
-	"zettel/internal/dlog"
-	"zettel/internal/effortlevel"
-	"zettel/internal/ids"
+	"zettel/daemon/internal/claudesettings"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/effortlevel"
+	"zettel/daemon/internal/ids"
 )
 
 // THE EFFORT SELECTOR (topbar.proto TopbarEffortSelector; design record

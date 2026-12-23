@@ -65,7 +65,7 @@ final class Driver: NSObject, WKNavigationDelegate {
     window = NSWindow(contentRect: NSRect(x: 40, y: 40, width: 1100, height: 900),
                       styleMask: [.titled], backing: .buffered, defer: false)
     super.init()
-    window.title = "zettel page retention"
+    window.title = "Zettel page retention"
     window.contentView = web
     window.orderFrontRegardless()
   }

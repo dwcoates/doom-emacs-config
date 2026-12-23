@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"zettel/integration/grantedclock"
-	"zettel/integration/harness"
+	"zettel/daemon/integration/grantedclock"
+	"zettel/daemon/integration/harness"
 )
 
 // A STAND-IN REPORTS WHAT A TEST WAITS FOR; THE TEST NEVER POLLS FOR IT (the

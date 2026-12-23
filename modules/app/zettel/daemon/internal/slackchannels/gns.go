@@ -7,7 +7,7 @@ import (
 
 	zettelv1 "zettel/proto/zettel/v1"
 
-	"zettel/internal/gnsclient"
+	"zettel/daemon/internal/gnsclient"
 )
 
 // ChannelLister reads the GNS login's channels (gnsclient.Client), the

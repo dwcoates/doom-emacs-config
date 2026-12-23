@@ -8,8 +8,8 @@ import (
 	"zettel/logging/logsite"
 	frontendv1 "zettel/proto/frontend/v1"
 
-	"zettel/internal/dlog"
-	"zettel/internal/resolve/footer"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/resolve/footer"
 )
 
 // This file is a running merge's FOOTER FACTS: the step it is on (the merging

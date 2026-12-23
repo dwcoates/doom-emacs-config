@@ -4,8 +4,8 @@ import (
 	"context"
 	"fmt"
 
-	"zettel/integration/grantedclock"
-	"zettel/integration/harness"
+	"zettel/daemon/integration/grantedclock"
+	"zettel/daemon/integration/harness"
 )
 
 // AwaitPIDsGone waits, on each one's kernel exit event, for every process in

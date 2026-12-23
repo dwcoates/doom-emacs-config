@@ -9,8 +9,8 @@ import (
 
 	zettelv1 "zettel/proto/zettel/v1"
 
-	"zettel/internal/desktopnotify"
-	"zettel/internal/ids"
+	"zettel/daemon/internal/desktopnotify"
+	"zettel/daemon/internal/ids"
 )
 
 // unfocusedEditor is the focus an Emacs stream in these tests connects with.

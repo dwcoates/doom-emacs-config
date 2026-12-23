@@ -25,11 +25,11 @@ import (
 	"fmt"
 	"strings"
 
-	"zettel/internal/dlog"
-	"zettel/internal/ids"
-	"zettel/internal/prompts"
-	"zettel/internal/textline"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/prompts"
+	"zettel/daemon/internal/textline"
+	"zettel/daemon/internal/wsm"
 )
 
 // BriefOwed is the note a prompt to a workspace with no summary closes with.

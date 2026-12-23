@@ -6,12 +6,12 @@ import (
 	"strings"
 	"sync"
 
-	"zettel/internal/codespans"
-	"zettel/internal/dlog"
-	"zettel/internal/externalbrowser"
-	"zettel/internal/ids"
-	"zettel/internal/mdinline"
-	"zettel/internal/prose"
+	"zettel/daemon/internal/codespans"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/externalbrowser"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/mdinline"
+	"zettel/daemon/internal/prose"
 
 	frontendv1 "zettel/proto/frontend/v1"
 )

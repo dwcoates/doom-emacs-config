@@ -4,11 +4,11 @@ import (
 	"context"
 	"errors"
 	"testing"
-	"zettel/internal/vendorcall"
+	"zettel/daemon/internal/vendorcall"
 
-	"zettel/internal/envc"
-	"zettel/internal/headless"
-	"zettel/internal/prompts"
+	"zettel/daemon/internal/envc"
+	"zettel/daemon/internal/headless"
+	"zettel/daemon/internal/prompts"
 )
 
 // routingBrief is the loaded brief every vendor-judge subject is served, so no

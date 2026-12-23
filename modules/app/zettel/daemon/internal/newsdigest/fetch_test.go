@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"zettel/internal/envc"
+	"zettel/daemon/internal/envc"
 )
 
 // serve answers every request with handler, for the test's lifetime.

@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"zettel/reposcans/internal/sourcescan"
+	"zettel/daemon/reposcans/internal/sourcescan"
 )
 
 // internalPromptoriginDir is the package these rules hold, under the daemon module's root.

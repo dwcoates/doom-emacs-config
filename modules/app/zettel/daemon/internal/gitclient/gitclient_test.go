@@ -14,7 +14,7 @@ import (
 	"testing"
 	"time"
 
-	"zettel/internal/dlog"
+	"zettel/daemon/internal/dlog"
 	"zettel/logging/logsite"
 )
 
@@ -3481,7 +3481,7 @@ func TestCommitPathAnswersTheReadBackSha(t *testing.T) {
 func TestCommitPathFailureCarriesGitsEvidence(t *testing.T) {
 	// Arrange.
 	git, _ := newTestClient(t)
-	newFakeGit(t, fails(1, "[merge-queue] REFUSED: master moves only through the zettel merge queue.\n"))
+	newFakeGit(t, fails(1, "[merge-queue] REFUSED: master moves only through the Zettel merge queue.\n"))
 
 	// Act.
 	_, err := git.CommitPath(context.Background(), "/repo", "/repo/a.md", "update a")

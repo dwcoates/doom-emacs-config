@@ -19,11 +19,11 @@ import (
 	loginv1 "zettel/proto/login/v1"
 	"zettel/proto/login/v1/loginv1connect"
 
-	"zettel/internal/dlog"
-	"zettel/internal/h2cserver"
-	"zettel/internal/inflight"
-	"zettel/internal/loginpty"
-	"zettel/internal/servicemain"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/h2cserver"
+	"zettel/daemon/internal/inflight"
+	"zettel/daemon/internal/loginpty"
+	"zettel/daemon/internal/servicemain"
 )
 
 // EnvSocket overrides the service socket's default path, so a test harness

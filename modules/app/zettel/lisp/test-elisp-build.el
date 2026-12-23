@@ -105,7 +105,7 @@ Every module in ABSENT is named by config.el but gets no file."
 
 (defconst zettel-workspace-test-eb--real-undefined-functions
   (symbol-function 'zettel-workspace--elisp-undefined-functions)
-  "The real collector of zettel functions no loaded file defines.")
+  "The real collector of Zettel functions no loaded file defines.")
 
 (defvar zettel-workspace-test-eb--retirable []
   "The symbols a case lets the retirement reach.
@@ -706,7 +706,7 @@ propagates."
         (should (equal loads-at-record '(0)))))))
 
 (ert-deftest zettel-workspace-test-eb-reload-if-stale-calls-nothing-by-name-after-the-reload ()
-  "A reload that leaves every zettel function broken still answers reloaded."
+  "A reload that leaves every Zettel function broken still answers reloaded."
   (zettel-workspace-test-eb--with-harness
     (zettel-workspace-test-eb--with-root root
       ;; Arrange
@@ -878,7 +878,7 @@ value."
                  (cdar (zettel-workspace-test-eb--logged :error "elisp.elisp-build.default-unevaluable"))))))))
 
 (defcustom zettel-workspace-test-eb--option "old"
-  "An zettel option the snapshot cases change the default of."
+  "A Zettel option the snapshot cases change the default of."
   :type 'string
   :group 'zettel-workspace)
 
@@ -902,7 +902,7 @@ does."
   (put 'zettel-workspace-test-eb--option 'standard-value (list (list 'quote default))))
 
 (ert-deftest zettel-workspace-test-eb-defaults-snapshot-holds-each-options-default ()
-  "The snapshot holds every zettel option with its declared default evaluated."
+  "The snapshot holds every Zettel option with its declared default evaluated."
   (zettel-workspace-test-eb--with-harness
     (zettel-workspace-test-eb--with-option "set by hand"
       ;; Act
@@ -912,7 +912,7 @@ does."
                        '(zettel-workspace-test-eb--option . "old")))))))
 
 (ert-deftest zettel-workspace-test-eb-defaults-snapshot-holds-no-other-packages-option ()
-  "An option outside zettel is never in the snapshot."
+  "An option outside Zettel is never in the snapshot."
   (zettel-workspace-test-eb--with-harness
     ;; Act
     (let ((snapshot (zettel-workspace--elisp-defaults-snapshot)))
@@ -1007,7 +1007,7 @@ INFO, the failure at ERROR."
 ;; new build's definitions would stand.
 
 (defun zettel-workspace-test-eb--break-zettel ()
-  "Make every fbound zettel symbol signal when called; answer what each held.
+  "Make every fbound Zettel symbol signal when called; answer what each held.
 Answers ((SYMBOL . DEFINITION) ...) for restoring them."
   (let (saved)
     (mapatoms (lambda (symbol)
@@ -1384,7 +1384,7 @@ default."
   (and (memq timer timer-list) t))
 
 (ert-deftest zettel-workspace-test-eb-retire-unbinds-a-function-no-file-defines ()
-  "An zettel function no loaded file defines is unbound by the retirement."
+  "A Zettel function no loaded file defines is unbound by the retirement."
   (zettel-workspace-test-eb--with-retirable '(zettel-workspace-test-eb--orphan)
     ;; Arrange
     (zettel-workspace-test-eb--define-orphan 'zettel-workspace-test-eb--orphan)
@@ -1426,7 +1426,7 @@ stay."
         (cancel-timer kept)))))
 
 (ert-deftest zettel-workspace-test-eb-retire-keeps-a-function-a-loaded-file-defines ()
-  "An zettel function a loaded file defines stays defined and on its hook."
+  "A Zettel function a loaded file defines stays defined and on its hook."
   (zettel-workspace-test-eb--with-root root
     (zettel-workspace-test-eb--with-retirable '(zettel-workspace-test-eb--file-defined)
       ;; Arrange
@@ -1446,7 +1446,7 @@ stay."
           (setq load-history (assoc-delete-all file load-history)))))))
 
 (ert-deftest zettel-workspace-test-eb-retire-keeps-an-unprefixed-function-no-file-defines ()
-  "A function outside the zettel prefix is kept though no loaded file defines it."
+  "A function outside the Zettel prefix is kept though no loaded file defines it."
   (zettel-workspace-test-eb--with-retirable '(test-eb-unprefixed--orphan)
     ;; Arrange
     (zettel-workspace-test-eb--define-orphan 'test-eb-unprefixed--orphan)
@@ -1515,7 +1515,7 @@ INFO."
         ;; Assert
         (should (equal (list (zettel-workspace-test-eb--logged :log "elisp.elisp-build.retire")
                              (zettel-workspace-test-eb--logged :info "elisp.elisp-build.retire"))
-                       '(((:log . "elisp.elisp-build.retired-none reason=every zettel function is defined by a loaded file"))
+                       '(((:log . "elisp.elisp-build.retired-none reason=every Zettel function is defined by a loaded file"))
                          nil)))))))
 
 (provide 'test-elisp-build)

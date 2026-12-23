@@ -24,8 +24,8 @@ import (
 	"time"
 	"zettel/logging/childgroup"
 
-	"zettel/internal/childproc"
-	"zettel/internal/dlog"
+	"zettel/daemon/internal/childproc"
+	"zettel/daemon/internal/dlog"
 )
 
 // Runner runs a script in a directory. It is stateless beyond its logger, so

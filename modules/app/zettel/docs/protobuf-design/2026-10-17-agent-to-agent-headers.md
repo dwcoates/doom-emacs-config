@@ -10,7 +10,7 @@ their border and to be marked by their header alone:
   - Never the vendor's socket path (`uds:/tmp/cc-socks/<pid>.sock`).
   - Never the vendor's per-process session suffix (`fix-flaky-3a`).
 - The name is the Zettel WORKSPACE name, the one the sidebar shows.
-- A sender that is genuinely not an Zettel workspace shows its vendor session name.
+- A sender that is genuinely not a Zettel workspace shows its vendor session name.
   - That fallback is an explicit typed case in the proto, never a silent default.
 
 ## Core design principles

@@ -11,10 +11,10 @@ import (
 
 	"zettel/logging/sockethold"
 
-	"zettel/internal/daemonaddr"
-	"zettel/internal/dlog"
-	"zettel/internal/ids"
-	"zettel/internal/server"
+	"zettel/daemon/internal/daemonaddr"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/server"
 )
 
 // holderDaemonSocket is the name the daemon's holder holds the shared

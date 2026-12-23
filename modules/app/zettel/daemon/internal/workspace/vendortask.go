@@ -7,9 +7,9 @@ import (
 	conversationv1 "zettel/proto/conversation/v1"
 	shimv1 "zettel/proto/shim/v1"
 
-	"zettel/internal/ids"
-	"zettel/internal/resolve/feed"
-	"zettel/internal/shimclient"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/resolve/feed"
+	"zettel/daemon/internal/shimclient"
 )
 
 // THE FEED'S VENDOR TASK SOURCE (feed.VendorTaskSource): which agent of a

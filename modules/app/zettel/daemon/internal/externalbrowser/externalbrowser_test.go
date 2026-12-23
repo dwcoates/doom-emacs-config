@@ -13,11 +13,11 @@ import (
 	"testing"
 	"time"
 
-	"zettel/internal/dlog"
-	"zettel/internal/externalbrowser"
-	"zettel/internal/unconfigured"
-	"zettel/internal/unconfigured/unconfiguredtest"
-	"zettel/internal/usersetup"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/externalbrowser"
+	"zettel/daemon/internal/unconfigured"
+	"zettel/daemon/internal/unconfigured/unconfiguredtest"
+	"zettel/daemon/internal/usersetup"
 )
 
 func TestValidate(t *testing.T) {

@@ -84,7 +84,7 @@ func TestAnExternalSessionsFileIsNotWatched(t *testing.T) {
 
 	// Assert.
 	if _, watched := h.sc.watchers[path]; watched {
-		t.Fatal("a session run outside zettel is watched")
+		t.Fatal("a session run outside Zettel is watched")
 	}
 }
 

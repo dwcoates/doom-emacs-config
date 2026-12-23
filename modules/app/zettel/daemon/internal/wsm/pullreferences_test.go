@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"zettel/internal/pullrefs"
+	"zettel/daemon/internal/pullrefs"
 )
 
 var (

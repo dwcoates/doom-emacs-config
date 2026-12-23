@@ -4,7 +4,7 @@ import (
 	"context"
 	"testing"
 
-	"zettel/internal/dlog"
+	"zettel/daemon/internal/dlog"
 )
 
 func TestRegisteredLeads(t *testing.T) {

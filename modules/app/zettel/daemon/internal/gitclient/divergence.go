@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"strings"
 
-	"zettel/internal/dlog"
+	"zettel/daemon/internal/dlog"
 )
 
 // Upstream is the remote branch a local branch tracks.

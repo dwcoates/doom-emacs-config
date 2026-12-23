@@ -6,7 +6,7 @@ import (
 	"errors"
 	"fmt"
 
-	"zettel/internal/dlog"
+	"zettel/daemon/internal/dlog"
 )
 
 // FILING A WORKSPACE INTO A SPACE (stage 3 of the spaces plan, rulings B18

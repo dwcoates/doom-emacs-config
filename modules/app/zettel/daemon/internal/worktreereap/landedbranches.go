@@ -3,10 +3,10 @@ package worktreereap
 import (
 	"context"
 
-	"zettel/internal/dlog"
-	"zettel/internal/gitclient"
-	"zettel/internal/landedbranch"
-	"zettel/internal/wsrecord"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/gitclient"
+	"zettel/daemon/internal/landedbranch"
+	"zettel/daemon/internal/wsrecord"
 	"zettel/logging/logsite"
 )
 

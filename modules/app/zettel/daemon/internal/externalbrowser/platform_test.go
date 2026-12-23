@@ -7,9 +7,9 @@ import (
 	"reflect"
 	"testing"
 
-	"zettel/internal/dlog"
-	"zettel/internal/externalbrowser"
-	"zettel/internal/unconfigured"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/externalbrowser"
+	"zettel/daemon/internal/unconfigured"
 )
 
 func TestPlatformFor(t *testing.T) {
@@ -21,7 +21,7 @@ func TestPlatformFor(t *testing.T) {
 	}{
 		{name: "macOS raises Chrome with osascript", goos: "darwin", want: externalbrowser.Darwin},
 		{name: "Linux hands the url to google-chrome and raises nothing", goos: "linux", want: externalbrowser.Linux},
-		{name: "a platform zettel does not run on is refused", goos: "windows", wantErr: true},
+		{name: "a platform Zettel does not run on is refused", goos: "windows", wantErr: true},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {

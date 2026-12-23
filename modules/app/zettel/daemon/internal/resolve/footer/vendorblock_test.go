@@ -6,10 +6,10 @@ import (
 
 	conversationv1 "zettel/proto/conversation/v1"
 
-	"zettel/internal/health"
-	"zettel/internal/ids"
-	"zettel/internal/ratelimittest"
-	"zettel/internal/shimclient"
+	"zettel/daemon/internal/health"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/ratelimittest"
+	"zettel/daemon/internal/shimclient"
 )
 
 // servesRecorder collects the vendor-serves edges the resolver tells.
@@ -99,7 +99,7 @@ func TestVendorBlockIsFalseWhileZettelsRetryIsScheduled(t *testing.T) {
 
 	// Assert: a prompt sent now is the retry, so nothing holds it.
 	if ok {
-		t.Fatalf("VendorBlock = (%q, true) while zettel's retry is scheduled", got)
+		t.Fatalf("VendorBlock = (%q, true) while Zettel's retry is scheduled", got)
 	}
 }
 
@@ -152,7 +152,7 @@ func TestTheVendorServesEdgeIsToldOnEveryFactThatLiftsTheBlock(t *testing.T) {
 			want:  string(testWS) + ":" + VendorBlockAPIRetrying,
 		},
 		{
-			name:  "zettel scheduling its own retry lifts a usage limit",
+			name:  "Zettel scheduling its own retry lifts a usage limit",
 			stand: usageLimited,
 			lift: func(h *harness) {
 				h.r.OnSessionUpdate(testWS, vendorRetryScheduled(1, instant.Add(time.Hour), "usage limit reached"))

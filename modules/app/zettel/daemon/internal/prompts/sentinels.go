@@ -3,7 +3,7 @@ package prompts
 import (
 	"fmt"
 	"strings"
-	"zettel/internal/dlog"
+	"zettel/daemon/internal/dlog"
 )
 
 // The metaprompt sentinels, pinned by ARCHITECTURE.md "Cross-system literals

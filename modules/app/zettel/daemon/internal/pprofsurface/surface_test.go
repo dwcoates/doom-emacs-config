@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"zettel/internal/dlog"
+	"zettel/daemon/internal/dlog"
 )
 
 // socketPath is a unix socket path short enough for sockaddr_un. t.TempDir()

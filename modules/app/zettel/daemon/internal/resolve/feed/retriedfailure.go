@@ -4,8 +4,8 @@ import (
 	conversationv1 "zettel/proto/conversation/v1"
 	frontendv1 "zettel/proto/frontend/v1"
 
-	"zettel/internal/dlog"
-	"zettel/internal/ids"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ids"
 )
 
 // A FAILURE ZETTEL RETRIES DRAWS NO ROW (owner ruling, 2026-11-15). The
@@ -61,7 +61,7 @@ func (r *resolver) withholdRetriedFailure(s *wsState, turn ids.TurnID, at placem
 	}
 	s.withheldEndings[turn] = withheldEnding{at: at, row: row}
 	r.logger(s.id).Info(opRetriedFailureWithheld,
-		"the turn failed on a failure zettel retries; its errored row is withheld while the retry stands",
+		"the turn failed on a failure Zettel retries; its errored row is withheld while the retry stands",
 		dlog.Context{"turn": string(turn), "attempt": failure.GetRetryPromised().GetAttempt(), "outcome": terminalArm(row.GetTurnEnded())})
 }
 
@@ -86,14 +86,14 @@ func (r *resolver) observeVendorErrorRetry(s *wsState, stated *conversationv1.Se
 	withheld, held := s.withheldEndings[turn]
 	if !held {
 		r.logger(s.id).Info(opRetryAbandoned,
-			"zettel abandoned a promised retry; the failed turn's errored row draws when its terminal is seen",
+			"Zettel abandoned a promised retry; the failed turn's errored row draws when its terminal is seen",
 			dlog.Context{"turn": string(turn), "cause": abandoned.GetCause()})
 		return
 	}
 	delete(s.withheldEndings, turn)
 	r.upsert(s, withheld.at, withheld.row, true)
 	r.logger(s.id).Info(opRetryAbandoned,
-		"zettel abandoned a promised retry; the failed turn's withheld errored row was drawn",
+		"Zettel abandoned a promised retry; the failed turn's withheld errored row was drawn",
 		dlog.Context{"turn": string(turn), "cause": abandoned.GetCause(), "row": withheld.row.GetId().GetValue()})
 }
 

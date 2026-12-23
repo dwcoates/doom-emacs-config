@@ -8,7 +8,7 @@ import (
 	"slices"
 	"strings"
 
-	"zettel/internal/dlog"
+	"zettel/daemon/internal/dlog"
 	"zettel/logging/logsite"
 )
 

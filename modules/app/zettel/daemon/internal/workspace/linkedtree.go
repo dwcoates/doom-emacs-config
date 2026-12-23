@@ -6,8 +6,8 @@ import (
 
 	"zettel/logging/logsite"
 
-	"zettel/internal/dlog"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/wsm"
 )
 
 // linkedTree is a repository workspace's linked worktree on disk, with the

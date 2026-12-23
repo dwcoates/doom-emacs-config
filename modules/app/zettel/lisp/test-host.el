@@ -849,7 +849,7 @@ interactions."
     (should-not (zettel-workspace-test-host--interactions))))
 
 (ert-deftest zettel-workspace-test-host-departure-from-no-workspace-reports-nothing ()
-  "A perspective that is no zettel workspace has no draft to leave."
+  "A perspective that is no Zettel workspace has no draft to leave."
   (zettel-workspace-test-host--with-harness
     ;; Arrange
     (setq zettel-workspace-test-host--calls nil
@@ -2560,7 +2560,7 @@ answers `:unknown' and records the breach rather than opening."
     (should (equal (zettel-workspace-host-session-id "ws-1") "session-1"))))
 
 (ert-deftest zettel-workspace-test-host-session-id-is-nil-without-a-session ()
-  "A workspace with no session has no zettel session identifier."
+  "A workspace with no session has no Zettel session identifier."
   (zettel-workspace-test-host--with-harness
     ;; Arrange
     (zettel-workspace-test-host--subscribe "ws-1")

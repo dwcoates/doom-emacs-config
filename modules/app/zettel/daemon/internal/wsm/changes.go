@@ -6,9 +6,9 @@ import (
 	"os"
 	"path/filepath"
 
-	"zettel/internal/dlog"
-	"zettel/internal/inflight"
-	"zettel/internal/kernelevent"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/inflight"
+	"zettel/daemon/internal/kernelevent"
 )
 
 // Changes implements DB.

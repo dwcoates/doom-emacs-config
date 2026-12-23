@@ -5,8 +5,8 @@ import (
 
 	conversationv1 "zettel/proto/conversation/v1"
 
-	"zettel/internal/promptqueue"
-	"zettel/internal/sessioncommand"
+	"zettel/daemon/internal/promptqueue"
+	"zettel/daemon/internal/sessioncommand"
 )
 
 func TestRecognizeReportsTheFourPanels(t *testing.T) {

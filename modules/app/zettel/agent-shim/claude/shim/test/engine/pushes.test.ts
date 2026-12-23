@@ -323,9 +323,9 @@ describe("faults", () => {
       { name: "a failed vendor query is transient", kind: { case: "vendorQueryFailed", value: {} }, transient: true },
       { name: "a failed keep-alive is transient", kind: { case: "keepaliveFailed", value: {} }, transient: true },
       { name: "an unreachable network is transient", kind: { case: "networkUnreachable", value: {} }, transient: true },
-      { name: "an unreachable store is zettel's own", kind: { case: "storeUnreachable", value: {} }, transient: false },
-      { name: "a converter defect is zettel's own", kind: { case: "converterDefect", value: {} }, transient: false },
-      { name: "a poisoned log sink is zettel's own", kind: { case: "logSinkPoisoned", value: {} }, transient: false },
+      { name: "an unreachable store is Zettel's own", kind: { case: "storeUnreachable", value: {} }, transient: false },
+      { name: "a converter defect is Zettel's own", kind: { case: "converterDefect", value: {} }, transient: false },
+      { name: "a poisoned log sink is Zettel's own", kind: { case: "logSinkPoisoned", value: {} }, transient: false },
       { name: "a fault naming no kind is not transient", kind: { case: undefined }, transient: false },
     ];
     for (const tc of kinds) {
@@ -363,7 +363,7 @@ describe("faults", () => {
       ).toEqual([["error", true]]);
     });
 
-    it("leaves the error record of zettel's own fault unmarked", () => {
+    it("leaves the error record of Zettel's own fault unmarked", () => {
       // Arrange
       const pushes = new SessionPushes(() => 1, "test-build-sha");
       const before = logSinkMark();

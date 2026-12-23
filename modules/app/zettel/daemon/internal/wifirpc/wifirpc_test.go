@@ -16,13 +16,13 @@ import (
 	persistentwifiv1 "zettel/proto/persistentwifi/v1"
 	"zettel/proto/persistentwifi/v1/persistentwifiv1connect"
 
-	"zettel/internal/clock/clocktest"
-	"zettel/internal/dlog"
-	"zettel/internal/h2cclient"
-	"zettel/internal/heldlistenertest"
-	"zettel/internal/persistentwifi"
-	"zettel/internal/publish"
-	"zettel/internal/tempdirs/tempdirstest"
+	"zettel/daemon/internal/clock/clocktest"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/h2cclient"
+	"zettel/daemon/internal/heldlistenertest"
+	"zettel/daemon/internal/persistentwifi"
+	"zettel/daemon/internal/publish"
+	"zettel/daemon/internal/tempdirs/tempdirstest"
 )
 
 // fakeController answers every Update with response and records each request.

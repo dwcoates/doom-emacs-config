@@ -9,11 +9,11 @@ import (
 
 	zettelv1 "zettel/proto/zettel/v1"
 
-	"zettel/internal/bringup"
-	"zettel/internal/dlog"
-	"zettel/internal/ids"
-	"zettel/internal/opentabs"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/bringup"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/opentabs"
+	"zettel/daemon/internal/wsm"
 )
 
 // Opens is what OpenTabs and ReportPageDrawn drive (internal/opentabs): the

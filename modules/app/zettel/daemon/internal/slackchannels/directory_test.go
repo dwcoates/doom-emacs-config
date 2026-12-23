@@ -12,7 +12,7 @@ import (
 
 	zettelv1 "zettel/proto/zettel/v1"
 
-	"zettel/internal/dlog"
+	"zettel/daemon/internal/dlog"
 )
 
 // awaitBound bounds a test's wait for a read it started to be recorded. The

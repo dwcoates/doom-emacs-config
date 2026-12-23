@@ -28,9 +28,9 @@ import (
 
 	frontendv1 "zettel/proto/frontend/v1"
 
-	"zettel/internal/dlog"
-	"zettel/internal/feedid"
-	"zettel/internal/ids"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/feedid"
+	"zettel/daemon/internal/ids"
 )
 
 // opHotReload is the operation every record of the card is made under.
@@ -108,7 +108,7 @@ var specs = []serviceSpec{
 	{name: ServiceNewsDigest, reload: "restart", built: true, current: "already running the fresh build",
 		about: "Makes and stands the daily Claude news digest. A stale one is restarted at once; the daemon's calls meanwhile wait for it on its held socket, and its schedule resumes from its recorded cadence."},
 	{name: ServiceResources, reload: "restart", built: true, current: "already running the fresh build",
-		about: "Measures every zettel process and runs the daily storage sweep and worktree reaper. A stale one is restarted at once; the daemon's calls meanwhile wait for it on its held socket."},
+		about: "Measures every Zettel process and runs the daily storage sweep and worktree reaper. A stale one is restarted at once; the daemon's calls meanwhile wait for it on its held socket."},
 	{name: ServiceLauncher, reload: "restart", built: true, current: "already running the fresh build",
 		about: "Zettel.app, which opens Emacs and posts every desktop banner, on macOS alone. A stale launcher is restarted at once; a banner posted meanwhile waits for it on its held socket."},
 	{name: ServiceDaemon, reload: "hand over", built: true, current: "already running the fresh build",
@@ -118,7 +118,7 @@ var specs = []serviceSpec{
 	{name: ServiceWebapp, reload: "reload", built: true, counted: "reloaded", current: "every web view runs the fresh build",
 		about: "Draws every workspace's feed. Each web view on an older build is told to reload, and is loaded once it reconnects on the fresh build."},
 	{name: ServiceElisp, reload: "reload", counted: "", current: "every Emacs runs the fresh elisp",
-		about: "The editor's side of zettel. Each Emacs on older elisp is pushed a reload, which it loads itself, once the daemon serving it is the fresh build."},
+		about: "The editor's side of Zettel. Each Emacs on older elisp is pushed a reload, which it loads itself, once the daemon serving it is the fresh build."},
 }
 
 // buildTargets map each build-frontend target to the service whose build it

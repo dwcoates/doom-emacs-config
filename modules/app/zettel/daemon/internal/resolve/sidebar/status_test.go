@@ -9,14 +9,14 @@ import (
 	frontendv1 "zettel/proto/frontend/v1"
 	"zettel/protohelpers/rosterwalk"
 
-	"zettel/internal/dlog"
-	"zettel/internal/ids"
-	"zettel/internal/ratelimittest"
-	"zettel/internal/resolve/footer"
-	"zettel/internal/resolve/sidebar"
-	"zettel/internal/shimclient"
-	"zettel/internal/vocab"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/ratelimittest"
+	"zettel/daemon/internal/resolve/footer"
+	"zettel/daemon/internal/resolve/sidebar"
+	"zettel/daemon/internal/shimclient"
+	"zettel/daemon/internal/vocab"
+	"zettel/daemon/internal/wsm"
 )
 
 // theWS is the workspace every status test drives facts into.
@@ -1272,7 +1272,7 @@ func TestLiveDetachedWorkDrawsIdleAsyncOverATurnEnd(t *testing.T) {
 			wantStatus: "vendor_blocked",
 		},
 		{
-			name:       "agent died with async live is its zettel turn fault, full",
+			name:       "agent died with async live is its Zettel turn fault, full",
 			how:        wsm.CloseAgentDied,
 			act:        func(sidebarResolver) {},
 			wantStatus: "turn_died",
@@ -1536,7 +1536,7 @@ func TestANewTurnEndsTheRowsTurnFault(t *testing.T) {
 		how  sidebar.TurnClose
 	}{
 		{name: "a vendor turn fault", how: wsm.CloseFailed},
-		{name: "an zettel turn fault", how: wsm.CloseAgentDied},
+		{name: "a Zettel turn fault", how: wsm.CloseAgentDied},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -1915,7 +1915,7 @@ func TestARedialingLinkOutranksARetriedVendorStart(t *testing.T) {
 
 	// Assert.
 	if got := statusName(onlyRow(t, r)); got != "severed" {
-		t.Fatalf("status = %q, want severed: zettel's own fault outranks the vendor's", got)
+		t.Fatalf("status = %q, want severed: Zettel's own fault outranks the vendor's", got)
 	}
 }
 
@@ -1956,7 +1956,7 @@ func TestADeadLinkOutranksANetworkFault(t *testing.T) {
 
 	// Assert.
 	if got := statusName(onlyRow(t, r)); got != "dead" {
-		t.Fatalf("status = %q, want dead: zettel's own fault outranks the network's", got)
+		t.Fatalf("status = %q, want dead: Zettel's own fault outranks the network's", got)
 	}
 }
 

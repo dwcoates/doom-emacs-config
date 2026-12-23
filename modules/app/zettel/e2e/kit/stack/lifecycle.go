@@ -8,7 +8,7 @@ import (
 	"sync"
 	"testing"
 
-	"zettel/integration/harness"
+	"zettel/daemon/integration/harness"
 )
 
 // LIFECYCLE FAMILIES (AGENTS.md "Integration tests share one canonical

@@ -6,12 +6,12 @@ import (
 	"strings"
 	"time"
 
-	"zettel/internal/apiresponses"
-	"zettel/internal/dlog"
-	"zettel/internal/figures"
-	"zettel/internal/freshinput"
-	"zettel/internal/ids"
-	"zettel/internal/tokenusage"
+	"zettel/daemon/internal/apiresponses"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/figures"
+	"zettel/daemon/internal/freshinput"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/tokenusage"
 	conversationv1 "zettel/proto/conversation/v1"
 	frontendv1 "zettel/proto/frontend/v1"
 )

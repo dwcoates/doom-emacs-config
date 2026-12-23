@@ -4,9 +4,9 @@ import (
 	"testing"
 	"time"
 
-	"zettel/internal/ids"
-	"zettel/internal/sessionwhy"
-	"zettel/internal/shimlife"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/sessionwhy"
+	"zettel/daemon/internal/shimlife"
 )
 
 func TestSessionsUpAreServedByReasonAndWorkspace(t *testing.T) {

@@ -1,7 +1,7 @@
 package feed
 
 import (
-	"zettel/internal/prose"
+	"zettel/daemon/internal/prose"
 
 	frontendv1 "zettel/proto/frontend/v1"
 )

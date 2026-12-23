@@ -3,8 +3,8 @@ package merge
 import (
 	"context"
 
-	"zettel/internal/dlog"
-	"zettel/internal/ids"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ids"
 )
 
 // conflictRepairOrigin is the origin of the turn the queue gives a merge's own

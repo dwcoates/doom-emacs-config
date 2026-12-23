@@ -9,14 +9,14 @@ import (
 
 	"google.golang.org/protobuf/reflect/protoreflect"
 
-	"zettel/internal/dlog"
-	"zettel/internal/health"
-	"zettel/internal/ids"
-	"zettel/internal/ratelimittest"
-	"zettel/internal/resolve/turnfault"
-	"zettel/internal/shimclient"
-	"zettel/internal/vocab"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/health"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/ratelimittest"
+	"zettel/daemon/internal/resolve/turnfault"
+	"zettel/daemon/internal/shimclient"
+	"zettel/daemon/internal/vocab"
+	"zettel/daemon/internal/wsm"
 )
 
 // connected puts a serving link under the workspace so the disconnected arm —
@@ -2366,7 +2366,7 @@ func TestAnImpairedDaemonOutranksOnlyIdle(t *testing.T) {
 			apply: func(_ *testing.T, h *harness) {
 				h.r.OnPermission(testWS, mainAgent, permissionStart("ask-1", "Claude wants to run make"))
 			}},
-		{name: "a session's own zettel fault outranks it", want: "zettel_fault/dead",
+		{name: "a session's own Zettel fault outranks it", want: "zettel_fault/dead",
 			apply: func(t *testing.T, h *harness) {
 				h.r.OpenFault(testWS, faultOf(t, "shim", health.KindShimDied, false))
 			}},

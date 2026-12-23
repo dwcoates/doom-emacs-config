@@ -52,7 +52,7 @@
 ;;;; ---- The contract-breach error ----
 
 (define-error 'zettel-workspace-wire-error
-  "zettel wire contract breach")
+  "Zettel wire contract breach")
 
 (defun zettel-workspace-wire--fail (message-name field reason)
   "Log an ERROR and signal `zettel-workspace-wire-error' for MESSAGE-NAME.
@@ -1284,7 +1284,7 @@ an unset `how' is a contract breach."
 RegisterWorkspaceError, RegisterRepositoryError and CreateWorkspaceError
 each declare their own `<Rpc>InsideTemporaryDirectory' message, and all
 three are the SAME two fields: the refused directory and the temporary
-root it lies inside, both canonical (owner ruling, 2026-10-06: zettel
+root it lies inside, both canonical (owner ruling, 2026-10-06: Zettel
 does not register temporary folders).  One decoder serves the three so
 their shape cannot drift.  Answers the plist (:dir DIR :temporary-root ROOT)."
   (let ((object (zettel-workspace-wire--object message-name value)))

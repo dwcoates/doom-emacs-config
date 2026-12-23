@@ -5,7 +5,7 @@ import (
 
 	conversationv1 "zettel/proto/conversation/v1"
 
-	"zettel/internal/resolve/footer"
+	"zettel/daemon/internal/resolve/footer"
 )
 
 // authFailure is the vendor rejecting the credential.

@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"path/filepath"
 
-	"zettel/internal/kernelevent"
+	"zettel/daemon/internal/kernelevent"
 )
 
 // THE HOST'S STANDING IS HEARD, NEVER RE-READ ON A BEAT (owner ruling,

@@ -6,7 +6,7 @@ import (
 	"errors"
 	"fmt"
 
-	"zettel/internal/dlog"
+	"zettel/daemon/internal/dlog"
 )
 
 // THE LEADS THAT CHECK THEIR REPOSITORY (stage 4 of the spaces plan,

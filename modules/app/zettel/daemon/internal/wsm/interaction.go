@@ -4,7 +4,7 @@ import (
 	"context"
 	"time"
 
-	"zettel/internal/dlog"
+	"zettel/daemon/internal/dlog"
 )
 
 // This file is the durable half of the user's INTERACTION with a workspace:

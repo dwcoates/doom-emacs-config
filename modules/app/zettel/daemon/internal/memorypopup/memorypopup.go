@@ -22,12 +22,12 @@ import (
 
 	frontendv1 "zettel/proto/frontend/v1"
 
-	"zettel/internal/ids"
-	"zettel/internal/pageheld"
-	"zettel/internal/resourcesclient"
-	"zettel/internal/restarttiming"
-	"zettel/internal/sessionwhy"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/pageheld"
+	"zettel/daemon/internal/resourcesclient"
+	"zettel/daemon/internal/restarttiming"
+	"zettel/daemon/internal/sessionwhy"
+	"zettel/daemon/internal/wsm"
 )
 
 // Deps are the popups' sources, every one required.

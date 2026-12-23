@@ -10,9 +10,9 @@ import (
 
 	repoconfigv1 "zettel/proto/repoconfig/v1"
 
-	"zettel/internal/backoff"
-	"zettel/internal/dlog"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/backoff"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/wsm"
 )
 
 // This file is a repository's QUEUE DRAIN: the scripts its deploy config runs

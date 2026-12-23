@@ -15,7 +15,7 @@ import (
 
 	sharedlogging "zettel/logging"
 
-	"zettel/internal/dlog"
+	"zettel/daemon/internal/dlog"
 )
 
 // projectsDir is the vendor CLI's own subdirectory of a config root under

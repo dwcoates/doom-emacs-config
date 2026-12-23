@@ -5,7 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
-	"zettel/integration/harness"
+	"zettel/daemon/integration/harness"
 )
 
 // TestSweepRecordSinceIgnoresARecordBeforeTheMark is the marking rule itself,

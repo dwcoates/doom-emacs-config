@@ -6,9 +6,9 @@ import (
 
 	conversationv1 "zettel/proto/conversation/v1"
 
-	"zettel/internal/ids"
-	"zettel/internal/prompthandler"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/prompthandler"
+	"zettel/daemon/internal/wsm"
 )
 
 // enqueuePrompts carries the merge orchestrator's enqueue compaction to the

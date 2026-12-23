@@ -1,7 +1,7 @@
 {
   "_comment": [
-    "THE cross-language names of zettel's OWN MCP tools: the tools the",
-    "shim's in-process MCP server offers every session, which zettel draws",
+    "THE cross-language names of Zettel's OWN MCP tools: the tools the",
+    "shim's in-process MCP server offers every session, which Zettel draws",
     "itself rather than as generic MCP tool cards.",
     "",
     "The shim (TypeScript) serves the tools and converts their calls off the",

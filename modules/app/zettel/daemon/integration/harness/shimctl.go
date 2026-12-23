@@ -20,8 +20,8 @@ import (
 	shimv1 "zettel/proto/shim/v1"
 	workspacev1 "zettel/proto/workspace/v1"
 
-	"zettel/integration/grantedclock"
-	"zettel/internal/kernelevent"
+	"zettel/daemon/integration/grantedclock"
+	"zettel/daemon/internal/kernelevent"
 
 	"google.golang.org/protobuf/proto"
 )

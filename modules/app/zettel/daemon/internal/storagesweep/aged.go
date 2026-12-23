@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"time"
 
-	"zettel/internal/dlog"
+	"zettel/daemon/internal/dlog"
 )
 
 // The aged rule's reasons.

@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"zettel/reposcans/internal/sourcescan"
+	"zettel/daemon/reposcans/internal/sourcescan"
 )
 
 // remoteLifecycleDir is the remote lifecycle's package, under the daemon
@@ -22,11 +22,11 @@ func TestRemoteLifecycleImportsNoParkOrGateMachinery(t *testing.T) {
 	// Arrange
 	sourcescan.InPackage(t, remoteLifecycleDir)
 	forbidden := []string{
-		"zettel/internal/lifecycle/ordinary",
-		"zettel/internal/drain",
-		"zettel/internal/workspace",
-		"zettel/internal/cachelapse",
-		"zettel/internal/standdown",
+		"zettel/daemon/internal/lifecycle/ordinary",
+		"zettel/daemon/internal/drain",
+		"zettel/daemon/internal/workspace",
+		"zettel/daemon/internal/cachelapse",
+		"zettel/daemon/internal/standdown",
 	}
 
 	// Act

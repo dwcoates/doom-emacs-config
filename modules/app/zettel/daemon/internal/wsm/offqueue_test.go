@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"zettel/internal/dlog"
-	"zettel/internal/semver"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/semver"
 )
 
 // fullRequest is a request carrying every value a merge is asked for with,

@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"zettel/internal/daemonaddr"
-	"zettel/internal/dlog"
+	"zettel/daemon/internal/daemonaddr"
+	"zettel/daemon/internal/dlog"
 )
 
 func TestADeathReapedIsRecordedWithItsPanic(t *testing.T) {
@@ -48,7 +48,7 @@ func TestADeathReapedIsRecordedWithItsPanic(t *testing.T) {
 			wantFields: dlog.Context{"instance": "641fd388dc8e496c", "pid": 61885}, wantAbsent: []string{"host_booted_at", "host_boots_again_at"}},
 		{name: "a panic is a crash whatever boot the daemon ended under",
 			death:    daemonaddr.Death{Instance: "641fd388dc8e496c", PID: 61885, PIDKnown: true, HostBoot: earlier},
-			stdio:    `{"message":"x","pid":61885}` + "\npanic: boom\n\ngoroutine 1 [running]:\nzettel/internal/x.f(0x1)\n\tzettel/internal/x/x.go:9 +0x10\n",
+			stdio:    `{"message":"x","pid":61885}` + "\npanic: boom\n\ngoroutine 1 [running]:\nzettel/internal/x.f(0x1)\n\tzettel/daemon/internal/x/x.go:9 +0x10\n",
 			hostBoot: later, wantPID: 61885, wantPanic: true, wantLevel: dlog.LevelError, wantMessage: panicked,
 			wantFields: dlog.Context{"instance": "641fd388dc8e496c", "pid": 61885, "panic": "panic: boom"}},
 		{name: "a lock naming no host boot stays a crash under a later boot",
@@ -62,9 +62,9 @@ func TestADeathReapedIsRecordedWithItsPanic(t *testing.T) {
 			wantPID: 61885, wantLevel: dlog.LevelError, wantMessage: killed,
 			wantFields: dlog.Context{"instance": "641fd388dc8e496c", "pid": 61885}},
 		{name: "a daemon that panicked", death: daemonaddr.Death{Instance: "641fd388dc8e496c", PID: 61885, PIDKnown: true},
-			stdio:   `{"message":"x","pid":61885}` + "\npanic: boom\n\ngoroutine 1 [running]:\nzettel/internal/x.f(0x1)\n\tzettel/internal/x/x.go:9 +0x10\n",
+			stdio:   `{"message":"x","pid":61885}` + "\npanic: boom\n\ngoroutine 1 [running]:\nzettel/internal/x.f(0x1)\n\tzettel/daemon/internal/x/x.go:9 +0x10\n",
 			wantPID: 61885, wantPanic: true, wantLevel: dlog.LevelError, wantMessage: panicked,
-			wantFields: dlog.Context{"instance": "641fd388dc8e496c", "pid": 61885, "panic": "panic: boom", "site": "zettel/internal/x.f at zettel/internal/x/x.go:9"}},
+			wantFields: dlog.Context{"instance": "641fd388dc8e496c", "pid": 61885, "panic": "panic: boom", "site": "zettel/daemon/internal/x.f at zettel/daemon/internal/x/x.go:9"}},
 		{name: "a daemon killed without a panic", death: daemonaddr.Death{Instance: "641fd388dc8e496c", PID: 61885, PIDKnown: true},
 			stdio:   `{"message":"x","pid":61885}` + "\n",
 			wantPID: 61885, wantLevel: dlog.LevelError, wantMessage: killed,

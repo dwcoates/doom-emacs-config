@@ -11,7 +11,7 @@ import (
 	workspacev1 "zettel/proto/workspace/v1"
 	zettelv1 "zettel/proto/zettel/v1"
 
-	"zettel/internal/commandcatalog/catalogtest"
+	"zettel/daemon/internal/commandcatalog/catalogtest"
 )
 
 // TestListSlashCommandsAnswersTheStandingCatalog pins that the composer is

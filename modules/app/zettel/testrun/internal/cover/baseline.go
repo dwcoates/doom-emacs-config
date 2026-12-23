@@ -363,7 +363,7 @@ type BaselineArgs struct {
 func ParseBaselineArgs(argv []string) (BaselineArgs, error) {
 	fs := flag.NewFlagSet("testrun coverage-baseline", flag.ContinueOnError)
 	var a BaselineArgs
-	fs.StringVar(&a.Module, "module", "", "the zettel module root")
+	fs.StringVar(&a.Module, "module", "", "the Zettel module root")
 	fs.StringVar(&a.Work, "work", "", "the run's scratch directory")
 	fs.StringVar(&a.Commit, "commit", "", "the commit the run measured")
 	fs.StringVar(&a.Out, "out", "", "where to write the baseline")

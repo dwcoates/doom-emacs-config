@@ -7,7 +7,7 @@ import (
 
 	watcherv1 "zettel/proto/watcher/v1"
 
-	"zettel/internal/dlog"
+	"zettel/daemon/internal/dlog"
 )
 
 // concluded is the head's CI run on H reaching the outcome RUNS make.

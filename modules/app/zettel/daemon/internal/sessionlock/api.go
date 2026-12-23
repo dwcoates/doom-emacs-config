@@ -19,9 +19,9 @@ import (
 	"strings"
 	"syscall"
 
-	"zettel/internal/dirpath"
-	"zettel/internal/dlog"
-	"zettel/internal/inflight"
+	"zettel/daemon/internal/dirpath"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/inflight"
 )
 
 // HolderBinary is the name of the binary the shim spawns to hold each kernel

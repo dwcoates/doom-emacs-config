@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"zettel/internal/dlog"
+	"zettel/daemon/internal/dlog"
 )
 
 // GITHUB IS NEVER CALLED: every run is a fake `gh` that writes a scripted

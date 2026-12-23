@@ -5,7 +5,7 @@
 package mergestepword
 
 import (
-	"zettel/internal/resolve/footer"
+	"zettel/daemon/internal/resolve/footer"
 )
 
 // words is every merge step's drawn word. A merge that has not started,

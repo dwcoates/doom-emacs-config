@@ -28,7 +28,7 @@ import (
 
 	conversationv1 "zettel/proto/conversation/v1"
 
-	"zettel/internal/effortlevel"
+	"zettel/daemon/internal/effortlevel"
 )
 
 // FileName is the settings file inside a config root.

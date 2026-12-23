@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	"zettel/internal/ctxend"
-	"zettel/internal/dlog"
+	"zettel/daemon/internal/ctxend"
+	"zettel/daemon/internal/dlog"
 )
 
 func TestOpenRefusesUnusablePaths(t *testing.T) {

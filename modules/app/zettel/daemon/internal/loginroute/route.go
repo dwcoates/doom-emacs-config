@@ -13,9 +13,9 @@ import (
 	"errors"
 	"fmt"
 
-	"zettel/internal/dlog"
-	"zettel/internal/ids"
-	"zettel/internal/loginrpc"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/loginrpc"
 )
 
 // ConfigDirFunc routes a workspace to the account config root its login flow

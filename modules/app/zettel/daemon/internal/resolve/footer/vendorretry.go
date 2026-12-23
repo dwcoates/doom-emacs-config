@@ -6,8 +6,8 @@ import (
 	"zettel/logging/logsite"
 	conversationv1 "zettel/proto/conversation/v1"
 
-	"zettel/internal/dlog"
-	"zettel/internal/ids"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ids"
 )
 
 // ZETTEL'S RETRY OF A TURN THE VENDOR FAILED (owner ruling, 2026-10-20).
@@ -45,7 +45,7 @@ func (r *resolver) observeVendorRetry(ws ids.WorkspaceID, s *wsState, stated *co
 		r.observeUntimedRetry(ws, s, untimedRetry{
 			attempt: attempting.GetAttempt(), status: attempting.GetStatus(), now: true,
 			what:  "a vendor-error retry being made",
-			drawn: logsite.Msg("zettel is making its vendor-error retry now; the line says so"),
+			drawn: logsite.Msg("Zettel is making its vendor-error retry now; the line says so"),
 		})
 		return
 	}
@@ -55,7 +55,7 @@ func (r *resolver) observeVendorRetry(ws ids.WorkspaceID, s *wsState, stated *co
 		r.observeUntimedRetry(ws, s, untimedRetry{
 			attempt: awaiting.GetAttempt(), status: awaiting.GetStatus(), awaitingNetwork: true,
 			what:  "a vendor-error retry waiting for the network",
-			drawn: logsite.Msg("zettel's vendor-error retry waits for the network; the line counts down to nothing"),
+			drawn: logsite.Msg("Zettel's vendor-error retry waits for the network; the line counts down to nothing"),
 		})
 		return
 	}
@@ -84,7 +84,7 @@ func (r *resolver) observeVendorRetry(ws ids.WorkspaceID, s *wsState, stated *co
 		at:      r.opts.clock.Now(),
 		nextAt:  &nextAt,
 	}
-	r.logOf(ws, s).Info("daemon.footer.vendor_retry", "the footer counts down to zettel's scheduled vendor-error retry",
+	r.logOf(ws, s).Info("daemon.footer.vendor_retry", "the footer counts down to Zettel's scheduled vendor-error retry",
 		dlog.Context{"attempt": scheduled.GetAttempt(), "next_attempt_at_ms": scheduled.GetNextAttemptAtMs(), "status": scheduled.GetStatus()})
 }
 

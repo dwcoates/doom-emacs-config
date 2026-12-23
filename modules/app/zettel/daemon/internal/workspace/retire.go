@@ -5,10 +5,10 @@ import (
 	"fmt"
 	"time"
 
-	"zettel/internal/dlog"
-	"zettel/internal/ids"
-	"zettel/internal/landedbranch"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/landedbranch"
+	"zettel/daemon/internal/wsm"
 )
 
 // retireTree retires RECORD, a finished workspace whose work landed, into

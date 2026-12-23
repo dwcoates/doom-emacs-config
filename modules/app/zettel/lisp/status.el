@@ -697,7 +697,7 @@ detached work runs while the main thread is idle; green, ready for the
 user; purple, a merge in progress; TURQUOISE, something went wrong but
 the workspace is usable (`:turn-failed\=', `:degraded\=', and the VENDOR
 FAULTS `:vendor-blocked\=', `:vendor-fault\=' and `:api-retrying\=');
-BLUE, the workspace is unusable right now (an zettel fault --
+BLUE, the workspace is unusable right now (a Zettel fault --
 `:severed\=', `:dead\=', `:start-failed\=',
 `:turn-died\=' (the last turn died with zettel\='s machinery),
 `:daemon-impaired\=' (the daemon itself cannot serve) -- a refused close
@@ -1053,7 +1053,7 @@ text\='s ink."
                zettel-workspace--color-init-blue))
     ;; TURN-DIED is BLUE (owner ruling, 2026-10-06): the last turn died with
     ;; Zettel's own machinery -- its vendor query, or the agent process --
-    ;; an Zettel fault standing until the next turn starts.
+    ;; a Zettel fault standing until the next turn starts.
     (:turn-died . ,(zettel-workspace--tab-palette-row
                     'zettel-workspace-tab-init
                     zettel-workspace--color-init-blue))
@@ -1825,7 +1825,7 @@ primitive that invalidates the tab data plus the ordinary mode-line
 redisplay path.  It deliberately does NOT call
 `tab-bar--update-tab-bar-lines': Emacs 30.2 defines that private
 recalculation as a one-line policy when `tab-bar-show' is t, so calling
-it would destroy zettel's fixed two-line frame parameter and its
+it would destroy Zettel's fixed two-line frame parameter and its
 future-frame default.  See the block comment above the toggle's defvar
 for the cache-buster rationale."
   (let* ((frame (selected-frame))
@@ -2071,7 +2071,7 @@ bracket-only appearance (`zettel-workspace--tab-spec-bracket-only' plus the
 default name face):
 
 - Panel visibility — when the render-state is non-nil AND WS's
-  zettel panels are not both open in its live-or-saved window
+  Zettel panels are not both open in its live-or-saved window
   layout (`zettel-workspace--ws-agent-open-p'), returns nil regardless of
   state, suppressing the full-tab color for a workspace whose panels
   the user has dismissed.
@@ -2221,7 +2221,7 @@ so the raw persp list this renders is already the visible set.
 When NAMES is not supplied, defaults to `zettel-workspace--ws-tabline-names'
 (the persp-mode integration wrapper in `workspace.el', minus the
 workspaces of folded repos) rather than
-`+workspace-list-names' directly — the tab-bar reflects zettel's
+`+workspace-list-names' directly — the tab-bar reflects Zettel's
 own notion of which workspaces it owns, not persp-mode's raw cache.
 Folded repos drop out here and take no number from the daemon, so the
 numbers stay contiguous; a tab held for its open leaves its number's gap,
@@ -2458,7 +2458,7 @@ leave room for the terminator."
 The tab-bar reflects every workspace in NAMES (defaulting to
 `zettel-workspace--ws-tabline-names' — the persp-mode integration wrapper
 in `workspace.el', which intersects `persp-names-cache' with
-zettel's own registration, then drops the workspaces of folded
+Zettel's own registration, then drops the workspaces of folded
 repos).  Repo folding is the only mechanism that hides a workspace
 from the tab-bar; a workspace closed via `SPC o C' simply stays
 listed as inactive."
@@ -2637,7 +2637,7 @@ carry the daemon's numbers."
     output))
 
 (defun zettel-workspace--tab-bar-item-help (_window _object _pos)
-  "Show nothing when the mouse is over an zettel tab-bar item.
+  "Show nothing when the mouse is over a Zettel tab-bar item.
 The tab bar's C code shows an item's CAPTION as its help when the item
 has no `:help', and with `tooltip-mode' off that help is echoed in the
 echo area -- so hovering the tabline painted the whole bar a
@@ -2818,7 +2818,7 @@ normal behavior but do not emit a nested diagnostic record.")
   "Return the current Lisp backtrace as a string.
 
 `backtrace' writes to `standard-output'; capturing that documented output
-works on the Emacs 30 build used by zettel, which does not provide the
+works on the Emacs 30 build used by Zettel, which does not provide the
 newer convenience function `backtrace-to-string'."
   (with-output-to-string
     (backtrace)))
@@ -2938,7 +2938,7 @@ the frame's own layout, independent of which frame is selected."
            (window-list frame 'never)))
 
 (defvar zettel-workspace-fullscreen-mode nil
-  "Non-nil while zettel is in fullscreen mode.
+  "Non-nil while Zettel is in fullscreen mode.
 The sidebar's window stays off the frame (`zettel-workspace-sidebar-view-show',
 sidebar-view.el) and the tab bar shows (`zettel-workspace--tabbar-target-rows').
 Flipped by `zettel-workspace-toggle-fullscreen-mode' (sidebar-view.el).
@@ -2974,7 +2974,7 @@ bar too: the sidebar that stands beside the webview is gone."
 
 This is status.el's frame-parameter integration boundary.  It sets
 `tab-bar-lines-keep-state' before `tab-bar-lines', preventing Emacs's
-native one-line recalculation from overwriting the fixed zettel
+native one-line recalculation from overwriting the fixed Zettel
 height during later tab operations.
 
 On Emacs 30.2's NS backend, the native frame-parameter setter deliberately
@@ -3028,7 +3028,7 @@ the outer window.  Returns ROWS after logging the complete transition."
        (signal (car error-data) (cdr error-data))))))
 
 (defun zettel-workspace-tabbar-apply-row-count ()
-  "Reapply the fixed zettel row count to the selected frame.
+  "Reapply the fixed Zettel row count to the selected frame.
 
 `zettel-workspace--install-fixed-height-tab-bar' normally pins every graphical
 frame automatically.  This interactive command reasserts the same
@@ -3054,7 +3054,7 @@ frame showing the webview stays hidden.  Returns the applied row count."
     rows))
 
 (defun zettel-workspace--install-fixed-height-tab-bar ()
-  "Install zettel's fixed-height tab bar without native auto-resizing.
+  "Install Zettel's fixed-height tab bar without native auto-resizing.
 Sets the global formatter, disables `auto-resize-tab-bars', and pins
 every current graphical frame to `zettel-workspace--tabbar-target-rows' and
 `default-frame-alist' to `zettel-workspace--tabline-row-count'.  Both scopes

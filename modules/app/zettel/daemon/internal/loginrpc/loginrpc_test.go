@@ -12,10 +12,10 @@ import (
 
 	loginv1 "zettel/proto/login/v1"
 
-	"zettel/internal/dlog"
-	"zettel/internal/heldlistenertest"
-	"zettel/internal/loginpty"
-	"zettel/internal/tempdirs/tempdirstest"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/heldlistenertest"
+	"zettel/daemon/internal/loginpty"
+	"zettel/daemon/internal/tempdirs/tempdirstest"
 )
 
 // awaitBound is a FAILURE bound on every wait below, never a synchronization

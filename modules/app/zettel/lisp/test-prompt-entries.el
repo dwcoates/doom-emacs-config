@@ -124,7 +124,7 @@ answered yet."
                        '(0 1 2)))))))
 
 (ert-deftest zettel-workspace-test-prompt-entries-build-compiles-both-sources-into-the-library ()
-  "The build compiles the parser and scanner into zettel's own library."
+  "The build compiles the parser and scanner into Zettel's own library."
   (zettel-workspace-test-prompt-entries--with-grammar
     (zettel-workspace-test-prompt-entries--capturing
       ;; Act

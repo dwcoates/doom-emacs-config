@@ -20,35 +20,35 @@ import (
 	shimv1 "zettel/proto/shim/v1"
 	zettelv1 "zettel/proto/zettel/v1"
 
-	"zettel/internal/account"
-	"zettel/internal/bringup"
-	"zettel/internal/cachelapse"
-	"zettel/internal/changesignal"
-	"zettel/internal/ctxend"
-	"zettel/internal/dlog"
-	"zettel/internal/features"
-	"zettel/internal/feedid"
-	"zettel/internal/headless"
-	"zettel/internal/health"
-	"zettel/internal/ids"
-	"zettel/internal/inflight"
-	"zettel/internal/keyedmutex"
-	"zettel/internal/lifecycle/remote"
-	"zettel/internal/opentabs"
-	"zettel/internal/resolve/feed"
-	"zettel/internal/resolve/footer"
-	"zettel/internal/resolve/ladder"
-	"zettel/internal/resolve/sidebar"
-	"zettel/internal/resolve/topbar"
-	"zettel/internal/restarttiming"
-	"zettel/internal/sessionlock"
-	"zettel/internal/sessionwatcher"
-	"zettel/internal/shimclient"
-	"zettel/internal/shimlife"
-	"zettel/internal/shimsocket"
-	"zettel/internal/startingshim"
-	"zettel/internal/startslots"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/account"
+	"zettel/daemon/internal/bringup"
+	"zettel/daemon/internal/cachelapse"
+	"zettel/daemon/internal/changesignal"
+	"zettel/daemon/internal/ctxend"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/features"
+	"zettel/daemon/internal/feedid"
+	"zettel/daemon/internal/headless"
+	"zettel/daemon/internal/health"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/inflight"
+	"zettel/daemon/internal/keyedmutex"
+	"zettel/daemon/internal/lifecycle/remote"
+	"zettel/daemon/internal/opentabs"
+	"zettel/daemon/internal/resolve/feed"
+	"zettel/daemon/internal/resolve/footer"
+	"zettel/daemon/internal/resolve/ladder"
+	"zettel/daemon/internal/resolve/sidebar"
+	"zettel/daemon/internal/resolve/topbar"
+	"zettel/daemon/internal/restarttiming"
+	"zettel/daemon/internal/sessionlock"
+	"zettel/daemon/internal/sessionwatcher"
+	"zettel/daemon/internal/shimclient"
+	"zettel/daemon/internal/shimlife"
+	"zettel/daemon/internal/shimsocket"
+	"zettel/daemon/internal/startingshim"
+	"zettel/daemon/internal/startslots"
+	"zettel/daemon/internal/wsm"
 )
 
 // ProbeFunc probes ONE workspace's kernel lock, deriving the lock path from the
@@ -3672,7 +3672,7 @@ func (f *Fleet) noteSDKVersion(log dlog.Logger, version string) {
 	f.sdkVersion = version
 	f.mu.Unlock()
 	if before != version {
-		log.Info(opBringUp, "the shim reported the Agent SDK version zettel runs", dlog.Context{
+		log.Info(opBringUp, "the shim reported the Agent SDK version Zettel runs", dlog.Context{
 			"sdk_version": version, "previous": before,
 		})
 	}

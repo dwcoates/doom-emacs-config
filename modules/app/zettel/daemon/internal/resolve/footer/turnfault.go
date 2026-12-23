@@ -6,11 +6,11 @@ import (
 	"zettel/logging/logsite"
 	conversationv1 "zettel/proto/conversation/v1"
 
-	"zettel/internal/dlog"
-	"zettel/internal/ids"
-	"zettel/internal/resolve/ladder"
-	"zettel/internal/resolve/turnfault"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/resolve/ladder"
+	"zettel/daemon/internal/resolve/turnfault"
+	"zettel/daemon/internal/wsm"
 )
 
 // THE TURN FAULT (owner ruling, 2026-10-06): a turn that ended abnormally puts
@@ -156,7 +156,7 @@ func (s *wsState) vendorTurnFault() bool {
 	return s.turnFault != nil && s.turnFault.fault == ladder.VendorTurnFault
 }
 
-// zettelTurnFault reports whether an Zettel turn fault stands.
+// zettelTurnFault reports whether a Zettel turn fault stands.
 func (s *wsState) zettelTurnFault() bool {
 	return s.turnFault != nil && s.turnFault.fault == ladder.ZettelTurnFault
 }

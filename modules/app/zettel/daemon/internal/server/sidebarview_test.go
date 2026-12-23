@@ -11,8 +11,8 @@ import (
 	workspacev1 "zettel/proto/workspace/v1"
 	zettelv1 "zettel/proto/zettel/v1"
 
-	"zettel/internal/workspace"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/workspace"
+	"zettel/daemon/internal/wsm"
 )
 
 func foldChange(section *zettelv1.SidebarViewFoldSection) *zettelv1.UpdateSidebarViewRequest {

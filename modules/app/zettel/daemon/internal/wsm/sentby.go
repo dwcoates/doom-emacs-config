@@ -4,7 +4,7 @@ import (
 	"context"
 	"database/sql"
 
-	"zettel/internal/promptorigin"
+	"zettel/daemon/internal/promptorigin"
 )
 
 // THE WORKSPACE WHOSE AGENT SENT A PROMPT (zettel.v1

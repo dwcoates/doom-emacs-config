@@ -5,7 +5,7 @@ import (
 	"errors"
 	"testing"
 
-	"zettel/internal/gitclient"
+	"zettel/daemon/internal/gitclient"
 )
 
 // TestLandedCount covers the count a landed merge stamps: the commits its

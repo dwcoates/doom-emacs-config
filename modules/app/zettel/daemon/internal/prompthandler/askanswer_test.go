@@ -7,8 +7,8 @@ import (
 
 	conversationv1 "zettel/proto/conversation/v1"
 
-	"zettel/internal/feedid"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/feedid"
+	"zettel/daemon/internal/wsm"
 )
 
 // A PLAIN USER SEND MADE WHILE AN ASK STANDS IS THAT ASK'S TYPED ANSWER: it is

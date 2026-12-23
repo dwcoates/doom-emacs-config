@@ -6,10 +6,10 @@ import (
 	"math"
 	"strings"
 	"testing"
-	"zettel/internal/powerlabels/powerlabelstest"
+	"zettel/daemon/internal/powerlabels/powerlabelstest"
 
-	"zettel/internal/dlog"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/wsm"
 
 	shimv1 "zettel/proto/shim/v1"
 	zettelv1 "zettel/proto/zettel/v1"

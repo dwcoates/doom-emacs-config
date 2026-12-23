@@ -11,14 +11,14 @@ import (
 	"sync"
 	"testing"
 	"time"
-	"zettel/internal/promptqueue"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/promptqueue"
+	"zettel/daemon/internal/wsm"
 
 	conversationv1 "zettel/proto/conversation/v1"
 
-	"zettel/internal/gitclient"
-	"zettel/internal/ids"
-	"zettel/internal/scriptrunner"
+	"zettel/daemon/internal/gitclient"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/scriptrunner"
 )
 
 // This file tests the chain: chained rebasing, restacks, speculative gates and

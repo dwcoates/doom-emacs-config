@@ -68,14 +68,14 @@ import (
 	"zettel/logging/logsite"
 	conversationv1 "zettel/proto/conversation/v1"
 
-	"zettel/internal/briefprompt"
-	"zettel/internal/dlog"
-	"zettel/internal/ids"
-	"zettel/internal/merge"
-	"zettel/internal/noticeloop"
-	"zettel/internal/prompthandler"
-	"zettel/internal/untoldnotice"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/briefprompt"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/merge"
+	"zettel/daemon/internal/noticeloop"
+	"zettel/daemon/internal/prompthandler"
+	"zettel/daemon/internal/untoldnotice"
+	"zettel/daemon/internal/wsm"
 )
 
 // op is the operation every record of this package carries.

@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"zettel/internal/dlog"
+	"zettel/daemon/internal/dlog"
 )
 
 // writeScript writes an executable shell script named name into dir and

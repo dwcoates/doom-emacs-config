@@ -1,7 +1,7 @@
 package feed
 
 import (
-	"zettel/internal/slackrefs"
+	"zettel/daemon/internal/slackrefs"
 
 	frontendv1 "zettel/proto/frontend/v1"
 )

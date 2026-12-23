@@ -21,14 +21,14 @@ import (
 
 	"connectrpc.com/connect"
 
-	"zettel/internal/dlog"
-	"zettel/internal/ids"
-	"zettel/internal/inflight"
-	"zettel/internal/kernelevent"
-	"zettel/internal/procgroup"
-	"zettel/internal/protoarm"
-	"zettel/internal/shimsocket"
-	"zettel/internal/transportcut"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/inflight"
+	"zettel/daemon/internal/kernelevent"
+	"zettel/daemon/internal/procgroup"
+	"zettel/daemon/internal/protoarm"
+	"zettel/daemon/internal/shimsocket"
+	"zettel/daemon/internal/transportcut"
 )
 
 // HealthyStandDownExit is the MEASURED time a healthy shim takes to leave on

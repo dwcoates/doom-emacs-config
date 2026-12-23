@@ -194,7 +194,7 @@ describe("footerStatusColor", () => {
     expect(rosterStatusColor("networkFault")).toBe("blue");
   });
 
-  it("paints an zettel fault blue, the same as the roster's link arms", () => {
+  it("paints a Zettel fault blue, the same as the roster's link arms", () => {
     expect(footerStatusColor("zettelFault")).toBe("blue");
     expect(rosterStatusColor("severed")).toBe("blue");
   });
@@ -462,11 +462,11 @@ describe("feed_subagent_dot and feed_shell_dot are their heads' state arms, row 
 });
 
 describe("composerClosedFor", () => {
-  // THE FAULT DOMAINS (owner ruling, 2026-10-02): an Zettel fault and a
+  // THE FAULT DOMAINS (owner ruling, 2026-10-02): a Zettel fault and a
   // network fault are blue and close the composer; a vendor fault is
   // turquoise and leaves it open, its prompts held until the vendor serves.
   it.each([
-    ["an zettel fault", "zettelFault", "severed", true],
+    ["a Zettel fault", "zettelFault", "severed", true],
     ["an impaired daemon", "zettelFault", "daemonImpaired", true],
     ["a network fault", "networkFault", "offline", true],
     ["a vendor or account block", "vendorFault", "usageLimit", false],
@@ -475,7 +475,7 @@ describe("composerClosedFor", () => {
     ["a call the vendor retries", "vendorFault", "apiRetrying", false],
     ["a finish under way", "finishing", "blocked", true],
     ["a standing finish waiting, which a prompt withdraws", "finishing", "waiting", false],
-    ["a turn that died with zettel's machinery", "zettelFault", "turnDied", false],
+    ["a turn that died with Zettel's machinery", "zettelFault", "turnDied", false],
     ["a red status", "working", undefined, false],
     ["a merge in flight, purple, holding its prompts", "merging", "testing", false],
     ["a stopped merge that failed", "mergeFailed", "conflicts", false],

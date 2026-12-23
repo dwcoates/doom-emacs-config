@@ -14,14 +14,14 @@ import (
 	conversationv1 "zettel/proto/conversation/v1"
 	frontendv1 "zettel/proto/frontend/v1"
 
-	"zettel/internal/dlog"
-	"zettel/internal/gitclient"
-	"zettel/internal/ids"
-	"zettel/internal/lifecycleconfig"
-	"zettel/internal/promptqueue"
-	"zettel/internal/resolve/footer"
-	"zettel/internal/resolve/sidebar"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/gitclient"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/lifecycleconfig"
+	"zettel/daemon/internal/promptqueue"
+	"zettel/daemon/internal/resolve/footer"
+	"zettel/daemon/internal/resolve/sidebar"
+	"zettel/daemon/internal/wsm"
 )
 
 // TestHookTabsCannotPark covers the tab family's legality: the hook tabs have
@@ -989,7 +989,7 @@ func TestRecordFailedUnderLevelsOnlyItsOwnContextsEndingAsACut(t *testing.T) {
 			if !ok || rec.Message != tt.wantMessage || rec.Context["error"] != tt.err.Error() || rec.Context["workspace"] != "ws-1" {
 				t.Fatalf("record %+v (found %v), want %s %q carrying the cause and the fields", rec, ok, tt.wantLevel, tt.wantMessage)
 			}
-			wantSite := logsite.Key(dlog.RuntimeDaemon, "zettel/internal/merge.TestRecordFailedUnderLevelsOnlyItsOwnContextsEndingAsACut", tt.wantMessage)
+			wantSite := logsite.Key(dlog.RuntimeDaemon, "zettel/daemon/internal/merge.TestRecordFailedUnderLevelsOnlyItsOwnContextsEndingAsACut", tt.wantMessage)
 			if rec.Site != wantSite {
 				t.Fatalf("site = %s, want %s: the record names the function that wrote its message", rec.Site, wantSite)
 			}

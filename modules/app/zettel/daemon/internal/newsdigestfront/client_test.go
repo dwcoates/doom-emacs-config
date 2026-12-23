@@ -14,11 +14,11 @@ import (
 	newsdigestv1 "zettel/proto/newsdigest/v1"
 	zettelv1 "zettel/proto/zettel/v1"
 
-	"zettel/internal/clock/clocktest"
-	"zettel/internal/dlog"
-	"zettel/internal/newsdigestrpc"
-	"zettel/internal/publish"
-	"zettel/internal/tempdirs/tempdirstest"
+	"zettel/daemon/internal/clock/clocktest"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/newsdigestrpc"
+	"zettel/daemon/internal/publish"
+	"zettel/daemon/internal/tempdirs/tempdirstest"
 )
 
 // fakeDigest is the service's digest with scripted answers.

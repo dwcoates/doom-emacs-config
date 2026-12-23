@@ -9,8 +9,8 @@ import (
 	conversationv1 "zettel/proto/conversation/v1"
 	zettelv1 "zettel/proto/zettel/v1"
 
-	"zettel/internal/merge"
-	"zettel/internal/workspace"
+	"zettel/daemon/internal/merge"
+	"zettel/daemon/internal/workspace"
 )
 
 // requeueRequest is the user's requeue of the harness workspace's merge at

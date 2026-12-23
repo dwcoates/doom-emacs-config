@@ -9,7 +9,7 @@ import (
 	shimv1 "zettel/proto/shim/v1"
 	zettelv1 "zettel/proto/zettel/v1"
 
-	"zettel/internal/workspace"
+	"zettel/daemon/internal/workspace"
 )
 
 // retryVendorErrorRequest names the fixture workspace.

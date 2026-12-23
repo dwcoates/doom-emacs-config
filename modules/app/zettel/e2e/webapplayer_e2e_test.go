@@ -35,7 +35,7 @@ import (
 
 	"connectrpc.com/connect"
 
-	"zettel/integration/harness"
+	"zettel/daemon/integration/harness"
 )
 
 // ONE GO TEST PER AREA (project-lead ruling). Each area gets its OWN world,

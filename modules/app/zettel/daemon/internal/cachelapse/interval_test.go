@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"zettel/internal/envc"
+	"zettel/daemon/internal/envc"
 )
 
 func TestIntervalFromEnv(t *testing.T) {

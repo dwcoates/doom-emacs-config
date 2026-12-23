@@ -12,10 +12,10 @@ import (
 	conversationv1 "zettel/proto/conversation/v1"
 	frontendv1 "zettel/proto/frontend/v1"
 
-	kinds "zettel/internal/detachedkindtest"
-	"zettel/internal/feedid"
-	"zettel/internal/feedorder"
-	"zettel/internal/ids"
+	kinds "zettel/daemon/internal/detachedkindtest"
+	"zettel/daemon/internal/feedid"
+	"zettel/daemon/internal/feedorder"
+	"zettel/daemon/internal/ids"
 )
 
 // fakeTurnSet is an in-memory durable turn set: a RolledBackTurnStore, a

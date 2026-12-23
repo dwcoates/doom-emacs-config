@@ -11,10 +11,10 @@ import (
 
 	"google.golang.org/protobuf/proto"
 
-	"zettel/internal/dlog"
-	"zettel/internal/headless"
-	store "zettel/internal/newsdigeststore"
-	"zettel/internal/recordlock"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/headless"
+	store "zettel/daemon/internal/newsdigeststore"
+	"zettel/daemon/internal/recordlock"
 )
 
 func TestARefreshWithNewsStandsADigest(t *testing.T) {

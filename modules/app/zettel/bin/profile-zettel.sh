@@ -157,7 +157,7 @@ eval_emacs() {
 # call_emacs -- ask Emacs to reconcile; prints its answer or why it could not.
 call_emacs() {
     local answer
-    if answer="$(eval_emacs '(if (fboundp (quote zettel-workspace-profiling-reconcile)) (zettel-workspace-profiling-reconcile) "failed: this Emacs has no zettel profiling")' 2>&1)"; then
+    if answer="$(eval_emacs '(if (fboundp (quote zettel-workspace-profiling-reconcile)) (zettel-workspace-profiling-reconcile) "failed: this Emacs has no Zettel profiling")' 2>&1)"; then
         printf 'emacs: %s\n' "$answer"
     else
         printf 'emacs: unreachable: %s\n' "$answer"

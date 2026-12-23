@@ -8,20 +8,20 @@ import (
 	"sync"
 	"testing"
 	"time"
-	"zettel/internal/clock/clocktest"
+	"zettel/daemon/internal/clock/clocktest"
 
 	"google.golang.org/protobuf/reflect/protoreflect"
 
 	conversationv1 "zettel/proto/conversation/v1"
 	frontendv1 "zettel/proto/frontend/v1"
 
-	kinds "zettel/internal/detachedkindtest"
-	"zettel/internal/dlog"
-	"zettel/internal/health"
-	"zettel/internal/ids"
-	"zettel/internal/shimclient"
-	"zettel/internal/vocab"
-	"zettel/internal/wsm"
+	kinds "zettel/daemon/internal/detachedkindtest"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/health"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/shimclient"
+	"zettel/daemon/internal/vocab"
+	"zettel/daemon/internal/wsm"
 )
 
 // instant is the fixed clock every test starts from, so no assertion depends

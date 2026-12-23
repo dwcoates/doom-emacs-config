@@ -237,7 +237,7 @@ count.  SOURCES is `zettel-workspace-test--module-sources'."
            sources))
 
 (defun zettel-workspace-test-modules--load-time-readers ()
-  "The modules that run zettel code as they load once the system is up.
+  "The modules that run Zettel code as they load once the system is up.
 A top-level `zettel-workspace--ws-after-system-load' form runs its thunk at once
 when persp-mode is already loaded, which is every reload."
   (cl-remove-if-not
@@ -397,7 +397,7 @@ goes through `zettel-workspace-plural-noun'."
 
 (ert-deftest zettel-workspace-test-core-every-unasked-kill-goes-through-the-shared-helper ()
   "No source but core.el binds the kill query list away itself: every kill
-zettel means to make goes through `zettel-workspace--kill-buffer-unasked'."
+Zettel means to make goes through `zettel-workspace--kill-buffer-unasked'."
   ;; Arrange.
   (let* ((dir zettel-workspace-test-core--lisp-dir)
          (sources (seq-remove (lambda (f)

@@ -11,7 +11,7 @@ import (
 	frontendv1 "zettel/proto/frontend/v1"
 	zettelv1 "zettel/proto/zettel/v1"
 
-	"zettel/integration/harness"
+	"zettel/daemon/integration/harness"
 )
 
 // FEED RESTORATION AFTER A RESTART (owner principle, 2026-10-02: the vendor

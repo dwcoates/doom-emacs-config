@@ -3,9 +3,9 @@ package merge
 import (
 	"context"
 
-	"zettel/internal/dlog"
-	"zettel/internal/feedid"
-	"zettel/internal/ids"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/feedid"
+	"zettel/daemon/internal/ids"
 	"zettel/logging/logsite"
 )
 

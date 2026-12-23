@@ -4,8 +4,8 @@ import (
 	"sync"
 	"testing"
 
-	"zettel/internal/ids"
-	"zettel/internal/viewquiet"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/viewquiet"
 )
 
 // quietHarness is a connected footer behind a quiet gate, recording every

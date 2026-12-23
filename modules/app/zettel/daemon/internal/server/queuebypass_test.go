@@ -9,7 +9,7 @@ import (
 	frontendv1 "zettel/proto/frontend/v1"
 	zettelv1 "zettel/proto/zettel/v1"
 
-	"zettel/internal/workspace"
+	"zettel/daemon/internal/workspace"
 )
 
 // bypassOn is an on request naming CONTEXT (nil: none).

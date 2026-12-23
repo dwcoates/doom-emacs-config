@@ -13,8 +13,8 @@ import (
 	"strings"
 	"testing"
 
-	"zettel/internal/prompts"
-	"zettel/reposcans/internal/sourcescan"
+	"zettel/daemon/internal/prompts"
+	"zettel/daemon/reposcans/internal/sourcescan"
 )
 
 // internalMergeDir is the package these rules hold, under the daemon module's root.
@@ -754,7 +754,7 @@ func TestTheMergeAsksWhetherAContextEndedOnlyThroughItsTwoHelpers(t *testing.T) 
 		for i, line := range strings.Split(string(f.Source), "\n") {
 			// ctxend.WithLife binds a context to a lifetime; it asks nothing
 			// about an ended context, so only the asking helpers count here.
-			if strings.Contains(line, "ctxend.") && !strings.Contains(line, "\"zettel/internal/ctxend\"") && !strings.Contains(line, "ctxend.WithLife(") {
+			if strings.Contains(line, "ctxend.") && !strings.Contains(line, "\"zettel/daemon/internal/ctxend\"") && !strings.Contains(line, "ctxend.WithLife(") {
 				sites = append(sites, fmt.Sprintf("%s:%d", f.Name, i+1))
 			}
 		}

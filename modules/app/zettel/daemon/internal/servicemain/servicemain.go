@@ -18,8 +18,8 @@ import (
 	"zettel/logging/buildreport"
 	"zettel/logging/logsite"
 
-	"zettel/internal/dlog"
-	"zettel/internal/inflight"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/inflight"
 	"zettel/logging/singletonsocket"
 	"zettel/logging/sockethold"
 )

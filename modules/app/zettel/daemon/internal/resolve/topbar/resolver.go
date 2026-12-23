@@ -14,16 +14,16 @@ import (
 	frontendv1 "zettel/proto/frontend/v1"
 	zettelv1 "zettel/proto/zettel/v1"
 
-	"zettel/internal/dlog"
-	"zettel/internal/gnsurl"
-	"zettel/internal/ids"
-	"zettel/internal/publish"
-	"zettel/internal/resolve/viewbind"
-	"zettel/internal/sessionwatcher"
-	"zettel/internal/textline"
-	"zettel/internal/tokenusage"
-	"zettel/internal/vocab"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/gnsurl"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/publish"
+	"zettel/daemon/internal/resolve/viewbind"
+	"zettel/daemon/internal/sessionwatcher"
+	"zettel/daemon/internal/textline"
+	"zettel/daemon/internal/tokenusage"
+	"zettel/daemon/internal/vocab"
+	"zettel/daemon/internal/wsm"
 )
 
 // resolver is the topbar resolver. One instance serves every workspace; each

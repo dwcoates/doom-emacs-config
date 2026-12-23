@@ -132,7 +132,7 @@ first frame is painted, and `git rev-parse' is a synchronous subprocess."
     (cl-letf (((symbol-function 'message)
                (lambda (fmt &rest args) (setq messaged (apply #'format fmt args)))))
       (should (equal (zettel-workspace-version) "feedface1234"))
-      (should (equal messaged "zettel version: feedface1234")))))
+      (should (equal messaged "Zettel version: feedface1234")))))
 
 (ert-deftest zettel-workspace-config-test-version-command/unknown-when-nil ()
   "`zettel-workspace-version' reports the \"unknown\" sentinel when the cached
@@ -143,7 +143,7 @@ SHA is nil."
     (cl-letf (((symbol-function 'message)
                (lambda (fmt &rest args) (setq messaged (apply #'format fmt args)))))
       (should (equal (zettel-workspace-version) "unknown"))
-      (should (equal messaged "zettel version: unknown")))))
+      (should (equal messaged "Zettel version: unknown")))))
 
 (ert-deftest zettel-workspace-config-test-version-command/uses-central-log-scope ()
   "The process-wide version command never borrows an ambient workspace."

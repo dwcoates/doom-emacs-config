@@ -13,8 +13,8 @@ import (
 	workspacev1 "zettel/proto/workspace/v1"
 	zettelv1 "zettel/proto/zettel/v1"
 
-	"zettel/internal/feedid"
-	"zettel/internal/resolve/feed"
+	"zettel/daemon/internal/feedid"
+	"zettel/daemon/internal/resolve/feed"
 )
 
 // loadThrough calls LoadFeedThrough for TARGET and answers every frame.

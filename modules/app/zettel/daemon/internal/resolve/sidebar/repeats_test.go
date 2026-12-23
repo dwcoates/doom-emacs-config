@@ -3,7 +3,7 @@ package sidebar
 import (
 	"testing"
 
-	"zettel/internal/dlog"
+	"zettel/daemon/internal/dlog"
 )
 
 // THE GATHERING ITSELF (which rows are held, skipped and logged again) is

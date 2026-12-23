@@ -5,7 +5,7 @@ import (
 	"go/token"
 	"testing"
 
-	"zettel/reposcans/internal/sourcescan"
+	"zettel/daemon/reposcans/internal/sourcescan"
 )
 
 // TestEveryStoreReadsRowsThroughSqlrows holds the daemon's store and the

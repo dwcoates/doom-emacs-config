@@ -25,8 +25,8 @@ import (
 	"fmt"
 	"time"
 
-	"zettel/internal/ctxend"
-	"zettel/internal/dlog"
+	"zettel/daemon/internal/ctxend"
+	"zettel/daemon/internal/dlog"
 )
 
 // op is the operation every record here is written under.

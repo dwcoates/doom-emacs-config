@@ -15,7 +15,7 @@ import (
 	"sync"
 	"testing"
 
-	"zettel/internal/dlog"
+	"zettel/daemon/internal/dlog"
 )
 
 func TestOpenMigratesALayoutThreeDatabaseForward(t *testing.T) {

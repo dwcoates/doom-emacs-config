@@ -8,10 +8,10 @@ import (
 
 	conversationv1 "zettel/proto/conversation/v1"
 
-	"zettel/internal/ids"
-	"zettel/internal/resolve/feed"
-	"zettel/internal/sessioncommand"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/resolve/feed"
+	"zettel/daemon/internal/sessioncommand"
+	"zettel/daemon/internal/wsm"
 )
 
 // ErrCompactionKey is a compaction whose idempotency key could not be minted:

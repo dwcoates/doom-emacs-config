@@ -11,7 +11,7 @@ package paint
 import (
 	"fmt"
 
-	"zettel/internal/vocab"
+	"zettel/daemon/internal/vocab"
 )
 
 // Span is one painted run of text.

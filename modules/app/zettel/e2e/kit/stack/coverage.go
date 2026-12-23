@@ -23,7 +23,7 @@ package stack
 import (
 	"testing"
 
-	"zettel/integration/harness"
+	"zettel/daemon/integration/harness"
 )
 
 // coverageEnv answers the GOCOVERDIR assignment one spawned Go binary must

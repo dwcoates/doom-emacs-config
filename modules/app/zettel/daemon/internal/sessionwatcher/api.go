@@ -13,17 +13,17 @@ import (
 	"context"
 	"sort"
 	"time"
-	"zettel/internal/clock"
+	"zettel/daemon/internal/clock"
 
 	conversationv1 "zettel/proto/conversation/v1"
 	shimv1 "zettel/proto/shim/v1"
 
-	"zettel/internal/dlog"
-	"zettel/internal/ids"
-	"zettel/internal/lockwatch"
-	"zettel/internal/proflabel"
-	"zettel/internal/shimclient"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/lockwatch"
+	"zettel/daemon/internal/proflabel"
+	"zettel/daemon/internal/shimclient"
+	"zettel/daemon/internal/wsm"
 )
 
 // LinkState is the daemon-to-shim hop of connectivity truth, as the watcher

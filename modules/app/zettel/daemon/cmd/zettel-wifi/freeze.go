@@ -16,13 +16,13 @@ import (
 	"path/filepath"
 	"syscall"
 
-	"zettel/internal/appfreeze"
-	"zettel/internal/childproc"
-	"zettel/internal/dlog"
-	"zettel/internal/inflight"
-	"zettel/internal/persistentwifi"
-	"zettel/internal/recordlock"
-	"zettel/internal/scriptrunner"
+	"zettel/daemon/internal/appfreeze"
+	"zettel/daemon/internal/childproc"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/inflight"
+	"zettel/daemon/internal/persistentwifi"
+	"zettel/daemon/internal/recordlock"
+	"zettel/daemon/internal/scriptrunner"
 
 	"zettel/logging/procstat"
 )

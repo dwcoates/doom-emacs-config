@@ -8,7 +8,7 @@ import (
 
 	zettelv1 "zettel/proto/zettel/v1"
 
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/wsm"
 )
 
 // UpdateTreeWrapColumns sets or clears the column width a workspace's response

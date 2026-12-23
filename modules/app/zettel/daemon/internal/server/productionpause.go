@@ -8,7 +8,7 @@ import (
 	workspacev1 "zettel/proto/workspace/v1"
 	zettelv1 "zettel/proto/zettel/v1"
 
-	"zettel/internal/merge"
+	"zettel/daemon/internal/merge"
 )
 
 // UpdateProductionPause pauses or resumes one repository's production checks,

@@ -13,7 +13,7 @@ import (
 
 	chessboardv1 "zettel/proto/chessboard/v1"
 
-	"zettel/internal/dlog"
+	"zettel/daemon/internal/dlog"
 )
 
 // boardsWait bounds a test's wait for a board to settle: every backend

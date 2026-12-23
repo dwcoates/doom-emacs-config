@@ -10,10 +10,10 @@ import (
 	"testing"
 	"time"
 
-	"zettel/internal/clock/clocktest"
-	"zettel/internal/dlog"
-	"zettel/internal/sessionlock"
-	"zettel/internal/wsrecord"
+	"zettel/daemon/internal/clock/clocktest"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/sessionlock"
+	"zettel/daemon/internal/wsrecord"
 )
 
 var now = time.Date(2026, 10, 25, 12, 0, 0, 0, time.UTC)

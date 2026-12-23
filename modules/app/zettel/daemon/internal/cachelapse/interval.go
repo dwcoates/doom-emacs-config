@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"time"
 
-	"zettel/internal/envc"
+	"zettel/daemon/internal/envc"
 )
 
 // EnvTestKeepaliveInterval compresses a TEST RUN's keep-alive cadence: the

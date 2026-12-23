@@ -14,7 +14,7 @@ import (
 	workspacev1 "zettel/proto/workspace/v1"
 	zettelv1 "zettel/proto/zettel/v1"
 
-	"zettel/integration/harness"
+	"zettel/daemon/integration/harness"
 )
 
 func loadingPageOpen(ws *workspacev1.WorkspaceRef) *zettelv1.OpenTabsWorkspace {

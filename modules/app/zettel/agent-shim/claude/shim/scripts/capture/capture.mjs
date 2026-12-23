@@ -1390,7 +1390,7 @@ async function runScenario(sdk, scenario, opts, auth, world) {
   for (const file of liveDispatchesNaming(liveZettelStateDir(process.env), world.scratch)) {
     report.errors.push({
       stage: "isolation",
-      error: `the capture reached the LIVE zettel ingress: ${file} names this world's scratch ${world.scratch}`,
+      error: `the capture reached the LIVE Zettel ingress: ${file} names this world's scratch ${world.scratch}`,
     });
   }
 

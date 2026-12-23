@@ -8,8 +8,8 @@ import (
 
 	zettelv1 "zettel/proto/zettel/v1"
 
-	"zettel/internal/dlog"
-	"zettel/internal/loginrpc"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/loginrpc"
 )
 
 // The login flow and the two link verbs. The login pty's output is a SERVER

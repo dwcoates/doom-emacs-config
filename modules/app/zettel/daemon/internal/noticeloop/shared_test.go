@@ -5,10 +5,10 @@ import (
 	"strings"
 	"testing"
 
-	"zettel/internal/mergenotice"
-	"zettel/internal/workspace"
-	"zettel/internal/workspacenotice"
-	"zettel/internal/workspacesubs"
+	"zettel/daemon/internal/mergenotice"
+	"zettel/daemon/internal/workspace"
+	"zettel/daemon/internal/workspacenotice"
+	"zettel/daemon/internal/workspacesubs"
 )
 
 // TestEveryNotifierDeliversThroughTheSharedLoop pins that each notifier of an

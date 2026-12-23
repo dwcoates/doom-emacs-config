@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"zettel/internal/dlog"
+	"zettel/daemon/internal/dlog"
 )
 
 var at = time.Date(2026, 11, 27, 9, 0, 0, 0, time.UTC)

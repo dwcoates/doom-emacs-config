@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"syscall"
 	"time"
-	"zettel/internal/procgroup"
+	"zettel/daemon/internal/procgroup"
 )
 
 // processState is the kernel's own account of whether a process can still run

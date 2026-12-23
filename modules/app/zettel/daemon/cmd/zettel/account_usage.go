@@ -3,7 +3,7 @@ package main
 import (
 	"context"
 
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/wsm"
 )
 
 // accountUsageWriter is the state store's account-usage write.

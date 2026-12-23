@@ -149,7 +149,7 @@ unit `zettel-workspace-window--input-height' reads it back in."
 
 (defun zettel-workspace-window-sizes-note (kind win)
   "Remember WIN's current size as one the user did not choose.
-Called after a resize zettel made itself, so the observer does not take
+Called after a resize Zettel made itself, so the observer does not take
 it for the user's."
   (set-window-parameter win zettel-workspace-window-sizes--seen-parameter
                         (zettel-workspace-window-sizes--measure kind win)))

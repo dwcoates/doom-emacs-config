@@ -7,9 +7,9 @@ import (
 	"sync"
 	"time"
 
-	"zettel/internal/dlog"
-	"zettel/internal/goroutinedump"
-	"zettel/internal/ids"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/goroutinedump"
+	"zettel/daemon/internal/ids"
 )
 
 // DefaultThreshold is how long one hold of a watched lock may last before the

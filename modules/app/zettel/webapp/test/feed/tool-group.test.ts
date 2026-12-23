@@ -99,7 +99,7 @@ describe("groupKindOf", () => {
     expect(groupKindOf(faultEndingRow("a", "t1"))).toBe(VENDOR_FAULT_KIND);
   });
 
-  it("does not group an zettel fault ending", () => {
+  it("does not group a Zettel fault ending", () => {
     expect(groupKindOf(faultEndingRow("a", "t1", "zettelFault"))).toBeNull();
   });
 

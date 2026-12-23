@@ -8,9 +8,9 @@ import (
 	"strings"
 	"time"
 
-	"zettel/internal/childproc"
-	"zettel/internal/rollout"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/childproc"
+	"zettel/daemon/internal/rollout"
+	"zettel/daemon/internal/wsm"
 )
 
 // layoutProbeBound bounds one `-layout-version` question. The binary answers

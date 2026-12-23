@@ -15,11 +15,11 @@ import (
 	watcherv1 "zettel/proto/watcher/v1"
 	"zettel/proto/watcher/v1/watcherv1connect"
 
-	"zettel/internal/dlog"
-	"zettel/internal/h2cserver"
-	"zettel/internal/heldlistenertest"
-	"zettel/internal/servicemain"
-	"zettel/internal/tempdirs/tempdirstest"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/h2cserver"
+	"zettel/daemon/internal/heldlistenertest"
+	"zettel/daemon/internal/servicemain"
+	"zettel/daemon/internal/tempdirs/tempdirstest"
 )
 
 // statusHandler answers GetSlackStatus with as many subscriptions as it

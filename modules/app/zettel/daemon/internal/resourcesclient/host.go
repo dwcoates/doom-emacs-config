@@ -10,7 +10,7 @@ import (
 	rmv1 "zettel/proto/resourcemanager/v1"
 	"zettel/proto/resourcemanager/v1/resourcemanagerv1connect"
 
-	"zettel/internal/ids"
+	"zettel/daemon/internal/ids"
 )
 
 // Emacs answers the pid of the Emacs whose WatchDaemon stream stands

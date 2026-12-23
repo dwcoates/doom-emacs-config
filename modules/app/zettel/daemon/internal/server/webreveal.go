@@ -6,9 +6,9 @@ import (
 	frontendv1 "zettel/proto/frontend/v1"
 	zettelv1 "zettel/proto/zettel/v1"
 
-	"zettel/internal/dlog"
-	"zettel/internal/ids"
-	"zettel/internal/publish"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/publish"
 )
 
 // A SELECTION THAT NAMES A ROW REVEALS IT ON THE SELECTED WORKSPACE'S PAGE

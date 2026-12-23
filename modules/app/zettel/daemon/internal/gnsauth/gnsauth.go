@@ -35,13 +35,13 @@ import (
 	"sync"
 	"time"
 
-	"zettel/internal/clock"
-	"zettel/internal/dlog"
-	"zettel/internal/inflight"
-	"zettel/internal/outputtext"
-	"zettel/internal/scriptrunner"
-	"zettel/internal/unconfigured"
-	"zettel/internal/usersetup"
+	"zettel/daemon/internal/clock"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/inflight"
+	"zettel/daemon/internal/outputtext"
+	"zettel/daemon/internal/scriptrunner"
+	"zettel/daemon/internal/unconfigured"
+	"zettel/daemon/internal/usersetup"
 )
 
 const (

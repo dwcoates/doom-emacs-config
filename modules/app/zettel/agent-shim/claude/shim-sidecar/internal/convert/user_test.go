@@ -25,7 +25,7 @@ func TestZettelsOwnSdkCliPromptIsStillWithheld(t *testing.T) {
 		t.Fatalf("entries = %d, want 1", len(entries))
 	}
 	if pageLine(entries[0]) != nil {
-		t.Fatal("zettel's own sdk-cli prompt must never be a page line")
+		t.Fatal("Zettel's own sdk-cli prompt must never be a page line")
 	}
 	if got := vendorKindOf(entries[0]); got != "user_prompt" {
 		t.Fatalf("kind = %q, want user_prompt", got)
@@ -46,7 +46,7 @@ func TestZettelsOwnSdkTsPromptIsWithheld(t *testing.T) {
 		t.Fatalf("entries = %d, want 1", len(entries))
 	}
 	if pageLine(entries[0]) != nil {
-		t.Fatal("zettel's own sdk-ts prompt must never be a page line")
+		t.Fatal("Zettel's own sdk-ts prompt must never be a page line")
 	}
 	if got := vendorKindOf(entries[0]); got != "user_prompt" {
 		t.Fatalf("kind = %q, want user_prompt", got)
@@ -462,7 +462,7 @@ func TestZettelsOwnPeerMessageIsWithheldAsItsPrompt(t *testing.T) {
 		t.Fatalf("entries = %d, want 1", len(entries))
 	}
 	if pageLine(entries[0]) != nil {
-		t.Fatal("zettel's own peer message must never be a page line")
+		t.Fatal("Zettel's own peer message must never be a page line")
 	}
 	if got := vendorKindOf(entries[0]); got != "user_prompt" {
 		t.Fatalf("kind = %q, want user_prompt", got)
@@ -475,8 +475,8 @@ func TestIsOwnPeerInjection(t *testing.T) {
 		line string
 		want bool
 	}{
-		{name: "zettel's address in an SDK session", line: zettelPeerLine("u1", "zettel:parser-fix", "sdk-ts"), want: true},
-		{name: "zettel's address in an interactive session", line: zettelPeerLine("u1", "zettel:parser-fix", "cli"), want: false},
+		{name: "Zettel's address in an SDK session", line: zettelPeerLine("u1", "zettel:parser-fix", "sdk-ts"), want: true},
+		{name: "Zettel's address in an interactive session", line: zettelPeerLine("u1", "zettel:parser-fix", "cli"), want: false},
 		{name: "another session's socket address", line: interSessionLine("u1", ""), want: false},
 		{name: "a subagent's hand-back", line: peerMessageLine("u1", "child", "done", "envelope", true), want: false},
 	}

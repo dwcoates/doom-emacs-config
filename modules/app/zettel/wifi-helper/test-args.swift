@@ -28,7 +28,7 @@ struct ArgsTests {
         check("a hotspot without a name is refused", parseArgs(["hotspot", "--out", "/tmp/a"]), nil)
         check("a hotspot names the network the daemon read the interface on", parseArgs(["hotspot", "--name", "Phone", "--from", "Cafe", "--out", "/tmp/a"]),
               Invocation(verb: "hotspot", out: "/tmp/a", name: "Phone", from: "Cafe"))
-        check("a join verb is refused: zettel never joins a known network itself", parseArgs(["join", "--name", "Home", "--out", "/tmp/a"]), nil)
+        check("a join verb is refused: Zettel never joins a known network itself", parseArgs(["join", "--name", "Home", "--out", "/tmp/a"]), nil)
         check("a scan with a from is refused", parseArgs(["scan", "--from", "Phone", "--out", "/tmp/a"]), nil)
         check("an empty from is refused", parseArgs(["hotspot", "--name", "Phone", "--from", "", "--out", "/tmp/a"]), nil)
         check("a scan with a name is refused", parseArgs(["scan", "--name", "Phone", "--out", "/tmp/a"]), nil)

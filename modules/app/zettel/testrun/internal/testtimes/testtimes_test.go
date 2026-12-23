@@ -82,14 +82,14 @@ func TestParseGoReadsEveryTestAndSubtest(t *testing.T) {
 	}, "\n"))
 
 	// Act
-	got, err := ParseGo("daemon", "zettel/internal/x", out)
+	got, err := ParseGo("daemon", "zettel/daemon/internal/x", out)
 
 	// Assert
 	want := []Test{
-		{Suite: "daemon", Name: "zettel/internal/x.TestA/one", Outcome: Pass, Seconds: 0.25},
-		{Suite: "daemon", Name: "zettel/internal/x.TestA/two", Outcome: Skip, Seconds: 0},
-		{Suite: "daemon", Name: "zettel/internal/x.TestA", Outcome: Fail, Seconds: 0.3},
-		{Suite: "daemon", Name: "zettel/internal/x.TestB", Outcome: Pass, Seconds: 1.5},
+		{Suite: "daemon", Name: "zettel/daemon/internal/x.TestA/one", Outcome: Pass, Seconds: 0.25},
+		{Suite: "daemon", Name: "zettel/daemon/internal/x.TestA/two", Outcome: Skip, Seconds: 0},
+		{Suite: "daemon", Name: "zettel/daemon/internal/x.TestA", Outcome: Fail, Seconds: 0.3},
+		{Suite: "daemon", Name: "zettel/daemon/internal/x.TestB", Outcome: Pass, Seconds: 1.5},
 	}
 	if err != nil || !reflect.DeepEqual(got, want) {
 		t.Fatalf("ParseGo = %+v, %v; want %+v", got, err, want)

@@ -13,7 +13,7 @@ import (
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/reflect/protoreflect"
 
-	"zettel/internal/dlog"
+	"zettel/daemon/internal/dlog"
 )
 
 // LAYOUT 175 CARRIES THE STORED MERGE HEADS' RETIRED LABEL ONTO THEIR BRANCH

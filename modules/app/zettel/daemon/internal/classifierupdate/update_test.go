@@ -8,10 +8,10 @@ import (
 	"strings"
 	"testing"
 
-	"zettel/internal/classifier"
-	"zettel/internal/dlog"
-	"zettel/internal/headless"
-	"zettel/internal/prompts"
+	"zettel/daemon/internal/classifier"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/headless"
+	"zettel/daemon/internal/prompts"
 )
 
 // repoPromptsDir is the checked-in prompts directory: the rewrite brief every

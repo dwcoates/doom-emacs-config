@@ -8,9 +8,9 @@ import (
 
 	zettelv1 "zettel/proto/zettel/v1"
 
-	"zettel/internal/dlog"
-	"zettel/internal/ids"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/wsm"
 )
 
 // The operation names every record in this package carries.
@@ -222,7 +222,7 @@ func (r *reporter) OpenFault(ctx context.Context, f wsm.Fault) (ids.FaultID, err
 	log = r.openedFaultLog(ctx, f, log)
 	fields := dlog.Context{"fault": string(id), "kind": f.Kind, "detail": f.Detail}
 	if EnvironmentKind(f.Kind) {
-		log.Info(opOpenFault, "fault opened: this machine's environment, not zettel, is what failed", fields)
+		log.Info(opOpenFault, "fault opened: this machine's environment, not Zettel, is what failed", fields)
 	} else {
 		log.Warn(opOpenFault, "fault opened", fields)
 	}

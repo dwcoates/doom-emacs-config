@@ -14,17 +14,17 @@ import (
 
 	"zettel/logging/buildreport"
 
-	"zettel/internal/bounce"
-	"zettel/internal/buildid"
-	"zettel/internal/deployprogress"
-	"zettel/internal/dlog"
-	"zettel/internal/features"
-	"zettel/internal/holderensure"
-	"zettel/internal/ids"
-	"zettel/internal/restarttiming"
-	"zettel/internal/restarttiming/restarttimingtest"
-	"zettel/internal/rollout"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/bounce"
+	"zettel/daemon/internal/buildid"
+	"zettel/daemon/internal/deployprogress"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/features"
+	"zettel/daemon/internal/holderensure"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/restarttiming"
+	"zettel/daemon/internal/restarttiming/restarttimingtest"
+	"zettel/daemon/internal/rollout"
+	"zettel/daemon/internal/wsm"
 )
 
 // instant is the fixed instant every test's arithmetic starts from.

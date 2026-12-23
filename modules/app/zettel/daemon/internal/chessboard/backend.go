@@ -13,9 +13,9 @@ import (
 	"strings"
 	"sync"
 
-	"zettel/internal/dlog"
-	"zettel/internal/inflight"
-	"zettel/internal/outputtext"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/inflight"
+	"zettel/daemon/internal/outputtext"
 )
 
 // The operations this package's records carry.

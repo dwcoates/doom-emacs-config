@@ -10,8 +10,8 @@ import (
 	"strings"
 	"time"
 
-	"zettel/internal/clock"
-	"zettel/internal/dlog"
+	"zettel/daemon/internal/clock"
+	"zettel/daemon/internal/dlog"
 	"zettel/logging/logsite"
 )
 

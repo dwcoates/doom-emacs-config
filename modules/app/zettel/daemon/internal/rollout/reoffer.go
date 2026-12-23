@@ -3,8 +3,8 @@ package rollout
 import (
 	"context"
 
-	"zettel/internal/dlog"
-	"zettel/internal/ids"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ids"
 )
 
 // THE SUCCESSOR FOLLOWS EACH TRANSFER, NOT ONLY THE ANNOUNCEMENT. The intent

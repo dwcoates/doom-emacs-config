@@ -6,7 +6,7 @@ import (
 	"zettel/logging/logsite"
 	frontendv1 "zettel/proto/frontend/v1"
 
-	"zettel/internal/dlog"
+	"zettel/daemon/internal/dlog"
 )
 
 // SetZettelSession states Zettel's session on every strip, present and
@@ -16,7 +16,7 @@ import (
 // internal/zettelsession calls it when a session begins and when a
 // persisted one is carried across a daemon restart.
 func (r *resolver) SetZettelSession(session *frontendv1.TopbarZettelSession) {
-	r.eachStrip("daemon.topbar.zettel_session", logsite.Msg("the topbar took zettel's session on every strip"),
+	r.eachStrip("daemon.topbar.zettel_session", logsite.Msg("the topbar took Zettel's session on every strip"),
 		dlog.Context{"started_at": time.UnixMilli(session.GetStartedAtMs()).UTC().Format(time.RFC3339Nano)},
 		func() { r.zettelSession = session },
 		func(*wsState) {})

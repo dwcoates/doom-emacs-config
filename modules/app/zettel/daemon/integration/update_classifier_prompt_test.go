@@ -10,9 +10,9 @@ import (
 
 	zettelv1 "zettel/proto/zettel/v1"
 
-	"zettel/integration/harness"
-	"zettel/internal/classifier"
-	"zettel/internal/prompts"
+	"zettel/daemon/integration/harness"
+	"zettel/daemon/internal/classifier"
+	"zettel/daemon/internal/prompts"
 )
 
 // rewriteLine is the rule the fake rewrite adds to the routing brief.

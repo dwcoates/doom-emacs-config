@@ -5,14 +5,14 @@ import (
 	"strings"
 	"time"
 
-	"zettel/internal/account"
-	"zettel/internal/dlog"
-	"zettel/internal/headless"
-	"zettel/internal/ids"
-	"zettel/internal/prompts"
-	"zettel/internal/runecap"
-	"zettel/internal/standdown"
-	"zettel/internal/textline"
+	"zettel/daemon/internal/account"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/headless"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/prompts"
+	"zettel/daemon/internal/runecap"
+	"zettel/daemon/internal/standdown"
+	"zettel/daemon/internal/textline"
 	"zettel/logging/logsite"
 )
 

@@ -12,8 +12,8 @@ import (
 	conversationv1 "zettel/proto/conversation/v1"
 	frontendv1 "zettel/proto/frontend/v1"
 
-	"zettel/internal/revealpace"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/revealpace"
+	"zettel/daemon/internal/wsm"
 )
 
 // fakePacing records what the resolver measures and persists, and answers

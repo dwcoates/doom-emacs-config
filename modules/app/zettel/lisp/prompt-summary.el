@@ -882,7 +882,7 @@ are left alone, since we don't know how to splice them safely)."
 
 (defun zettel-workspace-prompt-summary-attach-all ()
   "Attach the prompt-summary segment to every live workspace vterm buffer.
-Run automatically when this file loads so that reloading zettel
+Run automatically when this file loads so that reloading Zettel
 upgrades pre-existing vterm buffers (whose `mode-line-format' was
 captured before this file existed).  Also exposed interactively for
 manual recovery."

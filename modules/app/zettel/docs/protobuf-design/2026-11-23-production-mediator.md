@@ -11,7 +11,7 @@ The production mediator is a sibling of the deploy mediator. After each deploy i
   - The shim gains one landing arm and one metaprompt.
   - `zettel` gains the `production-mediation` verbs.
 - **Non-additive changes.**
-  - `zettel.v1.LogSite.key` was a bare string. It becomes `zettel.v1.LogSite.site`, an `zettel.v1.LogSiteKey`, and its old tag is reserved. `zettel.v1.ClientLogRecord.site` stays a string (correction under 3).
+  - `zettel.v1.LogSite.key` was a bare string. It becomes `zettel.v1.LogSite.site`, a `zettel.v1.LogSiteKey`, and its old tag is reserved. `zettel.v1.ClientLogRecord.site` stays a string (correction under 3).
   - `zettel.v1.FinishWorkspaceRequest.placement` becomes `optional`.
 
 ## Iteration sequence

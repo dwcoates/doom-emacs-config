@@ -21,12 +21,12 @@ import (
 	"zettel/proto/zettel/v1/zettelv1connect"
 	"zettel/protohelpers/rosterwalk"
 
-	"zettel/internal/agentverbs"
-	"zettel/internal/shimclient"
-	"zettel/internal/workspace"
-	"zettel/internal/workspacefind"
-	"zettel/internal/workspacesubs"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/agentverbs"
+	"zettel/daemon/internal/shimclient"
+	"zettel/daemon/internal/workspace"
+	"zettel/daemon/internal/workspacefind"
+	"zettel/daemon/internal/workspacesubs"
+	"zettel/daemon/internal/wsm"
 )
 
 // cliClient is a daemon client that records every request and answers the
@@ -5048,7 +5048,7 @@ func TestWorkspaceFinishedSaysWhenTheFinishWaits(t *testing.T) {
 		{name: "a finish that stands says what it waits on and how to withdraw it", answer: success(&zettelv1.FinishWorkspaceSuccess{
 			Outcome: &zettelv1.FinishWorkspaceSuccess_Stands{Stands: &zettelv1.FinishWorkspaceSuccessStands{Waits: &zettelv1.WorkspaceFinishWaits{
 				OpenChildren: &zettelv1.WorkspaceHasOpenChildren{Children: []*workspacev1.WorkspaceRef{{Id: "ws-child"}}}}}}}),
-			wantNote: "peer's finish now stands, waiting on 1 open children and 0 open workspaces landing into it; zettel finishes peer once nothing blocks it, unless it is withdrawn first with `zettel workspace finished peer -cancel`"},
+			wantNote: "peer's finish now stands, waiting on 1 open children and 0 open workspaces landing into it; Zettel finishes peer once nothing blocks it, unless it is withdrawn first with `zettel workspace finished peer -cancel`"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

@@ -6548,7 +6548,7 @@ its closed vocabulary, the seconds a finite, non-negative number."
   "Encode the EditorStallCulprit from plist CULPRIT.
 CULPRIT is (:source SOURCE ...): `timer' or `command' with `:function', a
 symbol or `:anonymous'; `process-filter' or `process-sentinel' with
-`:method', an Zettel rpc method's name; `garbage-collection' or
+`:method', a Zettel rpc method's name; `garbage-collection' or
 `unattributed' alone."
   (let ((message "EditorStallCulprit")
         (fn (plist-get culprit :function))

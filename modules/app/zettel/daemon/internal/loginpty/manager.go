@@ -9,10 +9,10 @@ import (
 
 	"github.com/creack/pty"
 
-	"zettel/internal/childproc"
-	"zettel/internal/dlog"
-	"zettel/internal/envc"
-	"zettel/internal/inflight"
+	"zettel/daemon/internal/childproc"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/envc"
+	"zettel/daemon/internal/inflight"
 )
 
 // guardSite is the name the vendor guard records for this call site.

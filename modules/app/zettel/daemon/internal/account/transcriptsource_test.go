@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"zettel/internal/account"
+	"zettel/daemon/internal/account"
 )
 
 // sourceSession is the vendor session id every transcript-source case files.

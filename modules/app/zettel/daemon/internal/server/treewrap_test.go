@@ -10,7 +10,7 @@ import (
 	workspacev1 "zettel/proto/workspace/v1"
 	zettelv1 "zettel/proto/zettel/v1"
 
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/wsm"
 )
 
 func treeWrapSetRequest(columns uint32) *zettelv1.UpdateTreeWrapColumnsRequest {

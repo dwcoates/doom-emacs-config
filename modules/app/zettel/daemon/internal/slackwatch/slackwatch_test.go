@@ -16,12 +16,12 @@ import (
 
 	watcherv1 "zettel/proto/watcher/v1"
 
-	"zettel/internal/dlog"
-	"zettel/internal/gnsclient"
-	"zettel/internal/ids"
-	"zettel/internal/watcherhost"
-	"zettel/internal/watcherstore"
-	"zettel/internal/watchkeys"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/gnsclient"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/watcherhost"
+	"zettel/daemon/internal/watcherstore"
+	"zettel/daemon/internal/watchkeys"
 )
 
 func TestNewRefusesAMissingCollaborator(t *testing.T) {

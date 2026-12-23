@@ -14,14 +14,14 @@ import (
 	learnv1 "zettel/proto/learn/v1"
 	zettelv1 "zettel/proto/zettel/v1"
 
-	"zettel/internal/dlog"
-	"zettel/internal/feedid"
-	"zettel/internal/holdfold"
-	"zettel/internal/ids"
-	"zettel/internal/promptqueue"
-	"zettel/internal/prompts"
-	"zettel/internal/replyquote"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/feedid"
+	"zettel/daemon/internal/holdfold"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/promptqueue"
+	"zettel/daemon/internal/prompts"
+	"zettel/daemon/internal/replyquote"
+	"zettel/daemon/internal/wsm"
 )
 
 func TestNewRefusesEachMissingCollaborator(t *testing.T) {

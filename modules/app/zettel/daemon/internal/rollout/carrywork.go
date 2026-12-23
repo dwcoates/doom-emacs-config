@@ -10,11 +10,11 @@ import (
 
 	shimv1 "zettel/proto/shim/v1"
 
-	"zettel/internal/bounce"
-	"zettel/internal/dlog"
-	"zettel/internal/ids"
-	"zettel/internal/restarttiming"
-	"zettel/internal/shimclient"
+	"zettel/daemon/internal/bounce"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/restarttiming"
+	"zettel/daemon/internal/shimclient"
 )
 
 // A STALE SHIM IS REPLACED OVER ITS SESSION'S RUNNING WORK (owner ruling,

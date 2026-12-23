@@ -36,7 +36,7 @@ func TestParseAcceptsZettelsConfig(t *testing.T) {
 
 	// Assert
 	if err != nil {
-		t.Fatalf("Parse = %v, want zettel's config accepted", err)
+		t.Fatalf("Parse = %v, want Zettel's config accepted", err)
 	}
 	lm := cfg.GetPreDeploy().GetLocalMerge()
 	if got := lm.GetTests().GetZettelSuites().GetScriptPath(); got != "modules/app/zettel/bin/test-all.sh" {
@@ -62,7 +62,7 @@ func TestUntested(t *testing.T) {
 		want bool
 	}{
 		{name: "a local merge that runs no tests", doc: "pre_deploy:\n  local_merge:\n    tests:\n      untested: {}\n", want: true},
-		{name: "a local merge that runs zettel's suites", doc: zettel, want: false},
+		{name: "a local merge that runs Zettel's suites", doc: zettel, want: false},
 		{name: "no local merge", doc: "pre_deploy: {}\n", want: false},
 	}
 	for _, tt := range tests {
@@ -404,13 +404,13 @@ func TestZettelsOwnConfigIsTodaysPipeline(t *testing.T) {
 	lm := cfg.GetPreDeploy().GetLocalMerge()
 	script := lm.GetTests().GetZettelSuites().GetScriptPath()
 	if script != "modules/app/zettel/bin/test-all.sh" || lm.GetVersionTag() == nil {
-		t.Fatalf("local merge = %v, want zettel's suites and a version tag", lm)
+		t.Fatalf("local merge = %v, want Zettel's suites and a version tag", lm)
 	}
 	if _, err := os.Stat(filepath.Join(root, script)); err != nil {
 		t.Fatalf("the test script %s: %v", script, err)
 	}
 	if cfg.Concurrent != nil {
-		t.Fatalf("concurrent = %v, want unset: every stage of zettel's deploy runs one at a time", cfg.GetConcurrent())
+		t.Fatalf("concurrent = %v, want unset: every stage of Zettel's deploy runs one at a time", cfg.GetConcurrent())
 	}
 	builtins := Builtins{CheckoutRoot: "/zettel"}
 	for _, kind := range Originators {
@@ -422,7 +422,7 @@ func TestZettelsOwnConfigIsTodaysPipeline(t *testing.T) {
 		}
 	}
 	if hooks := builtins.Hooks(cfg, StageFinish, OriginatorEmojiAck, true); len(hooks) != 0 {
-		t.Fatalf("emoji_ack finish hooks = %v, want none: zettel opens no pull request to announce", hooks)
+		t.Fatalf("emoji_ack finish hooks = %v, want none: Zettel opens no pull request to announce", hooks)
 	}
 	post := builtins.Hooks(cfg, StagePostDeploy, OriginatorEmojiAck, true)
 	if len(post) != 1 || !strings.Contains(post[0].GetPrompt().GetText(), SlackThreadPlaceholder) {

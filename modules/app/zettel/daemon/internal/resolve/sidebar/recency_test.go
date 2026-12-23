@@ -9,8 +9,8 @@ import (
 	frontendv1 "zettel/proto/frontend/v1"
 	"zettel/protohelpers/rosterwalk"
 
-	"zettel/internal/ids"
-	"zettel/internal/resolve/sidebar"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/resolve/sidebar"
 )
 
 func olderGutter(presses uint32) *frontendv1.RosterOpenRowRecencyGutter {

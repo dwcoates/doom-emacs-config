@@ -7,10 +7,10 @@ import (
 	"testing"
 	"time"
 
-	"zettel/internal/deployprogress"
-	"zettel/internal/health"
-	"zettel/internal/restarttiming"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/deployprogress"
+	"zettel/daemon/internal/health"
+	"zettel/daemon/internal/restarttiming"
+	"zettel/daemon/internal/wsm"
 )
 
 // successorFaults answers the standing daemon-scoped successor faults.

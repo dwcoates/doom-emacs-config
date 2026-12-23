@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"zettel/internal/ghclient"
-	"zettel/internal/watcherstore"
+	"zettel/daemon/internal/ghclient"
+	"zettel/daemon/internal/watcherstore"
 )
 
 var repoOR = repository{"o", "r"}

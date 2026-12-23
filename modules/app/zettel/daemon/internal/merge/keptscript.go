@@ -8,8 +8,8 @@ import (
 
 	repoconfigv1 "zettel/proto/repoconfig/v1"
 
-	"zettel/internal/lifecycleconfig"
-	"zettel/internal/scriptrunner"
+	"zettel/daemon/internal/lifecycleconfig"
+	"zettel/daemon/internal/scriptrunner"
 )
 
 // This file is EVERY SCRIPT HOOK RUN OUTSIDE A DEPLOY RUN: a hold's release, a

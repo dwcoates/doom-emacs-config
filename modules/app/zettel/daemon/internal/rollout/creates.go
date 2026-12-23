@@ -4,7 +4,7 @@ import (
 	"context"
 	"fmt"
 
-	"zettel/internal/dlog"
+	"zettel/daemon/internal/dlog"
 )
 
 // closeCreates closes the create gate and waits for every create in flight to

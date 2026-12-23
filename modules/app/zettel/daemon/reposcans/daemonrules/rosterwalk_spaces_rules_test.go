@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"zettel/reposcans/internal/sourcescan"
+	"zettel/daemon/reposcans/internal/sourcescan"
 )
 
 // handRolledMemberWalk is a loop over a space's children that keeps the ones

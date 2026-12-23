@@ -13,12 +13,12 @@ import (
 	conversationv1 "zettel/proto/conversation/v1"
 	frontendv1 "zettel/proto/frontend/v1"
 
-	"zettel/internal/deployprogress"
-	kinds "zettel/internal/detachedkindtest"
-	"zettel/internal/dlog"
-	"zettel/internal/health"
-	"zettel/internal/ratelimittest"
-	"zettel/internal/shimclient"
+	"zettel/daemon/internal/deployprogress"
+	kinds "zettel/daemon/internal/detachedkindtest"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/health"
+	"zettel/daemon/internal/ratelimittest"
+	"zettel/daemon/internal/shimclient"
 )
 
 // ptr is the address of a value, which is how an optional scalar is set.
@@ -63,7 +63,7 @@ func TestASecondApiFailureCountsTheNextAttempt(t *testing.T) {
 	}
 }
 
-// zettelLine is the cause drawn under an Zettel fault.
+// zettelLine is the cause drawn under a Zettel fault.
 func zettelLine(t *testing.T, h *harness) string {
 	t.Helper()
 	return h.view(t).GetStrip().GetStatus().GetZettelFault().GetActivity().GetText()

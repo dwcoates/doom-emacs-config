@@ -5,13 +5,13 @@ import (
 	"errors"
 	"fmt"
 	"slices"
-	"zettel/internal/standdown"
+	"zettel/daemon/internal/standdown"
 
-	"zettel/internal/dlog"
-	"zettel/internal/gnsclient"
-	"zettel/internal/ids"
-	"zettel/internal/slacklink"
-	"zettel/internal/watcherstore"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/gnsclient"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/slacklink"
+	"zettel/daemon/internal/watcherstore"
 )
 
 // RefusalKind is why a verb was refused; the server answers each as its

@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"zettel/internal/durationknob"
+	"zettel/daemon/internal/durationknob"
 )
 
 func TestParsePositiveDurationReadsADuration(t *testing.T) {

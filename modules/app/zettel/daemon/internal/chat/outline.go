@@ -6,7 +6,7 @@ import (
 	frontendv1 "zettel/proto/frontend/v1"
 	learnv1 "zettel/proto/learn/v1"
 
-	"zettel/internal/ids"
+	"zettel/daemon/internal/ids"
 )
 
 // THE OUTLINE: a thread's branches around its shown path, drawn under its row

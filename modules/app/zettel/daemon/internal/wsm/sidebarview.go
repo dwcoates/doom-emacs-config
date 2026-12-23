@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"math"
 
-	"zettel/internal/dlog"
+	"zettel/daemon/internal/dlog"
 )
 
 // sidebarViewDDL is the layout-23 addition (docs/protobuf-design/

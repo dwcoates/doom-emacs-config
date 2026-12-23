@@ -1090,7 +1090,7 @@ pressing it hides the workspace whether or not an agent session exists."
         (should-not opened)))))
 
 (ert-deftest zettel-workspace-test-panels-entry-point-selection-sends ()
-  "zettel sends selected text to the agent when region is active.
+  "Zettel sends selected text to the agent when region is active.
 Selection-handling stays orthogonal to the always-close hide path."
   (zettel-workspace-test--with-clean-state
     (let ((sent-text nil) (hidden nil))
@@ -1854,7 +1854,7 @@ background workspace's panels."
         (should-not scheduled)))))
 
 (ert-deftest zettel-workspace-test-panels-after-persp-activated-skips-foreign-perspective ()
-  "A perspective zettel never registered (a stale leftover from a
+  "A perspective Zettel never registered (a stale leftover from a
 prior session's saved perspective list, restored by persp-mode at boot)
 does not schedule `--on-workspace-switch' at all.  This is the source
 fix for the boot-time `unroutable log workspace' warning: the deferred
@@ -4218,7 +4218,7 @@ The snapshot follows the hooks, so the redirect is what it records."
 (ert-deftest zettel-workspace-test-panels-before-persp-deactivate-placeholder-logs-globally ()
   "Deactivating a persp PLACEHOLDER logs against the global sink.
 The hook fires for persp-mode's own perspectives too (`persp-nil-name'
-\"none\", Doom's initial \"main\").  Those are not zettel workspaces and
+\"none\", Doom's initial \"main\").  Those are not Zettel workspaces and
 own no durable sink, so the record is global by design."
   (zettel-workspace-test--with-clean-state
     ;; Arrange

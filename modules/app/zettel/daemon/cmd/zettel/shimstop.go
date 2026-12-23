@@ -6,11 +6,11 @@ import (
 	"fmt"
 	"time"
 
-	"zettel/internal/dlog"
-	"zettel/internal/drain"
-	"zettel/internal/ids"
-	"zettel/internal/shimclient"
-	"zettel/internal/shimlife"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/drain"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/shimclient"
+	"zettel/daemon/internal/shimlife"
 )
 
 // standDownReason is why the serving lifetime ended. It is TYPED so the one

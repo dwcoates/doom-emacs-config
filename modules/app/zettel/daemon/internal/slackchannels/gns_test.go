@@ -10,7 +10,7 @@ import (
 
 	zettelv1 "zettel/proto/zettel/v1"
 
-	"zettel/internal/gnsclient"
+	"zettel/daemon/internal/gnsclient"
 )
 
 // fakeLister answers one channel list, as gnsclient would.

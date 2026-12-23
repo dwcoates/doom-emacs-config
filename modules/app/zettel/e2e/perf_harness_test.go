@@ -34,7 +34,7 @@ import (
 
 	"connectrpc.com/connect"
 
-	"zettel/integration/grantedclock"
+	"zettel/daemon/integration/grantedclock"
 )
 
 // ===========================================================================

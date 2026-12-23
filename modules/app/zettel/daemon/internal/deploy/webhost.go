@@ -5,8 +5,8 @@ import (
 
 	zettelv1 "zettel/proto/zettel/v1"
 
-	"zettel/internal/buildid"
-	"zettel/internal/dlog"
+	"zettel/daemon/internal/buildid"
+	"zettel/daemon/internal/dlog"
 )
 
 // THE WEB VIEW HOST IS RELOADED ONTO THE INSTALLED WEBAPP ON THE EDGES THAT

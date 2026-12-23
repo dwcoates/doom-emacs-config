@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"zettel/internal/dlog"
-	"zettel/internal/vendorspend"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/vendorspend"
 	conversationv1 "zettel/proto/conversation/v1"
 	shimv1 "zettel/proto/shim/v1"
 )

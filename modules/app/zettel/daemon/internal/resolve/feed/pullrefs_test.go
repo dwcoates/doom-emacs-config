@@ -6,11 +6,11 @@ import (
 	"testing"
 	"time"
 
-	"zettel/internal/dlog"
-	"zettel/internal/ids"
-	"zettel/internal/prose"
-	"zettel/internal/pullrefs"
-	"zettel/internal/unconfigured/unconfiguredtest"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/prose"
+	"zettel/daemon/internal/pullrefs"
+	"zettel/daemon/internal/unconfigured/unconfiguredtest"
 
 	conversationv1 "zettel/proto/conversation/v1"
 	frontendv1 "zettel/proto/frontend/v1"

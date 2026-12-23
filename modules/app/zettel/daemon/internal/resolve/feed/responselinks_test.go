@@ -7,7 +7,7 @@ import (
 	"sync"
 	"testing"
 
-	"zettel/internal/ids"
+	"zettel/daemon/internal/ids"
 
 	conversationv1 "zettel/proto/conversation/v1"
 )

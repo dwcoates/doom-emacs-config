@@ -40,16 +40,16 @@ import (
 	"zettel/logging/buildreport"
 	"zettel/logging/metrics"
 
-	"zettel/internal/clock"
-	"zettel/internal/dlog"
-	"zettel/internal/envc"
-	"zettel/internal/headless"
-	"zettel/internal/newsdigest"
-	"zettel/internal/newsdigestrpc"
-	store "zettel/internal/newsdigeststore"
-	"zettel/internal/servicemain"
-	"zettel/internal/stateroot"
-	"zettel/internal/vendorcall"
+	"zettel/daemon/internal/clock"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/envc"
+	"zettel/daemon/internal/headless"
+	"zettel/daemon/internal/newsdigest"
+	"zettel/daemon/internal/newsdigestrpc"
+	store "zettel/daemon/internal/newsdigeststore"
+	"zettel/daemon/internal/servicemain"
+	"zettel/daemon/internal/stateroot"
+	"zettel/daemon/internal/vendorcall"
 )
 
 // holderSocketName is the name of the listener the service takes from its

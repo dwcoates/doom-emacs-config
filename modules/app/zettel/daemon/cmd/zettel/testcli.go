@@ -12,7 +12,7 @@ import (
 	testrunv1 "zettel/proto/testrun/v1"
 	zettelv1 "zettel/proto/zettel/v1"
 
-	"zettel/internal/testcases"
+	"zettel/daemon/internal/testcases"
 )
 
 // testcli.go — `zettel test`: every test run on the host goes through

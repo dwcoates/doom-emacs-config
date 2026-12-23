@@ -82,7 +82,7 @@ Redraws are recorded in `reloads'; centering pads to the width as Doom's does."
 ;;;; ---- The shortcuts ----
 
 (ert-deftest zettel-workspace-test-splash-menu-sections-in-order ()
-  "The shortcuts are the five zettel ones, Add a project first."
+  "The shortcuts are the five Zettel ones, Add a project first."
   (should (equal (mapcar #'car zettel-workspace-splash-menu-sections)
                  '("Add a project" "New project workspace" "Open workspace"
                    "Re-open a finished workspace" "Help"))))

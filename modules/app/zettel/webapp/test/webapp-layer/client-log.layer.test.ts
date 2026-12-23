@@ -186,7 +186,7 @@ it("files the forwarded record under the webapp runtime", () => {
   expect(planted.runtime).toBe("webapp");
 });
 
-it("promotes the page's zettel session id to a top-level field", () => {
+it("promotes the page's Zettel session id to a top-level field", () => {
   // Assert — the identity lives in its own field, never only inside context,
   // which is what makes the record joinable to the daemon's own.
   expect(planted.zettel_session_id).toMatch(/\S/);

@@ -3,11 +3,11 @@ package desktopnotify
 import (
 	"context"
 
-	"zettel/internal/dlog"
-	"zettel/internal/ids"
-	"zettel/internal/resolve/feed"
-	"zettel/internal/resolve/ladder"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/resolve/feed"
+	"zettel/daemon/internal/resolve/ladder"
+	"zettel/daemon/internal/wsm"
 )
 
 // opTurn is the operation the turn banner's records carry.

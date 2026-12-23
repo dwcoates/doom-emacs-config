@@ -15,7 +15,7 @@ import (
 	zettelv1 "zettel/proto/zettel/v1"
 	"zettel/proto/zettel/v1/zettelv1connect"
 
-	"zettel/internal/testcases"
+	"zettel/daemon/internal/testcases"
 )
 
 // testRunsDaemon streams FRAMES for any RunTests, recording the request.

@@ -874,7 +874,7 @@ describe("drawClientDisconnectedStrip: the one strip this client composes", () =
     expect(row.querySelector(".footer-status")?.getAttribute("data-arm")).toBe("disconnected");
   });
 
-  it("paints the status cell the zettel fault's tone from the shared vocabulary", () => {
+  it("paints the status cell the Zettel fault's tone from the shared vocabulary", () => {
     const row = drawClientDisconnectedStrip("daemon unreachable", "AnswerColdGate: unavailable");
     expect(row.querySelector(".footer-status")?.className).toContain(statusArmClass("zettelFault"));
   });

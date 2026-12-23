@@ -8,7 +8,7 @@ import (
 	conversationv1 "zettel/proto/conversation/v1"
 	frontendv1 "zettel/proto/frontend/v1"
 
-	"zettel/integration/harness"
+	"zettel/daemon/integration/harness"
 
 	zettelv1 "zettel/proto/zettel/v1"
 

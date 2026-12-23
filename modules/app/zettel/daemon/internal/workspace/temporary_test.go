@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"testing"
 
-	"zettel/internal/tempdirs"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/tempdirs"
+	"zettel/daemon/internal/wsm"
 )
 
 // insideTemp is the registry's refusal of a scratch folder, as the store

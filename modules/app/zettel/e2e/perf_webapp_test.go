@@ -28,8 +28,8 @@ import (
 	"time"
 	"zettel/e2e/kit/stack"
 
-	"zettel/integration/grantedclock"
-	"zettel/integration/harness"
+	"zettel/daemon/integration/grantedclock"
+	"zettel/daemon/integration/harness"
 )
 
 // WebappLayerPerfTimeout bounds the perf area's vitest child.

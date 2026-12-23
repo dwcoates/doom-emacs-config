@@ -38,7 +38,7 @@ upsert-key space, over one write path.
 THE TURN STAMP (`StoreEntry.turn`) is set only for a turn the vendor's own
 records name — an adopted external prompt's uuid (the FIRST version's, for an
 edited or re-sent one — `internal/convert/resend.go`), followed by `promptId`
-and `parentUuid` (`internal/convert/turn.go`). An Zettel turn's id is in no
+and `parentUuid` (`internal/convert/turn.go`). A Zettel turn's id is in no
 vendor record, so its rows stay unstamped here and the store keeps the stream
 plane's stamp.
 

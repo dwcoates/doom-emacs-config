@@ -6,11 +6,11 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"zettel/internal/account"
-	"zettel/internal/dlog"
-	"zettel/internal/headless"
-	"zettel/internal/ids"
-	"zettel/internal/prompts"
+	"zettel/daemon/internal/account"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/headless"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/prompts"
 
 	learnv1 "zettel/proto/learn/v1"
 )

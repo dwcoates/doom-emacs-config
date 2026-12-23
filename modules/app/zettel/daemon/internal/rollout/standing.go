@@ -5,9 +5,9 @@ import (
 	"fmt"
 	"time"
 
-	"zettel/internal/changesignal"
-	"zettel/internal/dlog"
-	"zettel/internal/ids"
+	"zettel/daemon/internal/changesignal"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/ids"
 )
 
 // THE SERVING STANDING.

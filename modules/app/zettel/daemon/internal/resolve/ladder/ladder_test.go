@@ -7,7 +7,7 @@ import (
 
 	frontendv1 "zettel/proto/frontend/v1"
 
-	"zettel/internal/vocab"
+	"zettel/daemon/internal/vocab"
 )
 
 // probeOf answers every claim in claims and declines every other one, drawing
@@ -47,12 +47,12 @@ func TestResolveTakesTheStrongestClaimTheFactsMakeWithNoStoppedMerge(t *testing.
 		{name: "a turn in flight outranks idle", claims: []Claim{Thinking}, want: Thinking},
 		{name: "a parked session skips the link rung", parked: true, claims: []Claim{ZettelFault}, want: Idle},
 		{name: "a parked session coming back stands on the starting rung", parked: true, claims: []Claim{Starting}, want: Starting},
-		{name: "an zettel fault outranks a booting session", claims: []Claim{ZettelFault, Starting}, want: ZettelFault},
+		{name: "a Zettel fault outranks a booting session", claims: []Claim{ZettelFault, Starting}, want: ZettelFault},
 		{name: "a booting session outranks a network fault", claims: []Claim{Starting, NetworkFault}, want: Starting},
 		{name: "a merge in flight outranks a booting session", merge: "queued", claims: []Claim{Merging, Starting}, want: Merging},
 		{name: "a parked session still stands on its merge", merge: "failed", parked: true, claims: []Claim{MergeFailed, ZettelFault}, want: MergeFailed},
-		{name: "an zettel fault outranks a network fault", claims: []Claim{ZettelFault, NetworkFault}, want: ZettelFault},
-		{name: "an zettel fault outranks a vendor fault", claims: []Claim{ZettelFault, VendorFault}, want: ZettelFault},
+		{name: "a Zettel fault outranks a network fault", claims: []Claim{ZettelFault, NetworkFault}, want: ZettelFault},
+		{name: "a Zettel fault outranks a vendor fault", claims: []Claim{ZettelFault, VendorFault}, want: ZettelFault},
 		{name: "a network fault outranks a vendor fault", claims: []Claim{NetworkFault, VendorFault}, want: NetworkFault},
 		{name: "a network fault outranks a closing refusal", claims: []Claim{NetworkFault, Finishing}, want: NetworkFault},
 		{name: "a closing refusal outranks a vendor fault", claims: []Claim{Finishing, VendorFault}, want: Finishing},
@@ -70,7 +70,7 @@ func TestResolveTakesTheStrongestClaimTheFactsMakeWithNoStoppedMerge(t *testing.
 		{name: "a network fault outranks an impaired daemon", claims: []Claim{DaemonImpaired, NetworkFault}, want: NetworkFault},
 		{name: "a booting session outranks an impaired daemon", claims: []Claim{DaemonImpaired, Starting}, want: Starting},
 		{name: "a failed merge outranks an impaired daemon", merge: "failed", claims: []Claim{DaemonImpaired, MergeFailed}, want: MergeFailed},
-		{name: "a session's zettel fault outranks a turn in flight", claims: []Claim{ZettelFault, Thinking, DaemonImpaired}, want: ZettelFault},
+		{name: "a session's Zettel fault outranks a turn in flight", claims: []Claim{ZettelFault, Thinking, DaemonImpaired}, want: ZettelFault},
 		{name: "a parked session skips the daemon-impaired rung", parked: true, claims: []Claim{DaemonImpaired}, want: Idle},
 	}
 	for _, tc := range cases {

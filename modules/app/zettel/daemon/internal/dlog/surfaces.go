@@ -12,8 +12,8 @@ import (
 	"time"
 	"zettel/logging/logsite"
 
-	"zettel/internal/dirpath"
-	"zettel/internal/inflight"
+	"zettel/daemon/internal/dirpath"
+	"zettel/daemon/internal/inflight"
 	"zettel/logging"
 
 	"golang.org/x/sys/unix"
@@ -284,7 +284,7 @@ type droppedSink struct{ s *surfaces }
 func (d droppedSink) write(_ string, line []byte) error {
 	d.s.dropWarnOnce.Do(func() {
 		fmt.Fprintf(os.Stderr,
-			"zettel daemon: LOG SURFACES CLOSED: workspace records arriving after Close are dropped\nfirst dropped record: %s",
+			"Zettel daemon: LOG SURFACES CLOSED: workspace records arriving after Close are dropped\nfirst dropped record: %s",
 			line)
 	})
 	return nil

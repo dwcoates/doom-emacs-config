@@ -4,7 +4,7 @@ import (
 	"sync"
 	"time"
 
-	"zettel/internal/clock"
+	"zettel/daemon/internal/clock"
 )
 
 // Manual is the one hand-driven clock.Scheduler for tests: it never moves on

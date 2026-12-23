@@ -35,7 +35,7 @@
 ;; retired `zettel-workspace-page-unload-on-reattached' stayed on
 ;; `zettel-workspace-host-reattached-functions' after a deploy and failed every
 ;; reattach with the old signature's arity, inside RegisterWorkspace's
-;; answer.  After a clean load, an Zettel function no loaded file
+;; answer.  After a clean load, a Zettel function no loaded file
 ;; defines (`symbol-file' answers nil) is exactly such a leftover: it is
 ;; taken off every hook and timer and unbound
 ;; \=(`zettel-workspace--elisp-retire-undefined').  bytecode.el's compile installs
@@ -147,7 +147,7 @@ order."
 ;; holding the old default takes the new one.
 
 (defun zettel-workspace--elisp-option-p (symbol)
-  "Return non-nil when SYMBOL is a bound zettel user option."
+  "Return non-nil when SYMBOL is a bound Zettel user option."
   (and (custom-variable-p symbol)
        (boundp symbol)
        (string-prefix-p "zettel" (symbol-name symbol))
@@ -166,7 +166,7 @@ of the comparison, since no change of it can be told."
      nil)))
 
 (defun zettel-workspace--elisp-defaults-snapshot ()
-  "Return (SYMBOL . DEFAULT) for every zettel option, DEFAULT its value now."
+  "Return (SYMBOL . DEFAULT) for every Zettel option, DEFAULT its value now."
   (let (snapshot)
     (mapatoms (lambda (symbol)
                 (when (zettel-workspace--elisp-option-p symbol)
@@ -237,7 +237,7 @@ The exact FILE, never a `.elc' beside it (NOSUFFIX), quietly."
   (load file nil t t))
 
 (defun zettel-workspace--elisp-load-files (plan)
-  "Load PLAN's files in order, calling nothing of zettel's by name.
+  "Load PLAN's files in order, calling nothing of Zettel's by name.
 PLAN is a list of plists (:module MODULE :file FILE :sha SHA256 :skip
 OUTCOME), only :file required; an item whose :skip is non-nil is not loaded
 and has that outcome.  THE ONE LOOP both a deploy's reload and the
@@ -280,7 +280,7 @@ item's :skip, and for `failed' MESSAGE the error's message and ERROR its
   (if (macrop symbol) 'macro 'function))
 
 (defun zettel-workspace--elisp-function-kinds ()
-  "Return (SYMBOL . KIND) for every fbound zettel symbol.
+  "Return (SYMBOL . KIND) for every fbound Zettel symbol.
 KIND is `zettel-workspace--elisp-function-kind''s answer.  Taken before a load,
 so the build loaded after it can be compared with
 `zettel-workspace--elisp-report-kind-changes'."
@@ -476,7 +476,7 @@ of every source found, in order, and FAILURES a list of (MODULE . REASON)."
 ;;;; ---- A reload's retired definitions ----
 
 (defun zettel-workspace--elisp-undefined-functions ()
-  "Return every zettel function no loaded file defines, in name order.
+  "Return every Zettel function no loaded file defines, in name order.
 An interned symbol named with the `zettel' prefix, `fboundp', whose
 `symbol-file' as a `defun' is nil: the load that last read its file no
 longer defined it.  An autoload answers its file, so it is never listed.
@@ -490,7 +490,7 @@ Reads only; nothing is changed."
     (sort found #'string<)))
 
 (defun zettel-workspace--elisp-retire-undefined ()
-  "Retire every zettel function no loaded file defines.
+  "Retire every Zettel function no loaded file defines.
 Each function `zettel-workspace--elisp-undefined-functions' answers is removed
 from the GLOBAL value of every variable whose default value is a list
 holding it (`remove-hook', run from a temporary buffer so no buffer-local
@@ -536,7 +536,7 @@ at the debug rung."
                           :count (length functions) :functions (prin1-to-string functions) :hooks (prin1-to-string (plist-get result :hooks)) :timers (prin1-to-string (plist-get result :timers)))
       (zettel-workspace--log zettel-workspace--elisp-build-log-scope
                        "elisp.elisp-build.retired-none reason={reason}"
-                       :reason "every zettel function is defined by a loaded file"))))
+                       :reason "every Zettel function is defined by a loaded file"))))
 
 (defun zettel-workspace--elisp-reload-run (root build)
   "Hot-load the module set from ROOT, which the daemon built as BUILD.

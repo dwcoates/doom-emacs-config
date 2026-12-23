@@ -9,11 +9,11 @@ import (
 	"testing"
 	"time"
 
-	"zettel/internal/merge"
-	"zettel/internal/metricsquery"
-	"zettel/internal/resolve/footer"
-	"zettel/internal/semver"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/merge"
+	"zettel/daemon/internal/metricsquery"
+	"zettel/daemon/internal/resolve/footer"
+	"zettel/daemon/internal/semver"
+	"zettel/daemon/internal/wsm"
 )
 
 var now = time.Date(2026, 11, 27, 12, 0, 0, 0, time.UTC)

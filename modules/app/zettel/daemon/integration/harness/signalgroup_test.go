@@ -5,7 +5,7 @@ import (
 	"os/exec"
 	"syscall"
 	"testing"
-	"zettel/internal/procgroup"
+	"zettel/daemon/internal/procgroup"
 )
 
 func TestSignalGroupMembersAcceptsAGroupOfOnlyAnUnreapedLeader(t *testing.T) {

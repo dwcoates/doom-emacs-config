@@ -6,7 +6,7 @@ import (
 
 	frontendv1 "zettel/proto/frontend/v1"
 
-	"zettel/internal/feedid"
+	"zettel/daemon/internal/feedid"
 )
 
 func TestEachStoredRowVisitsEveryRowFeedByFeedInOrder(t *testing.T) {

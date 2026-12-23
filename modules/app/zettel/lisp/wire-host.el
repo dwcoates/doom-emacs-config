@@ -1234,7 +1234,7 @@ The dir exists but is not a git worktree the daemon can adopt."
 
 (defun zettel-workspace-wire-decode-register-workspace-error-inside-temporary-directory (value)
   "Decode RegisterWorkspaceError's `inside_temporary_directory' cause arm.
-The dir lies inside a temporary directory, which zettel does not
+The dir lies inside a temporary directory, which Zettel does not
 register; VALUE carries the canonical `dir' and `temporary_root'."
   (zettel-workspace-wire-decode-inside-temporary-directory
    "RegisterWorkspaceInsideTemporaryDirectory" value))

@@ -3,7 +3,7 @@ package ladder
 import (
 	"testing"
 
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/wsm"
 )
 
 func TestResolveTurnEndReadsEveryCloseAndClass(t *testing.T) {
@@ -105,10 +105,10 @@ func TestResolveTurnFaultReadsEveryCloseAndClass(t *testing.T) {
 		{name: "a vendor-failed turn is a vendor fault", how: wsm.CloseFailed, class: VendorFailed, want: VendorTurnFault},
 		{name: "a vendor-blocked turn is a vendor fault", how: wsm.CloseFailed, class: VendorBlocked, want: VendorTurnFault},
 		{name: "a failed close no terminal explained is a vendor fault", how: wsm.CloseFailed, class: NoFailure, want: VendorTurnFault},
-		{name: "a query death is an zettel fault", how: wsm.CloseFailed, class: ZettelFailed, want: ZettelTurnFault},
+		{name: "a query death is a Zettel fault", how: wsm.CloseFailed, class: ZettelFailed, want: ZettelTurnFault},
 		{name: "a request that never reached the API is a network fault", how: wsm.CloseFailed, class: NetworkFailed, want: NetworkTurnFault},
 		{name: "an orphaned turn is a vendor fault", how: wsm.CloseOrphaned, class: NoFailure, want: VendorTurnFault},
-		{name: "an agent process death is an zettel fault", how: wsm.CloseAgentDied, class: NoFailure, want: ZettelTurnFault},
+		{name: "an agent process death is a Zettel fault", how: wsm.CloseAgentDied, class: NoFailure, want: ZettelTurnFault},
 		{name: "an expected stop on a failed close raises no fault", how: wsm.CloseFailed, class: ExpectedStop, want: NoTurnFault},
 		{name: "an expected stop on an agent death raises no fault", how: wsm.CloseAgentDied, class: ExpectedStop, want: NoTurnFault},
 	}

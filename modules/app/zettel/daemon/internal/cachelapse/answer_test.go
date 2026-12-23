@@ -7,8 +7,8 @@ import (
 
 	conversationv1 "zettel/proto/conversation/v1"
 
-	"zettel/internal/dlog"
-	"zettel/internal/netstate"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/netstate"
 )
 
 // restated is a lapse the shim restates, falling at AT.

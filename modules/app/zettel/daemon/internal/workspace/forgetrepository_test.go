@@ -8,9 +8,9 @@ import (
 	"slices"
 	"testing"
 
-	"zettel/internal/ids"
-	"zettel/internal/resolve/footer"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/resolve/footer"
+	"zettel/daemon/internal/wsm"
 )
 
 // forgettableRepository registers a repository of its own at a fresh main

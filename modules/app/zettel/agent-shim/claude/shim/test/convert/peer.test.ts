@@ -212,7 +212,7 @@ describe("convertPeerMessage", () => {
     expect(convertPeerMessage(message, foldContext())).toBeUndefined();
   });
 
-  it("returns undefined for zettel's own peer message, whose prompt row the shim already wrote", () => {
+  it("returns undefined for Zettel's own peer message, whose prompt row the shim already wrote", () => {
     // Arrange
     const message = peerRecord({ from: "zettel:parser-fix", fromMode: "prompting", hostInjected: true });
     // Act & Assert
@@ -277,7 +277,7 @@ describe("convertUserRecord routing", () => {
     expect(entries.map((e) => e.item.kind)).toEqual(["peer"]);
   });
 
-  it("drops zettel's own peer message under R15, as its own prompt", () => {
+  it("drops Zettel's own peer message under R15, as its own prompt", () => {
     // Arrange
     const message = peerRecord({ from: "zettel:parser-fix", hostInjected: true });
     // Act & Assert
@@ -294,7 +294,7 @@ describe("convertUserRecord routing", () => {
 
 describe("isOwnPeerAddress", () => {
   it.each([
-    ["zettel's own address", "zettel:parser-fix", true],
+    ["Zettel's own address", "zettel:parser-fix", true],
     ["another session's socket address", "uds:/tmp/cc-socks/5398.sock", false],
     ["an in-session sender's name", "Explore", false],
     ["no address at all", undefined, false],

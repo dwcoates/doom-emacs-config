@@ -2362,7 +2362,7 @@ once, not on every roster push that still names it.")
 (defun zettel-workspace-roster--unshowable-cause (name)
   "Return why the frame cannot show workspace NAME, or nil when it can.
 `(:arm :no-perspective)' when the workspace system is up and NAME holds a
-tab with no perspective behind it: zettel kills a tab\='s perspective
+tab with no perspective behind it: Zettel kills a tab\='s perspective
 only in its own teardown, and refuses every other kill
 \(`zettel-workspace--ws-refuse-unasked-persp-kill'), so a missing one is a
 violated invariant, reported at its origin and never re-created here."

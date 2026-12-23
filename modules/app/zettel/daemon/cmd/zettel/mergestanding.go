@@ -4,10 +4,10 @@ import (
 	"context"
 	"fmt"
 
-	"zettel/internal/ids"
-	"zettel/internal/merge"
-	"zettel/internal/rollout"
-	"zettel/internal/workspace"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/merge"
+	"zettel/daemon/internal/rollout"
+	"zettel/daemon/internal/workspace"
 )
 
 // mergeStanding is the rollout controller as the merge queue reads its

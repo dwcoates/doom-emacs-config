@@ -194,7 +194,7 @@ interface SystemPromptOption {
  */
 export function workspaceSection(workspaceName: string): string {
   return (
-    `You are running in an zettel IDE workspace, and your workspace's name is \`${workspaceName}\`. ` +
+    `You are running in a zettel IDE workspace, and your workspace's name is \`${workspaceName}\`. ` +
     "The user, other workspaces, and the agent API (`zettel workspace ...`) refer to this workspace by that name."
   );
 }

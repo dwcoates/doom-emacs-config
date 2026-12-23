@@ -3,7 +3,7 @@ package sessionwatcher
 import (
 	conversationv1 "zettel/proto/conversation/v1"
 
-	"zettel/internal/dlog"
+	"zettel/daemon/internal/dlog"
 )
 
 // THE VENDOR'S ACTIVITY LEVEL (owner ruling, 2026-10-30; conversation.v1

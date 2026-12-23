@@ -42,7 +42,7 @@ func TestTheDaemonProgramIsLinkedToTheRunsMockedGit(t *testing.T) {
 	if err != nil || len(specs) != 1 {
 		t.Fatalf("specs = %v, %v", specs, err)
 	}
-	want := []string{"go", "build", "-buildvcs=false", "-ldflags=-w -X zettel/internal/gitclient.gitBinary=/w/programs/git",
+	want := []string{"go", "build", "-buildvcs=false", "-ldflags=-w -X zettel/daemon/internal/gitclient.gitBinary=/w/programs/git",
 		"-o", "/w/programs/zettel", "./cmd/zettel"}
 	if !reflect.DeepEqual(specs[0].Argv, want) || specs[0].Dir != "/m/daemon" {
 		t.Fatalf("spec = %v in %s, want %v in /m/daemon", specs[0].Argv, specs[0].Dir, want)
@@ -159,7 +159,7 @@ func TestProgramBuildLinksDebugInfoOnlyWhenAsked(t *testing.T) {
 		{"a program without links keeps DWARF on request, with no -ldflags", "shim-store", true,
 			[]string{"go", "build", "-buildvcs=false", "-o", "/w/programs/shim-store", "."}},
 		{"a linked program keeps its links and DWARF on request", "zettel", true,
-			[]string{"go", "build", "-buildvcs=false", "-ldflags=-X zettel/internal/gitclient.gitBinary=/w/programs/git", "-o", "/w/programs/zettel", "./cmd/zettel"}},
+			[]string{"go", "build", "-buildvcs=false", "-ldflags=-X zettel/daemon/internal/gitclient.gitBinary=/w/programs/git", "-o", "/w/programs/zettel", "./cmd/zettel"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

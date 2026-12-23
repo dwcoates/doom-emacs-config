@@ -6,7 +6,7 @@ import (
 	frontendv1 "zettel/proto/frontend/v1"
 	"zettel/protohelpers/rosterwalk"
 
-	"zettel/internal/ids"
+	"zettel/daemon/internal/ids"
 )
 
 // Row implements Resolver. The row is looked up in the last push's streams

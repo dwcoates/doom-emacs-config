@@ -6,10 +6,10 @@ import (
 	"testing"
 	"time"
 
-	"zettel/internal/bringup"
-	"zettel/internal/restarttiming"
-	"zettel/internal/restarttiming/restarttimingtest"
-	"zettel/internal/shimclient"
+	"zettel/daemon/internal/bringup"
+	"zettel/daemon/internal/restarttiming"
+	"zettel/daemon/internal/restarttiming/restarttimingtest"
+	"zettel/daemon/internal/shimclient"
 )
 
 // sessionSteps flattens REC's session-start observations to

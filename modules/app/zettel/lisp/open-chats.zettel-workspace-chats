@@ -1,3 +1,3 @@
-Opening this file in Emacs opens zettel's most recent chat thread.
+Opening this file in Emacs opens Zettel's most recent chat thread.
 Gippity.app opens it (bin/install-gippity.sh); threads.el's
 zettel-workspace-threads-launch-mode does the rest and closes this buffer.

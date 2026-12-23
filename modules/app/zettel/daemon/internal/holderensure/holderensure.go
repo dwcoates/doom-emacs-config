@@ -21,10 +21,10 @@ import (
 	"zettel/logging/buildreport"
 	"zettel/logging/sockethold"
 
-	"zettel/internal/dirpath"
-	"zettel/internal/dlog"
-	"zettel/internal/features"
-	"zettel/internal/reqmanifest"
+	"zettel/daemon/internal/dirpath"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/features"
+	"zettel/daemon/internal/reqmanifest"
 )
 
 // op is the operation every record of the ensure is filed under.

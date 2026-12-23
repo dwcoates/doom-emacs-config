@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"zettel/internal/dlog"
+	"zettel/daemon/internal/dlog"
 )
 
 func TestIgnoredRecordKindMatchesItsOperationAndText(t *testing.T) {
@@ -48,10 +48,10 @@ func TestTheIgnoredRecordsStartWithTheKindsTheOwnerRuledIgnorable(t *testing.T) 
 		got = append(got, k.Operation+"|"+k.MessageContains)
 	}
 	want := []string{
-		"zettel.elisp-spell-no-reply-ws-s-buffer-s-word-s-process-s-pid-s-cause-s-outcome-reset|",
 		"daemon.ghclient.post|Parent comment not found",
 		"shim.engine.session|the vendor query could not be started",
 		"shim.engine.session|the vendor query is gone",
+		"zettel.elisp-spell-no-reply-ws-s-buffer-s-word-s-process-s-pid-s-cause-s-outcome-reset|",
 	}
 	if err != nil || strings.Join(got, "\n") != strings.Join(want, "\n") {
 		t.Fatalf("IgnoredRecordKinds = (%v, %v), want %v", got, err, want)

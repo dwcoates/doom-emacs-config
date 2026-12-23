@@ -59,7 +59,7 @@ func BuiltFromLink(root string) string {
 }
 
 // builtFromSymbol is builtFrom's linker name.
-const builtFromSymbol = "zettel/internal/checkout.builtFrom"
+const builtFromSymbol = "zettel/daemon/internal/checkout.builtFrom"
 
 // resolveRoot is Root with its LAST RESORT injected. The stamp is the one
 // input the process cannot change, so the refusal that follows a walk finding
@@ -97,13 +97,13 @@ func resolveRoot(exePath, stamp string) (string, error) {
 	// would have been copied out of.
 	if stamp == "" {
 		return "", fmt.Errorf(
-			"resolve zettel checkout: no ancestor of %q contains %q, and the binary carries no %s stamp; set %s to override",
+			"resolve Zettel checkout: no ancestor of %q contains %q, and the binary carries no %s stamp; set %s to override",
 			exePath, marker, builtFromSymbol, Env)
 	}
 	root := filepath.Clean(stamp)
 	if !hasMarkerSuffix(root) {
 		return "", fmt.Errorf(
-			"resolve zettel checkout: no ancestor of %q contains %q, and the stamped root %q is not a %q module root; set %s to override",
+			"resolve Zettel checkout: no ancestor of %q contains %q, and the stamped root %q is not a %q module root; set %s to override",
 			exePath, marker, stamp, marker, Env)
 	}
 	// A checkout that moved after the binary was built leaves a stamp that no
@@ -111,12 +111,12 @@ func resolveRoot(exePath, stamp string) (string, error) {
 	info, err := os.Stat(root)
 	if err != nil {
 		return "", fmt.Errorf(
-			"resolve zettel checkout: no ancestor of %q contains %q, and the stamped root is unusable: %w; set %s to override",
+			"resolve Zettel checkout: no ancestor of %q contains %q, and the stamped root is unusable: %w; set %s to override",
 			exePath, marker, err, Env)
 	}
 	if !info.IsDir() {
 		return "", fmt.Errorf(
-			"resolve zettel checkout: no ancestor of %q contains %q, and the stamped root %q is not a directory; set %s to override",
+			"resolve Zettel checkout: no ancestor of %q contains %q, and the stamped root %q is not a directory; set %s to override",
 			exePath, marker, stamp, Env)
 	}
 	return root, nil
@@ -185,7 +185,7 @@ func Repository(root string) string {
 	clean := filepath.Clean(root)
 	repo, ok := strings.CutSuffix(clean, string(filepath.Separator)+filepath.FromSlash(marker))
 	if !ok {
-		panic(fmt.Sprintf("checkout: %s is no zettel module root (it does not end with %s)", root, marker))
+		panic(fmt.Sprintf("checkout: %s is no Zettel module root (it does not end with %s)", root, marker))
 	}
 	return repo
 }

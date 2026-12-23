@@ -5,7 +5,7 @@ import (
 
 	conversationv1 "zettel/proto/conversation/v1"
 
-	"zettel/internal/ids"
+	"zettel/daemon/internal/ids"
 )
 
 // A LIVE ROW TAKES THE TURN ITS ENTRY NAMES, not the turn in flight.

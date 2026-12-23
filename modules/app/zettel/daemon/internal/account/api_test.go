@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	"zettel/internal/account"
-	"zettel/internal/dlog"
+	"zettel/daemon/internal/account"
+	"zettel/daemon/internal/dlog"
 )
 
 func TestNewRejectsMissingRoots(t *testing.T) {

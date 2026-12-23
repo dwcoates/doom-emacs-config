@@ -15,8 +15,8 @@ import (
 
 	chessboardv1 "zettel/proto/chessboard/v1"
 
-	"zettel/internal/dlog"
-	"zettel/internal/inflight"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/inflight"
 )
 
 // callTimeout bounds one CEE call: a widget resolution walks the whole game

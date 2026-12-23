@@ -6,9 +6,9 @@ import (
 	"fmt"
 	"testing"
 
-	"zettel/internal/ids"
-	"zettel/internal/merge"
-	"zettel/internal/workspace"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/merge"
+	"zettel/daemon/internal/workspace"
 )
 
 // stubOwnership answers one standing, or an error, for every workspace.

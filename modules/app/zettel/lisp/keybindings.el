@@ -60,7 +60,7 @@ interactive picker."
          (default (and current (member current known) current)))
     (unless known
       (zettel-workspace--log current "elisp.keybindings.read-workspace-none prompt={prompt}" :prompt (prin1-to-string prompt))
-      (user-error "No zettel workspaces registered"))
+      (user-error "No Zettel workspaces registered"))
     (let ((selected (completing-read prompt known nil t nil nil default)))
       (zettel-workspace--log selected "elisp.keybindings.read-workspace selected={selected} known={known}"
                        :selected (prin1-to-string selected) :known (length known))
@@ -91,7 +91,7 @@ the module."
       zettel-workspace--config-file)))
 
 (defun zettel-workspace-reload-config ()
-  "Reload the zettel module config for the current workspace."
+  "Reload the Zettel module config for the current workspace."
   (interactive)
   (let ((file (zettel-workspace--reload-config-file)))
     (zettel-workspace--log (zettel-workspace--ws-current-log-name)
@@ -327,7 +327,7 @@ structurally; see the commentary above."
        :desc "Set/clear workspace priority"       "p"   #'zettel-workspace-set-priority
        :desc "Workspace notes"                    "n"   #'zettel-workspace-notes-open
        :desc "Keep-alive to every backlogged workspace" "R"  #'zettel-workspace-send-backlogged-keepalives
-       :desc "Reload zettel config"            "C-r" #'zettel-workspace-reload-config
+       :desc "Reload Zettel config"            "C-r" #'zettel-workspace-reload-config
        :desc "Register repository from file"       "."   #'zettel-workspace-register-repository
        :desc "Bind workspace to a conversation"    "c"   #'zettel-workspace-bind-conversation
        :desc "Toggle persistent wifi mode"         "w"   #'zettel-workspace-persistent-wifi-mode-toggle

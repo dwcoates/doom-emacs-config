@@ -9,10 +9,10 @@ import (
 	"strings"
 	"time"
 
-	"zettel/internal/dlog"
-	"zettel/internal/slacklink"
-	"zettel/internal/sqlrows"
-	"zettel/internal/watchkeys"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/slacklink"
+	"zettel/daemon/internal/sqlrows"
+	"zettel/daemon/internal/watchkeys"
 )
 
 // This file is the durable half of SLACK-THREAD SUBSCRIPTIONS

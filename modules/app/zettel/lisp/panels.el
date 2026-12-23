@@ -117,17 +117,17 @@
 (declare-function zettel-workspace-roster-drawn-tab-order "roster" ())
 
 (defun zettel-workspace--foreign-perspective-p (ws)
-  "Return non-nil when WS is a persp-mode perspective zettel never touched.
+  "Return non-nil when WS is a persp-mode perspective Zettel never touched.
 
 persp-mode activates every perspective it restores at startup — including
-ones left over from a prior session that zettel already tore down (a
+ones left over from a prior session that Zettel already tore down (a
 kill/merge whose bookkeeping never reached persp-mode's own saved
 perspective list) — and fires `persp-activated-functions' for each one
 exactly as it would for a live switch.
 
 Such a WS is neither a pseudo perspective
 (`zettel-workspace--pseudo-workspace-name-p',
-persp-mode's own \"none\"/\"main\") nor a workspace zettel has ever
+persp-mode's own \"none\"/\"main\") nor a workspace Zettel has ever
 registered (`zettel-workspace--ws-known-p' — live, tombstoned, or mid-creation
 via `zettel-workspace--preregistration-log-workspace-p'): it is simply not ours.
 Scheduling the switch machinery for it would feed its name into the
@@ -531,7 +531,7 @@ undeletable and no live fallback buffer exists, rather than silently
 leaving the stale window in place.
 
 The recipe itself lives in `zettel-workspace-window--delete-or-neutralize',
-which is the one place zettel answers \"what if this is the last
+which is the one place Zettel answers \"what if this is the last
 window\" — the close path's buffer-window sweep answers it identically
 through the same helper.  This wrapper survives as the persp-switch
 caller's name for it."
@@ -764,7 +764,7 @@ to tell it.
 never causes a silent decay.
 
 WS is whatever perspective persp-mode activated, which includes its own
-\"none\" and Doom's initial \"main\".  Those are not zettel workspaces and
+\"none\" and Doom's initial \"main\".  Those are not Zettel workspaces and
 own no durable log sink, so every record this path emits is scoped through
 `zettel-workspace--ws-log-scope' and carries the name in its message text.  A
 real
@@ -909,7 +909,7 @@ its deactivation is a genuinely global-scope event."
 ;; hosting every workspace's webview, so each page keeps its view.
 
 (defun zettel-workspace--frame-webview-window ()
-  "Return the selected frame's main-area window showing an zettel webview.
+  "Return the selected frame's main-area window showing a Zettel webview.
 Nil when no live, non-side window shows a buffer in
 `zettel-workspace-frontend-webview-mode'.  The side check reads the window
 parameter directly: this runs inside persp-mode's restore, where the
@@ -1545,7 +1545,7 @@ launches the agent."
   (let* ((ws (zettel-workspace--ws-current-name))
          (selection (when (use-region-p)
                      (buffer-substring-no-properties (region-beginning) (region-end)))))
-    (zettel-workspace--log ws "zettel selection={selection} always-close={always_close}"
+    (zettel-workspace--log ws "Zettel selection={selection} always-close={always_close}"
                       :selection (if selection "yes" "no") :always_close (if always-close "yes" "no"))
     (cond
      (selection

@@ -13,19 +13,19 @@ import (
 	"zettel/logging/sockethold"
 	zettelv1 "zettel/proto/zettel/v1"
 
-	"zettel/internal/buildid"
-	"zettel/internal/deploy"
-	"zettel/internal/deployprogress"
-	"zettel/internal/dlog"
-	"zettel/internal/features"
-	"zettel/internal/holderensure"
-	"zettel/internal/hotreload"
-	"zettel/internal/ids"
-	"zettel/internal/persistentwifi"
-	"zettel/internal/restarttiming"
-	"zettel/internal/rollout"
-	"zettel/internal/testsclient"
-	"zettel/internal/wsm"
+	"zettel/daemon/internal/buildid"
+	"zettel/daemon/internal/deploy"
+	"zettel/daemon/internal/deployprogress"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/features"
+	"zettel/daemon/internal/holderensure"
+	"zettel/daemon/internal/hotreload"
+	"zettel/daemon/internal/ids"
+	"zettel/daemon/internal/persistentwifi"
+	"zettel/daemon/internal/restarttiming"
+	"zettel/daemon/internal/rollout"
+	"zettel/daemon/internal/testsclient"
+	"zettel/daemon/internal/wsm"
 )
 
 // THE DAEMON'S OWN DEPLOY (internal/deploy), wired against the checkout this
@@ -245,7 +245,7 @@ func serviceManagerFor(goos string, where deployPaths, p deployerParams) (deploy
 			Runner:  p.Runner,
 		}, nil
 	default:
-		return nil, fmt.Errorf("zettel: %s has no service manager zettel knows (launchd on darwin, systemd on linux) to run the store, sidecar and learn under", goos)
+		return nil, fmt.Errorf("zettel: %s has no service manager Zettel knows (launchd on darwin, systemd on linux) to run the store, sidecar and learn under", goos)
 	}
 }
 

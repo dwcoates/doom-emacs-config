@@ -26,7 +26,7 @@ import (
 //
 // startSidecar is the suite's ordinary launcher and every ordinary subject uses
 // it. It cannot serve the flags/env subjects, because it always passes BOTH a
-// --store-socket flag and an ZETTEL_STORE_SOCKET env var naming the same
+// --store-socket flag and a ZETTEL_STORE_SOCKET env var naming the same
 // path, so neither can be observed beating the other, and it treats a failed
 // start as a fatal test error rather than as the CONTRACT — a bootstrap refusal
 // is an exit code, a stderr record and no log file, all three of which are the

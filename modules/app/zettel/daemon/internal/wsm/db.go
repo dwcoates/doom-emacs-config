@@ -7,7 +7,7 @@ import (
 	conversationv1 "zettel/proto/conversation/v1"
 	testrunv1 "zettel/proto/testrun/v1"
 
-	"zettel/internal/pullrefs"
+	"zettel/daemon/internal/pullrefs"
 
 	// The daemon's SQLite driver. Registered here because wsm is the sole
 	// owner of the database handle; nothing else opens it.

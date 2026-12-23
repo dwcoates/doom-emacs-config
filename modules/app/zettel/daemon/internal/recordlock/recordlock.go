@@ -51,7 +51,7 @@ import (
 	"syscall"
 	"time"
 
-	"zettel/internal/inflight"
+	"zettel/daemon/internal/inflight"
 )
 
 // gates is this process's arbitration of its own holders, one per lock file,

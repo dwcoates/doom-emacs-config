@@ -1,4 +1,4 @@
-module zettel
+module zettel/daemon
 
 go 1.24.0
 
