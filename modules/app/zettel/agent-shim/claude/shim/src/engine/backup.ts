@@ -17,7 +17,8 @@
  * backup is left exactly as it was (the last good copy) and the refusal is
  * recorded at `warn`. One copy therefore protects what a rolling set of whole
  * copies did (damage noticed turns later still finds the pre-damage bytes),
- * at the cost of one transcript instead of many.
+ * at the cost of one transcript instead of many. The one change the shim itself
+ * makes to existing bytes carries the backup with it (`transcript-rewrite.ts`).
  *
  * A FAILED BACKUP NEVER FAILS A TURN. It is recorded at `warn` and the turn
  * ends normally: refusing to conclude a turn because a copy could not be made
@@ -47,6 +48,11 @@ export function backupName(vendorSessionId: string): string {
   return `${vendorSessionId}.jsonl`;
 }
 
+/** Where one conversation's backup is filed. */
+export function backupPath(stateDir: string, workspaceKey: string, vendorSessionId: string): string {
+  return path.join(backupDir(stateDir, workspaceKey), backupName(vendorSessionId));
+}
+
 /** What one mirror step did to the backup. */
 export type MirrorOutcome =
   /** The backup is a prefix of the transcript again; `appended` bytes were added. */
@@ -66,7 +72,7 @@ export function backupTranscript(options: {
   readonly vendorSessionId: string;
 }): void {
   const directory = backupDir(options.stateDir, options.workspaceKey);
-  const target = path.join(directory, backupName(options.vendorSessionId));
+  const target = backupPath(options.stateDir, options.workspaceKey, options.vendorSessionId);
   let outcome: MirrorOutcome;
   try {
     mkdirSync(directory, { recursive: true });

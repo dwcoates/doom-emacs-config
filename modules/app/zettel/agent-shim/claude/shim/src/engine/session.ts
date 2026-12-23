@@ -176,7 +176,7 @@ import { compactionIdField, compactionTracker, fastModeUpdate } from "../convert
 import { SerialProbe } from "./serial-probe.js";
 import { InFlight, type InFlightOutcome } from "./in-flight.js";
 import { planUsageUpdate } from "../convert/plan-usage.js";
-import { backupTranscript } from "./backup.js";
+import { backupPath, backupTranscript } from "./backup.js";
 import {
   appendCompactionLines,
   compactionLines,
@@ -3883,6 +3883,14 @@ export function createEngine(deps: EngineDeps): SessionEngine {
     }
   }
 
+  /** Repair a conversation's transcript, and its backup with it, before the vendor reads it. */
+  function repairConversation(vendorSessionId: string): void {
+    repairEmptyErrorResults(
+      transcriptPath(deps.env.configDir, deps.env.cwd, vendorSessionId),
+      backupPath(deps.env.stateDir, workspaceKey, vendorSessionId),
+    );
+  }
+
   async function rotate(newVendorSessionId: string): Promise<void> {
     const current = identity;
     if (current === undefined || current.vendorSessionId === newVendorSessionId) return;
@@ -6769,7 +6777,7 @@ export function createEngine(deps: EngineDeps): SessionEngine {
       // BEFORE THE VENDOR READS IT, and under this shim's claims on the
       // conversation, so no vendor process holds the file.
       if (!brandNew && clearedTo === undefined) {
-        repairEmptyErrorResults(transcriptPath(deps.env.configDir, deps.env.cwd, vendorSessionId));
+        repairConversation(vendorSessionId);
       }
       let child: QueryLike;
       try {
@@ -7182,7 +7190,7 @@ export function createEngine(deps: EngineDeps): SessionEngine {
     }
     const vendorSessionId = use.value.vendorSessionId;
     // THE SUMMARIZER READS THE TRANSCRIPT, before any session of this shim.
-    repairEmptyErrorResults(transcriptPath(deps.env.configDir, deps.env.cwd, vendorSessionId));
+    repairConversation(vendorSessionId);
     const facts = readTranscriptFacts(transcriptPath(deps.env.configDir, deps.env.cwd, vendorSessionId));
     if (facts === undefined) {
       LOGGER.info(context, "refused SummarizeConversation: the conversation to compact has no transcript in this workspace");

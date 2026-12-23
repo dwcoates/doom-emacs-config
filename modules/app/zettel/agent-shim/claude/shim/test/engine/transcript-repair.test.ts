@@ -61,7 +61,7 @@ describe("repairEmptyErrorResults", () => {
     const file = transcript([before, resultLine(""), BLOB]);
 
     // Act.
-    repairEmptyErrorResults(file);
+    repairEmptyErrorResults(file, `${file}.backup`);
 
     // Assert.
     expect(readFileSync(file, "utf8")).toBe(`${[before, resultLine(DENIED_WITHOUT_REASON), BLOB].join("\n")}\n`);
@@ -71,11 +71,23 @@ describe("repairEmptyErrorResults", () => {
     const file = transcript([resultLine("")]);
     const mark = logSinkMark();
 
-    repairEmptyErrorResults(file);
+    repairEmptyErrorResults(file, `${file}.backup`);
 
     expect(repairRecords(mark).map((record) => [record.level, record.context["lines"], record.context["tool_use_ids"]])).toEqual([
       ["info", [1], ["toolu_1"]],
     ]);
+  });
+
+  it("carries the conversation's backup with the repair", () => {
+    // Arrange.
+    const file = transcript([resultLine("")]);
+    writeFileSync(`${file}.backup`, readFileSync(file));
+
+    // Act.
+    repairEmptyErrorResults(file, `${file}.backup`);
+
+    // Assert.
+    expect(readFileSync(`${file}.backup`, "utf8")).toBe(readFileSync(file, "utf8"));
   });
 
   it("repairs a subagent's transcript beside the conversation's", () => {
@@ -86,7 +98,7 @@ describe("repairEmptyErrorResults", () => {
     writeFileSync(sub, resultLine(""));
 
     // Act.
-    repairEmptyErrorResults(file);
+    repairEmptyErrorResults(file, `${file}.backup`);
 
     // Assert.
     expect(readFileSync(sub, "utf8")).toBe(resultLine(DENIED_WITHOUT_REASON));
@@ -100,14 +112,14 @@ describe("repairEmptyErrorResults", () => {
     const mark = logSinkMark();
 
     // Act.
-    repairEmptyErrorResults(file);
+    repairEmptyErrorResults(file, `${file}.backup`);
 
     // Assert.
     expect([readFileSync(file, "utf8"), statSync(file).ino, repairRecords(mark)]).toEqual([text, inode, []]);
   });
 
   it("leaves an absent transcript to the resume that refuses it", () => {
-    expect(() => repairEmptyErrorResults(path.join(testTempDir("shim-repair-"), "none.jsonl"))).not.toThrow();
+    expect(() => repairEmptyErrorResults(path.join(testTempDir("shim-repair-"), "none.jsonl"), "none.backup")).not.toThrow();
   });
 
   it("fails hard and logs when the repair cannot be written, leaving the transcript as it was", () => {
@@ -119,7 +131,7 @@ describe("repairEmptyErrorResults", () => {
 
     try {
       // Act, assert.
-      expect(() => repairEmptyErrorResults(file)).toThrow(/EACCES/);
+      expect(() => repairEmptyErrorResults(file, `${file}.backup`)).toThrow(/EACCES/);
       expect([readFileSync(file, "utf8"), repairRecords(mark).map((record) => [record.level, record.context["transcript"]])]).toEqual([
         text,
         [["error", file]],
