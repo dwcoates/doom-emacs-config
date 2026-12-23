@@ -201,9 +201,8 @@ describe("appending them", () => {
     // The shape a hibernation actually produces: the user's own turn, then the
     // throwaway summarizing query's `plan` record — it resumes the same vendor
     // session id, so it writes into this very file — then the compaction's own
-    // two records. A resume reads the LAST stated mode, so before the summary
-    // line carried the session's mode this read answered "plan" and the
-    // revived session came back in a mode nobody chose.
+    // two records. A parked keep-alive runs in the LAST stated mode, so the
+    // summary line states the session's, never the throwaway query's.
     const file = transcript([
       { ...OBSERVED_AMBIENT, type: "user", uuid: "u-1", permissionMode: "acceptEdits" },
       { ...OBSERVED_AMBIENT, type: "user", uuid: "u-2", permissionMode: "plan" },
@@ -211,7 +210,12 @@ describe("appending them", () => {
 
     appendCompactionLines(file, lines());
 
-    expect(readTranscriptFacts(file)?.lastPermissionMode).toBe("acceptEdits");
+    const modes = readFileSync(file, "utf8")
+      .trim()
+      .split("\n")
+      .map((line) => JSON.parse(line) as { type?: string; permissionMode?: string })
+      .flatMap((record) => (record.type === "user" && record.permissionMode !== undefined ? [record.permissionMode] : []));
+    expect(modes.at(-1)).toBe("acceptEdits");
   });
 
   it("writes one JSON object per line", () => {

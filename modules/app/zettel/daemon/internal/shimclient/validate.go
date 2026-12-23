@@ -101,6 +101,9 @@ func validateStartSessionResume(field string, resume *shimv1.StartSessionResume)
 	if resume.GetVendorSessionId() == "" {
 		return invalid(m, field+".vendor_session_id", "is empty")
 	}
+	if err := validateAgentPermissionMode(field+".permission_mode", resume.GetPermissionMode()); err != nil {
+		return err
+	}
 	if resume.ColdRemediation == nil {
 		return nil
 	}

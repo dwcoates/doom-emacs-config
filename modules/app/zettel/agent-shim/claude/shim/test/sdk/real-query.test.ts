@@ -1120,3 +1120,26 @@ describe("denyEveryTool", () => {
     );
   });
 });
+
+describe("realQueryOptions for a query that takes no tools", () => {
+  it("adds a PreToolUse hook beside Zettel's own", () => {
+    // Arrange, Act
+    const plain = realQueryOptions(spec(), {});
+    const refusing = realQueryOptions(spec({ refuseTools: "takes no tools" }), {});
+
+    // Assert
+    expect(refusing.hooks?.PreToolUse).toHaveLength((plain.hooks?.PreToolUse?.length ?? 0) + 1);
+  });
+
+  it("changes nothing else the request carries", () => {
+    // Arrange
+    const shared = spec();
+
+    // Act
+    const { hooks: _plain, env: _plainEnv, ...plain } = realQueryOptions(shared, {});
+    const { hooks: _refusing, env: _refusingEnv, ...refusing } = realQueryOptions({ ...shared, refuseTools: "no" }, {});
+
+    // Assert
+    expect(refusing).toEqual(plain);
+  });
+});

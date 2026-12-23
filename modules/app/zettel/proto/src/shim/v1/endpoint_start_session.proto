@@ -345,6 +345,15 @@ message StartSessionResume {
   // THE DAEMON'S LIST IS THE WHOLE TRUTH at a resume: the shim keeps no
   // lineage of its own and replaces whatever an earlier start held.
   repeated conversation.v1.AgentId inherited_books = 7;
+  // THE PERMISSION MODE THE SESSION RUNS UNDER, as the daemon recorded it.
+  // The shim starts the vendor in it and never reads the mode back from the
+  // transcript: a transcript states the mode of whatever last wrote to it,
+  // which is not the workspace's choice (2026-12-19: a parked keep-alive run
+  // in plan mode left a conversation resuming in plan for three days).
+  //
+  // Always set by the daemon. UNSET (a daemon that predates the field) is the
+  // unstated mode, `auto`, as at a fresh start.
+  conversation.v1.AgentPermissionMode permission_mode = 8;
 }
 
 // Take over a running session. Carries no model and no mode: both are the

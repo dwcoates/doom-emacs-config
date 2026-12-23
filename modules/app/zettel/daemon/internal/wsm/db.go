@@ -1142,7 +1142,8 @@ type DB interface {
 	WorkspaceSelections(ctx context.Context, id WorkspaceID) (Selections, bool, error)
 	// PutWorkspaceModel records a workspace's last model in force.
 	PutWorkspaceModel(ctx context.Context, id WorkspaceID, model string) error
-	// PutWorkspacePermissionMode records a workspace's last permission mode.
+	// PutWorkspacePermissionMode records a workspace's permission mode in
+	// force, on its selections and its session row (selections.go).
 	PutWorkspacePermissionMode(ctx context.Context, id WorkspaceID, mode string) error
 	// PutWorkspaceEffort records the effort last picked on a workspace.
 	PutWorkspaceEffort(ctx context.Context, id WorkspaceID, level conversationv1.AgentEffortLevel) error

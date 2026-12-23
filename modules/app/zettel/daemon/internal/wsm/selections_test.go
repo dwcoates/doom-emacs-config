@@ -49,6 +49,27 @@ func TestWorkspaceSelections(t *testing.T) {
 	}
 }
 
+func TestAPermissionModeInForceIsRecordedOnTheSessionRow(t *testing.T) {
+	// Arrange
+	s, _ := testStore(t)
+	ws := testWorkspace(t, s).ID
+	if err := s.PutSession(context.Background(), Session{Workspace: ws, HostSessionID: "host-1", PermissionMode: "auto"}); err != nil {
+		t.Fatalf("PutSession: %v", err)
+	}
+
+	// Act
+	if err := s.PutWorkspacePermissionMode(context.Background(), ws, "acceptEdits"); err != nil {
+		t.Fatalf("PutWorkspacePermissionMode: %v", err)
+	}
+
+	// Assert
+	var mode string
+	err := s.db().QueryRowContext(context.Background(), `SELECT permission_mode FROM sessions WHERE workspace_id = ?`, ws).Scan(&mode)
+	if err != nil || mode != "acceptEdits" {
+		t.Fatalf("sessions.permission_mode = %q (%v), want acceptEdits", mode, err)
+	}
+}
+
 func TestABlankSelectionIsRefused(t *testing.T) {
 	tests := []struct {
 		name string

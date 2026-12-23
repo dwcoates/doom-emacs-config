@@ -542,9 +542,9 @@ describe("the cold gate", () => {
     expect(cold.requestedModel?.name).not.toBe("");
   });
 
-  test("remediation.pay resumes and reports the recovered model and mode", async () => {
-    // RESUME RECOVERS MODEL AND MODE FROM THE TRANSCRIPT: the SDK records them
-    // there but does not restore them, so the shim reads the last of each back.
+  test("remediation.pay resumes on the recovered model, in the mode the daemon states", async () => {
+    // THE MODEL IS READ BACK FROM THE TRANSCRIPT WHEN NONE IS NAMED; THE MODE
+    // NEVER IS, so the stated one stands over the transcript's.
     const first = await spawnShim();
     const started = sessionStarted(
       await first.clients.h1.startSession(freshSession(DEFAULT_MODEL, "acceptEdits")),
@@ -555,13 +555,13 @@ describe("the cold gate", () => {
 
     const second = await spawnShim({ reuse: first.dirs, env: RESUMED_TWO_HOURS_LATER });
     const response = await second.clients.h1.startSession(
-      resumeSession(started.vendorSessionId, remediationPay()),
+      resumeSession(started.vendorSessionId, remediationPay(), [], permissionMode("default")),
     );
 
     const resumed = sessionStarted(response);
     expect(resumed.vendorSessionId).toBe(started.vendorSessionId);
     expect(resumed.effectiveModel?.name).not.toBe("");
-    expect(resumed.permissionMode?.mode.case).toBe("acceptEdits");
+    expect(resumed.permissionMode?.mode.case).toBe("default");
   });
 
   test("remediation.clear resumes on a cleared context", async () => {

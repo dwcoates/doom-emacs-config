@@ -579,7 +579,13 @@ function freshRequestNoModel(): shimv1.StartSessionRequest {
 function resumeRequest(
   vendorSessionId: string,
   remediation?: conversationv1.SessionColdRemediation,
-  options: { rebind?: boolean; rolledBackTurns?: readonly string[]; model?: string; inheritedBooks?: readonly string[] } = {},
+  options: {
+    rebind?: boolean;
+    rolledBackTurns?: readonly string[];
+    model?: string;
+    inheritedBooks?: readonly string[];
+    permissionMode?: conversationv1.AgentPermissionMode;
+  } = {},
 ): shimv1.StartSessionRequest {
   return create(shimv1.StartSessionRequestSchema, {
     workspaceName: "parser-fix",
@@ -595,6 +601,7 @@ function resumeRequest(
           ? { rebind: create(shimv1.StartSessionRebindSchema, {}) }
           : {}),
         ...(options.model === undefined ? {} : { model: create(conversationv1.AgentModelSchema, { name: options.model }) }),
+        ...(options.permissionMode === undefined ? {} : { permissionMode: options.permissionMode }),
       }),
     },
   });
@@ -2060,17 +2067,62 @@ describe("StartSession, resume", () => {
     expect(h.queries[0]?.spec.model).toBe("claude-opus-5");
   });
 
-  it("RECOVERS the permission mode the last user record ran under", async () => {
+  it.each([
+    {
+      name: "starts a resume in the mode the daemon states, whatever the transcript says",
+      stated: create(conversationv1.AgentPermissionModeSchema, {
+        mode: { case: "acceptEdits", value: create(conversationv1.AgentPermissionModeAcceptEditsSchema, {}) },
+      }),
+      want: "acceptEdits",
+    },
+    { name: "starts a resume that states no mode in auto, never in the transcript's", stated: undefined, want: "auto" },
+  ])("$name", async ({ stated, want }) => {
+    // Arrange
     const h = harness({ nowMs: 1_000_100 });
-    writeTranscript(h.configDir, h.cwd, "resume-1", [
-      { type: "user", permissionMode: "acceptEdits", uuid: "u-0" },
-      assistantLine(),
-    ]);
-    const pending = h.engine.startSession(resumeRequest("resume-1"));
+    writeTranscript(h.configDir, h.cwd, "resume-1", [{ type: "user", permissionMode: "plan", uuid: "u-0" }, assistantLine()]);
+
+    // Act
+    const pending = h.engine.startSession(
+      resumeRequest("resume-1", undefined, stated === undefined ? {} : { permissionMode: stated }),
+    );
     (await untilQuery(h, 0)).query.emit(initMessage({ sessionId: "resume-1" }));
     await pending;
 
-    expect(h.queries[0]?.spec.permissionMode).toBe("acceptEdits");
+    // Assert
+    expect(h.queries[0]?.spec.permissionMode).toBe(want);
+  });
+
+  it("keeps a parked conversation warm in that conversation's mode, taking no tools", async () => {
+    // Arrange
+    const h = harness({
+      nowMs: 1_000_100,
+      onQueryCreated: (query, _spec, index) => {
+        if (index !== 1) return;
+        query.emit(initMessage({ model: "claude-opus-5" }));
+        query.emit(resultMessage());
+      },
+    });
+    writeTranscript(h.configDir, h.cwd, "parked-1", [
+      { type: "user", permissionMode: "acceptEdits", uuid: "u-0", parentUuid: null, message: { role: "user", content: "hi" } },
+      assistantLine({ parentUuid: "u-0", sessionId: "parked-1" }),
+    ]);
+    await started(h);
+
+    // Act
+    await h.engine.sendKeepalive(
+      create(shimv1.SendKeepaliveRequestSchema, {
+        parked: create(shimv1.SendKeepaliveParkedSchema, { vendorSessionId: "parked-1", profile: agentProfile() }),
+      }),
+    );
+
+    // Assert
+    const spec = h.queries[1]?.spec;
+    const gated = await spec?.canUseTool("Bash", {}, { signal: new AbortController().signal } as never);
+    expect([spec?.permissionMode, spec?.refuseTools, gated?.behavior]).toEqual([
+      "acceptEdits",
+      "a keep-alive takes no tools",
+      "deny",
+    ]);
   });
 
   it("pays for the read when the caller says pay", async () => {
@@ -2743,6 +2795,25 @@ describe("a turn the vendor started on its own", () => {
     await iterator.return?.();
     return second.frame.case === "sessionStarted" ? second.frame.value : undefined;
   }
+
+  it("re-announces the permission mode in force, not the one the session started in", async () => {
+    // Arrange
+    const h = harness();
+    await started(h);
+    await h.engine.setSessionPermissionMode(
+      create(shimv1.SetSessionPermissionModeRequestSchema, {
+        permissionMode: create(conversationv1.AgentPermissionModeSchema, {
+          mode: { case: "acceptEdits", value: create(conversationv1.AgentPermissionModeAcceptEditsSchema, {}) },
+        }),
+      }),
+    );
+
+    // Act
+    const announced = await reannounced(h);
+
+    // Assert
+    expect(announced?.permissionMode?.mode.case).toBe("acceptEdits");
+  });
 
   it.each([
     {

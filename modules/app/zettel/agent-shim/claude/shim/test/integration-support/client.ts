@@ -346,6 +346,7 @@ export function resumeSession(
   vendorSessionId: string,
   coldRemediation?: conversationv1.SessionColdRemediation,
   rolledBackTurns: readonly string[] = [],
+  mode?: conversationv1.AgentPermissionMode,
 ): shimv1.StartSessionRequest {
   return create(shimv1.StartSessionRequestSchema, {
     workspaceName: "parser-fix",
@@ -356,6 +357,7 @@ export function resumeSession(
         vendorSessionId,
         rolledBackTurns: rolledBackTurns.map((value) => create(conversationv1.TurnIdSchema, { value })),
         ...(coldRemediation === undefined ? {} : { coldRemediation }),
+        ...(mode === undefined ? {} : { permissionMode: mode }),
       }),
     },
   });
