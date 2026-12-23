@@ -69,6 +69,12 @@ type refusal struct {
 // asRefusal normalizes a component error into a refusal, reporting false for an
 // ordinary failure that must surface as an error rather than an answer.
 func (s *server) asRefusal(err error) (refusal, bool) {
+	// A FAILED ADOPTION ATTEMPT IS not_yet_adopted WHATEVER IT FAILED OF, so it
+	// is read before any arm its cause could spell: the daemon retries it.
+	var attempt *rollout.AttemptFailedError
+	if errors.As(err, &attempt) {
+		return s.fill(refusal{Arm: workspace.ArmNotYetAdopted, Reason: err.Error()}), true
+	}
 	// A FAMILY RULE REFUSING (wsm/family.go) is spelled with the same arm
 	// under every rpc that can raise it, so it is mapped here once, whichever
 	// verb carried it up.
@@ -205,8 +211,9 @@ func (s *server) asRefusal(err error) (refusal, bool) {
 	// BEFORE not_yet_adopted, which it wraps: a refused mid-work adoption is
 	// not a rendezvous still under way, and a caller that retries it as one
 	// only flips its webview between the two daemons until the incumbent's
-	// next transfer.
-	case errors.Is(err, rollout.ErrMidWorkRefused):
+	// next transfer. A workspace the incumbent took back is the same answer: the
+	// incumbent serves it, and its next transfer says when to adopt.
+	case errors.Is(err, rollout.ErrMidWorkRefused), errors.Is(err, rollout.ErrReclaimed):
 		return s.fill(refusal{Arm: "transfer_deferred", Reason: err.Error()}), true
 	case errors.Is(err, rollout.ErrNotYetAdopted):
 		return s.fill(refusal{Arm: "not_yet_adopted", Reason: err.Error()}), true

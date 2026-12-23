@@ -720,13 +720,25 @@ func (c *controller) rendezvousCall(ctx context.Context, ws ids.WorkspaceID, ope
 // one that completes the rendezvous. `not_yet_adopted` on an ADOPT call means
 // only that this caller's own context expired first, which is the
 // retry-with-backoff case.
+//
+// A FAILED ATTEMPT IS THE SAME ANSWER (AttemptFailedError), since the daemon
+// retries it by itself. Two outcomes are not an attempt that is retried where
+// the caller stands, and keep their own answer: a refused mid-work adoption
+// and a workspace the incumbent took back, which the incumbent goes on serving
+// until its next transfer.
 func (c *controller) awaitRendezvous(ctx context.Context, e *entry, run *adoptionRun, operation string, fields dlog.Context) error {
 	select {
 	case <-run.done:
 		// THIS RUN'S OUTCOME, never the entry's: a re-run that began since
 		// replaced e.run and leaves this one as it settled.
 		if run.failed != nil {
-			return run.failed
+			if errors.Is(run.failed, ErrMidWorkRefused) || errors.Is(run.failed, ErrReclaimed) {
+				return run.failed
+			}
+			// INFO: the attempt's own record is at ERROR (adoptOne).
+			c.log.Info(operation, "the adoption attempt this caller waited on failed; the daemon retries it, and the caller is told to ask again",
+				dlog.WithCause(fields, run.failed))
+			return &AttemptFailedError{Cause: run.failed}
 		}
 		c.log.Debug(operation, "the rendezvous completed while this caller waited", fields)
 		return nil

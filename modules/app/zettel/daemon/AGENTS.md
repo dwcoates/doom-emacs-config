@@ -1973,6 +1973,11 @@ refused every prompt (`elisp.input.gate-refused gate=:restarting`) for hours.
   the hold it handed over is gone. Ending it at the claim let the incumbent
   exit mid-adoption, and its handle's close released the hold under the
   successor's drain (`handover: drain ...: release the hold: wsm: not found`).
+- **A failed adoption attempt answers its participants `not_yet_adopted`**
+  (`rollout.AttemptFailedError`), because the daemon retries it by itself. A
+  refused mid-work adoption and a workspace the incumbent took back
+  (`ErrReclaimed`) answer `transfer_deferred`. An attempt answered as a bare
+  failure closed two pages' streams for good (2026-12-23).
 - **The successor drains the handover hold by its identity.** The transfer's
   quiesce lease rides the carry (`rollout.Carry.Hold`, empty when another
   holder's lease already held the intake), and `handover.Intake.DrainIntake`

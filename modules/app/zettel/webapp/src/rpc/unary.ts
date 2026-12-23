@@ -20,8 +20,8 @@
  * through `ctx.failures`.
  *
  * EVERY CALL MADE WHILE THE PAGE'S IN-PLACE ADOPTION IS HELD WAITS BEHIND IT,
- * except the adoption call itself (`opts.isAdoption`, which `adoptAtBoot`
- * alone passes). A successor refuses every per-workspace rpc
+ * except the adoption call itself (`opts.isAdoption`, which the adoption
+ * loop, lifecycle.ts, alone passes). A successor refuses every per-workspace rpc
  * `not_yet_adopted` until the adoption it holds completes, so a call sent
  * while the page's `AdoptWebWorkspace` is still being answered would be
  * refused for nothing the reader did (`ctx.awaitAdopted`, context.ts). A call

@@ -2058,6 +2058,56 @@ func TestAWaiterOnAFailedRunKeepsItsFailureThoughARerunBegins(t *testing.T) {
 	}
 }
 
+// TestAParticipantIsAnsweredByWhetherTheFailedAttemptIsRetried pins what a
+// participant hears of an adoption attempt that failed. The daemon retries an
+// ordinary failure, so the caller is told not_yet_adopted (2026-12-23 13:54:02:
+// two pages answered the bare failure closed their streams for good, half a
+// second before the retry adopted both workspaces). A refused mid-work
+// adoption and a workspace the incumbent took back keep their own answer.
+func TestAParticipantIsAnsweredByWhetherTheFailedAttemptIsRetried(t *testing.T) {
+	const told = "the adoption attempt this caller waited on failed; the daemon retries it, and the caller is told to ask again"
+	tests := []struct {
+		name        string
+		failed      error
+		wantRetried bool
+	}{
+		{name: "an ordinary failure", failed: errFake, wantRetried: true},
+		{name: "a refused mid-work adoption", failed: fmt.Errorf("adopt: %w", ErrMidWorkRefused)},
+		{name: "a workspace the incumbent took back", failed: fmt.Errorf("adopt: %w", ErrReclaimed)},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			h := newHarness(t)
+			run := newAdoptionRun()
+			e := &entry{run: run}
+			e.settle(tt.failed)
+
+			// Act
+			err := h.c.awaitRendezvous(context.Background(), e, run, opAdoptWeb, dlog.Context{"workspace": "w1"})
+
+			// Assert
+			if !errors.Is(err, tt.failed) {
+				t.Fatalf("awaitRendezvous = %v, want it to carry %v", err, tt.failed)
+			}
+			var attempt *AttemptFailedError
+			if got := errors.As(err, &attempt); got != tt.wantRetried {
+				t.Fatalf("answered as a retried attempt = %v, want %v (%v)", got, tt.wantRetried, err)
+			}
+			if tt.wantRetried && !errors.Is(err, ErrNotYetAdopted) {
+				t.Fatalf("awaitRendezvous = %v, want not_yet_adopted", err)
+			}
+			rec, found := dlog.FindRecord(h.log.Records(), dlog.RecordQuery{Level: dlog.LevelInfo, Operation: opAdoptWeb, Message: told})
+			if found != tt.wantRetried {
+				t.Fatalf("the retried attempt recorded = %v, want %v", found, tt.wantRetried)
+			}
+			if found && (rec.Context["workspace"] != "w1" || rec.Context["cause"] == nil) {
+				t.Fatalf("record = %+v, want the workspace and the cause", rec)
+			}
+		})
+	}
+}
+
 // TestAClaimAfterAFailedRunBeginsAFreshCompletion pins that claiming a
 // workspace and beginning its run are one step: a participant that finds the
 // workspace claimed must wait on THAT run, never on the earlier failed run's

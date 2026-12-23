@@ -37,6 +37,7 @@ import { type AppContext } from "../../src/rpc/context.js";
 import { testAppContext } from "../rpc/app-context.js";
 import { MalformedView } from "../../src/rpc/malformed.js";
 import {
+  ADOPT_INITIAL_MS,
   AdoptionFailed,
   adoptAtBoot,
   adoptInPlace,
@@ -684,6 +685,28 @@ describe("startLifecycle: the handover", () => {
     expect(record.context).toMatchObject({ address: "127.0.0.1:8123" });
   });
 
+  it("keeps its streams when the in-place adoption's first call fails and the next one is answered", async () => {
+    // ARRANGE: the 2026-12-23 13:54:02 handover, whose failed call left the
+    // page quiet for good though the workspace was adopted half a second later.
+    let calls = 0;
+    const { client } = lifecycleClient({
+      web: transferred,
+      adopt: () => {
+        calls += 1;
+        if (calls === 1) throw new ConnectError("rollout: adopt: drain the held intake", Code.Internal);
+        return adoptedOn("testbuild")();
+      },
+    });
+    const ctx = lifecycleContext(client, new RecordingSink(), fakeTicker());
+    // ACT
+    const handle = startLifecycle(ctx, lifecycleDeps(createRestartStanding()));
+    await settle();
+    await vi.advanceTimersByTimeAsync(ADOPT_INITIAL_MS);
+    // ASSERT
+    expect([calls, ctx.isQuiesced(), ctx.isAdopting()]).toEqual([2, false, false]);
+    handle.dispose();
+  });
+
   /**
    * A lifecycle context recording, in order, the adoption latch's hold and
    * settle, each AdoptWebWorkspace call, and the page going quiet.
@@ -1243,6 +1266,48 @@ describe("adoptInPlace", () => {
       create(AdoptWebWorkspaceResponseSchema, { result: { case: "error", value: { cause: { case: "unknownWorkspace", value: {} } } } }),
     );
     await expect(adoptInPlace(ctx, "testbuild")).rejects.toBeInstanceOf(AdoptionFailed);
+  });
+
+  it("asks again after a call that failed at the transport, until the workspace is adopted", async () => {
+    // ARRANGE
+    let calls = 0;
+    const ctx = answering(() => {
+      calls += 1;
+      if (calls < 3) throw new ConnectError("the daemon exited", Code.Unavailable);
+      return create(AdoptWebWorkspaceResponseSchema, { result: { case: "success", value: { page: AGENT_PAGE, webappBuild: "testbuild" } } });
+    });
+    // ACT
+    const moved = adoptInPlace(ctx, "testbuild", { initialMs: 250, maxMs: 5000, budgetMs: 60_000 });
+    await vi.advanceTimersByTimeAsync(250);
+    await vi.advanceTimersByTimeAsync(500);
+    // ASSERT
+    await expect(moved).resolves.toBe("rehomed");
+    expect(calls).toBe(3);
+  });
+
+  it("gives up on a transport that never answers once the budget is spent, reporting it", async () => {
+    // ARRANGE
+    const { client } = lifecycleClient({
+      adopt: () => {
+        throw new ConnectError("no route", Code.Unavailable);
+      },
+    });
+    const ticker = fakeTicker();
+    const sink = new RecordingSink();
+    const ctx = lifecycleContext(client, sink, ticker);
+    const h = captureLogRecords();
+    // ACT
+    const failed = adoptInPlace(ctx, "testbuild", { initialMs: 250, maxMs: 250, budgetMs: 500 }).catch((err: unknown) => err);
+    for (let i = 0; i < 4; i += 1) {
+      ticker.set(ticker.now() + 250);
+      await vi.advanceTimersByTimeAsync(250);
+    }
+    // ASSERT
+    expect(((await failed) as AdoptionFailed).arm).toBe("transport");
+    expect(sink.reported.map((k) => k.kind.case)).toContain("controlPlaneFailed");
+    const record = recordFor(await forwardedRecords(h), "lifecycle.adopt-gave-up");
+    expect(record.level.case).toBe("error");
+    expect(record.context).toMatchObject({ arm: "transport" });
   });
 });
 
