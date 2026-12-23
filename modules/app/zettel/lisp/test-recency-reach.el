@@ -86,6 +86,18 @@ It stays a stop of the ring, so the presses count it."
   (should (string-match-p "zettel-workspace--ring-walk"
                           (format "%S" (symbol-function 'zettel-workspace--recency-reach)))))
 
+(ert-deftest zettel-workspace-test-recency-reach-now-is-empty-while-no-open-tab-is-drawn ()
+  "With no drawn tab of the Open section nothing is reported, never the ring.
+2026-12-23: on the link-up of a startup, before any tab was drawn, the whole ring
+was reported and a workspace the roster did not list open signaled."
+  ;; Arrange
+  (cl-letf (((symbol-function 'zettel-workspace-host-pending-selection) #'ignore)
+            ((symbol-function 'zettel-workspace--ws-current-name) (lambda () "c"))
+            ((symbol-function 'zettel-workspace--recency-ring) (lambda (_current) '("c" "b" "a")))
+            ((symbol-function 'zettel-workspace--drawn-tab-names) #'ignore))
+    ;; Act / Assert
+    (should-not (zettel-workspace--recency-reach-now))))
+
 (ert-deftest zettel-workspace-test-recency-reach-now-starts-from-the-pending-request ()
   "The reach starts where the next press does: an unanswered request first."
   (cl-letf (((symbol-function 'zettel-workspace-host-pending-selection) (lambda () "b"))
