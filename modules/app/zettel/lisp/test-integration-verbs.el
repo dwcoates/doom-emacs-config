@@ -33,7 +33,7 @@
 (declare-function zettel-workspace-verb-set-priority "verbs")
 (declare-function zettel-workspace-verb-shutdown-schedule "verbs")
 (declare-function zettel-workspace-verb-merge-queue "verbs")
-(declare-function zettel-daemon-health "verbs")
+(declare-function zettel-workspace-daemon-health "verbs")
 (declare-function zettel-workspace-session-health "verbs")
 (declare-function zettel-workspace-host-register "host")
 (declare-function zettel-workspace-host-subscribe "host")
@@ -45,7 +45,7 @@
 (declare-function zettel-workspace--ws-live-p "workspace")
 (defvar zettel-workspace--workspaces)
 (declare-function zettel-workspace--ws-put "workspace")
-(declare-function zettel-frontend-daemon-stop "daemon")
+(declare-function zettel-workspace-frontend-daemon-stop "daemon")
 (declare-function zettel-workspace-link-successor "daemon-link")
 (declare-function zettel-workspace-host-faults "host")
 (declare-function zettel-workspace-roster-subscribe "roster")
@@ -82,7 +82,7 @@ space.")
 REF is bound to the minted WorkspaceRef.  Every verb resolves its ref
 through `zettel-workspace-host-ref', so the workspace must be registered first."
   (declare (indent 2) (debug (form symbolp body)))
-  `(let ((conn (zettel-workspace-connect-open (zettel-itest-daemon-address ,daemon))))
+  `(let ((conn (zettel-workspace-connect-open (zettel-workspace-itest-daemon-address ,daemon))))
      (unwind-protect
          (let ((,ref nil))
            ;; `zettel-workspace--workspaces' outlives a scenario, and a teardown
@@ -110,13 +110,14 @@ through `zettel-workspace-host-ref', so the workspace must be registered first."
   "Run BODY with VAR bound to a connection on DAEMON standing in as the primary.
 Several verbs address no particular workspace -- CreateWorkspace,
 UpdateShutdownSchedule, UpdateMergeQueue, DaemonHealth, OpenWorkspace, and
-`zettel-frontend-daemon-stop' -- so `zettel-workspace-verbs--conn' (and
-`zettel-frontend-daemon-stop' directly) falls back to
+`zettel-workspace-frontend-daemon-stop' -- so `zettel-workspace-verbs--conn'
+(and
+`zettel-workspace-frontend-daemon-stop' directly) falls back to
 `zettel-workspace-link-primary' rather than a workspace's own connection.  This
 fixture stands that fallback up against DAEMON directly, without
 daemon-link.el's own reconnect machinery."
   (declare (indent 2) (debug (form symbolp body)))
-  `(let ((,var (zettel-workspace-connect-open (zettel-itest-daemon-address ,daemon))))
+  `(let ((,var (zettel-workspace-connect-open (zettel-workspace-itest-daemon-address ,daemon))))
      (unwind-protect
          (cl-letf (((symbol-function 'zettel-workspace-link-primary) (lambda () ,var)))
            ,@body)
@@ -642,7 +643,7 @@ dynamic detail strings."
       (ignore ref)
       (when (get-buffer "*zettel-workspace-health*") (kill-buffer "*zettel-workspace-health*"))
       ;; Act.
-      (zettel-daemon-health)
+      (zettel-workspace-daemon-health)
       (zettel-workspace-itest--await-call daemon "DaemonHealth")
       ;; Assert.
       (zettel-workspace-itest-verbs--await-health "merge worker wedged")
@@ -721,7 +722,7 @@ loudly — no staleness machinery softens it."
           (zettel-workspace--ws-put zettel-workspace-itest-verbs--ws :input-buffer nil)
           (when (buffer-live-p panel) (kill-buffer panel)))))))
 
-(ert-deftest zettel-itest-verbs-finish-then-kill-leaves-the-tab-torn-down-and-emacs-answering ()
+(ert-deftest zettel-workspace-itest-verbs-finish-then-kill-leaves-the-tab-torn-down-and-emacs-answering ()
   "After finish then kill over a live panel the tab is gone and the editor still
 answers.
 The recursion this pins -- a teardown re-entering a sentinel that kills
@@ -1112,7 +1113,7 @@ one-sided encoder would resume every repository after a scoped pause."
 
 (ert-deftest zettel-workspace-itest-verbs-daemon-health-healthy-renders-a-healthy-verdict ()
   "A HEALTHY daemon verdict renders as HEALTHY in the health buffer.
-Pins \"zettel-daemon-health ... (render into *zettel-workspace-health*:
+Pins \"zettel-workspace-daemon-health ... (render into *zettel-workspace-health*:
 verdict, ...)\" (elisp-fanout.md §9): only the UNHEALTHY branch is
 pinned elsewhere, leaving the healthy branch untested without this."
   ;; Arrange.
@@ -1122,7 +1123,7 @@ pinned elsewhere, leaving the healthy branch untested without this."
       (ignore conn)
       (when (get-buffer "*zettel-workspace-health*") (kill-buffer "*zettel-workspace-health*"))
       ;; Act.
-      (zettel-daemon-health)
+      (zettel-workspace-daemon-health)
       (zettel-workspace-itest--await-call daemon "DaemonHealth")
       ;; Assert.
       (zettel-workspace-itest-verbs--await-health "daemon: HEALTHY")
@@ -1179,12 +1180,13 @@ any bytes leave Emacs."
 
 ;;;; ---- CONN resolution across a handover (audit finding 82) ----
 
-;;;; ---- zettel-frontend-daemon-stop wire shape (audit finding 83) ----
+;;;; ---- zettel-workspace-frontend-daemon-stop wire shape (audit finding 83) ----
 
 (ert-deftest zettel-workspace-itest-verbs-frontend-daemon-stop-sends-update-shutdown-schedule-now-operator-emacs ()
-  "`zettel-frontend-daemon-stop' sends UpdateShutdownSchedule{now, operator
+  "`zettel-workspace-frontend-daemon-stop' sends UpdateShutdownSchedule{now,
+operator
 \"emacs\"}.
-Pins \"`zettel-frontend-daemon-stop' = UpdateShutdownSchedule{now,
+Pins \"`zettel-workspace-frontend-daemon-stop' = UpdateShutdownSchedule{now,
 operator \"emacs\"}\" (elisp-fanout.md §11): Emacs never kills a daemon
 that answers, so this is the only shutdown Emacs itself ever sends."
   ;; Arrange.
@@ -1192,7 +1194,7 @@ that answers, so this is the only shutdown Emacs itself ever sends."
     (zettel-workspace-itest-verbs--with-primary daemon conn
       (ignore conn)
       ;; Act.
-      (zettel-frontend-daemon-stop)
+      (zettel-workspace-frontend-daemon-stop)
       (zettel-workspace-itest--await-call daemon "UpdateShutdownSchedule")
       ;; Assert.
       (let ((body (zettel-workspace-itest-verbs--body daemon "UpdateShutdownSchedule")))
@@ -1321,7 +1323,7 @@ log by that op."
 (defvar zettel-workspace-link-down-functions)
 (defvar zettel-workspace-link-handover-functions)
 (defvar zettel-workspace-link-drain-functions)
-(defvar zettel-link-no-daemon-functions)
+(defvar zettel-workspace-link-no-daemon-functions)
 (defvar zettel-workspace-link-drain)
 (defvar zettel-workspace-link-drain-segment)
 
@@ -1345,7 +1347,7 @@ ACCEPTED, so the scenario has to stand a real dual attach."
          (zettel-workspace-link-down-functions nil)
          (zettel-workspace-link-handover-functions nil)
          (zettel-workspace-link-drain-functions nil)
-         (zettel-link-no-daemon-functions nil)
+         (zettel-workspace-link-no-daemon-functions nil)
          (zettel-workspace-link-drain nil)
          (zettel-workspace-link-drain-segment nil))
      (unwind-protect
@@ -1396,7 +1398,7 @@ drawn, and the workspace is adopted on the primary link instead."
             (zettel-workspace-itest--script
              primary "FinishWorkspace"
              `((error . ((transferringAway
-                          . ((address . ,(zettel-itest-daemon-address successor))))))))
+                          . ((address . ,(zettel-workspace-itest-daemon-address successor))))))))
             (cl-letf (((symbol-function 'message)
                        (lambda (fmt &rest args) (push (apply #'format fmt args) messages))))
               ;; Act.
@@ -1440,7 +1442,7 @@ drawn here either."
                primary "elisp.verbs.land-handover-refusal" "info")
               ;; The successor is announced and accepted only now.
               (zettel-workspace-itest-verbs--announce
-               primary (zettel-itest-daemon-address successor)))
+               primary (zettel-workspace-itest-daemon-address successor)))
             ;; Assert.
             (should (null (zettel-workspace-itest--log-entries
                            primary "elisp.verbs.land-refused" "warn")))
@@ -1668,7 +1670,7 @@ code, never hand-built as a decoded plist, so this fixture pins the same
 schema the rest of the suite does."
   (declare (indent 2) (debug (form form body)))
   `(let ((zettel-workspace-itest-verbs--roster-conn
-          (zettel-workspace-connect-open (zettel-itest-daemon-address ,daemon)))
+          (zettel-workspace-connect-open (zettel-workspace-itest-daemon-address ,daemon)))
          (zettel-workspace-roster-view nil)
          (zettel-workspace-roster-update-functions nil)
          (zettel-workspace-roster-finish-functions nil))
@@ -2129,7 +2131,7 @@ regression on any of the other five would go uncaught."
                  (response `((success . ((unhealthy . ((faults . [,fault]))))))))
             ;; Act.
             (zettel-workspace-itest--script daemon "DaemonHealth" response)
-            (zettel-daemon-health)
+            (zettel-workspace-daemon-health)
             (zettel-workspace-itest--await-call daemon "DaemonHealth" n)
             ;; Assert.
             (zettel-workspace-itest-verbs--await-health detail)))

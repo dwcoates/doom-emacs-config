@@ -33,7 +33,7 @@ master `54a53fa1e`; `docs/overhaul/daemon.md`; the one-shot agent's transcript.
   through the daemon's own merge orchestrator on the self repository.
 - CONFIRMED: `bin/deploy-all.sh` never reaches it. Step 5 evals
   `(zettel-runtime-restart-await)`, which calls
-  `zettel-frontend-daemon-stop` (`lisp/daemon.el:1749`), which sends
+  `zettel-workspace-frontend-daemon-stop` (`lisp/daemon.el:1749`), which sends
   `UpdateShutdownSchedule{now}`.
 - CONFIRMED: `now` is `drain.controller.ShutdownNow`
   (`daemon/internal/drain/controller.go:286`). Its own doc comment: "takes no

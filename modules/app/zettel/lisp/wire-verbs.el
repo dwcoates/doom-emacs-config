@@ -101,13 +101,13 @@
 (declare-function zettel-workspace-wire-encode-feed-id "zettel-workspace-wire-common" (feedid))
 (declare-function zettel-workspace-wire-decode-feed-id "zettel-workspace-wire-common" (json))
 (declare-function zettel-workspace-wire-decode-session-fault-shim-start-failed "zettel-workspace-wire-common" (json))
-(declare-function zettel-wire-decode-session-fault-shim-died "zettel-workspace-wire-common" (json))
+(declare-function zettel-workspace-wire-decode-session-fault-shim-died "zettel-workspace-wire-common" (json))
 (declare-function zettel-workspace-wire-decode-session-fault-link-severed "zettel-workspace-wire-common" (json))
 (declare-function zettel-workspace-wire-decode-session-fault-resume-failed "zettel-workspace-wire-common" (json))
 (declare-function zettel-workspace-wire-decode-session-fault-bounce-died "zettel-workspace-wire-common" (json))
 (declare-function zettel-workspace-wire-decode-session-fault-bounce-unknown "zettel-workspace-wire-common" (json))
 (declare-function zettel-workspace-wire-decode-session-fault-classifier-failed "zettel-workspace-wire-common" (json))
-(declare-function zettel-wire-decode-session-fault-shim-reported "zettel-workspace-wire-common" (json))
+(declare-function zettel-workspace-wire-decode-session-fault-shim-reported "zettel-workspace-wire-common" (json))
 (declare-function zettel-workspace-wire-decode-session-fault-conversation-abandoned "zettel-workspace-wire-common" (json))
 (declare-function zettel-workspace-wire-decode-session-fault-session-absent "zettel-workspace-wire-common" (json))
 (declare-function zettel-workspace-wire-decode-session-fault-watch-open-refused "zettel-workspace-wire-common" (json))
@@ -3643,7 +3643,7 @@ Returns (:turn-in-flight B :detached-work N)."
   "Decode DeployShimBounce's `registered' when arm from JSON."
   (zettel-workspace-wire-decode-deploy-bounce-registered json))
 
-(defun zettel-wire-decode-deploy-shim-bounce (json)
+(defun zettel-workspace-wire-decode-deploy-shim-bounce (json)
   "Decode DeployShimBounce from JSON.
 Returns (:workspace ID :when (:arm ARM :value V)).  The workspace is
 REQUIRED, and THE ARM IS WHEN, so an unset one is a breach."
@@ -3659,9 +3659,9 @@ REQUIRED, and THE ARM IS WHEN, so an unset one is a breach."
 
 (defun zettel-workspace-wire-decode-deploy-shim-bounces-bounces (json)
   "Decode DeployShimBounces' `bounces' element from JSON."
-  (zettel-wire-decode-deploy-shim-bounce json))
+  (zettel-workspace-wire-decode-deploy-shim-bounce json))
 
-(defun zettel-wire-decode-deploy-shim-bounces (json)
+(defun zettel-workspace-wire-decode-deploy-shim-bounces (json)
   "Decode DeployShimBounces from JSON into (:bounces LIST)."
   (let ((message "DeployShimBounces"))
     (zettel-workspace-wire-verbs--check-keys message json '(bounces))
@@ -3697,7 +3697,7 @@ REQUIRED, and THE ARM IS WHEN, so an unset one is a breach."
 
 (defun zettel-workspace-wire-decode-deploy-component-outcome-shims (json)
   "Decode DeployComponentOutcome's `shims' arm from JSON."
-  (zettel-wire-decode-deploy-shim-bounces json))
+  (zettel-workspace-wire-decode-deploy-shim-bounces json))
 
 (defun zettel-workspace-wire-decode-deploy-component-outcome-reload-pushed (json)
   "Decode DeployComponentOutcome's `reload_pushed' arm from JSON."
@@ -4442,7 +4442,7 @@ fault with no kind is a contract breach."
                  (list 'keepaliveDriveStopped :keepalive-drive-stopped #'zettel-workspace-wire-decode-daemon-fault-kind-keepalive-drive-stopped)
                  (list 'briefUnsplicable :brief-unsplicable #'zettel-workspace-wire-decode-daemon-fault-kind-brief-unsplicable))))
 
-(defun zettel-wire-decode-daemon-fault (json)
+(defun zettel-workspace-wire-decode-daemon-fault (json)
   "Decode DaemonFault from JSON into (:detail STRING :kind ONEOF)."
   (let ((message "DaemonFault"))
     (zettel-workspace-wire-verbs--check-keys message json '(detail adoptionWindowExpired logSinkPoisoned successorSpawnFailed promptsDirMissing wsmReadOnly daemonStateUnreadable deployFailed keepaliveDriveStopped briefUnsplicable))
@@ -4452,9 +4452,9 @@ fault with no kind is a contract breach."
 (defun zettel-workspace-wire-decode-daemon-unhealthy-faults (json)
   "Decode one element of DaemonUnhealthy's repeated `faults' use site from
 JSON."
-  (zettel-wire-decode-daemon-fault json))
+  (zettel-workspace-wire-decode-daemon-fault json))
 
-(defun zettel-wire-decode-daemon-unhealthy (json)
+(defun zettel-workspace-wire-decode-daemon-unhealthy (json)
   "Decode DaemonUnhealthy from JSON into (:faults LIST)."
   (let ((message "DaemonUnhealthy"))
     (zettel-workspace-wire-verbs--check-keys message json '(faults))
@@ -4462,11 +4462,11 @@ JSON."
                    message 'faults json
                    #'zettel-workspace-wire-decode-daemon-unhealthy-faults))))
 
-(defun zettel-wire-decode-daemon-healthy (json)
+(defun zettel-workspace-wire-decode-daemon-healthy (json)
   "Decode DaemonHealthy from JSON.  Empty: the arm is the whole verdict."
   (zettel-workspace-wire-verbs--decode-empty "DaemonHealthy" json))
 
-(defun zettel-wire-decode-daemon-identity (json)
+(defun zettel-workspace-wire-decode-daemon-identity (json)
   "Decode DaemonIdentity into its immutable process and build fields."
   (let ((message "DaemonIdentity"))
     (zettel-workspace-wire-verbs--check-keys message json '(instanceId pid buildSha))
@@ -4476,11 +4476,11 @@ JSON."
 
 (defun zettel-workspace-wire-decode-daemon-health-success-healthy (json)
   "Decode DaemonHealthSuccess's `healthy' verdict arm from JSON."
-  (zettel-wire-decode-daemon-healthy json))
+  (zettel-workspace-wire-decode-daemon-healthy json))
 
 (defun zettel-workspace-wire-decode-daemon-health-success-unhealthy (json)
   "Decode DaemonHealthSuccess's `unhealthy' verdict arm from JSON."
-  (zettel-wire-decode-daemon-unhealthy json))
+  (zettel-workspace-wire-decode-daemon-unhealthy json))
 
 (defun zettel-workspace-wire-decode-daemon-health-success (json)
   "Decode DaemonHealthSuccess with its verdict and process identity.
@@ -4501,7 +4501,7 @@ one."
       (append verdict
               (list :identity
                     (and identity
-                         (zettel-wire-decode-daemon-identity identity)))))))
+                         (zettel-workspace-wire-decode-daemon-identity identity)))))))
 
 (defun zettel-workspace-wire-decode-daemon-health-error (json)
   "Decode DaemonHealthError from JSON.
@@ -4544,10 +4544,10 @@ ANSWERED at all."
 `SessionFaultShimStartFailed'."
   (zettel-workspace-wire-decode-session-fault-shim-start-failed json))
 
-(defun zettel-wire-decode-session-fault-kind-shim-died (json)
+(defun zettel-workspace-wire-decode-session-fault-kind-shim-died (json)
   "Decode SessionFault's `shim_died' kind arm from JSON as a
 `SessionFaultShimDied'."
-  (zettel-wire-decode-session-fault-shim-died json))
+  (zettel-workspace-wire-decode-session-fault-shim-died json))
 
 (defun zettel-workspace-wire-decode-session-fault-kind-link-severed (json)
   "Decode SessionFault's `link_severed' kind arm from JSON as a
@@ -4574,10 +4574,10 @@ ANSWERED at all."
 `SessionFaultClassifierFailed'."
   (zettel-workspace-wire-decode-session-fault-classifier-failed json))
 
-(defun zettel-wire-decode-session-fault-kind-shim-reported (json)
+(defun zettel-workspace-wire-decode-session-fault-kind-shim-reported (json)
   "Decode SessionFault's `shim_reported' kind arm from JSON as a
 `SessionFaultShimReported'."
-  (zettel-wire-decode-session-fault-shim-reported json))
+  (zettel-workspace-wire-decode-session-fault-shim-reported json))
 
 (defun zettel-workspace-wire-decode-session-fault-kind-conversation-abandoned (json)
   "Decode SessionFault's `conversation_abandoned' kind arm from JSON as a
@@ -4636,13 +4636,13 @@ it, so a fault with no kind is a contract breach."
   (zettel-workspace-wire-verbs--decode-oneof
    "SessionFault" "kind" json
    (list (list 'shimStartFailed :shim-start-failed #'zettel-workspace-wire-decode-session-fault-kind-shim-start-failed)
-                 (list 'shimDied :shim-died #'zettel-wire-decode-session-fault-kind-shim-died)
+                 (list 'shimDied :shim-died #'zettel-workspace-wire-decode-session-fault-kind-shim-died)
                  (list 'linkSevered :link-severed #'zettel-workspace-wire-decode-session-fault-kind-link-severed)
                  (list 'resumeFailed :resume-failed #'zettel-workspace-wire-decode-session-fault-kind-resume-failed)
                  (list 'bounceDied :bounce-died #'zettel-workspace-wire-decode-session-fault-kind-bounce-died)
                  (list 'bounceUnknown :bounce-unknown #'zettel-workspace-wire-decode-session-fault-kind-bounce-unknown)
                  (list 'classifierFailed :classifier-failed #'zettel-workspace-wire-decode-session-fault-kind-classifier-failed)
-                 (list 'shimReported :shim-reported #'zettel-wire-decode-session-fault-kind-shim-reported)
+                 (list 'shimReported :shim-reported #'zettel-workspace-wire-decode-session-fault-kind-shim-reported)
                  (list 'conversationAbandoned :conversation-abandoned #'zettel-workspace-wire-decode-session-fault-kind-conversation-abandoned)
                  (list 'sessionAbsent :session-absent #'zettel-workspace-wire-decode-session-fault-kind-session-absent)
                  (list 'watchOpenRefused :watch-open-refused #'zettel-workspace-wire-decode-session-fault-kind-watch-open-refused)
@@ -4984,7 +4984,7 @@ bubble tab whose agent is running."
 interrupt."
   (zettel-workspace-wire-verbs--decode-empty "InterruptNoSession" json))
 
-(defun zettel-wire-decode-interrupt-shim-refused (json)
+(defun zettel-workspace-wire-decode-interrupt-shim-refused (json)
   "Decode InterruptShimRefused from JSON into a plist (`:detail').
 DETAIL is the shim's own account of the refusal."
   (zettel-workspace-wire-verbs--decode-detail "InterruptShimRefused" json))
@@ -5018,7 +5018,7 @@ with the same accessor every other verb's error uses."
                  (list 'noSession :no-session
                        #'zettel-workspace-wire-decode-interrupt-no-session)
                  (list 'shimRefused :shim-refused
-                       #'zettel-wire-decode-interrupt-shim-refused)
+                       #'zettel-workspace-wire-decode-interrupt-shim-refused)
                  (list 'notMergeTab :not-merge-tab
                        #'zettel-workspace-wire-decode-interrupt-not-merge-tab))))))
 

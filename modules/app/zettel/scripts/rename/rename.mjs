@@ -158,7 +158,7 @@ const OLD_NAME = /agent[-_ ]?repl/gi;
 const ELISP_NAME = /agent-repl-[A-Za-z0-9_-]*/g;
 
 // Names shaped like an elisp name that are a log file's or a capture's.
-const PRODUCT_NEVER_ELISP = [/^agent-repl-capture-/, /^agent-repl-[0-9a-f]{6,}-/, /-(emacs|daemon|shim|webapp|sidecar)-[A-Za-z0-9]*$/];
+const PRODUCT_NEVER_ELISP = [/^agent-repl-capture-/, /^agent-repl-[0-9a-f]{6,}-/, /^agent-repl-emacs-/, /-(emacs|daemon|shim|webapp|sidecar)-([A-Za-z0-9]*[A-Z0-9][A-Za-z0-9]*)?$/];
 
 // A line that builds or tests an elisp name from the bare prefix.
 const PRODUCT_ELISP_PREFIX_LINE = /\bintern\b|:prefix|fboundp|commandp/;
@@ -196,7 +196,7 @@ function isProse(line, path) {
 function readsAsProse(before, after) {
   const follows = /[A-Za-z,.:;)] $/.test(before);
   const opens = before === "" || /(^|\s|["'`(>])$/.test(before);
-  return (opens && /^('s\b| [a-z]{2,})/.test(after)) || (follows && /^([,;:)"'`]|\.($|[\s"'`])|$)/.test(after));
+  return (opens && /^('s\b| [a-z]{2,})/.test(after)) || (follows && /^([,;)"'`]|\.($|[\s"'`])|$)/.test(after));
 }
 
 function insideBackticks(line, at) {
@@ -217,12 +217,12 @@ function productHyphenated(token, line, from, to, path, context) {
   if (token === "agent-repl-") return PRODUCT_ELISP_PREFIX_LINE.test(line) ? "zettel-workspace" : "zettel";
   if (context.elisp.has(token)) return "zettel-workspace";
   if (token === "agent-repl") {
-    // The feature and the customization group are elisp names of their own.
-    if (path.endsWith(".el") && (before.endsWith("'") || /\(defgroup $/.test(before))) return "zettel-workspace";
+    // The feature, its command and the customization group are elisp names.
+    if (path.endsWith(".el") && (before.endsWith("'") || /\((defgroup|defun|after!) $/.test(before) || (/(^|\s)\($/.test(before) && after.startsWith(")")))) return "zettel-workspace";
     const opensWord = before === "" || /[\s(]$/.test(before);
     const closesWord = after === "" || /^([\s,;:)']|\.(\s|$))/.test(after);
     if (isProse(line, path) && opensWord && closesWord && !insideBackticks(line, from)) return "Zettel";
-    if (!isProse(line, path) && readsAsProse(before, after)) return "Zettel";
+    if (!isProse(line, path) && !/^\s*(- )?[\w-]+: $/.test(before) && readsAsProse(before, after)) return "Zettel";
   }
   return "zettel";
 }
@@ -232,7 +232,7 @@ function productHyphenated(token, line, from, to, path, context) {
 // module's path, so Go would let them import the daemon's internal packages.
 // It is `zettel/daemon` instead.
 export function daemonModule(line, path) {
-  const imported = line.replace(/(^|\\t|[^\w./-])agent-repld(?=\/(?:internal|integration|reposcans)(?![\w-]))/g, "$1zettel/daemon");
+  const imported = line.replace(/(^|\\[nt]|[^\w./-])agent-repld(?=\/(?:internal|integration|reposcans)(?![\w-]))/g, "$1zettel/daemon");
   if (/(^|\/)go\.mod$/.test(path)) return imported.replace(/(^|\s)agent-repld(?=$|\s)/g, "$1zettel/daemon");
   if (/(^|\/)coverage-baseline\.json$/.test(path)) return imported.replace('"agent-repld"', '"zettel/daemon"');
   return imported;
@@ -248,6 +248,8 @@ export function productLine(line, path, context) {
         if (token === "agent-repl-zettel-directory") return "\u0001";
         return productHyphenated(token, line, from, to, path, context);
       }
+      // A structure's constructor carries the name after `make-`.
+      if (token.startsWith("make-agent-repl-") && context.elisp.has(token.slice("make-".length))) return "zettel-workspace";
       return /^d(?![a-z])/.test(line.slice(end)) ? "zettel\u0000" : "zettel";
     }
     if (matched === matched.toUpperCase()) return "ZETTEL";

@@ -178,7 +178,7 @@ own."
     (should-error (erase-buffer) :type 'text-read-only)
     (should (= (buffer-size) 1))))
 
-(ert-deftest zettel-test-minibuffer-ground-hold-space-yields-to-emacs-erasure ()
+(ert-deftest zettel-workspace-test-minibuffer-ground-hold-space-yields-to-emacs-erasure ()
   "Emacs's own erasure, which binds `inhibit-read-only', still empties it."
   (zettel-workspace-test-minibuffer-ground--with-buffer
     ;; Arrange

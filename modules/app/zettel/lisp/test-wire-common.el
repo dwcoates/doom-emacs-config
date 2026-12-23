@@ -568,7 +568,7 @@ field."
                   (lambda () (zettel-workspace-wire-encode-prompt-origin :vendor-started)))
                  '("PromptOrigin" origin "unknown prompt origin"))))
 
-(ert-deftest zettel-test-wire-common-prompt-origin-remote-control-is-shim-only ()
+(ert-deftest zettel-workspace-test-wire-common-prompt-origin-remote-control-is-shim-only ()
   "A prompt typed on claude.ai is the shim's to record, so no client sends it."
   (should (member "PROMPT_ORIGIN_REMOTE_CONTROL" zettel-workspace-wire-shim-only-prompt-origins)))
 
@@ -776,13 +776,13 @@ a value the proto retires cannot linger on the list."
 (ert-deftest zettel-workspace-test-wire-common-int32-absent-is-the-proto3-default ()
   "An omitted int32 is 0, which protojson omits rather than spells."
   (should (equal (zettel-workspace-test-wire-common--decode
-                  #'zettel-wire-decode-session-fault-shim-died "{}")
+                  #'zettel-workspace-wire-decode-session-fault-shim-died "{}")
                  '(:exit-code 0))))
 
 (ert-deftest zettel-workspace-test-wire-common-int32-accepts-a-decimal-string ()
   "int32 is accepted in protojson's int64 string spelling as readily as a number."
   (should (equal (zettel-workspace-test-wire-common--decode
-                  #'zettel-wire-decode-session-fault-shim-died
+                  #'zettel-workspace-wire-decode-session-fault-shim-died
                   "{\"exitCode\":\"-1\"}")
                  '(:exit-code -1))))
 
@@ -790,7 +790,7 @@ a value the proto retires cannot linger on the list."
   "A non-integer at an int32 position is a contract breach."
   (should (equal (zettel-workspace-test-wire-common--breach
                   (lambda ()
-                    (zettel-wire-decode-session-fault-shim-died
+                    (zettel-workspace-wire-decode-session-fault-shim-died
                      (zettel-workspace-test-wire-common--parse "{\"exitCode\":\"nine\"}"))))
                  '("SessionFaultShimDied" exitCode "expected an integer"))))
 
@@ -861,7 +861,7 @@ a value the proto retires cannot linger on the list."
 (ert-deftest zettel-workspace-test-wire-common-session-fault-shim-reported-decodes ()
   "A relayed shim-side fault names the component and the shim's own kind."
   (should (equal (zettel-workspace-test-wire-common--decode
-                  #'zettel-wire-decode-session-fault-shim-reported
+                  #'zettel-workspace-wire-decode-session-fault-shim-reported
                   "{\"component\":\"stdout\",\"kind\":\"parse\"}")
                  '(:component "stdout" :kind "parse"))))
 

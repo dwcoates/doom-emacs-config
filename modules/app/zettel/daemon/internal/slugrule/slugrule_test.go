@@ -11,8 +11,8 @@ func TestFits(t *testing.T) {
 		slug string
 		want bool
 	}{
-		{name: "four words", slug: "zettel-input-shorter", want: true},
-		{name: "five words", slug: "zettel-input-box-shorter", want: false},
+		{name: "four words", slug: "zettel-input-box-shorter", want: true},
+		{name: "five words", slug: "zettel-input-box-much-shorter", want: false},
 		{name: "over the length bound", slug: strings.Repeat("a", MaxLen+1), want: false},
 		{name: "at the length bound", slug: strings.Repeat("a", MaxLen), want: true},
 	}

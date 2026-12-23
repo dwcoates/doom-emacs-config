@@ -57,7 +57,7 @@ Redraws are recorded in `reloads'; centering pads to the width as Doom's does."
   (should (= (zettel-workspace-splash-banner-width)
              (apply #'max (mapcar #'length zettel-workspace-splash-banner)))))
 
-(ert-deftest zettel-test-splash-banner-names-emacs-beneath ()
+(ert-deftest zettel-workspace-test-splash-banner-names-emacs-beneath ()
   "The banner keeps Doom's E M A C S line under the letters."
   (should (seq-some (lambda (line) (string-search "E M A C S" line)) zettel-workspace-splash-banner)))
 

@@ -1168,7 +1168,7 @@ order of the failure and the link-down edge decides nothing (2026-10-07)."
     ;; Assert
     (should (zettel-workspace-test-host--logged-p :error "elisp.host.select-failed id=\"ws-id-1\""))))
 
-(defun zettel-test-host--select-failing-as-the-daemon-goes ()
+(defun zettel-workspace-test-host--select-failing-as-the-daemon-goes ()
   "Arrange a select whose daemon goes away under it: the link is down as
 the transport failure lands."
   (zettel-workspace-test-host--subscribe "ws-1")
@@ -1182,7 +1182,7 @@ the transport failure lands."
 answer's is: the link-up re-asserts it."
   (zettel-workspace-test-host--with-harness
     ;; Arrange
-    (zettel-test-host--select-failing-as-the-daemon-goes)
+    (zettel-workspace-test-host--select-failing-as-the-daemon-goes)
     ;; Act
     (zettel-workspace-host-select "ws-1")
     ;; Assert
@@ -1192,7 +1192,7 @@ answer's is: the link-up re-asserts it."
   "Its caller hears the same outcome a leaving daemon's answer gives."
   (zettel-workspace-test-host--with-harness
     ;; Arrange
-    (zettel-test-host--select-failing-as-the-daemon-goes)
+    (zettel-workspace-test-host--select-failing-as-the-daemon-goes)
     (let ((outcome nil))
       ;; Act
       (zettel-workspace-host-select "ws-1" (lambda (o) (setq outcome o)))
@@ -1203,7 +1203,7 @@ answer's is: the link-up re-asserts it."
   "An expected loss, recorded at INFO with the failure's detail, and no ERROR."
   (zettel-workspace-test-host--with-harness
     ;; Arrange
-    (zettel-test-host--select-failing-as-the-daemon-goes)
+    (zettel-workspace-test-host--select-failing-as-the-daemon-goes)
     ;; Act
     (zettel-workspace-host-select "ws-1")
     ;; Assert
@@ -4168,7 +4168,7 @@ chose, addressed by the DIR, since the ids were re-minted."
       (should (zettel-workspace-test-host--logged-p
                :info "elisp.host.link-up-reselect ws=ws-1")))))
 
-(ert-deftest zettel-test-host-link-up-reasserts-a-selection-a-leaving-daemon-answered ()
+(ert-deftest zettel-workspace-test-host-link-up-reasserts-a-selection-a-leaving-daemon-answered ()
   "A select the leaving daemon answered `standing_down' is asked of the next one."
   (zettel-workspace-test-host--with-harness
     ;; Arrange: the frame shows ws-2; the user's select of ws-1 reached a

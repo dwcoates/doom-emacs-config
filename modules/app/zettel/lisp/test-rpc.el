@@ -168,7 +168,7 @@ would abort the very branch a test is asserting."
     ("UpdateMergeQueue" zettel-workspace-rpc-update-merge-queue
      zettel-workspace-wire-encode-update-merge-queue-request
      zettel-workspace-wire-decode-update-merge-queue-response)
-    ("DaemonHealth" zettel-rpc-daemon-health
+    ("DaemonHealth" zettel-workspace-rpc-daemon-health
      zettel-workspace-wire-encode-daemon-health-request
      zettel-workspace-wire-decode-daemon-health-response)
     ("SessionHealth" zettel-workspace-rpc-session-health
@@ -192,8 +192,8 @@ missing here or there is a broken seam.")
      zettel-workspace-wire-encode-watch-host-workspace-request
      zettel-workspace-wire-decode-watch-host-workspace-response)
     ("WatchDaemon" zettel-workspace-rpc-watch-daemon
-     zettel-wire-encode-watch-daemon-request
-     zettel-wire-decode-watch-daemon-response)
+     zettel-workspace-wire-encode-watch-daemon-request
+     zettel-workspace-wire-decode-watch-daemon-response)
     ("WatchWorkspaceRoster" zettel-workspace-rpc-watch-workspace-roster
      zettel-workspace-wire-encode-watch-workspace-roster-request
      zettel-workspace-wire-decode-watch-workspace-roster-response))
@@ -429,7 +429,7 @@ response."
                 ((symbol-function 'zettel-workspace-wire-decode-daemon-health-response)
                  (lambda (_a) nil)))
         ;; Act
-        (zettel-rpc-daemon-health nil nil
+        (zettel-workspace-rpc-daemon-health nil nil
                                       :on-response (lambda (p) (setq response p))
                                       :on-failure (lambda (d) (setq failure d))))
       ;; Assert
@@ -446,7 +446,7 @@ response."
               ((symbol-function 'zettel-workspace-wire-encode-daemon-health-request) (lambda (_r) nil))
               ((symbol-function 'zettel-workspace-wire-decode-daemon-health-response) (lambda (_a) nil)))
       ;; Act
-      (zettel-rpc-daemon-health nil nil :on-failure #'ignore))
+      (zettel-workspace-rpc-daemon-health nil nil :on-failure #'ignore))
     ;; Assert
     (should (zettel-workspace-test-rpc--logs-matching 'warn "elisp\\.rpc\\.transport-failure"))))
 
@@ -464,7 +464,7 @@ response."
                  (lambda (_a) (signal 'zettel-workspace-wire-error
                                       (list "DaemonHealthResponse" 'bogus 'unknown-field)))))
         ;; Act
-        (zettel-rpc-daemon-health nil nil
+        (zettel-workspace-rpc-daemon-health nil nil
                                       :on-response (lambda (p) (setq response p))
                                       :on-failure (lambda (d) (setq failure d))))
       ;; Assert
@@ -482,7 +482,7 @@ response."
               ((symbol-function 'zettel-workspace-wire-decode-daemon-health-response)
                (lambda (_a) (signal 'zettel-workspace-wire-error (list "R" 'bogus 'unknown-field)))))
       ;; Act
-      (zettel-rpc-daemon-health nil nil :on-failure #'ignore))
+      (zettel-workspace-rpc-daemon-health nil nil :on-failure #'ignore))
     ;; Assert
     (should (zettel-workspace-test-rpc--logs-matching 'error "elisp\\.rpc\\.response-invalid"))
     (should (zettel-workspace-test-rpc--logs-matching 'error "bogus"))))
@@ -501,7 +501,7 @@ ON-FAILURE."
                  (lambda (_a) '(:arm :success :value nil))))
         ;; Act
         (should-error
-         (zettel-rpc-daemon-health nil nil
+         (zettel-workspace-rpc-daemon-health nil nil
                                        :on-response (lambda (_p) (error "no tab"))
                                        :on-failure (lambda (d) (setq failure d)))))
       ;; Assert
@@ -522,7 +522,7 @@ ON-FAILURE."
                 ((symbol-function 'zettel-workspace-wire-decode-daemon-health-response)
                  (lambda (_a) (signal 'zettel-workspace-wire-error (list "R" 'bogus 'unknown-field)))))
         ;; Act
-        (zettel-rpc-daemon-health nil nil :on-failure #'ignore))
+        (zettel-workspace-rpc-daemon-health nil nil :on-failure #'ignore))
       ;; Assert
       (let ((entries (zettel-workspace-test-rpc--logs-matching 'error "elisp\\.rpc\\.response-invalid")))
         (should (= 1 (length entries)))
@@ -620,9 +620,9 @@ ON-FAILURE."
                 ((symbol-function 'zettel-workspace-elisp-build) (lambda () "b-test"))
                 ((symbol-function 'zettel-workspace-editor-instance) (lambda () "emacs-1"))
                 ((symbol-function 'zettel-workspace--emacs-focused-p) (lambda (&optional _ws) t))
-                ((symbol-function 'zettel-wire-encode-watch-daemon-request)
+                ((symbol-function 'zettel-workspace-wire-encode-watch-daemon-request)
                  (lambda (request) (push request requests) nil))
-                ((symbol-function 'zettel-wire-decode-watch-daemon-response)
+                ((symbol-function 'zettel-workspace-wire-decode-watch-daemon-response)
                  (lambda (_a) nil)))
         ;; Act
         (zettel-workspace-rpc-watch-daemon nil #'ignore #'ignore))
@@ -701,8 +701,8 @@ ON-FAILURE."
       (cl-letf (((symbol-function 'zettel-workspace-connect-stream)
                  (lambda (_conn _method _json on-push _on-close &optional _on-open)
                    (setq transport-push on-push) nil))
-                ((symbol-function 'zettel-wire-encode-watch-daemon-request) (lambda (_r) nil))
-                ((symbol-function 'zettel-wire-decode-watch-daemon-response)
+                ((symbol-function 'zettel-workspace-wire-encode-watch-daemon-request) (lambda (_r) nil))
+                ((symbol-function 'zettel-workspace-wire-decode-watch-daemon-response)
                  (lambda (alist) (list :arm :drain-scheduled :value (alist-get 'atMs alist)))))
         (zettel-workspace-rpc-watch-daemon nil (lambda (p) (push p seen)) #'ignore)
         ;; Act
@@ -719,8 +719,8 @@ ON-FAILURE."
       (cl-letf (((symbol-function 'zettel-workspace-connect-stream)
                  (lambda (_conn _method _json on-push _on-close &optional _on-open)
                    (setq transport-push on-push) nil))
-                ((symbol-function 'zettel-wire-encode-watch-daemon-request) (lambda (_r) nil))
-                ((symbol-function 'zettel-wire-decode-watch-daemon-response)
+                ((symbol-function 'zettel-workspace-wire-encode-watch-daemon-request) (lambda (_r) nil))
+                ((symbol-function 'zettel-workspace-wire-decode-watch-daemon-response)
                  (lambda (alist)
                    (if (alist-get 'bogus alist)
                        (signal 'zettel-workspace-wire-error
@@ -741,8 +741,8 @@ ON-FAILURE."
       (cl-letf (((symbol-function 'zettel-workspace-connect-stream)
                  (lambda (_conn _method _json on-push _on-close &optional _on-open)
                    (setq transport-push on-push) nil))
-                ((symbol-function 'zettel-wire-encode-watch-daemon-request) (lambda (_r) nil))
-                ((symbol-function 'zettel-wire-decode-watch-daemon-response)
+                ((symbol-function 'zettel-workspace-wire-encode-watch-daemon-request) (lambda (_r) nil))
+                ((symbol-function 'zettel-workspace-wire-decode-watch-daemon-response)
                  (lambda (_a) (signal 'zettel-workspace-wire-error (list "R" 'bogus 'unknown-field)))))
         (zettel-workspace-rpc-watch-daemon nil #'ignore #'ignore)
         ;; Act
@@ -760,8 +760,8 @@ transport's to contain."
       (cl-letf (((symbol-function 'zettel-workspace-connect-stream)
                  (lambda (_conn _method _json on-push _on-close &optional _on-open)
                    (setq transport-push on-push) nil))
-                ((symbol-function 'zettel-wire-encode-watch-daemon-request) (lambda (_r) nil))
-                ((symbol-function 'zettel-wire-decode-watch-daemon-response)
+                ((symbol-function 'zettel-workspace-wire-encode-watch-daemon-request) (lambda (_r) nil))
+                ((symbol-function 'zettel-workspace-wire-decode-watch-daemon-response)
                  (lambda (_a) (list :arm :drain-cancelled :value nil))))
         (zettel-workspace-rpc-watch-daemon nil (lambda (_p) (error "no tab")) #'ignore)
         ;; Act
@@ -810,9 +810,9 @@ transport's to contain."
                  (lambda (_conn _method _json on-push _on-close &optional _on-open)
                    (setq transport-push on-push) nil))
                 ((symbol-function 'zettel-workspace-wire-encode-daemon-health-request) (lambda (_r) nil))
-                ((symbol-function 'zettel-wire-encode-watch-daemon-request) (lambda (_r) nil)))
+                ((symbol-function 'zettel-workspace-wire-encode-watch-daemon-request) (lambda (_r) nil)))
         ;; Act
-        (zettel-rpc-daemon-health nil nil :on-response #'ignore)
+        (zettel-workspace-rpc-daemon-health nil nil :on-response #'ignore)
         (zettel-workspace-rpc-watch-daemon nil #'ignore #'ignore)
         (funcall transport-push nil))
       ;; Assert
@@ -851,8 +851,8 @@ transport's to contain."
       (cl-letf (((symbol-function 'zettel-workspace-connect-stream)
                  (lambda (_conn _method _json on-push _on-close &optional _on-open)
                    (setq transport-push on-push) nil))
-                ((symbol-function 'zettel-wire-encode-watch-daemon-request) (lambda (_r) nil))
-                ((symbol-function 'zettel-wire-decode-watch-daemon-response)
+                ((symbol-function 'zettel-workspace-wire-encode-watch-daemon-request) (lambda (_r) nil))
+                ((symbol-function 'zettel-workspace-wire-decode-watch-daemon-response)
                  (lambda (_a) (signal 'zettel-workspace-wire-error (list "R" 'bogus 'unknown-field)))))
         (zettel-workspace-rpc-watch-daemon nil #'ignore #'ignore)
         ;; Act
@@ -872,8 +872,8 @@ transport's to contain."
       (cl-letf (((symbol-function 'zettel-workspace-connect-stream)
                  (lambda (_conn _method _json _on-push on-close &optional _on-open)
                    (setq transport-close on-close) nil))
-                ((symbol-function 'zettel-wire-encode-watch-daemon-request) (lambda (_r) nil))
-                ((symbol-function 'zettel-wire-decode-watch-daemon-response) (lambda (_a) nil)))
+                ((symbol-function 'zettel-workspace-wire-encode-watch-daemon-request) (lambda (_r) nil))
+                ((symbol-function 'zettel-workspace-wire-decode-watch-daemon-response) (lambda (_a) nil)))
         (zettel-workspace-rpc-watch-daemon nil #'ignore (lambda (o) (push o seen)))
         ;; Act
         (dolist (outcome '((:cancelled) (:ended) (:error (:kind :transport))))
@@ -918,9 +918,9 @@ transport's to contain."
       (cl-letf (((symbol-function 'zettel-workspace-connect-stream)
                  (lambda (_conn _method _json _on-push _on-close &optional on-open)
                    (setq transport-open on-open)))
-                ((symbol-function 'zettel-wire-encode-watch-daemon-request)
+                ((symbol-function 'zettel-workspace-wire-encode-watch-daemon-request)
                  (lambda (_r) nil))
-                ((symbol-function 'zettel-wire-decode-watch-daemon-response)
+                ((symbol-function 'zettel-workspace-wire-decode-watch-daemon-response)
                  (lambda (_a) nil)))
         ;; Act
         (zettel-workspace-rpc-watch-daemon nil #'ignore #'ignore))
@@ -935,9 +935,9 @@ transport's to contain."
       (cl-letf (((symbol-function 'zettel-workspace-connect-stream)
                  (lambda (_conn _method _json _on-push _on-close &optional on-open)
                    (setq transport-open on-open)))
-                ((symbol-function 'zettel-wire-encode-watch-daemon-request)
+                ((symbol-function 'zettel-workspace-wire-encode-watch-daemon-request)
                  (lambda (_r) nil))
-                ((symbol-function 'zettel-wire-decode-watch-daemon-response)
+                ((symbol-function 'zettel-workspace-wire-decode-watch-daemon-response)
                  (lambda (_a) nil)))
         (zettel-workspace-rpc-watch-daemon nil #'ignore #'ignore #'ignore)
         ;; Act

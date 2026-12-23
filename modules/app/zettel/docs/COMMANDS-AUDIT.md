@@ -209,10 +209,10 @@ Scope keys, shared by every generated diff family: `w` worktree, `s` staged,
 | --- | --- | --- | --- | --- |
 | `zettel-workspace-deploy` | Ask the daemon to deploy the checkout's current source. | - | - | - |
 | `zettel-workspace-runtime-restart` | Rebuild and bounce the whole runtime. | - | - | - |
-| `zettel-frontend-daemon-ensure` | Ensure a daemon is serving (also the retry after a build failure). | - | - | - |
-| `zettel-frontend-daemon-stop` | Ask the daemon to shut down now. | - | - | - |
-| `zettel-frontend-daemon-restart` | Stop the daemon and ensure one again. | - | - | - |
-| `zettel-daemon-health` | Show the daemon's health in `*zettel-workspace-health*`. | `SPC j a h` | leader | leader |
+| `zettel-workspace-frontend-daemon-ensure` | Ensure a daemon is serving (also the retry after a build failure). | - | - | - |
+| `zettel-workspace-frontend-daemon-stop` | Ask the daemon to shut down now. | - | - | - |
+| `zettel-workspace-frontend-daemon-restart` | Stop the daemon and ensure one again. | - | - | - |
+| `zettel-workspace-daemon-health` | Show the daemon's health in `*zettel-workspace-health*`. | `SPC j a h` | leader | leader |
 | `zettel-workspace-session-health` | Show the workspace session's health. | `SPC j a H` | leader | leader |
 | `zettel-workspace-daemon-shutdown-schedule` | Schedule the daemon to drain and exit. | `SPC j a s` | leader | leader |
 | `zettel-workspace-daemon-shutdown-cancel` | Drop the standing shutdown schedule. | `SPC j a c` | leader | leader |
@@ -307,7 +307,7 @@ meant to be run by hand.
    distinct:
    - `zettel-workspace-kill` and `zettel-workspace-kill-workspace`.
    - `zettel-workspace-restart`, `zettel-workspace-restart-workspace`,
-     `zettel-frontend-daemon-restart` and `zettel-workspace-runtime-restart`.
+     `zettel-workspace-frontend-daemon-restart` and `zettel-workspace-runtime-restart`.
    - `zettel-workspace-version` and `zettel-workspace-print-git-branch`.
 6. **Stale keys in docstrings.** `zettel-workspace-close-workspace` names `SPC j x`,
    but it is bound to `SPC j d` (`SPC j x` is `zettel-workspace-kill-workspace`).

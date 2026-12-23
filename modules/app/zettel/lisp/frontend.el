@@ -327,7 +327,8 @@ whose page this Emacs cannot draw: each row failed, and each open it
 raised hung on its placeholder until the escalation fired.  It would
 also build and spawn a daemon on a cold start, and stand as an editor
 the daemon routes work to.  So the refusal sits at the link itself
-\(`zettel-daemon-ensure', `zettel-workspace-link-connect'), before any of
+(`zettel-workspace-daemon-ensure', `zettel-workspace-link-connect'), before any
+of
 that can begin, rather than at each thing a link brings."
   (when zettel-workspace--frontend-missing
     (zettel-workspace--error zettel-workspace--frontend-editor-scope

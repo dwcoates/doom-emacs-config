@@ -120,7 +120,7 @@ func TestSlugWordCountCountsAlphanumericRuns(t *testing.T) {
 		answer string
 		want   int
 	}{
-		{name: "a well-shaped slug", answer: "zettel-input-shorter", want: 4},
+		{name: "a well-shaped slug", answer: "zettel-input-shorter", want: 3},
 		{name: "one word", answer: "login", want: 1},
 		{name: "a sentence", answer: "The name is flaky-login-test.", want: 6},
 		{name: "empty", answer: "", want: 0},
@@ -142,7 +142,7 @@ func TestSlugWordCountCountsAlphanumericRuns(t *testing.T) {
 // what the naming call's correction carries back to the model.
 func TestValidateSlugNamesAnOverLongAnswersWordCount(t *testing.T) {
 	// Arrange.
-	answer := "zettel-input-box-shorter"
+	answer := "zettel-input-box-much-shorter"
 
 	// Act.
 	err := ValidateSlug(answer)

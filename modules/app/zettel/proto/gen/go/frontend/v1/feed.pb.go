@@ -11516,7 +11516,7 @@ func (*FeedTurnEndedInterruptedInterjection) Descriptor() ([]byte, []int) {
 // the SHARED vocabulary (proto/vocab/render-colors.json
 // `feed_outcome_marker` and `feed_outcome_marker_glyphs`): neutral grey for
 // the user's own acts, hooks and a notice on its own, turquoise for a vendor
-// fault, blue for an Zettel fault. Those are the colors the workspace
+// fault, blue for a Zettel fault. Those are the colors the workspace
 // status takes for the same event, so a card's border always matches the
 // status its event raised. The client holds no table of its own.
 //
@@ -11657,7 +11657,7 @@ type FeedOutcomeMarker_VendorFault struct {
 
 type FeedOutcomeMarker_ZettelFault struct {
 	// Zettel's own machinery died under the work: the vendor query or the
-	// agent process (the workspace status takes an `zettel_fault`). Blue;
+	// agent process (the workspace status takes a `zettel_fault`). Blue;
 	// expands.
 	ZettelFault *FeedOutcomeMarkerZettelFault `protobuf:"bytes,5,opt,name=zettel_fault,json=zettelFault,proto3,oneof"`
 }
@@ -12074,7 +12074,7 @@ func (x *FeedOutcomeVendorFaultExpansion) GetResend() *FeedOutcomeResend {
 	return nil
 }
 
-// An ZETTEL FAULT'S EXPANSION, line by line, top to bottom.
+// A ZETTEL FAULT'S EXPANSION, line by line, top to bottom.
 //
 // NO EXIT CODE, NO PRINTED OUTPUT AND NO "OPEN LOG" LINE: a turn's close
 // carries only how and when it closed, and no request opens a workspace's
@@ -16018,7 +16018,7 @@ func (*FeedPermissionAbandoned) Descriptor() ([]byte, []int) {
 
 // The question card: the turn blocked on a choice the agent posed — a batch
 // of one to four questions, radios or checkboxes per question. Answers are
-// an zettel verb echoing this row's FeedId plus the SERVED VALUES
+// a zettel verb echoing this row's FeedId plus the SERVED VALUES
 // (question text, option labels — the echo-the-value convention); the
 // card's state change arrives as this row's re-push. The free-text "Other"
 // escape is ALWAYS available, whether or not the agent asked for one: it is
@@ -18467,7 +18467,7 @@ func (*FeedAgentPromptAddressReceived_Agent) isFeedAgentPromptAddressReceived_Se
 
 func (*FeedAgentPromptAddressReceived_Workspace) isFeedAgentPromptAddressReceived_Sender() {}
 
-// An Zettel workspace at the other end: WHAT `name` IS.
+// A Zettel workspace at the other end: WHAT `name` IS.
 type FeedAgentPromptAddressWorkspace struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// THE ARM IS HOW FAR THE WORKSPACE IS NAMED.
@@ -28211,7 +28211,7 @@ type isFeedMergeTestsRunSeatHolder_Holder interface {
 }
 
 type FeedMergeTestsRunSeatHolder_Workspace struct {
-	// A run an Zettel workspace started: its own tests, or its merge's
+	// A run a Zettel workspace started: its own tests, or its merge's
 	// gate.
 	Workspace *FeedMergeTestsRunSeatHolderWorkspace `protobuf:"bytes,1,opt,name=workspace,proto3,oneof"`
 }
@@ -28225,7 +28225,7 @@ func (*FeedMergeTestsRunSeatHolder_Workspace) isFeedMergeTestsRunSeatHolder_Hold
 
 func (*FeedMergeTestsRunSeatHolder_Outside) isFeedMergeTestsRunSeatHolder_Holder() {}
 
-// A holding run an Zettel workspace started.
+// A holding run a Zettel workspace started.
 type FeedMergeTestsRunSeatHolderWorkspace struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The workspace's name, drawn verbatim.

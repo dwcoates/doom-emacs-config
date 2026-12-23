@@ -71,7 +71,7 @@ begins."
 
 (ert-deftest zettel-workspace-test-workspace-completion-decides-its-own-fall-through ()
   "The completion carries no `:exclusive': its nil is the fall-through."
-  (zettel-workspace-test-workspace-completion--with "agent" '("zettel-workspace-skill-migration")
+  (zettel-workspace-test-workspace-completion--with "zettel" '("zettel-workspace-skill-migration")
     (should-not (plist-member (nthcdr 3 (zettel-workspace-workspace-completion-at-point)) :exclusive))))
 
 (ert-deftest zettel-workspace-test-workspace-completion-offers-a-name-a-later-part-begins ()
@@ -82,7 +82,7 @@ begins."
 
 (ert-deftest zettel-workspace-test-workspace-completion-offers-a-word-spanning-parts ()
   "A word running across a separator, from a part's start, is completed."
-  (zettel-workspace-test-workspace-completion--with "repl-ski" '("zettel-workspace-skill-migration")
+  (zettel-workspace-test-workspace-completion--with "workspace-ski" '("zettel-workspace-skill-migration")
     (should (equal (zettel-workspace-test-workspace-completion--offered (zettel-workspace-workspace-completion-at-point))
                    '("zettel-workspace-skill-migration")))))
 
@@ -116,7 +116,7 @@ begins."
 
 (ert-deftest zettel-workspace-test-workspace-completion-offers-nothing-with-no-workspace-open ()
   "With no open workspace there is nothing to complete."
-  (zettel-workspace-test-workspace-completion--with "agent" nil
+  (zettel-workspace-test-workspace-completion--with "zettel" nil
     (should-not (zettel-workspace-workspace-completion-at-point))))
 
 (ert-deftest zettel-workspace-test-workspace-completion-leaves-a-slash-word-alone ()

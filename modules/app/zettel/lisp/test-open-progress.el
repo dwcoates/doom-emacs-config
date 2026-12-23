@@ -242,7 +242,7 @@ placement is recorded rather than performed."
     ;; Act
     (zettel-workspace--open-progress-escalate "alpha-ws")
     ;; Assert
-    (should (string-match-p "zettel-frontend-daemon-restart"
+    (should (string-match-p "zettel-workspace-frontend-daemon-restart"
                             (zettel-workspace-test--open-progress-text "alpha-ws")))))
 
 (ert-deftest zettel-workspace-test-open-progress-escalation-names-the-restart-a-last-resort ()
@@ -254,9 +254,9 @@ placement is recorded rather than performed."
     (zettel-workspace--open-progress-escalate "alpha-ws")
     ;; Assert
     (let ((text (zettel-workspace-test--open-progress-text "alpha-ws")))
-      (should (string-match-p "last resort.*\n.*zettel-frontend-daemon-restart.*ends every running turn" text))
+      (should (string-match-p "last resort.*\n.*zettel-workspace-frontend-daemon-restart.*ends every running turn" text))
       (should (< (string-match "SPC o c again" text)
-                 (string-match "zettel-frontend-daemon-restart" text))))))
+                 (string-match "zettel-workspace-frontend-daemon-restart" text))))))
 
 (ert-deftest zettel-workspace-test-open-progress-escalation-spares-a-settled-failure ()
   "An escalation firing after a failure leaves the stated cause alone."

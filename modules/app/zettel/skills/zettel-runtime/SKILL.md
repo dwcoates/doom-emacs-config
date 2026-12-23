@@ -51,7 +51,7 @@ Runs Zettel's build, bounce, deploy, hot-reload, health and daemon-request opera
 
 2. Decide whether to act or to suggest the user's own control.
   - a. When the request is a single workspace operation the user can do with a key (`SPC o C-c`, `C-c C-k`, `SPC o l`) and the user is at the editor, name the key and offer to run it instead of running it unasked.
-  - b. CRITICAL: a FORCED STOP is an EMERGENCY LAST RESORT. Forced stops are `bounce`, `hard-bounce`, `deploy -force`, `call UpdateShutdownSchedule` with `now`, and Emacs's `zettel-frontend-daemon-restart` and `zettel-workspace-runtime-restart`.
+  - b. CRITICAL: a FORCED STOP is an EMERGENCY LAST RESORT. Forced stops are `bounce`, `hard-bounce`, `deploy -force`, `call UpdateShutdownSchedule` with `now`, and Emacs's `zettel-workspace-frontend-daemon-restart` and `zettel-workspace-runtime-restart`.
     - i. Each one ends every running turn and every subagent, shell and monitor in every workspace.
     - ii. Run one ONLY to unstick a broken runtime that an unforced `deploy` cannot fix.
     - iii. Run one ONLY when the user asks for that forced stop in the current conversation, in that moment. A request in an earlier conversation, a memory, a runbook or a standing routine NEVER authorizes one.

@@ -856,7 +856,7 @@ If found, the class name is returned, otherwise STR is returned"
   (load! "modules/app/zettel/config"))
 
 ;; Per-repo initial buffers for new worktree workspaces.
-(after! zettel
+(after! zettel-workspace
   (add-to-list 'zettel-workspace-workspace-initial-buffers
                '("open-claude-config" . ("modules/app/zettel/config.el"))))
 

@@ -30,14 +30,14 @@
       nil t)
 
 ;; Production names this suite depends on (daemon.el, §11; daemon-link.el, §6).
-(declare-function zettel-daemon-ensure "daemon")
+(declare-function zettel-workspace-daemon-ensure "daemon")
 (declare-function zettel-workspace-daemon--cancel-departure-wait "daemon")
 (declare-function zettel-workspace-daemon--departure-tick "daemon")
-(declare-function zettel-frontend-daemon-ensure "daemon")
+(declare-function zettel-workspace-frontend-daemon-ensure "daemon")
 (declare-function zettel-workspace-link-up-p "daemon-link")
 (declare-function zettel-workspace-link-primary "daemon-link")
 (defvar zettel-workspace-daemon-build-script)
-(defvar zettel-daemon-command)
+(defvar zettel-workspace-daemon-command)
 (defvar zettel-workspace-daemon-boot-timeout-seconds)
 (defvar zettel-workspace-daemon-boot-poll-interval-seconds)
 (defvar zettel-workspace-daemon--departure-continuation)
@@ -45,7 +45,7 @@
 (defvar zettel-workspace-daemon--departure-timer)
 (defvar zettel-workspace-daemon-mode-line-segment)
 (defvar zettel-workspace-link-up-functions)
-(defvar zettel-link-no-daemon-functions)
+(defvar zettel-workspace-link-no-daemon-functions)
 (defvar zettel-workspace-link-reconnect-interval-seconds)
 (defvar zettel-workspace-link-reconnect-max-interval-seconds)
 
@@ -109,7 +109,7 @@ that process ends, so the fake\='s own process liveness is the answer."
   (declare (indent 1) (debug (symbolp body)))
   `(cl-letf (((symbol-function 'zettel-workspace--frontend-probe-boot-claim)
               (lambda (_binary _state-dir)
-                (if (process-live-p (zettel-itest-daemon-process ,daemon))
+                (if (process-live-p (zettel-workspace-itest-daemon-process ,daemon))
                     zettel-workspace-daemon--claim-held-status
                   zettel-workspace-daemon--claim-free-status))))
      ,@body))
@@ -158,11 +158,11 @@ and starts one when daemon.addr is absent or answers nothing."
                        (expand-file-name "start.sh" boot-dir)
                        (format "touch %sstart-ran" boot-dir)))
                (zettel-workspace-daemon-build-script build)
-               (zettel-daemon-command (list start))
+               (zettel-workspace-daemon-command (list start))
                (zettel-workspace-link-up-functions nil)
-               (zettel-link-no-daemon-functions nil))
+               (zettel-workspace-link-no-daemon-functions nil))
           ;; Act.
-          (zettel-daemon-ensure)
+          (zettel-workspace-daemon-ensure)
           (zettel-workspace-itest--await-call daemon "DaemonHealth")
           ;; Assert.
           (should-not (zettel-workspace-itest-daemon--ran-p boot-dir "build-ran"))
@@ -193,11 +193,11 @@ daemon there."
         (let* ((start (zettel-workspace-itest-daemon--write-script
                        (expand-file-name "start.sh" boot-dir)
                        (format "touch %sstart-ran" boot-dir)))
-               (zettel-daemon-command (list start))
+               (zettel-workspace-daemon-command (list start))
                (zettel-workspace-link-up-functions nil)
-               (zettel-link-no-daemon-functions nil))
+               (zettel-workspace-link-no-daemon-functions nil))
           ;; Act.
-          (zettel-daemon-ensure)
+          (zettel-workspace-daemon-ensure)
           (zettel-workspace-itest--await-call daemon "DaemonHealth")
           ;; Assert.
           (should-not (zettel-workspace-itest-daemon--ran-p boot-dir "start-ran"))
@@ -222,9 +222,9 @@ what is wrong with the daemon they just adopted."
       (zettel-workspace-itest--script daemon "DaemonHealth" response))
     (zettel-workspace-itest--with-cold-start
       (let ((zettel-workspace-link-up-functions nil)
-            (zettel-link-no-daemon-functions nil))
+            (zettel-workspace-link-no-daemon-functions nil))
         ;; Act.
-        (zettel-daemon-ensure)
+        (zettel-workspace-daemon-ensure)
         (zettel-workspace-itest--await-call daemon "DaemonHealth")
         ;; Assert.
         (zettel-workspace-itest--wait-until
@@ -247,9 +247,9 @@ the log which daemon a session attached to."
   (zettel-workspace-itest--with-fake-daemon daemon
     (zettel-workspace-itest--with-cold-start
       (let ((zettel-workspace-link-up-functions nil)
-            (zettel-link-no-daemon-functions nil))
+            (zettel-workspace-link-no-daemon-functions nil))
         ;; Act.
-        (zettel-daemon-ensure)
+        (zettel-workspace-daemon-ensure)
         (zettel-workspace-itest--await-call daemon "DaemonHealth")
         ;; Assert.
         (zettel-workspace-itest--await-log daemon "elisp.daemon.foreign-adopted" "info")
@@ -274,19 +274,19 @@ it."
                        (expand-file-name "start.sh" boot-dir)
                        (format "touch %sstart-ran" boot-dir)))
                (zettel-workspace-daemon-build-script build)
-               (zettel-daemon-command (list start))
+               (zettel-workspace-daemon-command (list start))
                (zettel-workspace-daemon-boot-timeout-seconds 2)
                (zettel-workspace-link-up-functions nil)
-               (zettel-link-no-daemon-functions nil))
+               (zettel-workspace-link-no-daemon-functions nil))
           ;; Act.
-          (zettel-daemon-ensure)
+          (zettel-workspace-daemon-ensure)
           ;; Assert.
           (zettel-workspace-itest--wait-until
            (lambda () (zettel-workspace-itest-daemon--ran-p boot-dir "build-ran"))
            nil "the build script to run")
           (should (zettel-workspace-itest-daemon--ran-p boot-dir "build-ran")))))))
 
-(ert-deftest zettel-itest-daemon-absent-addr-starts-the-daemon-command ()
+(ert-deftest zettel-workspace-itest-daemon-absent-addr-starts-the-daemon-command ()
   "After a successful build, cold start runs the daemon command.
 `daemon/bin/zettel' with NO required argv (E3): the state root
 travels in the environment, never on the command line."
@@ -301,12 +301,12 @@ travels in the environment, never on the command line."
                        (expand-file-name "start.sh" boot-dir)
                        (format "touch %sstart-ran" boot-dir)))
                (zettel-workspace-daemon-build-script build)
-               (zettel-daemon-command (list start))
+               (zettel-workspace-daemon-command (list start))
                (zettel-workspace-daemon-boot-timeout-seconds 2)
                (zettel-workspace-link-up-functions nil)
-               (zettel-link-no-daemon-functions nil))
+               (zettel-workspace-link-no-daemon-functions nil))
           ;; Act.
-          (zettel-daemon-ensure)
+          (zettel-workspace-daemon-ensure)
           ;; Assert.
           (zettel-workspace-itest--wait-until
            (lambda () (zettel-workspace-itest-daemon--ran-p boot-dir "start-ran"))
@@ -331,12 +331,12 @@ inherited a different one would publish its address where nobody looks."
                           "printf '%s' \"$ZETTEL_STATE_DIR\""
                           (expand-file-name "state-dir" boot-dir))))
                  (zettel-workspace-daemon-build-script build)
-                 (zettel-daemon-command (list start))
+                 (zettel-workspace-daemon-command (list start))
                  (zettel-workspace-daemon-boot-timeout-seconds 2)
                  (zettel-workspace-link-up-functions nil)
-                 (zettel-link-no-daemon-functions nil))
+                 (zettel-workspace-link-no-daemon-functions nil))
             ;; Act.
-            (zettel-daemon-ensure)
+            (zettel-workspace-daemon-ensure)
             ;; Assert.
             (zettel-workspace-itest--wait-until
              (lambda () (zettel-workspace-itest-daemon--ran-p boot-dir "state-dir"))
@@ -368,14 +368,14 @@ whole point is that Emacs stays responsive while the daemon boots."
                          (expand-file-name "start.sh" boot-dir)
                          (format "exec %s" (shell-quote-argument binary))))
                  (zettel-workspace-daemon-build-script build)
-                 (zettel-daemon-command (list start))
+                 (zettel-workspace-daemon-command (list start))
                  (zettel-workspace-daemon-boot-timeout-seconds 10)
                  (zettel-workspace-link-reconnect-interval-seconds 0.05)
                  (zettel-workspace-link-reconnect-max-interval-seconds 0.2)
                  (zettel-workspace-link-up-functions nil)
-                 (zettel-link-no-daemon-functions nil))
+                 (zettel-workspace-link-no-daemon-functions nil))
             ;; Act.
-            (zettel-daemon-ensure)
+            (zettel-workspace-daemon-ensure)
             ;; Assert.
             (zettel-workspace-itest--wait-until (lambda () (zettel-workspace-link-up-p))
                                           nil "the link to come up")
@@ -408,12 +408,12 @@ is a different fact from an unhealthy one."
                          (expand-file-name "start.sh" boot-dir)
                          (format "touch %sstart-ran" boot-dir)))
                  (zettel-workspace-daemon-build-script build)
-                 (zettel-daemon-command (list start))
+                 (zettel-workspace-daemon-command (list start))
                  (zettel-workspace-daemon-boot-timeout-seconds 2)
                  (zettel-workspace-link-up-functions nil)
-                 (zettel-link-no-daemon-functions nil))
+                 (zettel-workspace-link-no-daemon-functions nil))
             ;; Act.
-            (zettel-daemon-ensure)
+            (zettel-workspace-daemon-ensure)
             ;; Assert: the stale file is warned about and the build proceeds.
             (zettel-workspace-itest--wait-until
              (lambda () (zettel-workspace-itest--logged-p daemon "elisp.daemon.stale-addr"
@@ -449,7 +449,7 @@ nothing here can hang past it."
                (start (zettel-workspace-itest-daemon--write-script
                        (expand-file-name "start.sh" boot-dir) "exec sleep 30"))
                (zettel-workspace-daemon-build-script build)
-               (zettel-daemon-command (list start))
+               (zettel-workspace-daemon-command (list start))
                ;; "wait for daemon.addr up to
                ;; `zettel-workspace-daemon-boot-timeout-seconds' (30)" — rebound
                ;; small (well under the harness's default wait) so a scenario
@@ -460,9 +460,9 @@ nothing here can hang past it."
                ;; magnitude above the tick that has to notice it.
                (zettel-workspace-daemon-boot-timeout-seconds 0.25)
                (zettel-workspace-link-up-functions nil)
-               (zettel-link-no-daemon-functions nil))
+               (zettel-workspace-link-no-daemon-functions nil))
           ;; Act.
-          (zettel-daemon-ensure)
+          (zettel-workspace-daemon-ensure)
           ;; Assert: the timeout is surfaced in the production log ...
           (zettel-workspace-itest--wait-until
            (lambda () (zettel-workspace-itest--logged-p daemon "elisp.daemon.boot-timeout"))
@@ -484,7 +484,7 @@ ERT body `load-file-name' is already nil, so deriving it there would ask
 the test to know the path the module derives for itself.")
 
 (ert-deftest zettel-workspace-itest-daemon-command-default-and-account-argv ()
-  "`zettel-daemon-command' defaults to the module's own binary, and the
+  "`zettel-workspace-daemon-command' defaults to the module's own binary, and the
 spawn appends the two account-root flags the daemon REQUIRES.
 A wrong default binary path would silently point cold start at nothing; a
 spawn without the roots exits 2 before the daemon ever serves."
@@ -495,7 +495,7 @@ spawn without the roots exits 2 before the daemon ever serves."
   (let* ((expected (expand-file-name "daemon/bin/zettel"
                                      zettel-workspace-itest-daemon--module-root)))
     ;; Assert: "the default the module's `daemon/bin/zettel', no argv".
-    (should (equal (default-value 'zettel-daemon-command) (list expected))))
+    (should (equal (default-value 'zettel-workspace-daemon-command) (list expected))))
   ;; Arrange: a cold start whose start stub records its own argument count.
   (zettel-workspace-itest--with-fake-daemon daemon
     (zettel-workspace-itest--stop-daemon daemon t)
@@ -509,12 +509,12 @@ spawn without the roots exits 2 before the daemon ever serves."
                         "printf '%s\\n' \"$@\""
                         (expand-file-name "argv" boot-dir))))
                (zettel-workspace-daemon-build-script build)
-               (zettel-daemon-command (list start))
+               (zettel-workspace-daemon-command (list start))
                (zettel-workspace-daemon-boot-timeout-seconds 2)
                (zettel-workspace-link-up-functions nil)
-               (zettel-link-no-daemon-functions nil))
+               (zettel-workspace-link-no-daemon-functions nil))
           ;; Act.
-          (zettel-daemon-ensure)
+          (zettel-workspace-daemon-ensure)
           ;; Assert: the spawn passes exactly the two account-root flags.
           (zettel-workspace-itest--wait-until
            (lambda () (zettel-workspace-itest-daemon--ran-p boot-dir "argv"))
@@ -542,14 +542,14 @@ composed the flag and then dropped it fails here."
                         "printf '%s\\n' \"$@\""
                         (expand-file-name "argv" boot-dir))))
                (zettel-workspace-daemon-build-script build)
-               (zettel-daemon-command (list start))
+               (zettel-workspace-daemon-command (list start))
                (zettel-workspace-daemon-default-config-dir "~/itest-default-root")
                (zettel-workspace-daemon-multi-repo-config-dir "~/itest-multi-root")
                (zettel-workspace-daemon-boot-timeout-seconds 2)
                (zettel-workspace-link-up-functions nil)
-               (zettel-link-no-daemon-functions nil))
+               (zettel-workspace-link-no-daemon-functions nil))
           ;; Act.
-          (zettel-daemon-ensure)
+          (zettel-workspace-daemon-ensure)
           (zettel-workspace-itest--wait-until
            (lambda () (zettel-workspace-itest-daemon--ran-p boot-dir "argv"))
            nil "the daemon command to record its arguments")
@@ -578,14 +578,14 @@ composed the flag and then dropped it fails here."
                         "printf '%s\\n' \"$@\""
                         (expand-file-name "argv" boot-dir))))
                (zettel-workspace-daemon-build-script build)
-               (zettel-daemon-command (list start))
+               (zettel-workspace-daemon-command (list start))
                (zettel-workspace-daemon-default-config-dir "~/itest-default-root")
                (zettel-workspace-daemon-multi-repo-config-dir "~/itest-multi-root")
                (zettel-workspace-daemon-boot-timeout-seconds 2)
                (zettel-workspace-link-up-functions nil)
-               (zettel-link-no-daemon-functions nil))
+               (zettel-workspace-link-no-daemon-functions nil))
           ;; Act.
-          (zettel-daemon-ensure)
+          (zettel-workspace-daemon-ensure)
           (zettel-workspace-itest--wait-until
            (lambda () (zettel-workspace-itest-daemon--ran-p boot-dir "argv"))
            nil "the daemon command to record its arguments")
@@ -614,12 +614,12 @@ binary and call it success."
                        (expand-file-name "start.sh" boot-dir)
                        (format "touch %sstart-ran" boot-dir)))
                (zettel-workspace-daemon-build-script build)
-               (zettel-daemon-command (list start))
+               (zettel-workspace-daemon-command (list start))
                (zettel-workspace-daemon-boot-timeout-seconds 2)
                (zettel-workspace-link-up-functions nil)
-               (zettel-link-no-daemon-functions nil))
+               (zettel-workspace-link-no-daemon-functions nil))
           ;; Act.
-          (zettel-daemon-ensure)
+          (zettel-workspace-daemon-ensure)
           ;; Assert.
           (zettel-workspace-itest--wait-until
            (lambda () (zettel-workspace-itest--logged-p daemon "elisp.daemon.build-failed"
@@ -642,12 +642,12 @@ the message is the whole recovery path."
                (start (zettel-workspace-itest-daemon--write-script
                        (expand-file-name "start.sh" boot-dir) "exit 0"))
                (zettel-workspace-daemon-build-script build)
-               (zettel-daemon-command (list start))
+               (zettel-workspace-daemon-command (list start))
                (zettel-workspace-daemon-boot-timeout-seconds 2)
                (zettel-workspace-link-up-functions nil)
-               (zettel-link-no-daemon-functions nil))
+               (zettel-workspace-link-no-daemon-functions nil))
           ;; Act.
-          (zettel-daemon-ensure)
+          (zettel-workspace-daemon-ensure)
           ;; Assert.
           ;; The capture buffer now exists from the moment the build process
           ;; is spawned, so its EXISTENCE no longer means the output landed;
@@ -666,7 +666,7 @@ the message is the whole recovery path."
   "The mode-line names a failed build; only the INTERACTIVE ensure retries.
 The failed build must run exactly once from cold start's own ensure —
 any more and the \"no automatic retry\" ruling is broken; any less and
-`zettel-frontend-daemon-ensure' would not actually be a retry."
+`zettel-workspace-frontend-daemon-ensure' would not actually be a retry."
   ;; Arrange.
   (zettel-workspace-itest--with-fake-daemon daemon
     (zettel-workspace-itest--stop-daemon daemon t)
@@ -680,12 +680,12 @@ any more and the \"no automatic retry\" ruling is broken; any less and
                        (expand-file-name "start.sh" boot-dir)
                        (format "touch %sstart-ran" boot-dir)))
                (zettel-workspace-daemon-build-script build)
-               (zettel-daemon-command (list start))
+               (zettel-workspace-daemon-command (list start))
                (zettel-workspace-daemon-boot-timeout-seconds 2)
                (zettel-workspace-link-up-functions nil)
-               (zettel-link-no-daemon-functions nil))
+               (zettel-workspace-link-no-daemon-functions nil))
           ;; Act: the automatic cold start.
-          (zettel-daemon-ensure)
+          (zettel-workspace-daemon-ensure)
           (zettel-workspace-itest--wait-until
            (lambda () (file-exists-p counter))
            nil "the build script to run")
@@ -700,8 +700,8 @@ any more and the \"no automatic retry\" ruling is broken; any less and
           (should (equal zettel-workspace-daemon-mode-line-segment "daemon: build failed"))
           ;; Assert: "no automatic retry" — exactly one run so far.
           (should (= 1 (zettel-workspace-itest-daemon--line-count counter)))
-          ;; Act: "`zettel-frontend-daemon-ensure' (interactive) retries".
-          (zettel-frontend-daemon-ensure)
+          ;; Act: "`zettel-workspace-frontend-daemon-ensure' (interactive) retries".
+          (zettel-workspace-frontend-daemon-ensure)
           ;; Assert: the retry ran the build a SECOND time.
           (zettel-workspace-itest--wait-until
            (lambda () (= 2 (zettel-workspace-itest-daemon--line-count counter)))
@@ -713,7 +713,7 @@ any more and the \"no automatic retry\" ruling is broken; any less and
 ;; Findings 39-42 of docs/overhaul/reports/elisp-suite-audit-2.md.  Kept in
 ;; their own section so they merge cleanly beside concurrent edits above.
 
-(declare-function zettel-frontend-daemon-restart "daemon")
+(declare-function zettel-workspace-frontend-daemon-restart "daemon")
 (declare-function zettel-workspace-link-connect "daemon-link")
 (declare-function zettel-workspace-itest--script "test-integration-helpers")
 (defvar zettel-workspace-daemon-build-failure)
@@ -738,11 +738,11 @@ adoption rather than a reason to build and start a second daemon."
                        (expand-file-name "start.sh" boot-dir)
                        (format "touch %sstart-ran" boot-dir)))
                (zettel-workspace-daemon-build-script build)
-               (zettel-daemon-command (list start))
+               (zettel-workspace-daemon-command (list start))
                (zettel-workspace-link-up-functions nil)
-               (zettel-link-no-daemon-functions nil))
+               (zettel-workspace-link-no-daemon-functions nil))
           ;; Act.
-          (zettel-daemon-ensure)
+          (zettel-workspace-daemon-ensure)
           (zettel-workspace-itest--await-call daemon "DaemonHealth")
           ;; Assert: the refusal is surfaced ...
           (zettel-workspace-itest--await-log daemon "elisp.daemon.health-error" "warn")
@@ -772,7 +772,7 @@ to the remediation loop that reads these runs by level."
                (start (zettel-workspace-itest-daemon--write-script
                        (expand-file-name "start.sh" boot-dir) "exec sleep 30"))
                (zettel-workspace-daemon-build-script build)
-               (zettel-daemon-command (list start))
+               (zettel-workspace-daemon-command (list start))
                ;; 250ms, not a second: what these scenarios assert is that
                ;; the timeout FIRES and how it is surfaced, never how long it
                ;; was -- and the boot poll runs at 20ms here, so a quarter
@@ -780,9 +780,9 @@ to the remediation loop that reads these runs by level."
                ;; has to notice it.
                (zettel-workspace-daemon-boot-timeout-seconds 0.25)
                (zettel-workspace-link-up-functions nil)
-               (zettel-link-no-daemon-functions nil))
+               (zettel-workspace-link-no-daemon-functions nil))
           ;; Act.
-          (zettel-daemon-ensure)
+          (zettel-workspace-daemon-ensure)
           ;; Assert.
           (zettel-workspace-itest--wait-until
            (lambda () (zettel-workspace-itest--logged-p daemon "elisp.daemon.boot-timeout"
@@ -807,19 +807,19 @@ the BUILD state, and this build succeeded — a timeout that painted
                (start (zettel-workspace-itest-daemon--write-script
                        (expand-file-name "start.sh" boot-dir) "exec sleep 30"))
                (zettel-workspace-daemon-build-script build)
-               (zettel-daemon-command (list start))
+               (zettel-workspace-daemon-command (list start))
                ;; 250ms for the same reason as its siblings above: the
                ;; subject is the surfaced timeout, not its length.
                (zettel-workspace-daemon-boot-timeout-seconds 0.25)
                (zettel-workspace-link-up-functions nil)
-               (zettel-link-no-daemon-functions nil)
+               (zettel-workspace-link-no-daemon-functions nil)
                (messages nil))
           (cl-letf (((symbol-function 'message)
                      (lambda (fmt &rest args)
                        (push (if args (apply #'format fmt args) fmt) messages)
                        nil)))
             ;; Act: the INTERACTIVE ensure, which is what a user reaches.
-            (zettel-frontend-daemon-ensure)
+            (zettel-workspace-frontend-daemon-ensure)
             ;; Assert: the timeout reaches the echo area.
             (zettel-workspace-itest--wait-until
              (lambda () (seq-some (lambda (m) (string-match-p "NOT ready" m)) messages))
@@ -834,7 +834,8 @@ the BUILD state, and this build succeeded — a timeout that painted
 
 ;; audit-2 #41
 (ert-deftest zettel-workspace-itest-daemon-restart-asks-the-daemon-to-stop-itself ()
-  "`zettel-frontend-daemon-restart' STOPS the daemon by asking it to exit.
+  "`zettel-workspace-frontend-daemon-restart' STOPS the daemon by asking it to
+exit.
 fanout §11; daemon.el: \"EMACS NEVER KILLS A DAEMON.\"  The stop is
 `UpdateShutdownSchedule{now}' with an operator reason naming this editor,
 which is the only shutdown that strands nothing."
@@ -847,7 +848,7 @@ which is the only shutdown that strands nothing."
                (start (zettel-workspace-itest-daemon--write-script
                        (expand-file-name "start.sh" boot-dir) "exit 0"))
                (zettel-workspace-daemon-build-script build)
-               (zettel-daemon-command (list start))
+               (zettel-workspace-daemon-command (list start))
                ;; 250ms, not a second: what these scenarios assert is that
                ;; the timeout FIRES and how it is surfaced, never how long it
                ;; was -- and the boot poll runs at 20ms here, so a quarter
@@ -855,13 +856,13 @@ which is the only shutdown that strands nothing."
                ;; has to notice it.
                (zettel-workspace-daemon-boot-timeout-seconds 0.25)
                (zettel-workspace-link-up-functions nil)
-               (zettel-link-no-daemon-functions nil))
+               (zettel-workspace-link-no-daemon-functions nil))
           ;; The link must be standing: the stop goes out on the primary.
-          (zettel-daemon-ensure)
+          (zettel-workspace-daemon-ensure)
           (zettel-workspace-itest--wait-until (lambda () (zettel-workspace-link-up-p))
                                         nil "the link to come up")
           ;; Act.
-          (zettel-frontend-daemon-restart)
+          (zettel-workspace-frontend-daemon-restart)
           (zettel-workspace-itest--await-call daemon "UpdateShutdownSchedule")
           ;; Assert.
           (let ((body (car (zettel-workspace-itest--call-bodies
@@ -891,17 +892,17 @@ fresh build would ever happen."
 			 (expand-file-name "start.sh" boot-dir)
 			 (format "touch %sstart-ran" boot-dir)))
 		 (zettel-workspace-daemon-build-script build)
-		 (zettel-daemon-command (list start))
+		 (zettel-workspace-daemon-command (list start))
 		 (zettel-workspace-daemon-boot-timeout-seconds 2.0)
 		 (zettel-workspace-link-up-functions nil)
-		 (zettel-link-no-daemon-functions nil))
+		 (zettel-workspace-link-no-daemon-functions nil))
             ;; The link must be standing: the stop goes out on the primary,
             ;; and the restart sequences everything else on its ack.
-            (zettel-daemon-ensure)
+            (zettel-workspace-daemon-ensure)
             (zettel-workspace-itest--wait-until (lambda () (zettel-workspace-link-up-p))
                                           nil "the link to come up")
             ;; Act.
-            (zettel-frontend-daemon-restart)
+            (zettel-workspace-frontend-daemon-restart)
             (zettel-workspace-itest--await-call daemon "UpdateShutdownSchedule")
             ;; The daemon does what it was asked: it exits, which releases the
             ;; boot claim -- the state a fresh ensure must see.
@@ -913,7 +914,7 @@ fresh build would ever happen."
             ;; and holds the boot claim until its process ends.
             (zettel-workspace-itest--wait-until
              (lambda () (not (process-live-p
-                              (zettel-itest-daemon-process daemon))))
+                              (zettel-workspace-itest-daemon-process daemon))))
              nil "the stopped daemon's process to end")
             ;; Assert: the ensure half of the restart built and started one.
             (zettel-workspace-itest--wait-until
@@ -927,8 +928,8 @@ fresh build would ever happen."
 
 ;; audit-2 #42
 (ert-deftest zettel-workspace-itest-daemon-no-daemon-hook-is-globally-registered ()
-  "Cold start hangs off `zettel-link-no-daemon-functions' at LOAD time.
-daemon.el registers `zettel-daemon-ensure' there, and every other
+  "Cold start hangs off `zettel-workspace-link-no-daemon-functions' at LOAD time.
+daemon.el registers `zettel-workspace-daemon-ensure' there, and every other
 cold-start test scratch-binds the hook to nil and calls the ensure
 directly — so the registration itself is unpinned everywhere else.  Here
 `zettel-workspace-link-connect' is the ONLY thing called: the absence of
@@ -945,11 +946,11 @@ directly — so the registration itself is unpinned everywhere else.  Here
                        (expand-file-name "start.sh" boot-dir)
                        (format "touch %sstart-ran" boot-dir)))
                (zettel-workspace-daemon-build-script build)
-               (zettel-daemon-command (list start))
+               (zettel-workspace-daemon-command (list start))
                (zettel-workspace-daemon-boot-timeout-seconds 1.0))
           ;; Assert the wiring exists at all, then drive it.
-          (should (memq #'zettel-daemon-ensure
-                        (default-value 'zettel-link-no-daemon-functions)))
+          (should (memq #'zettel-workspace-daemon-ensure
+                        (default-value 'zettel-workspace-link-no-daemon-functions)))
           ;; Act: NO ensure call anywhere here.
           (zettel-workspace-link-connect)
           ;; Assert.
@@ -984,16 +985,16 @@ build-and-start half of the restart."
 			 (expand-file-name "start.sh" boot-dir)
 			 (format "touch %sstart-ran" boot-dir)))
 		 (zettel-workspace-daemon-build-script build)
-		 (zettel-daemon-command (list start))
+		 (zettel-workspace-daemon-command (list start))
 		 (zettel-workspace-daemon-boot-timeout-seconds 5.0)
 		 (zettel-workspace-link-up-functions nil)
-		 (zettel-link-no-daemon-functions nil))
-            (zettel-daemon-ensure)
+		 (zettel-workspace-link-no-daemon-functions nil))
+            (zettel-workspace-daemon-ensure)
             (zettel-workspace-itest--wait-until (lambda () (zettel-workspace-link-up-p))
                                           nil "the link to come up")
             (let ((health-calls-before (length (zettel-workspace-itest--calls daemon "DaemonHealth"))))
               ;; Act: restart, but the fake is left running past its ack.
-              (zettel-frontend-daemon-restart)
+              (zettel-workspace-frontend-daemon-restart)
               (zettel-workspace-itest--await-call daemon "UpdateShutdownSchedule")
               (zettel-workspace-itest--await-log daemon "elisp.daemon.departure-waiting")
               ;; Assert: drive a complete pre-deadline poll while the fake is
@@ -1012,7 +1013,7 @@ build-and-start half of the restart."
               (zettel-workspace-itest--exit daemon)
               (zettel-workspace-itest--wait-until
                (lambda () (not (process-live-p
-				(zettel-itest-daemon-process daemon))))
+				(zettel-workspace-itest-daemon-process daemon))))
                nil "the stopped daemon's process to end")
               ;; Assert: the ensure half proceeds once the claim comes free.
               (zettel-workspace-daemon--departure-tick)
@@ -1044,12 +1045,12 @@ re-linking to the same process and reporting success."
 			 (expand-file-name "start.sh" boot-dir)
 			 (format "touch %sstart-ran" boot-dir)))
 		 (zettel-workspace-daemon-build-script build)
-		 (zettel-daemon-command (list start))
+		 (zettel-workspace-daemon-command (list start))
 		 (zettel-workspace-daemon-boot-timeout-seconds 0.5)
 		 (zettel-workspace-link-up-functions nil)
-		 (zettel-link-no-daemon-functions nil)
+		 (zettel-workspace-link-no-daemon-functions nil)
 		 (messages nil))
-            (zettel-daemon-ensure)
+            (zettel-workspace-daemon-ensure)
             (zettel-workspace-itest--wait-until (lambda () (zettel-workspace-link-up-p))
                                           nil "the link to come up")
             ;; Act: restart, but the fake is NEVER asked to exit -- it answers
@@ -1059,7 +1060,7 @@ re-linking to the same process and reporting success."
                        (lambda (fmt &rest args)
 			 (push (if args (apply #'format fmt args) fmt) messages)
 			 nil)))
-              (zettel-frontend-daemon-restart)
+              (zettel-workspace-frontend-daemon-restart)
               (zettel-workspace-itest--await-call daemon "UpdateShutdownSchedule")
               ;; Assert: the wait gives up and preserves a failed restart.
               (zettel-workspace-itest--await-log daemon "elisp.daemon.departure-timeout" "warn")
@@ -1069,7 +1070,7 @@ re-linking to the same process and reporting success."
             (should-not (zettel-workspace-link-up-p))
             (should-not (zettel-workspace-itest-daemon--ran-p boot-dir "build-ran"))
             (should-not (zettel-workspace-itest-daemon--ran-p boot-dir "start-ran"))
-            (should (process-live-p (zettel-itest-daemon-process daemon)))))))))
+            (should (process-live-p (zettel-workspace-itest-daemon-process daemon)))))))))
 
 ;; audit-3 #13
 (ert-deftest zettel-workspace-itest-daemon-restart-abandoned-on-stop-refusal ()
@@ -1090,12 +1091,12 @@ that never happened."
                        (expand-file-name "start.sh" boot-dir)
                        (format "touch %sstart-ran" boot-dir)))
                (zettel-workspace-daemon-build-script build)
-               (zettel-daemon-command (list start))
+               (zettel-workspace-daemon-command (list start))
                (zettel-workspace-daemon-boot-timeout-seconds 2.0)
                (zettel-workspace-link-up-functions nil)
-               (zettel-link-no-daemon-functions nil)
+               (zettel-workspace-link-no-daemon-functions nil)
                (messages nil))
-          (zettel-daemon-ensure)
+          (zettel-workspace-daemon-ensure)
           (zettel-workspace-itest--wait-until (lambda () (zettel-workspace-link-up-p))
                                         nil "the link to come up")
           (cl-letf (((symbol-function 'message)
@@ -1103,7 +1104,7 @@ that never happened."
                        (push (if args (apply #'format fmt args) fmt) messages)
                        nil)))
             ;; Act.
-            (zettel-frontend-daemon-restart)
+            (zettel-workspace-frontend-daemon-restart)
             (zettel-workspace-itest--await-call daemon "UpdateShutdownSchedule")
             ;; Assert: the refusal and the abandonment are both on the record.
             (zettel-workspace-itest--await-log daemon "elisp.daemon.stop-refused" "error")
@@ -1116,7 +1117,7 @@ that never happened."
           (should-not (zettel-workspace-itest-daemon--ran-p boot-dir "build-ran"))
           (should-not (zettel-workspace-itest-daemon--ran-p boot-dir "start-ran"))
           (should (zettel-workspace-link-up-p))
-          (should (process-live-p (zettel-itest-daemon-process daemon))))))))
+          (should (process-live-p (zettel-workspace-itest-daemon-process daemon))))))))
 
 ;; audit-3 #13
 (ert-deftest zettel-workspace-itest-daemon-restart-abandoned-on-stop-transport-failure ()
@@ -1135,11 +1136,11 @@ never actually heard the ask."
                        (expand-file-name "start.sh" boot-dir)
                        (format "touch %sstart-ran" boot-dir)))
                (zettel-workspace-daemon-build-script build)
-               (zettel-daemon-command (list start))
+               (zettel-workspace-daemon-command (list start))
                (zettel-workspace-daemon-boot-timeout-seconds 2.0)
                (zettel-workspace-link-up-functions nil)
-               (zettel-link-no-daemon-functions nil))
-          (zettel-daemon-ensure)
+               (zettel-workspace-link-no-daemon-functions nil))
+          (zettel-workspace-daemon-ensure)
           (zettel-workspace-itest--wait-until (lambda () (zettel-workspace-link-up-p))
                                         nil "the link to come up")
           ;; Arrange: hold the stop's ANSWER open, and shrink the unary
@@ -1149,7 +1150,7 @@ never actually heard the ask."
           (unwind-protect
               (let ((zettel-workspace-connect-unary-timeout-seconds 0.3))
                 ;; Act.
-                (zettel-frontend-daemon-restart)
+                (zettel-workspace-frontend-daemon-restart)
                 (zettel-workspace-itest--await-call daemon "UpdateShutdownSchedule")
                 ;; Assert: the transport failure, not a refusal, is what is
                 ;; logged, and the restart still abandons.
@@ -1181,15 +1182,15 @@ effect is cold start's own build-and-start-and-link sequence."
                          (expand-file-name "start.sh" boot-dir)
                          (format "exec %s" (shell-quote-argument binary))))
                  (zettel-workspace-daemon-build-script build)
-                 (zettel-daemon-command (list start))
+                 (zettel-workspace-daemon-command (list start))
                  (zettel-workspace-daemon-boot-timeout-seconds 10)
                  (zettel-workspace-link-reconnect-interval-seconds 0.05)
                  (zettel-workspace-link-reconnect-max-interval-seconds 0.2)
                  (zettel-workspace-link-up-functions nil)
-                 (zettel-link-no-daemon-functions nil))
+                 (zettel-workspace-link-no-daemon-functions nil))
             (should-not (zettel-workspace-link-up-p))
             ;; Act.
-            (zettel-frontend-daemon-restart)
+            (zettel-workspace-frontend-daemon-restart)
             ;; Assert.
             (zettel-workspace-itest--await-log daemon "elisp.daemon.restart-nothing-to-stop" "info")
             (zettel-workspace-itest--wait-until
@@ -1207,7 +1208,7 @@ effect is cold start's own build-and-start-and-link sequence."
 
 ;; audit-3 #14
 (ert-deftest zettel-workspace-itest-daemon-stop-with-no-link-is-skipped-not-signalled ()
-  "`zettel-frontend-daemon-stop' with no link stands never signals.
+  "`zettel-workspace-frontend-daemon-stop' with no link stands never signals.
 daemon.el: with `zettel-workspace-link-primary' nil there is nothing to stop --
 a WARNING and a message are the whole reaction, and the callback still
 runs (with nil) so a caller is never left hanging on one that will not
@@ -1223,7 +1224,7 @@ come."
         ;; Act.  A raw call, with no `condition-case': an unhandled signal
         ;; here would fail this test on its own, which is the whole proof
         ;; of "no signal".
-        (zettel-frontend-daemon-stop (lambda (value) (setq outcome value)))
+        (zettel-workspace-frontend-daemon-stop (lambda (value) (setq outcome value)))
         ;; Assert: the callback ran with the explicit non-restart outcome.
         (should (eq (plist-get outcome :arm) :not-restarted))
         (should (equal (plist-get outcome :reason) "no daemon link is available")))
@@ -1232,7 +1233,7 @@ come."
 
 ;; audit-3 #15
 (ert-deftest zettel-workspace-itest-daemon-concurrent-ensure-is-single-flight ()
-  "A second `zettel-daemon-ensure' while one is in flight is a no-op.
+  "A second `zettel-workspace-daemon-ensure' while one is in flight is a no-op.
 daemon.el `ensure-already-in-flight': a concurrent ensure is exactly how a
 second daemon gets spawned beside a live one, so the daemon command must
 run exactly once and only one `WatchDaemon' subscriber ever stands."
@@ -1251,15 +1252,15 @@ run exactly once and only one `WatchDaemon' subscriber ever stands."
                          (format "echo run >> %s\nexec %s"
                                  counter (shell-quote-argument binary))))
                  (zettel-workspace-daemon-build-script build)
-                 (zettel-daemon-command (list start))
+                 (zettel-workspace-daemon-command (list start))
                  (zettel-workspace-daemon-boot-timeout-seconds 10)
                  (zettel-workspace-link-reconnect-interval-seconds 0.05)
                  (zettel-workspace-link-reconnect-max-interval-seconds 0.2)
                  (zettel-workspace-link-up-functions nil)
-                 (zettel-link-no-daemon-functions nil))
+                 (zettel-workspace-link-no-daemon-functions nil))
             ;; Act: two back-to-back ensures, before the first has settled.
-            (zettel-daemon-ensure)
-            (zettel-daemon-ensure)
+            (zettel-workspace-daemon-ensure)
+            (zettel-workspace-daemon-ensure)
             ;; Assert: the second was refused as already in flight.
             (zettel-workspace-itest--await-log daemon "elisp.daemon.ensure-already-in-flight" "info")
             ;; Assert: the daemon command ran exactly once, and exactly one
@@ -1303,9 +1304,9 @@ does not gate whether the user gets to see it."
         (zettel-workspace-itest--script daemon "DaemonHealth" response)
         (zettel-workspace-itest--with-cold-start
           (let ((zettel-workspace-link-up-functions nil)
-                (zettel-link-no-daemon-functions nil))
+                (zettel-workspace-link-no-daemon-functions nil))
             ;; Act.
-            (zettel-daemon-ensure)
+            (zettel-workspace-daemon-ensure)
             (zettel-workspace-itest--await-call daemon "DaemonHealth")
             ;; Assert: adopted regardless of kind.
             (zettel-workspace-itest--wait-until
@@ -1337,14 +1338,14 @@ negative (never `foreign-adopted'), leaving the positive claim unpinned."
                          (expand-file-name "start.sh" boot-dir)
                          (format "exec %s" (shell-quote-argument binary))))
                  (zettel-workspace-daemon-build-script build)
-                 (zettel-daemon-command (list start))
+                 (zettel-workspace-daemon-command (list start))
                  (zettel-workspace-daemon-boot-timeout-seconds 10)
                  (zettel-workspace-link-reconnect-interval-seconds 0.05)
                  (zettel-workspace-link-reconnect-max-interval-seconds 0.2)
                  (zettel-workspace-link-up-functions nil)
-                 (zettel-link-no-daemon-functions nil))
+                 (zettel-workspace-link-no-daemon-functions nil))
             ;; Act.
-            (zettel-daemon-ensure)
+            (zettel-workspace-daemon-ensure)
             ;; Assert.
             (zettel-workspace-itest--wait-until (lambda () (zettel-workspace-link-up-p))
                                           nil "the link to come up")

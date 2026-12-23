@@ -130,7 +130,7 @@ counts into the group's summary: a merged workspace is in no stream."
 (defmacro zettel-workspace-itest-roster--with-subscription (daemon &rest body)
   "Subscribe the roster consumer to DAEMON, run BODY, then tear it down."
   (declare (indent 1) (debug (form body)))
-  `(let ((conn (zettel-workspace-connect-open (zettel-itest-daemon-address ,daemon)))
+  `(let ((conn (zettel-workspace-connect-open (zettel-workspace-itest-daemon-address ,daemon)))
          (zettel-workspace-roster-view nil)
          (zettel-workspace-roster-update-functions nil)
          (zettel-workspace-roster-finish-functions nil))
@@ -1946,7 +1946,7 @@ nothing must reconcile as `tab-kept' throughout — never a fresh
         ;; SNAPSHOT and subscribes -- exactly what a reconnect's re-pull
         ;; delivers, without driving the real link/reconnect machinery
         ;; test-integration-link.el owns.
-        (let ((second (zettel-workspace-connect-open (zettel-itest-daemon-address daemon))))
+        (let ((second (zettel-workspace-connect-open (zettel-workspace-itest-daemon-address daemon))))
           (unwind-protect
               (progn
                 (zettel-workspace-itest-roster--push-snapshot daemon roster)

@@ -1706,7 +1706,7 @@ pre-registration records and the rest of its records land in one file."
             (zettel-workspace--ws-put ws :project-dir project)
             (zettel-workspace--ws-put ws :active-env :bare-metal)
             (zettel-workspace--ws-put ws :bare-metal
-                                (make-zettel-instantiation :session-id "claude-session-1"))
+                                (make-zettel-workspace-instantiation :session-id "claude-session-1"))
             (let ((zettel-workspace-log-to-file t))
               (cl-letf (((symbol-function 'zettel-workspace--log-record)
                          (lambda (&rest args)
@@ -1886,7 +1886,7 @@ pre-registration records and the rest of its records land in one file."
         (delete-directory project t)
         (delete-directory external t)))))
 
-(ert-deftest zettel-test-workspace-log-rejects-symlinked-emacs-directory ()
+(ert-deftest zettel-workspace-test-workspace-log-rejects-symlinked-emacs-directory ()
   "A `.claude/emacs' symlink aborts before any external directory is modified."
   (zettel-workspace-test--with-clean-state
     (let* ((project (make-temp-file "zettel-hostile-emacs-" t))
@@ -2220,7 +2220,7 @@ post-mortem breadcrumb."
       ;; Act
       (funcall real "push" "/tmp/repo" '("/bin/tool" "--flag") #'ignore))
     ;; Assert
-    (should (equal spawned '("zettel-workspace-push" "/tmp/repo/" ("/bin/tool" "--flag"))))
+    (should (equal spawned '("zettel-push" "/tmp/repo/" ("/bin/tool" "--flag"))))
     (should (equal completed '("push" fake-process "finished\n")))))
 
 (defmacro zettel-workspace-test--async-command-feeding (&rest body)
@@ -2697,7 +2697,7 @@ name; the daemon-pushed host frame is the only source."
   (zettel-workspace-test--with-clean-state
     (zettel-workspace--ws-put "ws1" :active-env :bare-metal)
     (zettel-workspace--ws-put "ws1" :bare-metal
-                        (make-zettel-instantiation :session-id "stale-uuid"))
+                        (make-zettel-workspace-instantiation :session-id "stale-uuid"))
     (cl-letf (((symbol-function 'zettel-workspace-host--live)
                (lambda (_) nil)))
       (should-not (zettel-workspace--ws-observed-claude-session-id "ws1")))))
@@ -2836,19 +2836,19 @@ still queued behind it for that edge."
 ;;;; ---- Tests: instantiation struct ----
 
 (ert-deftest zettel-workspace-test-instantiation-create ()
-  "make-zettel-instantiation should create a struct."
-  (let ((inst (make-zettel-instantiation)))
+  "make-zettel-workspace-instantiation should create a struct."
+  (let ((inst (make-zettel-workspace-instantiation)))
     (should (zettel-workspace-instantiation-p inst))))
 
 (ert-deftest zettel-workspace-test-instantiation-default-fields ()
   "Instantiation struct fields should default to nil."
-  (let ((inst (make-zettel-instantiation)))
+  (let ((inst (make-zettel-workspace-instantiation)))
     (should-not (zettel-workspace-instantiation-session-id inst))
     (should-not (zettel-workspace-instantiation-start-cmd inst))))
 
 (ert-deftest zettel-workspace-test-instantiation-setf ()
   "Instantiation struct fields should be modifiable with setf."
-  (let ((inst (make-zettel-instantiation)))
+  (let ((inst (make-zettel-workspace-instantiation)))
     (setf (zettel-workspace-instantiation-session-id inst) "sess-123")
     (setf (zettel-workspace-instantiation-start-cmd inst) "claude --resume")
     (should (equal (zettel-workspace-instantiation-session-id inst) "sess-123"))
@@ -5431,7 +5431,7 @@ name -- but it never claims the unregistered workspace as its sink."
       ;; Act
       (zettel-workspace--user-message "ws" "nothing verbose here" nil)
       ;; Assert
-      (should (equal logged '(("ws" "user-message: Zettel: nothing verbose here")))))))
+      (should (equal logged '(("ws" "user-message: zettel: nothing verbose here")))))))
 
 (ert-deftest zettel-workspace-test-user-message-empty-detail-files-only-the-user-line ()
   "An empty DETAIL string is treated as no detail, not as a blank record."
@@ -6663,7 +6663,7 @@ renamed."
         (should (file-exists-p path))
         (should (equal (plist-get result :kept-young) 1))))))
 
-(ert-deftest zettel-test-log-sweep-never-touches-a-daemon-target ()
+(ert-deftest zettel-workspace-test-log-sweep-never-touches-a-daemon-target ()
   "The daemon's targets share the durable directory and are the daemon's to age."
   (zettel-workspace-test--with-sweep-dir dir
     ;; Arrange

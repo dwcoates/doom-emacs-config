@@ -77,7 +77,7 @@ Each has a project directory; ws-one has a live composer buffer."
                      (file-name-as-directory
                       (expand-file-name "held-prompts" (getenv "ZETTEL_STATE_DIR"))))))))
 
-(ert-deftest zettel-held-ingress-write-carries-the-daemon-format ()
+(ert-deftest zettel-workspace-held-ingress-write-carries-the-daemon-format ()
   "The body is the format the daemon's ingress reads, field for field."
   (zettel-workspace-test-hi--with
     ;; Act
@@ -264,7 +264,7 @@ and its line -- and only the files remain."
 
 ;;;; ---- Clearing on the daemon's push ----
 
-(ert-deftest zettel-held-ingress-host-push-clears-the-line-once-the-daemon-ingested ()
+(ert-deftest zettel-workspace-held-ingress-host-push-clears-the-line-once-the-daemon-ingested ()
   "The daemon removes the entry, then pushes; that push clears the line."
   (zettel-workspace-test-hi--with
     ;; Arrange

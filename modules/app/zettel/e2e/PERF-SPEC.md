@@ -677,7 +677,7 @@ Go layer, N=20, budget PROVISIONAL 500/1500 ms, reusing
   `config.el:386 (add-hook 'emacs-startup-hook #'zettel-workspace-daemon-schedule-ensure)`
   → `lisp/daemon.el:1008 zettel-workspace-daemon-schedule-ensure` (idle timer,
   `zettel-workspace-daemon-startup-idle-seconds` default **0**, `daemon.el:130`) →
-  `daemon.el:1023 zettel-daemon-ensure` → `:985 zettel-workspace-daemon--begin`
+  `daemon.el:1023 zettel-workspace-daemon-ensure` → `:985 zettel-workspace-daemon--begin`
   → probe/adopt or `zettel-workspace-daemon--build-and-start` →
   `daemon-link.el:297 zettel-workspace-link-connect` → `:320
   zettel-workspace-link--open-primary` → `:339 zettel-workspace-link--accept-primary`.

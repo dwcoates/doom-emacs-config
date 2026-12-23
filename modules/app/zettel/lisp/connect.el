@@ -155,7 +155,7 @@ Lives at `daemon.addr' under Zettel's canonical state dir
 state root shared by the daemon, Emacs, the skills and the tests."
   (zettel-workspace--global-state-file zettel-workspace-connect--daemon-addr-basename))
 
-(defun zettel-connect-read-daemon-addr ()
+(defun zettel-workspace-connect-read-daemon-addr ()
   "Return the daemon's `HOST:PORT' address string, or nil when no daemon.
 An ABSENT file is the legal no-daemon state and answers nil.  MALFORMED
 content is a loud misconfiguration, never a silent fallback: it is logged

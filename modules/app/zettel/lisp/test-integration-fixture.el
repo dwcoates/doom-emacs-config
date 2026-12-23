@@ -30,11 +30,11 @@
 (declare-function zettel-workspace-connect-open "connect")
 (declare-function zettel-workspace-connect-close "connect")
 (declare-function zettel-workspace-connect-unary-sync "connect")
-(declare-function zettel-connect-read-daemon-addr "connect")
+(declare-function zettel-workspace-connect-read-daemon-addr "connect")
 
 (defun zettel-workspace-itest-fixture--register (daemon)
   "Issue one real `RegisterWorkspace' at DAEMON, so a call is on its record."
-  (let ((conn (zettel-workspace-connect-open (zettel-itest-daemon-address daemon))))
+  (let ((conn (zettel-workspace-connect-open (zettel-workspace-itest-daemon-address daemon))))
     (unwind-protect
         (zettel-workspace-connect-unary-sync
          conn "RegisterWorkspace" (json-serialize '((dir . "/tmp/itest-fixture-ws"))))
@@ -48,10 +48,10 @@ That is the whole saving: a scenario pays a reset, not a process boot."
   ;; Arrange.
   (let (first-pid)
     (zettel-workspace-itest--with-fake-daemon daemon
-      (setq first-pid (process-id (zettel-itest-daemon-process daemon))))
+      (setq first-pid (process-id (zettel-workspace-itest-daemon-process daemon))))
     ;; Act / Assert.
     (zettel-workspace-itest--with-fake-daemon daemon
-      (should (equal (process-id (zettel-itest-daemon-process daemon)) first-pid)))))
+      (should (equal (process-id (zettel-workspace-itest-daemon-process daemon)) first-pid)))))
 
 ;;;; ---- What the reset must throw away ----
 
@@ -141,15 +141,15 @@ a dead process as an absent one and respawns into the same state root."
   ;; Arrange.
   (let (stopped-pid)
     (zettel-workspace-itest--with-fake-daemon daemon
-      (setq stopped-pid (process-id (zettel-itest-daemon-process daemon)))
+      (setq stopped-pid (process-id (zettel-workspace-itest-daemon-process daemon)))
       (zettel-workspace-itest--stop-daemon daemon t))
     ;; Act / Assert.
     (zettel-workspace-itest--with-fake-daemon daemon
-      (should (process-live-p (zettel-itest-daemon-process daemon)))
-      (should-not (equal (process-id (zettel-itest-daemon-process daemon))
+      (should (process-live-p (zettel-workspace-itest-daemon-process daemon)))
+      (should-not (equal (process-id (zettel-workspace-itest-daemon-process daemon))
                          stopped-pid))
-      (should (equal (zettel-connect-read-daemon-addr)
-                     (zettel-itest-daemon-address daemon))))))
+      (should (equal (zettel-workspace-connect-read-daemon-addr)
+                     (zettel-workspace-itest-daemon-address daemon))))))
 
 (ert-deftest zettel-workspace-itest-fixture-a-hijacked-addr-file-is-republished ()
   "`daemon.addr' names the shared daemon even after a scenario overwrote it.
@@ -163,8 +163,8 @@ that no longer exists."
       (insert "127.0.0.1:1\n")))
   ;; Act / Assert.
   (zettel-workspace-itest--with-fake-daemon daemon
-    (should (equal (zettel-connect-read-daemon-addr)
-                   (zettel-itest-daemon-address daemon)))))
+    (should (equal (zettel-workspace-connect-read-daemon-addr)
+                   (zettel-workspace-itest-daemon-address daemon)))))
 
 (ert-deftest zettel-workspace-itest-fixture-a-handover-leaves-the-primary-discoverable ()
   "After a staged handover, `daemon.addr' names the daemon still running.
@@ -173,12 +173,12 @@ primary re-publishes its own address on the way out of the handover."
   ;; Arrange / Act.
   (zettel-workspace-itest--with-fake-daemon daemon
     (zettel-workspace-itest--with-second-daemon daemon successor
-      (should-not (equal (zettel-itest-daemon-address successor)
-                         (zettel-itest-daemon-address daemon)))))
+      (should-not (equal (zettel-workspace-itest-daemon-address successor)
+                         (zettel-workspace-itest-daemon-address daemon)))))
   ;; Assert.
   (zettel-workspace-itest--with-fake-daemon daemon
-    (should (equal (zettel-connect-read-daemon-addr)
-                   (zettel-itest-daemon-address daemon)))))
+    (should (equal (zettel-workspace-connect-read-daemon-addr)
+                   (zettel-workspace-itest-daemon-address daemon)))))
 
 ;;;; ---- The control-plane client ----
 ;;
@@ -390,13 +390,13 @@ the fake's own answer and not an echo of the request."
 (ert-deftest zettel-workspace-itest-fixture-an-asked-exit-fails-no-wait ()
   (let* ((daemon (zettel-workspace-itest-fixture--exited-stand-in 3))
          (zettel-workspace-itest--watched-daemons (list daemon)))
-    (setf (zettel-itest-daemon-asked daemon) t)
-    (should (null (zettel-itest--daemon-fault)))))
+    (setf (zettel-workspace-itest-daemon-asked daemon) t)
+    (should (null (zettel-workspace-itest--daemon-fault)))))
 
 (ert-deftest zettel-workspace-itest-fixture-a-clean-exit-fails-no-wait ()
   (let* ((daemon (zettel-workspace-itest-fixture--exited-stand-in 0))
          (zettel-workspace-itest--watched-daemons (list daemon)))
-    (should (null (zettel-itest--daemon-fault)))))
+    (should (null (zettel-workspace-itest--daemon-fault)))))
 
 (provide 'test-integration-fixture)
 ;;; test-integration-fixture.el ends here

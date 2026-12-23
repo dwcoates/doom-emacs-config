@@ -115,7 +115,7 @@ after the focus handback, so a failure, a panic and an interrupt all reach it.
   `ZETTEL_REALTEST_STOP_DAEMON=1`. Without that consent the daemon is LEFT
   and the run says so loudly and names the pid. THE STOP GOES THROUGH THE
   DAEMON'S OWN DOOR — `UpdateShutdownSchedule{now}`, the same rpc the editor's
-  `zettel-frontend-daemon-stop` sends — because a bare SIGTERM stands no
+  `zettel-workspace-frontend-daemon-stop` sends — because a bare SIGTERM stands no
   session down and leaves its shims for the next daemon to report as
   unaccounted-for bounces. SIGTERM is the fallback when nothing answers that
   door, and taking it is always stated; never SIGKILL, for the same reason

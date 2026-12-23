@@ -5722,7 +5722,7 @@ export const FeedTurnEndedInterruptedInterjectionSchema: GenMessage<FeedTurnEnde
  * the SHARED vocabulary (proto/vocab/render-colors.json
  * `feed_outcome_marker` and `feed_outcome_marker_glyphs`): neutral grey for
  * the user's own acts, hooks and a notice on its own, turquoise for a vendor
- * fault, blue for an Zettel fault. Those are the colors the workspace
+ * fault, blue for a Zettel fault. Those are the colors the workspace
  * status takes for the same event, so a card's border always matches the
  * status its event raised. The client holds no table of its own.
  *
@@ -5777,7 +5777,7 @@ export type FeedOutcomeMarker = Message<"frontend.v1.FeedOutcomeMarker"> & {
   } | {
     /**
      * Zettel's own machinery died under the work: the vendor query or the
-     * agent process (the workspace status takes an `zettel_fault`). Blue;
+     * agent process (the workspace status takes a `zettel_fault`). Blue;
      * expands.
      *
      * @generated from field: frontend.v1.FeedOutcomeMarkerZettelFault zettel_fault = 5;
@@ -6027,7 +6027,7 @@ export const FeedOutcomeVendorFaultExpansionSchema: GenMessage<FeedOutcomeVendor
   messageDesc(file_frontend_v1_feed, 181);
 
 /**
- * An ZETTEL FAULT'S EXPANSION, line by line, top to bottom.
+ * A ZETTEL FAULT'S EXPANSION, line by line, top to bottom.
  *
  * NO EXIT CODE, NO PRINTED OUTPUT AND NO "OPEN LOG" LINE: a turn's close
  * carries only how and when it closed, and no request opens a workspace's
@@ -7847,7 +7847,7 @@ export const FeedPermissionAbandonedSchema: GenMessage<FeedPermissionAbandoned> 
 /**
  * The question card: the turn blocked on a choice the agent posed — a batch
  * of one to four questions, radios or checkboxes per question. Answers are
- * an zettel verb echoing this row's FeedId plus the SERVED VALUES
+ * a zettel verb echoing this row's FeedId plus the SERVED VALUES
  * (question text, option labels — the echo-the-value convention); the
  * card's state change arrives as this row's re-push. The free-text "Other"
  * escape is ALWAYS available, whether or not the agent asked for one: it is
@@ -9071,7 +9071,7 @@ export const FeedAgentPromptAddressReceivedSchema: GenMessage<FeedAgentPromptAdd
   messageDesc(file_frontend_v1_feed, 288);
 
 /**
- * An Zettel workspace at the other end: WHAT `name` IS.
+ * A Zettel workspace at the other end: WHAT `name` IS.
  *
  * @generated from message frontend.v1.FeedAgentPromptAddressWorkspace
  */
@@ -13798,7 +13798,7 @@ export type FeedMergeTestsRunSeatHolder = Message<"frontend.v1.FeedMergeTestsRun
    */
   holder: {
     /**
-     * A run an Zettel workspace started: its own tests, or its merge's
+     * A run a Zettel workspace started: its own tests, or its merge's
      * gate.
      *
      * @generated from field: frontend.v1.FeedMergeTestsRunSeatHolderWorkspace workspace = 1;
@@ -13824,7 +13824,7 @@ export const FeedMergeTestsRunSeatHolderSchema: GenMessage<FeedMergeTestsRunSeat
   messageDesc(file_frontend_v1_feed, 436);
 
 /**
- * A holding run an Zettel workspace started.
+ * A holding run a Zettel workspace started.
  *
  * @generated from message frontend.v1.FeedMergeTestsRunSeatHolderWorkspace
  */

@@ -35,7 +35,7 @@ EVERY ITEM CARRIES AT LEAST ONE LINK: an item kept from an earlier digest
 keeps its links, and an item no URL below backs is left out.
 
 Then judge EVERY item, whatever its kind, on one more question: could it
-REGRESS zettel? Zettel is an editor tool that drives Claude
+REGRESS Zettel? Zettel is an editor tool that drives Claude
 unattended: its shim runs sessions through the Claude Agent SDK (TypeScript),
 its daemon makes headless `claude -p` calls to the Claude Code CLI, both reach
 the Messages API through them, and it signs in with a Claude subscription

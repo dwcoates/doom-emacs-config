@@ -9,7 +9,7 @@
 // moved to zettel.v1 because a durable record names one of these and a
 // stored conversation record cannot depend on the daemon's resolved output
 // surface, and moves here for the same argument carried one step further: the
-// feed draws one of these, the footer's composer completes one, an zettel
+// feed draws one of these, the footer's composer completes one, a zettel
 // refusal names the cut a queued prompt is stuck behind, and the daemon
 // recognizes one before it forwards a prompt. A vocabulary four surfaces read
 // belongs in the leaf every surface may import, which is this one. Anywhere

@@ -211,7 +211,7 @@ advertising daemon's process id. The format is forward-compatible: a reader
 that needs only the address takes the first line, which is exactly what a
 legacy daemon wrote, and a file that carries no `pid=<n>` line reads as
 `pid-unknown`. `daemonaddr.ReadAdvertisement` (Go) and
-`zettel-connect-read-daemon-addr` / `zettel-workspace-connect-read-daemon-addr-pid`
+`zettel-workspace-connect-read-daemon-addr` / `zettel-workspace-connect-read-daemon-addr-pid`
 (Emacs) are the readers.
 
 The pid makes a dead advertiser distinguishable from a live-but-unreachable

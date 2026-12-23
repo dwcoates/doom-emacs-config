@@ -408,9 +408,9 @@ Agents may bounce the resident zettel to deploy a rebuilt binary — clients are
 
 - **The shim-ecosystem launchd services are the opposite: leave shim-store and shim-claude-sidecar in flight.** Bounce them only when the user asks. After landing an important change to either, ASK — otherwise the user never sees it. (The per-session claude shim needs no bounce; it respawns per session.)
 
-- **Never bounce while a turn is in flight.** `zettel-workspace--frontend-stop-daemon' (and therefore `zettel-frontend-daemon-restart') refuses with "turn in flight" when any session reports `turn_active`; retry when idle. Do not work around the refusal with a direct `kill` — if you must kill directly (Emacs unavailable), check `GET /sessions` for `turn_active` yourself first.
+- **Never bounce while a turn is in flight.** `zettel-workspace--frontend-stop-daemon' (and therefore `zettel-workspace-frontend-daemon-restart') refuses with "turn in flight" when any session reports `turn_active`; retry when idle. Do not work around the refusal with a direct `kill` — if you must kill directly (Emacs unavailable), check `GET /sessions` for `turn_active` yourself first.
 
-- **Prefer the Emacs restart path** (`zettel-frontend-daemon-restart` via emacsclient): it serializes concurrent bounces, runs build-if-stale, and its refusal semantics are the policy.
+- **Prefer the Emacs restart path** (`zettel-workspace-frontend-daemon-restart` via emacsclient): it serializes concurrent bounces, runs build-if-stale, and its refusal semantics are the policy.
 
 - **Never hand-spawn a daemon on the configured addr.** Emacs owns the resident daemon's lifecycle and now ADOPTS a foreign daemon it finds answering on the port; a second spawn just bind-fails and dies.
 

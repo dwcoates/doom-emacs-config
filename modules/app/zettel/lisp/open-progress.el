@@ -270,7 +270,7 @@ here, which is what makes this the painted/unpainted answer."
      "    - wait: establishment legitimately takes up to 30s on a busy machine\n"
      "    - press SPC o c again once this placeholder is gone\n"
      "    - last resort, for a daemon that never answers:\n"
-     "      M-x zettel-frontend-daemon-restart  (ends every running turn and background task)\n")))
+     "      M-x zettel-workspace-frontend-daemon-restart  (ends every running turn and background task)\n")))
 
 (defun zettel-workspace--open-progress-render (ws)
   "Redraw WS's placeholder buffer from its registry entry.

@@ -47,7 +47,7 @@ const (
 	// whole life of this file and consequently never once observed this
 	// phase: across the 23 MANIFEST.md runs under ~/.claude-emacs/realtest/
 	// there is not a single `ensure-command` record, because that record is
-	// written by `zettel-frontend-daemon-ensure` — the INTERACTIVE
+	// written by `zettel-workspace-frontend-daemon-ensure` — the INTERACTIVE
 	// command, the retry a person invokes after a build failure — and a
 	// startup never invokes it. What config.el actually registers on
 	// `emacs-startup-hook` is `zettel-workspace-daemon-schedule-ensure`, whose

@@ -86,7 +86,7 @@
 (declare-function zettel-workspace-wire-decode-adopt-host-workspace-response "wire-host" (alist))
 (declare-function zettel-workspace-wire-encode-watch-host-workspace-request "wire-host" (request))
 (declare-function zettel-workspace-wire-decode-watch-host-workspace-response "wire-host" (alist))
-(declare-function zettel-wire-encode-watch-daemon-request "wire-host" (request))
+(declare-function zettel-workspace-wire-encode-watch-daemon-request "wire-host" (request))
 (declare-function zettel-workspace-wire-encode-answer-editor-evaluation-request "wire-host" (request))
 (declare-function zettel-workspace-wire-decode-answer-editor-evaluation-response "wire-host" (alist))
 (declare-function zettel-workspace-wire-encode-report-editor-focus-request "wire-host" (request))
@@ -105,7 +105,7 @@
 (declare-function zettel-workspace-wire-decode-report-recency-reach-response "wire-host" (value))
 (declare-function zettel-workspace-wire-editor-focus "wire-host" (focused))
 (declare-function zettel-workspace--emacs-focused-p "notifications" (&optional ws))
-(declare-function zettel-wire-decode-watch-daemon-response "wire-host" (alist))
+(declare-function zettel-workspace-wire-decode-watch-daemon-response "wire-host" (alist))
 (declare-function zettel-workspace-wire-encode-open-tabs-request "wire-host" (request))
 (declare-function zettel-workspace-wire-decode-open-tabs-response "wire-host" (alist))
 (declare-function zettel-workspace-wire-encode-watch-workspace-roster-request "wire-roster" (request))
@@ -844,7 +844,7 @@ deploy's DECISIONS, one outcome per component, not its completion.")
   zettel-workspace-wire-decode-update-merge-queue-response
   "Pause, resume or evict an entry from the daemon's merge queue.")
 
-(zettel-workspace-rpc--defverb zettel-rpc-daemon-health
+(zettel-workspace-rpc--defverb zettel-workspace-rpc-daemon-health
   "DaemonHealth"
   zettel-workspace-wire-encode-daemon-health-request
   zettel-workspace-wire-decode-daemon-health-response
@@ -924,8 +924,8 @@ what the link keys its up hooks on, since a healthy daemon may send no
 daemon-scoped push for hours."
   (zettel-workspace-rpc--stream
    conn "WatchDaemon"
-   #'zettel-wire-encode-watch-daemon-request
-   #'zettel-wire-decode-watch-daemon-response
+   #'zettel-workspace-wire-encode-watch-daemon-request
+   #'zettel-workspace-wire-decode-watch-daemon-response
    (list :client (list :arm :emacs
                        :value (list :elisp-build (zettel-workspace-elisp-build)
                                     :focus (zettel-workspace-wire-editor-focus

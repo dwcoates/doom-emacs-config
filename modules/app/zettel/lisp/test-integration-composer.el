@@ -94,7 +94,7 @@ SPECIFIC gate this push asked for (not merely \"no longer :unknown\") --
 otherwise a stale non-:unknown gate left by an earlier test could satisfy
 the wait before this scenario's own push has actually been delivered."
   (declare (indent 3) (debug (form form symbolp body)))
-  `(let ((conn (zettel-workspace-connect-open (zettel-itest-daemon-address ,daemon)))
+  `(let ((conn (zettel-workspace-connect-open (zettel-workspace-itest-daemon-address ,daemon)))
          (zettel-workspace-send-posthooks nil))
      (unwind-protect
          (let ((,ref nil))
@@ -177,7 +177,7 @@ Mirrors a real daemon restart: the same `ZETTEL_STATE_DIR' gets a new
 Returns (CONN . REF).  RegisterWorkspace is idempotent by dir, so REF's id
 is the one the original daemon minted -- the real reconnect path host.el
 drives on link-up.  Pushes no host state; the caller decides the gate."
-  (let ((conn (zettel-workspace-connect-open (zettel-itest-daemon-address successor)))
+  (let ((conn (zettel-workspace-connect-open (zettel-workspace-itest-daemon-address successor)))
         (ref nil))
     (zettel-workspace-host-register conn zettel-workspace-itest-composer--dir
                               (lambda (minted) (setq ref minted)))
@@ -999,7 +999,7 @@ the exact wording or erased the input would strand undelivered intent."
 Ruled at kickoff — the daemon starts or revives the session implicitly."
   ;; Arrange.
   (zettel-workspace-itest--with-fake-daemon daemon
-    (let ((conn (zettel-workspace-connect-open (zettel-itest-daemon-address daemon)))
+    (let ((conn (zettel-workspace-connect-open (zettel-workspace-itest-daemon-address daemon)))
           (ref nil))
       (unwind-protect
           (progn
@@ -1033,7 +1033,7 @@ Ruled at kickoff — the daemon starts or revives the session implicitly."
 precondition; the daemon starts or revives the session implicitly)\"."
   ;; Arrange.
   (zettel-workspace-itest--with-fake-daemon daemon
-    (let ((conn (zettel-workspace-connect-open (zettel-itest-daemon-address daemon)))
+    (let ((conn (zettel-workspace-connect-open (zettel-workspace-itest-daemon-address daemon)))
           (ref nil))
       (unwind-protect
           (progn
@@ -1071,7 +1071,7 @@ daemon is the authority and answers with its own refusal arms\"."
   (zettel-workspace-itest--with-fake-daemon daemon
     ;; A clean slate: no push in THIS test must mean :unknown, regardless of
     ;; what an earlier test in this process left in the shared host table.
-    (let ((conn (zettel-workspace-connect-open (zettel-itest-daemon-address daemon)))
+    (let ((conn (zettel-workspace-connect-open (zettel-workspace-itest-daemon-address daemon)))
           (ref nil))
       (unwind-protect
           (progn
@@ -1631,7 +1631,7 @@ regression could hide in; nothing here is stubbed."
              nil "the primary's composer gate to open")
             ;; Act: announce the successor and wait for the link to accept it.
             (zettel-workspace-itest--with-second-daemon primary successor
-              (let ((successor-address (zettel-itest-daemon-address successor)))
+              (let ((successor-address (zettel-workspace-itest-daemon-address successor)))
                 (zettel-workspace-itest-composer--announce-shutdown primary successor-address)
                 (zettel-workspace-itest--await-subscriber successor "daemon")
                 (zettel-workspace-itest--wait-until

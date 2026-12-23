@@ -136,7 +136,7 @@ time".
 | daemon integration, e2e worlds | the daemon's unasked exit; a WARN/ERROR its test did not declare; the world's store, sidecar or zettel exiting unasked | `daemon/integration/harness/fault.go`, `e2e/kit/stack/world.go` `latchExit` |
 | sidecar integration | the sidecar exiting unasked | `agent-shim/claude/shim-sidecar/integration/helpers_test.go` `waitLatched` |
 | shim vitest integration | the shim's exit (file sink) or its log pipe's end | `test/integration-support/log.ts` `endOfRecords` |
-| ERT integration | a fake daemon dying unasked | `lisp/test-integration-helpers.el` `zettel-itest--daemon-fault` |
+| ERT integration | a fake daemon dying unasked | `lisp/test-integration-helpers.el` `zettel-workspace-itest--daemon-fault` |
 
 - Every time-based wait in the list above became an event: the Go sleep loops
   (a kernel exit event, `changesignal.Signal`; master fixed the page and

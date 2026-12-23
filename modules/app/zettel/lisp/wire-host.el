@@ -62,7 +62,7 @@
 (declare-function zettel-workspace-wire-decode-create-workspace-error "wire-verbs")
 (declare-function zettel-workspace-wire-decode-create-workspace-waiting-for-network "wire-verbs")
 (declare-function zettel-workspace-wire-decode-create-workspace-waiting-for-requester-turn "wire-verbs")
-(declare-function zettel-wire-decode-daemon-fault "wire-verbs")
+(declare-function zettel-workspace-wire-decode-daemon-fault "wire-verbs")
 (declare-function zettel-workspace-wire-decode-persistent-wifi-state "wire-verbs")
 (declare-function zettel-workspace-wire--raw "wire-common")
 (declare-function zettel-workspace-wire--present-p "wire-common")
@@ -81,8 +81,8 @@
 (declare-function zettel-workspace-wire-decode-session-fault-link-severed "wire-common")
 (declare-function zettel-workspace-wire-decode-session-fault-resume-failed "wire-common")
 (declare-function zettel-workspace-wire-decode-session-fault-session-absent "wire-common")
-(declare-function zettel-wire-decode-session-fault-shim-died "wire-common")
-(declare-function zettel-wire-decode-session-fault-shim-reported "wire-common")
+(declare-function zettel-workspace-wire-decode-session-fault-shim-died "wire-common")
+(declare-function zettel-workspace-wire-decode-session-fault-shim-reported "wire-common")
 (declare-function zettel-workspace-wire-decode-session-fault-shim-start-failed "wire-common")
 (declare-function zettel-workspace-wire-decode-session-fault-watch-open-refused "wire-common")
 (declare-function zettel-workspace-wire-decode-workspace-ref "wire-common")
@@ -130,10 +130,10 @@ Rotates on restart within one session; fault windows scope to it."
 `SessionFaultShimStartFailed'."
   (zettel-workspace-wire-decode-session-fault-shim-start-failed value))
 
-(defun zettel-wire-decode-host-fault-shim-died (value)
+(defun zettel-workspace-wire-decode-host-fault-shim-died (value)
   "Decode HostFault's `shim_died' kind arm from VALUE as a
 `SessionFaultShimDied'."
-  (zettel-wire-decode-session-fault-shim-died value))
+  (zettel-workspace-wire-decode-session-fault-shim-died value))
 
 (defun zettel-workspace-wire-decode-host-fault-link-severed (value)
   "Decode HostFault's `link_severed' kind arm from VALUE as a
@@ -160,10 +160,10 @@ Rotates on restart within one session; fault windows scope to it."
 `SessionFaultClassifierFailed'."
   (zettel-workspace-wire-decode-session-fault-classifier-failed value))
 
-(defun zettel-wire-decode-host-fault-shim-reported (value)
+(defun zettel-workspace-wire-decode-host-fault-shim-reported (value)
   "Decode HostFault's `shim_reported' kind arm from VALUE as a
 `SessionFaultShimReported'."
-  (zettel-wire-decode-session-fault-shim-reported value))
+  (zettel-workspace-wire-decode-session-fault-shim-reported value))
 
 (defun zettel-workspace-wire-decode-host-fault-conversation-abandoned (value)
   "Decode HostFault's `conversation_abandoned' kind arm from VALUE as a
@@ -224,13 +224,13 @@ fault the consumer would have to parse."
     (zettel-workspace-wire--decode-oneof
      "HostFault" 'kind object
      '((shimStartFailed :shim-start-failed zettel-workspace-wire-decode-host-fault-shim-start-failed)
-       (shimDied :shim-died zettel-wire-decode-host-fault-shim-died)
+       (shimDied :shim-died zettel-workspace-wire-decode-host-fault-shim-died)
        (linkSevered :link-severed zettel-workspace-wire-decode-host-fault-link-severed)
        (resumeFailed :resume-failed zettel-workspace-wire-decode-host-fault-resume-failed)
        (bounceDied :bounce-died zettel-workspace-wire-decode-host-fault-bounce-died)
        (bounceUnknown :bounce-unknown zettel-workspace-wire-decode-host-fault-bounce-unknown)
        (classifierFailed :classifier-failed zettel-workspace-wire-decode-host-fault-classifier-failed)
-       (shimReported :shim-reported zettel-wire-decode-host-fault-shim-reported)
+       (shimReported :shim-reported zettel-workspace-wire-decode-host-fault-shim-reported)
        (conversationAbandoned :conversation-abandoned zettel-workspace-wire-decode-host-fault-conversation-abandoned)
        (sessionAbsent :session-absent zettel-workspace-wire-decode-host-fault-session-absent)
        (watchOpenRefused :watch-open-refused zettel-workspace-wire-decode-host-fault-watch-open-refused)
@@ -882,7 +882,7 @@ The token is opaque to the editor, which only echoes it back."
   (list (cons 'value (zettel-workspace-wire--encode-string
                       "EditorEvaluationToken" 'value (plist-get value :value)))))
 
-(defun zettel-wire-decode-daemon-evaluate (value)
+(defun zettel-workspace-wire-decode-daemon-evaluate (value)
   "Decode VALUE as `DaemonEvaluate', a plist (:workspace :token :text).
 The workspace is the REF of the one whose agent asked, held by this
 editor or not.
@@ -1904,7 +1904,7 @@ THE ARM IS THE ANSWER: `:banner' names the workspace a focus gain claimed,
      "ReportEditorFocusSuccess"
      (list :claim (zettel-workspace-wire-decode-report-editor-focus-success-claim object)))))
 
-(defun zettel-wire-decode-report-editor-focus-no-emacs-stream (value)
+(defun zettel-workspace-wire-decode-report-editor-focus-no-emacs-stream (value)
   "Decode VALUE as the empty `ReportEditorFocusNoEmacsStream'."
   (zettel-workspace-wire--decode-empty "ReportEditorFocusNoEmacsStream" value))
 
@@ -1913,7 +1913,7 @@ THE ARM IS THE ANSWER: `:banner' names the workspace a focus gain claimed,
   (zettel-workspace-wire--decode-oneof
    "ReportEditorFocusError" 'cause value
    '((noEmacsStream :no-emacs-stream
-                    zettel-wire-decode-report-editor-focus-no-emacs-stream))))
+                    zettel-workspace-wire-decode-report-editor-focus-no-emacs-stream))))
 
 (defun zettel-workspace-wire-decode-report-editor-focus-error (value)
   "Decode VALUE as `ReportEditorFocusError', a plist (:cause ONEOF)."
@@ -1948,7 +1948,7 @@ anything is sent."
    "EditorInstance"
    (list (cons 'value (zettel-workspace-wire--encode-string "EditorInstance" 'value value)))))
 
-(defun zettel-wire-encode-watch-daemon-emacs (value)
+(defun zettel-workspace-wire-encode-watch-daemon-emacs (value)
   "Encode `WatchDaemonEmacs' from VALUE.
 VALUE is the plist `(:elisp-build BUILD :focus F :instance I)', plus the
 OPTIONAL `:pid' PID of this Emacs process, which the daemon measures in its
@@ -1987,9 +1987,9 @@ A pid that is not a positive integer is refused HERE, before anything is sent."
 
 (defun zettel-workspace-wire-encode-watch-daemon-request-emacs (value)
   "Encode `WatchDaemonRequest''s `emacs' client arm from VALUE."
-  (zettel-wire-encode-watch-daemon-emacs value))
+  (zettel-workspace-wire-encode-watch-daemon-emacs value))
 
-(defun zettel-wire-encode-watch-daemon-request (value)
+(defun zettel-workspace-wire-encode-watch-daemon-request (value)
   "Encode the WatchDaemonRequest from VALUE `(:client ONEOF)'.
 THE ARM IS THE CLIENT, and it is REQUIRED.  Emacs only ever connects as
 `emacs', stating the elisp it has loaded; the `webview' arm is a
@@ -2402,7 +2402,7 @@ it, and drops any it does not recognize."
 (defun zettel-workspace-wire-decode-daemon-standing-fault-fault (value)
   "Decode `DaemonStandingFault''s `fault' field VALUE as a `DaemonFault'.
 The typed fault is DaemonHealth's own, decoded by the one codec it has."
-  (zettel-wire-decode-daemon-fault value))
+  (zettel-workspace-wire-decode-daemon-fault value))
 
 (defun zettel-workspace-wire-decode-daemon-standing-fault (value)
   "Decode VALUE as `DaemonStandingFault'.
@@ -2711,7 +2711,7 @@ THE ARM IS THE FRAME; an unset one is a contract breach."
                          zettel-workspace-wire-decode-daemon-workspace-notification-clicked)
     (selectRequested :select-requested
                      zettel-workspace-wire-decode-daemon-workspace-select-requested)
-    (evaluate :evaluate zettel-wire-decode-daemon-evaluate)
+    (evaluate :evaluate zettel-workspace-wire-decode-daemon-evaluate)
     (projectCreated :project-created
                     zettel-workspace-wire-decode-daemon-project-created))
   "`WatchDaemonResponse.push''s arms: (WIRE-KEY ARM-KEYWORD DECODER).
@@ -2731,7 +2731,7 @@ UpdatePersistentWifiMode's success)."
   "Decode `WatchDaemonResponse''s `reload_elisp' push arm VALUE."
   (zettel-workspace-wire-decode-daemon-reload-elisp value))
 
-(defun zettel-wire-decode-watch-daemon-response (value)
+(defun zettel-workspace-wire-decode-watch-daemon-response (value)
   "Decode VALUE as `WatchDaemonResponse', the push oneof plist."
   (zettel-workspace-wire--decoded
    "WatchDaemonResponse"

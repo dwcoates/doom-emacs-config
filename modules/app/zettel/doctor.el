@@ -38,7 +38,7 @@
 (declare-function zettel-workspace--emit-log "zettel-workspace-log-site" (ws site &rest values))
 (declare-function zettel-workspace--emit-log-record "zettel-workspace-core"
                   (ws level verbosity site values &rest keys))
-(declare-function zettel-connect-read-daemon-addr "zettel-workspace-connect" ())
+(declare-function zettel-workspace-connect-read-daemon-addr "zettel-workspace-connect" ())
 (declare-function zettel-workspace-connect-open "zettel-workspace-connect" (address))
 (declare-function zettel-workspace-connect-close "zettel-workspace-connect" (conn))
 (declare-function zettel-workspace-rpc-daemon-health-sync "zettel-workspace-rpc"
@@ -113,7 +113,7 @@ healthy daemon is not one."
         (zettel-workspace--doctor-log "doctor: daemon-probe skipped reason=rpc-unavailable")
         nil)
     (let ((address (condition-case err
-                       (zettel-connect-read-daemon-addr)
+                       (zettel-workspace-connect-read-daemon-addr)
                      (error
                       (zettel-workspace--doctor-log
                        "doctor: daemon-probe addr-unreadable error={error}" :error (prin1-to-string err))

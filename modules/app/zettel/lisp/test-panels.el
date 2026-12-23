@@ -1021,7 +1021,7 @@ are the alternative if the view isn't visible)."
                        (lambda () (cl-incf simple-called)))
                       ((symbol-function 'zettel-workspace--hide-and-preserve-status)
                        (lambda () (cl-incf full-called))))
-              (zettel)
+              (zettel-workspace)
               (should (= 0 simple-called))
               (should (= 1 full-called))))
         (kill-buffer frontend-buf)))))
@@ -1085,7 +1085,7 @@ pressing it hides the workspace whether or not an agent session exists."
                 ((symbol-function 'zettel-workspace--gui-open) (lambda (&rest _) (setq opened t)))
                 ((symbol-function 'zettel-workspace--hide-and-preserve-status)
                  (lambda () (setq hidden t))))
-        (zettel)
+        (zettel-workspace)
         (should hidden)
         (should-not opened)))))
 
@@ -1107,7 +1107,7 @@ Selection-handling stays orthogonal to the always-close hide path."
                  (lambda (text origin)
                    (should (equal origin :user-sent))
                    (setq sent-text text))))
-        (zettel)
+        (zettel-workspace)
         (should (equal sent-text "hello world"))
         (should-not hidden)))))
 
@@ -1129,7 +1129,7 @@ have been fatal at the first region send."
                 ((symbol-function 'zettel-workspace--send-to-agent)
                  (lambda (_text o) (setq origin o))))
         ;; Act
-        (zettel))
+        (zettel-workspace))
       ;; Assert
       (should (memq origin zettel-workspace--input-origins)))))
 
@@ -5261,7 +5261,7 @@ answered as held.  The frame's windows are restored afterwards."
     (should (= (zettel-workspace-test-panels--panel-window-count) 2))
     (cl-letf (((symbol-function 'zettel-workspace--frontend-release-workspace-webview) #'ignore))
       ;; Act
-      (zettel))
+      (zettel-workspace))
     ;; Assert
     (should (= (zettel-workspace-test-panels--panel-window-count) 0))))
 
@@ -5273,7 +5273,7 @@ answered as held.  The frame's windows are restored afterwards."
       (zettel-workspace-simple)
       (cl-letf (((symbol-function 'zettel-workspace--frontend-release-workspace-webview) #'ignore))
         ;; Act
-        (zettel))
+        (zettel-workspace))
       ;; Assert
       (should (equal zettel-workspace-roster--tab-order '("other-a" "gui-ws" "other-b"))))))
 

@@ -1567,7 +1567,7 @@ local switch -- `zettel-workspace-test-commands--local-switched' records it."
   (declare (indent 3))
   `(zettel-workspace-test-commands--with-numbered-bar ,tabs ,hidden nil ,current ,@body))
 
-(defun zettel-test-commands--daemon-numbers (tabs hidden)
+(defun zettel-workspace-test-commands--daemon-numbers (tabs hidden)
   "TABS numbered as the daemon numbers them: 1 up, HIDDEN ones skipped."
   (let ((n 0))
     (cl-loop for name in tabs
@@ -1582,7 +1582,7 @@ the daemon gives them but are not drawn yet, held for their open."
   `(let ((zettel-workspace-test-commands--switched nil)
          (zettel-workspace-test-commands--local-switched nil)
          (zettel-workspace-roster--tab-numbers
-          (zettel-test-commands--daemon-numbers ,tabs ,hidden)))
+          (zettel-workspace-test-commands--daemon-numbers ,tabs ,hidden)))
      (cl-letf (((symbol-function 'zettel-workspace-roster-tab-order) (lambda () ,tabs))
                ((symbol-function 'zettel-workspace-roster-drawn-rows)
                 (lambda (&optional _roster with-folded)

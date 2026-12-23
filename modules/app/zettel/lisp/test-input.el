@@ -374,7 +374,7 @@ The notices it hands its page are captured in
 
 ;;;; ---- The optimistic clear (owner ruling) ----
 
-(ert-deftest zettel-input-a-composer-send-clears-before-the-daemon-answers ()
+(ert-deftest zettel-workspace-input-a-composer-send-clears-before-the-daemon-answers ()
   "A from-buffer submit erases the composer at dispatch, not on the ack."
   (zettel-workspace-test-input--with
     ;; Arrange -- the wire records the request but NEVER answers.
@@ -387,7 +387,7 @@ The notices it hands its page are captured in
       ;; Assert -- cleared even though no callback ever fired.
       (should (equal (zettel-workspace-test-input--composer-text) "")))))
 
-(ert-deftest zettel-input-a-composer-send-pushes-history-before-the-daemon-answers ()
+(ert-deftest zettel-workspace-input-a-composer-send-pushes-history-before-the-daemon-answers ()
   "A from-buffer submit records RAW at dispatch, not on the ack."
   (zettel-workspace-test-input--with
     ;; Arrange -- capture pushes; the wire never answers.
@@ -4425,7 +4425,7 @@ color exists."
       ;; Assert
       (should (equal asked "Rollback to before prompt: ")))))
 
-(ert-deftest zettel-test-input-rollback-read-entry-keeps-the-daemon-order ()
+(ert-deftest zettel-workspace-test-input-rollback-read-entry-keeps-the-daemon-order ()
   "The completion table tells every backend not to re-sort it."
   (let (metadata)
     (cl-letf (((symbol-function 'completing-read)
@@ -4668,7 +4668,7 @@ unbound."
                    (list (list '(normal insert) zettel-workspace-input-selection-mode-map
                                (list (kbd "RET") #'zettel-workspace-input-selection-return)))))))
 
-(ert-deftest zettel-test-input-selection-mode-binds-return-in-emacs-state ()
+(ert-deftest zettel-workspace-test-input-selection-mode-binds-return-in-emacs-state ()
   "`RET' acts on the selection in the plain map, which emacs state reads."
   (should (eq (lookup-key zettel-workspace-input-selection-mode-map (kbd "RET"))
               #'zettel-workspace-input-selection-return)))

@@ -83,7 +83,7 @@ export type StartSessionRequest = Message<"shim.v1.StartSessionRequest"> & {
    * THE WORKSPACE'S NAME, as the sidebar draws it. REQUIRED: never empty, and
    * a request without one is refused as invalid. The shim appends it to the
    * session's system prompt, after the metaprompt, so the agent knows it runs
-   * in an Zettel workspace and the name the user, other workspaces and the
+   * in a Zettel workspace and the name the user, other workspaces and the
    * agent API (`zettel workspace ...`) call that workspace by. A
    * workspace's name never changes, so it holds for the session's life.
    *

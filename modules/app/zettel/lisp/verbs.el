@@ -105,10 +105,10 @@
 (declare-function zettel-workspace-host-editor-switch-count "zettel-workspace-host" ())
 (defvar zettel-workspace-host-automatic-switch)
 (declare-function zettel-workspace-switch-to-project "commands" (&optional project))
-(declare-function zettel-workspace-link-primary "zettel-daemon-link" ())
-(declare-function zettel-workspace-link-connect "zettel-daemon-link" ())
-(declare-function zettel-workspace-link-successor-at "zettel-daemon-link" (address))
-(declare-function zettel-workspace-link-on-successor-accepted "zettel-daemon-link" (fn))
+(declare-function zettel-workspace-link-primary "zettel-workspace-daemon-link" ())
+(declare-function zettel-workspace-link-connect "zettel-workspace-daemon-link" ())
+(declare-function zettel-workspace-link-successor-at "zettel-workspace-daemon-link" (address))
+(declare-function zettel-workspace-link-on-successor-accepted "zettel-workspace-daemon-link" (fn))
 (declare-function zettel-workspace--read-input-buffer "zettel-workspace-input" (ws))
 (declare-function zettel-workspace--input-rollback-offer "zettel-workspace-input" (ws offer))
 (declare-function zettel-workspace--defer-to-main-thread "zettel-workspace-core" (thunk))
@@ -142,7 +142,7 @@
 (declare-function zettel-workspace-rpc-deploy "zettel-workspace-rpc" (conn request &rest keys))
 (declare-function zettel-workspace-rpc-update-shutdown-schedule "zettel-workspace-rpc" (conn request &rest keys))
 (declare-function zettel-workspace-rpc-update-merge-queue "zettel-workspace-rpc" (conn request &rest keys))
-(declare-function zettel-rpc-daemon-health "zettel-workspace-rpc" (conn request &rest keys))
+(declare-function zettel-workspace-rpc-daemon-health "zettel-workspace-rpc" (conn request &rest keys))
 (declare-function zettel-workspace-rpc-send-backlogged-keepalives "zettel-workspace-rpc" (conn request &rest keys))
 (declare-function zettel-workspace-rpc-update-sidebar-view "zettel-workspace-rpc" (conn request &rest keys))
 (declare-function zettel-workspace-rpc-retry-vendor-error "zettel-workspace-rpc" (conn request &rest keys))
@@ -2285,11 +2285,11 @@ both arms render the same way and neither is treated as a failure."
     (arm
      (zettel-workspace--error '(:zettel-workspace-context "daemon health has no workspace while session health inherits its request workspace") "elisp.verbs.health-unknown-arm title={title} arm={arm}" :title title :arm (prin1-to-string arm)))))
 
-(defun zettel-daemon-health ()
+(defun zettel-workspace-daemon-health ()
   "Pull the daemon's own health verdict into `*zettel-workspace-health*'."
   (interactive)
   (zettel-workspace-verbs--send
-   #'zettel-rpc-daemon-health (zettel-workspace-verbs--conn) nil
+   #'zettel-workspace-rpc-daemon-health (zettel-workspace-verbs--conn) nil
    :op "daemon-health"
    :on-success
    (lambda (verdict) (zettel-workspace-verbs--render-verdict "daemon" verdict nil))))

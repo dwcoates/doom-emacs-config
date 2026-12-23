@@ -193,7 +193,7 @@
      :group "Workspaces"
      :title "Panels and windows"
      :keymaps (evil-motion-state-map zettel-workspace-popup-mode-map zettel-workspace-open-progress-mode-map)
-     :bindings ((zettel "Hide the agent panels and lower the workspace's priority.")
+     :bindings ((zettel-workspace "Hide the agent panels and lower the workspace's priority.")
                 (zettel-workspace-simple "Show or hide the agent panels.")
                 (zettel-workspace-focus-input "Focus the composer, or go back to the feed from it.")
                 (zettel-workspace-fullscreen-and-focus "Focus the composer, or maximize a window that is not an agent's.")
@@ -278,7 +278,7 @@
     (:id daemon
      :group "Daemon"
      :title "Daemon and health"
-     :bindings ((zettel-daemon-health "Show the daemon's health.")
+     :bindings ((zettel-workspace-daemon-health "Show the daemon's health.")
                 (zettel-workspace-session-health "Show this workspace's session health.")
                 (zettel-workspace-daemon-shutdown-schedule "Schedule the daemon to drain and exit.")
                 (zettel-workspace-daemon-shutdown-cancel "Cancel a scheduled drain.")

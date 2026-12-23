@@ -78,7 +78,7 @@
 ;;
 ;; STOPPING IT IS STILL EMACS'S TO DO, and it is unchanged: the stop verb
 ;; is `UpdateShutdownSchedule{now}' over the link
-;; (`zettel-frontend-daemon-stop'), which asks the daemon to flush and
+;; (`zettel-workspace-frontend-daemon-stop'), which asks the daemon to flush and
 ;; exit itself, and the restart verb sequences that stop ahead of a fresh
 ;; ensure.  Neither ever signalled the process object, so neither loses
 ;; anything to the detach.  Only the IMPLICIT death-on-exit is gone.
@@ -111,10 +111,10 @@
 
 (declare-function zettel-workspace-connect-open "connect" (address))
 (declare-function zettel-workspace-connect-close "connect" (conn))
-(declare-function zettel-connect-read-daemon-addr "connect" ())
+(declare-function zettel-workspace-connect-read-daemon-addr "connect" ())
 (declare-function zettel-workspace-connect-read-daemon-addr-pid "connect" ())
 (declare-function zettel-workspace-connect-daemon-addr-file "connect" ())
-(declare-function zettel-rpc-daemon-health "rpc" (conn request &rest keys))
+(declare-function zettel-workspace-rpc-daemon-health "rpc" (conn request &rest keys))
 (declare-function zettel-workspace-rpc-update-shutdown-schedule "rpc" (conn request &rest keys))
 
 
@@ -173,7 +173,7 @@ of them."
 
 (defcustom zettel-workspace-frontend-auto-start t
   "When non-nil, Emacs ensures a daemon at startup.
-Set to nil to require `zettel-frontend-daemon-ensure' by hand."
+Set to nil to require `zettel-workspace-frontend-daemon-ensure' by hand."
   :type 'boolean
   :group 'zettel-workspace)
 
@@ -205,7 +205,7 @@ point — the frame paints before the stack build is even considered."
   :type 'number
   :group 'zettel-workspace)
 
-(defcustom zettel-daemon-command
+(defcustom zettel-workspace-daemon-command
   (list (expand-file-name "daemon/bin/zettel" zettel-workspace--frontend-root))
   "The BASE argv used to start the daemon: the binary and any overrides.
 The two account-root flags the daemon requires are appended by
@@ -322,7 +322,7 @@ gets as far as a spawn.")
   "The last build failure's detail string, or nil.
 Drawn as `zettel-workspace-daemon-mode-line-segment' and cleared by the next
 successful build.  There is NO automatic retry — the interactive
-`zettel-frontend-daemon-ensure' is the retry.")
+`zettel-workspace-frontend-daemon-ensure' is the retry.")
 
 (defvar zettel-workspace-daemon-mode-line-segment nil
   "The `global-mode-string' segment reporting the stack build, or nil.
@@ -970,7 +970,7 @@ probe connection is closed on both paths: it exists to ask one question."
         ((finish (fn arg)
            (zettel-workspace-connect-close conn)
            (funcall fn arg)))
-      (zettel-rpc-daemon-health
+      (zettel-workspace-rpc-daemon-health
        conn nil
        :timeout zettel-workspace-daemon-health-timeout-seconds
        :on-response
@@ -1007,7 +1007,7 @@ require the replacement to state a valid identity."
         (funcall on-failure detail))
     (zettel-workspace--log '(:zettel-workspace-central "the resident daemon lifecycle spans workspaces")
                      "elisp.daemon.identity-request conn={conn}" :conn (prin1-to-string conn))
-    (zettel-rpc-daemon-health
+    (zettel-workspace-rpc-daemon-health
      conn nil
      :timeout zettel-workspace-daemon-health-timeout-seconds
      :on-response
@@ -1154,7 +1154,7 @@ Named and argument-free so a test drives the wait by calling it, with no
 dependence on the scheduler and no sleep anywhere."
   (setq zettel-workspace-daemon--boot-timer nil)
   (let* ((read (condition-case err
-                   (zettel-connect-read-daemon-addr)
+                   (zettel-workspace-connect-read-daemon-addr)
                  (error
                   (zettel-workspace--warn '(:zettel-workspace-central "the resident daemon lifecycle spans workspaces") "elisp.daemon.boot-addr-unreadable error={error}" :error (prin1-to-string err))
                   nil)))
@@ -1241,7 +1241,7 @@ AN UNDECIDABLE CLAIM IS NOT A FREE ONE.  A probe that could not run, or
 that answered anything the daemon does not define, is reported as
 `undecided\=' and WARNED about; a caller that treated it as departure
 would be doing exactly what this function exists to prevent."
-  (let* ((binary (car zettel-daemon-command))
+  (let* ((binary (car zettel-workspace-daemon-command))
          (state-dir (directory-file-name (zettel-workspace--global-state-dir)))
          (outcome (condition-case err
                       (cons :status
@@ -1285,7 +1285,7 @@ daemon left standing."
   (setq zettel-workspace-daemon--departure-timer nil)
   (let ((claim (zettel-workspace-daemon--boot-claim-state))
         (address (condition-case err
-                     (zettel-connect-read-daemon-addr)
+                     (zettel-workspace-connect-read-daemon-addr)
                    (error
                     (zettel-workspace--warn '(:zettel-workspace-central "the resident daemon lifecycle spans workspaces") "elisp.daemon.departure-addr-unreadable error={error}" :error (prin1-to-string err))
                     nil)))
@@ -1330,7 +1330,7 @@ flag, not the protection itself."
 
 (defvar zettel-workspace-daemon--exit-requested nil
   "The daemon this editor has asked to shut down, or nil for none.
-Set where the request is issued (`zettel-frontend-daemon-stop\'), which
+Set where the request is issued (`zettel-workspace-frontend-daemon-stop\'), which
 every restart path goes through, and consumed by
 `zettel-workspace-daemon--record-exit\'.
 
@@ -1395,7 +1395,7 @@ THE LEVEL FOLLOWS WHO ASKED.  A daemon exit is not one fact:
 
   - AN EXIT THIS EDITOR ASKED FOR is the requested outcome arriving.  Every
     backend restart this editor orders goes through
-    `zettel-frontend-daemon-stop\', and the exit that follows was the
+    `zettel-workspace-frontend-daemon-stop\', and the exit that follows was the
     point of the exercise — recorded at INFO.  (A deploy is the daemon\='s
     own: its Deploy replaces a stale daemon by a blue-green handover, never
     through this stop.)  Warning about it put a `WARNING:\' line in
@@ -1557,7 +1557,7 @@ exited, and the successor stood down on its vanished state
         (scope '(:zettel-workspace-central "the resident daemon lifecycle spans workspaces")))
     (when own
       (let ((current (condition-case nil
-                         (zettel-connect-read-daemon-addr)
+                         (zettel-workspace-connect-read-daemon-addr)
                        (error nil)))
             (advertiser (condition-case nil
                             (zettel-workspace-connect-read-daemon-addr-pid)
@@ -1618,14 +1618,14 @@ daemon\='s `account.Roots.Validate\=' requires it."
                 zettel-workspace-daemon--required-config-flags)))
 
 (defun zettel-workspace-daemon--argv ()
-  "The full spawn argv: `zettel-daemon-command\=' plus the account roots.
+  "The full spawn argv: `zettel-workspace-daemon-command\=' plus the account roots.
 Every path is expanded, because the daemon compares config roots against
 resolved workspace paths and a `~\=' the shell never saw would never match.
 `--metrics-root\=' follows when `zettel-workspace-daemon-metrics-root\=' is set.
 No `--holder\=' is passed: the daemon takes the socket holder its own
 requirement declares (daemon/requirements.json), the one source of its
 control socket."
-  (append zettel-daemon-command
+  (append zettel-workspace-daemon-command
           (mapcan (lambda (entry)
                     (let ((value (zettel-workspace-daemon--config-value (cdr entry))))
                       (and value (list (car entry) value))))
@@ -1784,7 +1784,7 @@ log holds none or cannot be read."
 
 (defun zettel-workspace-daemon--start ()
   "Spawn the daemon and return its process, or nil when the binary is absent."
-  (let ((binary (car zettel-daemon-command))
+  (let ((binary (car zettel-workspace-daemon-command))
         (missing (zettel-workspace-daemon--missing-config-flags)))
     (cond
      ((not (zettel-workspace--frontend-artifact-exists-p binary))
@@ -1921,11 +1921,11 @@ advertisement as the new daemon's readiness, whatever address it names."
           proc rejected-pid)))))))
 
 (defun zettel-workspace-daemon--begin (on-ready)
-  "Take the cold-start decision for `zettel-daemon-ensure'.
+  "Take the cold-start decision for `zettel-workspace-daemon-ensure'.
 Separated from the entry point so the in-flight flag's release covers the
 WHOLE decision, signals included."
   (let ((address (condition-case err
-                     (zettel-connect-read-daemon-addr)
+                     (zettel-workspace-connect-read-daemon-addr)
                    (error
                     (zettel-workspace--warn '(:zettel-workspace-central "the resident daemon lifecycle spans workspaces") "elisp.daemon.addr-unreadable error={error}" :error (prin1-to-string err))
                     nil))))
@@ -1976,7 +1976,7 @@ WHOLE decision, signals included."
                (zettel-workspace-daemon--build-and-start on-ready 'pid-less)))))))))
 
 (defun zettel-workspace-daemon-schedule-ensure ()
-  "Schedule `zettel-daemon-ensure' on an idle timer and return the timer.
+  "Schedule `zettel-workspace-daemon-ensure' on an idle timer and return the timer.
 THE FRAME PAINTS FIRST.  This is what the startup hook registers, and the
 whole reason it exists: `emacs-startup-hook' runs BEFORE Doom's UI init
 and before the first redisplay, so anything it does synchronously — even
@@ -1985,12 +1985,12 @@ screen.  An idle timer cannot run until the command loop is idle, which
 is after that first redisplay."
   (setq zettel-workspace-daemon--startup-timer
         (run-with-idle-timer zettel-workspace-daemon-startup-idle-seconds nil
-                             #'zettel-daemon-ensure))
+                             #'zettel-workspace-daemon-ensure))
   (zettel-workspace--info '(:zettel-workspace-central "the resident daemon lifecycle spans workspaces") "elisp.daemon.ensure-scheduled idle={idle}"
                     :idle zettel-workspace-daemon-startup-idle-seconds)
   zettel-workspace-daemon--startup-timer)
 
-(defun zettel-daemon-ensure (&optional on-ready)
+(defun zettel-workspace-daemon-ensure (&optional on-ready)
   "Make sure a daemon is serving, adopting one wherever one answers.
 ON-READY receives the primary connection, or nil when no daemon could be
 brought up.  The whole decision, in order:
@@ -2033,16 +2033,16 @@ nil (`zettel-workspace--frontend-link-refused-p')."
 
 ;;;; ---- Interactive commands ----
 
-(defun zettel-frontend-daemon-ensure ()
+(defun zettel-workspace-frontend-daemon-ensure ()
   "Ensure a daemon is serving; also the retry after a build failure."
   (interactive)
   (zettel-workspace--info '(:zettel-workspace-central "the resident daemon lifecycle spans workspaces") "elisp.daemon.ensure-command")
-  (zettel-daemon-ensure
+  (zettel-workspace-daemon-ensure
    (lambda (conn)
      (message "zettel: %s"
               (if conn "daemon ready" "daemon NOT ready - see the log")))))
 
-(defun zettel-frontend-daemon-stop (&optional on-done)
+(defun zettel-workspace-frontend-daemon-stop (&optional on-done)
   "Ask the daemon to shut down now.  EMACS NEVER KILLS A DAEMON.
 The stop is `UpdateShutdownSchedule{now}' with an operator reason naming
 this editor — the daemon stops accepting work, flushes its in-flight
@@ -2113,7 +2113,7 @@ missing link, or transport failure; interactive callers leave it out."
                           :reason (format "daemon stop request failed: %S" detail))))))
       t)))
 
-(defun zettel-frontend-daemon-restart ()
+(defun zettel-workspace-frontend-daemon-restart ()
   "Stop the daemon and ensure one again.
 Emacs's own restart, distinct from the daemon's blue-green rollout: the
 daemon is ASKED to exit, the link tears down, and the ensure brings a
@@ -2136,8 +2136,8 @@ the ensure."
   (if (null (zettel-workspace-link-primary))
       (progn
         (zettel-workspace--info '(:zettel-workspace-central "the resident daemon lifecycle spans workspaces") "elisp.daemon.restart-nothing-to-stop reason=no-link")
-        (zettel-daemon-ensure))
-    (zettel-frontend-daemon-stop
+        (zettel-workspace-daemon-ensure))
+    (zettel-workspace-frontend-daemon-stop
      (lambda (outcome)
        (if (not (eq (plist-get outcome :arm) :accepted))
            ;; The daemon refused or never answered; it is still serving.
@@ -2154,11 +2154,11 @@ the ensure."
             (if gone
                 (progn
                   (zettel-workspace--info '(:zettel-workspace-central "the resident daemon lifecycle spans workspaces") "elisp.daemon.restart-ensure gone=t")
-                  (zettel-daemon-ensure))
+                  (zettel-workspace-daemon-ensure))
               (zettel-workspace--error '(:zettel-workspace-central "the resident daemon lifecycle spans workspaces") "elisp.daemon.restart-abandoned reason=departure-timeout gone={gone}" :gone (prin1-to-string gone))
               (message "zettel: not restarted: the accepted daemon stop never completed")))))))))
 
-(add-hook 'zettel-link-no-daemon-functions #'zettel-daemon-ensure)
+(add-hook 'zettel-workspace-link-no-daemon-functions #'zettel-workspace-daemon-ensure)
 ;; THE RECONNECT LOOP ASKS THE BOOT CLAIM whether any daemon lives, so a
 ;; crashed daemon's leftover `daemon.addr' is not retried forever.
 (setq zettel-workspace-link-daemon-gone-function

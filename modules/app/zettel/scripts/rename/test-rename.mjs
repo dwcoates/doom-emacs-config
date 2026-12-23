@@ -118,6 +118,12 @@ for (const [name, path, line, want] of [
   ["product capitalizes the name ending a message", "a.ts", 'it("a message from agent-repl", f)', 'it("a message from Zettel", f)'],
   ["product keeps a name alone in its quotes an identifier", "a.go", 'name := "agent-repl"', 'name := "zettel"'],
   ["product corrects the article", "a.md", "an agent-repl workspace", "a Zettel workspace"],
+  ["product renames the daemon's module after an escaped newline", "a_test.go", '"\\nagent-repld/internal/x.f"', '"\\nzettel/daemon/internal/x.f"'],
+  ["product keeps a configuration value an identifier", "scrape.yml", "  - job_name: agent-repl", "  - job_name: zettel"],
+  ["product renames the feature after!", "config.el", "(after! agent-repl", "(after! zettel-workspace"],
+  ["product renames the elisp command's definition", "a.el", "(defun agent-repl ()", "(defun zettel-workspace ()"],
+  ["product renames a call of the elisp command", "a.el", "      (agent-repl))", "      (zettel-workspace))"],
+  ["product keeps a commit scope the product's name", "a.el", '"feat(agent-repl): x"', '"feat(zettel): x"'],
   ["product renames the command in a path", "a.sh", "daemon/bin/agent-repld --serve", "daemon/bin/zettel --serve"],
   ["product renames the command's own documents", "a.md", "see agent-repld-api.md", "see zettel-api.md"],
   ["product renames an elisp name", "a.go", "(agent-repl-send ws)", "(zettel-workspace-send ws)"],
@@ -237,6 +243,12 @@ withTree({ "agent-repl/scripts/rename/map.mjs": "agent-repl stays in the tool\n"
   run("product", root, false, fsTree(root, ["agent-repl/scripts/rename/map.mjs", "agent-repl/a.go"], moves));
   check("product run moves a protected file with its directory", existsSync(join(root, "zettel/scripts/rename/map.mjs")), true);
   check("product run leaves a protected file's text alone", readFileSync(join(root, "zettel/scripts/rename/map.mjs"), "utf8"), "agent-repl stays in the tool\n");
+});
+
+withTree({ "lisp/a.el": "(cl-defstruct agent-repl-thing a)\n(make-agent-repl-thing)\n(agent-repl-rpc-daemon-health)\n(format \"agent-repl-0123456789ab-emacs-X1\")\n" }, (root) => {
+  run("product", root, false, fsTree(root, ["lisp/a.el"], []));
+  check("product renames a structure's constructor, and a name holding a runtime's name, but no log file's", readFileSync(join(root, "lisp/a.el"), "utf8"),
+    "(cl-defstruct zettel-workspace-thing a)\n(make-zettel-workspace-thing)\n(zettel-workspace-rpc-daemon-health)\n(format \"zettel-0123456789ab-emacs-X1\")\n");
 });
 
 withTree({}, (root) => {

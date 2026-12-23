@@ -12,7 +12,7 @@
 ;;
 ;; THE HOOKS ARE THE SEAM.  Consumers register on:
 ;;
-;;   `zettel-link-no-daemon-functions'  no daemon.addr — cold start
+;;   `zettel-workspace-link-no-daemon-functions'  no daemon.addr — cold start
 ;;   `zettel-workspace-link-up-functions' (CONN)  a link stands
 ;;   `zettel-workspace-link-down-functions' (CONN) the link went down (planned or not)
 ;;   `zettel-workspace-link-handover-functions' (OLD NEW)  a successor is up
@@ -86,7 +86,7 @@
 (declare-function zettel-workspace-verbs-add-repository-requested "verbs" ())
 (declare-function zettel-workspace-persistent-wifi-handle "persistent-wifi" (state))
 
-(declare-function zettel-connect-read-daemon-addr "connect" ())
+(declare-function zettel-workspace-connect-read-daemon-addr "connect" ())
 (declare-function zettel-workspace-connect-open "connect" (address))
 (declare-function zettel-workspace-connect-close "connect" (conn))
 (declare-function zettel-workspace-connect-connection-address "connect" (conn))
@@ -119,7 +119,7 @@ daemon that comes back is discovered within this bound."
 
 ;;;; ---- Hooks ----
 
-(defvar zettel-link-no-daemon-functions nil
+(defvar zettel-workspace-link-no-daemon-functions nil
   "Functions run with no arguments when `daemon.addr' names no daemon.
 An ABSENT address file is the legal no-daemon state, not an error: the
 cold start (daemon.el) hangs here and builds and starts one.")
@@ -555,7 +555,7 @@ reload (`zettel-workspace-link--redial-after-reload')."
 (defun zettel-workspace-link-connect ()
   "Discover the daemon and stand the link, or run the no-daemon hooks.
 Returns the primary connection, or nil.  An ABSENT `daemon.addr' is the
-legal no-daemon state and runs `zettel-link-no-daemon-functions' —
+legal no-daemon state and runs `zettel-workspace-link-no-daemon-functions' —
 the cold start's entry point — rather than failing.  An Emacs that cannot
 host the gui stands no link (`zettel-workspace--frontend-link-refused-p')."
   (cond
@@ -570,11 +570,11 @@ host the gui stands no link (`zettel-workspace--frontend-link-refused-p')."
                      :address (prin1-to-string (zettel-workspace-connect-connection-address zettel-workspace-link--pending)))
     zettel-workspace-link--pending)
    (t
-    (let ((address (zettel-connect-read-daemon-addr)))
+    (let ((address (zettel-workspace-connect-read-daemon-addr)))
       (if (null address)
           (progn
             (zettel-workspace--info '(:zettel-workspace-central "the resident daemon link spans workspaces") "elisp.link.no-daemon")
-            (zettel-workspace-link--run-hook 'zettel-link-no-daemon-functions)
+            (zettel-workspace-link--run-hook 'zettel-workspace-link-no-daemon-functions)
             nil)
         (zettel-workspace-link--open-primary address nil))))))
 
@@ -750,7 +750,7 @@ link as much as `zettel-workspace-link-connect' is."
     (zettel-workspace--warn '(:zettel-workspace-central "the resident daemon link spans workspaces") "elisp.link.reconnect-daemon-gone pending={pending}"
                       :pending (prin1-to-string (and zettel-workspace-link--pending t)))
     (zettel-workspace-link--abandon-pending)
-    (zettel-workspace-link--run-hook 'zettel-link-no-daemon-functions)
+    (zettel-workspace-link--run-hook 'zettel-workspace-link-no-daemon-functions)
     (zettel-workspace-link--schedule-reconnect))
    (zettel-workspace-link--pending
     ;; A transport is already standing and waiting to be accepted; a second
@@ -759,7 +759,7 @@ link as much as `zettel-workspace-link-connect' is."
     (zettel-workspace-link--schedule-reconnect))
    (t
     (let ((address (condition-case err
-                       (zettel-connect-read-daemon-addr)
+                       (zettel-workspace-connect-read-daemon-addr)
                      (error
                       (zettel-workspace--warn '(:zettel-workspace-central "the resident daemon link spans workspaces") "elisp.link.reconnect-addr-unreadable error={error}" :error (prin1-to-string err))
                       nil))))
@@ -773,7 +773,7 @@ link as much as `zettel-workspace-link-connect' is."
           ;; finds the link up and stops.
           (progn
             (zettel-workspace--info '(:zettel-workspace-central "the resident daemon link spans workspaces") "elisp.link.reconnect-no-daemon")
-            (zettel-workspace-link--run-hook 'zettel-link-no-daemon-functions)
+            (zettel-workspace-link--run-hook 'zettel-workspace-link-no-daemon-functions)
             (zettel-workspace-link--schedule-reconnect))
         (if (zettel-workspace-link--open-primary address t)
             (zettel-workspace--log '(:zettel-workspace-central "the resident daemon link spans workspaces") "elisp.link.reconnect-awaiting-acceptance address={address}"

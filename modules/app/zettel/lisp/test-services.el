@@ -28,13 +28,13 @@
 (defvar zettel-workspace-test-services--builds nil
   "Build invocations, newest first: the TARGETS argument.")
 
-(defvar zettel-test-services--daemon-stops 0
+(defvar zettel-workspace-test-services--daemon-stops 0
   "How many daemon stops were requested.")
 
 (defvar zettel-workspace-test-services--daemon-stop-outcome '(:arm :accepted)
   "What the stubbed daemon stop reports to its continuation.")
 
-(defvar zettel-test-services--daemon-departed t
+(defvar zettel-workspace-test-services--daemon-departed t
   "What the stubbed daemon departure wait reports.")
 
 (defvar zettel-workspace-test-services--daemon-current-identity nil
@@ -46,10 +46,10 @@
 (defvar zettel-workspace-test-services--daemon-replacement-identity nil
   "Identity observed from the ensured replacement.")
 
-(defvar zettel-test-services--daemon-ensures 0
+(defvar zettel-workspace-test-services--daemon-ensures 0
   "How many daemon ensures were requested.")
 
-(defvar zettel-test-services--daemon-conn 'the-connection
+(defvar zettel-workspace-test-services--daemon-conn 'the-connection
   "What the stubbed daemon ensure hands its continuation.")
 
 (defvar zettel-workspace-test-services--teardowns 0
@@ -71,16 +71,16 @@
   `(let ((zettel-workspace-test-services--build-failure nil)
          (zettel-workspace-test-services--artifacts-present t)
          (zettel-workspace-test-services--builds nil)
-         (zettel-test-services--daemon-stops 0)
+         (zettel-workspace-test-services--daemon-stops 0)
          (zettel-workspace-test-services--daemon-stop-outcome '(:arm :accepted))
-         (zettel-test-services--daemon-departed t)
+         (zettel-workspace-test-services--daemon-departed t)
          (zettel-workspace-test-services--daemon-current-identity
           '(:instance-id "daemon-old" :pid 4101 :build-sha "old-build"))
          (zettel-workspace-test-services--daemon-current-conn 'current-connection)
          (zettel-workspace-test-services--daemon-replacement-identity
           '(:instance-id "daemon-new" :pid 4102 :build-sha "new-build"))
-         (zettel-test-services--daemon-ensures 0)
-         (zettel-test-services--daemon-conn 'the-connection)
+         (zettel-workspace-test-services--daemon-ensures 0)
+         (zettel-workspace-test-services--daemon-conn 'the-connection)
          (zettel-workspace-test-services--teardowns 0)
          (zettel-workspace-test-services--logs nil))
      (cl-letf (((symbol-function 'zettel-workspace--frontend-artifact-exists-p)
@@ -89,20 +89,20 @@
                 (lambda (targets continuation)
                   (push targets zettel-workspace-test-services--builds)
                   (funcall continuation zettel-workspace-test-services--build-failure)))
-               ((symbol-function 'zettel-frontend-daemon-stop)
+               ((symbol-function 'zettel-workspace-frontend-daemon-stop)
                 (lambda (&optional on-done)
-                  (setq zettel-test-services--daemon-stops
-                        (1+ zettel-test-services--daemon-stops))
+                  (setq zettel-workspace-test-services--daemon-stops
+                        (1+ zettel-workspace-test-services--daemon-stops))
                   (when on-done
                     (funcall on-done zettel-workspace-test-services--daemon-stop-outcome))))
                ((symbol-function 'zettel-workspace-daemon--await-departure)
                 (lambda (on-gone)
-                  (funcall on-gone zettel-test-services--daemon-departed)))
-               ((symbol-function 'zettel-daemon-ensure)
+                  (funcall on-gone zettel-workspace-test-services--daemon-departed)))
+               ((symbol-function 'zettel-workspace-daemon-ensure)
                 (lambda (&optional on-ready)
-                  (setq zettel-test-services--daemon-ensures
-                        (1+ zettel-test-services--daemon-ensures))
-                  (when on-ready (funcall on-ready zettel-test-services--daemon-conn))))
+                  (setq zettel-workspace-test-services--daemon-ensures
+                        (1+ zettel-workspace-test-services--daemon-ensures))
+                  (when on-ready (funcall on-ready zettel-workspace-test-services--daemon-conn))))
                ((symbol-function 'zettel-workspace-daemon-observe-identity)
                 (lambda (conn on-answer on-failure)
                   (if (null conn)
@@ -237,7 +237,7 @@
       (zettel-workspace--runtime-prepare #'ignore (lambda (detail) (setq failure detail)))
       ;; Assert
       (should (string-match-p "completed without both binaries" failure))
-      (should (= zettel-test-services--daemon-stops 0)))))
+      (should (= zettel-workspace-test-services--daemon-stops 0)))))
 
 (ert-deftest zettel-workspace-test-services-runtime-restart-asks-the-daemon-to-stop ()
   "EMACS NEVER KILLS A DAEMON, not even during its own restart."
@@ -245,7 +245,7 @@
     ;; Arrange / Act
     (zettel-workspace--runtime-prepare #'ignore #'ignore)
     ;; Assert
-    (should (= zettel-test-services--daemon-stops 1))))
+    (should (= zettel-workspace-test-services--daemon-stops 1))))
 
 (ert-deftest zettel-workspace-test-services-runtime-restart-tears-the-link-down ()
   "The stopped daemon's link must not survive as a corpse to send over."
@@ -261,7 +261,7 @@
     ;; Arrange / Act
     (zettel-workspace--runtime-prepare #'ignore #'ignore)
     ;; Assert
-    (should (= zettel-test-services--daemon-ensures 1))))
+    (should (= zettel-workspace-test-services--daemon-ensures 1))))
 
 (ert-deftest zettel-workspace-test-services-runtime-restart-completes ()
   "A newly identified daemon process is terminal restart completion."
@@ -289,7 +289,7 @@
       (should (string-match-p "not restarted: daemon instance daemon-old still serves"
                               failure)))))
 
-(ert-deftest zettel-test-services-runtime-restart-surfaces-a-deferred-daemon-reason ()
+(ert-deftest zettel-workspace-test-services-runtime-restart-surfaces-a-deferred-daemon-reason ()
   "A daemon-side deferral is a reasoned non-restart, never completion."
   (zettel-workspace-test-services--with-harness
     ;; Arrange.
@@ -304,7 +304,7 @@
       (should (equal failure
                      "not restarted: shutdown deferred until workspace alpha is free"))
       (should (= zettel-workspace-test-services--teardowns 0))
-      (should (= zettel-test-services--daemon-ensures 0)))))
+      (should (= zettel-workspace-test-services--daemon-ensures 0)))))
 
 (ert-deftest zettel-workspace-test-services-runtime-restart-without-a-link-mutates-nothing ()
   "A missing daemon link fails before any build or service mutation begins."
@@ -319,14 +319,14 @@
       (should (equal failure
                      "not restarted: current daemon identity was not observed: no daemon link is available"))
       (should (null zettel-workspace-test-services--builds))
-      (should (= zettel-test-services--daemon-stops 0)))))
+      (should (= zettel-workspace-test-services--daemon-stops 0)))))
 
 (ert-deftest zettel-workspace-test-services-runtime-restart-fails-without-a-replacement ()
   "A replacement that never comes up is a failed restart, not a quiet one."
   (zettel-workspace-test-services--with-harness
     ;; Arrange
     (let ((failure :unset))
-      (setq zettel-test-services--daemon-conn nil)
+      (setq zettel-workspace-test-services--daemon-conn nil)
       ;; Act
       (zettel-workspace--runtime-prepare #'ignore (lambda (detail) (setq failure detail)))
       ;; Assert
@@ -340,7 +340,7 @@
     ;; Act
     (zettel-workspace--runtime-prepare #'ignore #'ignore)
     ;; Assert
-    (should (= zettel-test-services--daemon-stops 0))))
+    (should (= zettel-workspace-test-services--daemon-stops 0))))
 
 (ert-deftest zettel-workspace-test-services-runtime-restart-command-reports-a-failure ()
   "The interactive restart records why it failed rather than dying silently."

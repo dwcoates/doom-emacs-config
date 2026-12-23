@@ -100,7 +100,7 @@ TOGGLE is a function of the shown list answering the buffer it toggles."
 token and status."
   (should (equal (zettel-workspace-terminal-wrap "ls -la" "7" "/tmp/o u" "/tmp/s")
                  (concat "( trap : INT; { ( ls -la\n); echo $? >/tmp/s; } 2>&1 | tee /tmp/o\\ u; "
-                         "printf '\\033]51;Ezettel-terminal-finished "
+                         "printf '\\033]51;Ezettel-workspace-terminal-finished "
                          "\"%s\" \"%s\"\\033\\\\' 7 \"$(cat /tmp/s)\" )"))))
 
 (ert-deftest zettel-workspace-test-terminal-wrap-drops-the-command-s-trailing-newline ()
@@ -141,12 +141,12 @@ finish line."
 
 (ert-deftest zettel-workspace-test-terminal-wrap-interrupted-under-bash-still-reports-an-empty-status ()
   "C-c on the running command still prints the finish escape, with no status."
-  (should (string-match-p "51;Ezettel-terminal-finished \"9\" \"\"\e"
+  (should (string-match-p "51;Ezettel-workspace-terminal-finished \"9\" \"\"\e"
                           (or (zettel-workspace-test-terminal--interrupt-wrapped "/bin/bash") ""))))
 
 (ert-deftest zettel-workspace-test-terminal-wrap-interrupted-under-zsh-still-reports-an-empty-status ()
   "The same under zsh, the shell the terminal popup runs."
-  (should (string-match-p "51;Ezettel-terminal-finished \"9\" \"\"\e"
+  (should (string-match-p "51;Ezettel-workspace-terminal-finished \"9\" \"\"\e"
                           (or (zettel-workspace-test-terminal--interrupt-wrapped "/bin/zsh") ""))))
 
 ;;;; ---- Running a command ----

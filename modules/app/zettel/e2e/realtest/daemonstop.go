@@ -39,7 +39,7 @@ import (
 // The warning is correct. The defect is the signal.
 //
 // `UpdateShutdownSchedule{now}` is the stop the product itself uses — it is
-// what `zettel-frontend-daemon-stop` sends from the editor.
+// what `zettel-workspace-frontend-daemon-stop` sends from the editor.
 // The daemon stops accepting work, STANDS EVERY SESSION DOWN
 // (`drain.standEverySessionDown`, then `sweepInFlightSpawns`), flushes its
 // in-flight writes and exits itself. Its successor therefore adopts nothing,
@@ -142,7 +142,7 @@ func StopDaemonOrderly(ctx context.Context, stateDir string, log func(string)) e
 		return fmt.Errorf("the daemon at %s refused the immediate shutdown: %v", addr, result.Error)
 	default:
 		// AN ANSWER THIS HARNESS CANNOT READ IS NOT AN ACCEPTANCE, the same
-		// rule `zettel-frontend-daemon-stop` applies to the same endpoint.
+		// rule `zettel-workspace-frontend-daemon-stop` applies to the same endpoint.
 		return fmt.Errorf("the daemon at %s answered the immediate shutdown with an arm this harness cannot read: %T", addr, result)
 	}
 }

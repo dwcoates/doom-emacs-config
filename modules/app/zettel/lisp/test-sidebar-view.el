@@ -216,7 +216,7 @@ Binds `records' to every central log record, as (LEVEL . TEXT), newest first."
     (zettel-workspace-test-sv--load "load-committed" "http://host.localhost:1/?sidebar=1")
     (should (equal (length (zettel-workspace-test-sv--sent "markShown")) 1))))
 
-(ert-deftest zettel-test-sv-a-committed-load-replays-the-daemon-followed ()
+(ert-deftest zettel-workspace-test-sv-a-committed-load-replays-the-daemon-followed ()
   "A load committed after a handover is pointed at the daemon followed."
   (zettel-workspace-test-sv--with-sidebar
     (setq zettel-workspace--sidebar-view-daemon-origin "http://host.localhost:2")
@@ -293,7 +293,7 @@ Binds `records' to every central log record, as (LEVEL . TEXT), newest first."
     (zettel-workspace-test-sv--load "load-committed" "https://example.com/")
     (should-not zettel-workspace-test-sv--calls)))
 
-(ert-deftest zettel-test-sv-navigating-loads-the-page-on-the-daemon-named ()
+(ert-deftest zettel-workspace-test-sv-navigating-loads-the-page-on-the-daemon-named ()
   "A reload loads the sidebar's page on the daemon named, forgetting the one
 followed."
   (zettel-workspace-test-sv--with-sidebar
@@ -321,7 +321,7 @@ Binds `made' to that buffer; it is killed afterwards."
        (unwind-protect
            (cl-letf (((symbol-function 'zettel-workspace--frontend-make-webview-buffer) (lambda (_url) made))
                      ;; The daemon the host and the sidebar belong on (webhost.el).
-                     ((symbol-function 'zettel-webhost-daemon-conn)
+                     ((symbol-function 'zettel-workspace-webhost-daemon-conn)
                       (lambda () (zettel-workspace-test-sv--conn "127.0.0.1:5")))
                      ((symbol-function 'zettel-workspace--frontend-owned-widget)
                       (lambda (buf) (and (buffer-live-p buf) 'sidebar-xwidget)))

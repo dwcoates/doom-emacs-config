@@ -474,7 +474,7 @@ first."
      (cl-letf (((symbol-function 'zettel-workspace-link-live) (lambda () ,link))
                ((symbol-function 'zettel-workspace-link-successor) (lambda () zettel-workspace-test-wh--successor))
                ((symbol-function 'zettel-workspace-webhost-reload)
-                (lambda () (push (zettel-webhost-daemon-conn) reloads)))
+                (lambda () (push (zettel-workspace-webhost-daemon-conn) reloads)))
                ((symbol-function 'zettel-workspace--emit-log) #'ignore)
                ((symbol-function 'zettel-workspace--emit-info)
                 (zettel-workspace-test--record-leveled-into records 'info))
@@ -515,7 +515,7 @@ on the successor."
   "With no handover standing the host belongs on the link's live primary."
   (zettel-workspace-test-wh--with-host
     ;; Act / Assert
-    (should (eq (zettel-webhost-daemon-conn) zettel-workspace-test-wh--primary))))
+    (should (eq (zettel-workspace-webhost-daemon-conn) zettel-workspace-test-wh--primary))))
 
 (ert-deftest zettel-workspace-test-wh-the-host-belongs-on-the-accepted-successor ()
   "Mid-handover the host belongs on the successor, never the daemon being left."
@@ -523,7 +523,7 @@ on the successor."
     ;; Arrange
     (setq zettel-workspace-test-wh--successor (zettel-workspace-test-wh--conn "127.0.0.1:2"))
     ;; Act / Assert
-    (should (eq (zettel-webhost-daemon-conn) zettel-workspace-test-wh--successor))))
+    (should (eq (zettel-workspace-webhost-daemon-conn) zettel-workspace-test-wh--successor))))
 
 (ert-deftest zettel-workspace-test-wh-the-host-belongs-nowhere-without-a-link ()
   "No link standing: the host belongs on no daemon."
@@ -531,7 +531,7 @@ on the successor."
     ;; Arrange
     (setq zettel-workspace-test-wh--primary nil)
     ;; Act / Assert
-    (should-not (zettel-webhost-daemon-conn))))
+    (should-not (zettel-workspace-webhost-daemon-conn))))
 
 (ert-deftest zettel-workspace-test-wh-an-answer-from-the-document-being-left-asks-for-nothing ()
   "An unknown call answered before the reloaded host loads is the old document's:
@@ -2103,7 +2103,7 @@ again."
           (zettel-workspace--webhost-url nil)
           made)
       (cl-letf (((symbol-function 'zettel-workspace-webhost-xwidget) (lambda () nil))
-                ((symbol-function 'zettel-webhost-daemon-conn)
+                ((symbol-function 'zettel-workspace-webhost-daemon-conn)
                  (lambda () (zettel-workspace-test-wh--conn "127.0.0.1:3")))
                 ((symbol-function 'zettel-workspace--webview-make-hidden)
                  (lambda (url &rest _) (setq made url) (generate-new-buffer " host-test")))

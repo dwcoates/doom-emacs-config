@@ -1579,7 +1579,7 @@ ANSWER is `reported' or `refused'.  `events' collects (report WS) and
     (should-not (buffer-live-p buf))
     (should (null (zettel-workspace--ws-get "ws1" :frontend-buffer)))))
 
-(ert-deftest zettel-test-frontend-close-panel-tells-the-daemon-first ()
+(ert-deftest zettel-workspace-test-frontend-close-panel-tells-the-daemon-first ()
   "close-panel reports the page unloading before it drops the page."
   (zettel-workspace-test-frontend--closing-panel 'reported
     ;; Act
@@ -2036,7 +2036,7 @@ accessor would not reach the code under test."
       (should (equal (zettel-workspace-frontend-webview-url "alpha")
                      "http://ws-ws-1.localhost:7777/?workspace=ws-1&dir=%2Fw%2Fone&editor=emacs-1-2.5&log_level=info")))))
 
-(ert-deftest zettel-test-frontend-url-names-this-emacs-hexified ()
+(ert-deftest zettel-workspace-test-frontend-url-names-this-emacs-hexified ()
   "The page is told which Emacs holds it, encoded, so it can name that editor
 on its own stream."
   ;; Arrange

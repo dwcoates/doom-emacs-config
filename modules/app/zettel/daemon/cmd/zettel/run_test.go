@@ -1764,7 +1764,7 @@ func TestABootRecordsALeftoverLifeLockAsADeath(t *testing.T) {
 			if err := os.MkdirAll(filepath.Join(root, "logs"), 0o755); err != nil {
 				t.Fatal(err)
 			}
-			stdio := `{"message":"x","pid":78035}` + "\npanic: boom\n\ngoroutine 1 [running]:\nzettel/internal/x.f(0x1)\n\tzettel/daemon/internal/x/x.go:9 +0x10\n"
+			stdio := `{"message":"x","pid":78035}` + "\npanic: boom\n\ngoroutine 1 [running]:\nzettel/daemon/internal/x.f(0x1)\n\tzettel/daemon/internal/x/x.go:9 +0x10\n"
 			if err := os.WriteFile(filepath.Join(root, "logs", dlog.StdioLogName), []byte(stdio), 0o644); err != nil {
 				t.Fatal(err)
 			}

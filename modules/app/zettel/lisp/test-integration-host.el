@@ -113,7 +113,7 @@ external boundaries, so each view is a live temp buffer standing for it."
 (defvar zettel-workspace-link-down-functions)
 (defvar zettel-workspace-link-handover-functions)
 (defvar zettel-workspace-link-drain-functions)
-(defvar zettel-link-no-daemon-functions)
+(defvar zettel-workspace-link-no-daemon-functions)
 (defvar zettel-workspace-link-drain)
 (defvar zettel-workspace-link-drain-segment)
 (defvar zettel-workspace-verbs-health-buffer)
@@ -157,10 +157,10 @@ accident."
 REF is bound to the WorkspaceRef the daemon minted.  The subscription is
 always cancelled afterwards — a client cancel IS the graceful close.
 No link stands in this suite, so the daemon the web view host belongs on
-\(`zettel-webhost-daemon-conn') is DAEMON, the one the workspace
+\(`zettel-workspace-webhost-daemon-conn') is DAEMON, the one the workspace
 registered on."
   (declare (indent 2) (debug (form symbolp body)))
-  `(let ((conn (zettel-workspace-connect-open (zettel-itest-daemon-address ,daemon))))
+  `(let ((conn (zettel-workspace-connect-open (zettel-workspace-itest-daemon-address ,daemon))))
      (unwind-protect
          (let ((,ref nil))
            (zettel-workspace--ws-put zettel-workspace-itest-host--ws :project-dir (zettel-workspace-itest--fixture-dir "itest-host-ws"))
@@ -172,7 +172,7 @@ registered on."
            (zettel-workspace-host-subscribe conn zettel-workspace-itest-host--ws ,ref)
            (zettel-workspace-itest--await-subscriber
             ,daemon "host" (plist-get ,ref :id))
-           (cl-letf (((symbol-function 'zettel-webhost-daemon-conn) (lambda () conn)))
+           (cl-letf (((symbol-function 'zettel-workspace-webhost-daemon-conn) (lambda () conn)))
              ,@body))
        ;; FORGET, not merely unsubscribe: host state is keyed by workspace
        ;; name and outlives a subscription by design, so leaving it behind
@@ -251,7 +251,7 @@ Streams are \"now\", never \"since\": there is no resume token, so the
 snapshot is how a fresh subscription learns the standing state."
   ;; Arrange.
   (zettel-workspace-itest--with-fake-daemon daemon
-    (let* ((conn (zettel-workspace-connect-open (zettel-itest-daemon-address daemon)))
+    (let* ((conn (zettel-workspace-connect-open (zettel-workspace-itest-daemon-address daemon)))
            (ref nil))
       (unwind-protect
           (progn
@@ -627,7 +627,7 @@ fanout §7: \"error arm → `zettel-workspace--error' and ON-DONE nil.\""
   (zettel-workspace-itest--with-fake-daemon daemon
     (zettel-workspace-itest--script daemon "RegisterWorkspace"
                               '((error . ((notAWorktree . ())))))
-    (let ((conn (zettel-workspace-connect-open (zettel-itest-daemon-address daemon)))
+    (let ((conn (zettel-workspace-connect-open (zettel-workspace-itest-daemon-address daemon)))
           (done-called nil)
           (result :never))
       (unwind-protect
@@ -768,7 +768,7 @@ standing page streams starved every later request."
           (should (equal held
                          (list (format "http://ws-%s.localhost:%s/?workspace=%s&dir=%s&editor=%s&log_level=info"
                                       (zettel-workspace--frontend-page-host-label (plist-get ref :id))
-                                      (car (last (split-string (zettel-itest-daemon-address daemon) ":")))
+                                      (car (last (split-string (zettel-workspace-itest-daemon-address daemon) ":")))
                                       (url-hexify-string (plist-get ref :id))
                                       (url-hexify-string (plist-get ref :dir))
                                       (url-hexify-string (zettel-workspace-editor-instance)))))))))))
@@ -784,7 +784,7 @@ cancelled only once the adopt succeeds."
     (zettel-workspace-itest-host--with-subscription primary ref
       (zettel-workspace-itest--with-second-daemon primary successor
         (let ((successor-conn (zettel-workspace-connect-open
-                               (zettel-itest-daemon-address successor))))
+                               (zettel-workspace-itest-daemon-address successor))))
           (unwind-protect
               (cl-letf (((symbol-function 'zettel-workspace-link-successor)
                          (lambda () successor-conn))
@@ -810,7 +810,7 @@ stream, re-subscribe on the new one."
     (zettel-workspace-itest-host--with-subscription primary ref
       (zettel-workspace-itest--with-second-daemon primary successor
         (let ((successor-conn (zettel-workspace-connect-open
-                               (zettel-itest-daemon-address successor))))
+                               (zettel-workspace-itest-daemon-address successor))))
           (unwind-protect
               (cl-letf (((symbol-function 'zettel-workspace-link-successor)
                          (lambda () successor-conn))
@@ -833,7 +833,7 @@ that — no verb announces it."
     (zettel-workspace-itest-host--with-subscription primary ref
       (zettel-workspace-itest--with-second-daemon primary successor
         (let ((successor-conn (zettel-workspace-connect-open
-                               (zettel-itest-daemon-address successor))))
+                               (zettel-workspace-itest-daemon-address successor))))
           (unwind-protect
               (cl-letf (((symbol-function 'zettel-workspace-link-successor)
                          (lambda () successor-conn))
@@ -862,7 +862,7 @@ subscriber yet, then release it and assert the re-subscribe follows."
     (zettel-workspace-itest-host--with-subscription primary ref
       (zettel-workspace-itest--with-second-daemon primary successor
         (let ((successor-conn (zettel-workspace-connect-open
-                               (zettel-itest-daemon-address successor))))
+                               (zettel-workspace-itest-daemon-address successor))))
           (unwind-protect
               (cl-letf (((symbol-function 'zettel-workspace-link-successor)
                          (lambda () successor-conn))
@@ -903,7 +903,7 @@ decoder rather than this arm."
     (zettel-workspace-itest-host--with-subscription primary ref
       (zettel-workspace-itest--with-second-daemon primary successor
         (let ((successor-conn (zettel-workspace-connect-open
-                               (zettel-itest-daemon-address successor))))
+                               (zettel-workspace-itest-daemon-address successor))))
           (unwind-protect
               (cl-letf (((symbol-function 'zettel-workspace-link-successor)
                          (lambda () successor-conn))
@@ -933,7 +933,7 @@ successor's own recorded calls, never the old daemon's."
     (zettel-workspace-itest-host--with-subscription primary ref
       (zettel-workspace-itest--with-second-daemon primary successor
         (let ((successor-conn (zettel-workspace-connect-open
-                               (zettel-itest-daemon-address successor))))
+                               (zettel-workspace-itest-daemon-address successor))))
           (unwind-protect
               (cl-letf (((symbol-function 'zettel-workspace-link-successor)
                          (lambda () successor-conn))
@@ -965,7 +965,7 @@ on the real primary connection, which forwards it to the adopting daemon
             (zettel-workspace-link-down-functions nil)
             (zettel-workspace-link-handover-functions nil)
             (zettel-workspace-link-drain-functions nil)
-            (zettel-link-no-daemon-functions nil)
+            (zettel-workspace-link-no-daemon-functions nil)
             (zettel-workspace-link-drain nil)
             (zettel-workspace-link-drain-segment nil))
         (unwind-protect
@@ -974,7 +974,7 @@ on the real primary connection, which forwards it to the adopting daemon
               (zettel-workspace-itest--await-subscriber primary "daemon")
               ;; Act: the stand-down names the shared address, then the
               ;; workspace is released.
-              (zettel-workspace-itest-host--announce primary (zettel-itest-daemon-address primary))
+              (zettel-workspace-itest-host--announce primary (zettel-workspace-itest-daemon-address primary))
               (zettel-workspace-itest--push primary "host" '((transferred . ())) (plist-get ref :id))
               ;; Assert: the adopt rides the real primary, and no second
               ;; daemon was dialed.
@@ -1150,7 +1150,7 @@ is scratch-bound, so only this scenario's reactions run."
          (zettel-workspace-link-down-functions nil)
          (zettel-workspace-link-handover-functions nil)
          (zettel-workspace-link-drain-functions nil)
-         (zettel-link-no-daemon-functions nil)
+         (zettel-workspace-link-no-daemon-functions nil)
          (zettel-workspace-link-drain nil)
          (zettel-workspace-link-drain-segment nil))
      (unwind-protect
@@ -1168,7 +1168,7 @@ per-workspace fan-out are only observable with a second workspace in the
 picture: with one, a broadcast implementation is indistinguishable from a
 targeted one."
   (declare (indent 3) (debug (form symbolp symbolp body)))
-  `(let ((conn (zettel-workspace-connect-open (zettel-itest-daemon-address ,daemon)))
+  `(let ((conn (zettel-workspace-connect-open (zettel-workspace-itest-daemon-address ,daemon)))
          (ws-b (concat zettel-workspace-itest-host--ws "-b")))
      (unwind-protect
          (let ((,ref-a nil) (,ref-b nil))
@@ -1200,7 +1200,7 @@ host\='s adopt waits on nothing Emacs produces."
     (zettel-workspace-itest-host--with-subscription primary ref
       (zettel-workspace-itest--with-second-daemon primary successor
         (let ((successor-conn (zettel-workspace-connect-open
-                               (zettel-itest-daemon-address successor)))
+                               (zettel-workspace-itest-daemon-address successor)))
               (reloaded nil))
           (unwind-protect
               (cl-letf (((symbol-function 'zettel-workspace-link-successor)
@@ -1249,7 +1249,7 @@ from the daemon still serving them."
     (zettel-workspace-itest-host--with-two-subscriptions primary ref-a ref-b
       (zettel-workspace-itest--with-second-daemon primary successor
         (let ((successor-conn (zettel-workspace-connect-open
-                               (zettel-itest-daemon-address successor))))
+                               (zettel-workspace-itest-daemon-address successor))))
           (unwind-protect
               (cl-letf (((symbol-function 'zettel-workspace-link-successor)
                          (lambda () successor-conn))
@@ -1541,7 +1541,7 @@ is useless without its `registry_dir'."
     (zettel-workspace-itest-host--with-subscription primary ref
       (zettel-workspace-itest--with-second-daemon primary successor
         (let ((successor-conn (zettel-workspace-connect-open
-                               (zettel-itest-daemon-address successor))))
+                               (zettel-workspace-itest-daemon-address successor))))
           (unwind-protect
               (cl-letf (((symbol-function 'zettel-workspace-link-successor)
                          (lambda () successor-conn))
@@ -1610,7 +1610,7 @@ successor stream makes it, and the assertions read the walk\='s end."
     (zettel-workspace-itest-host--with-subscription primary ref
       (zettel-workspace-itest--with-second-daemon primary successor
         (let* ((successor-conn (zettel-workspace-connect-open
-                                (zettel-itest-daemon-address successor)))
+                                (zettel-workspace-itest-daemon-address successor)))
                (standing successor-conn)
                (conn-at-reload nil)
                (zettel-workspace-connect-unary-timeout-seconds 0.3)
@@ -1657,7 +1657,7 @@ instead."
   ;; Arrange.
   (zettel-workspace-itest--with-fake-daemon daemon
     (zettel-workspace-itest--gate daemon "RegisterWorkspace")
-    (let ((conn (zettel-workspace-connect-open (zettel-itest-daemon-address daemon)))
+    (let ((conn (zettel-workspace-connect-open (zettel-workspace-itest-daemon-address daemon)))
           (done-called nil) (result :never)
           (zettel-workspace-connect-unary-timeout-seconds 0.3))
       (unwind-protect
@@ -1685,7 +1685,7 @@ still go through."
   ;; Arrange.
   (zettel-workspace-itest--with-fake-daemon daemon
     (let ((ws-no-dir (concat zettel-workspace-itest-host--ws "-no-dir"))
-          (conn (zettel-workspace-connect-open (zettel-itest-daemon-address daemon))))
+          (conn (zettel-workspace-connect-open (zettel-workspace-itest-daemon-address daemon))))
       (unwind-protect
           (progn
             (zettel-workspace--ws-put zettel-workspace-itest-host--ws :project-dir (zettel-workspace-itest--fixture-dir "itest-host-ws"))
@@ -1713,7 +1713,7 @@ it."
     (zettel-workspace-itest--script daemon "RegisterWorkspaces"
                               `((outcomes . [((dir . ,(zettel-workspace-itest--fixture-dir "itest-host-ws"))
                                               (refused . ((notAWorktree . ()))))])))
-    (let ((conn (zettel-workspace-connect-open (zettel-itest-daemon-address daemon))))
+    (let ((conn (zettel-workspace-connect-open (zettel-workspace-itest-daemon-address daemon))))
       (unwind-protect
           (progn
             (zettel-workspace--ws-put zettel-workspace-itest-host--ws :project-dir (zettel-workspace-itest--fixture-dir "itest-host-ws"))
@@ -1739,7 +1739,7 @@ on every relaunch."
     (zettel-workspace-itest-host--with-subscription primary _ref
       (zettel-workspace-itest--with-second-daemon primary successor
         (let ((fresh (zettel-workspace-connect-open
-                      (zettel-itest-daemon-address successor)))
+                      (zettel-workspace-itest-daemon-address successor)))
               (navigated nil)
               (host-moved nil)
               (calls-moved nil))
@@ -1749,7 +1749,7 @@ on every relaunch."
                            (lambda (_widget url) (push url host-moved)))
                           ((symbol-function 'zettel-workspace--frontend-webview-execute-script-value)
                            (lambda (_widget script _callback)
-                             (when-let ((origin (zettel-itest-host--set-daemon-origin script)))
+                             (when-let ((origin (zettel-workspace-itest-host--set-daemon-origin script)))
                                (push origin calls-moved))))
                           ((symbol-function 'zettel-workspace--call-in-background-workspace)
                            (lambda (_ws fn) (funcall fn))))
@@ -1820,7 +1820,7 @@ stands, the very next select must find it there rather than staying
 skipped forever."
   ;; Arrange.
   (zettel-workspace-itest--with-fake-daemon daemon
-    (let ((conn (zettel-workspace-connect-open (zettel-itest-daemon-address daemon)))
+    (let ((conn (zettel-workspace-connect-open (zettel-workspace-itest-daemon-address daemon)))
           (ref nil))
       (unwind-protect
           (progn
@@ -2100,7 +2100,7 @@ touched."
     (zettel-workspace-itest-host--with-two-subscriptions primary ref-a ref-b
       (zettel-workspace-itest--with-second-daemon primary successor
         (let ((successor-conn (zettel-workspace-connect-open
-                               (zettel-itest-daemon-address successor))))
+                               (zettel-workspace-itest-daemon-address successor))))
           (unwind-protect
               (cl-letf (((symbol-function 'zettel-workspace-link-successor)
                          (lambda () successor-conn))
@@ -2166,7 +2166,7 @@ adopts on the primary link."
      (zettel-workspace-itest--script
       ,primary "SelectWorkspace"
       `((error . ((transferringAway
-                   . ((address . ,(zettel-itest-daemon-address ,primary))))))))
+                   . ((address . ,(zettel-workspace-itest-daemon-address ,primary))))))))
      (zettel-workspace-host-select zettel-workspace-itest-host--ws)
      (zettel-workspace-itest--await-log ,primary "elisp.host.transferring-away" "info")
      ,@body))
@@ -2189,11 +2189,11 @@ it."
       (zettel-workspace-itest--with-second-daemon primary successor
         ;; Act.
         (zettel-workspace-itest-host--announce
-         primary (zettel-itest-daemon-address successor))
+         primary (zettel-workspace-itest-daemon-address successor))
         ;; Assert.
         (zettel-workspace-itest--wait-until #'zettel-workspace-link-successor nil
                                       "the announced successor to be ACCEPTED")
-        (should (equal (zettel-itest-daemon-address successor)
+        (should (equal (zettel-workspace-itest-daemon-address successor)
                        (zettel-workspace-connect-connection-address
                         (zettel-workspace-link-successor))))
         (should-not (zettel-workspace-itest--logged-p
@@ -2212,7 +2212,7 @@ MINTED is bound to the ref the command handed to
 The landing and the projectile registration are Doom boundaries: the landing
 is recorded, never performed."
   (declare (indent 3) (debug (form symbolp symbolp body)))
-  `(let* ((conn (zettel-workspace-connect-open (zettel-itest-daemon-address ,daemon)))
+  `(let* ((conn (zettel-workspace-connect-open (zettel-workspace-itest-daemon-address ,daemon)))
           (,dir (zettel-workspace-itest--fixture-dir "itest-host-added"))
           (,minted nil))
      (make-directory ,dir t)

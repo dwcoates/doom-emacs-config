@@ -45,7 +45,7 @@
     ;; Assert
     (should (string-match-p "\\`[0-9a-f]\\{12\\}\\'" key))))
 
-(ert-deftest zettel-test-log-site-macro-site-carries-the-emacs-key ()
+(ert-deftest zettel-workspace-test-log-site-macro-site-carries-the-emacs-key ()
   "A call's site holds the key of the emacs runtime, its function and template."
   ;; Act
   (let ((site (zettel-workspace-test-log-site--site '(zettel-workspace--info nil "opened {ws}" :ws w))))

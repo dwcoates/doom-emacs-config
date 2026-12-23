@@ -1753,7 +1753,7 @@ paint a warning over a workspace that opened perfectly."
     (zettel-workspace--open-progress-finish ws)
     outcome))
 
-(defun zettel ()
+(defun zettel-workspace ()
   "Hide Zettel panels and deprio the workspace.
 If text is selected: send it directly to the agent (orthogonal to hide).
 Otherwise: hide both panels
@@ -1907,7 +1907,7 @@ If the agent isn't running, start it (same as `zettel')."
      ;; daemon's and reaches Emacs as host state, never as a local probe.
      ((not (zettel-workspace--ws-get ws :input-buffer))
       (zettel-workspace--log ws "focus-input branch=mount-panels")
-      (zettel))
+      (zettel-workspace))
      ;; Running but panels hidden — show them
      (t
       (zettel-workspace--log ws "focus-input branch=show-or-focus")

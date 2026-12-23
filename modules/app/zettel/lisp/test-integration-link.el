@@ -43,7 +43,7 @@
 (defvar zettel-workspace-link-handover-functions)
 (defvar zettel-workspace-link-drain-functions)
 (defvar zettel-workspace-link-promote-functions)
-(defvar zettel-link-no-daemon-functions)
+(defvar zettel-workspace-link-no-daemon-functions)
 (defvar zettel-workspace-link-drain)
 (defvar zettel-workspace-link-drain-segment)
 (defvar zettel-workspace-link-reconnect-interval-seconds)
@@ -78,7 +78,7 @@ loop's own timing is not what a test spends its deadline on."
          (zettel-workspace-link-down-functions nil)
          (zettel-workspace-link-handover-functions nil)
          (zettel-workspace-link-drain-functions nil)
-         (zettel-link-no-daemon-functions nil)
+         (zettel-workspace-link-no-daemon-functions nil)
          (zettel-workspace-link-drain nil)
          (zettel-workspace-link-drain-segment nil)
          (zettel-workspace-link-reconnect-interval-seconds 0.05)
@@ -179,7 +179,7 @@ input is the header block."
           (zettel-workspace-link-down-functions nil)
           (zettel-workspace-link-handover-functions nil)
           (zettel-workspace-link-drain-functions nil)
-          (zettel-link-no-daemon-functions nil)
+          (zettel-workspace-link-no-daemon-functions nil)
           (zettel-workspace-link-drain nil)
           (zettel-workspace-link-drain-segment nil)
           (zettel-workspace-link-reconnect-interval-seconds 0.05)
@@ -199,7 +199,7 @@ input is the header block."
             (should (equal 1 (length (zettel-workspace-itest--subscribers daemon "daemon")))))
         (ignore-errors (zettel-workspace-link-teardown))))))
 
-(ert-deftest zettel-itest-link-absent-daemon-runs-the-no-daemon-hooks ()
+(ert-deftest zettel-workspace-itest-link-absent-daemon-runs-the-no-daemon-hooks ()
   "No daemon.addr → the no-daemon hooks run and the link stays down.
 That absence is the legal no-daemon state; cold start hooks onto exactly
 this, and it is NOT an error."
@@ -208,7 +208,7 @@ this, and it is NOT an error."
     (delete-file (zettel-workspace-itest--addr-file
                   (zettel-workspace-itest-daemon-state-dir daemon)))
     (let* ((called nil)
-           (zettel-link-no-daemon-functions (list (lambda () (setq called t))))
+           (zettel-workspace-link-no-daemon-functions (list (lambda () (setq called t))))
            (zettel-workspace-link-up-functions nil))
       ;; Act.
       (let ((conn (zettel-workspace-link-connect)))
@@ -233,8 +233,8 @@ re-subscribes; staleness machinery (fences, boot ids) is gone."
                 (zettel-workspace-itest--await-subscriber successor "daemon")
                 (should (equal 1 (length (zettel-workspace-itest--subscribers
                                           successor "daemon"))))
-                (should-not (equal (zettel-itest-daemon-address successor)
-                                   (zettel-itest-daemon-address primary))))
+                (should-not (equal (zettel-workspace-itest-daemon-address successor)
+                                   (zettel-workspace-itest-daemon-address primary))))
             (zettel-workspace-itest--stop-daemon successor t)))))))
 
 (ert-deftest zettel-workspace-itest-link-restart-runs-the-down-then-up-hooks ()
@@ -386,7 +386,7 @@ unexpected, non-handover death)."
       (zettel-workspace-itest--with-second-daemon primary successor
         ;; Act: announce the successor — the `handover' branch.
         (zettel-workspace-itest-link--announce
-         primary (zettel-itest-daemon-address successor))
+         primary (zettel-workspace-itest-daemon-address successor))
         (zettel-workspace-itest--await-subscriber successor "daemon")
         ;; Assert (handover).
         (zettel-workspace-itest--await-log primary "elisp.link.handover-announced" "info")
@@ -415,7 +415,7 @@ it, so both connections must stand during the window."
       (zettel-workspace-itest--with-second-daemon primary successor
         ;; Act.
         (zettel-workspace-itest-link--announce
-         primary (zettel-itest-daemon-address successor))
+         primary (zettel-workspace-itest-daemon-address successor))
         ;; Assert: a WatchDaemon stream stands on BOTH instances.  The
         ;; successor is ADOPTABLE only from ACCEPTANCE, which reaches Emacs
         ;; strictly after the daemon registers the subscriber, so it is
@@ -440,7 +440,7 @@ there is no daemon-to-daemon channel, so the CLIENT is the relay."
                     (lambda (old new) (push (cons old new) handovers)))
           ;; Act.
           (zettel-workspace-itest-link--announce
-           primary (zettel-itest-daemon-address successor))
+           primary (zettel-workspace-itest-daemon-address successor))
           ;; Assert.
           (zettel-workspace-itest--wait-until (lambda () handovers) nil "the handover hooks")
           (should (eq (car (car handovers)) (zettel-workspace-link-primary)))
@@ -459,7 +459,7 @@ the actual claim."
     (zettel-workspace-itest-link--with-link primary
       (zettel-workspace-itest--with-second-daemon primary successor
         (let ((hooks nil)
-              (successor-address (zettel-itest-daemon-address successor)))
+              (successor-address (zettel-workspace-itest-daemon-address successor)))
           (zettel-workspace-itest-link--announce primary successor-address)
           (zettel-workspace-itest--await-subscriber successor "daemon")
           ;; ACCEPTANCE, NEVER A SPAWN: the connection only becomes the
@@ -844,7 +844,7 @@ link bounce.  Nothing here calls `zettel-workspace-roster-subscribe'."
       (zettel-workspace-itest--await-subscriber primary "roster")
       (zettel-workspace-itest--with-second-daemon primary successor
         (zettel-workspace-itest-link--announce
-         primary (zettel-itest-daemon-address successor))
+         primary (zettel-workspace-itest-daemon-address successor))
         (zettel-workspace-itest--await-subscriber successor "daemon")
         (zettel-workspace-itest--wait-until
          #'zettel-workspace-link-successor nil "the successor to be ACCEPTED")
@@ -946,7 +946,7 @@ editor over a daemon that is still perfectly alive."
         (let ((downs nil)
               (primary-conn nil))
           (zettel-workspace-itest-link--announce
-           primary (zettel-itest-daemon-address successor))
+           primary (zettel-workspace-itest-daemon-address successor))
           (zettel-workspace-itest--await-subscriber successor "daemon")
           (zettel-workspace-itest--wait-until
            #'zettel-workspace-link-successor nil "the successor to be ACCEPTED")
@@ -1091,7 +1091,7 @@ resubscribe); none captures the hook's own arguments or the close order."
           (let ((primary-conn (zettel-workspace-link-primary))
                 (calls nil))
             (zettel-workspace-itest-link--announce
-             primary (zettel-itest-daemon-address successor))
+             primary (zettel-workspace-itest-daemon-address successor))
             (zettel-workspace-itest--await-subscriber successor "daemon")
             (zettel-workspace-itest--wait-until
              #'zettel-workspace-link-successor nil "the successor to be ACCEPTED")
@@ -1183,7 +1183,7 @@ never sends it a clean terminal envelope, so this path has never run."
       (zettel-workspace-itest--with-second-daemon primary successor
         (let ((hooks nil))
           (zettel-workspace-itest-link--announce
-           primary (zettel-itest-daemon-address successor))
+           primary (zettel-workspace-itest-daemon-address successor))
           (zettel-workspace-itest--await-subscriber successor "daemon")
           (zettel-workspace-itest--wait-until
            #'zettel-workspace-link-successor nil "the successor to be ACCEPTED")
@@ -1214,7 +1214,7 @@ connection\" (singular)."
     (zettel-workspace-itest-link--with-link primary
       (zettel-workspace-itest--with-second-daemon primary successor
         (let ((handovers nil)
-              (address (zettel-itest-daemon-address successor)))
+              (address (zettel-workspace-itest-daemon-address successor)))
           (add-hook 'zettel-workspace-link-handover-functions
                     (lambda (old new) (push (cons old new) handovers)))
           ;; Act: announce, wait for acceptance, then announce AGAIN at the
@@ -1239,7 +1239,7 @@ abandon the first."
   (zettel-workspace-itest--with-fake-daemon primary
     (zettel-workspace-itest-link--with-link primary
       (zettel-workspace-itest--with-second-daemon primary successor
-        (let ((address (zettel-itest-daemon-address successor)))
+        (let ((address (zettel-workspace-itest-daemon-address successor)))
           (zettel-workspace-itest-link--announce primary address)
           (zettel-workspace-itest--await-subscriber successor "daemon")
           (zettel-workspace-itest--wait-until
@@ -1414,7 +1414,7 @@ scheduled push's own required field."
         (should (equal (alist-get 'elispBuild (alist-get 'emacs body))
                        (zettel-workspace-elisp-build)))))))
 
-(ert-deftest zettel-itest-link-watch-daemon-states-emacs-focus ()
+(ert-deftest zettel-workspace-itest-link-watch-daemon-states-emacs-focus ()
   "The WatchDaemon the link opens states whether Emacs is focused.
 The daemon decides every desktop banner on that focus from the stream's
 first instant.  A batch Emacs holds no window-system focus: unfocused."
@@ -1427,7 +1427,7 @@ first instant.  A batch Emacs holds no window-system focus: unfocused."
         (should (equal (alist-get 'focus (alist-get 'emacs body))
                        '((unfocused))))))))
 
-(ert-deftest zettel-itest-link-up-reports-emacs-focus ()
+(ert-deftest zettel-workspace-itest-link-up-reports-emacs-focus ()
   "Once the link stands, Emacs reports its focus to the daemon.
 Focus that moved between building the WatchDaemon request and its
 acceptance is told here, once a stream stands to own it."
@@ -1501,7 +1501,7 @@ to."
                                     nil "the reconnect loop to be armed")
       (should (timerp zettel-workspace-link--reconnect-timer)))))
 
-(ert-deftest zettel-itest-link-the-link-returns-when-a-daemon-returns ()
+(ert-deftest zettel-workspace-itest-link-the-link-returns-when-a-daemon-returns ()
   "A daemon back on the same state dir brings the link back up."
   ;; Arrange.
   (zettel-workspace-itest--with-fake-daemon primary

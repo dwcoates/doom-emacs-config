@@ -21,7 +21,7 @@
                         (file-name-directory (or load-file-name buffer-file-name)))
       nil t)
 
-(declare-function zettel-connect-read-daemon-addr "connect")
+(declare-function zettel-workspace-connect-read-daemon-addr "connect")
 (declare-function zettel-workspace-connect-daemon-addr-file "connect")
 (declare-function zettel-workspace-connect-open "connect")
 (declare-function zettel-workspace-connect-close "connect")
@@ -30,7 +30,7 @@
 (declare-function zettel-workspace-connect-stream "connect")
 (declare-function zettel-workspace-connect-stream-cancel "connect")
 
-(defconst zettel-itest-connect--watch-daemon-body
+(defconst zettel-workspace-itest-connect--watch-daemon-body
   (json-serialize '((emacs . ((elispBuild . "itest-elisp-build")
                                (focus . ((unfocused)))
                                (instance . ((value . "itest-emacs")))))))
@@ -42,15 +42,15 @@ these scenarios are about the transport, not that refusal.")
 
 ;;;; ---- Scenario 1: discovery and the unary round trip ----
 
-(ert-deftest zettel-itest-connect-reads-the-published-daemon-addr ()
+(ert-deftest zettel-workspace-itest-connect-reads-the-published-daemon-addr ()
   "Discovery reads the address the daemon published under the state root.
 COMMON.md's DAEMON ADDRESS contract: the daemon writes `127.0.0.1:<port>'
 plus a newline and every client discovers it from that file."
   ;; Arrange / Act.
   (zettel-workspace-itest--with-fake-daemon daemon
-    (let ((address (zettel-connect-read-daemon-addr)))
+    (let ((address (zettel-workspace-connect-read-daemon-addr)))
       ;; Assert.
-      (should (equal address (zettel-itest-daemon-address daemon))))))
+      (should (equal address (zettel-workspace-itest-daemon-address daemon))))))
 
 (ert-deftest zettel-workspace-itest-connect-addr-file-sits-under-the-state-root ()
   "The addr file production reads is the one the daemon wrote.
@@ -80,7 +80,7 @@ at all, or crash with an unclassified error instead of the documented
     ;; Act / Assert.
     (let ((detail
            (condition-case err
-               (progn (zettel-connect-read-daemon-addr) nil)
+               (progn (zettel-workspace-connect-read-daemon-addr) nil)
              (zettel-workspace-connect-error (cadr err)))))
       (should detail)
       ;; fanout §3: "malformed content signals `zettel-workspace-connect-error'".
@@ -94,7 +94,7 @@ Cold start depends on telling `no daemon' from `a broken daemon'."
     (delete-file (zettel-workspace-itest--addr-file
                   (zettel-workspace-itest-daemon-state-dir daemon)))
     ;; Act.
-    (let ((address (zettel-connect-read-daemon-addr)))
+    (let ((address (zettel-workspace-connect-read-daemon-addr)))
       ;; Assert.
       (should (null address)))))
 
@@ -104,7 +104,7 @@ endpoint_register_workspace.proto: the daemon normalizes, mints and
 returns; Emacs supplies only the dir."
   ;; Arrange.
   (zettel-workspace-itest--with-fake-daemon daemon
-    (let ((conn (zettel-workspace-connect-open (zettel-itest-daemon-address daemon))))
+    (let ((conn (zettel-workspace-connect-open (zettel-workspace-itest-daemon-address daemon))))
       (unwind-protect
           ;; Act.
           (let ((answer (zettel-workspace-connect-unary-sync
@@ -124,7 +124,7 @@ expecting snake_case would silently see every field as absent."
            (unhealthy `((faults . [,fault])))
            (response `((success . ((unhealthy . ,unhealthy))))))
       (zettel-workspace-itest--script daemon "SessionHealth" response))
-    (let ((conn (zettel-workspace-connect-open (zettel-itest-daemon-address daemon))))
+    (let ((conn (zettel-workspace-connect-open (zettel-workspace-itest-daemon-address daemon))))
       (unwind-protect
           ;; Act.
           (let* ((answer (zettel-workspace-connect-unary-sync
@@ -143,7 +143,7 @@ handed back verbatim — Emacs never parses or rebuilds one."
   ;; Arrange: an id with characters no client may normalize away.
   (zettel-workspace-itest--with-fake-daemon daemon
     (let ((id "ws-A_b.9-Z/x")
-          (conn (zettel-workspace-connect-open (zettel-itest-daemon-address daemon))))
+          (conn (zettel-workspace-connect-open (zettel-workspace-itest-daemon-address daemon))))
       (unwind-protect
           (progn
             ;; Act.
@@ -162,7 +162,7 @@ daemon answering, and only a transport fault is a failure."
   ;; Arrange.
   (zettel-workspace-itest--with-fake-daemon daemon
     (zettel-workspace-itest--script daemon "RegisterWorkspace" '((error . ())))
-    (let ((conn (zettel-workspace-connect-open (zettel-itest-daemon-address daemon))))
+    (let ((conn (zettel-workspace-connect-open (zettel-workspace-itest-daemon-address daemon))))
       (unwind-protect
           ;; Act.
           (let ((answer (zettel-workspace-connect-unary-sync
@@ -179,7 +179,7 @@ This is the round-trip check on elisp's encoders: the request is
 unmarshalled into the GENERATED type, so a misspelling cannot pass."
   ;; Arrange.
   (zettel-workspace-itest--with-fake-daemon daemon
-    (let ((conn (zettel-workspace-connect-open (zettel-itest-daemon-address daemon))))
+    (let ((conn (zettel-workspace-connect-open (zettel-workspace-itest-daemon-address daemon))))
       (unwind-protect
           ;; Act / Assert.
           (let ((detail
@@ -207,7 +207,7 @@ error immediately — this catches an encoder that FORGOT a field, which
 unknown-field strictness cannot see."
   ;; Arrange.
   (zettel-workspace-itest--with-fake-daemon daemon
-    (let ((conn (zettel-workspace-connect-open (zettel-itest-daemon-address daemon))))
+    (let ((conn (zettel-workspace-connect-open (zettel-workspace-itest-daemon-address daemon))))
       (unwind-protect
           ;; Act / Assert: SelectWorkspace without its workspace ref.
           (let ((detail
@@ -232,7 +232,7 @@ The integration runs are read through the production logs, so the
 discovery step must leave one."
   ;; Arrange / Act.
   (zettel-workspace-itest--with-fake-daemon daemon
-    (zettel-connect-read-daemon-addr)
+    (zettel-workspace-connect-read-daemon-addr)
     ;; Assert.
     (zettel-workspace-itest--await-log daemon "elisp.connect.daemon-addr-read" "debug")
     (should (zettel-workspace-itest--logged-p daemon "elisp.connect.daemon-addr-read" "debug"))))
@@ -246,7 +246,7 @@ kind (`:transport', `:http', ...)."
   ;; Arrange.
   (zettel-workspace-itest--with-fake-daemon daemon
     (zettel-workspace-itest--gate daemon "RegisterWorkspace")
-    (let ((conn (zettel-workspace-connect-open (zettel-itest-daemon-address daemon))))
+    (let ((conn (zettel-workspace-connect-open (zettel-workspace-itest-daemon-address daemon))))
       (unwind-protect
           ;; Act / Assert.
           (let ((detail
@@ -272,11 +272,11 @@ is swallowed without a trace in the production log."
   (zettel-workspace-itest--with-fake-daemon daemon
     (let ((pushes nil)
           (first-call t)
-          (conn (zettel-workspace-connect-open (zettel-itest-daemon-address daemon))))
+          (conn (zettel-workspace-connect-open (zettel-workspace-itest-daemon-address daemon))))
       (unwind-protect
           (progn
             (zettel-workspace-connect-stream
-             conn "WatchDaemon" zettel-itest-connect--watch-daemon-body
+             conn "WatchDaemon" zettel-workspace-itest-connect--watch-daemon-body
              (lambda (msg)
                (if first-call
                    (progn (setq first-call nil) (error "on-push boom"))
@@ -306,9 +306,9 @@ lists either subscription afterward."
   ;; Arrange.
   (zettel-workspace-itest--with-fake-daemon daemon
     (let ((outcomes-a nil) (outcomes-b nil)
-          (conn (zettel-workspace-connect-open (zettel-itest-daemon-address daemon))))
+          (conn (zettel-workspace-connect-open (zettel-workspace-itest-daemon-address daemon))))
       (zettel-workspace-connect-stream
-       conn "WatchDaemon" zettel-itest-connect--watch-daemon-body
+       conn "WatchDaemon" zettel-workspace-itest-connect--watch-daemon-body
        (lambda (_push) nil)
        (lambda (outcome) (push outcome outcomes-a)))
       (zettel-workspace-connect-stream
@@ -336,7 +336,7 @@ ON-CLOSE is a FUNCTION, not a symbol: this file is lexically bound, so a
 `symbol-value' indirection would miss the caller's `let' binding entirely
 and every close assertion would wait on a variable nothing ever wrote."
   (zettel-workspace-connect-stream
-   conn "WatchDaemon" zettel-itest-connect--watch-daemon-body
+   conn "WatchDaemon" zettel-workspace-itest-connect--watch-daemon-body
    (lambda (_push) nil)
    on-close))
 
@@ -347,7 +347,7 @@ transport failure; only a CLIENT cancel is a normal close."
   ;; Arrange.
   (zettel-workspace-itest--with-fake-daemon daemon
     (let ((outcomes nil)
-          (conn (zettel-workspace-connect-open (zettel-itest-daemon-address daemon))))
+          (conn (zettel-workspace-connect-open (zettel-workspace-itest-daemon-address daemon))))
       (unwind-protect
           (progn
             (zettel-workspace-itest-connect--watch-daemon
@@ -373,7 +373,7 @@ said why."
   ;; Arrange.
   (zettel-workspace-itest--with-fake-daemon daemon
     (let ((outcomes nil)
-          (conn (zettel-workspace-connect-open (zettel-itest-daemon-address daemon))))
+          (conn (zettel-workspace-connect-open (zettel-workspace-itest-daemon-address daemon))))
       (unwind-protect
           (progn
             (zettel-workspace-itest-connect--watch-daemon
@@ -401,7 +401,7 @@ but that policy belongs to the consumer, not to the transport."
   ;; Arrange.
   (zettel-workspace-itest--with-fake-daemon daemon
     (let ((outcomes nil)
-          (conn (zettel-workspace-connect-open (zettel-itest-daemon-address daemon))))
+          (conn (zettel-workspace-connect-open (zettel-workspace-itest-daemon-address daemon))))
       (unwind-protect
           (progn
             (zettel-workspace-itest-connect--watch-daemon
@@ -422,7 +422,7 @@ daemon observes the cancel as the subscription going away."
   ;; Arrange.
   (zettel-workspace-itest--with-fake-daemon daemon
     (let ((outcomes nil)
-          (conn (zettel-workspace-connect-open (zettel-itest-daemon-address daemon))))
+          (conn (zettel-workspace-connect-open (zettel-workspace-itest-daemon-address daemon))))
       (unwind-protect
           (let ((stream (zettel-workspace-itest-connect--watch-daemon
              conn (lambda (outcome) (push outcome outcomes)))))
@@ -445,11 +445,11 @@ but the order within one stream."
   ;; Arrange.
   (zettel-workspace-itest--with-fake-daemon daemon
     (let ((pushes nil)
-          (conn (zettel-workspace-connect-open (zettel-itest-daemon-address daemon))))
+          (conn (zettel-workspace-connect-open (zettel-workspace-itest-daemon-address daemon))))
       (unwind-protect
           (progn
             (zettel-workspace-connect-stream
-             conn "WatchDaemon" zettel-itest-connect--watch-daemon-body
+             conn "WatchDaemon" zettel-workspace-itest-connect--watch-daemon-body
              (lambda (push) (push push pushes))
              (lambda (_outcome) nil))
             (zettel-workspace-itest--await-subscriber daemon "daemon")
@@ -485,7 +485,7 @@ one, so `:code' is asserted here instead."
   ;; Arrange.
   (zettel-workspace-itest--with-fake-daemon daemon
     (let ((outcomes nil)
-          (conn (zettel-workspace-connect-open (zettel-itest-daemon-address daemon))))
+          (conn (zettel-workspace-connect-open (zettel-workspace-itest-daemon-address daemon))))
       (unwind-protect
           (progn
             ;; Act: WatchHostWorkspaceRequest with its non-optional
@@ -519,7 +519,7 @@ protocol the daemon is not obliged to answer, and neither the parsed body
 nor the verbatim raw body can see the difference."
   ;; Arrange.
   (zettel-workspace-itest--with-fake-daemon daemon
-    (let ((conn (zettel-workspace-connect-open (zettel-itest-daemon-address daemon))))
+    (let ((conn (zettel-workspace-connect-open (zettel-workspace-itest-daemon-address daemon))))
       (unwind-protect
           (progn
             ;; Act.
@@ -543,7 +543,7 @@ JSON object.  Sending the unary type on a stream is a protocol error the
 body alone cannot reveal."
   ;; Arrange.
   (zettel-workspace-itest--with-fake-daemon daemon
-    (let ((conn (zettel-workspace-connect-open (zettel-itest-daemon-address daemon))))
+    (let ((conn (zettel-workspace-connect-open (zettel-workspace-itest-daemon-address daemon))))
       (unwind-protect
           (progn
             ;; Act.
@@ -574,7 +574,7 @@ it.  The Connect error CODE and the absent subscriber are."
   ;; Arrange.
   (zettel-workspace-itest--with-fake-daemon daemon
     (let ((outcomes nil)
-          (conn (zettel-workspace-connect-open (zettel-itest-daemon-address daemon))))
+          (conn (zettel-workspace-connect-open (zettel-workspace-itest-daemon-address daemon))))
       (unwind-protect
           (progn
             ;; Act: a webapp stream, opened from Emacs's transport.
@@ -600,7 +600,7 @@ the idempotency key that makes it safe."
   ;; Arrange.
   (zettel-workspace-itest--with-fake-daemon daemon
     (zettel-workspace-itest--gate daemon "RegisterWorkspace")
-    (let ((conn (zettel-workspace-connect-open (zettel-itest-daemon-address daemon))))
+    (let ((conn (zettel-workspace-connect-open (zettel-workspace-itest-daemon-address daemon))))
       (unwind-protect
           (progn
             ;; Act: the answer is withheld past the call's own timeout.
@@ -630,7 +630,7 @@ some kind other than `:transport', or -- the fact only the fake can see --
 if the request reaches the daemon anyway."
   ;; Arrange.
   (zettel-workspace-itest--with-fake-daemon daemon
-    (let ((conn (zettel-workspace-connect-open (zettel-itest-daemon-address daemon))))
+    (let ((conn (zettel-workspace-connect-open (zettel-workspace-itest-daemon-address daemon))))
       (zettel-workspace-connect-close conn)
       ;; Act.
       (let ((detail
@@ -656,13 +656,13 @@ dead connection can never stand a subscription -- a stream that slipped
 past it would be a subscriber production believes it does not have."
   ;; Arrange.
   (zettel-workspace-itest--with-fake-daemon daemon
-    (let ((conn (zettel-workspace-connect-open (zettel-itest-daemon-address daemon))))
+    (let ((conn (zettel-workspace-connect-open (zettel-workspace-itest-daemon-address daemon))))
       (zettel-workspace-connect-close conn)
       ;; Act.
       (let ((detail
              (condition-case err
                  (progn (zettel-workspace-connect-stream
-                         conn "WatchDaemon" zettel-itest-connect--watch-daemon-body
+                         conn "WatchDaemon" zettel-workspace-itest-connect--watch-daemon-body
                          (lambda (_push) nil)
                          (lambda (_outcome) nil))
                         nil)
@@ -690,12 +690,12 @@ runs more than once, or never runs at all."
      '((drainScheduled . ((atMs . "1735689600000") (reason . ((deploy . ()))))))
      nil t)
     (let ((events nil)
-          (conn (zettel-workspace-connect-open (zettel-itest-daemon-address daemon))))
+          (conn (zettel-workspace-connect-open (zettel-workspace-itest-daemon-address daemon))))
       (unwind-protect
           (progn
             ;; Act.
             (zettel-workspace-connect-stream
-             conn "WatchDaemon" zettel-itest-connect--watch-daemon-body
+             conn "WatchDaemon" zettel-workspace-itest-connect--watch-daemon-body
              (lambda (push) (push (caar push) events))
              (lambda (_outcome) nil)
              (lambda () (push :open events)))
@@ -725,7 +725,7 @@ rediscovered: ON-OPEN alone never proves a subscription stands."
   ;; Arrange.
   (zettel-workspace-itest--with-fake-daemon daemon
     (let ((opened 0) (outcomes nil)
-          (conn (zettel-workspace-connect-open (zettel-itest-daemon-address daemon))))
+          (conn (zettel-workspace-connect-open (zettel-workspace-itest-daemon-address daemon))))
       (unwind-protect
           (progn
             ;; Act: WatchHostWorkspaceRequest with its non-optional
@@ -756,7 +756,7 @@ frame and no subscriber left behind."
   ;; Arrange.
   (zettel-workspace-itest--with-fake-daemon daemon
     (let ((opened 0) (outcomes nil)
-          (conn (zettel-workspace-connect-open (zettel-itest-daemon-address daemon))))
+          (conn (zettel-workspace-connect-open (zettel-workspace-itest-daemon-address daemon))))
       (unwind-protect
           (progn
             ;; Act: a webapp-only stream.
@@ -784,7 +784,7 @@ far from its cause.  Only the recorded HEADERS can see this; neither the
 parsed body nor the raw body can."
   ;; Arrange.
   (zettel-workspace-itest--with-fake-daemon daemon
-    (let ((conn (zettel-workspace-connect-open (zettel-itest-daemon-address daemon))))
+    (let ((conn (zettel-workspace-connect-open (zettel-workspace-itest-daemon-address daemon))))
       (unwind-protect
           (progn
             ;; Act.
@@ -805,7 +805,7 @@ framed envelope sequence has its OWN encoding headers, so the unary
 assertion does not cover it."
   ;; Arrange.
   (zettel-workspace-itest--with-fake-daemon daemon
-    (let ((conn (zettel-workspace-connect-open (zettel-itest-daemon-address daemon))))
+    (let ((conn (zettel-workspace-connect-open (zettel-workspace-itest-daemon-address daemon))))
       (unwind-protect
           (progn
             ;; Act.

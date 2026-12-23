@@ -660,12 +660,12 @@ It used to, and that made state.el a durable pointer at a conversation —
 a second authority on a question the daemon answers exactly.  When the
 pointer went stale, workspaces opened FRESH conversations over intact
 transcripts."
-  (let ((inst (make-zettel-instantiation :session-id "abc-123")))
+  (let ((inst (make-zettel-workspace-instantiation :session-id "abc-123")))
     (should-not (zettel-workspace--instantiation-to-plist inst))))
 
 (ert-deftest zettel-workspace-test-instantiation-to-plist-empty-struct ()
   "instantiation-to-plist has nothing durable to write for an empty struct."
-  (let ((inst (make-zettel-instantiation)))
+  (let ((inst (make-zettel-workspace-instantiation)))
     (should-not (zettel-workspace--instantiation-to-plist inst))))
 
 (ert-deftest zettel-workspace-test-state-file-with-root ()
@@ -731,7 +731,7 @@ never its own lookup."
 The key is still written so the persisted shape stays stable; what it used
 to carry — the vendor conversation uuid — is deliberately gone."
   (zettel-workspace-test--with-clean-state
-    (let ((bare-inst (make-zettel-instantiation :session-id "b1")))
+    (let ((bare-inst (make-zettel-workspace-instantiation :session-id "b1")))
       (zettel-workspace--ws-put "ws" :bare-metal bare-inst)
       (let ((state (zettel-workspace--collect-env-state "ws")))
         (should (plist-member state :bare-metal))
@@ -754,7 +754,7 @@ to carry — the vendor conversation uuid — is deliberately gone."
             (zettel-workspace--ws-put "ws" :project-dir tmpdir)
             (zettel-workspace--ws-put "ws" :active-env :bare-metal)
             (zettel-workspace--ws-put "ws" :bare-metal
-                                 (make-zettel-instantiation :session-id "s1"))
+                                 (make-zettel-workspace-instantiation :session-id "s1"))
             (zettel-workspace--state-save "ws")
             (let* ((file (zettel-workspace--state-file tmpdir))
                    (data (zettel-workspace--read-sexp-file file)))
@@ -779,7 +779,7 @@ realtest 5 read as an orphaned working tree the delete had left behind."
       (zettel-workspace--ws-put "ws" :project-dir tmpdir)
       (zettel-workspace--ws-put "ws" :active-env :bare-metal)
       (zettel-workspace--ws-put "ws" :bare-metal
-                          (make-zettel-instantiation :session-id "s1"))
+                          (make-zettel-workspace-instantiation :session-id "s1"))
       ;; Arrange: the workspace's directory is destroyed under it.
       (delete-directory tmpdir t)
       ;; Act
@@ -799,7 +799,7 @@ kept one worktree pinned to the wrong account across every restart."
             (zettel-workspace--ws-put "ws" :project-dir tmpdir)
             (zettel-workspace--ws-put "ws" :active-env :bare-metal)
             (zettel-workspace--ws-put "ws" :config-dir-override "/home/u/.claude-chesscom")
-            (zettel-workspace--ws-put "ws" :bare-metal (make-zettel-instantiation))
+            (zettel-workspace--ws-put "ws" :bare-metal (make-zettel-workspace-instantiation))
             (zettel-workspace--state-save "ws")
             (let ((data (zettel-workspace--read-sexp-file (zettel-workspace--state-file tmpdir))))
               (should-not (plist-member data :config-dir-override))))
@@ -814,7 +814,7 @@ kept one worktree pinned to the wrong account across every restart."
             (zettel-workspace--ws-put "ws" :project-dir tmpdir)
             (zettel-workspace--ws-put "ws" :active-env :bare-metal)
             (zettel-workspace--ws-put "ws" :priority "p1")
-            (zettel-workspace--ws-put "ws" :bare-metal (make-zettel-instantiation))
+            (zettel-workspace--ws-put "ws" :bare-metal (make-zettel-workspace-instantiation))
             (zettel-workspace--state-save "ws")
             (let* ((file (zettel-workspace--state-file tmpdir))
                    (data (zettel-workspace--read-sexp-file file)))
@@ -831,7 +831,7 @@ view time."
             (zettel-workspace--ws-put "ws" :project-dir tmpdir)
             (zettel-workspace--ws-put "ws" :active-env :bare-metal)
             (zettel-workspace--ws-put "ws" :last-viewed-at '(25000 0))
-            (zettel-workspace--ws-put "ws" :bare-metal (make-zettel-instantiation))
+            (zettel-workspace--ws-put "ws" :bare-metal (make-zettel-workspace-instantiation))
             (zettel-workspace--state-save "ws")
             (let ((data (zettel-workspace--read-sexp-file (zettel-workspace--state-file tmpdir))))
               (should (equal (plist-get data :last-viewed-at) '(25000 0)))))
@@ -846,7 +846,7 @@ save)."
           (progn
             (zettel-workspace--ws-put "ws" :project-dir tmpdir)
             (zettel-workspace--ws-put "ws" :active-env :bare-metal)
-            (zettel-workspace--ws-put "ws" :bare-metal (make-zettel-instantiation))
+            (zettel-workspace--ws-put "ws" :bare-metal (make-zettel-workspace-instantiation))
             ;; Seed a prior view time on disk; the plist carries none.
             (zettel-workspace--write-sexp-file
              (zettel-workspace--state-file tmpdir)
@@ -865,7 +865,7 @@ save)."
             (zettel-workspace--ws-put "ws" :project-dir tmpdir)
             (zettel-workspace--ws-put "ws" :active-env :bare-metal)
             (zettel-workspace--ws-put "ws" :backend 'codex)
-            (zettel-workspace--ws-put "ws" :bare-metal (make-zettel-instantiation))
+            (zettel-workspace--ws-put "ws" :bare-metal (make-zettel-workspace-instantiation))
             (zettel-workspace--state-save "ws")
             (let* ((file (zettel-workspace--state-file tmpdir))
                    (data (zettel-workspace--read-sexp-file file)))
@@ -885,7 +885,7 @@ deliberate `SPC o F' choice back to the default."
             ;; Arrange
             (zettel-workspace--ws-put "ws" :project-dir tmpdir)
             (zettel-workspace--ws-put "ws" :active-env :bare-metal)
-            (zettel-workspace--ws-put "ws" :bare-metal (make-zettel-instantiation))
+            (zettel-workspace--ws-put "ws" :bare-metal (make-zettel-workspace-instantiation))
             (zettel-workspace--ws-choose-frontend "ws" 'vterm)
             ;; Act
             (zettel-workspace--state-save "ws")
@@ -908,7 +908,7 @@ is — nothing chosen — and the workspace follows the default forward."
             ;; Arrange — the stamp exactly as `--initialize-agent' writes it.
             (zettel-workspace--ws-put "ws" :project-dir tmpdir)
             (zettel-workspace--ws-put "ws" :active-env :bare-metal)
-            (zettel-workspace--ws-put "ws" :bare-metal (make-zettel-instantiation))
+            (zettel-workspace--ws-put "ws" :bare-metal (make-zettel-workspace-instantiation))
             (zettel-workspace--ws-put "ws" :frontend 'vterm)
             ;; Act
             (zettel-workspace--state-save "ws")
@@ -930,7 +930,7 @@ session ids survive restart and switching back still resumes."
             (zettel-workspace--ws-put "ws" :backend-session-stash
                                  '(claude (:bare-metal "claude-sid"
                                            :fork-session-id nil)))
-            (zettel-workspace--ws-put "ws" :bare-metal (make-zettel-instantiation))
+            (zettel-workspace--ws-put "ws" :bare-metal (make-zettel-workspace-instantiation))
             (zettel-workspace--state-save "ws")
             (let* ((file (zettel-workspace--state-file tmpdir))
                    (data (zettel-workspace--read-sexp-file file)))
@@ -949,7 +949,7 @@ session ids survive restart and switching back still resumes."
           (progn
             (zettel-workspace--ws-put "ws" :project-dir tmpdir)
             (zettel-workspace--ws-put "ws" :active-env :bare-metal)
-            (zettel-workspace--ws-put "ws" :bare-metal (make-zettel-instantiation))
+            (zettel-workspace--ws-put "ws" :bare-metal (make-zettel-workspace-instantiation))
             (zettel-workspace--state-save "ws")
             (let* ((file (zettel-workspace--state-file tmpdir))
                    (data (zettel-workspace--read-sexp-file file)))
@@ -966,7 +966,7 @@ survives restarts."
             (zettel-workspace--ws-put "ws" :project-dir tmpdir)
             (zettel-workspace--ws-put "ws" :active-env :bare-metal)
             (zettel-workspace--ws-put "ws" :last-prompt-time 1700000000.5)
-            (zettel-workspace--ws-put "ws" :bare-metal (make-zettel-instantiation))
+            (zettel-workspace--ws-put "ws" :bare-metal (make-zettel-workspace-instantiation))
             (zettel-workspace--state-save "ws")
             (let* ((file (zettel-workspace--state-file tmpdir))
                    (data (zettel-workspace--read-sexp-file file)))
@@ -982,7 +982,7 @@ survives restarts."
             (zettel-workspace--ws-put "ws" :project-dir tmpdir)
             (zettel-workspace--ws-put "ws" :active-env :bare-metal)
             (zettel-workspace--ws-put "ws" :source-ws-dir "/tmp/source-repo/")
-            (zettel-workspace--ws-put "ws" :bare-metal (make-zettel-instantiation))
+            (zettel-workspace--ws-put "ws" :bare-metal (make-zettel-workspace-instantiation))
             (zettel-workspace--state-save "ws")
             (let* ((file (zettel-workspace--state-file tmpdir))
                    (data (zettel-workspace--read-sexp-file file)))
@@ -997,7 +997,7 @@ survives restarts."
           (progn
             (zettel-workspace--ws-put "ws" :project-dir tmpdir)
             (zettel-workspace--ws-put "ws" :active-env :bare-metal)
-            (zettel-workspace--ws-put "ws" :bare-metal (make-zettel-instantiation))
+            (zettel-workspace--ws-put "ws" :bare-metal (make-zettel-workspace-instantiation))
             (zettel-workspace--state-save "ws")
             (let* ((file (zettel-workspace--state-file tmpdir))
                    (data (zettel-workspace--read-sexp-file file)))
@@ -1015,7 +1015,7 @@ claude session never started before quit can still launch with
             (zettel-workspace--ws-put "ws" :project-dir tmpdir)
             (zettel-workspace--ws-put "ws" :active-env :bare-metal)
             (zettel-workspace--ws-put "ws" :fork-session-id "fork-sid-123")
-            (zettel-workspace--ws-put "ws" :bare-metal (make-zettel-instantiation))
+            (zettel-workspace--ws-put "ws" :bare-metal (make-zettel-workspace-instantiation))
             (zettel-workspace--state-save "ws")
             (let* ((file (zettel-workspace--state-file tmpdir))
                    (data (zettel-workspace--read-sexp-file file)))
@@ -1032,7 +1032,7 @@ survives Emacs restart."
             (zettel-workspace--ws-put "ws" :project-dir tmpdir)
             (zettel-workspace--ws-put "ws" :active-env :bare-metal)
             (zettel-workspace--ws-put "ws" :last-prompt-summary "fix login bug")
-            (zettel-workspace--ws-put "ws" :bare-metal (make-zettel-instantiation))
+            (zettel-workspace--ws-put "ws" :bare-metal (make-zettel-workspace-instantiation))
             (zettel-workspace--state-save "ws")
             (let* ((file (zettel-workspace--state-file tmpdir))
                    (data (zettel-workspace--read-sexp-file file)))
@@ -1051,7 +1051,7 @@ finishes it (which routes to `--finish-workspace')."
             (zettel-workspace--ws-put "ws" :active-env :bare-metal)
             (zettel-workspace--ws-put "ws" :merge-completed t)
             (zettel-workspace--ws-put "ws" :merge-completed-at 1234567890.0)
-            (zettel-workspace--ws-put "ws" :bare-metal (make-zettel-instantiation))
+            (zettel-workspace--ws-put "ws" :bare-metal (make-zettel-workspace-instantiation))
             (zettel-workspace--state-save "ws")
             (let* ((file (zettel-workspace--state-file tmpdir))
                    (data (zettel-workspace--read-sexp-file file)))
@@ -1071,7 +1071,7 @@ regressing to the clean :merged 🔀 badge."
             (zettel-workspace--ws-put "ws" :active-env :bare-metal)
             (zettel-workspace--ws-put "ws" :merge-completed t)
             (zettel-workspace--ws-put "ws" :merge-failed t)
-            (zettel-workspace--ws-put "ws" :bare-metal (make-zettel-instantiation))
+            (zettel-workspace--ws-put "ws" :bare-metal (make-zettel-workspace-instantiation))
             (zettel-workspace--state-save "ws")
             (let* ((file (zettel-workspace--state-file tmpdir))
                    (data (zettel-workspace--read-sexp-file file)))
@@ -1088,7 +1088,7 @@ regressing to the clean :merged 🔀 badge."
             (zettel-workspace--ws-put "ws" :project-dir tmpdir)
             (zettel-workspace--ws-put "ws" :active-env :bare-metal)
             (zettel-workspace--ws-put "ws" :worktree-p t)
-            (zettel-workspace--ws-put "ws" :bare-metal (make-zettel-instantiation))
+            (zettel-workspace--ws-put "ws" :bare-metal (make-zettel-workspace-instantiation))
             (zettel-workspace--state-save "ws")
             (let* ((file (zettel-workspace--state-file tmpdir))
                    (data (zettel-workspace--read-sexp-file file)))
@@ -1104,7 +1104,7 @@ regressing to the clean :merged 🔀 badge."
             (zettel-workspace--ws-put "ws" :project-dir tmpdir)
             (zettel-workspace--ws-put "ws" :active-env :bare-metal)
             (zettel-workspace--ws-put "ws" :repl-state :inactive)
-            (zettel-workspace--ws-put "ws" :bare-metal (make-zettel-instantiation))
+            (zettel-workspace--ws-put "ws" :bare-metal (make-zettel-workspace-instantiation))
             (zettel-workspace--state-save "ws")
             (let* ((file (zettel-workspace--state-file tmpdir))
                    (data (zettel-workspace--read-sexp-file file)))
@@ -1124,7 +1124,7 @@ user's own choice was silently overwritten on the next save."
             (zettel-workspace--ws-put "ws" :project-dir tmpdir)
             (zettel-workspace--ws-put "ws" :active-env :bare-metal)
             (zettel-workspace--ws-put "ws" :model "opus")
-            (zettel-workspace--ws-put "ws" :bare-metal (make-zettel-instantiation))
+            (zettel-workspace--ws-put "ws" :bare-metal (make-zettel-workspace-instantiation))
             (zettel-workspace--state-save "ws")
             (let* ((file (zettel-workspace--state-file tmpdir))
                    (data (zettel-workspace--read-sexp-file file)))
@@ -1139,7 +1139,7 @@ user's own choice was silently overwritten on the next save."
           (progn
             (zettel-workspace--ws-put "ws" :project-dir tmpdir)
             (zettel-workspace--ws-put "ws" :active-env :bare-metal)
-            (zettel-workspace--ws-put "ws" :bare-metal (make-zettel-instantiation))
+            (zettel-workspace--ws-put "ws" :bare-metal (make-zettel-workspace-instantiation))
             (zettel-workspace--state-save "ws")
             (let* ((file (zettel-workspace--state-file tmpdir))
                    (data (zettel-workspace--read-sexp-file file)))
@@ -1168,7 +1168,7 @@ produced the `snapshot skipped' warning twice per run."
                      (zettel-workspace-test--record-into warnings)))
             (zettel-workspace--ws-put "ws" :project-dir tmpdir)
             (zettel-workspace--ws-put "ws" :active-env :bare-metal)
-            (zettel-workspace--ws-put "ws" :bare-metal (make-zettel-instantiation))
+            (zettel-workspace--ws-put "ws" :bare-metal (make-zettel-workspace-instantiation))
             (zettel-workspace--state-save "ws")
             (should (null warnings)))
         (delete-directory tmpdir t)))))
@@ -1179,7 +1179,7 @@ produced the `snapshot skipped' warning twice per run."
   "validate-ws-env passes for well-formed workspace state."
   (zettel-workspace-test--with-clean-state
     (zettel-workspace--ws-put "ws" :active-env :bare-metal)
-    (zettel-workspace--ws-put "ws" :bare-metal (make-zettel-instantiation))
+    (zettel-workspace--ws-put "ws" :bare-metal (make-zettel-workspace-instantiation))
     ;; Should not error
     (zettel-workspace--validate-ws-env "ws")))
 
@@ -1188,20 +1188,20 @@ produced the `snapshot skipped' warning twice per run."
   (zettel-workspace-test--with-clean-state
     (zettel-workspace--ws-put "ws" :active-env :bare-metal)
     (zettel-workspace--ws-put "ws" :bare-metal
-                         (make-zettel-instantiation :session-id "abc"))
+                         (make-zettel-workspace-instantiation :session-id "abc"))
     (zettel-workspace--validate-ws-env "ws")))
 
 (ert-deftest zettel-workspace-test-validate-ws-env-invalid-active-env ()
   "validate-ws-env errors on invalid :active-env."
   (zettel-workspace-test--with-clean-state
     (zettel-workspace--ws-put "ws" :active-env :bogus)
-    (zettel-workspace--ws-put "ws" :bare-metal (make-zettel-instantiation))
+    (zettel-workspace--ws-put "ws" :bare-metal (make-zettel-workspace-instantiation))
     (should-error (zettel-workspace--validate-ws-env "ws"))))
 
 (ert-deftest zettel-workspace-test-validate-ws-env-nil-active-env ()
   "validate-ws-env errors when :active-env is nil."
   (zettel-workspace-test--with-clean-state
-    (zettel-workspace--ws-put "ws" :bare-metal (make-zettel-instantiation))
+    (zettel-workspace--ws-put "ws" :bare-metal (make-zettel-workspace-instantiation))
     (should-error (zettel-workspace--validate-ws-env "ws"))))
 
 (ert-deftest zettel-workspace-test-validate-ws-env-missing-struct ()
@@ -1216,7 +1216,7 @@ produced the `snapshot skipped' warning twice per run."
   (zettel-workspace-test--with-clean-state
     (zettel-workspace--ws-put "ws" :active-env :bare-metal)
     (zettel-workspace--ws-put "ws" :bare-metal
-                         (make-zettel-instantiation :session-id 42))
+                         (make-zettel-workspace-instantiation :session-id 42))
     (should-error (zettel-workspace--validate-ws-env "ws"))))
 
 ;;;; ---- Tests: initialize-ws-env integration ----
@@ -1433,7 +1433,7 @@ cause, and the error reaches the caller."
 
 (ert-deftest zettel-workspace-test-instantiation-to-plist-omits-start-cmd ()
   "instantiation-to-plist does NOT include start-cmd in output."
-  (let* ((inst (make-zettel-instantiation
+  (let* ((inst (make-zettel-workspace-instantiation
                 :session-id "abc"
                 :start-cmd "claude --resume"))
          (plist (zettel-workspace--instantiation-to-plist inst)))
@@ -1507,10 +1507,10 @@ A stray instantiation under the retired `:sandbox' key must not be written
 back into the state file — the serializer is keyed by the env list, not by
 whatever the workspace plist happens to carry."
   (zettel-workspace-test--with-clean-state
-    (let ((inst (make-zettel-instantiation :session-id "s1")))
+    (let ((inst (make-zettel-workspace-instantiation :session-id "s1")))
       (zettel-workspace--ws-put "ws" :sandbox inst)
       (zettel-workspace--ws-put "ws" :bare-metal
-                           (make-zettel-instantiation :session-id "b1"))
+                           (make-zettel-workspace-instantiation :session-id "b1"))
       (let ((state (zettel-workspace--collect-env-state "ws")))
         (should (plist-member state :bare-metal))
         (should-not (plist-member state :sandbox))))))
@@ -1525,7 +1525,7 @@ whatever the workspace plist happens to carry."
           (progn
             (zettel-workspace--ws-put "ws" :project-dir tmpdir)
             ;; :active-env is NOT set (defaults to nil)
-            (zettel-workspace--ws-put "ws" :bare-metal (make-zettel-instantiation))
+            (zettel-workspace--ws-put "ws" :bare-metal (make-zettel-workspace-instantiation))
             (zettel-workspace--state-save "ws")
             (let* ((file (zettel-workspace--state-file tmpdir))
                    (data (zettel-workspace--read-sexp-file file)))
@@ -1538,7 +1538,7 @@ whatever the workspace plist happens to carry."
   (zettel-workspace-test--with-clean-state
     ;; Point :project-dir to a nonexistent directory to trigger write error
     (zettel-workspace--ws-put "ws" :project-dir "/nonexistent/dir/for/test")
-    (zettel-workspace--ws-put "ws" :bare-metal (make-zettel-instantiation))
+    (zettel-workspace--ws-put "ws" :bare-metal (make-zettel-workspace-instantiation))
     ;; Should not signal an error thanks to with-error-logging
     (zettel-workspace--state-save "ws")))
 
@@ -1752,7 +1752,7 @@ existing state file is present."
           (progn
             (zettel-workspace--ws-put "ws" :project-dir tmpdir)
             (zettel-workspace--ws-put "ws" :active-env :bare-metal)
-            (zettel-workspace--ws-put "ws" :bare-metal (make-zettel-instantiation))
+            (zettel-workspace--ws-put "ws" :bare-metal (make-zettel-workspace-instantiation))
             (zettel-workspace--state-save "ws")
             (let* ((file (zettel-workspace--state-file tmpdir))
                    (data (zettel-workspace--read-sexp-file file)))
@@ -1773,7 +1773,7 @@ of stamping a fresh timestamp on every write."
              `(:project-dir ,tmpdir :created-at ,original))
             (zettel-workspace--ws-put "ws" :project-dir tmpdir)
             (zettel-workspace--ws-put "ws" :active-env :bare-metal)
-            (zettel-workspace--ws-put "ws" :bare-metal (make-zettel-instantiation))
+            (zettel-workspace--ws-put "ws" :bare-metal (make-zettel-workspace-instantiation))
             (zettel-workspace--state-save "ws")
             (let* ((file (zettel-workspace--state-file tmpdir))
                    (data (zettel-workspace--read-sexp-file file)))
@@ -1791,7 +1791,7 @@ of stamping a fresh timestamp on every write."
             (zettel-workspace--ws-put "ws" :project-dir tmpdir)
             (zettel-workspace--ws-put "ws" :active-env :bare-metal)
             (zettel-workspace--ws-put "ws" :last-killed-at killed)
-            (zettel-workspace--ws-put "ws" :bare-metal (make-zettel-instantiation))
+            (zettel-workspace--ws-put "ws" :bare-metal (make-zettel-workspace-instantiation))
             (zettel-workspace--state-save "ws")
             (let* ((file (zettel-workspace--state-file tmpdir))
                    (data (zettel-workspace--read-sexp-file file)))
@@ -1811,7 +1811,7 @@ the ws plist has no value, so non-kill saves don't clear the field."
              `(:project-dir ,tmpdir :last-killed-at ,killed))
             (zettel-workspace--ws-put "ws" :project-dir tmpdir)
             (zettel-workspace--ws-put "ws" :active-env :bare-metal)
-            (zettel-workspace--ws-put "ws" :bare-metal (make-zettel-instantiation))
+            (zettel-workspace--ws-put "ws" :bare-metal (make-zettel-workspace-instantiation))
             (zettel-workspace--state-save "ws")
             (let* ((file (zettel-workspace--state-file tmpdir))
                    (data (zettel-workspace--read-sexp-file file)))
@@ -1827,7 +1827,7 @@ been killed (both the ws plist and the existing file lack the field)."
           (progn
             (zettel-workspace--ws-put "ws" :project-dir tmpdir)
             (zettel-workspace--ws-put "ws" :active-env :bare-metal)
-            (zettel-workspace--ws-put "ws" :bare-metal (make-zettel-instantiation))
+            (zettel-workspace--ws-put "ws" :bare-metal (make-zettel-workspace-instantiation))
             (zettel-workspace--state-save "ws")
             (let* ((file (zettel-workspace--state-file tmpdir))
                    (data (zettel-workspace--read-sexp-file file)))
@@ -1874,7 +1874,7 @@ been killed (both the ws plist and the existing file lack the field)."
             (zettel-workspace--ws-put "ws" :project-dir tmpdir)
             (zettel-workspace--ws-put "ws" :active-env :bare-metal)
             (zettel-workspace--ws-put "ws" :bare-metal
-                                (make-zettel-instantiation
+                                (make-zettel-workspace-instantiation
                                  :session-id "e6cb9929-c4bd-4164-b5d1-7fd3bc743bc7"))
             ;; Act
             (zettel-workspace--state-save "ws")

@@ -340,7 +340,7 @@ STATE as of 2026-08-29 evening (tip after 6d97fe768):
   off eb2d55238). Running: red-host, red-misc, regress.
 - R-RED-MISC MERGED: roster 56/56, daemon 21/21, verbs 73/73, composer
   54/54. Production: roster `--open-tab` writes `:project-dir` from the
-  ref's dir unconditionally; `zettel-frontend-daemon-restart` sequences
+  ref's dir unconditionally; `zettel-workspace-frontend-daemon-restart` sequences
   stop ack → teardown → await daemon.addr removal → ensure (it used to
   re-adopt the departing daemon). Suite: `format-mode-line` renders empty
   in batch — the notice helper reads the `:eval` segment function; fork
@@ -536,7 +536,7 @@ are deleted by the verbs agent once verbs.el replaces them.
 - Discovery: `(zettel-workspace-connect-daemon-addr-file)` = `<state
   dir>/daemon.addr` using core.el's existing state-dir resolver
   (`$ZETTEL_STATE_DIR`, default `~/.claude-emacs`);
-  `(zettel-connect-read-daemon-addr)` → `"127.0.0.1:PORT"` or nil when
+  `(zettel-workspace-connect-read-daemon-addr)` → `"127.0.0.1:PORT"` or nil when
   the file is absent (the legal no-daemon state); malformed content signals
   `zettel-workspace-connect-error`.
 - `(zettel-workspace-connect-open ADDRESS)` → a connection object (cl-defstruct
@@ -589,7 +589,7 @@ are deleted by the verbs agent once verbs.el replaces them.
   for unary and streams alike; the same reader decodes the body under
   whichever framing the daemon chose.
 - LANDED SHAPES (rpc.el as merged): request encoders are called for EMPTY
-  request messages too (`zettel-wire-encode-watch-daemon-request`,
+  request messages too (`zettel-workspace-wire-encode-watch-daemon-request`,
   `-watch-workspace-roster-request`, `-daemon-health-request` receive nil);
   `zettel-workspace-rpc-watch-host-workspace` hands its encoder `(:workspace REF)`.
 
@@ -664,7 +664,7 @@ are deleted by the verbs agent once verbs.el replaces them.
 ## 6. daemon-link.el
 
 - `(zettel-workspace-link-connect)`: read daemon.addr; nil → run
-  `zettel-link-no-daemon-functions` (daemon.el hooks cold start) and
+  `zettel-workspace-link-no-daemon-functions` (daemon.el hooks cold start) and
   return nil; else open the conn, start WatchDaemon; on the stream's first
   successful open run `zettel-workspace-link-up-functions` with CONN.
 - `(zettel-workspace-link-primary)`, `(zettel-workspace-link-successor)`,
@@ -846,7 +846,7 @@ are deleted by the verbs agent once verbs.el replaces them.
   `zettel-oneshot-model-candidates`), `zettel-workspace-set-priority`,
   `zettel-workspace-daemon-shutdown-schedule` / `-cancel` / `-now`,
   `zettel-workspace-merge-queue-pause` / `-resume` / `-evict`,
-  `zettel-daemon-health` and `zettel-workspace-session-health` (render into
+  `zettel-workspace-daemon-health` and `zettel-workspace-session-health` (render into
   `*zettel-workspace-health*`: verdict, each fault's detail, plus the host
   stream's standing faults for the workspace).
 - worktree.el is slimmed to what has no wire successor and is blessed:
@@ -901,8 +901,8 @@ are deleted by the verbs agent once verbs.el replaces them.
 
 ## 11. daemon.el and services.el (cold start)
 
-- `(zettel-daemon-ensure &optional ON-READY)`: hooked on
-  `zettel-link-no-daemon-functions` and run at Emacs startup when
+- `(zettel-workspace-daemon-ensure &optional ON-READY)`: hooked on
+  `zettel-workspace-link-no-daemon-functions` and run at Emacs startup when
   `zettel-workspace-frontend-auto-start`. Sequence: daemon.addr present → probe
   DaemonHealth over a fresh conn; any ANSWER (healthy or unhealthy) = a
   daemon is there → adopt it (INFO `elisp.daemon.foreign-adopted` when this
@@ -910,14 +910,14 @@ are deleted by the verbs agent once verbs.el replaces them.
   WARNING); a transport failure = a stale file → WARNING
   `elisp.daemon.stale-addr`, treated as absent. Absent → build via
   `zettel-workspace-daemon-build-script` (bin/build-frontend.sh, its own
-  build-if-stale) → start `zettel-daemon-command` (default the module's
+  build-if-stale) → start `zettel-workspace-daemon-command` (default the module's
   `daemon/bin/zettel`, no argv) with `ZETTEL_STATE_DIR` exported
   explicitly → wait for daemon.addr up to `zettel-daemon-boot-timeout-
   seconds` (30) polling with a timer, no sleeps → `zettel-workspace-link-connect`.
   Build failure → `*zettel-workspace-build-frontend*` shown, WARNING, `message`,
   the mode-line segment "daemon: build failed"; no automatic retry;
-  `zettel-frontend-daemon-ensure` (interactive) retries.
-- Emacs never kills a daemon that answers. `zettel-frontend-daemon-stop`
+  `zettel-workspace-frontend-daemon-ensure` (interactive) retries.
+- Emacs never kills a daemon that answers. `zettel-workspace-frontend-daemon-stop`
   = UpdateShutdownSchedule{now, operator "emacs"}; `-restart` = stop then
   ensure. Legacy `zettel-daemon-addr`, sentinel-era expected-restart
   bookkeeping and all UDS probing die.

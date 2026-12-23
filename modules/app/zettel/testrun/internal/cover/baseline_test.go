@@ -723,8 +723,8 @@ func TestSystemLines(t *testing.T) {
 
 	// Assert
 	want := []string{
-		"zettel/daemon 60.00% of 10 statements (floor 55.00%; go: e2e only)",
 		"webapp 50.00% of 4 statements (floor 45.00%; vitest: unit; provisional: partial)",
+		"zettel/daemon 60.00% of 10 statements (floor 55.00%; go: e2e only)",
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("lines = %q, want %q", got, want)

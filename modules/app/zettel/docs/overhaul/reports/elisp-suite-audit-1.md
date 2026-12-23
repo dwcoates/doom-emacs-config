@@ -186,7 +186,7 @@ Audit complete. Sanity check: I re-read the ask (holes relative to specs, tagged
 
 82. MISSING — fanout §9 "CONN via `zettel-workspace-host-conn` (falls back to `zettel-workspace-link-primary`)" — after a transfer, assert a verb lands on the successor's `/_fake/calls`, not the primary's.
 
-83. MISSING — fanout §11 "`zettel-frontend-daemon-stop` = UpdateShutdownSchedule{now, operator "emacs"}" — invoke the command itself (not the verb) and assert the request shape.
+83. MISSING — fanout §11 "`zettel-workspace-frontend-daemon-stop` = UpdateShutdownSchedule{now, operator "emacs"}" — invoke the command itself (not the verb) and assert the request shape.
 
 **test-integration-daemon.el**
 
@@ -198,11 +198,11 @@ Audit complete. Sanity check: I re-read the ask (holes relative to specs, tagged
 
 87. MISSING — fanout §11 "wait for daemon.addr up to `zettel-workspace-daemon-boot-timeout-seconds` (30)" — a start stub that never publishes; assert the timeout is surfaced (WARNING/`message`) with no link-up and no hang beyond the deadline.
 
-88. MISSING — fanout §11 "the mode-line segment 'daemon: build failed'; no automatic retry; `zettel-frontend-daemon-ensure` (interactive) retries" — assert the segment text after a failed build, that the build stub ran exactly once, and that calling the interactive retry runs it a second time.
+88. MISSING — fanout §11 "the mode-line segment 'daemon: build failed'; no automatic retry; `zettel-workspace-frontend-daemon-ensure` (interactive) retries" — assert the segment text after a failed build, that the build stub ran exactly once, and that calling the interactive retry runs it a second time.
 
 89. MISSING — fanout §11 stale addr "treated as absent" — the stale test asserts only the WARNING and the build; also assert the start stub ran (absent means build AND start).
 
-90. MISSING — fanout §11 "`zettel-daemon-command` (default the module's `daemon/bin/zettel`, no argv)" — assert the default value's path and that the spawn passes no arguments (record `$#` in the stub).
+90. MISSING — fanout §11 "`zettel-workspace-daemon-command` (default the module's `daemon/bin/zettel`, no argv)" — assert the default value's path and that the spawn passes no arguments (record `$#` in the stub).
 
 **Cross-suite**
 

@@ -926,7 +926,7 @@ number).
 |---|---|---|---|---|
 | `zettel-workspace-itest-default-timeout` | shared default for every unadorned `wait-until`/`await-*` call | 15s | 14s | slowest healthy wait observed anywhere in the suite run was the link suite's own handover/reconnect scenarios (~4.7s); 3x ≈ 14s |
 | boot-timeout logged/surfaced (3 sites, `test-integration-daemon.el`) | `zettel-workspace-itest--wait-until` after `zettel-workspace-daemon-boot-timeout-seconds` fires | 5s | 4s | those scenarios' own boot-timeout fixtures run 1.0–2.0s; observed wait tops out at ~1.4s; 3x ≈ 4.2s |
-| restart's own ensure build/start-ran (4 sites, `test-integration-daemon.el`) | file-flag checks after a restart's cold-start ensure | 5s | 3s | the flag file is touched synchronously once `zettel-daemon-ensure` proceeds; no observed case needs more than a fraction of a second |
+| restart's own ensure build/start-ran (4 sites, `test-integration-daemon.el`) | file-flag checks after a restart's cold-start ensure | 5s | 3s | the flag file is touched synchronously once `zettel-workspace-daemon-ensure` proceeds; no observed case needs more than a fraction of a second |
 | restart-abandonment message (`test-integration-daemon.el`) | echo-area message after a refused stop | 5s | 3s | same shape as the build/start-ran checks above |
 | indicator-names-the-cause loop (`test-integration-link.el`) | per-case wait inside a `dolist` whose whole multi-case test runs in ~0.2s | 2s | 1s | still >3x any single case's real share of that 0.2s |
 | fake-daemon exit on teardown (`test-integration-helpers.el`) | `zettel-workspace-itest--stop-daemon`, runs after EVERY scenario in every suite | 5s | 5s (unchanged) | genuinely needs longer: this reclaims a REAL OS process via its own graceful-shutdown path after every single test, and a slow CI machine is exactly the case a bound exists to tolerate — a spurious failure here still falls through to `delete-process` |
@@ -1200,7 +1200,7 @@ EXECs the daemon.
 
 STOPPING IT IS STILL DELIBERATE AND STILL EMACS'S TO DO. The stop verb is
 `UpdateShutdownSchedule{now}` over the link
-(`zettel-frontend-daemon-stop`), and the restart verb sequences that
+(`zettel-workspace-frontend-daemon-stop`), and the restart verb sequences that
 stop ahead of a fresh ensure. Neither ever signalled the process object,
 so neither lost anything to the detach. Only the implicit death-on-exit is
 gone.

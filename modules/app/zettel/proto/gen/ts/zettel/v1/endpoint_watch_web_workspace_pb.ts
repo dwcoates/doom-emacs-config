@@ -100,7 +100,7 @@ export type WatchWebWorkspaceResponse = Message<"zettel.v1.WatchWebWorkspaceResp
      * the one runtime with no frame carrying a correlation identity, so a
      * browser-side ClientLog record could not be joined to the daemon session
      * it was logged against. It rides the webview's NON-DRAWN link stream
-     * rather than a frontend/v1 view because an Zettel session identity is
+     * rather than a frontend/v1 view because a Zettel session identity is
      * a vocabulary a rendering frontend does not have (failure.proto states
      * that rule), and nothing here is drawn.
      *

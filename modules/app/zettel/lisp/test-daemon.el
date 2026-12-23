@@ -222,7 +222,7 @@ a scenario names which pids are alive rather than depending on the host.")
          (zettel-workspace-test-daemon--addr-pid nil)
          (zettel-workspace-test-daemon--alive-pids nil)
          (zettel-workspace-daemon--ensure-in-flight nil))
-     (cl-letf (((symbol-function 'zettel-connect-read-daemon-addr)
+     (cl-letf (((symbol-function 'zettel-workspace-connect-read-daemon-addr)
                 (lambda () zettel-workspace-test-daemon--address))
                ((symbol-function 'zettel-workspace-connect-read-daemon-addr-pid)
                 (lambda () zettel-workspace-test-daemon--addr-pid))
@@ -269,7 +269,7 @@ a scenario names which pids are alive rather than depending on the host.")
                   (if (eq zettel-workspace-test-daemon--existing-paths t)
                       t
                     (and (member path zettel-workspace-test-daemon--existing-paths) t))))
-               ((symbol-function 'zettel-rpc-daemon-health)
+               ((symbol-function 'zettel-workspace-rpc-daemon-health)
                 (lambda (_conn _request &rest keys)
                   (setq zettel-workspace-test-daemon--health-calls
                         (1+ zettel-workspace-test-daemon--health-calls))
@@ -330,7 +330,7 @@ a scenario names which pids are alive rather than depending on the host.")
     ;; Arrange
     (setq zettel-workspace-test-daemon--address nil)
     ;; Act
-    (zettel-daemon-ensure)
+    (zettel-workspace-daemon-ensure)
     ;; Assert
     (should (equal (car zettel-workspace-test-daemon--build-runs)
                    (list zettel-workspace-daemon-build-script)))))
@@ -341,7 +341,7 @@ A wrong default path would point cold start at nothing.  The account-root
 flags are NOT part of it: `zettel-workspace-daemon--argv' appends them, so the
 binary stays overridable on its own."
   ;; Arrange / Act: the default, independent of any buffer-local override.
-  (let ((default (default-value 'zettel-daemon-command)))
+  (let ((default (default-value 'zettel-workspace-daemon-command)))
     ;; Assert
     (should (equal default
                    (list (expand-file-name "daemon/bin/zettel"
@@ -352,7 +352,7 @@ binary stays overridable on its own."
 The daemon's account resolver refuses to build without it and the process
 exits 2 before it serves, so an argv missing it never boots at all."
   ;; Arrange
-  (let ((zettel-daemon-command '("/bin/zettel"))
+  (let ((zettel-workspace-daemon-command '("/bin/zettel"))
         (zettel-workspace-daemon-default-config-dir "~/.claude")
         (zettel-workspace-daemon-multi-repo-config-dir "~/.claude-chesscom"))
     ;; Act
@@ -366,7 +366,7 @@ exits 2 before it serves, so an argv missing it never boots at all."
 The resolver requires BOTH roots: the account is determined by the
 workspace's path, so every path must have an answer."
   ;; Arrange
-  (let ((zettel-daemon-command '("/bin/zettel"))
+  (let ((zettel-workspace-daemon-command '("/bin/zettel"))
         (zettel-workspace-daemon-default-config-dir "~/.claude")
         (zettel-workspace-daemon-multi-repo-config-dir "~/.claude-chesscom"))
     ;; Act
@@ -378,7 +378,7 @@ workspace's path, so every path must have an answer."
 (ert-deftest zettel-workspace-test-daemon-argv-carries-the-metrics-root ()
   "The argv states `--metrics-root', expanded, when a metrics root is set."
   ;; Arrange
-  (let ((zettel-daemon-command '("/bin/zettel"))
+  (let ((zettel-workspace-daemon-command '("/bin/zettel"))
         (zettel-workspace-daemon-default-config-dir "/a")
         (zettel-workspace-daemon-multi-repo-config-dir "/b")
         (zettel-workspace-daemon-metrics-root "~/.cache/zettel/metrics"))
@@ -391,7 +391,7 @@ workspace's path, so every path must have an answer."
 (ert-deftest zettel-workspace-test-daemon-argv-passes-no-holder ()
   "The argv names no `--holder': the daemon takes its declared holder itself."
   ;; Arrange
-  (let ((zettel-daemon-command '("/bin/zettel"))
+  (let ((zettel-workspace-daemon-command '("/bin/zettel"))
         (zettel-workspace-daemon-default-config-dir "/a")
         (zettel-workspace-daemon-multi-repo-config-dir "/b"))
     ;; Act
@@ -402,7 +402,7 @@ workspace's path, so every path must have an answer."
 (ert-deftest zettel-workspace-test-daemon-argv-omits-a-nil-metrics-root ()
   "A nil metrics root passes no flag: the daemon runs with metrics off."
   ;; Arrange
-  (let ((zettel-daemon-command '("/bin/zettel"))
+  (let ((zettel-workspace-daemon-command '("/bin/zettel"))
         (zettel-workspace-daemon-default-config-dir "/a")
         (zettel-workspace-daemon-multi-repo-config-dir "/b")
         (zettel-workspace-daemon-metrics-root nil))
@@ -414,7 +414,7 @@ workspace's path, so every path must have an answer."
 (ert-deftest zettel-workspace-test-daemon-argv-omits-a-blank-metrics-root ()
   "A blank metrics root is no root: it passes no flag rather than an empty path."
   ;; Arrange
-  (let ((zettel-daemon-command '("/bin/zettel"))
+  (let ((zettel-workspace-daemon-command '("/bin/zettel"))
         (zettel-workspace-daemon-default-config-dir "/a")
         (zettel-workspace-daemon-multi-repo-config-dir "/b")
         (zettel-workspace-daemon-metrics-root "  "))
@@ -433,7 +433,7 @@ workspace's path, so every path must have an answer."
 (ert-deftest zettel-workspace-test-daemon-argv-keeps-the-binary-first ()
   "The base argv leads: the flags are APPENDED, never interleaved."
   ;; Arrange
-  (let ((zettel-daemon-command '("/bin/zettel"))
+  (let ((zettel-workspace-daemon-command '("/bin/zettel"))
         (zettel-workspace-daemon-default-config-dir "/a")
         (zettel-workspace-daemon-multi-repo-config-dir "/b"))
     ;; Act
@@ -480,7 +480,7 @@ ENV is an alist of (VARIABLE . VALUE) the default form reads."
 (ert-deftest zettel-workspace-test-daemon-argv-leaves-out-an-unset-work-root ()
   "With no work root set, the argv states no `--multi-repo-config-dir'."
   ;; Arrange
-  (let ((zettel-daemon-command '("/bin/zettel"))
+  (let ((zettel-workspace-daemon-command '("/bin/zettel"))
         (zettel-workspace-daemon-default-config-dir "/a")
         (zettel-workspace-daemon-multi-repo-config-dir nil)
         (zettel-workspace-daemon-metrics-root nil))
@@ -552,7 +552,7 @@ it."
       ;; Assert
       (should-not (seq-find (lambda (e) (string-prefix-p "ZETTEL_USER_ENV_FILE=" e)) env)))))
 
-(ert-deftest zettel-test-daemon-environment-names-what-emacs-states ()
+(ert-deftest zettel-workspace-test-daemon-environment-names-what-emacs-states ()
   "The variables Emacs states itself are named once, so the env file never
 overrides them."
   ;; Arrange
@@ -571,7 +571,7 @@ overrides them."
     (setq zettel-workspace-test-daemon--address nil)
     (let ((zettel-workspace-daemon-default-config-dir ""))
       ;; Act
-      (zettel-daemon-ensure)
+      (zettel-workspace-daemon-ensure)
       ;; Assert
       (should (null zettel-workspace-test-daemon--spawns)))))
 
@@ -583,7 +583,7 @@ overrides them."
     (let ((zettel-workspace-daemon-multi-repo-config-dir "  ")
           (zettel-workspace-daemon-multi-repo-root "/work"))
       ;; Act
-      (zettel-daemon-ensure)
+      (zettel-workspace-daemon-ensure)
       ;; Assert
       (should (string-match-p "--multi-repo-config-dir"
                               (or zettel-workspace-daemon-launch-failure ""))))))
@@ -604,7 +604,7 @@ overrides them."
     (setq zettel-workspace-test-daemon--address nil)
     (let ((zettel-workspace-daemon-default-config-dir ""))
       ;; Act
-      (zettel-daemon-ensure)
+      (zettel-workspace-daemon-ensure)
       ;; Assert
       (should (equal zettel-workspace-daemon-mode-line-segment "daemon: launch failed")))))
 
@@ -616,7 +616,7 @@ overrides them."
         (zettel-workspace-daemon--boot-process nil)
         (zettel-workspace-daemon--boot-continuation nil)
         (outcomes nil))
-    (cl-letf (((symbol-function 'zettel-connect-read-daemon-addr) (lambda () nil))
+    (cl-letf (((symbol-function 'zettel-workspace-connect-read-daemon-addr) (lambda () nil))
               ((symbol-function 'zettel-workspace-daemon--exited-p) (lambda (proc) (eq proc 'dead)))
               ((symbol-function 'process-exit-status) (lambda (_proc) 2))
               ((symbol-function 'zettel-workspace--frontend-run-log-tail) (lambda () "boom"))
@@ -634,7 +634,7 @@ overrides them."
         (zettel-workspace-daemon--boot-process nil)
         (zettel-workspace-daemon--boot-continuation nil)
         (zettel-workspace-daemon-launch-failure nil))
-    (cl-letf (((symbol-function 'zettel-connect-read-daemon-addr) (lambda () nil))
+    (cl-letf (((symbol-function 'zettel-workspace-connect-read-daemon-addr) (lambda () nil))
               ((symbol-function 'zettel-workspace-daemon--exited-p) (lambda (proc) (eq proc 'dead)))
               ((symbol-function 'process-exit-status) (lambda (_proc) 2))
               ((symbol-function 'zettel-workspace--frontend-run-log-tail)
@@ -656,7 +656,7 @@ overrides them."
         (zettel-workspace-daemon--boot-continuation nil)
         (zettel-workspace-daemon-launch-failure nil)
         (settled 'none))
-    (cl-letf (((symbol-function 'zettel-connect-read-daemon-addr) (lambda () nil))
+    (cl-letf (((symbol-function 'zettel-workspace-connect-read-daemon-addr) (lambda () nil))
               ((symbol-function 'zettel-workspace-daemon--exited-p) (lambda (_proc) nil))
               ((symbol-function 'run-with-timer) (lambda (&rest _) (timer-create))))
       ;; Act
@@ -679,7 +679,7 @@ because a daemon that dies with this Emacs is not a resident service."
     ;; Arrange
     (setq zettel-workspace-test-daemon--address nil)
     ;; Act
-    (zettel-daemon-ensure)
+    (zettel-workspace-daemon-ensure)
     ;; Assert
     (should (equal (car (car zettel-workspace-test-daemon--spawns))
                    (zettel-workspace-daemon--spawn-argv)))))
@@ -690,7 +690,7 @@ because a daemon that dies with this Emacs is not a resident service."
     ;; Arrange
     (setq zettel-workspace-test-daemon--address nil)
     ;; Act
-    (zettel-daemon-ensure)
+    (zettel-workspace-daemon-ensure)
     ;; Assert
     (should (member (format "ZETTEL_STATE_DIR=%s"
                             (directory-file-name (zettel-workspace--global-state-dir)))
@@ -704,7 +704,7 @@ because a daemon that dies with this Emacs is not a resident service."
     (let ((process-environment (cons "ZETTEL_STATE_DIR=/somewhere/stale"
                                      process-environment)))
       ;; Act
-      (zettel-daemon-ensure))
+      (zettel-workspace-daemon-ensure))
     ;; Assert
     (should (= 1 (seq-count (lambda (entry)
                               (string-prefix-p "ZETTEL_STATE_DIR=" entry))
@@ -716,7 +716,7 @@ because a daemon that dies with this Emacs is not a resident service."
     ;; Arrange
     (setq zettel-workspace-test-daemon--address nil)
     ;; Act
-    (zettel-daemon-ensure)
+    (zettel-workspace-daemon-ensure)
     ;; Assert
     (should (eq (cdr (car zettel-workspace-test-daemon--timers))
                 #'zettel-workspace-daemon--boot-tick))))
@@ -726,7 +726,7 @@ because a daemon that dies with this Emacs is not a resident service."
   (zettel-workspace-test-daemon--with-harness
     ;; Arrange
     (setq zettel-workspace-test-daemon--address nil)
-    (zettel-daemon-ensure)
+    (zettel-workspace-daemon-ensure)
     (setq zettel-workspace-test-daemon--address "127.0.0.1:9001")
     ;; Act
     (zettel-workspace-daemon--boot-tick)
@@ -741,7 +741,7 @@ at all and the log cannot say whose daemon the session attached to."
   (zettel-workspace-test-daemon--with-harness
     ;; Arrange
     (setq zettel-workspace-test-daemon--address nil)
-    (zettel-daemon-ensure)
+    (zettel-workspace-daemon-ensure)
     (setq zettel-workspace-test-daemon--address "127.0.0.1:9001"
           zettel-workspace--frontend-daemon-process 'the-daemon-process)
     (cl-letf (((symbol-function 'process-live-p)
@@ -759,7 +759,7 @@ path asks."
   (zettel-workspace-test-daemon--with-harness
     ;; Arrange
     (setq zettel-workspace-test-daemon--address nil)
-    (zettel-daemon-ensure)
+    (zettel-workspace-daemon-ensure)
     (setq zettel-workspace-test-daemon--address "127.0.0.1:9001"
           zettel-workspace--frontend-daemon-process nil)
     ;; Act
@@ -772,7 +772,7 @@ path asks."
   (zettel-workspace-test-daemon--with-harness
     ;; Arrange
     (setq zettel-workspace-test-daemon--address nil)
-    (zettel-daemon-ensure)
+    (zettel-workspace-daemon-ensure)
     (setq zettel-workspace-daemon--boot-deadline (- (float-time) 1))
     ;; Act
     (zettel-workspace-daemon--boot-tick)
@@ -785,7 +785,7 @@ path asks."
     ;; Arrange
     (let ((outcome :unset))
       (setq zettel-workspace-test-daemon--address nil)
-      (zettel-daemon-ensure (lambda (conn) (setq outcome conn)))
+      (zettel-workspace-daemon-ensure (lambda (conn) (setq outcome conn)))
       (setq zettel-workspace-daemon--boot-deadline (- (float-time) 1))
       ;; Act
       (zettel-workspace-daemon--boot-tick)
@@ -799,7 +799,7 @@ path asks."
     (setq zettel-workspace-test-daemon--address nil
           zettel-workspace-test-daemon--existing-paths (list zettel-workspace-daemon-build-script))
     ;; Act
-    (zettel-daemon-ensure)
+    (zettel-workspace-daemon-ensure)
     ;; Assert
     (should (null zettel-workspace-test-daemon--spawns))))
 
@@ -812,7 +812,7 @@ path asks."
     (setq zettel-workspace-test-daemon--address nil
           zettel-workspace-test-daemon--build-exit 2)
     ;; Act
-    (zettel-daemon-ensure)
+    (zettel-workspace-daemon-ensure)
     ;; Assert
     (should (null zettel-workspace-test-daemon--spawns))))
 
@@ -823,7 +823,7 @@ path asks."
     (setq zettel-workspace-test-daemon--address nil
           zettel-workspace-test-daemon--build-exit 2)
     ;; Act
-    (zettel-daemon-ensure)
+    (zettel-workspace-daemon-ensure)
     ;; Assert
     (should (member zettel-workspace-daemon-build-buffer
                     (mapcar #'buffer-name zettel-workspace-test--popups-shown)))))
@@ -835,7 +835,7 @@ path asks."
     (setq zettel-workspace-test-daemon--address nil
           zettel-workspace-test-daemon--build-exit 2)
     ;; Act
-    (zettel-daemon-ensure)
+    (zettel-workspace-daemon-ensure)
     ;; Assert
     (should (zettel-workspace-test-daemon--logged-p :warn "elisp.daemon.build-failed"))))
 
@@ -846,7 +846,7 @@ path asks."
     (setq zettel-workspace-test-daemon--address nil
           zettel-workspace-test-daemon--build-exit 2)
     ;; Act
-    (zettel-daemon-ensure)
+    (zettel-workspace-daemon-ensure)
     ;; Assert
     (should (equal zettel-workspace-daemon-mode-line-segment "daemon: build failed"))))
 
@@ -857,7 +857,7 @@ path asks."
     (setq zettel-workspace-test-daemon--address nil
           zettel-workspace-test-daemon--build-exit 2)
     ;; Act
-    (zettel-daemon-ensure)
+    (zettel-workspace-daemon-ensure)
     ;; Assert
     (should (= (length zettel-workspace-test-daemon--build-runs) 1))))
 
@@ -872,7 +872,7 @@ FAILURE, and it is gone from both the state and the text."
           zettel-workspace-daemon-build-failure "an earlier failure"
           zettel-workspace-daemon-mode-line-segment "daemon: build failed")
     ;; Act
-    (zettel-daemon-ensure)
+    (zettel-workspace-daemon-ensure)
     ;; Assert
     (should (null zettel-workspace-daemon-build-failure))
     (should-not (equal zettel-workspace-daemon-mode-line-segment "daemon: build failed"))))
@@ -884,7 +884,7 @@ FAILURE, and it is gone from both the state and the text."
     (setq zettel-workspace-test-daemon--address nil
           zettel-workspace-test-daemon--existing-paths nil)
     ;; Act
-    (zettel-daemon-ensure)
+    (zettel-workspace-daemon-ensure)
     ;; Assert
     (should (zettel-workspace-test-daemon--logged-p
              :error "elisp.daemon.build-script-missing"))))
@@ -897,7 +897,7 @@ FAILURE, and it is gone from both the state and the text."
     ;; Arrange
     (setq zettel-workspace-test-daemon--address "127.0.0.1:9001")
     ;; Act
-    (zettel-daemon-ensure)
+    (zettel-workspace-daemon-ensure)
     ;; Assert
     (should (null zettel-workspace-test-daemon--spawns))))
 
@@ -907,7 +907,7 @@ FAILURE, and it is gone from both the state and the text."
     ;; Arrange
     (setq zettel-workspace-test-daemon--address "127.0.0.1:9001")
     ;; Act
-    (zettel-daemon-ensure)
+    (zettel-workspace-daemon-ensure)
     ;; Assert
     (should (null zettel-workspace-test-daemon--build-runs))))
 
@@ -917,7 +917,7 @@ FAILURE, and it is gone from both the state and the text."
     ;; Arrange
     (setq zettel-workspace-test-daemon--address "127.0.0.1:9001")
     ;; Act
-    (zettel-daemon-ensure)
+    (zettel-workspace-daemon-ensure)
     ;; Assert
     (should (= zettel-workspace-test-daemon--link-connect-calls 1))))
 
@@ -928,7 +928,7 @@ FAILURE, and it is gone from both the state and the text."
     (setq zettel-workspace-test-daemon--address "127.0.0.1:9001"
           zettel-workspace--frontend-daemon-process nil)
     ;; Act
-    (zettel-daemon-ensure)
+    (zettel-workspace-daemon-ensure)
     ;; Assert
     (should (zettel-workspace-test-daemon--logged-p :info "elisp.daemon.foreign-adopted"))))
 
@@ -944,7 +944,7 @@ stubbed too, which is the only external thing about this branch."
     (cl-letf (((symbol-function 'process-live-p)
                (lambda (object) (eq object 'the-daemon-process))))
       ;; Act
-      (zettel-daemon-ensure)
+      (zettel-workspace-daemon-ensure)
       ;; Assert
       (should-not (zettel-workspace-test-daemon--logged-p
                    :info "elisp.daemon.foreign-adopted")))))
@@ -957,7 +957,7 @@ stubbed too, which is the only external thing about this branch."
     (cl-letf (((symbol-function 'zettel-workspace--frontend-artifact-exists-p)
                (lambda (_path) (error "the build boundary exploded"))))
       ;; Act
-      (should-error (zettel-daemon-ensure))
+      (should-error (zettel-workspace-daemon-ensure))
       ;; Assert
       (should-not zettel-workspace-daemon--ensure-in-flight))))
 
@@ -969,7 +969,7 @@ stubbed too, which is the only external thing about this branch."
     (cl-letf (((symbol-function 'zettel-workspace--frontend-artifact-exists-p)
                (lambda (_path) (error "the build boundary exploded"))))
       ;; Act
-      (should-error (zettel-daemon-ensure))
+      (should-error (zettel-workspace-daemon-ensure))
       ;; Assert
       (should (zettel-workspace-test-daemon--logged-p :error "elisp.daemon.ensure-failed")))))
 
@@ -984,7 +984,7 @@ stubbed too, which is the only external thing about this branch."
                                              :value (list :faults
                                                           (list (list :detail "store unreachable")))))))
     ;; Act
-    (zettel-daemon-ensure)
+    (zettel-workspace-daemon-ensure)
     ;; Assert
     (should (null zettel-workspace-test-daemon--spawns))))
 
@@ -999,7 +999,7 @@ stubbed too, which is the only external thing about this branch."
                                              :value (list :faults
                                                           (list (list :detail "store unreachable")))))))
     ;; Act
-    (zettel-daemon-ensure)
+    (zettel-workspace-daemon-ensure)
     ;; Assert
     (should (zettel-workspace-test-daemon--logged-p :warn "elisp.daemon.adopted-unhealthy"))))
 
@@ -1015,7 +1015,7 @@ stubbed too, which is the only external thing about this branch."
                                                           (list (list :detail "store unreachable")))))))
     (with-current-buffer (get-buffer-create "*zettel-workspace-health*") (erase-buffer))
     ;; Act
-    (zettel-daemon-ensure)
+    (zettel-workspace-daemon-ensure)
     ;; Assert
     (should (string-search "store unreachable"
                            (with-current-buffer "*zettel-workspace-health*" (buffer-string))))))
@@ -1028,7 +1028,7 @@ stubbed too, which is the only external thing about this branch."
           zettel-workspace-test-daemon--health-answer
           (list :response (list :arm :error :value nil)))
     ;; Act
-    (zettel-daemon-ensure)
+    (zettel-workspace-daemon-ensure)
     ;; Assert
     (should (null zettel-workspace-test-daemon--spawns))))
 
@@ -1042,7 +1042,7 @@ stubbed too, which is the only external thing about this branch."
           zettel-workspace-test-daemon--health-answer
           (list :failure (list :kind :transport :message "connection refused")))
     ;; Act
-    (zettel-daemon-ensure)
+    (zettel-workspace-daemon-ensure)
     ;; Assert
     (should (zettel-workspace-test-daemon--logged-p :warn "elisp.daemon.stale-addr"))))
 
@@ -1054,7 +1054,7 @@ stubbed too, which is the only external thing about this branch."
           zettel-workspace-test-daemon--health-answer
           (list :failure (list :kind :transport :message "connection refused")))
     ;; Act
-    (zettel-daemon-ensure)
+    (zettel-workspace-daemon-ensure)
     ;; Assert
     (should zettel-workspace-test-daemon--spawns)))
 
@@ -1067,7 +1067,7 @@ stubbed too, which is the only external thing about this branch."
           zettel-workspace-test-daemon--health-answer
           (list :failure (list :kind :transport :message "connection refused")))
     ;; Act
-    (zettel-daemon-ensure)
+    (zettel-workspace-daemon-ensure)
     ;; Assert
     (should-not (file-exists-p zettel-workspace-test-daemon--addr-file))))
 
@@ -1080,7 +1080,7 @@ stubbed too, which is the only external thing about this branch."
           zettel-workspace-test-daemon--health-answer
           (list :failure (list :kind :transport :message "connection refused")))
     ;; Act
-    (zettel-daemon-ensure)
+    (zettel-workspace-daemon-ensure)
     ;; Assert
     (should (zettel-workspace-test-daemon--logged-p
              :info "elisp.daemon.stale-addr-removed"))))
@@ -1095,7 +1095,7 @@ the spawn, called the daemon booted, and linked to a refused port."
           zettel-workspace-test-daemon--health-answer
           (list :failure (list :kind :transport :message "connection refused")))
     ;; Act
-    (zettel-daemon-ensure)
+    (zettel-workspace-daemon-ensure)
     ;; Assert: the ensure did not settle on the dead address.
     (should (= zettel-workspace-test-daemon--link-connect-calls 0))))
 
@@ -1107,7 +1107,7 @@ the spawn, called the daemon booted, and linked to a refused port."
           zettel-workspace-test-daemon--health-answer
           (list :failure (list :kind :transport :message "connection refused")))
     ;; Act
-    (zettel-daemon-ensure)
+    (zettel-workspace-daemon-ensure)
     ;; Assert
     (should (zettel-workspace-test-daemon--logged-p
              :info "elisp.daemon.boot-addr-rejected"))))
@@ -1121,7 +1121,7 @@ pid, so its advertisement is never the one refused."
     (setq zettel-workspace-test-daemon--address "127.0.0.1:9001"
           zettel-workspace-test-daemon--health-answer
           (list :failure (list :kind :transport :message "connection refused")))
-    (zettel-daemon-ensure)
+    (zettel-workspace-daemon-ensure)
     (setq zettel-workspace-test-daemon--address "127.0.0.1:9002"
           zettel-workspace-test-daemon--addr-pid 5151)
     ;; Act
@@ -1140,7 +1140,7 @@ pid, so its advertisement is never the one refused."
           zettel-workspace-test-daemon--addr-pid 4242
           zettel-workspace-test-daemon--alive-pids nil)
     ;; Act
-    (zettel-daemon-ensure)
+    (zettel-workspace-daemon-ensure)
     ;; Assert
     (should (zettel-workspace-test-daemon--logged-p
              :info "elisp.daemon.addr-dead-advertiser-left address=\"127.0.0.1:9001\" pid=4242"))))
@@ -1154,7 +1154,7 @@ pid, so its advertisement is never the one refused."
           zettel-workspace-test-daemon--addr-pid 4242
           zettel-workspace-test-daemon--alive-pids nil)
     ;; Act
-    (zettel-daemon-ensure)
+    (zettel-workspace-daemon-ensure)
     ;; Assert: no dial means the health probe was never asked.
     (should (= zettel-workspace-test-daemon--health-calls 0))))
 
@@ -1170,7 +1170,7 @@ pid, so its advertisement is never the one refused."
           zettel-workspace-test-daemon--health-answer
           (list :failure (list :kind :transport :message "connection refused")))
     ;; Act
-    (zettel-daemon-ensure)
+    (zettel-workspace-daemon-ensure)
     ;; Assert
     (should-not (zettel-workspace-test-daemon--logged-p :warn "elisp.daemon.stale-addr"))))
 
@@ -1184,7 +1184,7 @@ On 2026-11-21 Emacs deleted it and the new daemon never recorded the panic."
           zettel-workspace-test-daemon--addr-pid 4242
           zettel-workspace-test-daemon--alive-pids nil)
     ;; Act
-    (zettel-daemon-ensure)
+    (zettel-workspace-daemon-ensure)
     ;; Assert
     (should (file-exists-p zettel-workspace-test-daemon--addr-file))))
 
@@ -1197,7 +1197,7 @@ On 2026-11-21 Emacs deleted it and the new daemon never recorded the panic."
           zettel-workspace-test-daemon--addr-pid 4242
           zettel-workspace-test-daemon--alive-pids nil)
     ;; Act
-    (zettel-daemon-ensure)
+    (zettel-workspace-daemon-ensure)
     ;; Assert
     (should (eql zettel-workspace-daemon--boot-rejected-pid 4242))))
 
@@ -1212,7 +1212,7 @@ advertisement for 30 seconds, and logged a boot-timeout ERROR."
     (setq zettel-workspace-test-daemon--address "127.0.0.1:59704"
           zettel-workspace-test-daemon--addr-pid 78035
           zettel-workspace-test-daemon--alive-pids nil)
-    (zettel-daemon-ensure)
+    (zettel-workspace-daemon-ensure)
     (setq zettel-workspace-test-daemon--addr-pid 14617)
     ;; Act
     (zettel-workspace-daemon--boot-tick)
@@ -1322,7 +1322,7 @@ failed."
           zettel-workspace-test-daemon--health-answer
           (list :failure (list :kind :transport :message "connection refused")))
     ;; Act
-    (zettel-daemon-ensure)
+    (zettel-workspace-daemon-ensure)
     ;; Assert
     (should (file-exists-p zettel-workspace-test-daemon--addr-file))
     (should-not (zettel-workspace-test-daemon--logged-p :info "elisp.daemon.stale-addr-removed"))))
@@ -1339,7 +1339,7 @@ readiness."
           zettel-workspace-test-daemon--health-answer
           (list :failure (list :kind :transport :message "connection refused")))
     ;; Act
-    (zettel-daemon-ensure)
+    (zettel-workspace-daemon-ensure)
     ;; Assert
     (should zettel-workspace-test-daemon--spawns)
     (should (eql zettel-workspace-daemon--boot-rejected-pid 4242))))
@@ -1356,7 +1356,7 @@ readiness."
     (cl-letf (((symbol-function 'delete-file)
                (lambda (&rest _) (signal 'file-error '("Removing old name" "permission denied")))))
       ;; Act
-      (zettel-daemon-ensure))
+      (zettel-workspace-daemon-ensure))
     ;; Assert
     (should (zettel-workspace-test-daemon--logged-p :error "elisp.daemon.stale-addr-remove-failed"))))
 
@@ -1369,7 +1369,7 @@ readiness."
           zettel-workspace-test-daemon--addr-pid 4242
           zettel-workspace-test-daemon--alive-pids nil)
     ;; Act
-    (zettel-daemon-ensure)
+    (zettel-workspace-daemon-ensure)
     ;; Assert
     (should zettel-workspace-test-daemon--spawns)))
 
@@ -1384,7 +1384,7 @@ readiness."
           zettel-workspace-test-daemon--health-answer
           (list :failure (list :kind :transport :message "connection refused")))
     ;; Act
-    (zettel-daemon-ensure)
+    (zettel-workspace-daemon-ensure)
     ;; Assert
     (should (zettel-workspace-test-daemon--logged-p :warn "elisp.daemon.stale-addr"))))
 
@@ -1397,7 +1397,7 @@ readiness."
           zettel-workspace-test-daemon--addr-pid 4242
           zettel-workspace-test-daemon--alive-pids '(4242))
     ;; Act
-    (zettel-daemon-ensure)
+    (zettel-workspace-daemon-ensure)
     ;; Assert: it dialled, and it did not spawn.
     (should (= zettel-workspace-test-daemon--health-calls 1))
     (should (null zettel-workspace-test-daemon--spawns))))
@@ -1412,7 +1412,7 @@ readiness."
           zettel-workspace-test-daemon--health-answer
           (list :failure (list :kind :transport :message "connection refused")))
     ;; Act
-    (zettel-daemon-ensure)
+    (zettel-workspace-daemon-ensure)
     ;; Assert: the legacy path dials and then records the stale address.
     (should (= zettel-workspace-test-daemon--health-calls 1))
     (should (zettel-workspace-test-daemon--logged-p :warn "elisp.daemon.stale-addr"))))
@@ -1447,7 +1447,7 @@ replaces it."
   (zettel-workspace-test-daemon--with-harness
     ;; Arrange
     (setq zettel-workspace-test-daemon--address nil)
-    (zettel-daemon-ensure)
+    (zettel-workspace-daemon-ensure)
     (setq zettel-workspace-test-daemon--address "127.0.0.1:9001")
     (zettel-workspace-daemon--boot-tick)
     (zettel-workspace-test-daemon--write-addr-file "127.0.0.1:9001")
@@ -1467,7 +1467,7 @@ replaces it."
   (zettel-workspace-test-daemon--with-harness
     ;; Arrange
     (setq zettel-workspace-test-daemon--address nil)
-    (zettel-daemon-ensure)
+    (zettel-workspace-daemon-ensure)
     (setq zettel-workspace-test-daemon--address "127.0.0.1:9001")
     (zettel-workspace-daemon--boot-tick)
     (zettel-workspace-test-daemon--write-addr-file "127.0.0.1:9002")
@@ -1489,7 +1489,7 @@ replaces it."
   "The daemon obeying a shutdown this editor asked for is not a warning."
   (zettel-workspace-test-daemon--with-harness
     ;; Arrange: the editor asks, and the daemon accepts.
-    (zettel-frontend-daemon-stop)
+    (zettel-workspace-frontend-daemon-stop)
     (cl-letf (((symbol-function 'process-live-p) (lambda (_object) nil))
               ((symbol-function 'process-exit-status) (lambda (_proc) 0)))
       ;; Act
@@ -1502,7 +1502,7 @@ replaces it."
   "The requested exit is recorded ONCE, and not also at WARN."
   (zettel-workspace-test-daemon--with-harness
     ;; Arrange
-    (zettel-frontend-daemon-stop)
+    (zettel-workspace-frontend-daemon-stop)
     (cl-letf (((symbol-function 'process-live-p) (lambda (_object) nil))
               ((symbol-function 'process-exit-status) (lambda (_proc) 0)))
       ;; Act
@@ -1740,7 +1740,7 @@ promotes."
       (setq zettel-workspace-test-daemon--link-live nil
             zettel-workspace-test-daemon--address nil)
       ;; Act
-      (zettel-daemon-ensure)
+      (zettel-workspace-daemon-ensure)
       ;; Assert
       (should (zettel-workspace-test-daemon--logged-p
                :warn "elisp.daemon.exited status=0 event=finished requested=nil decided-by=next-spawn")))))
@@ -1749,7 +1749,7 @@ promotes."
   "The order is CONSUMED, so the next departure is heard in full."
   (zettel-workspace-test-daemon--with-harness
     ;; Arrange: one requested exit has already been recorded.
-    (zettel-frontend-daemon-stop)
+    (zettel-workspace-frontend-daemon-stop)
     (cl-letf (((symbol-function 'process-live-p) (lambda (_object) nil))
               ((symbol-function 'process-exit-status) (lambda (_proc) 0)))
       (zettel-workspace-daemon--sentinel 'the-daemon-process "finished\n")
@@ -1765,7 +1765,7 @@ promotes."
     ;; Arrange
     (setq zettel-workspace-test-daemon--shutdown-answer
           (list :response (list :arm :error :value nil)))
-    (zettel-frontend-daemon-stop)
+    (zettel-workspace-frontend-daemon-stop)
     (cl-letf (((symbol-function 'process-live-p) (lambda (_object) nil))
               ((symbol-function 'process-exit-status) (lambda (_proc) 0)))
       ;; Act
@@ -1780,7 +1780,7 @@ promotes."
     ;; Arrange
     (setq zettel-workspace-test-daemon--shutdown-answer
           (list :failure (list :detail "the link went away")))
-    (zettel-frontend-daemon-stop)
+    (zettel-workspace-frontend-daemon-stop)
     (cl-letf (((symbol-function 'process-live-p) (lambda (_object) nil))
               ((symbol-function 'process-exit-status) (lambda (_proc) 0)))
       ;; Act
@@ -1795,7 +1795,7 @@ promotes."
     ;; Arrange: an order stands, and a fresh daemon is then spawned.
     (setq zettel-workspace-daemon--exit-requested t
           zettel-workspace-test-daemon--address nil)
-    (zettel-daemon-ensure)
+    (zettel-workspace-daemon-ensure)
     ;; Act / Assert
     (should-not zettel-workspace-daemon--exit-requested)))
 
@@ -1814,7 +1814,7 @@ has to survive the spawn to excuse the exit it was given for."
                  'the-successor-process))
               ((symbol-function 'process-live-p) (lambda (_object) nil))
               ((symbol-function 'process-exit-status) (lambda (_proc) 0)))
-      (zettel-frontend-daemon-restart)
+      (zettel-workspace-frontend-daemon-restart)
       ;; Act: the predecessor's sentinel fires after the successor is up.
       (zettel-workspace-daemon--sentinel 'the-predecessor-process "finished\n"))
     ;; Assert: the successor really was spawned first, so the order survived it.
@@ -1829,7 +1829,7 @@ has to survive the spawn to excuse the exit it was given for."
     (setq zettel-workspace--frontend-daemon-process 'the-predecessor-process
           zettel-workspace-test-daemon--shutdown-answer
           (list :response (list :arm :error :value nil)))
-    (zettel-frontend-daemon-restart)
+    (zettel-workspace-frontend-daemon-restart)
     (cl-letf (((symbol-function 'process-live-p) (lambda (_object) nil))
               ((symbol-function 'process-exit-status) (lambda (_proc) 0)))
       ;; Act
@@ -1874,7 +1874,7 @@ The exited daemon's own address is forgotten and its file left, at INFO."
   (zettel-workspace-test-daemon--with-harness
     ;; Arrange
     (setq zettel-workspace-test-daemon--address nil)
-    (zettel-daemon-ensure)
+    (zettel-workspace-daemon-ensure)
     (setq zettel-workspace-test-daemon--address "127.0.0.1:9001")
     (zettel-workspace-daemon--boot-tick)
     (zettel-workspace-test-daemon--write-addr-file "127.0.0.1:9001")
@@ -1899,7 +1899,7 @@ The exited daemon's own address is forgotten and its file left, at INFO."
     ;; Arrange
     (setq zettel-workspace-test-daemon--link-up t)
     ;; Act
-    (zettel-daemon-ensure)
+    (zettel-workspace-daemon-ensure)
     ;; Assert
     (should (null zettel-workspace-test-daemon--build-runs))))
 
@@ -1910,7 +1910,7 @@ The exited daemon's own address is forgotten and its file left, at INFO."
     (let ((outcome :unset))
       (setq zettel-workspace-test-daemon--link-up t)
       ;; Act
-      (zettel-daemon-ensure (lambda (conn) (setq outcome conn)))
+      (zettel-workspace-daemon-ensure (lambda (conn) (setq outcome conn)))
       ;; Assert
       (should (eq outcome 'the-connection)))))
 
@@ -1921,7 +1921,7 @@ The exited daemon's own address is forgotten and its file left, at INFO."
     (setq zettel-workspace-test-daemon--address nil)
     (let ((zettel-workspace--frontend-missing :xwidget))
       ;; Act
-      (zettel-daemon-ensure)
+      (zettel-workspace-daemon-ensure)
       ;; Assert
       (should (null zettel-workspace-test-daemon--build-runs))
       (should-not zettel-workspace-daemon--ensure-in-flight))))
@@ -1933,7 +1933,7 @@ The exited daemon's own address is forgotten and its file left, at INFO."
     (let ((zettel-workspace--frontend-missing :xwidget)
           (outcome :unset))
       ;; Act
-      (zettel-daemon-ensure (lambda (conn) (setq outcome conn)))
+      (zettel-workspace-daemon-ensure (lambda (conn) (setq outcome conn)))
       ;; Assert
       (should (null outcome)))))
 
@@ -1943,7 +1943,7 @@ The exited daemon's own address is forgotten and its file left, at INFO."
     ;; Arrange
     (let ((zettel-workspace--frontend-missing :page-views))
       ;; Act
-      (zettel-daemon-ensure)
+      (zettel-workspace-daemon-ensure)
       ;; Assert
       (should (zettel-workspace-test-daemon--logged-p
                :error "elisp.frontend.link-refused operation=daemon-ensure missing=:page-views")))))
@@ -1955,7 +1955,7 @@ The exited daemon's own address is forgotten and its file left, at INFO."
     (setq zettel-workspace-test-daemon--address nil
           zettel-workspace-daemon--ensure-in-flight t)
     ;; Act
-    (zettel-daemon-ensure)
+    (zettel-workspace-daemon-ensure)
     ;; Assert
     (should (null zettel-workspace-test-daemon--spawns))))
 
@@ -1965,7 +1965,7 @@ The exited daemon's own address is forgotten and its file left, at INFO."
   "EMACS NEVER KILLS A DAEMON: the stop is UpdateShutdownSchedule{now}."
   (zettel-workspace-test-daemon--with-harness
     ;; Arrange / Act
-    (zettel-frontend-daemon-stop)
+    (zettel-workspace-frontend-daemon-stop)
     ;; Assert
     (should (eq (plist-get (plist-get (car zettel-workspace-test-daemon--shutdown-requests)
                                       :action)
@@ -1976,7 +1976,7 @@ The exited daemon's own address is forgotten and its file left, at INFO."
   "The drain reason is typed, and its operator note names this editor."
   (zettel-workspace-test-daemon--with-harness
     ;; Arrange / Act
-    (zettel-frontend-daemon-stop)
+    (zettel-workspace-frontend-daemon-stop)
     ;; Assert
     (let* ((action (plist-get (car zettel-workspace-test-daemon--shutdown-requests) :action))
            (reason (plist-get (plist-get action :value) :reason)))
@@ -1988,7 +1988,7 @@ The exited daemon's own address is forgotten and its file left, at INFO."
     ;; Arrange
     (setq zettel-workspace-test-daemon--link-conn nil)
     ;; Act
-    (zettel-frontend-daemon-stop)
+    (zettel-workspace-frontend-daemon-stop)
     ;; Assert
     (should (null zettel-workspace-test-daemon--shutdown-requests))))
 
@@ -1999,7 +1999,7 @@ The exited daemon's own address is forgotten and its file left, at INFO."
     (setq zettel-workspace-test-daemon--shutdown-answer
           (list :response (list :arm :error :value nil)))
     ;; Act
-    (zettel-frontend-daemon-stop)
+    (zettel-workspace-frontend-daemon-stop)
     ;; Assert
     (should (zettel-workspace-test-daemon--logged-p :error "elisp.daemon.stop-refused"))))
 
@@ -2009,7 +2009,7 @@ The exited daemon's own address is forgotten and its file left, at INFO."
     ;; Arrange
     (let ((outcome :unset))
       ;; Act
-      (zettel-frontend-daemon-stop (lambda (value) (setq outcome value)))
+      (zettel-workspace-frontend-daemon-stop (lambda (value) (setq outcome value)))
       ;; Assert
       (should (equal outcome '(:arm :accepted))))))
 
@@ -2021,7 +2021,7 @@ The exited daemon's own address is forgotten and its file left, at INFO."
       (setq zettel-workspace-test-daemon--shutdown-answer
             (list :failure (list :kind :transport :message "no route")))
       ;; Act
-      (zettel-frontend-daemon-stop (lambda (value) (setq outcome value)))
+      (zettel-workspace-frontend-daemon-stop (lambda (value) (setq outcome value)))
       ;; Assert
       (should (eq (plist-get outcome :arm) :not-restarted))
       (should (string-match-p "no route" (plist-get outcome :reason))))))
@@ -2067,7 +2067,7 @@ The exited daemon's own address is forgotten and its file left, at INFO."
     ;; Arrange: the daemon's process is already gone, so its claim is free.
     (setq zettel-workspace-test-daemon--boot-claim 'free)
     ;; Act
-    (zettel-frontend-daemon-restart)
+    (zettel-workspace-frontend-daemon-restart)
     ;; Assert
     (should (and zettel-workspace-test-daemon--shutdown-requests
                  zettel-workspace-test-daemon--build-runs))))
@@ -2079,7 +2079,7 @@ The exited daemon's own address is forgotten and its file left, at INFO."
     (setq zettel-workspace-test-daemon--address "127.0.0.1:9999"
           zettel-workspace-test-daemon--boot-claim 'held)
     ;; Act
-    (zettel-frontend-daemon-restart)
+    (zettel-workspace-frontend-daemon-restart)
     ;; Assert
     (should (null zettel-workspace-test-daemon--build-runs))))
 
@@ -2088,7 +2088,7 @@ The exited daemon's own address is forgotten and its file left, at INFO."
   (zettel-workspace-test-daemon--with-harness
     ;; Arrange
     (setq zettel-workspace-test-daemon--address "127.0.0.1:9999")
-    (zettel-frontend-daemon-restart)
+    (zettel-workspace-frontend-daemon-restart)
     ;; Act: the daemon's process ends, which frees the claim.
     (setq zettel-workspace-test-daemon--boot-claim 'free
           zettel-workspace-test-daemon--address nil)
@@ -2104,7 +2104,7 @@ restart destroys the daemon instead of replacing it."
   (zettel-workspace-test-daemon--with-harness
     ;; Arrange
     (setq zettel-workspace-test-daemon--address "127.0.0.1:9999")
-    (zettel-frontend-daemon-restart)
+    (zettel-workspace-frontend-daemon-restart)
     ;; Act: the address is gone but the outgoing daemon is still holding on.
     (setq zettel-workspace-test-daemon--address nil
           zettel-workspace-test-daemon--boot-claim 'held)
@@ -2116,7 +2116,7 @@ restart destroys the daemon instead of replacing it."
   "The claim asked about is THIS Emacs's state root, named on the probe."
   (zettel-workspace-test-daemon--with-harness
     ;; Arrange
-    (zettel-frontend-daemon-restart)
+    (zettel-workspace-frontend-daemon-restart)
     ;; Act
     (zettel-workspace-daemon--departure-tick)
     ;; Assert
@@ -2127,7 +2127,7 @@ restart destroys the daemon instead of replacing it."
   "A claim that could not be decided is NOT a free one."
   (zettel-workspace-test-daemon--with-harness
     ;; Arrange
-    (zettel-frontend-daemon-restart)
+    (zettel-workspace-frontend-daemon-restart)
     ;; Act
     (setq zettel-workspace-test-daemon--boot-claim 'undecided)
     (zettel-workspace-daemon--departure-tick)
@@ -2138,7 +2138,7 @@ restart destroys the daemon instead of replacing it."
   "The undecidable claim is surfaced, never silently waited out."
   (zettel-workspace-test-daemon--with-harness
     ;; Arrange
-    (zettel-frontend-daemon-restart)
+    (zettel-workspace-frontend-daemon-restart)
     ;; Act
     (setq zettel-workspace-test-daemon--boot-claim 'undecided)
     (zettel-workspace-daemon--departure-tick)
@@ -2150,7 +2150,7 @@ restart destroys the daemon instead of replacing it."
   "A probe that could not run at all is the same answer: undecided, warned."
   (zettel-workspace-test-daemon--with-harness
     ;; Arrange
-    (zettel-frontend-daemon-restart)
+    (zettel-workspace-frontend-daemon-restart)
     ;; Act
     (setq zettel-workspace-test-daemon--boot-claim 'error)
     (zettel-workspace-daemon--departure-tick)
@@ -2164,7 +2164,7 @@ free, and the stale address it left behind is what the boot overwrites."
   (zettel-workspace-test-daemon--with-harness
     ;; Arrange
     (setq zettel-workspace-test-daemon--address "127.0.0.1:9999")
-    (zettel-frontend-daemon-restart)
+    (zettel-workspace-frontend-daemon-restart)
     ;; Act
     (setq zettel-workspace-test-daemon--boot-claim 'free)
     (zettel-workspace-daemon--departure-tick)
@@ -2180,7 +2180,7 @@ free, and the stale address it left behind is what the boot overwrites."
     (setq zettel-workspace-test-daemon--shutdown-answer
           (list :response (list :arm :error :value nil)))
     ;; Act
-    (zettel-frontend-daemon-restart)
+    (zettel-workspace-frontend-daemon-restart)
     ;; Assert
     (should (zettel-workspace-test-daemon--logged-p :error "elisp.daemon.restart-abandoned"))))
 
@@ -2191,7 +2191,7 @@ free, and the stale address it left behind is what the boot overwrites."
     (setq zettel-workspace-test-daemon--shutdown-answer
           (list :response (list :arm :error :value nil)))
     ;; Act
-    (zettel-frontend-daemon-restart)
+    (zettel-workspace-frontend-daemon-restart)
     ;; Assert
     (should (null zettel-workspace-test-daemon--build-runs))))
 
@@ -2201,7 +2201,7 @@ free, and the stale address it left behind is what the boot overwrites."
     ;; Arrange
     (setq zettel-workspace-test-daemon--link-conn nil)
     ;; Act
-    (zettel-frontend-daemon-restart)
+    (zettel-workspace-frontend-daemon-restart)
     ;; Assert
     (should (and (null zettel-workspace-test-daemon--shutdown-requests)
                  zettel-workspace-test-daemon--build-runs))))
@@ -2211,7 +2211,7 @@ free, and the stale address it left behind is what the boot overwrites."
   (zettel-workspace-test-daemon--with-harness
     ;; Arrange
     (setq zettel-workspace-test-daemon--address "127.0.0.1:9999")
-    (zettel-frontend-daemon-restart)
+    (zettel-workspace-frontend-daemon-restart)
     ;; Act: the deadline has passed with the address still published.
     (setq zettel-workspace-daemon--departure-deadline (- (float-time) 1))
     (zettel-workspace-daemon--departure-tick)
@@ -2223,7 +2223,7 @@ free, and the stale address it left behind is what the boot overwrites."
   (zettel-workspace-test-daemon--with-harness
     ;; Arrange
     (setq zettel-workspace-test-daemon--address "127.0.0.1:9999")
-    (zettel-frontend-daemon-restart)
+    (zettel-workspace-frontend-daemon-restart)
     ;; Act
     (setq zettel-workspace-daemon--departure-deadline (- (float-time) 1))
     (zettel-workspace-daemon--departure-tick)
@@ -2440,7 +2440,7 @@ free, and the stale address it left behind is what the boot overwrites."
     (setq zettel-workspace-test-daemon--address nil
           zettel-workspace-test-daemon--build-exit 2)
     ;; Act
-    (zettel-daemon-ensure)
+    (zettel-workspace-daemon-ensure)
     ;; Assert
     (should (equal zettel-workspace-daemon-mode-line-segment "daemon: build failed"))))
 
@@ -2475,7 +2475,7 @@ free, and the stale address it left behind is what the boot overwrites."
     ;; Arrange
     (setq zettel-workspace-test-daemon--address nil)
     ;; Act
-    (zettel-daemon-ensure)
+    (zettel-workspace-daemon-ensure)
     ;; Assert
     (should (equal zettel-workspace-daemon-mode-line-segment "daemon: starting…"))))
 
@@ -2484,7 +2484,7 @@ free, and the stale address it left behind is what the boot overwrites."
   (zettel-workspace-test-daemon--with-harness
     ;; Arrange
     (setq zettel-workspace-test-daemon--address nil)
-    (zettel-daemon-ensure)
+    (zettel-workspace-daemon-ensure)
     (setq zettel-workspace-test-daemon--address "127.0.0.1:9001")
     ;; Act
     (zettel-workspace-daemon--boot-tick)
@@ -2664,7 +2664,7 @@ free, and the stale address it left behind is what the boot overwrites."
     ;; Assert
     (should (equal (car zettel-workspace-test-daemon--idle-timers)
                    (cons zettel-workspace-daemon-startup-idle-seconds
-                         #'zettel-daemon-ensure)))))
+                         #'zettel-workspace-daemon-ensure)))))
 
 (ert-deftest zettel-workspace-test-daemon-startup-scheduling-runs-no-build ()
   "Scheduling costs nothing: nothing is probed and nothing is spawned."
@@ -2863,7 +2863,7 @@ the record one operation instead of its formatted detail."
 A plain `make-process' child takes Emacs's exit-time SIGHUP and dies with
 the editor, which is what made the adopt-on-restart path unreachable."
   ;; Arrange
-  (let ((zettel-daemon-command '("/bin/zettel"))
+  (let ((zettel-workspace-daemon-command '("/bin/zettel"))
         (zettel-workspace-daemon-default-config-dir "/a")
         (zettel-workspace-daemon-multi-repo-config-dir "/b"))
     ;; Act
@@ -2876,7 +2876,7 @@ the editor, which is what made the adopt-on-restart path unreachable."
 An ignored disposition survives `exec', and the daemon asks the kernel
 for SIGINT/SIGTERM/SIGQUIT and no others, so it stays ignored."
   ;; Arrange
-  (let ((zettel-daemon-command '("/bin/zettel"))
+  (let ((zettel-workspace-daemon-command '("/bin/zettel"))
         (zettel-workspace-daemon-default-config-dir "/a")
         (zettel-workspace-daemon-multi-repo-config-dir "/b"))
     ;; Act
@@ -2889,7 +2889,7 @@ for SIGINT/SIGTERM/SIGQUIT and no others, so it stays ignored."
 Without the exec the process object would name a shell that exits at
 once, and the boot wait would call every cold start a dead daemon."
   ;; Arrange
-  (let ((zettel-daemon-command '("/bin/zettel"))
+  (let ((zettel-workspace-daemon-command '("/bin/zettel"))
         (zettel-workspace-daemon-default-config-dir "/a")
         (zettel-workspace-daemon-multi-repo-config-dir "/b"))
     ;; Act
@@ -2902,7 +2902,7 @@ once, and the boot wait would call every cold start a dead daemon."
 It is what the daemon reads as its `argv' after the exec, so every flag
 the account resolver requires has to survive the wrapping."
   ;; Arrange
-  (let ((zettel-daemon-command '("/bin/zettel"))
+  (let ((zettel-workspace-daemon-command '("/bin/zettel"))
         (zettel-workspace-daemon-default-config-dir "/a")
         (zettel-workspace-daemon-multi-repo-config-dir "/b"))
     ;; Act
@@ -2917,7 +2917,7 @@ Left on Emacs's pipe, the daemon's first line after the editor exits
 would meet a closed read end and take it down with SIGPIPE — a detach
 that only held until the daemon next spoke."
   ;; Arrange
-  (let ((zettel-daemon-command '("/bin/zettel"))
+  (let ((zettel-workspace-daemon-command '("/bin/zettel"))
         (zettel-workspace-daemon-default-config-dir "/a")
         (zettel-workspace-daemon-multi-repo-config-dir "/b"))
     ;; Act
@@ -2929,7 +2929,7 @@ that only held until the daemon next spoke."
   "A first-ever cold start has no `logs/' yet, and a redirection into a
 missing directory would fail the spawn outright."
   ;; Arrange
-  (let ((zettel-daemon-command '("/bin/zettel"))
+  (let ((zettel-workspace-daemon-command '("/bin/zettel"))
         (zettel-workspace-daemon-default-config-dir "/a")
         (zettel-workspace-daemon-multi-repo-config-dir "/b"))
     ;; Act
@@ -2954,7 +2954,7 @@ whole promise is that the process is still there afterwards."
   (let* ((dir (make-temp-file "zettel-workspace-test-detach-" t))
          (stub (expand-file-name "stub.sh" dir))
          (pidfile (expand-file-name "pid" dir))
-         (zettel-daemon-command (list stub))
+         (zettel-workspace-daemon-command (list stub))
          (zettel-workspace-daemon-default-config-dir "/a")
          (zettel-workspace-daemon-multi-repo-config-dir "/b"))
     (unwind-protect
@@ -3009,12 +3009,12 @@ whole promise is that the process is still there afterwards."
 
 (ert-deftest zettel-workspace-test-daemon-the-deliberate-stop-still-stops-it ()
   "Detaching costs the stop verb nothing: it was never a signal.
-`zettel-frontend-daemon-stop' asks the daemon to shut itself down
+`zettel-workspace-frontend-daemon-stop' asks the daemon to shut itself down
 over the link, so the one thing that ends a resident daemon on purpose
 works exactly as it did."
   (zettel-workspace-test-daemon--with-harness
     ;; Arrange / Act
-    (zettel-frontend-daemon-stop)
+    (zettel-workspace-frontend-daemon-stop)
     ;; Assert
     (should (equal (plist-get (plist-get (car zettel-workspace-test-daemon--shutdown-requests)
                                          :action)
@@ -3033,7 +3033,7 @@ the shutdown schedule exists to avoid."
                 ((symbol-function 'delete-process)
                  (lambda (&rest args) (push args signalled) nil)))
         ;; Act
-        (zettel-frontend-daemon-stop))
+        (zettel-workspace-frontend-daemon-stop))
       ;; Assert
       (should (null signalled)))))
 

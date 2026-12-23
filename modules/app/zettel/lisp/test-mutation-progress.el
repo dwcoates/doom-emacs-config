@@ -313,7 +313,7 @@ and it failed -- that is what makes the vocabulary one vocabulary."
     (dolist (phase '(:requested :completed :failed))
       (should (alist-get phase (alist-get kind zettel-workspace-workspace-progress-phases))))))
 
-(ert-deftest zettel-test-mp-open-states-every-daemon-stage ()
+(ert-deftest zettel-workspace-test-mp-open-states-every-daemon-stage ()
   "Every stage the daemon's WorkspaceOpenStage oneof can push has a sentence.
 A stage with none would reach the user as the caller bug report instead of
 as progress."
@@ -322,7 +322,7 @@ as progress."
                    :clearing-finished :checking-build))
     (should (alist-get stage (alist-get :open zettel-workspace-workspace-progress-phases)))))
 
-(ert-deftest zettel-test-mp-create-states-every-daemon-stage ()
+(ert-deftest zettel-workspace-test-mp-create-states-every-daemon-stage ()
   "Every stage the daemon's WorkspaceCreateStage oneof can push has a sentence."
   ;; Arrange / Act / Assert.
   (dolist (stage '(:deriving-name :creating-worktree :starting-session))

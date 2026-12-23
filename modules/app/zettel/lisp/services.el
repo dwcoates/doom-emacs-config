@@ -38,9 +38,9 @@
 (declare-function zettel-workspace--frontend-artifact-exists-p "daemon" (path))
 (declare-function zettel-workspace-daemon--build "daemon" (targets continuation))
 (declare-function zettel-workspace-daemon--await-departure "daemon" (on-gone))
-(declare-function zettel-daemon-ensure "daemon" (&optional on-ready))
+(declare-function zettel-workspace-daemon-ensure "daemon" (&optional on-ready))
 (declare-function zettel-workspace-daemon-observe-identity "daemon" (conn on-answer on-failure))
-(declare-function zettel-frontend-daemon-stop "daemon" (&optional on-done))
+(declare-function zettel-workspace-frontend-daemon-stop "daemon" (&optional on-done))
 (declare-function zettel-workspace-link-primary "daemon-link" ())
 (declare-function zettel-workspace-link-teardown "daemon-link" ())
 
@@ -170,7 +170,7 @@ or accepted shutdown request is not completion."
          (replace-daemon (before)
            ;; The stop is a REQUEST — Emacs never kills a daemon.  Every
            ;; terminal outcome is inspected before the link is torn down.
-           (zettel-frontend-daemon-stop
+           (zettel-workspace-frontend-daemon-stop
             (lambda (outcome)
               (zettel-workspace--info '(:zettel-workspace-central "host service management spans workspaces")
                                 "elisp.services.daemon-stop-outcome arm={arm} reason={reason} before={before}"
@@ -183,7 +183,7 @@ or accepted shutdown request is not completion."
                   (lambda (gone)
                     (if (not gone)
                         (fail "not restarted: the daemon accepted shutdown but did not depart")
-                      (zettel-daemon-ensure
+                      (zettel-workspace-daemon-ensure
                        (lambda (conn)
                          (if (null conn)
                              (fail "not restarted: the replacement daemon never came up")

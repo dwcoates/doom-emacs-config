@@ -647,7 +647,7 @@ REALTEST_KILL="${ZETTEL_REALTEST_KILL:-/bin/kill}"
 # session is stood down on the way out, so every shim it was holding survives
 # it, and the next daemon adopts processes whose bounce nobody stated an intent
 # for. `UpdateShutdownSchedule{now}` — what the editor's own
-# `zettel-frontend-daemon-stop` sends — stops intake, stands
+# `zettel-workspace-frontend-daemon-stop` sends — stops intake, stands
 # every session down, flushes the in-flight writes and exits. Its successor
 # then adopts nothing and logs an ordinary boot.
 #

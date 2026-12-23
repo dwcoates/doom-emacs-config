@@ -787,7 +787,7 @@ only."
 (ert-deftest zettel-workspace-test-wire-host-evaluate-decodes-workspace-token-and-text ()
   "An evaluation push decodes the workspace it names, its token and its text."
   (should (equal (zettel-workspace-test-wire-host--decode
-                  #'zettel-wire-decode-watch-daemon-response
+                  #'zettel-workspace-wire-decode-watch-daemon-response
                   (concat "{\"evaluate\":{\"workspace\":" zettel-workspace-test-wire-host--ref-json
                           ",\"token\":{\"value\":\"eval-1-3\"},\"text\":\"(+ 1 2)\"}}"))
                  '(:arm :evaluate
@@ -796,21 +796,21 @@ only."
 (ert-deftest zettel-workspace-test-wire-host-evaluate-without-token-is-a-breach ()
   "An evaluation that could never be answered is a contract breach."
   (should (equal (zettel-workspace-test-wire-host--breach
-                  #'zettel-wire-decode-daemon-evaluate
+                  #'zettel-workspace-wire-decode-daemon-evaluate
                   (concat "{\"workspace\":" zettel-workspace-test-wire-host--ref-json ",\"text\":\"1\"}"))
                  '("DaemonEvaluate" token "required message field is absent"))))
 
 (ert-deftest zettel-workspace-test-wire-host-evaluate-without-a-workspace-is-a-breach ()
   "An evaluation naming no workspace could be run nowhere: a contract breach."
   (should (equal (zettel-workspace-test-wire-host--breach
-                  #'zettel-wire-decode-daemon-evaluate
+                  #'zettel-workspace-wire-decode-daemon-evaluate
                   "{\"token\":{\"value\":\"t\"},\"text\":\"1\"}")
                  '("DaemonEvaluate" workspace "required message field is absent"))))
 
 (ert-deftest zettel-workspace-test-wire-host-evaluate-refuses-an-unknown-field ()
   "An unknown key on the evaluation push is refused."
   (should (equal (zettel-workspace-test-wire-host--breach
-                  #'zettel-wire-decode-daemon-evaluate
+                  #'zettel-workspace-wire-decode-daemon-evaluate
                   (concat "{\"workspace\":" zettel-workspace-test-wire-host--ref-json
                           ",\"token\":{\"value\":\"t\"},\"deadline\":1}"))
                  '("DaemonEvaluate" deadline "unknown field"))))
@@ -1002,7 +1002,7 @@ workspace."
 (ert-deftest zettel-workspace-test-wire-host-select-requested-decodes-its-workspace ()
   "The daemon stream's rail click names the workspace it was made on."
   (should (equal (zettel-workspace-test-wire-host--decode
-                  #'zettel-wire-decode-watch-daemon-response
+                  #'zettel-workspace-wire-decode-watch-daemon-response
                   (concat "{\"selectRequested\":{\"workspace\":" zettel-workspace-test-wire-host--ref-json "}}"))
                  '(:arm :select-requested :value (:workspace (:id "w1" :dir "/t/w1"))))))
 
@@ -1053,7 +1053,7 @@ workspace."
 (ert-deftest zettel-workspace-test-wire-host-project-created-decodes-its-workspace ()
   "The daemon stream's made project names its main worktree's workspace."
   (should (equal (zettel-workspace-test-wire-host--decode
-                  #'zettel-wire-decode-watch-daemon-response
+                  #'zettel-workspace-wire-decode-watch-daemon-response
                   (concat "{\"projectCreated\":{\"workspace\":" zettel-workspace-test-wire-host--ref-json "}}"))
                  '(:arm :project-created :value (:workspace (:id "w1" :dir "/t/w1"))))))
 
@@ -1120,7 +1120,7 @@ a breach names the event's own message."
 (ert-deftest zettel-workspace-test-wire-host-notification-clicked-decodes-its-workspace ()
   "The daemon stream's banner click names the workspace the banner was posted for."
   (should (equal (zettel-workspace-test-wire-host--decode
-                  #'zettel-wire-decode-watch-daemon-response
+                  #'zettel-workspace-wire-decode-watch-daemon-response
                   (concat "{\"notificationClicked\":{\"workspace\":" zettel-workspace-test-wire-host--ref-json "}}"))
                  '(:arm :notification-clicked :value (:workspace (:id "w1" :dir "/t/w1"))))))
 
@@ -1620,7 +1620,7 @@ raises."
   "Emacs connects as the `emacs' client, stating its elisp build, focus and
 instance."
   (should (equal (zettel-workspace-test-wire-host--quiet
-                   (json-serialize (zettel-wire-encode-watch-daemon-request
+                   (json-serialize (zettel-workspace-wire-encode-watch-daemon-request
                                     '(:client (:arm :emacs :value (:elisp-build "abc123"
                                                                    :focus (:arm :focused)
                                                                    :instance "emacs-7"))))))
@@ -1629,7 +1629,7 @@ instance."
 (ert-deftest zettel-workspace-test-wire-host-watch-daemon-emacs-states-its-process ()
   "A stated pid rides as the `process' the daemon measures."
   (should (equal (zettel-workspace-test-wire-host--quiet
-                   (json-serialize (zettel-wire-encode-watch-daemon-emacs
+                   (json-serialize (zettel-workspace-wire-encode-watch-daemon-emacs
                                     '(:elisp-build "abc123" :focus (:arm :focused)
                                       :instance "emacs-7" :pid 4242))))
                  "{\"elispBuild\":\"abc123\",\"focus\":{\"focused\":{}},\"instance\":{\"value\":\"emacs-7\"},\"process\":{\"pid\":4242}}")))
@@ -1643,13 +1643,13 @@ instance."
 (ert-deftest zettel-workspace-test-wire-host-watch-daemon-emacs-without-focus-is-refused ()
   "The focus is REQUIRED: the daemon decides banners on it from the first instant."
   (should (equal (zettel-workspace-test-wire-host--encode-breach
-                  #'zettel-wire-encode-watch-daemon-emacs '(:elisp-build "abc123" :instance "e"))
+                  #'zettel-workspace-wire-encode-watch-daemon-emacs '(:elisp-build "abc123" :instance "e"))
                  '("WatchDaemonEmacs" focus "required message field is absent"))))
 
 (ert-deftest zettel-workspace-test-wire-host-watch-daemon-emacs-without-instance-is-refused ()
   "The instance is REQUIRED: the daemon tells a restart from a reconnect by it."
   (should (equal (zettel-workspace-test-wire-host--encode-breach
-                  #'zettel-wire-encode-watch-daemon-emacs '(:elisp-build "abc123" :focus (:arm :focused)))
+                  #'zettel-workspace-wire-encode-watch-daemon-emacs '(:elisp-build "abc123" :focus (:arm :focused)))
                  '("WatchDaemonEmacs" instance "required message field is absent"))))
 
 (ert-deftest zettel-workspace-test-wire-host-editor-instance-empty-is-refused ()
@@ -1718,7 +1718,7 @@ instance."
                        "{\"success\":{}}"))
                  "ReportEditorFocusSuccess")))
 
-(ert-deftest zettel-test-wire-host-report-editor-focus-decodes-no-emacs-stream ()
+(ert-deftest zettel-workspace-test-wire-host-report-editor-focus-decodes-no-emacs-stream ()
   "The refusal names its cause: no Emacs stream stands."
   (should (equal (zettel-workspace-test-wire-host--decode
                   #'zettel-workspace-wire-decode-report-editor-focus-response
@@ -1790,7 +1790,7 @@ instance."
                   #'zettel-workspace-wire-decode-report-recency-reach-response "{\"success\":{}}")
                  '(:arm :success :value nil))))
 
-(ert-deftest zettel-test-wire-host-report-recency-reach-decodes-no-emacs-stream ()
+(ert-deftest zettel-workspace-test-wire-host-report-recency-reach-decodes-no-emacs-stream ()
   "The refusal names its cause: no Emacs stream stands."
   (should (equal (zettel-workspace-test-wire-host--decode
                   #'zettel-workspace-wire-decode-report-recency-reach-response "{\"error\":{\"noEmacsStream\":{}}}")
@@ -1812,26 +1812,26 @@ instance."
 (ert-deftest zettel-workspace-test-wire-host-watch-daemon-request-without-a-client-is-refused ()
   "The client arm is REQUIRED: a request naming none never leaves Emacs."
   (should (equal (zettel-workspace-test-wire-host--encode-breach
-                  #'zettel-wire-encode-watch-daemon-request nil)
+                  #'zettel-workspace-wire-encode-watch-daemon-request nil)
                  '("WatchDaemonRequest" client "oneof is unset"))))
 
 (ert-deftest zettel-workspace-test-wire-host-watch-daemon-request-refuses-the-webview-arm ()
   "Emacs never connects as a webview, so the codec has no spelling for it."
   (should (equal (zettel-workspace-test-wire-host--encode-breach
-                  #'zettel-wire-encode-watch-daemon-request
+                  #'zettel-workspace-wire-encode-watch-daemon-request
                   '(:client (:arm :webview :value nil)))
                  '("WatchDaemonRequest" client "unknown oneof arm"))))
 
 (ert-deftest zettel-workspace-test-wire-host-watch-daemon-emacs-empty-build-is-refused ()
   "An EMPTY elisp build is refused before anything is sent."
   (should (equal (zettel-workspace-test-wire-host--encode-breach
-                  #'zettel-wire-encode-watch-daemon-emacs '(:elisp-build "" :focus (:arm :focused)))
+                  #'zettel-workspace-wire-encode-watch-daemon-emacs '(:elisp-build "" :focus (:arm :focused)))
                  '("WatchDaemonEmacs" elispBuild "required string is empty"))))
 
 (ert-deftest zettel-workspace-test-wire-host-watch-daemon-emacs-unset-build-is-refused ()
   "An UNSET elisp build is refused before anything is sent."
   (should (equal (zettel-workspace-test-wire-host--encode-breach
-                  #'zettel-wire-encode-watch-daemon-emacs nil)
+                  #'zettel-workspace-wire-encode-watch-daemon-emacs nil)
                  '("WatchDaemonEmacs" elispBuild "required field is unset"))))
 
 (ert-deftest zettel-workspace-test-wire-host-watch-daemon-request-arms-pinned ()
@@ -2038,7 +2038,7 @@ breach."
 (ert-deftest zettel-workspace-test-wire-host-faults-standing-decodes-each-fault ()
   "The standing loud faults decode to their id, line, typed fault and instant."
   (should (equal (zettel-workspace-test-wire-host--decode
-                  #'zettel-wire-decode-watch-daemon-response
+                  #'zettel-workspace-wire-decode-watch-daemon-response
                   (concat "{\"faultsStanding\":{\"faults\":["
                           zettel-workspace-test-wire-host--standing-fault-json "]}}"))
                  '(:arm :faults-standing
@@ -2055,7 +2055,7 @@ breach."
 (ert-deftest zettel-workspace-test-wire-host-persistent-wifi-push-decodes-the-standing ()
   "The persistent-wifi push decodes through the standing's one codec."
   (should (equal (zettel-workspace-test-wire-host--decode
-                  #'zettel-wire-decode-watch-daemon-response
+                  #'zettel-workspace-wire-decode-watch-daemon-response
                   "{\"persistentWifi\":{\"notJoined\":{},\"on\":{}}}")
                  '(:arm :persistent-wifi
                    :value (:wifi (:arm :not-joined :value nil) :mode (:arm :on :value nil)
@@ -2064,7 +2064,7 @@ breach."
 (ert-deftest zettel-workspace-test-wire-host-persistent-wifi-push-decodes-the-unreachable-service ()
   "The persistent-wifi push of an unreachable service decodes its detail."
   (should (equal (zettel-workspace-test-wire-host--decode
-                  #'zettel-wire-decode-watch-daemon-response
+                  #'zettel-workspace-wire-decode-watch-daemon-response
                   "{\"persistentWifi\":{\"serviceUnreachable\":{\"detail\":\"not answered\"}}}")
                  '(:arm :persistent-wifi
                    :value (:wifi nil :mode nil :lid nil :quiet nil
@@ -2073,7 +2073,7 @@ breach."
 (ert-deftest zettel-workspace-test-wire-host-persistent-wifi-push-decodes-the-ac-hold ()
   "The persistent-wifi push of a mode AC power holds on decodes the hold."
   (should (equal (zettel-workspace-test-wire-host--decode
-                  #'zettel-wire-decode-watch-daemon-response
+                  #'zettel-workspace-wire-decode-watch-daemon-response
                   "{\"persistentWifi\":{\"joined\":{},\"on\":{},\"lidOpen\":{},\"acHold\":{\"storedOn\":true}}}")
                  '(:arm :persistent-wifi
                    :value (:wifi (:arm :joined :value (:network-name nil))
@@ -2084,7 +2084,7 @@ breach."
 (ert-deftest zettel-workspace-test-wire-host-reload-webhost-push-decodes-its-build ()
   "The web view host's reload push decodes to the build it names."
   (should (equal (zettel-workspace-test-wire-host--decode
-                  #'zettel-wire-decode-watch-daemon-response
+                  #'zettel-workspace-wire-decode-watch-daemon-response
                   "{\"reloadWebhost\":{\"build\":\"Web2\"}}")
                  '(:arm :reload-webhost :value (:build "Web2")))))
 
@@ -2097,25 +2097,25 @@ breach."
 (ert-deftest zettel-workspace-test-wire-host-new-thread-requested-push-decodes ()
   "The sidebar's new-thread button reaches Emacs as its own empty push arm."
   (should (equal (zettel-workspace-test-wire-host--decode
-                  #'zettel-wire-decode-watch-daemon-response "{\"newThreadRequested\":{}}")
+                  #'zettel-workspace-wire-decode-watch-daemon-response "{\"newThreadRequested\":{}}")
                  '(:arm :new-thread-requested :value nil))))
 
 (ert-deftest zettel-workspace-test-wire-host-add-repository-requested-push-decodes ()
   "The sidebar's \"Add existing\" button reaches Emacs as its own empty push arm."
   (should (equal (zettel-workspace-test-wire-host--decode
-                  #'zettel-wire-decode-watch-daemon-response "{\"addRepositoryRequested\":{}}")
+                  #'zettel-workspace-wire-decode-watch-daemon-response "{\"addRepositoryRequested\":{}}")
                  '(:arm :add-repository-requested :value nil))))
 
 (ert-deftest zettel-workspace-test-wire-host-add-repository-requested-refuses-a-field ()
   "The push is deliberately empty: a field on it is a contract breach."
   (should-error (zettel-workspace-test-wire-host--decode
-                 #'zettel-wire-decode-watch-daemon-response
+                 #'zettel-workspace-wire-decode-watch-daemon-response
                  "{\"addRepositoryRequested\":{\"dir\":\"/x\"}}")))
 
 (ert-deftest zettel-workspace-test-wire-host-faults-standing-empty-is-none-standing ()
   "An empty standing set decodes to no faults: the last one closed."
   (should (equal (zettel-workspace-test-wire-host--decode
-                  #'zettel-wire-decode-watch-daemon-response "{\"faultsStanding\":{}}")
+                  #'zettel-workspace-wire-decode-watch-daemon-response "{\"faultsStanding\":{}}")
                  '(:arm :faults-standing :value (:faults nil)))))
 
 (ert-deftest zettel-workspace-test-wire-host-standing-fault-without-an-id-is-refused ()
@@ -2152,7 +2152,7 @@ declare is refused."
 (ert-deftest zettel-workspace-test-wire-host-daemon-ending-decodes-to-its-arm ()
   "The daemon stream's planned ending decodes to the `:ending' arm."
   (should (equal (zettel-workspace-test-wire-host--decode
-                  #'zettel-wire-decode-watch-daemon-response "{\"ending\":{}}")
+                  #'zettel-workspace-wire-decode-watch-daemon-response "{\"ending\":{}}")
                  '(:arm :ending :value nil))))
 
 (ert-deftest zettel-workspace-test-wire-host-host-push-arms-pinned ()
@@ -2177,7 +2177,7 @@ declare is refused."
 (ert-deftest zettel-workspace-test-wire-host-reload-elisp-decodes-its-root-and-build ()
   "A deploy's reload push carries the root to load from and the build it is."
   (should (equal (zettel-workspace-test-wire-host--decode
-                  #'zettel-wire-decode-watch-daemon-response
+                  #'zettel-workspace-wire-decode-watch-daemon-response
                   "{\"reloadElisp\":{\"moduleRoot\":\"/r/zettel/\",\"build\":\"b1\"}}")
                  '(:arm :reload-elisp
                    :value (:module-root "/r/zettel/" :build "b1")))))
@@ -2185,49 +2185,49 @@ declare is refused."
 (ert-deftest zettel-workspace-test-wire-host-reload-elisp-without-a-root-is-a-breach ()
   "The root is REQUIRED: without it Emacs cannot check the reload is its own."
   (should (equal (zettel-workspace-test-wire-host--breach
-                  #'zettel-wire-decode-watch-daemon-response
+                  #'zettel-workspace-wire-decode-watch-daemon-response
                   "{\"reloadElisp\":{\"build\":\"b1\"}}")
                  '("DaemonReloadElisp" moduleRoot "required string is empty"))))
 
 (ert-deftest zettel-workspace-test-wire-host-reload-elisp-without-a-build-is-a-breach ()
   "The build is REQUIRED: it is what Emacs reports from then on."
   (should (equal (zettel-workspace-test-wire-host--breach
-                  #'zettel-wire-decode-watch-daemon-response
+                  #'zettel-workspace-wire-decode-watch-daemon-response
                   "{\"reloadElisp\":{\"moduleRoot\":\"/r/\"}}")
                  '("DaemonReloadElisp" build "required string is empty"))))
 
 (ert-deftest zettel-workspace-test-wire-host-reload-elisp-unknown-field-is-refused ()
   "A field the reload does not declare is refused, never guessed at."
   (should (equal (zettel-workspace-test-wire-host--breach
-                  #'zettel-wire-decode-watch-daemon-response
+                  #'zettel-workspace-wire-decode-watch-daemon-response
                   "{\"reloadElisp\":{\"moduleRoot\":\"/r/\",\"build\":\"b\",\"partial\":true}}")
                  '("DaemonReloadElisp" partial "unknown field"))))
 
 (ert-deftest zettel-workspace-test-wire-host-elisp-current-decodes-its-build ()
   "The stream's current verdict carries the checkout's build it matched."
   (should (equal (zettel-workspace-test-wire-host--decode
-                  #'zettel-wire-decode-watch-daemon-response
+                  #'zettel-workspace-wire-decode-watch-daemon-response
                   "{\"elispCurrent\":{\"build\":\"b1\"}}")
                  '(:arm :elisp-current :value (:build "b1")))))
 
 (ert-deftest zettel-workspace-test-wire-host-elisp-current-without-a-build-is-a-breach ()
   "The build is REQUIRED: a verdict naming no build accepts nothing."
   (should (equal (zettel-workspace-test-wire-host--breach
-                  #'zettel-wire-decode-watch-daemon-response
+                  #'zettel-workspace-wire-decode-watch-daemon-response
                   "{\"elispCurrent\":{}}")
                  '("DaemonElispCurrent" build "required string is empty"))))
 
 (ert-deftest zettel-workspace-test-wire-host-elisp-current-unknown-field-is-refused ()
   "A field the verdict does not declare is refused, never guessed at."
   (should (equal (zettel-workspace-test-wire-host--breach
-                  #'zettel-wire-decode-watch-daemon-response
+                  #'zettel-workspace-wire-decode-watch-daemon-response
                   "{\"elispCurrent\":{\"build\":\"b\",\"partial\":true}}")
                  '("DaemonElispCurrent" partial "unknown field"))))
 
 (ert-deftest zettel-workspace-test-wire-host-shutdown-announced-carries-the-successor ()
   "A handover announcement carries the address Emacs dual-attaches to."
   (should (equal (zettel-workspace-test-wire-host--decode
-                  #'zettel-wire-decode-watch-daemon-response
+                  #'zettel-workspace-wire-decode-watch-daemon-response
                   (concat "{\"shutdownAnnounced\":{\"address\":\"127.0.0.1:5051\","
                           "\"cause\":{\"selfMergeRollout\":{}},"
                           "\"expectedOutageMs\":\"4000\","
@@ -2242,7 +2242,7 @@ declare is refused."
   "UNSET address is a PLAIN BOUNCE: nil, never an empty-string sentinel."
   (should (equal (plist-get (plist-get
                              (zettel-workspace-test-wire-host--decode
-                              #'zettel-wire-decode-watch-daemon-response
+                              #'zettel-workspace-wire-decode-watch-daemon-response
                               (concat "{\"shutdownAnnounced\":{"
                                       "\"cause\":{\"selfMergeRollout\":{}},"
                                       "\"expectedOutageMs\":\"4000\","
@@ -2255,7 +2255,7 @@ declare is refused."
   "A scheduled drain's cause carries the typed drain reason."
   (should (equal (plist-get (plist-get
                              (zettel-workspace-test-wire-host--decode
-                              #'zettel-wire-decode-watch-daemon-response
+                              #'zettel-workspace-wire-decode-watch-daemon-response
                               (concat "{\"shutdownAnnounced\":{\"cause\":{"
                                       "\"scheduledDrain\":{\"reason\":{\"deploy\":{}}}},"
                                       "\"expectedOutageMs\":\"1\",\"mintedAtMs\":\"1\"}}"))
@@ -2268,7 +2268,7 @@ declare is refused."
   "An immediate operator shutdown carries the operator's note."
   (should (equal (plist-get (plist-get
                              (zettel-workspace-test-wire-host--decode
-                              #'zettel-wire-decode-watch-daemon-response
+                              #'zettel-workspace-wire-decode-watch-daemon-response
                               (concat "{\"shutdownAnnounced\":{\"cause\":{"
                                       "\"immediate\":{\"reason\":{\"operator\":"
                                       "{\"note\":\"hotfix\"}}}},"
@@ -2281,7 +2281,7 @@ declare is refused."
 (ert-deftest zettel-workspace-test-wire-host-shutdown-without-a-cause-is-a-breach ()
   "The cause is not optional: an unexplained retirement is a breach."
   (should (equal (zettel-workspace-test-wire-host--breach
-                  #'zettel-wire-decode-watch-daemon-response
+                  #'zettel-workspace-wire-decode-watch-daemon-response
                   (concat "{\"shutdownAnnounced\":{\"expectedOutageMs\":\"1\","
                           "\"mintedAtMs\":\"1\"}}"))
                  '("DaemonShutdownAnnounced" cause "required message field is absent"))))
@@ -2289,7 +2289,7 @@ declare is refused."
 (ert-deftest zettel-workspace-test-wire-host-shutdown-cause-unset-is-a-breach ()
   "A cause message with no arm is a breach."
   (should (equal (zettel-workspace-test-wire-host--breach
-                  #'zettel-wire-decode-watch-daemon-response
+                  #'zettel-workspace-wire-decode-watch-daemon-response
                   (concat "{\"shutdownAnnounced\":{\"cause\":{},"
                           "\"expectedOutageMs\":\"1\",\"mintedAtMs\":\"1\"}}"))
                  '("DaemonShutdownCause" kind "oneof is unset"))))
@@ -2297,7 +2297,7 @@ declare is refused."
 (ert-deftest zettel-workspace-test-wire-host-drain-scheduled-carries-its-instant ()
   "The standing drain schedule ships its deadline instant and its reason."
   (should (equal (zettel-workspace-test-wire-host--decode
-                  #'zettel-wire-decode-watch-daemon-response
+                  #'zettel-workspace-wire-decode-watch-daemon-response
                   (concat "{\"drainScheduled\":{\"atMs\":\"1756400000000\","
                           "\"reason\":{\"maintenance\":{}}}}"))
                  '(:arm :drain-scheduled
@@ -2307,27 +2307,27 @@ declare is refused."
 (ert-deftest zettel-workspace-test-wire-host-drain-scheduled-without-a-reason-is-a-breach ()
   "Every client's banner names the reason, so it is required."
   (should (equal (zettel-workspace-test-wire-host--breach
-                  #'zettel-wire-decode-watch-daemon-response
+                  #'zettel-workspace-wire-decode-watch-daemon-response
                   "{\"drainScheduled\":{\"atMs\":\"1\"}}")
                  '("DaemonDrainScheduled" reason "required message field is absent"))))
 
 (ert-deftest zettel-workspace-test-wire-host-drain-cancelled-is-presence-alone ()
   "Presence is the fact: the schedule was cancelled."
   (should (equal (zettel-workspace-test-wire-host--decode
-                  #'zettel-wire-decode-watch-daemon-response
+                  #'zettel-workspace-wire-decode-watch-daemon-response
                   "{\"drainCancelled\":{}}")
                  '(:arm :drain-cancelled :value nil))))
 
 (ert-deftest zettel-workspace-test-wire-host-daemon-push-unset-is-a-breach ()
   "A daemon push carrying no arm is a breach."
   (should (equal (zettel-workspace-test-wire-host--breach
-                  #'zettel-wire-decode-watch-daemon-response "{}")
+                  #'zettel-workspace-wire-decode-watch-daemon-response "{}")
                  '("WatchDaemonResponse" push "oneof is unset"))))
 
 (ert-deftest zettel-workspace-test-wire-host-daemon-push-unknown-arm-is-refused ()
   "An unmodeled daemon push arm is refused as an unknown field."
   (should (equal (zettel-workspace-test-wire-host--breach
-                  #'zettel-wire-decode-watch-daemon-response
+                  #'zettel-workspace-wire-decode-watch-daemon-response
                   "{\"configReloaded\":{}}")
                  '("WatchDaemonResponse" configReloaded "unknown field"))))
 
@@ -2722,7 +2722,7 @@ replaces it."
 (ert-deftest zettel-workspace-test-wire-host-mutation-progress-stage ()
   "A create stage push decodes to the op id and the stage keyword."
   (should (equal (zettel-workspace-test-wire-host--decode
-                  #'zettel-wire-decode-watch-daemon-response
+                  #'zettel-workspace-wire-decode-watch-daemon-response
                   (zettel-workspace-test-wire-host--create-stage-push "{\"derivingName\":{}}"))
                  '(:arm :mutation-progress
                    :value (:op-id "op-1"
@@ -2763,7 +2763,7 @@ replaces it."
 (ert-deftest zettel-workspace-test-wire-host-mutation-progress-succeeded ()
   "A succeeded push decodes to the minted ref and the workspace name."
   (should (equal (zettel-workspace-test-wire-host--decode
-                  #'zettel-wire-decode-watch-daemon-response
+                  #'zettel-workspace-wire-decode-watch-daemon-response
                   (concat "{\"mutationProgress\":{\"opId\":\"op-2\",\"create\":{"
                           "\"succeeded\":{\"workspace\":{\"id\":\"w\",\"dir\":\"/d\"},"
                           "\"name\":\"minted\"}}}}"))
@@ -2792,7 +2792,7 @@ step."
 (ert-deftest zettel-workspace-test-wire-host-mutation-progress-failed-internal ()
   "A failed push with an internal error decodes to the internal sentence."
   (should (equal (zettel-workspace-test-wire-host--decode
-                  #'zettel-wire-decode-watch-daemon-response
+                  #'zettel-workspace-wire-decode-watch-daemon-response
                   (concat "{\"mutationProgress\":{\"opId\":\"op-3\",\"create\":{"
                           "\"failed\":{\"internal\":\"materialize worktree: boom\"}}}}"))
                  '(:arm :mutation-progress
@@ -2808,7 +2808,7 @@ step."
                   ("{\"failed\":{\"internal\":\"could not stop\"}}"
                    (:arm :failed :value (:internal "could not stop")))))
     (should (equal (zettel-workspace-test-wire-host--decode
-                    #'zettel-wire-decode-watch-daemon-response
+                    #'zettel-workspace-wire-decode-watch-daemon-response
                     (concat "{\"mutationProgress\":{\"opId\":\"op-k\",\"kill\":"
                             (car case) "}}"))
                    (list :arm :mutation-progress
@@ -2818,13 +2818,13 @@ step."
 (ert-deftest zettel-workspace-test-wire-host-mutation-progress-nuke-is-retired ()
   "The retired nuke event is refused, never decoded: the nuke left the contract."
   (should-error (zettel-workspace-test-wire-host--decode
-                 #'zettel-wire-decode-watch-daemon-response
+                 #'zettel-workspace-wire-decode-watch-daemon-response
                  "{\"mutationProgress\":{\"opId\":\"op-n\",\"nuke\":{\"succeeded\":{}}}}")))
 
 (ert-deftest zettel-workspace-test-wire-host-mutation-progress-failed-refusal ()
   "A failed push with a typed refusal decodes to the CreateWorkspaceError arm."
   (let* ((decoded (zettel-workspace-test-wire-host--decode
-                   #'zettel-wire-decode-watch-daemon-response
+                   #'zettel-workspace-wire-decode-watch-daemon-response
                    (concat "{\"mutationProgress\":{\"opId\":\"op-4\",\"create\":{"
                            "\"failed\":{\"refusal\":{\"namingFailed\":{\"model\":\"haiku\","
                            "\"cause\":\"timeout\",\"attempts\":2,\"answer\":\"\"}}}}}}")))
@@ -2838,7 +2838,7 @@ step."
 (ert-deftest zettel-workspace-test-wire-host-mutation-progress-unknown-stage-is-a-breach ()
   "An unknown create-stage arm is refused as an unknown field, not guessed at."
   (should (equal (zettel-workspace-test-wire-host--breach
-                  #'zettel-wire-decode-watch-daemon-response
+                  #'zettel-workspace-wire-decode-watch-daemon-response
                   (zettel-workspace-test-wire-host--create-stage-push "{\"teleporting\":{}}"))
                  '("WorkspaceCreateStage" teleporting "unknown field"))))
 
@@ -2864,7 +2864,7 @@ STAGE-JSON."
 (ert-deftest zettel-workspace-test-wire-host-mutation-progress-open-stage ()
   "An open stage push decodes to the op id and the stage keyword."
   (should (equal (zettel-workspace-test-wire-host--decode
-                  #'zettel-wire-decode-watch-daemon-response
+                  #'zettel-workspace-wire-decode-watch-daemon-response
                   (zettel-workspace-test-wire-host--open-stage-push
                    "op-6" "{\"startingSession\":{}}"))
                  '(:arm :mutation-progress
@@ -2934,7 +2934,7 @@ STAGE-JSON."
 (ert-deftest zettel-workspace-test-wire-host-mutation-progress-unknown-open-stage-is-a-breach ()
   "An unknown open-stage arm is refused as an unknown field, not guessed at."
   (should (equal (zettel-workspace-test-wire-host--breach
-                  #'zettel-wire-decode-watch-daemon-response
+                  #'zettel-workspace-wire-decode-watch-daemon-response
                   (zettel-workspace-test-wire-host--open-stage-push "op-8" "{\"teleporting\":{}}"))
                  '("WorkspaceOpenStage" teleporting "unknown field"))))
 
@@ -3026,7 +3026,7 @@ for its keys and its decode, through the shared helper."
                   '(zettel-workspace-wire-decode-host-gate
                     zettel-workspace-wire-decode-open-tabs-opened-refused
                     zettel-workspace-wire-decode-open-tabs-response
-                    zettel-wire-decode-watch-daemon-response))
+                    zettel-workspace-wire-decode-watch-daemon-response))
                  '("HostGate" "OpenTabsOpenedRefused" "OpenTabsResponse" "WatchDaemonResponse"))))
 
 ;;;; ---- ReportPageState: the page view's process ----

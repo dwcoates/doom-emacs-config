@@ -500,7 +500,7 @@ A CONTENTS of nil means the file is absent — the legal no-daemon state."
   (zettel-workspace-test-connect--with-transport
     (zettel-workspace-test-connect--with-addr-file "127.0.0.1:41234\n"
       ;; Act / Assert
-      (should (equal (zettel-connect-read-daemon-addr) "127.0.0.1:41234")))))
+      (should (equal (zettel-workspace-connect-read-daemon-addr) "127.0.0.1:41234")))))
 
 (ert-deftest zettel-workspace-test-connect-read-daemon-addr-answers-nil-when-absent ()
   "An absent address file is the legal no-daemon state, not a failure."
@@ -508,7 +508,7 @@ A CONTENTS of nil means the file is absent — the legal no-daemon state."
   (zettel-workspace-test-connect--with-transport
     (zettel-workspace-test-connect--with-addr-file nil
       ;; Act / Assert
-      (should (null (zettel-connect-read-daemon-addr))))))
+      (should (null (zettel-workspace-connect-read-daemon-addr))))))
 
 (ert-deftest zettel-workspace-test-connect-read-daemon-addr-tolerates-no-trailing-newline ()
   "The address is trimmed, so a file written without its newline still parses."
@@ -516,7 +516,7 @@ A CONTENTS of nil means the file is absent — the legal no-daemon state."
   (zettel-workspace-test-connect--with-transport
     (zettel-workspace-test-connect--with-addr-file "127.0.0.1:9"
       ;; Act / Assert
-      (should (equal (zettel-connect-read-daemon-addr) "127.0.0.1:9")))))
+      (should (equal (zettel-workspace-connect-read-daemon-addr) "127.0.0.1:9")))))
 
 (ert-deftest zettel-workspace-test-connect-read-daemon-addr-signals-on-malformed-content ()
   "Malformed address content is a loud misconfiguration, never a silent nil."
@@ -524,7 +524,7 @@ A CONTENTS of nil means the file is absent — the legal no-daemon state."
   (zettel-workspace-test-connect--with-transport
     (zettel-workspace-test-connect--with-addr-file "not-an-address\n"
       ;; Act / Assert
-      (should-error (zettel-connect-read-daemon-addr)
+      (should-error (zettel-workspace-connect-read-daemon-addr)
                     :type 'zettel-workspace-connect-error))))
 
 (ert-deftest zettel-workspace-test-connect-read-daemon-addr-logs-error-on-malformed-content ()
@@ -533,7 +533,7 @@ A CONTENTS of nil means the file is absent — the legal no-daemon state."
   (zettel-workspace-test-connect--with-transport
     (zettel-workspace-test-connect--with-addr-file "127.0.0.1\n"
       ;; Act
-      (ignore-errors (zettel-connect-read-daemon-addr))
+      (ignore-errors (zettel-workspace-connect-read-daemon-addr))
       ;; Assert
       (should (zettel-workspace-test-connect--logs-matching
                'error "elisp\\.connect\\.daemon-addr-malformed")))))
@@ -544,7 +544,7 @@ A CONTENTS of nil means the file is absent — the legal no-daemon state."
   (zettel-workspace-test-connect--with-transport
     (zettel-workspace-test-connect--with-addr-file "127.0.0.1:41234\npid=4242\n"
       ;; Act / Assert
-      (should (equal (zettel-connect-read-daemon-addr) "127.0.0.1:41234")))))
+      (should (equal (zettel-workspace-connect-read-daemon-addr) "127.0.0.1:41234")))))
 
 (ert-deftest zettel-workspace-test-connect-read-daemon-addr-pid-parses-the-pid-line ()
   "A `pid=<n>' second line yields the advertised pid as an integer."

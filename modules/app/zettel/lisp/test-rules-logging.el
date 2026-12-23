@@ -238,24 +238,24 @@ Each result is `(RELATIVE-FILE OWNER FORM)'."
      "answers the interactive branch-report command")
     ("daemon-link.el" zettel-workspace-link--faults-standing "zettel: %s"
      "surfaces a failed deploy (the daemon's loud faults) however it was started")
-    ("daemon.el" zettel-frontend-daemon-ensure "zettel: %s"
+    ("daemon.el" zettel-workspace-frontend-daemon-ensure "zettel: %s"
      "surfaces a daemon readiness failure to the requesting user")
-    ("daemon.el" zettel-frontend-daemon-stop
+    ("daemon.el" zettel-workspace-frontend-daemon-stop
      "zettel: no daemon link to stop"
      "explains why the interactive stop did nothing")
-    ("daemon.el" zettel-frontend-daemon-stop
+    ("daemon.el" zettel-workspace-frontend-daemon-stop
      "zettel: daemon shutting down"
      "confirms acceptance of the interactive stop")
-    ("daemon.el" zettel-frontend-daemon-stop
+    ("daemon.el" zettel-workspace-frontend-daemon-stop
      "zettel: daemon refused the shutdown"
      "reports refusal of the interactive stop")
-    ("daemon.el" zettel-frontend-daemon-stop
+    ("daemon.el" zettel-workspace-frontend-daemon-stop
      "zettel: could not reach the daemon to stop it"
      "reports failure of the interactive stop")
-    ("daemon.el" zettel-frontend-daemon-restart
+    ("daemon.el" zettel-workspace-frontend-daemon-restart
      "zettel: not restarted: %s"
      "reports the daemon-provided reason why interactive restart aborted")
-    ("daemon.el" zettel-frontend-daemon-restart
+    ("daemon.el" zettel-workspace-frontend-daemon-restart
      "zettel: not restarted: the accepted daemon stop never completed"
      "reports that interactive restart timed out before daemon departure")
     ("elisp-build.el" zettel-workspace-elisp-reload-handle

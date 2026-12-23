@@ -316,7 +316,7 @@
 ### Existing tests:
 - (none directly)
 ### Missing edge cases:
-- Creating with `make-zettel-instantiation`
+- Creating with `make-zettel-workspace-instantiation`
 - Accessing each field (had-session, session-id, start-cmd)
 - Modifying fields with setf
 - Default field values are nil

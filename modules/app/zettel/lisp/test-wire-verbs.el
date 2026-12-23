@@ -2033,21 +2033,21 @@ detail."
 (ert-deftest zettel-workspace-test-wire-verbs-daemon-fault-detail-default ()
   "An omitted fault detail is the proto3 default, never a missing-field breach."
   (zettel-workspace-test-wire-verbs--with-common
-    (should (equal (zettel-wire-decode-daemon-fault
+    (should (equal (zettel-workspace-wire-decode-daemon-fault
                     (zettel-workspace-test-wire-verbs--parse "{\"wsmReadOnly\":{}}"))
                    '(:detail "" :kind (:arm :wsm-read-only :value nil))))))
 
 (ert-deftest zettel-workspace-test-wire-verbs-daemon-fault-without-kind ()
   "A DaemonFault with no kind arm is a breach: detail never replaces the class."
   (zettel-workspace-test-wire-verbs--with-common
-    (should-error (zettel-wire-decode-daemon-fault
+    (should-error (zettel-workspace-wire-decode-daemon-fault
                    (zettel-workspace-test-wire-verbs--parse "{\"detail\":\"prose\"}"))
                   :type 'zettel-workspace-wire-error)))
 
 (ert-deftest zettel-workspace-test-wire-verbs-daemon-fault-unknown-field ()
   "A DaemonFault kind arm added upstream arrives as an unknown key and is loud."
   (zettel-workspace-test-wire-verbs--with-common
-    (should-error (zettel-wire-decode-daemon-fault
+    (should-error (zettel-workspace-wire-decode-daemon-fault
                    (zettel-workspace-test-wire-verbs--parse "{\"storeUnreachable\":{}}"))
                   :type 'zettel-workspace-wire-error)))
 
@@ -4021,7 +4021,7 @@ carries: the turn, the unit, and the `why' that IS this kind's substatus."
   "DaemonFault's `adoption_window_expired' kind names the workspace whose
 window closed."
   (zettel-workspace-test-wire-verbs--with-common
-    (should (equal (zettel-wire-decode-daemon-fault
+    (should (equal (zettel-workspace-wire-decode-daemon-fault
                     (zettel-workspace-test-wire-verbs--parse
                      "{\"adoptionWindowExpired\":{\"workspace\":{\"id\":\"ws-1\",\"dir\":\"/w/one\"}}}"))
                    '(:detail ""
@@ -4031,14 +4031,14 @@ window closed."
 (ert-deftest zettel-workspace-test-wire-verbs-daemon-fault-adoption-window-expired-without-workspace ()
   "The expired-window arm without its workspace is a required-field breach."
   (zettel-workspace-test-wire-verbs--with-common
-    (should-error (zettel-wire-decode-daemon-fault
+    (should-error (zettel-workspace-wire-decode-daemon-fault
                    (zettel-workspace-test-wire-verbs--parse "{\"adoptionWindowExpired\":{}}"))
                   :type 'zettel-workspace-wire-error)))
 
 (ert-deftest zettel-workspace-test-wire-verbs-daemon-fault-log-sink-poisoned-kind ()
   "DaemonFault's `log_sink_poisoned' kind decodes with everything it carries."
   (zettel-workspace-test-wire-verbs--with-common
-    (should (equal (zettel-wire-decode-daemon-fault
+    (should (equal (zettel-workspace-wire-decode-daemon-fault
                     (zettel-workspace-test-wire-verbs--parse "{\"logSinkPoisoned\":{\"sink\":\"emacs\"}}"))
                    '(:detail "" :kind (:arm :log-sink-poisoned :value (:sink "emacs")))))))
 
@@ -4046,28 +4046,28 @@ window closed."
   "DaemonFault's `successor_spawn_failed' kind decodes with everything it
 carries."
   (zettel-workspace-test-wire-verbs--with-common
-    (should (equal (zettel-wire-decode-daemon-fault
+    (should (equal (zettel-workspace-wire-decode-daemon-fault
                     (zettel-workspace-test-wire-verbs--parse "{\"successorSpawnFailed\":{\"detail\":\"no port\"}}"))
                    '(:detail "" :kind (:arm :successor-spawn-failed :value (:detail "no port")))))))
 
 (ert-deftest zettel-workspace-test-wire-verbs-daemon-fault-prompts-dir-missing-kind ()
   "DaemonFault's `prompts_dir_missing' kind decodes with everything it carries."
   (zettel-workspace-test-wire-verbs--with-common
-    (should (equal (zettel-wire-decode-daemon-fault
+    (should (equal (zettel-workspace-wire-decode-daemon-fault
                     (zettel-workspace-test-wire-verbs--parse "{\"promptsDirMissing\":{\"path\":\"/p\"}}"))
                    '(:detail "" :kind (:arm :prompts-dir-missing :value (:path "/p")))))))
 
 (ert-deftest zettel-workspace-test-wire-verbs-daemon-fault-brief-unsplicable-kind ()
   "DaemonFault's `brief_unsplicable' kind decodes with everything it carries."
   (zettel-workspace-test-wire-verbs--with-common
-    (should (equal (zettel-wire-decode-daemon-fault
+    (should (equal (zettel-workspace-wire-decode-daemon-fault
                     (zettel-workspace-test-wire-verbs--parse "{\"briefUnsplicable\":{\"brief\":\"b\",\"cause\":\"missing [x]\"}}"))
                    '(:detail "" :kind (:arm :brief-unsplicable :value (:brief "b" :cause "missing [x]")))))))
 
 (ert-deftest zettel-workspace-test-wire-verbs-daemon-fault-wsm-read-only-kind ()
   "DaemonFault's `wsm_read_only' kind decodes with everything it carries."
   (zettel-workspace-test-wire-verbs--with-common
-    (should (equal (zettel-wire-decode-daemon-fault
+    (should (equal (zettel-workspace-wire-decode-daemon-fault
                     (zettel-workspace-test-wire-verbs--parse "{\"wsmReadOnly\":{}}"))
                    '(:detail "" :kind (:arm :wsm-read-only :value nil))))))
 
@@ -4075,14 +4075,14 @@ carries."
   "DaemonFault's `daemon_state_unreadable' kind decodes with everything it
 carries."
   (zettel-workspace-test-wire-verbs--with-common
-    (should (equal (zettel-wire-decode-daemon-fault
+    (should (equal (zettel-workspace-wire-decode-daemon-fault
                     (zettel-workspace-test-wire-verbs--parse "{\"daemonStateUnreadable\":{\"cause\":\"state client refused\"}}"))
                    '(:detail "" :kind (:arm :daemon-state-unreadable :value (:cause "state client refused")))))))
 
 (ert-deftest zettel-workspace-test-wire-verbs-daemon-fault-keepalive-drive-stopped-kind ()
   "DaemonFault's `keepalive_drive_stopped' kind carries why the keeper stopped."
   (zettel-workspace-test-wire-verbs--with-common
-    (should (equal (zettel-wire-decode-daemon-fault
+    (should (equal (zettel-workspace-wire-decode-daemon-fault
                     (zettel-workspace-test-wire-verbs--parse "{\"keepaliveDriveStopped\":{\"cause\":\"disk I/O error\"}}"))
                    '(:detail "" :kind (:arm :keepalive-drive-stopped :value (:cause "disk I/O error")))))))
 
@@ -4100,7 +4100,7 @@ refusal the Deploy rpc answers for it."
                ("{\"rollback\":{\"component\":\"DEPLOY_COMPONENT_DAEMON\",\"detail\":\"EROFS\"}}"
                 (:arm :rollback :value (:component :daemon :detail "EROFS")))))
       (should (equal (list (car case)
-                           (zettel-wire-decode-daemon-fault
+                           (zettel-workspace-wire-decode-daemon-fault
                             (zettel-workspace-test-wire-verbs--parse
                              (format "{\"deployFailed\":%s}" (car case)))))
                      (list (car case)
@@ -4111,14 +4111,14 @@ refusal the Deploy rpc answers for it."
 (ert-deftest zettel-workspace-test-wire-verbs-daemon-fault-deploy-failed-without-a-step-is-a-breach ()
   "A failed deploy names the step that failed; an unset step is refused."
   (zettel-workspace-test-wire-verbs--with-common
-    (should-error (zettel-wire-decode-daemon-fault
+    (should-error (zettel-workspace-wire-decode-daemon-fault
                    (zettel-workspace-test-wire-verbs--parse "{\"deployFailed\":{}}"))
                   :type 'zettel-workspace-wire-error)))
 
 (defun zettel-workspace-test-wire-verbs--daemon-fault-breach (json)
   "Return the `zettel-workspace-wire-error' data decoding DaemonFault JSON raises."
   (condition-case err
-      (progn (zettel-wire-decode-daemon-fault
+      (progn (zettel-workspace-wire-decode-daemon-fault
               (zettel-workspace-test-wire-verbs--parse json))
              nil)
     (zettel-workspace-wire-error (cdr err))))
@@ -4379,7 +4379,7 @@ turn_still_running SUCCESS arm naming the turn, never nothing_running."
                     (zettel-workspace-test-wire-verbs--parse "{\"error\":{\"noSession\":{}}}"))
                    '(:arm :error :value (:cause (:arm :no-session :value nil)))))))
 
-(ert-deftest zettel-test-wire-verbs-interrupt-error-shim-refused ()
+(ert-deftest zettel-workspace-test-wire-verbs-interrupt-error-shim-refused ()
   "A relayed shim refusal decodes with the shim's own detail."
   (zettel-workspace-test-wire-verbs--with-common
     (should (equal (zettel-workspace-wire-decode-interrupt-response

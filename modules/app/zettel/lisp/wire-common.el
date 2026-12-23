@@ -1015,7 +1015,7 @@ rather than sent for the daemon to reject."
            :stderr-tail (zettel-workspace-wire--decode-string
                     "SessionFaultShimStartFailed" 'stderrTail object)))))
 
-(defun zettel-wire-decode-session-fault-shim-died (value)
+(defun zettel-workspace-wire-decode-session-fault-shim-died (value)
   "Decode VALUE as `SessionFaultShimDied', a plist (`:exit-code')."
   (let ((object (zettel-workspace-wire--object "SessionFaultShimDied" value)))
     (zettel-workspace-wire--check-keys "SessionFaultShimDied" object '(exitCode))
@@ -1054,7 +1054,7 @@ rather than sent for the daemon to reject."
      (list :detail (zettel-workspace-wire--decode-string
                     "SessionFaultClassifierFailed" 'detail object)))))
 
-(defun zettel-wire-decode-session-fault-shim-reported (value)
+(defun zettel-workspace-wire-decode-session-fault-shim-reported (value)
   "Decode VALUE as `SessionFaultShimReported', a plist (`:component' `:kind')."
   (let ((object (zettel-workspace-wire--object "SessionFaultShimReported" value)))
     (zettel-workspace-wire--check-keys "SessionFaultShimReported" object '(component kind))

@@ -77,7 +77,7 @@ func testHostRequestedStopLeavesNoProcessBehind(t *testing.T) {
 	}
 
 	// Act: exactly what Emacs sends (lisp/daemon.el's
-	// `zettel-frontend-daemon-stop`).
+	// `zettel-workspace-frontend-daemon-stop`).
 	//
 	// ON ITS OWN BOUND, NOT ON WHAT THE RUN HAS LEFT. w.Ctx() is the WHOLE
 	// RUN's budget, and everything above has already spent out of it: a real

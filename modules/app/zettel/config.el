@@ -602,7 +602,7 @@ BATCH non-nil (a batch run, `noninteractive') registers nothing: a batch
 run must never build or spawn a daemon, save composers or sweep logs.
 
 COLD START.  Emacs owns bringing a daemon up and nothing after that:
-`zettel-daemon-ensure' adopts any daemon that answers, and only
+`zettel-workspace-daemon-ensure' adopts any daemon that answers, and only
 builds and starts one when `daemon.addr' names nobody.  What is registered
 on `emacs-startup-hook' is `zettel-workspace-daemon-schedule-ensure', which only
 ARMS an idle timer: `emacs-startup-hook' runs before Doom\='s UI init and

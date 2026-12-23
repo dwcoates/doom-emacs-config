@@ -271,7 +271,7 @@ answers a bare success, which is what almost every verb's success is."
                  (zettel-workspace-test-verbs--stub :report-unconfigured-feature))
                 ((symbol-function 'zettel-workspace-rpc-deploy)
                  (zettel-workspace-test-verbs--stub :deploy))
-                ((symbol-function 'zettel-rpc-daemon-health)
+                ((symbol-function 'zettel-workspace-rpc-daemon-health)
                  (zettel-workspace-test-verbs--stub :daemon-health))
                 ((symbol-function 'zettel-workspace-rpc-send-backlogged-keepalives)
                  (zettel-workspace-test-verbs--stub :backlogged-keepalives))
@@ -444,7 +444,7 @@ is still in flight."
     (should (zettel-workspace-test-verbs--messaged-p
              "zettel: workspace opened: /tmp/closed"))))
 
-(ert-deftest zettel-verbs-open-reports-each-daemon-stage ()
+(ert-deftest zettel-workspace-verbs-open-reports-each-daemon-stage ()
   "A stage the daemon pushes for THIS open reaches the minibuffer."
   (zettel-workspace-test-verbs--with nil
     (zettel-workspace-verb-open (zettel-workspace-test-verbs--ref "closed-id" "/tmp/closed"))
@@ -4860,7 +4860,7 @@ pause sent."
       '((:daemon-health . (:response (:arm :success
                                       :value (:arm :healthy :value nil)))))
     (with-current-buffer (get-buffer-create zettel-workspace-verbs-health-buffer) (erase-buffer))
-    (zettel-daemon-health)
+    (zettel-workspace-daemon-health)
     (should (string-match-p "daemon: HEALTHY" (zettel-workspace-test-verbs--health-text)))))
 
 (ert-deftest zettel-workspace-verbs-daemon-health-unhealthy-prints-each-fault ()
@@ -4876,7 +4876,7 @@ pause sent."
                                                  :kind (:arm :log-sink-poisoned
                                                         :value nil)))))))))
     (with-current-buffer (get-buffer-create zettel-workspace-verbs-health-buffer) (erase-buffer))
-    (zettel-daemon-health)
+    (zettel-workspace-daemon-health)
     (let ((text (zettel-workspace-test-verbs--health-text)))
       (should (string-match-p "daemon: UNHEALTHY (2 fault(s))" text))
       (should (string-match-p "shim adoption stalled" text))
@@ -4907,7 +4907,7 @@ pause sent."
                                                  :kind (:arm :prompts-dir-missing
                                                         :value nil)))))))))
     (with-current-buffer (get-buffer-create zettel-workspace-verbs-health-buffer) (erase-buffer))
-    (zettel-daemon-health)
+    (zettel-workspace-daemon-health)
     (should (string-match-p "prompts-dir-missing: prompts dir gone"
                             (zettel-workspace-test-verbs--health-text)))))
 

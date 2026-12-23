@@ -667,7 +667,7 @@ propagates."
           ;; Assert
           (should (equal outcome "failed")))))))
 
-(ert-deftest zettel-test-eb-reload-if-stale-leaves-another-checkouts-emacs-alone ()
+(ert-deftest zettel-workspace-test-eb-reload-if-stale-leaves-another-checkouts-emacs-alone ()
   "An Emacs running another checkout's elisp loads nothing from ROOT."
   (zettel-workspace-test-eb--with-harness
     (zettel-workspace-test-eb--with-root root

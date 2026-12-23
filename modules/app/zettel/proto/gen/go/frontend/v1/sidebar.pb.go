@@ -10975,7 +10975,7 @@ type RosterRow_DaemonImpaired struct {
 	// The DAEMON is impaired: a fault in Zettel's own process (its
 	// state store read-only, its log sink poisoned, its state unreadable, a
 	// successor that would not start) leaves it unable to serve this
-	// workspace however healthy the session is. BLUE, an Zettel fault:
+	// workspace however healthy the session is. BLUE, a Zettel fault:
 	// the same coarse claim as the footer's
 	// `zettel_fault · daemon_impaired`.
 	DaemonImpaired *RosterRowStatusDaemonImpaired `protobuf:"bytes,54,opt,name=daemon_impaired,json=daemonImpaired,proto3,oneof"`

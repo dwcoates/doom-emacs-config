@@ -433,14 +433,14 @@
       (should (= (length columns) 2))
       (should (apply #'= columns)))))
 
-(ert-deftest zettel-test-settings-page-wears-the-webapp-ground ()
+(ert-deftest zettel-workspace-test-settings-page-wears-the-webapp-ground ()
   "The page's ground and text are the webapp's dark sidebar and ink."
   (zettel-workspace-test-settings--with-page
     (with-current-buffer (zettel-workspace-settings--buffer)
       (should (member '(:background "#1d1a16") (cdr (assq 'default face-remapping-alist))))
       (should (member '(:foreground "#f1efe9") (cdr (assq 'default face-remapping-alist)))))))
 
-(ert-deftest zettel-test-settings-colors-are-the-webapp-tokens ()
+(ert-deftest zettel-workspace-test-settings-colors-are-the-webapp-tokens ()
   "The page's colors are the webapp dark theme's, pinned by styles.test.ts too."
   (should (equal zettel-workspace-settings--colors
                  '((ground . "#1d1a16") (band . "#262626") (card . "#2c2c2c") (border . "#2a2a2a")

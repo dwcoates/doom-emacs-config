@@ -106,9 +106,9 @@ Scope note: audit 1's 92 findings are all pinned at the current tip (verified te
 
 40. WEAK — boot-timeout is asserted by operation name with no level and no `message`. fanout §11 names the surfaced timeout beside the build failure's "WARNING, `message`"; daemon.el logs it at ERROR. Pin the level and capture `message`; also assert the mode-line segment's state after a timeout (today unspecified in the test).
 
-41. MISSING — `zettel-frontend-daemon-restart` = stop then ensure. fanout §11. With an answering fake: invoke it; assert `UpdateShutdownSchedule{now, operator "emacs"}` recorded, then (after the fake exits and daemon.addr is gone) the build and start stubs ran.
+41. MISSING — `zettel-workspace-frontend-daemon-restart` = stop then ensure. fanout §11. With an answering fake: invoke it; assert `UpdateShutdownSchedule{now, operator "emacs"}` recorded, then (after the fake exits and daemon.addr is gone) the build and start stubs ran.
 
-42. WEAK — no-daemon hook registration is never exercised end to end. Every cold-start test binds `zettel-link-no-daemon-functions nil` and calls `zettel-daemon-ensure` directly, so `(add-hook 'zettel-link-no-daemon-functions #'zettel-daemon-ensure)` (daemon.el:587) is unpinned. Delete daemon.addr, call `zettel-workspace-link-connect` with the hook variable UNBOUND-to-scratch, assert the build stub ran.
+42. WEAK — no-daemon hook registration is never exercised end to end. Every cold-start test binds `zettel-workspace-link-no-daemon-functions nil` and calls `zettel-workspace-daemon-ensure` directly, so `(add-hook 'zettel-workspace-link-no-daemon-functions #'zettel-workspace-daemon-ensure)` (daemon.el:587) is unpinned. Delete daemon.addr, call `zettel-workspace-link-connect` with the hook variable UNBOUND-to-scratch, assert the build stub ran.
 
 ## test-integration-connect.el
 

@@ -115,7 +115,7 @@ refuses another checkout's.")
          (zettel-workspace-link-drain nil)
          (zettel-workspace-link--surfaced-faults (make-hash-table :test #'equal))
          (zettel-workspace-link-drain-segment nil)
-         (zettel-link-no-daemon-functions nil)
+         (zettel-workspace-link-no-daemon-functions nil)
          (zettel-workspace-link-daemon-gone-function nil)
          (zettel-workspace-link-up-functions nil)
          (zettel-workspace-link-down-functions nil)
@@ -128,7 +128,7 @@ refuses another checkout's.")
                 (lambda (reload &optional on-done)
                   (push (list reload on-done) zettel-workspace-test-link--reloads)
                   (not (equal (plist-get reload :module-root) "/other/"))))
-               ((symbol-function 'zettel-connect-read-daemon-addr)
+               ((symbol-function 'zettel-workspace-connect-read-daemon-addr)
                 (lambda ()
                   (setq zettel-workspace-test-link--addr-reads
                         (1+ zettel-workspace-test-link--addr-reads))
@@ -236,11 +236,11 @@ gate is the point, so it is exercised here rather than bypassed."
 
 ;;;; ---- Connecting ----
 
-(ert-deftest zettel-test-link-connect-absent-address-runs-no-daemon-hook ()
+(ert-deftest zettel-workspace-test-link-connect-absent-address-runs-no-daemon-hook ()
   "An absent `daemon.addr' is the legal no-daemon state: cold start is asked."
   (zettel-workspace-test-link--with-harness
     ;; Arrange
-    (add-hook 'zettel-link-no-daemon-functions
+    (add-hook 'zettel-workspace-link-no-daemon-functions
               (zettel-workspace-test-link--record-hook :no-daemon))
     ;; Act
     (let ((conn (zettel-workspace-test-link--connect nil)))
@@ -260,11 +260,11 @@ gate is the point, so it is exercised here rather than bypassed."
         (should (null zettel-workspace-link--pending))
         (should (= 0 zettel-workspace-test-link--addr-reads))))))
 
-(ert-deftest zettel-test-link-connect-in-an-editor-without-the-gui-runs-no-no-daemon-hook ()
+(ert-deftest zettel-workspace-test-link-connect-in-an-editor-without-the-gui-runs-no-no-daemon-hook ()
   "The refusal is not the no-daemon state, so cold start is never asked."
   (zettel-workspace-test-link--with-harness
     ;; Arrange
-    (add-hook 'zettel-link-no-daemon-functions
+    (add-hook 'zettel-workspace-link-no-daemon-functions
               (zettel-workspace-test-link--record-hook :no-daemon))
     (let ((zettel-workspace--frontend-missing :xwidget))
       ;; Act
@@ -727,7 +727,7 @@ primary neither."
 one up."
   (zettel-workspace-test-link--with-harness
     ;; Arrange
-    (add-hook 'zettel-link-no-daemon-functions
+    (add-hook 'zettel-workspace-link-no-daemon-functions
               (zettel-workspace-test-link--record-hook :no-daemon))
     (setq zettel-workspace-test-link--address nil)
     ;; Act
@@ -821,7 +821,7 @@ one up."
   "A `daemon.addr' naming a daemon whose boot claim is free runs the cold start."
   (zettel-workspace-test-link--with-harness
     ;; Arrange: the address of a daemon that crashed.
-    (add-hook 'zettel-link-no-daemon-functions
+    (add-hook 'zettel-workspace-link-no-daemon-functions
               (zettel-workspace-test-link--record-hook :no-daemon))
     (setq zettel-workspace-test-link--address "127.0.0.1:9002"
           zettel-workspace-link-daemon-gone-function #'always)
@@ -837,7 +837,7 @@ one up."
 start runs."
   (zettel-workspace-test-link--with-harness
     ;; Arrange: a pending dial, then the daemon's claim found free.
-    (add-hook 'zettel-link-no-daemon-functions
+    (add-hook 'zettel-workspace-link-no-daemon-functions
               (zettel-workspace-test-link--record-hook :no-daemon))
     (setq zettel-workspace-test-link--address "127.0.0.1:9002")
     (zettel-workspace-link--reconnect-tick)
@@ -853,7 +853,7 @@ start runs."
   "A daemon whose claim is held is dialed, never cold-started over."
   (zettel-workspace-test-link--with-harness
     ;; Arrange
-    (add-hook 'zettel-link-no-daemon-functions
+    (add-hook 'zettel-workspace-link-no-daemon-functions
               (zettel-workspace-test-link--record-hook :no-daemon))
     (setq zettel-workspace-test-link--address "127.0.0.1:9002"
           zettel-workspace-link-daemon-gone-function #'ignore)

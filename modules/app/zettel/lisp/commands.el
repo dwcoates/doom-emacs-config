@@ -82,7 +82,7 @@
 (declare-function zettel-workspace-verbs-register-refusal-sentence "verbs" (dir value))
 (declare-function zettel-workspace-host-request-switch "host" (target trigger &optional name narrow-keys))
 (declare-function zettel-workspace-host-pending-selection "host" ())
-(declare-function zettel-workspace-link-primary "zettel-daemon-link" ())
+(declare-function zettel-workspace-link-primary "zettel-workspace-daemon-link" ())
 (declare-function zettel-workspace-verbs-select-minted "zettel-workspace-verbs"
                   (ref dispatched-at &optional lander))
 (declare-function zettel-workspace-host-editor-switch-count "host" ())

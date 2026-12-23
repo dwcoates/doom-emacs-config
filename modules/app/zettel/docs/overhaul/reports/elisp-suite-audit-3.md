@@ -46,11 +46,11 @@ Scope: all 138 findings of audits 1 and 2 are pinned and not repeated. Excluded:
 
 12. WEAK — the restart's "await daemon.addr removal" step is asserted by a race, not a gate. R-RED-MISC ruling "stop ack → teardown → await daemon.addr removal → ensure". `restart-then-ensures-a-fresh-daemon` calls `/_fake/exit` by hand right after the ack. Keep the fake alive after the ack; assert for a bounded interval zero DaemonHealth, no build, `elisp.daemon.departure-waiting`; then exit and assert build+start. Add the timeout arm (fake never exits, small deadline): `elisp.daemon.departure-timeout` WARN, then ensure ADOPTS the still-live daemon.
 
-13. MISSING — a refused or unreachable stop abandons the restart. daemon.el "the refusal stands and the link is left alone". Script `UpdateShutdownSchedule {error:{nothingScheduled:{}}}` (the only wire-legal arm); invoke `zettel-frontend-daemon-restart`; assert `elisp.daemon.stop-refused` + `restart-abandoned`, the `message`, link up, fake alive, zero build/start. Transport variant via a gate → `elisp.daemon.stop-failed`.
+13. MISSING — a refused or unreachable stop abandons the restart. daemon.el "the refusal stands and the link is left alone". Script `UpdateShutdownSchedule {error:{nothingScheduled:{}}}` (the only wire-legal arm); invoke `zettel-workspace-frontend-daemon-restart`; assert `elisp.daemon.stop-refused` + `restart-abandoned`, the `message`, link up, fake alive, zero build/start. Transport variant via a gate → `elisp.daemon.stop-failed`.
 
 14. MISSING — restart with no link is just the ensure. fanout §11; daemon.el "nothing to stop". No daemon.addr, no link → `elisp.daemon.restart-nothing-to-stop`, build+start ran, no UpdateShutdownSchedule ever recorded. Also `-stop` with no link → `stop-skipped` WARN + message, no signal.
 
-15. MISSING — concurrent ensure is single-flight. daemon.el `ensure-already-in-flight`. Two back-to-back `zettel-daemon-ensure` with a slow-publishing start stub; assert the stub ran once and one daemon subscriber.
+15. MISSING — concurrent ensure is single-flight. daemon.el `ensure-already-in-flight`. Two back-to-back `zettel-workspace-daemon-ensure` with a slow-publishing start stub; assert the stub ran once and one daemon subscriber.
 
 16. WEAK — DaemonFault kinds beyond `wsmReadOnly` never ride the cold-start path. endpoint_daemon_health.proto six typed arms with payload; landing-4 relay. Table-drive all six through `unhealthy-faults-reach-the-health-buffer`; assert adoption still happens and each detail renders.
 

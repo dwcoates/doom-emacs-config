@@ -52,7 +52,7 @@
 (declare-function zettel-workspace--frontend-kill-webview "frontend" (buf))
 (declare-function zettel-workspace-webhost-origin "webhost" (conn))
 (declare-function zettel-workspace-webhost-document-url "webhost" (url))
-(declare-function zettel-webhost-daemon-conn "webhost" ())
+(declare-function zettel-workspace-webhost-daemon-conn "webhost" ())
 (declare-function zettel-workspace--webview-answered "webhost" (raw prefix scope-of central predates))
 (declare-function zettel-workspace--webview-script "webhost" (global pending method args))
 (declare-function zettel-workspace--webview-on-commit "webhost" (status own-url uri take-back replay))
@@ -154,11 +154,12 @@ in the sidebar read as a fault in each deploy check (2026-11-25)."
 
 (defun zettel-workspace-sidebar-view-ensure ()
   "Return the sidebar's live xwidget, creating it if needed.
-Created on the daemon the host belongs on (`zettel-webhost-daemon-conn'),
-never on a workspace\='s own: the sidebar is daemon-wide.  Created once and
+Created on the daemon the host belongs on
+(`zettel-workspace-webhost-daemon-conn'),
+never on a workspace='s own: the sidebar is daemon-wide.  Created once and
 kept for the session.  No window is touched."
   (or (zettel-workspace-sidebar-view-xwidget)
-      (let* ((url (zettel-workspace-sidebar-view-url (zettel-webhost-daemon-conn)))
+      (let* ((url (zettel-workspace-sidebar-view-url (zettel-workspace-webhost-daemon-conn)))
              (buf (zettel-workspace--webview-make-hidden
                    (zettel-workspace-webhost-document-url url) zettel-workspace-sidebar-view-buffer-name #'zettel-workspace--sidebar-view-refuse-kill
                    #'zettel-workspace--sidebar-view-kill-buffer "the sidebar's web view"))

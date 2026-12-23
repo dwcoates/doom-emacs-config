@@ -210,7 +210,7 @@ func TestLinuxSetSleepDisabled(t *testing.T) {
 				t.Fatalf("spawned %q, killed %v; want spawned %v, killed %v", seams.spawned, seams.killed, tt.wantSpawned, tt.wantKilled)
 			}
 			if tt.wantSpawned {
-				want := []string{"/t/systemd-inhibit", "--what=sleep:handle-lid-switch", "--who=zettel persistent wifi",
+				want := []string{"/t/systemd-inhibit", "--what=sleep:handle-lid-switch", "--who=Zettel persistent wifi",
 					"--why=lid-closed operation (persistent wifi)", "--mode=block", "/bin/sh", "-c", "echo held && exec sleep infinity"}
 				if !reflect.DeepEqual(seams.spawned[0], want) {
 					t.Fatalf("spawned %q, want %q", seams.spawned[0], want)

@@ -298,10 +298,10 @@ func TestCreateSettlesForAWellShapedNameOnceTheRetryIsSpent(t *testing.T) {
 		{
 			name: "the second answer is over the word limit",
 			answers: []headlessAnswer{
-				{text: "zettel-workspace-summary-haiku-names"},
-				{text: "zettel-workspace-summary-haiku"},
+				{text: "zettel-workspace-topbar-summary-haiku-names"},
+				{text: "zettel-workspace-topbar-summary-haiku"},
 			},
-			want: "zettel-workspace-summary-haiku",
+			want: "zettel-workspace-topbar-summary-haiku",
 		},
 		{
 			name: "the second answer is over the length bound",
@@ -314,18 +314,18 @@ func TestCreateSettlesForAWellShapedNameOnceTheRetryIsSpent(t *testing.T) {
 		{
 			name: "the second answer is not a slug at all",
 			answers: []headlessAnswer{
-				{text: "zettel-workspace-summary-haiku"},
+				{text: "zettel-workspace-topbar-summary-haiku"},
 				{text: "Sure! Here it is"},
 			},
-			want: "zettel-workspace-summary-haiku",
+			want: "zettel-workspace-topbar-summary-haiku",
 		},
 		{
 			name: "the second call did not answer",
 			answers: []headlessAnswer{
-				{text: "zettel-workspace-summary-haiku"},
+				{text: "zettel-workspace-topbar-summary-haiku"},
 				{err: &headless.Error{Cause: headless.CauseTimeout, Detail: "signal: killed"}},
 			},
-			want: "zettel-workspace-summary-haiku",
+			want: "zettel-workspace-topbar-summary-haiku",
 		},
 	}
 	for _, tt := range tests {
@@ -355,8 +355,8 @@ func TestCreateRecordsTheSettledName(t *testing.T) {
 	// Arrange.
 	f := newFixture(t)
 	script(f,
-		headlessAnswer{text: "zettel-workspace-summary-haiku"},
-		headlessAnswer{text: "zettel-workspace-summary-haiku"})
+		headlessAnswer{text: "zettel-workspace-topbar-summary-haiku"},
+		headlessAnswer{text: "zettel-workspace-topbar-summary-haiku"})
 
 	// Act.
 	if _, err := f.verbs.Create(context.Background(), standardSpec(t, f)); err != nil {
@@ -370,7 +370,7 @@ func TestCreateRecordsTheSettledName(t *testing.T) {
 	if !ok {
 		t.Fatalf("records = %+v, want the settled name recorded", f.log.logger.Records())
 	}
-	if record.Context["name"] != "zettel-workspace-summary-haiku" || record.Context["words"] != 5 {
+	if record.Context["name"] != "zettel-workspace-topbar-summary-haiku" || record.Context["words"] != 5 {
 		t.Fatalf("context = %+v, want the name and its five words", record.Context)
 	}
 }
@@ -424,7 +424,7 @@ func TestCreateRefusesWhenTheShortenBriefIsAbsent(t *testing.T) {
 	f := newFixture(t)
 	delete(f.briefs, BriefWorkspaceNameShorten)
 	script(f,
-		headlessAnswer{text: "zettel-workspace-summary-haiku"},
+		headlessAnswer{text: "zettel-workspace-topbar-summary-haiku"},
 		headlessAnswer{text: "summary-haiku"})
 
 	// Act.

@@ -138,7 +138,7 @@
 (declare-function zettel-workspace-rpc-update-question-draft "zettel-workspace-rpc" (conn request &rest keys))
 (declare-function zettel-workspace-rpc-answer-permission "zettel-workspace-rpc" (conn request &rest keys))
 (declare-function zettel-workspace-host-selection "zettel-workspace-host" (ws))
-(declare-function zettel-workspace-link-primary "zettel-daemon-link" ())
+(declare-function zettel-workspace-link-primary "zettel-workspace-daemon-link" ())
 (declare-function zettel-workspace-rpc-submit-prompt "zettel-workspace-rpc" (conn request &rest keys))
 (declare-function zettel-workspace-rpc-update-held-prompt "zettel-workspace-rpc" (conn request &rest keys))
 (declare-function zettel-workspace-verbs--send "verbs" (rpc conn request &rest keys))

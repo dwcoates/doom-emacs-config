@@ -35,7 +35,7 @@
 |----------|--------|----------------------|
 | `zettel-workspace--switch-to-workspace` | Requires `+workspace-switch-to` and `+workspace/switch-to` (Doom). | (1) Primary succeeds, (2) primary fails and fallback succeeds, (3) both fail -- messages but does not error. |
 | `zettel-workspace--register-worktree-ws` | Requires `+workspace-current-name` side effect. | (1) Explicit ws arg used, (2) defaults to `+workspace-current-name`, (3) stores :worktree-p and :project-dir correctly. |
-| `zettel-workspace--setup-worktree-session` | Requires `make-zettel-instantiation`, `zettel-workspace--initialize-claude`. | (1) force-bare-metal=t sets :active-env to :bare-metal, (2) default-directory is bound to path during initialize-claude. |
+| `zettel-workspace--setup-worktree-session` | Requires `make-zettel-workspace-instantiation`, `zettel-workspace--initialize-claude`. | (1) force-bare-metal=t sets :active-env to :bare-metal, (2) default-directory is bound to path during initialize-claude. |
 | `zettel-workspace--async-git-sentinel` | Requires process objects. | (1) exit with code 0 -> callback(t, output), (2) exit with non-zero -> callback(nil, output), (3) signal -> callback invoked, (4) process buffer killed after callback. |
 | `zettel-workspace--async-git` | Requires `start-process`. | (1) Creates temp buffer, (2) stores callback as process property, (3) sets sentinel. |
 | `zettel-workspace--resolve-worktree-paths` | Requires `zettel-workspace--git-string` to call real git. | (1) Not in git repo -> user-error, (2) inside worktree (.git is file) -> sibling path, (3) normal repo (.git is dir) -> creates -worktrees directory, (4) nested name extracts dirname correctly. |
@@ -85,6 +85,6 @@
 
 3. **`zettel-workspace--resolve-fork-session-id`** -- Testable by mocking `zettel-workspace--active-inst` to return a struct with/without session-id.
 
-4. **`zettel-workspace--setup-worktree-session`** -- Testable by mocking `make-zettel-instantiation` and `zettel-workspace--initialize-claude`; verifies :active-env selection logic.
+4. **`zettel-workspace--setup-worktree-session`** -- Testable by mocking `make-zettel-workspace-instantiation` and `zettel-workspace--initialize-claude`; verifies :active-env selection logic.
 
 5. **`zettel-workspace--async-git-sentinel`** -- Testable by creating a mock process object with appropriate properties and calling the sentinel directly.

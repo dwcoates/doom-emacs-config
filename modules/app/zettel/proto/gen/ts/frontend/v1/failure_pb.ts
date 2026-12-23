@@ -1196,7 +1196,7 @@ export const QueryTerminationStartupFailureSchema: GenMessage<QueryTerminationSt
  *
  * It names the VENDOR conversation and nothing else, for the same reason
  * QueryTerminationFailure does: the vendor conversation is what the card
- * shows, and an Zettel session identity is a vocabulary a rendering
+ * shows, and a Zettel session identity is a vocabulary a rendering
  * frontend does not have.
  *
  * SHARED EVIDENCE, and the `attempt` oneof below is exactly why. A `create`
@@ -1307,7 +1307,7 @@ export const SessionResumeFailureSchema: GenMessage<SessionResumeFailure> = /*@_
   messageDesc(file_frontend_v1_failure, 36);
 
 /**
- * Marks a resume failure encountered while creating an Zettel session.
+ * Marks a resume failure encountered while creating a Zettel session.
  *
  * @generated from message frontend.v1.SessionResumeFailureCreate
  */

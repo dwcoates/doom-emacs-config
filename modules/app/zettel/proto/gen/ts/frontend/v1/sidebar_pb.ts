@@ -5798,7 +5798,7 @@ export type RosterRow = Message<"frontend.v1.RosterRow"> & {
      * The DAEMON is impaired: a fault in Zettel's own process (its
      * state store read-only, its log sink poisoned, its state unreadable, a
      * successor that would not start) leaves it unable to serve this
-     * workspace however healthy the session is. BLUE, an Zettel fault:
+     * workspace however healthy the session is. BLUE, a Zettel fault:
      * the same coarse claim as the footer's
      * `zettel_fault · daemon_impaired`.
      *

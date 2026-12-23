@@ -914,7 +914,7 @@ A finish of the workspace was refused or stands: the footer's `finishing'
 status."
   (zettel-workspace-wire--decode-empty "RosterRowStatusFinishing" value))
 
-(defun zettel-wire-decode-roster-row-status-daemon-impaired (value)
+(defun zettel-workspace-wire-decode-roster-row-status-daemon-impaired (value)
   "Decode VALUE as the empty `RosterRowStatusDaemonImpaired'.
 The daemon itself cannot serve the workspace: a Zettel fault."
   (zettel-workspace-wire--decode-empty "RosterRowStatusDaemonImpaired" value))
@@ -1002,7 +1002,7 @@ The session is parked on its cold gate's answer."
                  zettel-workspace-wire-decode-roster-row-status-api-retrying)
     (finishing :finishing zettel-workspace-wire-decode-roster-row-status-finishing)
     (daemonImpaired :daemon-impaired
-                    zettel-wire-decode-roster-row-status-daemon-impaired)
+                    zettel-workspace-wire-decode-roster-row-status-daemon-impaired)
     (waiting :waiting zettel-workspace-wire-decode-roster-row-status-waiting)
     (coldGate :cold-gate zettel-workspace-wire-decode-roster-row-status-cold-gate)
     (init :init zettel-workspace-wire-decode-roster-row-status-init)

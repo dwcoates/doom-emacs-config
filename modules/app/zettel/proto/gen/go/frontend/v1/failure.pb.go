@@ -2358,7 +2358,7 @@ func (x *QueryTerminationStartupFailure) GetCause() string {
 //
 // It names the VENDOR conversation and nothing else, for the same reason
 // QueryTerminationFailure does: the vendor conversation is what the card
-// shows, and an Zettel session identity is a vocabulary a rendering
+// shows, and a Zettel session identity is a vocabulary a rendering
 // frontend does not have.
 //
 // SHARED EVIDENCE, and the `attempt` oneof below is exactly why. A `create`
@@ -2572,7 +2572,7 @@ func (*SessionResumeFailure_QueryTermination) isSessionResumeFailure_Cause() {}
 
 func (*SessionResumeFailure_BringUpFailure) isSessionResumeFailure_Cause() {}
 
-// Marks a resume failure encountered while creating an Zettel session.
+// Marks a resume failure encountered while creating a Zettel session.
 type SessionResumeFailureCreate struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields

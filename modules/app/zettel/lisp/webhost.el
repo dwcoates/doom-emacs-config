@@ -279,7 +279,7 @@ the generation it was loaded at."
                     :generation zettel-workspace--webhost-reload-generation)
   (zettel-workspace--frontend-webview-navigate-widget xw (zettel-workspace-webhost-document-url zettel-workspace--webhost-url)))
 
-(defun zettel-webhost-daemon-conn ()
+(defun zettel-workspace-webhost-daemon-conn ()
   "Return the connection to the daemon the host and the sidebar belong on, or nil.
 THE NEWEST DAEMON THE LINK KNOWS: the accepted successor during a
 handover, else the live primary (`zettel-workspace-link-live').  The host and
@@ -551,12 +551,13 @@ handler is the prior one again."
 
 (defun zettel-workspace-webhost-ensure ()
   "Return the chrome view's live xwidget, creating it if needed.
-It is created on the daemon it belongs on (`zettel-webhost-daemon-conn'),
+It is created on the daemon it belongs on
+(`zettel-workspace-webhost-daemon-conn'),
 once, and lives for the session.  No window is touched: its buffer is never
 displayed itself; a workspace slot displays it while the workspace has no
 page drawn (`zettel-workspace-webhost-slot-xwidget')."
   (or (zettel-workspace-webhost-xwidget)
-      (let* ((url (zettel-workspace-webhost-url (zettel-webhost-daemon-conn)))
+      (let* ((url (zettel-workspace-webhost-url (zettel-workspace-webhost-daemon-conn)))
              (buf (progn
                     ;; A NEW HOST STARTS AT GENERATION 0.
                     (setq zettel-workspace--webhost-reload-generation 0)
@@ -642,10 +643,10 @@ See `zettel-workspace--webview-script'; an unknown call is handled by
   "The host has no OP: it was loaded from a build older than this elisp.
 EMACS AND THE HOST SPEAK ONE PROTOCOL.  A host that predates a call Emacs
 makes is reloaded on the daemon it belongs on
-\(`zettel-webhost-daemon-conn'), never on the daemon a handover is
+\(`zettel-workspace-webhost-daemon-conn'), never on the daemon a handover is
 leaving.  One that still lacks the call after that reload is a daemon
 serving an older webapp than this elisp, an ERROR no reload heals."
-  (let* ((conn (zettel-webhost-daemon-conn))
+  (let* ((conn (zettel-workspace-webhost-daemon-conn))
          (url (and conn (zettel-workspace-webhost-url conn))))
     (cond
      (zettel-workspace--webhost-predates-reload-pending
@@ -1581,12 +1582,12 @@ handover never finished)."
 
 (defun zettel-workspace-webhost-follow-daemon ()
   "Point the chrome view's calls, and the sidebar's, at the daemon they belong on.
-That daemon is the link\='s newest (`zettel-webhost-daemon-conn').
+That daemon is the link\='s newest (`zettel-workspace-webhost-daemon-conn').
 Only where their services\=' calls go moves (`setDaemon'); each page is on
 its own workspace\='s daemon, which a re-point moves
 \(`zettel-workspace-webhost-reload-page').  Run by the link\='s up, handover and
 promotion edges, never by a page."
-  (let ((origin (zettel-workspace-webhost-origin (zettel-webhost-daemon-conn))))
+  (let ((origin (zettel-workspace-webhost-origin (zettel-workspace-webhost-daemon-conn))))
     (unless (equal origin (or zettel-workspace--webhost-daemon-origin
                               (and zettel-workspace--webhost-url
                                    (zettel-workspace--webhost-url-origin zettel-workspace--webhost-url))))
@@ -1919,14 +1920,14 @@ deploy's, and a page whose report did not land is recorded."
 (defun zettel-workspace--webhost-navigate ()
   "Reload every view onto the daemon each belongs on.
 The chrome view and the sidebar go to the link\='s daemon
-\(`zettel-webhost-daemon-conn'), read as the navigation runs, never
+\(`zettel-workspace-webhost-daemon-conn'), read as the navigation runs, never
 when the reload was asked for, so a handover in between cannot land them on
 the daemon it left; the pages reload at their own URLs
 \(`zettel-workspace--webhost-reload-pages').  With no link standing the chrome
 view is left where it is, at WARN: the daemon the link next reaches pushes
 the reload itself when it serves another webapp."
   (let ((xw (zettel-workspace-webhost-xwidget))
-        (conn (zettel-webhost-daemon-conn))
+        (conn (zettel-workspace-webhost-daemon-conn))
         (started (zettel-workspace--now-unix-ms)))
     (zettel-workspace--webhost-reload-pages started)
     (cond

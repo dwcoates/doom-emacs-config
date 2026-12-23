@@ -216,10 +216,10 @@ in `completion-category-overrides', with the `substring' then `flex' styles."
                  '("/zettel-profile"))))
 
 (ert-deftest zettel-workspace-test-command-completion-table-still-completes-a-prefix ()
-  "A plain prefix -- `/zettel-workspace-p' -- still completes under the substring
+  "A plain prefix -- `/zettel-p' -- still completes under the substring
 style."
   (should (equal (zettel-workspace-test-command-completion--all
-                  "/zettel-workspace-p" '("/zettel-profile"))
+                  "/zettel-p" '("/zettel-profile"))
                  '("/zettel-profile"))))
 
 (ert-deftest zettel-workspace-test-command-completion-table-completes-an-alias-by-substring ()
@@ -229,9 +229,9 @@ style."
                  '("/stats"))))
 
 (ert-deftest zettel-workspace-test-command-completion-table-completes-fuzzily ()
-  "`/arinst' -- characters in order, not contiguous -- completes by the flex style."
+  "`/ztinst' -- characters in order, not contiguous -- completes by the flex style."
   (should (equal (zettel-workspace-test-command-completion--all
-                  "/arinst" '("/zettel-install" "/clear"))
+                  "/ztinst" '("/zettel-install" "/clear"))
                  '("/zettel-install"))))
 
 (ert-deftest zettel-workspace-test-command-completion-table-substring-outranks-flex ()

@@ -746,7 +746,7 @@ type FooterStatus_VendorFault struct {
 type FooterStatus_ZettelFault struct {
 	// Tag 8 is RETIRED: the asleep status died with hibernation leaving
 	// the contract.
-	// AN ZETTEL FAULT: one of Zettel's own services for this
+	// A ZETTEL FAULT: one of Zettel's own services for this
 	// workspace is not serving — the shim is severed, dead or failed to
 	// start, or the daemon itself is impaired. BLUE: the workspace is
 	// unusable and the composer is CLOSED. It outranks every other fault.

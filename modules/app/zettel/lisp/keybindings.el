@@ -351,7 +351,7 @@ structurally; see the commentary above."
        ;; DAEMON ADMIN.  Not host-natured at all -- Emacs is merely today's
        ;; caller for the daemon's own drain and merge-queue controls.
        (:prefix ("a" . "daemon admin")
-        :desc "Daemon health"          "h" #'zettel-daemon-health
+        :desc "Daemon health"          "h" #'zettel-workspace-daemon-health
         :desc "Session health"         "H" #'zettel-workspace-session-health
         :desc "Schedule drain + exit"  "s" #'zettel-workspace-daemon-shutdown-schedule
         :desc "Cancel scheduled drain" "c" #'zettel-workspace-daemon-shutdown-cancel

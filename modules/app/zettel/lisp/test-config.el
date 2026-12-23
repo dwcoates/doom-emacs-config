@@ -432,7 +432,7 @@ Binds `infos' and `warns', the formatted boot records, newest first."
                     (if warn (push text warns) (push text infos))))))
        ,@body)))
 
-(ert-deftest zettel-config-test-lifecycle-registers-the-daemon-ensure ()
+(ert-deftest zettel-workspace-config-test-lifecycle-registers-the-daemon-ensure ()
   "An interactive load registers the daemon ensure on the startup hook."
   (zettel-workspace-config-test--with-lifecycle
     ;; Act
@@ -540,7 +540,7 @@ nothing."
   (unless zettel-workspace-config-test--doctor-loaded
     (cl-letf (((symbol-function 'warn!) (lambda (&rest _) nil))
               ((symbol-function 'error!) (lambda (&rest _) nil))
-              ((symbol-function 'zettel-connect-read-daemon-addr) (lambda () nil)))
+              ((symbol-function 'zettel-workspace-connect-read-daemon-addr) (lambda () nil)))
       (let ((zettel-workspace-doctor-inhibit-checks t))
         (load (expand-file-name "doctor.el" zettel-workspace-config-test--module-root) nil t)))
     (setq zettel-workspace-config-test--doctor-loaded t)))
@@ -693,10 +693,10 @@ Every doctor log record lands in `zettel-workspace-config-test--doctor-records'.
         (load (expand-file-name "doctor.el" zettel-workspace-config-test--module-root) nil t)))
     (should (= processes 0))))
 
-(ert-deftest zettel-config-test-doctor-reports-no-daemon-addr ()
+(ert-deftest zettel-workspace-config-test-doctor-reports-no-daemon-addr ()
   "An absent daemon.addr means no daemon has been started."
   (zettel-workspace-config-test--with-doctor
-    (cl-letf (((symbol-function 'zettel-connect-read-daemon-addr) (lambda () nil))
+    (cl-letf (((symbol-function 'zettel-workspace-connect-read-daemon-addr) (lambda () nil))
               ((symbol-function 'zettel-workspace-rpc-daemon-health-sync) (lambda (&rest _) nil)))
       (let ((issues (zettel-workspace--doctor-daemon-issues)))
         (should (equal (length issues) 1))
@@ -705,7 +705,7 @@ Every doctor log record lands in `zettel-workspace-config-test--doctor-records'.
 (ert-deftest zettel-workspace-config-test-doctor-reports-a-stale-addr ()
   "A transport failure is evidence about the FILE, never about health."
   (zettel-workspace-config-test--with-doctor
-    (cl-letf (((symbol-function 'zettel-connect-read-daemon-addr)
+    (cl-letf (((symbol-function 'zettel-workspace-connect-read-daemon-addr)
                (lambda () "127.0.0.1:1234"))
               ((symbol-function 'zettel-workspace-rpc-daemon-health-sync)
                (lambda (&rest _) (error "connection refused"))))
@@ -717,7 +717,7 @@ Every doctor log record lands in `zettel-workspace-config-test--doctor-records'.
 (ert-deftest zettel-workspace-config-test-doctor-stale-addr-is-not-unhealthy ()
   "A daemon that is not there is never REPORTED as an unhealthy one."
   (zettel-workspace-config-test--with-doctor
-    (cl-letf (((symbol-function 'zettel-connect-read-daemon-addr)
+    (cl-letf (((symbol-function 'zettel-workspace-connect-read-daemon-addr)
                (lambda () "127.0.0.1:1234"))
               ((symbol-function 'zettel-workspace-rpc-daemon-health-sync)
                (lambda (&rest _) (error "connection refused"))))
@@ -727,7 +727,7 @@ Every doctor log record lands in `zettel-workspace-config-test--doctor-records'.
 (ert-deftest zettel-workspace-config-test-doctor-healthy-daemon-is-no-finding ()
   "The doctor reports findings, and a healthy daemon is not one."
   (zettel-workspace-config-test--with-doctor
-    (cl-letf (((symbol-function 'zettel-connect-read-daemon-addr)
+    (cl-letf (((symbol-function 'zettel-workspace-connect-read-daemon-addr)
                (lambda () "127.0.0.1:1234"))
               ((symbol-function 'zettel-workspace-rpc-daemon-health-sync)
                (lambda (&rest _) '(:arm :success :value (:arm :healthy :value nil)))))
@@ -736,7 +736,7 @@ Every doctor log record lands in `zettel-workspace-config-test--doctor-records'.
 (ert-deftest zettel-workspace-config-test-doctor-unhealthy-prints-each-fault ()
   "UNHEALTHY IS AN ANSWER: one issue for the verdict, one per fault."
   (zettel-workspace-config-test--with-doctor
-    (cl-letf (((symbol-function 'zettel-connect-read-daemon-addr)
+    (cl-letf (((symbol-function 'zettel-workspace-connect-read-daemon-addr)
                (lambda () "127.0.0.1:1234"))
               ((symbol-function 'zettel-workspace-rpc-daemon-health-sync)
                (lambda (&rest _)
@@ -751,7 +751,7 @@ Every doctor log record lands in `zettel-workspace-config-test--doctor-records'.
 (ert-deftest zettel-workspace-config-test-doctor-refused-question-still-proves-a-daemon ()
   "A daemon that REFUSES the health question is still a daemon that answered."
   (zettel-workspace-config-test--with-doctor
-    (cl-letf (((symbol-function 'zettel-connect-read-daemon-addr)
+    (cl-letf (((symbol-function 'zettel-workspace-connect-read-daemon-addr)
                (lambda () "127.0.0.1:1234"))
               ((symbol-function 'zettel-workspace-rpc-daemon-health-sync)
                (lambda (&rest _) '(:arm :error :value nil))))

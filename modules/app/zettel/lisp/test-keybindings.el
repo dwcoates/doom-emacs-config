@@ -131,7 +131,7 @@ observable."
 
 (ert-deftest zettel-workspace-test-keybindings-admin-verbs-are-defined ()
   "The SPC j a daemon-admin commands all exist."
-  (dolist (cmd '(zettel-daemon-health
+  (dolist (cmd '(zettel-workspace-daemon-health
                  zettel-workspace-session-health
                  zettel-workspace-daemon-shutdown-schedule
                  zettel-workspace-daemon-shutdown-cancel

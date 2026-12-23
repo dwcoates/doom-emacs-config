@@ -385,7 +385,7 @@ t_proto_commit_stales_the_systems_that_compile_from_it() {
     # only proto/gen/swift, the shim and the webapp import none of it here), so
     # a proto regeneration genuinely cannot stale them.
     if [ "$(jq_get "$OUT" "sorted(s['name'] for s in d['systems'] if s['source_sha'] == '$want')")" \
-         = "['zettel-chessboard', 'zettel-login', 'zettel-newsdigest', 'zettel-resources', 'zettel-watcher', 'zettel-wifi', 'daemon', 'learn', 'shim-claude-sidecar', 'shim-store']" ]; then
+         = "['daemon', 'learn', 'shim-claude-sidecar', 'shim-store', 'zettel-chessboard', 'zettel-login', 'zettel-newsdigest', 'zettel-resources', 'zettel-watcher', 'zettel-wifi']" ]; then
         pass "a proto commit becomes the source revision of exactly the systems that compile from it"
     else
         fail "a proto commit becomes the source revision of exactly the systems that compile from it" \

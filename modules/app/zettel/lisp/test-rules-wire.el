@@ -158,7 +158,7 @@ hand-rolled clear."
   (file-name-directory (or load-file-name buffer-file-name))
   "The directory holding the module's elisp sources and suites.")
 
-(ert-deftest zettel-held-edit-the-retired-release-label-is-labelled-by-no-emacs-source ()
+(ert-deftest zettel-workspace-held-edit-the-retired-release-label-is-labelled-by-no-emacs-source ()
   "No Emacs source holds a string literal that is exactly \"Release\".
 The held prompt's Release action is retired; the suites are excluded,
 because they are not labels."

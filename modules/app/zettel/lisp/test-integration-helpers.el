@@ -118,26 +118,26 @@ PROCESS is its Emacs process object, STATE-DIR the private
 it wrote to that dir's `daemon.addr', and STDERR-BUFFER its structured
 JSON log.  ASKED is non-nil once the suite asked it to exit
 (`zettel-workspace-itest--exit', `zettel-workspace-itest--stop-daemon'), so its
-exit fails no wait (`zettel-itest--daemon-fault')."
+exit fails no wait (`zettel-workspace-itest--daemon-fault')."
   process state-dir address stderr-buffer asked)
 
 (defvar zettel-workspace-itest--watched-daemons nil
   "Every fake daemon `zettel-workspace-itest--start-daemon' started and no stop
 reaped.
 A WAIT FAILS AT ONCE WHEN ONE OF THEM HAS DIED UNASKED
-(`zettel-itest--daemon-fault'): nothing the suite waits on can happen
+(`zettel-workspace-itest--daemon-fault'): nothing the suite waits on can happen
 without its daemon, and the death, with the daemon's own stderr, is the
 cause, not the wait's bound.")
 
-(defun zettel-itest--daemon-fault ()
+(defun zettel-workspace-itest--daemon-fault ()
   "Describe the first watched fake daemon that exited unasked, or nil.
 An exit the suite asked for, and an exit with status 0 (the fake's orderly
 `/_fake/exit'), are no fault."
   (seq-some
    (lambda (daemon)
-     (let ((process (zettel-itest-daemon-process daemon)))
+     (let ((process (zettel-workspace-itest-daemon-process daemon)))
        (unless (or (process-live-p process)
-                   (zettel-itest-daemon-asked daemon)
+                   (zettel-workspace-itest-daemon-asked daemon)
                    (and (eq (process-status process) 'exit)
                         (zerop (process-exit-status process))))
          (format "the fake daemon in %s exited unasked (%s %s); its stderr:\n%s"
@@ -173,7 +173,7 @@ almost useless."
       (while t
         (when (funcall pred)
           (throw 'zettel-workspace-itest--satisfied t))
-        (when-let ((fault (zettel-itest--daemon-fault)))
+        (when-let ((fault (zettel-workspace-itest--daemon-fault)))
           (error "zettel-workspace-itest: waiting for %s: %s"
                  (or description (prin1-to-string pred)) fault))
         (when (> (float-time) deadline)
@@ -345,9 +345,9 @@ the INCUMBENT'S, and returning it would hand the caller a struct whose
 (defun zettel-workspace-itest--stop-daemon (daemon &optional keep-state-dir)
   "Stop DAEMON, orderly if it still answers, and reap its buffers.
 Unless KEEP-STATE-DIR, deletes its private state dir."
-  (setf (zettel-itest-daemon-asked daemon) t)
+  (setf (zettel-workspace-itest-daemon-asked daemon) t)
   (setq zettel-workspace-itest--watched-daemons (delq daemon zettel-workspace-itest--watched-daemons))
-  (let ((process (zettel-itest-daemon-process daemon)))
+  (let ((process (zettel-workspace-itest-daemon-process daemon)))
     (when (process-live-p process)
       ;; Ask for the orderly exit first, so daemon.addr removal is exercised
       ;; on the same path production takes.
@@ -460,7 +460,7 @@ alist with symbol keys, `list' arrays), or the raw string when the body
 is not JSON.  A non-2xx status is returned rather than signalled: several
 scenarios assert on a deliberate 400."
   (let* ((answer (zettel-workspace-itest--http-request
-                  (zettel-itest-daemon-address daemon) path body))
+                  (zettel-workspace-itest-daemon-address daemon) path body))
          (payload (string-trim (cdr answer))))
     (cons (car answer)
           (if (string-empty-p payload)
@@ -579,7 +579,7 @@ armed gate, and ends every standing stream with a clean end frame."
 
 (defun zettel-workspace-itest--exit (daemon)
   "Ask DAEMON to exit orderly (removing its `daemon.addr')."
-  (setf (zettel-itest-daemon-asked daemon) t)
+  (setf (zettel-workspace-itest-daemon-asked daemon) t)
   (zettel-workspace-itest--control-ok daemon "/_fake/exit" "{}"))
 
 (defun zettel-workspace-itest--await-subscriber (daemon stream &optional workspace-id count)
@@ -918,7 +918,7 @@ into the same state root.")
     (add-hook 'kill-emacs-hook #'zettel-workspace-itest--shutdown-shared-daemon))
   (unless (and zettel-workspace-itest--shared-daemon
                (process-live-p
-                (zettel-itest-daemon-process zettel-workspace-itest--shared-daemon)))
+                (zettel-workspace-itest-daemon-process zettel-workspace-itest--shared-daemon)))
     (setq zettel-workspace-itest--shared-daemon
           (zettel-workspace-itest--start-daemon zettel-workspace-itest--shared-state-dir)))
   zettel-workspace-itest--shared-daemon)
@@ -966,7 +966,7 @@ A cold-start scenario spawns a STUB daemon that publishes its own address
 into the shared root; left there, production\='s discovery in the next
 scenario would dial a process that no longer exists."
   (let ((path (zettel-workspace-itest--addr-file (zettel-workspace-itest-daemon-state-dir daemon)))
-        (address (zettel-itest-daemon-address daemon)))
+        (address (zettel-workspace-itest-daemon-address daemon)))
     (unless (equal (zettel-workspace-itest--read-addr-file
                     (zettel-workspace-itest-daemon-state-dir daemon))
                    address)
@@ -1219,7 +1219,7 @@ address is already published and recorded before it is replaced."
        ;; its own address afterwards — a scenario after this one must find the
        ;; daemon that is still running, not the file the successor took away.
        (zettel-workspace-itest--stop-daemon ,var t)
-       (when (process-live-p (zettel-itest-daemon-process ,primary))
+       (when (process-live-p (zettel-workspace-itest-daemon-process ,primary))
          (zettel-workspace-itest--republish-addr ,primary)))))
 
 (defalias 'zettel-workspace-itest--start-second-daemon #'zettel-workspace-itest--start-daemon
@@ -1318,8 +1318,8 @@ them."
     (set-process-sentinel zettel-workspace--frontend-daemon-process #'ignore)
     (zettel-workspace-test--reap-process zettel-workspace--frontend-daemon-process))
   ;; THE RECONNECT TIMER IS A COLD-START TRIGGER, not just a link detail.
-  ;; `zettel-daemon-ensure' is registered on
-  ;; `zettel-link-no-daemon-functions' at load time, so a reconnect that
+  ;; `zettel-workspace-daemon-ensure' is registered on
+  ;; `zettel-workspace-link-no-daemon-functions' at load time, so a reconnect that
   ;; fires after this window and finds no `daemon.addr' starts a WHOLE cold
   ;; start -- default build script, default binary, a fresh boot poll -- with
   ;; the external-boundary guards armed again, and the boot tick then errors
@@ -1354,7 +1354,7 @@ scenario."
          (zettel-workspace-daemon--boot-process nil)
          (zettel-workspace-daemon--boot-deadline nil)
          ;; The DEPARTURE wait is the boot wait's mirror image and leaks the
-         ;; same way: `zettel-frontend-daemon-restart' arms it, its
+         ;; same way: `zettel-workspace-frontend-daemon-restart' arms it, its
          ;; continuation runs the ensure behind it, and an ensure reached
          ;; from a tick after the scenario returned finds the guards armed.
          (zettel-workspace-daemon--departure-timer nil)
