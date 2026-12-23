@@ -130,7 +130,7 @@ Owner rule, 2026-10-14. A table test runs the cases that reach distinct behavior
 - One machine has one keeper of its lid-closed operation. The first `zettel-wifi` to start holds a kernel lock on the user's home directory, and any other install's stands by until it ends (`persistentwifi.HoldMachine`).
 - `ZETTEL_DEFAULT_CONFIG_DIR` names the Claude config root an install's services read, in place of `~/.claude`.
 - A daemon registers the repository it was built from, so a second install runs from a clone of its own, never from a worktree of the first one's repository.
-- `scripts/storage-move/verify.sh` is the worked example: it builds the commit it stands on, runs one turn on the fake vendor beside the running install, and removes it all.
+- `scripts/second-install/verify.sh` is the worked example: it builds the commit it stands on, runs one turn on the fake vendor beside the running install, and removes it all.
 
 ## Elisp layout
 

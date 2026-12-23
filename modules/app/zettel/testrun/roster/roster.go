@@ -384,7 +384,7 @@ var Suites = []Suite{
 	{Name: "bounce-harness", Kind: Script, Path: "scripts/test-bounce-zettel-forcefully.sh", Reuse: scripts([]string{"scripts/", "bin/"})},
 	{Name: "log-discovery-harness", Kind: Script, Path: "scripts/test-zettel-log-discovery.sh", Reuse: scripts([]string{"scripts/", "bin/"})},
 	{Name: "rename-harness", Kind: Script, Path: "scripts/rename/test-rename.sh", Reuse: scripts([]string{"scripts/", "bin/"})},
-	{Name: "storage-move-harness", Kind: Script, Path: "scripts/storage-move/test-storage-move.sh", Reuse: scripts([]string{"scripts/", "bin/"})},
+	{Name: "second-install-harness", Kind: Script, Path: "scripts/second-install/test-second-install.sh", Reuse: scripts([]string{"scripts/", "bin/"})},
 	{Name: "precommit-harness", Kind: Script, Path: "/.githooks/test-pre-commit.sh", Reuse: scripts(fakeGitScripts)},
 	{Name: "safe-test-run-harness", Kind: Script, Path: "/.claude/test-safe-test-run.sh", Reuse: scripts(fakeGitScripts, "lisp/test-zettel.el")},
 	{Name: "merge-queue-hook-harness", Kind: Script, Path: "/.githooks/test-reference-transaction.sh", Reuse: scripts(fakeGitScripts)},
@@ -933,7 +933,7 @@ var ReadByNoSuite = []string{
 	"test-coverage-overlay.md", "test-coverage-panels.md", "test-coverage-sentinel.md", "test-coverage-session.md",
 	"test-coverage-status.md", "test-coverage-worktree.md",
 	// The owner's own Doom configuration, which no Zettel suite loads.
-	"/config.el", "/init.el", "/packages.el", "/snippets/", "/modules/lang/", "/modules/config/", "/modules/app/chess/",
+	"/config.el", "/init.el", "/packages.el", "/snippets/", "/modules/lang/", "/modules/config/",
 	"/clean-emacs.sh", "/.claude-repl-history", "/.gitignore",
 	// The agents' sandbox's own state, which no suite reads.
 	"/.agents-sandbox/",

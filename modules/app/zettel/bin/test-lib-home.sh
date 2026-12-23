@@ -80,7 +80,7 @@ test_no_other_file_joins_a_default_path_of_its_own() {
     hits="$(grep -rnE '\.claude-emacs|\.cache/zettel|"\.cache", "zettel"|XDG_CACHE_HOME[^_]*zettel|Application Support/Zettel|\.local/share/zettel' "$MODULE_DIR" \
         --include='*.go' --include='*.ts' --include='*.mjs' --include='*.el' --include='*.sh' --include='*.swift' --include='*.json' \
         --include='*.yml' --include='*.md' --include='*.org' \
-        --exclude-dir=node_modules --exclude-dir=dist --exclude-dir=.build --exclude-dir=rename --exclude-dir=storage-move --exclude-dir=investigations --exclude=REMEDIATION-CHANGELOG.md \
+        --exclude-dir=node_modules --exclude-dir=dist --exclude-dir=.build --exclude-dir=rename --exclude-dir=investigations --exclude=REMEDIATION-CHANGELOG.md \
         | grep -vE '/(proto/vocab/home\.json|agent-shim/logging/(go/zettelhome/[a-z_]+\.go|ts/home\.ts)|bin/(test-)?lib-home\.sh|lisp/home\.el|launcher/Sources/ZettelLauncher/Home\.swift):' || true)"
     if [ -z "$hits" ]; then
         pass "every default path is resolved by the runtime's one resolver"
