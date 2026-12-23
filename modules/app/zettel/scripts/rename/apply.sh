@@ -3,11 +3,8 @@
 #
 # Usage: apply.sh WORKTREE
 #
-# For a branch cut before the rename landed. In its worktree, with everything
-# committed, first merge the last commit before the rename (`git merge
-# <REV>`), then run this, commit what it changed, and merge the main branch:
-# both sides then hold the same rename, so only the branch's own work can
-# conflict.
+# One step of bring-branch.sh, which is what brings a branch cut before the
+# rename onto the main branch. The worktree's changes are all committed first.
 #
 # It runs the two passes (rename.mjs `learn`, then `product`), then what the
 # new names make stale: gofmt's alignment, the docstrings the longer names push
@@ -31,10 +28,14 @@ if [ -n "$(git -C "$ROOT" status --porcelain --untracked-files=no)" ]; then
     exit 2
 fi
 
+# The generated bindings go first and are generated anew at the end: the two
+# passes rename two packages, so the bindings of both would land on one path.
+git -C "$ROOT" ls-files -z -- "$OLD/proto/gen" |
+    (cd "$ROOT" && perl -0ne 'print if m{(\.pb\.go|\.connect\.go|_pb\.ts|\.pb\.swift)\0$}' | xargs -0 git rm -q --)
 node "$THIS_DIR/rename.mjs" learn --root "$ROOT"
 node "$THIS_DIR/rename.mjs" product --root "$ROOT"
 git -C "$ROOT" ls-files -z -- '*.go' | (cd "$ROOT" && xargs -0 gofmt -w)
 git -C "$ROOT" ls-files -z -- '*.el' |
     (cd "$ROOT" && xargs -0 emacs -batch -Q -l "$THIS_DIR/reflow-docstrings.el" -f zettel-rename-reflow-files)
 make -C "$MODULE/proto" all
-echo "apply.sh: $ROOT is renamed; review it with git diff, commit it, then merge the main branch"
+echo "apply.sh: $ROOT is renamed"
