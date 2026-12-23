@@ -60,7 +60,21 @@ one included."
   (cl-letf (((symbol-function 'zettel-workspace-host-pending-selection) #'ignore)
             ((symbol-function 'zettel-workspace--ws-current-name) (lambda () "c"))
             ((symbol-function 'zettel-workspace--recency-ring) (lambda (_current) '("c" "folded" "b" "a")))
-            ((symbol-function 'zettel-workspace--drawn-tab-names) (lambda () '("a" "b" "c"))))
+            ((symbol-function 'zettel-workspace--drawn-tab-names) (lambda () '("a" "b" "c")))
+            ((symbol-function 'zettel-workspace-roster-open-entry-named) #'zettel-workspace-test-recency-reach--open-entry))
+    (should (equal (zettel-workspace--recency-reach-now) '(("b" :older 2) ("a" :newer 1))))))
+
+(ert-deftest zettel-workspace-test-recency-reach-now-leaves-out-a-drawn-backlogged-tab ()
+  "A backlogged tab is drawn while the Backlog is unfolded, and is not reported.
+It stays a stop of the ring, so the presses count it."
+  (cl-letf (((symbol-function 'zettel-workspace-host-pending-selection) #'ignore)
+            ((symbol-function 'zettel-workspace--ws-current-name) (lambda () "c"))
+            ((symbol-function 'zettel-workspace--recency-ring) (lambda (_current) '("c" "backlogged" "b" "a")))
+            ((symbol-function 'zettel-workspace--drawn-tab-names) (lambda () '("a" "b" "c" "backlogged")))
+            ((symbol-function 'zettel-workspace-roster-open-entry-named)
+             (lambda (name)
+               (unless (equal name "backlogged")
+                 (zettel-workspace-test-recency-reach--open-entry name)))))
     (should (equal (zettel-workspace--recency-reach-now) '(("b" :older 2) ("a" :newer 1))))))
 
 (ert-deftest zettel-workspace-test-recency-reach-of-a-lone-tab-is-empty ()
@@ -77,7 +91,8 @@ one included."
   (cl-letf (((symbol-function 'zettel-workspace-host-pending-selection) (lambda () "b"))
             ((symbol-function 'zettel-workspace--ws-current-name) (lambda () "c"))
             ((symbol-function 'zettel-workspace--recency-ring) (lambda (current) (list current "c" "a")))
-            ((symbol-function 'zettel-workspace--drawn-tab-names) (lambda () '("a" "b" "c"))))
+            ((symbol-function 'zettel-workspace--drawn-tab-names) (lambda () '("a" "b" "c")))
+            ((symbol-function 'zettel-workspace-roster-open-entry-named) #'zettel-workspace-test-recency-reach--open-entry))
     (should (equal (zettel-workspace--recency-reach-now) '(("c" :older 1) ("a" :newer 1))))))
 
 (ert-deftest zettel-workspace-test-recency-reach-now-with-no-workspace-is-empty ()
