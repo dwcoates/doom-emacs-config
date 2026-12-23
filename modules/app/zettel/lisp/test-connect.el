@@ -1713,6 +1713,93 @@ push."
     (should (member '(:closes-mid-handler 0) events))
     (should (equal closes '((:ended))))))
 
+(ert-deftest zettel-workspace-test-connect-stream-socket-ended-mid-handler-closes-by-the-queued-end-frame ()
+  "A socket that ends while a push is handled does not overtake the end frame
+read before it.
+2026-12-23: a daemon\='s announced exit, read under the first roster push, was
+recorded as a stream closed without an end frame."
+  ;; Arrange
+  (zettel-workspace-test-connect--with-reentrant-stream
+      (progn
+        (zettel-workspace-test-connect--feed record (zettel-workspace-connect-envelope-encode #x02 "{}"))
+        (zettel-workspace-test-connect--exit record))
+    ;; Act
+    (zettel-workspace-test-connect--feed record (zettel-workspace-connect-envelope-encode 0 "{\"n\":1}"))
+    ;; Assert
+    (should (equal closes '((:ended))))
+    (should-not (zettel-workspace-test-connect--logs-matching 'error "elisp\\.connect\\.stream-error"))))
+
+(ert-deftest zettel-workspace-test-connect-stream-socket-ended-mid-handler-still-delivers-the-queued-pushes ()
+  "Pushes read before the socket ended are delivered, never dropped as frames
+after the end."
+  ;; Arrange
+  (zettel-workspace-test-connect--with-reentrant-stream
+      (progn
+        (zettel-workspace-test-connect--feed record (zettel-workspace-connect-envelope-encode 0 "{\"n\":2}"))
+        (zettel-workspace-test-connect--exit record))
+    ;; Act
+    (zettel-workspace-test-connect--feed record (zettel-workspace-connect-envelope-encode 0 "{\"n\":1}"))
+    ;; Assert
+    (should (member '(:end 2) events))
+    (should-not (zettel-workspace-test-connect--logs-matching 'warn "elisp\\.connect\\.frame-after-end"))))
+
+(ert-deftest zettel-workspace-test-connect-stream-socket-ended-mid-handler-without-an-end-frame-is-an-error ()
+  "A socket that ended with no end frame among the queued frames is still the
+producer dropping the stream."
+  ;; Arrange
+  (zettel-workspace-test-connect--with-reentrant-stream
+      (zettel-workspace-test-connect--exit record)
+    ;; Act
+    (zettel-workspace-test-connect--feed record (zettel-workspace-connect-envelope-encode 0 "{\"n\":1}"))
+    ;; Assert
+    (should (equal (mapcar (lambda (outcome) (plist-get (cadr outcome) :kind)) closes) '(:no-end-frame)))
+    (should (zettel-workspace-test-connect--logs-matching 'error "elisp\\.connect\\.stream-error"))))
+
+(ert-deftest zettel-workspace-test-connect-stream-socket-ended-mid-handler-closes-after-a-throw ()
+  "A handler that leaves by a throw loses neither the frames waiting behind it
+nor the socket\='s close."
+  ;; Arrange
+  (zettel-workspace-test-connect--with-reentrant-stream
+      (progn
+        (zettel-workspace-test-connect--feed
+         record (concat (zettel-workspace-connect-envelope-encode 0 "{\"n\":2}")
+                        (zettel-workspace-connect-envelope-encode #x02 "{}")))
+        (zettel-workspace-test-connect--exit record)
+        (throw 'zettel-workspace-test-connect--out nil))
+    ;; Act
+    (catch 'zettel-workspace-test-connect--out
+      (zettel-workspace-test-connect--feed record (zettel-workspace-connect-envelope-encode 0 "{\"n\":1}")))
+    ;; Assert
+    (should (member '(:end 2) events))
+    (should (equal closes '((:ended))))))
+
+(ert-deftest zettel-workspace-test-connect-stream-cancel-mid-handler-closes-at-once ()
+  "The client\='s own cancel closes the stream there, waiting on no frame."
+  ;; Arrange
+  (zettel-workspace-test-connect--with-reentrant-stream
+      (progn
+        (zettel-workspace-connect-stream-cancel stream)
+        (zettel-workspace-test-connect--exit record)
+        (push (list :closes-mid-handler (length closes)) events))
+    ;; Act
+    (zettel-workspace-test-connect--feed record (zettel-workspace-connect-envelope-encode 0 "{\"n\":1}"))
+    ;; Assert
+    (should (member '(:closes-mid-handler 1) events))
+    (should (equal closes '((:cancelled))))))
+
+(ert-deftest zettel-workspace-test-connect-stream-close-waiting-on-frames-is-logged ()
+  "A close that waits for queued frames is recorded with how many wait."
+  ;; Arrange
+  (zettel-workspace-test-connect--with-reentrant-stream
+      (progn
+        (zettel-workspace-test-connect--feed record (zettel-workspace-connect-envelope-encode #x02 "{}"))
+        (zettel-workspace-test-connect--exit record))
+    ;; Act
+    (zettel-workspace-test-connect--feed record (zettel-workspace-connect-envelope-encode 0 "{\"n\":1}"))
+    ;; Assert
+    (should (zettel-workspace-test-connect--logs-matching
+             'debug "elisp\\.connect\\.close-after-frames method=\"WatchWorkspaceRoster\" pending=1"))))
+
 (ert-deftest zettel-workspace-test-connect-stream-queued-frames-are-logged ()
   "Frames queued behind a running handler are recorded with how many wait."
   ;; Arrange
