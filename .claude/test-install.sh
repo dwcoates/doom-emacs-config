@@ -61,6 +61,7 @@ mkfake_repo() {
   cp "$REPO_ROOT/modules/app/zettel/bin/requirements.sh" "$module/bin/requirements.sh"
   cp "$REPO_ROOT/modules/app/zettel/bin/lib-worktrees.sh" "$module/bin/lib-worktrees.sh"
   cp "$REPO_ROOT/modules/app/zettel/bin/lib-service.sh" "$module/bin/lib-service.sh"
+  cp "$REPO_ROOT/modules/app/zettel/bin/lib-home.sh" "$module/bin/lib-home.sh"
   cp "$REPO_ROOT/modules/app/zettel/bin/lib-signing.sh" "$module/bin/lib-signing.sh"
   cp "$REPO_ROOT/.githooks/pre-commit" "$root/.githooks/pre-commit"
   chmod +x "$root/.claude/install.sh" "$module/bin/requirements.sh" "$root/.githooks/pre-commit"

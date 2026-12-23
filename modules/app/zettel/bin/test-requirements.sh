@@ -30,6 +30,8 @@ trap 'rm -rf "$TMP"' EXIT
 . "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)/lib-harness-report.sh"
 # shellcheck source=lib-harness-stub.sh
 . "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)/lib-harness-stub.sh"
+# shellcheck source=lib-grep-in.sh
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)/lib-grep-in.sh"
 
 
 # ---------------------------------------------------------------------------
@@ -1734,7 +1736,7 @@ test_a_named_home_is_stated_in_the_definitions() {
   sfx="$(HOME="$CASE/home" ZETTEL_HOME="$named" zettel_label_suffix)"
   write_stub build 'mkdir -p "$ZETTEL_HOME/bin" && for b in svc sockethold; do printf "#!/bin/sh\n" >"$ZETTEL_HOME/bin/$b" && chmod +x "$ZETTEL_HOME/bin/$b"; done'
   EXTRA_ENV="ZETTEL_HOME=$named" run install
-  if [ "$RC" -eq 0 ] && grep -A1 '<key>ZETTEL_HOME</key>' "$agents/com.example.svc$sfx.plist" | grep -qF "<string>$named</string>" \
+  if [ "$RC" -eq 0 ] && grep_in "$(grep -A1 '<key>ZETTEL_HOME</key>' "$agents/com.example.svc$sfx.plist")" -qF "<string>$named</string>" \
      && grep -qF "<string>ZETTEL_HOME=$named</string>" "$agents/com.example.hold$sfx.plist" \
      && grep -qF "<string>$named/sock/s.sock</string>" "$agents/com.example.hold$sfx.plist"; then
     pass "launchd's definitions state a home the environment names"

@@ -13,6 +13,7 @@ import (
 	"zettel/daemon/internal/tempdirs/tempdirstest"
 
 	"zettel/daemon/internal/audiooutput"
+	"zettel/logging/zettelhome"
 )
 
 // runRecorder runs the fake with args and answers its exit status.
@@ -338,15 +339,16 @@ func TestFakeRequirementsScriptAnswersEachVerbADeployRuns(t *testing.T) {
 			dir := t.TempDir()
 			services := filepath.Join(dir, "services")
 			script := NewFakeRequirementsScript(t, filepath.Join(dir, "bin"))
-			definition := filepath.Join(services, label+".plist")
+			installed := label + zettelhome.At("/z").LabelSuffix()
+			definition := filepath.Join(services, installed+".plist")
 			if runtime.GOOS == "linux" {
-				definition = filepath.Join(services, label+".service")
+				definition = filepath.Join(services, installed+".service")
 			}
 			if tc.standing != "" {
 				writeFile(t, definition, tc.standing)
 			}
 			cmd := exec.Command(script, tc.verb, label)
-			cmd.Env = append(os.Environ(), "ZETTEL_LAUNCH_AGENTS_DIR="+services, "ZETTEL_SYSTEMD_USER_DIR="+services)
+			cmd.Env = append(os.Environ(), "ZETTEL_HOME=/z", "ZETTEL_LAUNCH_AGENTS_DIR="+services, "ZETTEL_SYSTEMD_USER_DIR="+services)
 
 			// Act
 			out, err := cmd.CombinedOutput()
