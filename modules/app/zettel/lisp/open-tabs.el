@@ -257,11 +257,12 @@ connection, and otherwise a function that cancels the request's stream."
 (defun zettel-workspace-open-tabs--page (name hidden)
   "Make workspace NAME's slot unless it is HIDDEN; return the page arm.
 `:loading' when NAME's page is held now (made here, or already
-standing, and loaded if a reload deferred it), `:none' when it is HIDDEN or holds no page: a slot is made with
-a page wherever one is wanted (`zettel-workspace-page-unload-wanted-p': every
-workspace held here but a cold-gated one, whose show holds it back).  A
-page that FAILS to load is recorded at ERROR and asked `:none', so the
-workspace still opens (its tab shows no page) and no other row's open is
+standing, and loaded if a reload deferred it), `:none' when it is
+HIDDEN or holds no page: a slot is made with a page wherever one is
+wanted (`zettel-workspace-page-unload-wanted-p': every workspace held
+here but a cold-gated one, whose show holds it back).  A page that
+FAILS to load is recorded at ERROR and asked `:none', so the workspace
+still opens (its tab shows no page) and no other row's open is
 lost."
   (unless hidden
     (condition-case err
