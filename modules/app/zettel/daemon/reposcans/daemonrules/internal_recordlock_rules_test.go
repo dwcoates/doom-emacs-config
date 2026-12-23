@@ -32,7 +32,8 @@ func TestEveryLockFileOpenGoesThroughOpenFile(t *testing.T) {
 
 // TestEveryDaemonKernelLockGoesThroughThisPackage pins the call sites to the
 // one primitive: a production file of the daemon that takes a kernel lock of
-// its own fails here. The one exception is sessionlock's PROBE of the flock a
+// its own fails here. A directory's flock
+// is this package's too (dirlock.go). The one exception is sessionlock's PROBE of the flock a
 // shim's holder process takes (shim-lock), which is that process's contract
 // and is only ever probed here, never held.
 func TestEveryDaemonKernelLockGoesThroughThisPackage(t *testing.T) {
@@ -40,6 +41,7 @@ func TestEveryDaemonKernelLockGoesThroughThisPackage(t *testing.T) {
 	// Arrange.
 	allowed := map[string]bool{
 		filepath.Join("internal", "recordlock", "recordlock.go"): true,
+		filepath.Join("internal", "recordlock", "dirlock.go"):    true,
 		filepath.Join("internal", "sessionlock", "api.go"):       true,
 	}
 	root := filepath.Join("..", "..")
