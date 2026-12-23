@@ -374,9 +374,9 @@ func TestAPagesStreamIsServedByTheDaemonThatAcceptedIt(t *testing.T) {
 		standing workspace.Standing
 		request  *zettelv1.WatchPageRequest
 	}{
-		{name: "a page of a workspace an older daemon still serves", standing: workspace.StandingNotYetAdopted, request: workspacePageRequest("page-1")},
-		{name: "a page of a workspace handed to the successor", standing: workspace.StandingTransferringAway, request: workspacePageRequest("page-1")},
-		{name: "a page of a workspace this daemon serves", standing: workspace.StandingOwned, request: workspacePageRequest("page-1")},
+		{name: "a page of a workspace an older daemon still serves", standing: workspace.StandingNotYetAdopted, request: workspacePageRequest("page-1", &zettelv1.WorkspacePageDocument{Workspace: ref()})},
+		{name: "a page of a workspace handed to the successor", standing: workspace.StandingTransferringAway, request: workspacePageRequest("page-1", &zettelv1.WorkspacePageDocument{Workspace: ref()})},
+		{name: "a page of a workspace this daemon serves", standing: workspace.StandingOwned, request: workspacePageRequest("page-1", &zettelv1.WorkspacePageDocument{Workspace: ref()})},
 		{name: "a page that names no workspace", standing: workspace.StandingNotYetAdopted, request: &zettelv1.WatchPageRequest{Page: "page-1"}},
 	}
 	for _, tc := range cases {
@@ -416,7 +416,7 @@ func TestAPageOfAWorkspaceStillServedByTheOutgoingDaemonStaysOnTheSuccessor(t *t
 	defer cancel()
 
 	// Act
-	stream, err := successor.Unmarked.WatchPage(ctx, connect.NewRequest(workspacePageRequest("page-1")))
+	stream, err := successor.Unmarked.WatchPage(ctx, connect.NewRequest(workspacePageRequest("page-1", &zettelv1.WorkspacePageDocument{Workspace: ref()})))
 	if err != nil {
 		t.Fatalf("WatchPage: %v", err)
 	}
@@ -437,14 +437,6 @@ func TestAPageOfAWorkspaceStillServedByTheOutgoingDaemonStaysOnTheSuccessor(t *t
 	next := nextPageFrame(t, cancel, stream)
 	if footerMark(next.GetPush().GetFooter().GetFooter()) != 42 {
 		t.Fatalf("the page was sent %v, want the outgoing daemon's footer", next)
-	}
-}
-
-// workspacePageRequest opens page ID as the harness workspace's page view.
-func workspacePageRequest(id string) *zettelv1.WatchPageRequest {
-	return &zettelv1.WatchPageRequest{
-		Page:     id,
-		Document: &zettelv1.WatchPageRequest_WorkspacePage{WorkspacePage: &zettelv1.WorkspacePageDocument{Workspace: ref()}},
 	}
 }
 
