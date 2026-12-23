@@ -762,7 +762,10 @@ func TestTheE2ESuiteDeclaresEveryKindOfInputItsWorldsRead(t *testing.T) {
 			t.Errorf("the e2e suite does not declare %s", want)
 		}
 	}
-	for _, want := range []string{"webapp/test/webapp-layer/", "webapp/test/setup-shared-integration.ts"} {
+	// A script or config handed to node is declared by its import graph, so a
+	// module it starts importing is an input without a roster edit.
+	for _, want := range []string{"agent-shim/claude/shim/build.mjs", "webapp/vite.config.ts", "webapp/vitest.webapp-layer.config.ts",
+		"webapp/test/webapp-layer/", "webapp/test/setup-shared-integration.ts"} {
 		if !slices.Contains(suite.Reuse.Imports, want) {
 			t.Errorf("the e2e suite does not import %s", want)
 		}

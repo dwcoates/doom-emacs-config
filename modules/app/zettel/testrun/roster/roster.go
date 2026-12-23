@@ -659,8 +659,11 @@ var Suites = []Suite{
 		// declared here, never their built output, which the suite builds
 		// itself (the bundle into its own temp directory).
 		Reuse: &Reuse{Inputs: e2eInputs,
-			// The webapp layer's own vitest run: what its tests and setup import.
-			Imports: []string{"webapp/test/webapp-layer/", "webapp/test/setup-shared-integration.ts"}, Generated: []string{
+			// The scripts and configs the suite hands to node, by what each
+			// imports: the shim's bundle build, the webapp's own config, and
+			// the webapp layer's vitest run with its tests and setup.
+			Imports: []string{"agent-shim/claude/shim/build.mjs", "webapp/vite.config.ts", "webapp/vitest.webapp-layer.config.ts",
+				"webapp/test/webapp-layer/", "webapp/test/setup-shared-integration.ts"}, Generated: []string{
 				"agent-shim/claude/shim/node_modules/", "webapp/node_modules/", "webapp/.vite-cache/",
 			}}},
 }
@@ -851,19 +854,18 @@ var daemonUnitInputs = map[string][]string{
 		"bin/push-release.sh", "bin/hooks/", "testdata/scenario-goldens/", "requirements.json"},
 }
 
-// e2eInputs is what the e2e suite's worlds read beyond its build graphs,
-// found by running the suite confined to them and declaring each read it was
+// e2eInputs is what the e2e suite's worlds read beyond its build graphs and
+// its Imports (the build scripts and configs, with what they import), found by running the suite confined to them and declaring each read it was
 // refused.
 var e2eInputs = append([]string{
 	"e2e/",
 	// The shim the worlds spawn, bundled from its sources.
-	"agent-shim/claude/shim/src/", "agent-shim/claude/shim/build.mjs", "agent-shim/claude/shim/build-options.mjs",
+	"agent-shim/claude/shim/src/",
 	"agent-shim/claude/shim/protobuf-runtime-aliases.ts", "agent-shim/claude/shim/package.json",
 	"agent-shim/claude/shim/package-lock.json", "agent-shim/claude/shim/tsconfig.json",
 	// The webapp layer: the real app under its own vitest config.
 	"webapp/src/", "webapp/test/webapp-layer/", "webapp/test/setup-shared-integration.ts", "webapp/index.html",
-	"webapp/app-layers.ts", "webapp/vite-cache.ts", "webapp/protobuf-runtime-aliases.ts", "webapp/vite.config.ts",
-	"webapp/vitest.webapp-layer.config.ts", "webapp/package.json", "webapp/package-lock.json", "webapp/tsconfig.json",
+	"webapp/package.json", "webapp/package-lock.json", "webapp/tsconfig.json",
 	"proto/gen/ts/", "proto/ts/", "agent-shim/logging/ts/", "proto/vocab/", "images/",
 	// What a booted daemon and its sessions read: the briefs, the skills, the
 	// vocabulary, the manifest and the repository's lifecycle and hooks.
@@ -871,7 +873,7 @@ var e2eInputs = append([]string{
 	// The scripts the worlds and the webapp layer run.
 	"bin/zettel", "bin/test-all.sh", "bin/deploy-landing.sh", "bin/push-release.sh", "bin/hooks/",
 	"bin/ensure-e2e-deps.sh", "bin/ensure-deps.sh", "bin/lib-node-store.sh", "bin/background.sh",
-	"bin/require-background.mjs", "bin/vite-server.mjs", "bin/fake-git.sh", "bin/fake-git.go",
+	"bin/fake-git.sh", "bin/fake-git.go",
 }, metapromptFiles...)
 
 // metapromptFiles are every metaprompt file the shim composes a session's
