@@ -245,7 +245,7 @@ func addRunnerDir(d Deps, set *InputSet, p string) error {
 }
 
 // addPrograms places the build graph of every shared program the suite's
-// tests run.
+// tests run, each once (addProgramGraphs).
 func addPrograms(d Deps, set *InputSet, s roster.Suite) error {
 	names := map[string]bool{}
 	for _, ps := range s.Programs {
@@ -253,25 +253,7 @@ func addPrograms(d Deps, set *InputSet, s roster.Suite) error {
 			names[p] = true
 		}
 	}
-	var sorted []string
-	for n := range names {
-		sorted = append(sorted, n)
-	}
-	sort.Strings(sorted)
-	for _, n := range sorted {
-		p, ok := roster.LookupProgram(n)
-		if !ok {
-			return fmt.Errorf("reuse: %s runs the program %q, which the roster does not declare", s.Name, n)
-		}
-		pkgs, err := d.GoList(roster.Resolve(d.Repo, d.Module, p.Module), "", false, p.Package)
-		if err != nil {
-			return err
-		}
-		if err := AddGoPackages(set, d.Repo, pkgs); err != nil {
-			return err
-		}
-	}
-	return nil
+	return addProgramGraphs(d, set, s, sortedKeys(names))
 }
 
 // RepoPath resolves a roster path (module-relative, or repository-relative

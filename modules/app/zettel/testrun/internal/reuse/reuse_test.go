@@ -932,6 +932,33 @@ func TestAnEnvelopeHoldsEveryUnitsDeclaredInputs(t *testing.T) {
 	}
 }
 
+func TestAnEnvelopeListsEachSharedProgramsGraphOnce(t *testing.T) {
+	// Arrange: two packages running the one program.
+	f := newFixture(t)
+	write(t, f.d.Repo, fixtureModule+"/learn/go.mod", "module learn")
+	write(t, f.d.Repo, fixtureModule+"/learn/main.go", "package main")
+	listed := 0
+	f.d.GoList = func(dir, tags string, tests bool, patterns ...string) ([]GoPackage, error) {
+		if filepath.Base(dir) == "learn" {
+			listed++
+		}
+		return fakeGoList(dir, tags, tests, patterns...)
+	}
+	s := lockSuite
+	s.Programs = map[string][]string{".": {"learn"}, "other": {"learn"}}
+
+	// Act
+	set, err := SuiteInputs(f.d, s)
+
+	// Assert
+	if err != nil {
+		t.Fatal(err)
+	}
+	if listed != 1 || !set.Contains(fixtureModule+"/learn/main.go") {
+		t.Fatalf("listed the program %d times, placed=%v, want once and placed", listed, set.Contains(fixtureModule+"/learn/main.go"))
+	}
+}
+
 func TestAVitestSuitesEnvelopeIsItsTreeAndTheRunnersReporter(t *testing.T) {
 	// Arrange
 	f := newFixture(t)
