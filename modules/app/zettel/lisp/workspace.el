@@ -1560,19 +1560,19 @@ There is then nothing to switch back to, and nothing failed."
   (when (and orig-persp
              (not (equal orig-persp (zettel-workspace--ws-current-name))))
     (condition-case err
-        (if (zettel-workspace--ws-open-p orig-persp)
-            (zettel-workspace--ws-switch orig-persp)
-          (zettel-workspace--info
-           '(:zettel-workspace-central "a perspective that is gone has no workspace sink")
-           "elisp.workspace.restore-focus-gone orig_persp={orig_persp}"
-           :orig_persp (prin1-to-string orig-persp)))
+        (zettel-workspace--ws-switch orig-persp)
       (error
-       (zettel-workspace--warn
-        (if (zettel-workspace--ws-log-routable-p orig-persp)
-            orig-persp
-          '(:zettel-workspace-central "a foreign perspective has no workspace sink"))
-        "restore-focus: switch back to {orig_persp} failed err={err}"
-                         :orig_persp orig-persp :err (prin1-to-string err)))))
+       (if (zettel-workspace--ws-open-p orig-persp)
+           (zettel-workspace--warn
+            (if (zettel-workspace--ws-log-routable-p orig-persp)
+                orig-persp
+              '(:zettel-workspace-central "a foreign perspective has no workspace sink"))
+            "restore-focus: switch back to {orig_persp} failed err={err}"
+            :orig_persp orig-persp :err (prin1-to-string err))
+         (zettel-workspace--info
+          '(:zettel-workspace-central "a perspective that is gone has no workspace sink")
+          "elisp.workspace.restore-focus-gone orig_persp={orig_persp}"
+          :orig_persp (prin1-to-string orig-persp))))))
   (when (and (window-live-p orig-window)
              (not (eq orig-window (selected-window))))
     (select-window orig-window 'norecord))

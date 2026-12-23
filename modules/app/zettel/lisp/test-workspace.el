@@ -4358,19 +4358,20 @@ recorded."
         (should-not (zettel-workspace--restore-focus "caller-ws" nil nil))
         (should warned)))))
 
-(ert-deftest zettel-workspace-test-restore-focus-leaves-a-killed-perspective-be ()
-  "A perspective the body killed is not switched to, and nothing warns."
+(ert-deftest zettel-workspace-test-restore-focus-from-a-killed-perspective-is-no-warning ()
+  "A perspective the body killed cannot be switched to, and nothing warns."
   (zettel-workspace-test--with-clean-state
     ;; Arrange
-    (let (touched)
+    (let (warned)
       (cl-letf (((symbol-function 'zettel-workspace--ws-current-name) (lambda () "elsewhere"))
                 ((symbol-function 'zettel-workspace--ws-open-p) (lambda (_) nil))
-                ((symbol-function 'zettel-workspace--warn) (lambda (&rest _) (setq touched 'warned)))
-                ((symbol-function 'zettel-workspace--ws-switch) (lambda (&rest _) (setq touched 'switched))))
+                ((symbol-function 'zettel-workspace--warn) (lambda (&rest _) (setq warned t)))
+                ((symbol-function 'zettel-workspace--ws-switch)
+                 (lambda (&rest _) (error "main is not an available workspace"))))
         ;; Act
         (zettel-workspace--restore-focus "main" nil nil)
         ;; Assert
-        (should-not touched)))))
+        (should-not warned)))))
 
 ;;;; ---- Tests: --pseudo-perspective-killable-p ----
 

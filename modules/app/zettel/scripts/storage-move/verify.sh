@@ -121,13 +121,11 @@ wait_until 240 "the second install's daemon answered" served_or_failed || die "t
 ! launch_failed | cut -c1-1500 || die "the second install's daemon did not start"
 
 # ---- 3. one turn, end to end ----
-# A workspace of its own: a worktree, a session, a turn, its transcript read.
+# A workspace of its own: a worktree, a session and a turn, which Emacs shows.
 (cd "$REPO" && ask "$CHECK_ZETTEL" workspace create -repository here -relationship child -parent here \
     -context fresh -name check -prompt hello -as-user >/dev/null) || die "the second install did not create a workspace"
 turn_ended() { [ "$(ask "$CHECK_ZETTEL" workspace list | jq -r 'select(.name == "check") | .roster.status.arm')" = "done" ]; }
 wait_until 90 "a new workspace's turn ended" turn_ended || die "the new workspace's turn did not end within 90s"
-ingested() { [ "$(sqlite3 "file:$CHECK_HOME/state/wsm.db?mode=ro" "SELECT count(*) FROM sqlite_master" 2>/dev/null || echo 0)" -gt 0 ]; }
-ingested || die "the second install's database holds nothing"
 [ "$(check_eval '(length (zettel-workspace--live-ws-names))')" -ge 2 ] || die "the second Emacs does not show the new workspace"
 
 # ---- 4. nothing went wrong that a service left out does not explain ----

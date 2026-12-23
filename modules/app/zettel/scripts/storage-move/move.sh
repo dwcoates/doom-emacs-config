@@ -6,7 +6,9 @@
 #   move.sh BRANCH GATED_COMMIT PART "CHANGELOG LINE"
 #
 # Run it outside Zettel (a terminal): it stops every service, session and
-# Emacs. Running turns are drained, never cut off. Everything is CLONED, and
+# Emacs. It first builds and runs the branch as a second install beside the
+# running one (verify.sh), so a build that does not come up stops nothing.
+# Running turns are drained, never cut off. Everything is CLONED, and
 # the old directories are left as they stand, so rollback.sh returns to them.
 set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
@@ -48,7 +50,11 @@ while IFS='=' read -r name value; do
     say "kept $name from the recorded environment"
 done < <(jq -rRn '[inputs | capture("^ *\"(?<s>ZETTEL_[A-Z_]+=.*)\"\\)?$")? | "\"\(.s)\"" | fromjson][]' "$HOME/.config/emacs/.local/env")
 
-# ---- 1. drain, then stop ----
+# ---- 1. prove the new build beside the running one ----
+[ "$(git -C "$HERE_MODULE" rev-parse HEAD)" = "$GATED" ] || die "$HERE_MODULE is not at $GATED"
+"$HERE/verify.sh" || die "the new build did not come up in a home of its own; the running install was not touched"
+
+# ---- 2. drain, then stop ----
 daemon_gone() { [ -z "$(daemon_processes "$MODULE")" ]; }
 # The sidebar states of work under way (daemon/internal/resolve/ladder). What
 # else the drain waits for is the daemon's to say, by exiting.
@@ -71,7 +77,7 @@ while IFS= read -r label; do cp "$(service_definition_path "$label")" "$BACKUP/L
 unload_services
 stop_processes "$OLD_CACHE"
 
-# ---- 2. clone everything into the one home ----
+# ---- 3. clone everything into the one home ----
 cp -c -R "$OLD_LIBRARY" "$BACKUP/library"
 # A run directory holds locks and build stamps, and an armed profile names a
 # process: none outlives the processes just ended.
@@ -83,19 +89,19 @@ ln -s "$OLD_LIBRARY" "$NEW/library"
 rewrite_paths "$NEW/state/wsm.db" "$OLD_CACHE" "$OLD_STATE" "$NEW"
 say "cloned into $NEW"
 
-# ---- 3. land the branch ----
+# ---- 4. land the branch ----
 land() { "$HERE_MODULE/bin/land-direct.sh" --gated-at "$GATED" "$CHECKOUT" "$PART" "$LINE" "$BRANCH"; }
 status=0
 land || status=$?
-# 5 is landed without the daemon's record, which step 5 makes.
+# 5 is landed without the daemon's record, which step 6 makes.
 [ "$status" -eq 0 ] || [ "$status" -eq 5 ] || die "the branch did not land (land-direct.sh exited $status)"
 git -C "$CHECKOUT" rev-parse master > "$BACKUP/landed"
 
-# ---- 4. install from the new home ----
+# ---- 5. install from the new home ----
 "$MODULE/bin/build-frontend.sh" --force
 "$MODULE/bin/requirements.sh" install --profile run || say "some requirement is unmet; it is named above"
 
-# ---- 5. start it ----
+# ---- 6. start it ----
 open -a "$EMACS_APP"
 serving() { ask "$ZETTEL" workspace list >/dev/null 2>&1; }
 wait_until 240 "Zettel's daemon serves" serving || die "the daemon did not serve within 240s"
