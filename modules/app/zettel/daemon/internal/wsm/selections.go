@@ -90,11 +90,16 @@ const (
 func (s *store) putSelection(ctx context.Context, op string, id WorkspaceID, column selectionColumn, value any) error {
 	fields := dlog.Context{"workspace": string(id), string(column): value}
 	return s.write(ctx, op, fields, func(ctx context.Context, tx *sql.Tx) error {
-		_, err := tx.ExecContext(ctx, fmt.Sprintf(
-			`INSERT INTO workspace_selections (workspace_id, %[1]s) VALUES (?, ?)
-			 ON CONFLICT(workspace_id) DO UPDATE SET %[1]s = excluded.%[1]s`, column), id, value)
-		return err
+		return putSelectionInTx(ctx, tx, id, column, value)
 	})
+}
+
+// putSelectionInTx is THE ONE WRITE of a recorded control's column.
+func putSelectionInTx(ctx context.Context, tx *sql.Tx, id WorkspaceID, column selectionColumn, value any) error {
+	_, err := tx.ExecContext(ctx, fmt.Sprintf(
+		`INSERT INTO workspace_selections (workspace_id, %[1]s) VALUES (?, ?)
+		 ON CONFLICT(workspace_id) DO UPDATE SET %[1]s = excluded.%[1]s`, column), id, value)
+	return err
 }
 
 // PutWorkspaceModel records MODEL as workspace ID's last model in force. A
@@ -106,13 +111,23 @@ func (s *store) PutWorkspaceModel(ctx context.Context, id WorkspaceID, model str
 	return s.putSelection(ctx, "daemon.wsm.put_workspace_model", id, selectionModel, model)
 }
 
-// PutWorkspacePermissionMode records MODE as workspace ID's last permission
-// mode in force. A blank mode is a bug in the caller, refused loudly.
+// PutWorkspacePermissionMode records MODE as workspace ID's permission mode in
+// force: its last selection and, when it has a session row, that row's mode,
+// which the next StartSession states. A workspace with no session row yet takes
+// its mode from the start that writes one. A blank mode is a bug in the caller,
+// refused loudly.
 func (s *store) PutWorkspacePermissionMode(ctx context.Context, id WorkspaceID, mode string) error {
 	if strings.TrimSpace(mode) == "" {
 		return fmt.Errorf("wsm: a workspace's permission mode names a mode (workspace %s)", id)
 	}
-	return s.putSelection(ctx, "daemon.wsm.put_workspace_permission_mode", id, selectionPermissionMode, mode)
+	fields := dlog.Context{"workspace": string(id), string(selectionPermissionMode): mode}
+	return s.write(ctx, "daemon.wsm.put_workspace_permission_mode", fields, func(ctx context.Context, tx *sql.Tx) error {
+		if err := putSelectionInTx(ctx, tx, id, selectionPermissionMode, mode); err != nil {
+			return err
+		}
+		_, err := tx.ExecContext(ctx, `UPDATE sessions SET permission_mode = ? WHERE workspace_id = ?`, mode, id)
+		return err
+	})
 }
 
 // PutWorkspaceEffort records LEVEL as the effort the user last picked on

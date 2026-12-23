@@ -1752,6 +1752,17 @@ describe("queryFactory forwards the whole spec to the real query", () => {
     expect(calls[0]).toMatchObject({ profile: { kind: "chat", systemPrompt: "Answer questions." } });
   });
 
+  it("hands the real vendor a query's refusal of every tool", async () => {
+    // Arrange.
+    const real = factory(false, env, "/ws");
+
+    // Act.
+    await real(spec({ refuseTools: "takes no tools" }));
+
+    // Assert.
+    expect(calls[0]).toMatchObject({ refuseTools: "takes no tools" });
+  });
+
   it("omits the model entirely when the session named none", async () => {
     // Arrange: the describe block's mocked real-query seam.
     // Act.

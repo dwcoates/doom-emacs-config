@@ -92,6 +92,8 @@ export function vendorCutRefusal(evidence: string, anchorUuid?: string): string 
 /** One transcript record, in the slice the chain and the cut read. */
 export interface ChainRecord extends PromptRecord {
   readonly uuid: string;
+  /** The mode a user record states it ran under, when it states one. */
+  readonly permissionMode?: unknown;
   readonly parentUuid?: unknown;
   readonly origin?: { readonly kind?: unknown };
   /**

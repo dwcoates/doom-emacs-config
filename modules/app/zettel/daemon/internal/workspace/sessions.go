@@ -3024,7 +3024,7 @@ const summarizeExpected = 95 * time.Second
 
 // startSessionRequest is the StartSession that brings SRC up: the source as
 // recorded (a fresh start's model and permission mode, or a resume's model,
-// rolled-back turns and rebind), and the session's profile. It is the one
+// permission mode, rolled-back turns and rebind), and the session's profile. It is the one
 // builder of a StartSession, so a start, a gate's answer and a remote-control
 // workspace's compaction resume exactly the same conversation.
 func (f *Fleet) startSessionRequest(ctx context.Context, log dlog.Logger, ws ids.WorkspaceID, src source, session wsm.Session, configDir string) (*shimv1.StartSessionRequest, error) {
@@ -3046,6 +3046,10 @@ func (f *Fleet) startSessionRequest(ctx context.Context, log dlog.Logger, ws ids
 		resume := &shimv1.StartSessionResume{
 			VendorSessionId: src.VendorSessionID,
 			ColdRemediation: src.ColdRemediation,
+			// THE WORKSPACE'S MODE, NEVER THE TRANSCRIPT'S, which states the
+			// mode of whatever last wrote to it. The session row holds the mode
+			// in force (wsm PutWorkspacePermissionMode).
+			PermissionMode: permissionMode(session.PermissionMode),
 		}
 		// THE WORKSPACE'S MODEL, NOT THE TRANSCRIPT'S: a switch nobody has
 		// prompted on yet is in no response, so the shim is told the recorded

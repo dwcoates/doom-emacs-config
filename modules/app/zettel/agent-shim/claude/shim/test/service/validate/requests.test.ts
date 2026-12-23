@@ -52,6 +52,24 @@ describe("validateStartSessionRequest", () => {
     expect(codeOf(() => validate.validateStartSessionRequest(request))).toBeUndefined();
   });
 
+  it("refuses a resume whose permission mode names no arm", () => {
+    // Arrange.
+    const request = create(shimv1.StartSessionRequestSchema, {
+      workspaceName: "parser-fix",
+      profile: agentProfile(),
+      source: {
+        case: "resume",
+        value: create(shimv1.StartSessionResumeSchema, {
+          vendorSessionId: "v-1",
+          permissionMode: create(conversationv1.AgentPermissionModeSchema, {}),
+        }),
+      },
+    });
+
+    // Act, Assert.
+    expect(codeOf(() => validate.validateStartSessionRequest(request))).toBe(Code.InvalidArgument);
+  });
+
   it("refuses a request with no session profile", () => {
     // Arrange.
     const request = create(shimv1.StartSessionRequestSchema, {

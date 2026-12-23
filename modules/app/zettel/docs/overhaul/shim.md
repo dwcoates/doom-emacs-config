@@ -170,9 +170,9 @@ purpose).
     costs nothing; the cold read lands with the first prompt. The daemon
     reopens naming a `SessionColdRemediation { pay | clear | compact {model,
     scope} }`. Keep-alive cadence BEGINS BEFORE success returns. Resume
-    RECOVERS model and permission mode from the transcript (recorded there but
-    not restored by the SDK — the shim reads the last of each back and passes
-    them; the answer reports what was recovered). `SessionStarted` also
+    states the model and permission mode from the daemon's record; a resume
+    naming no model reads the transcript's last one back, and the mode is never
+    read from the transcript. `SessionStarted` also
     reports `live_work` (from GetLiveWork reconciliation, below) and the
     vendor session id (the runtime's own answer).
   - `WatchSession` (standing stream): session-scoped facts as they manifest —

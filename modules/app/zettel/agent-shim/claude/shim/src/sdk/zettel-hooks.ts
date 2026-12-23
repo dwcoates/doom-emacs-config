@@ -160,3 +160,22 @@ export function zettelHooks(): Partial<Record<HookEvent, HookCallbackMatcher[]>>
     PostToolUseFailure: [{ matcher: SEND_MESSAGE_TOOL, hooks: [sendMessageFailureHook] }],
   };
 }
+
+/**
+ * HOOKS with every tool call refused for REASON. A `PreToolUse` deny holds in
+ * every permission mode and changes nothing the request carries, so the query
+ * keeps the prompt cache of the conversation it resumes.
+ */
+export function refusingEveryTool(
+  hooks: Partial<Record<HookEvent, HookCallbackMatcher[]>>,
+  reason: string,
+): Partial<Record<HookEvent, HookCallbackMatcher[]>> {
+  const refuse: HookCallback = (input): Promise<HookJSONOutput> => {
+    const pre = expectEvent(input, "PreToolUse");
+    LOGGER.info({ tool_use_id: pre.tool_use_id, tool: pre.tool_name, reason }, "refused a tool call of a query that takes none");
+    return Promise.resolve({
+      hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: reason },
+    });
+  };
+  return { ...hooks, PreToolUse: [...(hooks.PreToolUse ?? []), { hooks: [refuse] }] };
+}

@@ -48,7 +48,7 @@ import { MERGE_QUEUE_SKILL } from "../engine/profile.js";
 import { systemPromptOption } from "../metaprompt.js";
 import { importRealSDK } from "../vendor-guard.js";
 import { denyResult } from "../engine/deny-result.js";
-import { zettelHooks } from "./zettel-hooks.js";
+import { refusingEveryTool, zettelHooks } from "./zettel-hooks.js";
 import { heldChildSpawner, type HeldChildRequest } from "./held-child.js";
 import { ZETTEL_AUTO_ALLOWED_TOOLS, zettelMcpServers } from "./zettel-mcp.js";
 import type {
@@ -156,6 +156,8 @@ export interface RealQuerySpec {
   readonly permissionMode: PermissionModeLike;
   /** The permission gate. Every tool call the vendor gates arrives here. */
   readonly canUseTool: CanUseToolLike;
+  /** Refuse every tool call with this reason, whatever the permission mode. */
+  readonly refuseTools?: string;
   /** The query's ONLY lifecycle capability; aborting it ends the CLI child. */
   readonly abortController: AbortController;
   /** Resolve the metaprompt against this home instead of the real one (tests). */
@@ -390,6 +392,9 @@ export function realQueryOptions(spec: RealQuerySpec, mcpServers: Record<string,
         }),
     ...bindingOptions(spec),
   };
+  if (spec.refuseTools !== undefined) {
+    options.hooks = refusingEveryTool(options.hooks ?? {}, spec.refuseTools);
+  }
   const extraArgs: Record<string, string | null> = {
     ...(spec.replayUserMessages === true ? { [REPLAY_USER_MESSAGES_FLAG]: null } : {}),
     ...(spec.profile.kind === "agent" ? { [CHROME_FLAG]: null } : {}),

@@ -12,6 +12,8 @@ import {
   SUMMARY_PART_CHARS,
 } from "../../src/engine/conversation-text.js";
 import { compactionPrompt } from "../../src/engine/compaction.js";
+import { KEEPALIVE_PROMPT_MARKER } from "../../src/engine/keepalive.js";
+import type { ChainRecord } from "../../src/engine/rollback.js";
 import { conversationv1 } from "../../src/proto.js";
 
 const user = (content: unknown, extra: Record<string, unknown> = {}): Record<string, unknown> => ({
@@ -158,23 +160,37 @@ describe("chainPermissionMode", () => {
   it("reads the last user record's mode", () => {
     expect(
       chainPermissionMode([
-        { type: "user", permissionMode: "default" },
-        { type: "assistant" },
-        { type: "user", permissionMode: "acceptEdits" },
-        { type: "assistant" },
+        { uuid: "r-1", type: "user", permissionMode: "default" },
+        { uuid: "r-2", type: "assistant" },
+        { uuid: "r-3", type: "user", permissionMode: "acceptEdits" },
+        { uuid: "r-4", type: "assistant" },
       ]),
     ).toBe("acceptEdits");
   });
 
   it("skips a later user record that names none", () => {
-    expect(chainPermissionMode([{ type: "user", permissionMode: "auto" }, { type: "user" }])).toBe("auto");
+    expect(chainPermissionMode([{ uuid: "r-5", type: "user", permissionMode: "auto" }, { uuid: "r-6", type: "user" }])).toBe("auto");
   });
 
   it("reads no mode off a record that is not a user's", () => {
-    expect(chainPermissionMode([{ type: "system", permissionMode: "plan" }])).toBeUndefined();
+    expect(chainPermissionMode([{ uuid: "r-7", type: "system", permissionMode: "plan" }])).toBeUndefined();
   });
 
   it("answers absence for a chain that names none", () => {
     expect(chainPermissionMode([])).toBeUndefined();
+  });
+
+  it("skips a keep-alive's record, whose mode nobody chose", () => {
+    expect(
+      chainPermissionMode([
+        { uuid: "u-1", type: "user", permissionMode: "auto" },
+        {
+          uuid: "k-1",
+          type: "user",
+          permissionMode: "plan",
+          message: { role: "user", content: `${KEEPALIVE_PROMPT_MARKER}\nsay .` },
+        } as ChainRecord,
+      ]),
+    ).toBe("auto");
   });
 });

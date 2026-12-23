@@ -93,9 +93,17 @@ func TestValidateStartSessionRequest(t *testing.T) {
 			field: "StartSessionRequest.resume.vendor_session_id",
 		},
 		{
+			name: "resume without a permission mode",
+			req: &shimv1.StartSessionRequest{WorkspaceName: "parser-fix", Source: &shimv1.StartSessionRequest_Resume{
+				Resume: &shimv1.StartSessionResume{VendorSessionId: "vendor-1"},
+			}},
+			field: "StartSessionRequest.resume.permission_mode",
+		},
+		{
 			name: "cold remediation with no arm",
 			req: &shimv1.StartSessionRequest{WorkspaceName: "parser-fix", Source: &shimv1.StartSessionRequest_Resume{
 				Resume: &shimv1.StartSessionResume{
+					PermissionMode:  validResumeMode(),
 					VendorSessionId: "vendor-1",
 					ColdRemediation: &conversationv1.SessionColdRemediation{},
 				},
@@ -106,6 +114,7 @@ func TestValidateStartSessionRequest(t *testing.T) {
 			name: "cold remediation clearing with a nil arm",
 			req: &shimv1.StartSessionRequest{WorkspaceName: "parser-fix", Source: &shimv1.StartSessionRequest_Resume{
 				Resume: &shimv1.StartSessionResume{
+					PermissionMode:  validResumeMode(),
 					VendorSessionId: "vendor-1",
 					ColdRemediation: &conversationv1.SessionColdRemediation{Remediation: &conversationv1.SessionColdRemediation_Clear{}},
 				},
@@ -219,7 +228,7 @@ func TestValidateStartSessionRequestAcceptsEachColdRemediation(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			// Arrange.
 			req := &shimv1.StartSessionRequest{WorkspaceName: "parser-fix", Source: &shimv1.StartSessionRequest_Resume{
-				Resume: &shimv1.StartSessionResume{VendorSessionId: "vendor-1", ColdRemediation: tc.rem},
+				Resume: &shimv1.StartSessionResume{VendorSessionId: "vendor-1", PermissionMode: validResumeMode(), ColdRemediation: tc.rem},
 			}}
 
 			// Act.
@@ -1044,4 +1053,9 @@ func TestValidateSummarizeConversationRequestAccepts(t *testing.T) {
 			}
 		})
 	}
+}
+
+// validResumeMode is a permission mode a resume may state.
+func validResumeMode() *conversationv1.AgentPermissionMode {
+	return &conversationv1.AgentPermissionMode{Mode: &conversationv1.AgentPermissionMode_Auto{Auto: &conversationv1.AgentPermissionModeAuto{}}}
 }

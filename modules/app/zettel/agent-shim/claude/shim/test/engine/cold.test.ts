@@ -173,16 +173,6 @@ describe("reading the transcript's facts", () => {
     expect(readTranscriptFacts(file)?.lastModel).toBeUndefined();
   });
 
-  it("recovers the permission mode from the last user record", () => {
-    const file = transcript([
-      { type: "user", permissionMode: "default" },
-      { type: "user", permissionMode: "auto" },
-      assistant(),
-    ]);
-
-    expect(readTranscriptFacts(file)?.lastPermissionMode).toBe("auto");
-  });
-
   it("skips an unparsable trailing line rather than refusing to start", () => {
     const dir = mkdtempSync(path.join(os.tmpdir(), "shim-cold-"));
     mkdirSync(dir, { recursive: true });

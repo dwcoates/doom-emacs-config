@@ -514,17 +514,17 @@ func testRevivalAfterHibernate(t *testing.T) {
 // The compaction runs on a THROWAWAY query under `plan` so it can take no
 // tools -- but that query RESUMES the user's own vendor session id, and the
 // vendor records `permissionMode` on every `user` record it writes, so the
-// summarizing prompt left `plan` as the last mode the transcript stated. A
-// resume restores the conversation's posture from exactly that field
-// (`engine/cold.ts`: "the permission mode: the last `user` line's
-// permissionMode"), so the revived session came up in the summarizer's mode.
+// summarizing prompt left `plan` as the last mode the transcript stated, and a
+// resume then took its mode from the transcript. A resume now states the mode
+// the daemon recorded (StartSessionResume.permission_mode), so the transcript
+// decides nothing.
 //
 // The assertion is the REVIVED TURN'S OWN CONCLUSION, not a view: the fake's
 // prose scenario echoes `[mode=<the mode the query is running under>]`
 // (`fake/scenarios/prose.ts`), so this reads what the resumed query actually
 // runs under rather than what a resolver decided to draw.
 //
-// Seam: shim -> vendor transcript -> revived shim, the session's permission mode across a hibernation's compaction
+// Seam: daemon's recorded mode -> revived shim, the session's permission mode across a hibernation's compaction
 func testRevivalRunsInTheSessionsModeNotTheSummarizers(t *testing.T) {
 	// Arrange: the same world TestKeepAlive/RevivalAfterHibernate declares, for the same
 	// reasons -- a compressed cutoff so the sweep really parks the session, and
