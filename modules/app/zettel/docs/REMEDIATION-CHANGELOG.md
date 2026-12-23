@@ -1825,3 +1825,4 @@ commit and docs/REALTEST-JUDGEMENT-CALLS.md hold that.
 - 2026-12-22 deploy-mediator (landed in queue bypass mode): A branch whose test runner does not compile now takes a fixing attempt in its merge gate instead of pausing the whole merge queue as a host fault.
 - 2026-12-22 deploy-mediator (landed in queue bypass mode): A start that carries an owed compaction, such as a deploy check workspace's, no longer logs its summarizer's spend as a footer invariant violation.
 - 2026-12-22 zettel-extraction (landed in queue bypass mode): The knowledge graph feature is renamed from zettel to Learn, so zettel names only the product.
+- 2026-12-22 zettel-extraction (landed by the swap, outside the merge queue): agent-repl is renamed Zettel throughout: the command is zettel, services are com.zettel.*, state is under ~/.cache/zettel, and the module is modules/app/zettel.
