@@ -28,7 +28,7 @@ count and the countdown to the next attempt.
 - **Reopens:** nothing landed in this change; it also governs the existing
   "facts only one resolver observes" list in `daemon/internal/resolve/ladder`
   (each such fact is a standing violation to close by feeding the other
-  resolver). To be recorded in `modules/app/agent-repl/AGENTS.md`.
+  resolver). To be recorded in `modules/app/zettel/AGENTS.md`.
 - **Does not claim:** that the footer and roster draw the same detail. Only
   the coarse color must agree; arm names, sub-statuses and activity lines
   stay per-surface.

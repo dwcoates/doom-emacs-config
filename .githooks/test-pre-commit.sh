@@ -4,7 +4,7 @@
 # The hook's gates are the identity guard (every commit carries the global git
 # identity; the identity fixtures below) and the static external-boundary
 # lint.  The unified
-# agent-repl test suite is deliberately NOT run here any more: that gate moved
+# Zettel test suite is deliberately NOT run here any more: that gate moved
 # into the workspace-merge machinery (merge.Driver's per-commit pick loop plus
 # merge.SuiteRunner), which tests each cherry-picked commit as it lands on the
 # target.  Every lint fixture below therefore asserts BOTH halves — the lint
@@ -19,22 +19,22 @@
 # a real repository.
 
 # Tests run only at background priority: re-exec once through bin/background.sh.
-[[ -n ${AGENT_REPL_BACKGROUND_PRIORITY:-} ]] || exec "$(dirname "${BASH_SOURCE[0]}")/../modules/app/agent-repl/bin/background.sh" bash "${BASH_SOURCE[0]}" "$@"
+[[ -n ${ZETTEL_BACKGROUND_PRIORITY:-} ]] || exec "$(dirname "${BASH_SOURCE[0]}")/../modules/app/zettel/bin/background.sh" bash "${BASH_SOURCE[0]}" "$@"
 
 set -euo pipefail
 # shellcheck source=/dev/null
-. "$(dirname "${BASH_SOURCE[0]}")/../modules/app/agent-repl/bin/lib-grep-in.sh"
+. "$(dirname "${BASH_SOURCE[0]}")/../modules/app/zettel/bin/lib-grep-in.sh"
 
 # This harness may itself be run from a git hook.  Clear the caller's live Git
 # bindings so nothing below can read them as its own.
 # shellcheck source=/dev/null
-. "$(dirname "${BASH_SOURCE[0]}")/../modules/app/agent-repl/bin/lib-fake-git-fixture.sh"
+. "$(dirname "${BASH_SOURCE[0]}")/../modules/app/zettel/bin/lib-fake-git-fixture.sh"
 clear_live_git_bindings
 
 THIS_DIR="$(cd "$(dirname "$0")" && pwd)"
-FAKE_GIT="$THIS_DIR/../modules/app/agent-repl/bin/fake-git.sh"
+FAKE_GIT="$THIS_DIR/../modules/app/zettel/bin/fake-git.sh"
 
-TMP="$(mktemp -d "${TMPDIR:-/tmp}/agent-repl-precommit-test.XXXXXX")"
+TMP="$(mktemp -d "${TMPDIR:-/tmp}/zettel-precommit-test.XXXXXX")"
 trap 'rm -rf "$TMP"' EXIT
 
 # The only `git` any fixture or the hook can reach.
@@ -67,7 +67,7 @@ fail() {
 }
 
 mkrepo() {
-  local module="${1:-agent-repl}"
+  local module="${1:-zettel}"
   local repo
   repo="$(mktemp -d "$TMP/repo.XXXXXXXXXX")"
   git -C "$repo" init
@@ -101,7 +101,7 @@ EOF
 stage_module_file() {
   local repo="$1"
   local relative="$2"
-  local path="$repo/modules/app/agent-repl/$relative"
+  local path="$repo/modules/app/zettel/$relative"
   mkdir -p "$(dirname "$path")"
   printf 'test content\n' >"$path"
   git -C "$repo" add "$path"
@@ -279,9 +279,9 @@ test_foreign_repo_skips_shared_hook() {
   owner="$(mkrepo)"
   foreign="$(mktemp -d "$TMP/foreign.XXXXXXXXXX")"
   git -C "$foreign" init
-  mkdir -p "$foreign/modules/app/agent-repl"
-  printf 'foreign fixture\n' >"$foreign/modules/app/agent-repl/dummy.ts"
-  git -C "$foreign" add modules/app/agent-repl/dummy.ts
+  mkdir -p "$foreign/modules/app/zettel"
+  printf 'foreign fixture\n' >"$foreign/modules/app/zettel/dummy.ts"
+  git -C "$foreign" add modules/app/zettel/dummy.ts
 
   # The OWNER's installed hook, inherited by a commit in the foreign repo (an
   # absolute core.hooksPath does exactly this).

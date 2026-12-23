@@ -1,0 +1,149 @@
+// endpoint_select_workspace.proto — SelectWorkspace: the user switched to
+// this workspace in the editor. HOST section. The daemon stamps `current`
+// and the row's last-selected instant; the roster stream reflects it.
+// IDEMPOTENT: re-selecting the already-current workspace is a success.
+
+syntax = "proto3";
+
+package zettel.v1;
+
+import "zettel/v1/keys_narrowing.proto";
+import "frontend/v1/feed.proto";
+import "workspace/v1/workspace.proto";
+
+option go_package = "zettel/proto/zettel/v1;zettelv1";
+
+message SelectWorkspaceRequest {
+  workspace.v1.WorkspaceRef workspace = 1;
+  // A ROW OF THE SELECTED WORKSPACE'S ROOT FEED TO REVEAL once it is
+  // selected: its page brings the row on screen, opens it and marks it
+  // (WebWorkspaceRevealRow). Unset selects and reveals nothing. A page's
+  // click carries it on SelectInEditorRequest.reveal, never here.
+  optional frontend.v1.FeedId reveal = 2;
+  // A STEP OF A WALK THROUGH THE SELECTION HISTORY, not a choice: the daemon
+  // stamps `current` but leaves the row's last-selected instant as it stands.
+  // Emacs's recency walk (`s-[` / `s-]`) sets it, so the walk never reorders
+  // the history it walks: each press lands one place further along the same
+  // order (owner request, 2026-10-20).
+  bool keep_selection_history = 3;
+  // WHEN THE USER'S SWITCH BEGAN, in Unix milliseconds on the host's wall
+  // clock: the instant Emacs took the switch keystroke
+  // (elisp.host.editor-switch). The daemon hands it on with the roster's
+  // selection (frontend.v1.RosterCurrentWorkspace.switch_started_at_ms), so
+  // the sidebar measures the switch to its paint. Unset for a select no
+  // keystroke of the user's began.
+  optional int64 switch_started_at_ms = 4;
+  // NARROW THE NUMBER KEYS TO THE SELECTED SPACE whatever they are narrowed
+  // to now (NarrowKeysToSelection): set when the select comes from a
+  // shift-click on a rail row (DaemonWorkspaceSelectRequested.narrow_keys).
+  // Unset, the select narrows by the selection's one rule. The daemon records
+  // the narrowing in the select's own write, so the roster numbers the keys
+  // from the same decision that made the workspace current.
+  optional NarrowKeysToSelection narrow_keys = 5;
+  // A SELECTION THE EDITOR COULD NOT SHOW, TAKEN BACK. The daemon owns the
+  // selection and the editor carries it out; when the editor cannot show the
+  // workspace the roster selected, it selects the workspace it still shows
+  // (`workspace`) with this set, naming the one it could not show. The select
+  // then applies ONLY while `unshown` is still the current workspace, read
+  // under the selection lock, so a rollback never undoes a switch made after
+  // the one that failed. It never stamps the last-selected instant: a rollback
+  // is not a choice. Unset, the select is an ordinary one. A daemon that
+  // predates the field ignores it and selects `workspace` unconditionally,
+  // which still leaves the selection on the workspace the editor shows.
+  optional SelectionRollback rollback = 6;
+}
+
+// THE WORKSPACE A ROLLBACK TAKES THE SELECTION OFF, and why the editor could
+// not show it. The daemon records the rollback once, with both workspaces and
+// the cause, so the log says which selection the editor refused and where the
+// selection went back to.
+message SelectionRollback {
+  // The workspace the roster selected and the editor could not show. The
+  // rollback applies only while it is still current.
+  workspace.v1.WorkspaceRef unshown = 1;
+  // Why the editor could not show it.
+  SelectionRollbackCause cause = 2;
+}
+
+// WHY THE EDITOR COULD NOT SHOW A SELECTED WORKSPACE. The set arm is the
+// cause; set with no arm assigned is a cause this revision does not name.
+message SelectionRollbackCause {
+  oneof cause {
+    // The editor holds a tab for the workspace but no perspective behind it:
+    // an invariant the editor guarantees was violated, and its own log
+    // carries the violation at ERROR.
+    SelectionRollbackNoPerspective no_perspective = 1;
+    // The editor's switch to the workspace's perspective signalled.
+    SelectionRollbackSwitchFailed switch_failed = 2;
+  }
+}
+
+// The editor holds a tab for the workspace and no perspective behind it.
+message SelectionRollbackNoPerspective {}
+
+// The editor's perspective switch signalled while showing the workspace.
+message SelectionRollbackSwitchFailed {
+  // The editor's error, printed as the editor reports it, for the record.
+  string error = 1;
+}
+
+// THE ARM IS THE OUTCOME.
+message SelectWorkspaceResponse {
+  oneof result {
+    SelectWorkspaceSuccess success = 1;
+    SelectWorkspaceError error = 2;
+  }
+}
+// Selected; the roster stream carries the new `current`.
+message SelectWorkspaceSuccess {
+  // THE ROSTER REVISION THE SELECTION IS IN (frontend.v1
+  // RosterPush.revision): every roster at this revision or later carries
+  // it. The answer and the roster ride separate streams, so a roster resolved
+  // before the selection can arrive after the answer; a client that moved on
+  // the selection judges the roster's `current` only once it holds a roster at
+  // this revision, and is never moved back by one from before it.
+  uint64 roster_revision = 1;
+}
+// Arms derived from the daemon's refusal sites (landing 4, 2026-08-29).
+// Validation failures (unset field, UNSPECIFIED enum, blank string) are Connect InvalidArgument, never an arm.
+message SelectWorkspaceError {
+  oneof cause {
+    // The workspace id is not in the daemon's registry.
+    SelectWorkspaceUnknownWorkspace unknown_workspace = 1;
+    // The echoed dir disagrees with the registry's dir for this id.
+    SelectWorkspaceWorkspaceRefMismatch workspace_ref_mismatch = 2;
+    // This daemon released the workspace to a successor; dial `address`.
+    SelectWorkspaceTransferringAway transferring_away = 3;
+    // A joining daemon has not finished adopting this workspace yet.
+    SelectWorkspaceNotYetAdopted not_yet_adopted = 4;
+    // This daemon is standing down (a stop, a restart, a drain at its end)
+    // and starts no session. The SELECTION IS RECORDED; only the revival is
+    // not attempted here. The client re-asserts the selection on the daemon
+    // that serves next (a successor, or a fresh boot), which revives it.
+    SelectWorkspaceStandingDown standing_down = 5;
+  }
+}
+message SelectWorkspaceUnknownWorkspace {}
+message SelectWorkspaceWorkspaceRefMismatch {
+  // The dir the registry holds for this id.
+  string registry_dir = 1;
+}
+message SelectWorkspaceTransferringAway {
+  // The successor's `127.0.0.1:<port>`, so a lagging client dials it.
+  string address = 1;
+}
+message SelectWorkspaceNotYetAdopted {
+  // The `127.0.0.1:<port>` of the daemon that serves this workspace until the
+  // joining daemon adopts it: the handover's incumbent. A client views and
+  // acts on the workspace there in the meantime, and the incumbent's later
+  // `transferred` push re-homes it. UNSET when no live daemon serves the
+  // workspace (a takeover after the incumbent died), in which case the client
+  // waits for the adoption.
+  optional string address = 1;
+}
+// The answer of a daemon that is leaving: the selection stands in the state
+// it shares with whatever serves next, and no session is started for a
+// workspace this daemon is about to stop serving. It carries no address,
+// because a plain stand-down has no successor to name; a handover's departing
+// daemon answers `transferring_away` instead.
+message SelectWorkspaceStandingDown {}

@@ -1,0 +1,2 @@
+<!-- used by: daemon/internal/retarget (Retarget, the notice that a workspace's merge target changed); placeholders: {{target}}, {{previous}}, {{siblings}} (empty, or a leading space and the sibling list) -->
+Retargeted. Merge now lands in {{target}}; it used to land in {{previous}}. `zettel workspace finished here -placement back` lands there; a merge already planned lands at the new target.{{siblings}} Notice only; carry on.

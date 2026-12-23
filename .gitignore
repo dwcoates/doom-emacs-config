@@ -1,11 +1,11 @@
 .claude/emacs/
 .claude-code-emacs-mcp.log
-.agent-repl-history
-.agent-repl-state
+.zettel-workspace-history
+.zettel-workspace-state
 .workspace-snapshot.el
 .projectile
 **/.DS_Store
-modules/app/agent-repl/skills/**/.last-update.json
+modules/app/zettel/skills/**/.last-update.json
 
 node_modules
 

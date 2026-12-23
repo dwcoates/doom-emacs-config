@@ -1,0 +1,557 @@
+// store.proto — the store.v1 package whole: the stored record, the write
+// batch, and the sidecar's file cursor.
+//
+// ============================ IMPORT DISCIPLINE ============================
+//
+// THE DAEMON MUST NEVER IMPORT THIS PACKAGE.
+//
+// Everything the daemon is entitled to see is conversation.v1, served over
+// shim.v1. This package holds the storage half: which observation plane
+// produced a record, the keys the store dedupes and upserts on, and whether a
+// record may ever be served. Those are implementation details of the shim,
+// the sidecar and the store.
+//
+// IT IS A SEPARATE PROTO PACKAGE, NOT MERELY A SEPARATE FILE: every file in
+// one proto package generates into ONE Go package, so a daemon importing any
+// of it would get all of it for free. check-conversation-isolation.sh refuses
+// the import at codegen time.
+//
+// ==========================================================================
+
+syntax = "proto3";
+
+package store.v1;
+
+import "google/protobuf/struct.proto";
+
+import "conversation/v1/agent.proto";
+import "conversation/v1/agent_activity.proto";
+import "conversation/v1/history.proto";
+import "conversation/v1/peer.proto";
+import "conversation/v1/session.proto";
+import "conversation/v1/turn.proto";
+
+option go_package = "zettel/proto/store/v1;storev1";
+
+// One write: a conversation.v1 fact inside the storage envelope.
+message StoreEntry {
+  // Which producer observed this (shim stream | sidecar file).
+  Plane plane = 1;
+
+  // Replay dedup: minted once per WRITE, never regenerated; a redelivered
+  // batch is absorbed as a no-op.
+  string write_id = 2;
+
+  // The row this write REPLACES: the store holds one row per upsert_key and
+  // this write supersedes it whole. Opaque to the store — the producer maps
+  // it (a prompt's TurnId, a unit's activity id, a run's id); the store has
+  // exactly one place it looks, never a per-kind rule.
+  //
+  // ONE EXCEPTION (owner ruling 2026-09-27): a bash run's TERMINAL row
+  // (StoreAgentBash whose frame is `success` or `failure`) held from the FILE
+  // plane is never superseded by a STREAM-plane terminal. The file plane's
+  // terminal carries the spool's exit code and output; the stream plane's says
+  // only that the run ended. The refused write is absorbed — answered success,
+  // nothing stored, nothing served — and a file-plane terminal still
+  // supersedes a stream-plane one.
+  string upsert_key = 3;
+
+  // What kind of fact this is. THE ARM IS THE KIND.
+  oneof entry {
+    StoreAgentUpdate agent_update = 4;
+    conversation.v1.SessionUpdate session_update = 5;
+  }
+
+  // THE TURN THIS FACT WAS PRODUCED WITHIN, stamped by the producer at the one
+  // place it builds this envelope — so every arm carries it and no arm can
+  // forget to. The same semantics as conversation.v1 HistoryEntryAt.turn,
+  // which is what it is served as.
+  //
+  // THE SHIM stamps the turn it had open when the vendor produced the record
+  // (a keep-alive's own id for a keep-alive's records). THE SIDECAR stamps
+  // only a turn the vendor's own records identify, and leaves it UNSET for
+  // every other record — never a guess.
+  //
+  // THE STORE KEEPS A ROW'S FIRST STAMP. An upsert that carries no turn
+  // inherits the stored row's, and one that names a different turn keeps the
+  // stored one: a fact never moves between turns, whichever plane wrote it
+  // last. Present with an empty value is refused — absence is expressed by
+  // absence.
+  optional conversation.v1.TurnId turn = 6;
+
+  // THE FILE-PLANE CONVERSION VERSION THAT PRODUCED THIS WRITE. The sidecar
+  // stamps its one conversion version on EVERY entry it writes, at the one
+  // door it writes through; the stream plane converts nothing from a file and
+  // leaves it UNSET. The store refuses a file-plane entry without it (or with
+  // zero) and a stream-plane entry with it.
+  //
+  // IT IS HOW A CONVERSION CHANGE HEALS THE STORE. When the sidecar's
+  // conversion advances, a transcript whose rows predate it is re-read from
+  // its start (CursorConversion), every row it still converts to is
+  // re-derived at the new version, and every row a record NO LONGER converts
+  // to is retired (EntryBatch.retirements) — which the store does only for a
+  // row last written by the file plane under a LOWER version than the
+  // re-read's. A row stored before this field existed reads as version 0.
+  optional uint32 conversion_version = 7;
+
+  // WHERE THIS FACT SITS IN ITS CONVERSATION (conversation.v1
+  // ConversationPlace), stamped by the producer at the one place it builds this
+  // envelope, so every arm carries it and no arm can forget to. Served as
+  // conversation.v1 HistoryEntryAt.recorded_place.
+  //
+  // THE SIDECAR stamps the timestamp of the vendor record that opened the
+  // unit and the entry's index among that record's entries — both read from
+  // the bytes, so a re-read mints the identical place. THE SHIM stamps the
+  // instant it first observed the fact, at the moment it builds the entry, so a
+  // retried write carries the original instant.
+  //
+  // THE STORE KEEPS A ROW'S FIRST STATED PLACE, as it keeps its first turn: a
+  // write with no place, or with a different one, leaves the stored place
+  // standing, so no write moves a row within its book. A row stored with NO
+  // stated place takes the place the first later write states — the one way a
+  // row first written without one gains its recorded place. UNSET when the
+  // producer can state none (a terminal concluded from the absence of a file);
+  // the store then orders the row by its first-insert receipt instant and serves
+  // that as `received_place`. Present with a non-positive at_ms is refused.
+  optional conversation.v1.ConversationPlace place = 8;
+}
+
+// A fact about an agent's work, and whether it may ever be served.
+message StoreAgentUpdate {
+  // The nearest NON-SYNC ancestor: the turn's main agent or a detached-work
+  // agent, never a sync subagent — which live stream carried this work.
+  // Copied from the parent's row at insert (one lookup). UNSET only when it
+  // is unresolvable — an unparsed or unknown record may name no agent at all.
+  optional conversation.v1.AgentId top_level = 1;
+
+  // THE PRODUCER DECIDES PAGEABILITY. A page line names its book; every
+  // other arm is structurally unable to appear in any page.
+  oneof agent_info {
+    // A line in some agent's book.
+    StorePageLine serveable_frame = 2;
+    // Never served to anyone. THE ARM IS WHY it cannot be served.
+    StoreUnservedItem unserved_item = 3;
+    // A detached shell run's frame. Not paginatable.
+    StoreAgentBash bash = 4;
+    // A workflow run's frame. Not paginatable.
+    StoreAgentWorkflow workflow = 5;
+  }
+}
+
+// One line of one agent's book.
+message StorePageLine {
+  // WHICH BOOK THE LINE IS FILED IN, as the producer knows it. REQUIRED: a line
+  // with neither arm set is refused as an invalid request.
+  //
+  // A WRITER NEVER CLAIMS A BOOK IT DOES NOT KNOW. Most lines name their book,
+  // because the producer observed whose fact it is. A producer that observed a
+  // fact about a unit WITHOUT observing whose unit it is -- the vendor's task
+  // stream is session-wide and names no agent, so a backgrounded subagent's own
+  // spawn reaches it with no owner -- says so with `owner_unknown`, rather than
+  // naming a book it would only be guessing at.
+  oneof book {
+    // The book: the agent whose page this line renders in. A pagination query
+    // filters on this and nothing else. The line's own attribution (the
+    // frame's agent_id, the prompt's or peer message's recipient) must name
+    // the same agent, or the write is refused.
+    conversation.v1.AgentId page_agent_id = 1;
+    // The producer does not know whose line this is. See
+    // StorePageLineOwnerUnknown for how the store places it.
+    StorePageLineOwnerUnknown owner_unknown = 3;
+  }
+  // The line itself.
+  StoreAgentItem agent_item = 2;
+}
+
+// THE PRODUCER DOES NOT KNOW WHOSE LINE THIS IS, so the store places it.
+//
+// ONLY AN UPSERT OF A ROW THE RECORD ALREADY HOLDS CAN BE PLACED. The store
+// files the line in the book that already holds its upsert_key, attributes it
+// to that book's agent (it stamps the frame's agent_id, which the producer
+// leaves UNSET), and keeps the stored row's top_level; from then on the row is
+// exactly what a write naming that book would have stored. An upsert_key the
+// record does not hold yet names no book at all, so nothing is stored and the
+// entry is reported in WriteBatchSuccess.unplaced -- never filed in a guessed
+// book.
+//
+// ONLY AN AGENT FRAME MAY BE UNOWNED. A prompt and a peer message always name
+// their recipient, so a line carrying either with this arm is refused as an
+// invalid request, as is an agent frame whose agent_id is set.
+message StorePageLineOwnerUnknown {}
+
+// A servable conversation fact: a prompt or an agent's frame.
+message StoreAgentItem {
+  oneof item {
+    conversation.v1.AgentPrompt agent_prompt = 1;
+    conversation.v1.AgentFrame agent_frame = 2;
+    // A message another Claude session sent into this agent's conversation
+    // (an inter-session peer message or a subagent hand-back). Servable and
+    // paged like a prompt; routed to the recipient's book by `peer_message.agent`.
+    conversation.v1.PeerMessage peer_message = 3;
+  }
+}
+
+// A detached shell run's frame, wrapped with the unit id the spawning stream
+// announced, so a reader holding the announcement resolves the run's state.
+message StoreAgentBash {
+  conversation.v1.AgentActivityId run = 1;
+  conversation.v1.AgentBash frame = 2;
+}
+
+// A workflow run's frame, wrapped with the run's agent identity for the same
+// join (a run is an agent-shaped container).
+message StoreAgentWorkflow {
+  conversation.v1.AgentId run = 1;
+  conversation.v1.AgentWorkflow frame = 2;
+}
+
+// Which producer observed a record.
+//
+// TWO ARMS, NOT THREE: every StoreEntryWrite producer is the shim or the
+// sidecar; the daemon has no store write path at all.
+message Plane {
+  oneof plane {
+    // The shim, watching the SDK as it runs. First to know, and the only source
+    // for anything that has not been written to disk yet. Authoritative for
+    // session and turn LIFECYCLE.
+    PlaneStream stream = 1;
+    // The sidecar, reading what the vendor wrote to disk. Authoritative for
+    // conversation CONTENT, because it is what the vendor itself recorded.
+    PlaneFile file = 2;
+  }
+}
+
+// Observed by the shim, live from the SDK.
+message PlaneStream {}
+
+// Read by the sidecar from what the vendor wrote to disk.
+message PlaneFile {}
+
+// A fact the store holds but never serves. THE ARM IS WHY: material the
+// producer could not convert at all. The residue arms are what keep eager
+// conversion at the edge a reversible bet — nothing unconvertible is dropped;
+// it lands durably and whole.
+message StoreUnservedItem {
+  // Tag 1 and the name `keepalive` are RETIRED and must not be revived.
+  // Nothing of a keep-alive is stored on either plane (2026-09-23), so no
+  // producer writes the arm, and the store refuses a write that still carries
+  // it (`keepalive_retired`). Rows stored under it before the rule keep the
+  // kind text `keepalive` and may be superseded by a real record; a frame
+  // blob holding the retired arm decodes with the arm as an unknown field.
+  reserved 1;
+  reserved "keepalive";
+  oneof unserved_item {
+    // Something one vendor does that no vendor-agnostic feed can show.
+    // UNDERSTOOD, unlike the two arms below: we know what it is and have
+    // decided not to carry it. The follow-up is a CONVERTER, if it turns out
+    // to be portable after all.
+    StoreVendorSpecific vendor_specific = 2;
+    // A record we PARSED but do not MODEL. The follow-up is a MODEL.
+    StoreUnknown unknown = 3;
+    // A record we could not PARSE at all — a FAILURE rather than a gap; the
+    // fields exist so it is investigable rather than merely counted.
+    StoreUnparsed unparsed = 4;
+  }
+}
+
+// Something one vendor does that no vendor-agnostic feed can show.
+message StoreVendorSpecific {
+  // What the vendor called it.
+  string kind = 1;
+  // The record entire and verbatim.
+  google.protobuf.Struct raw = 2;
+}
+
+// A record we read successfully and do not model.
+message StoreUnknown {
+  // The discriminator we did not recognize, so a later schema knows what to
+  // model.
+  string discriminator = 1;
+  // The field the discriminator was read from. Carried because a producer
+  // that looked in the wrong place and a record with a genuinely new kind
+  // produce the same entry otherwise.
+  string discriminator_field = 2;
+  // The record entire and verbatim.
+  google.protobuf.Struct raw = 3;
+}
+
+// A record we could not read at all.
+message StoreUnparsed {
+  // Where it came from — the file, the stream, the position in it.
+  string source = 1;
+  // The byte offset it started at, so it can be found again.
+  uint64 offset = 2;
+  // Why parsing failed.
+  string parse_error = 3;
+  // The bytes, verbatim.
+  string raw = 4;
+}
+
+// ---- The write batch: how a producer hands records to the store ----
+//
+// The write half is reachable only by the shim, the sidecar and the store;
+// the daemon never sees it.
+
+// A batch of records, and the reader position that becomes durable with them.
+//
+// THE CURSOR RIDES WITH THE RECORDS ON PURPOSE. The sidecar's exactly-once
+// contract is that its file position advances in the SAME transaction as the
+// records it read at that position. Split them and a crash between the two
+// either loses records (cursor advanced first) or duplicates them (records
+// first) — and the duplicate case is only survivable because of `write_id`,
+// which is a recovery, not a guarantee.
+message EntryBatch {
+  // The records, in the order the producer observed them.
+  repeated StoreEntry entries = 1;
+
+  // Where the producer had read to when it produced these. Unset for
+  // stream-plane producers, which have no file to be positioned in.
+  optional CursorState cursor_advance = 2;
+
+  // THE VENDOR TASK LOCATORS of the subagents these records book, each paired
+  // with the agent it names. The sidecar states one for every batch it reads
+  // from a subagent's transcript: the locator from the file's name, the agent
+  // from the spawning call its meta file states. Empty for every other batch,
+  // and always empty from the stream plane.
+  //
+  // IT RIDES THE SAME WRITE as the agent's rows, so the pairing is on record
+  // from the agent's first batch onward and GetAgentByVendorTask can answer
+  // for any agent that has ever run. Re-stating a pairing already on record is
+  // absorbed; the store keeps one row per (locator, agent).
+  repeated AgentLocator agent_locators = 3;
+
+  // STORED ROWS THIS BATCH'S RECORDS NO LONGER CONVERT TO. Only the sidecar
+  // sends any, and only while it re-reads a transcript whose rows an older
+  // conversion produced (CursorConversionHealing): for each re-read record it
+  // names the rows that record alone could ever have produced and that the
+  // current conversion no longer produces. They commit in the SAME
+  // transaction as the cursor advance, and a batch carrying any must carry
+  // one, so a re-read cut short never retires past the position it resumes
+  // from.
+  repeated StoreRetirement retirements = 4;
+
+  // THE DETACHED SHELL RUNS THE STREAM PLANE SAW LEAVE THEIR TURN, each
+  // pairing the vendor's task id (the name of the run's spool) with the run.
+  // Only the shim sends any: the vendor's task stream states both halves
+  // (`task_started`'s `task_id` and `tool_use_id`) whatever wording the
+  // transcript uses for the backgrounding, and it is the one producer that
+  // reads that stream. The sidecar reads them back through GetShellRunClaims
+  // to claim a spool no transcript line claimed. Re-stating a claim already on
+  // record is absorbed; the store keeps one row per (task id, run).
+  repeated ShellRunClaim shell_run_claims = 5;
+}
+
+// One detached shell run's spool, claimed by the run.
+//
+// THE TASK ID IS NEVER THE RUN. The vendor names a shell's spool by its task
+// id (`tasks/<task_id>.output`), while every plane books the run under the
+// `tool_use_id` of the call that launched it. This message joins the two, and
+// a consumer compares both for equality only.
+message ShellRunClaim {
+  // The vendor's task id, verbatim. REQUIRED, non-empty.
+  string vendor_task_id = 1;
+  // The run: the launching call's unit. REQUIRED, non-empty.
+  conversation.v1.AgentActivityId run = 2;
+}
+
+// One subagent's vendor task locator, paired with the agent it names.
+//
+// THE LOCATOR IS NEVER THE AGENT. The vendor names a subagent's files and its
+// task by `<id>` (`agent-<id>.jsonl`, `task_started.task_id`), while every
+// plane books the agent under the `tool_use_id` of the call that spawned it
+// (the cross-plane minting rule). This message is the one place the two are
+// joined, and a consumer compares both for equality only.
+message AgentLocator {
+  // The vendor's own `<id>`, verbatim. REQUIRED, non-empty.
+  string vendor_task_id = 1;
+  // The agent the locator names. REQUIRED, non-empty.
+  conversation.v1.AgentId agent = 2;
+}
+
+// One stored row a re-read record no longer converts to.
+//
+// A RETIRED ROW LEAVES EVERY BOOK. No page, replay or watch serves it as a line
+// again; every standing watch of its book is sent it once on the `retired` arm
+// (WatchAgentSessionResponse) so a consumer that already drew it removes it.
+// Its position stays a valid pointer into its book, so a caller whose
+// high-water mark was that row is not sent to repaint. A later write of a real
+// record under the same key takes the row back at the same position.
+//
+// THE STORE DECIDES NOTHING ABOUT CONTENT. It retires the row only when the
+// row is a page line last written by the FILE plane under a conversion version
+// strictly below `conversion_version`; a row the stream plane wrote last, a
+// row this version produced, an already-retired row and an absent key are all
+// left exactly as they are, and none of those is a refusal — a re-read names
+// every candidate and most name nothing.
+message StoreRetirement {
+  // The row's upsert_key, in the producer's own key space.
+  string upsert_key = 1;
+  // The conversion version the record was re-read under: the version that no
+  // longer converts it to this row. Zero is refused.
+  uint32 conversion_version = 2;
+}
+
+// ---- The sidecar's file cursor: where each tailed file has been read to ----
+//
+// Persisted by the store so a restarted sidecar resumes exactly where it left
+// off — no re-read duplicates, no outage holes. The position becomes durable
+// in the SAME transaction as the records read at it (`EntryBatch.cursor_advance`),
+// which is the whole exactly-once guarantee.
+
+// Where one file has been read to.
+message CursorState {
+  // The file's stable identity ("dev:inode"), surviving renames — the vendor
+  // rotates and renames transcript files, and a path-keyed cursor would
+  // restart such a file from zero.
+  string file_id = 1;
+  // The path the file was last seen at, for reopening and for a human.
+  string path = 2;
+  // The byte offset the NEXT read starts at.
+  int64 offset = 3;
+  // A bounded partial-line carry: the bytes of an incomplete final line, so
+  // a line split across two reads is parsed once and whole.
+  bytes carry = 4;
+  // WHICH CONVERSION READ THIS FILE. REQUIRED on every cursor_advance. A
+  // served cursor stored before conversion versions existed carries it UNSET,
+  // which the reader treats as version 0 — so the whole file, up to the
+  // offset, predates the current conversion.
+  optional CursorConversion conversion = 5;
+}
+
+// The conversion bookkeeping of one file's cursor: the version its bytes were
+// converted under, and whether a re-derivation of them is in progress.
+//
+// A TRANSCRIPT WHOSE ROWS PREDATE THE CURRENT CONVERSION IS RE-READ FROM ITS
+// START. The reader restarts it at offset 0 under the current version with
+// `healing.through` set to where the older conversion had read to; every batch
+// of the re-read advances the offset under the current version, and the batch
+// that reaches `through` states `current`. The bookkeeping rides the cursor
+// advance, in the same transaction as the rows re-derived at it, so a restart
+// in the middle resumes the re-read at the last committed offset rather than
+// starting it again or forgetting it.
+message CursorConversion {
+  // The conversion version every byte below CursorState.offset was converted
+  // under. Zero is refused on a cursor_advance.
+  uint32 version = 1;
+  // Whether bytes past CursorState.offset were converted by an OLDER version.
+  // THE ARM IS THE STATE.
+  oneof state {
+    // No byte past the offset was converted under an older version: the file
+    // is read under `version` from here on like any other.
+    CursorConversionCurrent current = 2;
+    // The file is being re-read from its start under `version`, and the bytes
+    // from the offset up to `through` still stand as an older version
+    // converted them.
+    CursorConversionHealing healing = 3;
+  }
+}
+
+// Nothing past the offset was converted under an older version.
+message CursorConversionCurrent {}
+
+// A re-derivation of the file under CursorConversion.version is in progress.
+message CursorConversionHealing {
+  // The offset the older conversion had read the file to when the re-read
+  // began. Strictly greater than CursorState.offset: a re-read that reaches
+  // it is over and states `current` instead.
+  int64 through = 1;
+}
+
+// ---- Page vocabulary shared across the read endpoints ----
+
+// An opaque, store-minted name of one item of one book. Echoed verbatim, never
+// parsed, constructed or compared by a caller. It names the ITEM, not a place
+// in any order: stable across upserts and across the item gaining a recorded
+// place, so an echoed pointer never goes stale because its item was re-placed.
+message StoreItemPointer {
+  string value = 1;
+}
+
+// One line, its pointer, its turn and its place, so the caller always holds a
+// resumption pointer for the newest thing it has seen and can order what it
+// holds by conversation place.
+message StoreLineAt {
+  // This line's resumption pointer.
+  StoreItemPointer at = 1;
+  // The line itself.
+  StorePageLine line = 2;
+  // The turn the line's row is stamped with, as the store holds it (the row's
+  // first stamp — see StoreEntry.turn). UNSET for a row no write ever stamped.
+  optional conversation.v1.TurnId turn = 3;
+  // WHERE THE LINE SITS IN ITS CONVERSATION — the key this store orders every
+  // book by, served exactly as conversation.v1 HistoryEntryAt.place. Always set
+  // by this store. THE ARM IS WHO ESTABLISHED IT.
+  oneof place {
+    // The row's first stated place (StoreEntry.place).
+    conversation.v1.ConversationPlace recorded_place = 4;
+    // No write of the row stated a place: its first-insert receipt instant
+    // stands in, with ordinal 0.
+    conversation.v1.ConversationPlace received_place = 5;
+  }
+}
+
+// Older lines exist below this page.
+message ReadAgentPageMore {
+  // Points at this page's LAST (oldest) item; the next request echoes it.
+  StoreItemPointer last_item = 1;
+}
+
+// This page reached the oldest retained line.
+message ReadAgentPageFloor {}
+
+// The address of one opened reading session: an opaque, store-minted token —
+// a hash of the underlying identity, never the identity itself, so watching
+// REQUIRES opening. Echoed verbatim, never parsed or constructed.
+message AgentSessionToken {
+  string value = 1;
+}
+
+// The opening page, newest first.
+message AgentSessionPage {
+  // The lines, each with its pointer.
+  repeated StoreLineAt lines = 1;
+  // Whether older lines remain below the page (or below known_through when it
+  // bounded the page). THE ARM IS THE COMPLETENESS.
+  oneof boundary {
+    ReadAgentPageMore more = 2;
+    ReadAgentPageFloor floor = 3;
+  }
+  // Tag 4 (`turn_heads`) is RETIRED for `heads`, which also says whether
+  // steps sit between each prompt and the page.
+  reserved 4;
+  reserved "turn_heads";
+  // THE PROMPTS OF THE TURNS THIS PAGE TOUCHES THAT SIT BELOW IT, so the page
+  // draws whole in one read (owner ruling, 2026-10-12: the newest page is
+  // read complete before a workspace is answered open). For every turn a line
+  // of this page is stamped with whose prompt line (the line holding the
+  // turn's UserPrompt entry) is placed below this page, that prompt line,
+  // newest first; each turn at most once. A turn whose prompt is on this page,
+  // or that the store holds no prompt line for, has none here. A head is ALSO
+  // an ordinary line of an older page: a reader walking older meets it again,
+  // and absorbs it by identity.
+  repeated StoreTurnHead heads = 5;
+}
+
+// One prompt a page carries for a turn it touches (AgentSessionPage.heads,
+// ReadAgentPageSuccess.heads).
+message StoreTurnHead {
+  // The prompt line, with its real pointer, turn and place.
+  StoreLineAt line = 1;
+  // WHETHER THE TURN HAS LINES BETWEEN THIS PROMPT AND THE PAGE. THE ARM IS
+  // THE ANSWER: a reader draws "earlier steps" under the prompt only when
+  // some sit between.
+  oneof between {
+    // The page's own lines of this turn follow the prompt directly: no line
+    // of the turn is placed between them.
+    StoreTurnHeadAdjacent adjacent = 2;
+    // At least one line of the turn is placed between the prompt and the
+    // page, on an older page.
+    StoreTurnHeadStepsBetween steps_between = 3;
+  }
+}
+
+// Nothing of the turn sits between its prompt and the page. DELIBERATELY EMPTY.
+message StoreTurnHeadAdjacent {}
+
+// Steps of the turn sit between its prompt and the page. DELIBERATELY EMPTY.
+message StoreTurnHeadStepsBetween {}

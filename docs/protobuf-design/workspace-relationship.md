@@ -25,7 +25,7 @@ Where a workspace lands becomes a second, independent setting.
 - The name of the fire-and-forget relationship is "peer".
 - A child gets the coordination wiring automatically: the parent link is
   recorded, it nests under its parent (under a repository divider when it is
-  in another repository, as `agent-repl-ack-emoji` landed), the parent is
+  in another repository, as `zettel-ack-emoji` landed), the parent is
   subscribed to its turns, questions, landing and close, the parent reviews and
   closes it, and a workspace's status lists its children.
 - A peer sits at the top level with no subscription and is the natural
@@ -38,14 +38,14 @@ Where a workspace lands becomes a second, independent setting.
 - Finishing or closing a parent is refused while any of its children is open.
   The user or the agent accounts for every child first; children are never
   silently orphaned. (Existing evidence, tier: declared types and code:
-  `agentrepl.v1.WorkspaceHasOpenChildren` in `family.proto` already refuses
+  `zettel.v1.WorkspaceHasOpenChildren` in `family.proto` already refuses
   hide, close, kill, nuke, and a merge that closes the parent while a child is
   open.)
 - The daemon's finish verb refuses a parent's deploy until every child landing
   into it has landed.
 - A child that lands on the main branch leaves its parent to pick up the main
   branch before relying on that work.
-- Sequencing: `agent-repl-ack-emoji` (cross-repository parents, the repository
+- Sequencing: `zettel-ack-emoji` (cross-repository parents, the repository
   divider, derived cross-repository landing) landed on master first; this
   change is built on top of it. Its derived landing target (same repository ->
   the parent's branch, another repository -> its own main branch) becomes the
@@ -69,7 +69,7 @@ Where a workspace lands becomes a second, independent setting.
 
 ## Landed changes
 
-### 1. Relationship and landing target replace the topology (agentrepl.v1)
+### 1. Relationship and landing target replace the topology (zettel.v1)
 
 WHAT. `WorkspaceTopology` (one oneof naming source branch and merge target, with
 the child arm also naming the owner) is removed from `workspace_topology.proto`
@@ -95,7 +95,7 @@ DECISIONS AND WHY ALTERNATIVES LOST.
   lands itself. Owner-lands (only the owner may land) = a child whose context
   was not forked from its parent. Alternative "owner = landing workspace" lost
   because a cross-repository child (landing on its own main branch) is still
-  owned and landed by its parent, which `agent-repl-ack-emoji` shipped and the
+  owned and landed by its parent, which `zettel-ack-emoji` shipped and the
   skill relies on.
   - CORRECTION (same day): the first landing of this entry also made the
     workspace a peer lands into its owner. Retracted before any code used it:
@@ -129,7 +129,7 @@ CONSEQUENCES (accepted).
 
 WHAT. Landed on this branch in `a37d866dbd` (daemon), `d9f6d7af69` (Emacs),
 `0e46217f6b` (webapp), `c82e834fdc` (test-run investigation, briefs) and the
-`agent-repl-workspaces` skill commit.
+`zettel-workspaces` skill commit.
 
 NON-OBVIOUS CONSEQUENCES.
 - `wsm.Workspace.LandsInto` is READ BACK, never stored: `landsIntoColumn`
@@ -158,7 +158,7 @@ NON-OBVIOUS CONSEQUENCES.
 - Emacs creates name `:relationship` (child of OWNER, else peer) and never a
   landing target; `unknown_landing_target` is deliberately not decoded there.
 
-### 3. Backfill support: find by creator, and a retarget keeps its landing (agentrepl.v1)
+### 3. Backfill support: find by creator, and a retarget keeps its landing (zettel.v1)
 
 WHAT. `FindWorkspacesRequest.created_by` (6) narrows a find to the workspaces
 one workspace asked for, refused as `unknown_creator` when it names no
@@ -183,7 +183,7 @@ DECISIONS AND WHY ALTERNATIVES LOST.
   on the old default.
 - `unchanged` with no landing target stays malformed: it would change nothing.
 
-### 4. A one-shot always lands itself (agentrepl.v1, owner ruling 2026-10-31)
+### 4. A one-shot always lands itself (zettel.v1, owner ruling 2026-10-31)
 
 WHAT. `CreateWorkspaceError.one_shot_owner_lands` (24, with its message
 `CreateWorkspaceOneShotOwnerLands`) and `SetWorkspaceOneShotError.owner_lands`

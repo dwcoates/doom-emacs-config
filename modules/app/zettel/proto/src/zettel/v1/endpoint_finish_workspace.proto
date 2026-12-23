@@ -1,0 +1,420 @@
+// endpoint_finish_workspace.proto — FinishWorkspace. SIDEBAR section. THE ONE
+// WAY A WORKSPACE ENDS: there is no closed workspace, only a finished one
+// (owner ruling, 2026-12-14). The request says HOW the work ended, as its
+// outcome:
+//
+//   - LAND: the daemon runs the repository's DEPLOY on the workspace's own
+//     branch, in its own worktree, by its own session: the stages
+//     `.zettel/lifecycle.yaml` describes (repoconfig.v1.LifecycleConfig),
+//     its feed held and its bubble pinned until the deploy ends, and the
+//     workspace finished as landed once the deploy succeeds. Success means
+//     ENQUEUED; everything after rides the streams.
+//   - DELIVERED: the work ended with nothing to land (an answered question, a
+//     finished investigation). The workspace finishes once it is quiet.
+//   - ABANDONED: the work was given up. The workspace finishes once it is
+//     quiet.
+//
+// WHAT A FINISH LEAVES. The workspace's session is stopped, the finish is
+// recorded and the roster republished, and the finish is answered; its linked
+// worktree is then removed in the background, so no finish waits for it. A
+// removal that fails is the daemon's own record, and the purge below removes
+// the tree. Its branch, its transcripts and its record stay, so
+// OpenWorkspace brings it back by checking the branch out again. A learn chat
+// thread has no worktree, so its finish removes nothing. THREE DAYS after it
+// finishes the daemon PURGES the workspace on its own: its transcripts, a
+// thread's graph and directory, and its record are deleted, and its branch is
+// kept. A purged workspace cannot be reopened. No rpc purges.
+//
+// A REPOSITORY'S LEAD NEVER FINISHES (`repository_lead`): its worktree is the
+// repository's main worktree.
+//
+// A DELIVERED OR ABANDONED FINISH REQUIRES QUIET: no turn in flight, no live
+// detached work, and no queued merge. An undelivered held prompt does NOT
+// block it: it stays held on the finished workspace. A busy workspace refuses (`blocked`), and the
+// refusal MANIFESTS IN THE FOOTER as well, so the user sees why where they look.
+// A finish whose arm asks to STAND is never refused for a blocker that clears on
+// its own (a blocker above, or open children): it is recorded as the
+// workspace's STANDING FINISH REQUEST, durably, and the daemon carries the finish
+// out the moment nothing blocks it, re-judging it on every edge that can clear a
+// blocker, never by polling. The request is withdrawn by
+// WithdrawWorkspaceFinish, by any prompt the user sends the workspace, and by
+// the finish itself.
+//
+// A WORKSPACE FINISHING ITSELF never races the turn that asks: its agent asks
+// from inside a running turn, which is not counted as a blocker. When nothing
+// else blocks, the finish is accepted as `finishes_when_turn_ends` and carried
+// out at the edge where that turn ends. A self-finish always stands.
+//
+// THE FINISH STAGE RUNS FIRST for a landing. Once the turn that asked has
+// ended, the repository's finish-stage hooks for the workspace's kind run in
+// the workspace (repoconfig.v1.LifecycleConfig.finish), and only then is the
+// deploy put in the queue. A failed finish hook withdraws the deploy before it
+// is put in line, and the failure is handed back to the workspace's
+// conversation.
+//
+// WHAT A LANDING DOES IS THE REPOSITORY'S, NEVER THE CALLER'S. The land arm
+// names no destination, no tests and no hooks: the daemon reads them from the
+// repository's deploy config when the deploy runs. Every one-shot is told to
+// land itself this way when its work is done, whatever its repository.
+//
+// THE REQUEST NAMES NO TARGET. Where a workspace lands was fixed when it was
+// created (zettel.v1.WorkspaceLandingTarget) or last retargeted
+// (zettel.v1.SetWorkspaceParent): the primary branch, or the workspace whose
+// branch it was cut from. The daemon reads it from the workspace's own record,
+// so no request can deploy work anywhere else.
+//
+// WHO MAY ASK. The workspace itself, the user, its owner (a child's parent), or
+// the workspace it lands into. Any other requester is refused
+// (`requester_may_not_land`).
+//
+// A WORKSPACE OTHERS STILL WORK FOR IS NOT FINISHED. While a child of it, or a
+// workspace landing into its branch, is open, the finish is refused
+// (`has_open_children`) unless it stands: every child is accounted for, landed
+// or finished, before its parent's work moves on. A delivered or abandoned
+// finish may instead DE-PARENT its open children
+// (FinishWorkspaceDelivered.deparent_children): the workspace finishes alone,
+// and each open child stays open as an ordinary workspace of its
+// repository's own space. A workspace landing into the finished one keeps that
+// landing, and its own landing is refused (`parent_not_open`) until it is
+// retargeted.
+//
+// A DEPLOY THAT FAILS NEVER FINISHES THE WORKSPACE: its feed is released and
+// the failure is handed back to its conversation
+// (conversation.v1.PromptOrigin.PROMPT_ORIGIN_MERGE_HANDBACK), and also to the
+// requesting owner's when its owner asked, which is prompted to investigate.
+//
+// Deploying work that is not a workspace's own branch -- a subagent's branch,
+// or one an agent cut by hand -- is a one-shot child cut from that branch
+// (zettel.v1.CreateWorkspaceOneShot.source_branch), which lands itself.
+syntax = "proto3";
+
+package zettel.v1;
+
+import "zettel/v1/lifecycle_config_refusal.proto";
+import "zettel/v1/family.proto";
+import "zettel/v1/merge_queue_status.proto";
+import "zettel/v1/merge_version_increment.proto";
+import "zettel/v1/workspace_finish.proto";
+import "zettel/v1/workspace_topology.proto";
+import "workspace/v1/workspace.proto";
+
+option go_package = "zettel/proto/zettel/v1;zettelv1";
+
+// A request to end a workspace, saying how its work ended.
+message FinishWorkspaceRequest {
+  // Tags 3, 4 and 5 (`version_increment`, `placement`, `profile_gate`) are
+  // RETIRED into FinishWorkspaceLand: they mean something only for a landing.
+  reserved 3, 4, 5;
+  reserved "version_increment", "placement", "profile_gate";
+  // The workspace that ends; for a landing, its own branch is what deploys.
+  workspace.v1.WorkspaceRef workspace = 1;
+  // Who asked: the workspace itself, its owner, the workspace it lands into,
+  // or the user. Any other workspace is refused (`requester_may_not_land`).
+  // REQUIRED.
+  WorkspaceRequester requester = 2;
+  // HOW THE WORK ENDED. REQUIRED: a request with no outcome set is invalid.
+  // The arm is recorded with the finish (frontend.v1.RosterRowFinish), so a
+  // reader learns from the record whether the work landed, was delivered with
+  // nothing to land, or was given up.
+  oneof outcome {
+    // The work lands: the repository's deploy runs on the branch, and the
+    // workspace finishes as landed once it succeeds.
+    FinishWorkspaceLand land = 6;
+    // The work ended with nothing to land. The workspace finishes once quiet.
+    FinishWorkspaceDelivered delivered = 7;
+    // The work was given up. The workspace finishes once quiet, and its
+    // uncommitted changes are removed with its worktree.
+    FinishWorkspaceAbandoned abandoned = 8;
+  }
+}
+
+// A finish that lands the workspace's work through its repository's deploy.
+message FinishWorkspaceLand {
+  // How this deploy moves its repository's version, and its changelog line;
+  // see merge_version_increment.proto for which deploys must, may, and must
+  // not carry one. Applied when the local merge LANDS: the queue reads the
+  // highest `MAJOR.MINOR.PATCH` tag reachable from the target's tip as it was
+  // before the landing, so deploys reordered in the queue still produce
+  // consecutive versions.
+  optional MergeWorkspaceVersionIncrement version_increment = 1;
+  // Where the deploy joins its queue. A one-shot created with a placement
+  // for its finish (CreateWorkspaceOneShot.finish_placement) joins there:
+  // UNSET takes the stored one, and a different one is refused
+  // (`placement_conflicts_with_stored`). Every other landing through the
+  // queue must name one, and is refused as invalid without it. A deploy
+  // remediation or escalation's landing never joins the queue
+  // (FinishWorkspaceSuccess.landing_directly), so it names none, and one it
+  // names is not read.
+  optional MergeQueuePlacement placement = 2;
+  // Profile the deploy's test gate (testrun.v1.TestRunRequest.profile), as
+  // CreateWorkspaceOneShot.profile_gate does. Off by default. A landing that
+  // lands directly runs no gate, so it is not read there.
+  bool profile_gate = 3;
+}
+
+// A finish whose work ended with nothing to land: an answered question, a
+// finished investigation, a change already landed by other means.
+message FinishWorkspaceDelivered {
+  // TRUE asks that a finish refused for a blocker that clears on its own
+  // stand as the workspace's standing finish request instead
+  // (FinishWorkspaceSuccess.stands). FALSE is the one-time finish: such a
+  // refusal answers `blocked` or `has_open_children` and nothing stands. The
+  // editor's gesture sends FALSE, because the user is answered at once in the
+  // footer; `zettel workspace finished` sends TRUE. A self-finish stands
+  // either way.
+  bool stand = 1;
+  // TRUE finishes the workspace ALONE over its open children: in the same
+  // write as the finish, every open child (and every open workspace beneath a
+  // finished child) loses its parent and becomes an ordinary workspace of its
+  // repository's own space -- no parent, no owner, followed by nobody -- as a
+  // peer created there stands. Where each of them lands is NOT changed: a
+  // workspace landing into this one keeps that landing target, and its own
+  // landing is refused (FinishWorkspaceError.parent_not_open) until it is
+  // retargeted (SetWorkspaceParent), so abandoned work is never carried to
+  // the main branch unasked. Only an open workspace landing into this one
+  // whose merge already stands in its queue (in line, off it, or deploying)
+  // still refuses the finish (`has_open_children`, naming it in
+  // `landing_into`). FALSE is the finish that holds for its open children
+  // (`has_open_children`, or a standing wait). A standing finish records the
+  // choice and applies it when it is carried out.
+  bool deparent_children = 2;
+  // TRUE CLOSES THE WORKSPACE OVER ITS UNFINISHED WORK: the user confirmed a
+  // `blocked` or `uncommitted_changes` refusal (the editor's y/n), so the
+  // finish goes ahead instead of answering either. The running turn is
+  // interrupted, live detached work ends with the session, the workspace's own
+  // merge leaves its queue, and the worktree is removed with whatever it holds.
+  // With `deparent_children`, the queued and off-queue merges of workspaces
+  // landing into this one are taken off and discarded too. The family rule
+  // still applies without `deparent_children`, and a lease the daemon holds
+  // over the workspace (a shim being replaced) or a merge already deploying
+  // still refuses. Only the user may force, and never with `stand`.
+  bool force = 3;
+}
+
+// A finish whose work was given up.
+message FinishWorkspaceAbandoned {
+  // As FinishWorkspaceDelivered.stand: TRUE lets a finish refused for a
+  // blocker that clears on its own stand as the workspace's standing finish
+  // request. A self-finish stands either way.
+  bool stand = 1;
+  // As FinishWorkspaceDelivered.deparent_children: TRUE finishes the
+  // workspace alone, its open children re-filed in their repository's own
+  // space with no parent, each keeping where it lands.
+  bool deparent_children = 2;
+  // As FinishWorkspaceDelivered.force: TRUE closes the workspace over its
+  // unfinished work, once the user confirmed it.
+  bool force = 3;
+}
+
+// THE ARM IS THE OUTCOME.
+message FinishWorkspaceResponse {
+  oneof result {
+    FinishWorkspaceSuccess success = 1;
+    FinishWorkspaceError error = 2;
+  }
+}
+
+// The finish was accepted. THE ARM IS WHEN AND HOW THE WORKSPACE FINISHES;
+// every visible effect arrives on the streams.
+message FinishWorkspaceSuccess {
+  oneof outcome {
+    // A landing whose deploy joined its repository's merge queue, at the
+    // placement asked for. The workspace finishes as landed once it deploys.
+    FinishWorkspaceSuccessQueued queued = 1;
+    // A landing of a deploy remediation workspace
+    // (repoconfig.v1.LifecycleConfig.deploy_checks), whose work lands
+    // without the queue: the daemon runs the full test gate on its branch,
+    // and on a failure resumes this workspace with the failures to fix them
+    // and land again; on a pass it lands the branch directly on the main
+    // branch and deploys, and the deploy is checked by the chain's intake.
+    // Each step is recorded before it runs, so the daemon that serves after
+    // the deploy carries on where it stood.
+    FinishWorkspaceSuccessLandingDirectly landing_directly = 2;
+    // A delivered or abandoned finish, carried out now: the session is
+    // stopped, the worktree removed and the finish recorded.
+    FinishWorkspaceSuccessFinished finished = 3;
+    // A delivered or abandoned self-finish, accepted: the workspace finishes
+    // when the turn that asked ends. The caller's turn goes on.
+    FinishWorkspaceSuccessFinishesWhenTurnEnds finishes_when_turn_ends = 4;
+    // A delivered or abandoned finish that was blocked, and now stands as the
+    // workspace's standing finish request: the daemon finishes the workspace
+    // once nothing in `waits` blocks it, unless the request is withdrawn
+    // first. Answered only to an arm that asked to stand, or to a
+    // self-finish that something other than its asking turn blocks.
+    FinishWorkspaceSuccessStands stands = 5;
+  }
+}
+
+// Queued. No fields: the queue's notices say where it stands.
+message FinishWorkspaceSuccessQueued {}
+
+// Landing directly. No fields: the gate's outcome reaches the workspace as
+// a resumed turn on a failure, and the landing and deploy as notices.
+message FinishWorkspaceSuccessLandingDirectly {}
+
+// Finished now. No fields: the roster's new state arrives on its stream.
+message FinishWorkspaceSuccessFinished {}
+
+// Finishing when the asking turn ends: the self-finish stands, and its asking
+// turn is the only thing it waits on. No fields.
+message FinishWorkspaceSuccessFinishesWhenTurnEnds {}
+
+// The finish stands, waiting on what blocks it now.
+message FinishWorkspaceSuccessStands {
+  // What blocked the finish when it was asked, the same evidence a refusal
+  // carries. The request is judged again on every edge that can clear any of
+  // it, so this is the picture at the ask, not a promise of the order the
+  // blockers clear in.
+  WorkspaceFinishWaits waits = 1;
+}
+
+message FinishWorkspaceError {
+  // Tag 12 (`owner_lands`) is RETIRED with FinishWorkspaceOwnerLands: every
+  // workspace may finish itself, so no child is refused its own finish.
+  // Tag 20 (`rule_checks_failed`) is RETIRED (owner ruling, 2026-12-01): a
+  // finish no longer runs the repository's rule suites before it is
+  // admitted, so it answers at once; the queued merge's gate runs them
+  // first, and a failure reaches the workspace as its fixing attempt.
+  // Tag 24 (`worktree_removal_failed`) is RETIRED (owner request,
+  // 2026-12-21): the worktree is removed in the background once the finish is
+  // answered, so its failure can refuse no finish.
+  reserved 12, 20, 24;
+  reserved "owner_lands", "rule_checks_failed", "worktree_removal_failed";
+  oneof cause {
+    // The workspace id is not in the daemon's registry.
+    FinishWorkspaceUnknownWorkspace unknown_workspace = 1;
+    // The echoed dir disagrees with the registry's dir for this id.
+    FinishWorkspaceWorkspaceRefMismatch workspace_ref_mismatch = 2;
+    // This daemon released the workspace to a successor; dial `address`.
+    FinishWorkspaceTransferringAway transferring_away = 3;
+    // A joining daemon has not finished adopting this workspace yet.
+    FinishWorkspaceNotYetAdopted not_yet_adopted = 4;
+    // The daemon holds no layout facts for this workspace to deploy with,
+    // and never infers them. Restating where it lands
+    // (SetWorkspaceParentRequest.landing_target) records them.
+    FinishWorkspaceNoLayoutFacts no_layout_facts = 5;
+    // The workspace's session has been deleted.
+    FinishWorkspaceSessionDeleted session_deleted = 6;
+    // This workspace's deploy is already in the queue.
+    FinishWorkspaceAlreadyQueued already_queued = 7;
+    // This workspace's deploy is already in flight.
+    FinishWorkspaceAlreadyDeploying already_deploying = 8;
+    // The deploy lands on a versioned repository's main branch, was asked for
+    // by an agent, and carries no version increment. Nothing was recorded; the
+    // caller re-sends with one.
+    MergeWorkspaceVersionIncrementRequired version_increment_required = 9;
+    // The deploy carries a version increment it may not carry. Nothing was
+    // recorded; the caller re-sends without one.
+    MergeWorkspaceVersionIncrementUnexpected version_increment_unexpected = 10;
+    // The workspace has open children, backlogged ones included, and the
+    // finish did not ask to stand. Every open child must be landed or
+    // finished before the workspace that is their parent finishes.
+    WorkspaceHasOpenChildren has_open_children = 11;
+    // The requester is neither the workspace, nor its owner, nor the user.
+    // Nothing was recorded.
+    FinishWorkspaceRequesterMayNotLand requester_may_not_land = 13;
+    // The workspace's worktree has no branch checked out (its HEAD is
+    // detached), so there is no branch of its own to deploy. Nothing was
+    // recorded.
+    FinishWorkspaceNoBranchCheckedOut no_branch_checked_out = 14;
+    // The repository has no `.zettel/lifecycle.yaml`, so nothing says what
+    // finishing does there. Nothing was recorded.
+    LifecycleConfigMissing no_deploy_config = 15;
+    // The repository's `.zettel/lifecycle.yaml` could not be read or does
+    // not decode as repoconfig.v1.LifecycleConfig. Nothing was recorded.
+    LifecycleConfigInvalid deploy_config_invalid = 16;
+    // The merge asked to go behind a merge not in its queue. Nothing was
+    // recorded.
+    MergeQueuePlacementBehindNotInLine placement_behind_not_in_line = 17;
+    // The workspace's merge left its queue without landing and its request
+    // still stands: a request ends only by landing or by an explicit
+    // discard, so it is put back in line as itself (RequeueMerge,
+    // `zettel merge-queue requeue`) or discarded (DiscardMerge) first,
+    // never asked for a second time. Nothing was recorded.
+    FinishWorkspaceMergeOffQueue merge_off_queue = 18;
+    // The finish named a placement other than the one stored when the
+    // one-shot was created (CreateWorkspaceOneShot.finish_placement).
+    // Nothing was recorded.
+    FinishWorkspacePlacementConflictsWithStored placement_conflicts_with_stored = 19;
+    // A delivered or abandoned finish found work in flight, and did not ask
+    // to stand; the footer's finish-blocked state carries the reasons.
+    // Nothing was recorded.
+    WorkspaceFinishBlocked blocked = 21;
+    // The workspace is its repository's lead, which never finishes. Nothing
+    // was recorded.
+    WorkspaceLeadsRepository repository_lead = 22;
+    // A delivered finish found uncommitted changes in the worktree, which the
+    // finish would remove. Nothing was recorded: the work is committed (or
+    // the finish is abandoned) first.
+    FinishWorkspaceUncommittedChanges uncommitted_changes = 23;
+    // A landing whose target -- the workspace it lands into
+    // (WorkspaceLandingTarget.workspace) -- is finished: `parent` names that
+    // target and the `finished` arm is set. A finish that de-parented its
+    // children leaves such a landing standing on purpose, never moved to the
+    // main branch. Nothing was recorded: the workspace is retargeted
+    // (SetWorkspaceParent with a landing target) or the target reopened
+    // first.
+    WorkspaceParentNotOpen parent_not_open = 25;
+  }
+}
+
+// A delivered finish refused for the worktree's uncommitted changes.
+message FinishWorkspaceUncommittedChanges {
+  // The worktree holding them.
+  string dir = 1;
+  // Git's account of what is uncommitted, for a human and for logs; never
+  // switched on.
+  string detail = 2;
+}
+
+// A finish whose placement differs from its one-shot's stored placement.
+message FinishWorkspacePlacementConflictsWithStored {
+  // The placement stored at create, where the finish joins when it names
+  // none.
+  MergeQueuePlacement stored = 1;
+  // The placement the finish named.
+  MergeQueuePlacement requested = 2;
+}
+// The id names no workspace the daemon holds.
+message FinishWorkspaceUnknownWorkspace {}
+// The request's ref disagrees with the registry.
+message FinishWorkspaceWorkspaceRefMismatch {
+  // The dir the registry holds for this id.
+  string registry_dir = 1;
+}
+// The workspace moved to a successor daemon.
+message FinishWorkspaceTransferringAway {
+  // The successor's `127.0.0.1:<port>`, so a lagging client dials it.
+  string address = 1;
+}
+// The workspace is still being adopted. Empty: retry once adopted.
+message FinishWorkspaceNotYetAdopted {
+  // The `127.0.0.1:<port>` of the daemon that serves this workspace until the
+  // joining daemon adopts it: the handover's incumbent. A client views and
+  // acts on the workspace there in the meantime, and the incumbent's later
+  // `transferred` push re-homes it. UNSET when no live daemon serves the
+  // workspace (a takeover after the incumbent died), in which case the client
+  // waits for the adoption.
+  optional string address = 1;
+}
+// No layout facts are recorded for the workspace. Empty.
+message FinishWorkspaceNoLayoutFacts {}
+// The workspace's session is deleted. Empty.
+message FinishWorkspaceSessionDeleted {}
+// A deploy of this workspace is already waiting in the queue. Empty.
+message FinishWorkspaceAlreadyQueued {}
+// A deploy of this workspace is already running. Empty.
+message FinishWorkspaceAlreadyDeploying {}
+// The requester may not finish this workspace. Empty: the request's own refs
+// are the identities involved.
+message FinishWorkspaceRequesterMayNotLand {}
+// The workspace's merge stands off its queue.
+message FinishWorkspaceMergeOffQueue {
+  // Why it left its queue.
+  MergeQueueStatusOffQueueCause cause = 1;
+}
+// The worktree's HEAD is detached.
+message FinishWorkspaceNoBranchCheckedOut {
+  // The worktree with the detached HEAD.
+  string dir = 1;
+}

@@ -1,0 +1,395 @@
+// endpoint_find_workspaces.proto — FindWorkspaces: the workspaces the
+// daemon's registry holds, open or finished, narrowed by what the caller asks
+// for, each with its name and its summary. AGENT API section. A pull,
+// answered inside the caller's turn: for an agent looking for the workspace
+// that did some piece of work (which one fixed the footer last week? what ran
+// in this repository yesterday?), including finished workspaces the roster no
+// longer shows. A workspace purged three days after it finished
+// (FinishWorkspace) is gone from the registry and never answered. It is ALSO the one record of a workspace the
+// agent API answers for the workspaces the sidebar draws now (on_roster):
+// each such record carries the roster section and live status it is drawn
+// with, so one record shape serves `workspace find` and `workspace list`.
+//
+// AGENT WORKSPACES ONLY. A learn chat thread is a registry row too, but it
+// is the Chat app's, never a piece of work an agent looks for, so it is never
+// answered.
+
+syntax = "proto3";
+
+package zettel.v1;
+
+import "workspace/v1/workspace.proto";
+
+option go_package = "zettel/proto/zettel/v1;zettelv1";
+
+// What to find. EVERY SET CRITERION MUST HOLD, and an unset one narrows
+// nothing: a request with nothing set answers every agent workspace.
+message FindWorkspacesRequest {
+  // Only workspaces of this repository. UNSET = every registered repository.
+  // A ref naming no registered repository is the unknown_repository answer.
+  optional workspace.v1.RepositoryRef repository = 1;
+  // Only workspaces whose life overlaps this window. UNSET = no window.
+  optional FindWorkspacesWindow window = 2;
+  // Only workspaces in this standing. UNSET = every standing.
+  optional FindWorkspacesStanding standing = 3;
+  // Only workspaces whose name, branch, short summary or long summary
+  // contains this text,
+  // compared case-insensitively. UNSET = no text filter. A blank string is
+  // malformed (Connect InvalidArgument), never "match everything".
+  optional string text = 4;
+  // At most this many workspaces, the most recently active first. UNSET =
+  // every match. Zero is malformed (Connect InvalidArgument).
+  optional uint32 limit = 5;
+  // Only workspaces this workspace's agent asked for (WorkspaceStatus
+  // .created_by): what a workspace reads to account for every workspace it
+  // made. UNSET = whoever asked. A ref naming no registered workspace is the
+  // unknown_creator answer.
+  optional workspace.v1.WorkspaceRef created_by = 6;
+  // Only workspaces the sidebar roster draws a row for in its open, backlog or
+  // recently merged section (FoundWorkspace.roster set): the workspaces
+  // `workspace list` answers. UNSET = drawn or not.
+  optional FindWorkspacesOnRoster on_roster = 7;
+  // The workspace asking. Its own record, and only its own, answers
+  // FoundWorkspace.calling true, so an agent reading the answer tells itself
+  // apart from every other workspace. UNSET = the caller is no workspace (the
+  // user, or a shell outside every worktree), and no record answers calling.
+  // A ref naming no registered workspace is the unknown_caller answer.
+  optional workspace.v1.WorkspaceRef caller = 8;
+  // Only the workspaces of one login, and their children: every workspace
+  // whose repository's main checkout is routed to that login's Claude config
+  // dir (the account routing `$MULTI_REPO_ROOT` decides), plus every child
+  // (WorkspaceRelationship.child) of such a workspace, in ANY repository,
+  // since a child of a work task need not live in a work repository. What
+  // the Slack emoji-ack intake reads to see only the workspaces a reaction
+  // may be routed to. UNSET = every login.
+  optional FindWorkspacesLogin login = 9;
+  // Only workspaces that had at least one AGENT TURN inside this window
+  // (FoundWorkspace.last_turn_at_ms says which turns count). UNSET = no turn
+  // window. Unlike `window`, which matches every kind of activity, this one
+  // matches turns alone.
+  optional FindWorkspacesTurnWindow turned = 10;
+  // Only the children of this workspace (FoundWorkspace.parent): what a
+  // workspace reads to account for its children, open or ended. UNSET = any
+  // parent, or none. A ref naming no registered workspace is the
+  // unknown_parent answer.
+  optional workspace.v1.WorkspaceRef parent = 11;
+  // Only workspaces that had not ended by this instant, unix milliseconds:
+  // those open now, and those that landed or finished at or after it. A
+  // workspace ends when its merge lands (FoundWorkspaceStandingLanded) or it
+  // finishes (FoundWorkspaceStandingFinished.finished_at_ms). A finished
+  // workspace whose finish instant was never recorded ended before any
+  // instant asked for, and is left out. UNSET = however long ago it ended.
+  optional int64 ended_since_ms = 12;
+}
+
+// The login a find narrows to (FindWorkspacesRequest.login). THE ARM IS HOW
+// THE LOGIN IS NAMED.
+message FindWorkspacesLogin {
+  // REQUIRED: a login with no arm is malformed (Connect InvalidArgument).
+  oneof login {
+    // The login this workspace's repository is routed to (`workspace list
+    // -login here` names the calling workspace). A ref naming no registered
+    // workspace is the unknown_login_workspace answer.
+    workspace.v1.WorkspaceRef of_workspace = 1;
+    // The login whose Claude config dir is this account root, spelled as an
+    // option of the topbar's account cell spells it: the same `config_dir`
+    // SelectAccountRequest carries, an absolute path the daemon compares
+    // verbatim (`workspace find -login-root ~/.claude-chesscom`). A root the
+    // daemon does not know is the unknown_login_root answer, never an empty
+    // one. A blank root is malformed (Connect InvalidArgument).
+    string account_root = 2;
+  }
+}
+
+// Narrows a find to the workspaces the sidebar roster draws. No fields: its
+// presence is the criterion.
+message FindWorkspacesOnRoster {}
+
+// A window an agent turn's START must fall in, both ends inclusive: a
+// workspace matches when at least one of its agent turns started at or after
+// `since_ms` and at or before `until_ms`. With neither end set it matches
+// every workspace that ever took an agent turn.
+message FindWorkspacesTurnWindow {
+  // The window's start, unix milliseconds. UNSET = open-ended into the past.
+  optional int64 since_ms = 1;
+  // The window's end, unix milliseconds. UNSET = open-ended up to now. A
+  // window whose end precedes its start is malformed (Connect
+  // InvalidArgument).
+  optional int64 until_ms = 2;
+}
+
+// A window of time a workspace's life must overlap: the workspace was created
+// no later than its end, and was last active no earlier than its start. A
+// workspace's LAST ACTIVE instant is the latest of its creation, its last
+// turn's start or end, its finish and its landing, so a workspace that was
+// working at any moment of the window is found, and one that merely existed
+// before or after it is not.
+message FindWorkspacesWindow {
+  // The window's start, unix milliseconds. UNSET = open-ended into the past.
+  optional int64 since_ms = 1;
+  // The window's end, unix milliseconds. UNSET = open-ended up to now. A
+  // window whose end precedes its start is malformed (Connect
+  // InvalidArgument).
+  optional int64 until_ms = 2;
+}
+
+// The standing to narrow to. THE ARM IS THE STANDING ASKED FOR. The arms
+// overlap by design: every landed workspace is also finished, and `finished`
+// finds it as well as `landed` does.
+message FindWorkspacesStanding {
+  oneof standing {
+    // Workspaces open now.
+    FindWorkspacesStandingOpen open = 1;
+    // Workspaces finished now, landed or not.
+    FindWorkspacesStandingFinished finished = 2;
+    // Workspaces whose branch landed (their merge completed).
+    FindWorkspacesStandingLanded landed = 3;
+  }
+}
+// Open workspaces. No fields.
+message FindWorkspacesStandingOpen {}
+// Finished workspaces, landed or not. No fields.
+message FindWorkspacesStandingFinished {}
+// Landed workspaces. No fields.
+message FindWorkspacesStandingLanded {}
+
+// THE ARM IS THE OUTCOME.
+message FindWorkspacesResponse {
+  oneof result {
+    FindWorkspacesSuccess success = 1;
+    FindWorkspacesError error = 2;
+  }
+}
+
+// The workspaces found. FINDING NONE IS AN ANSWER: it is a complete extent
+// with no workspaces, never an error.
+message FindWorkspacesSuccess {
+  // Whether every match was answered. THE ARM IS THE COMPLETENESS, so no
+  // caller compares counts to learn whether `limit` cut the answer short.
+  oneof extent {
+    FindWorkspacesSuccessComplete complete = 1;
+    FindWorkspacesSuccessPartial partial = 2;
+  }
+}
+// Every match, the most recently active first.
+message FindWorkspacesSuccessComplete {
+  repeated FoundWorkspace workspaces = 1;
+}
+// The `limit` most recently active matches, the most recently active first,
+// and how many more matched.
+message FindWorkspacesSuccessPartial {
+  repeated FoundWorkspace workspaces = 1;
+  // How many further workspaces matched and were left out by `limit`.
+  uint32 omitted = 2;
+}
+
+// One workspace found: what it is called, what it did, where and when.
+message FoundWorkspace {
+  // The workspace, as the registry holds it. Open or finished, it is the ref
+  // every other agent call takes (GetWorkspaceStatus, OpenWorkspace).
+  workspace.v1.WorkspaceRef workspace = 1;
+  // The workspace's name, as the roster draws it.
+  string name = 2;
+  // The workspace's branch, as git spells it.
+  string branch = 3;
+  // The repository the workspace belongs to, by its registry id and its main
+  // checkout.
+  workspace.v1.RepositoryRef repository = 4;
+  // The workspace's long summary: two to four sentences describing its task,
+  // as its agent last set it (SetWorkspaceSummary), kept across restarts and
+  // the workspace's finish. UNSET while none stands (a workspace that never
+  // took a prompt, one whose summary was dropped with its conversation, or
+  // one whose agent has set only a short summary).
+  optional string long_summary = 16;
+  // The workspace's short summary: the one-sentence statement of its task the
+  // topbar draws as its title, as its agent last set it and kept across
+  // restarts and the workspace's finish. UNSET while none stands.
+  optional string short_summary = 5;
+  // When the workspace was created, unix milliseconds.
+  int64 created_at_ms = 6;
+  // When the workspace was last active, unix milliseconds: the instant
+  // FindWorkspacesWindow is matched against and the answer is ordered by.
+  int64 last_active_at_ms = 7;
+  // The workspace's standing now.
+  FoundWorkspaceStanding standing = 8;
+  // The workspace whose agent asked for this one's creation. UNSET when the
+  // user asked, or the workspace was registered rather than created.
+  optional workspace.v1.WorkspaceRef created_by = 9;
+  // The workspace's parent when it is a child (WorkspaceRelationship.child).
+  // UNSET for a peer.
+  optional workspace.v1.WorkspaceRef parent = 10;
+  // Where the sidebar roster draws the workspace and the live status it draws
+  // it with, as the roster last resolved stands. UNSET when the roster draws
+  // no row of it in its open, backlog or recently merged section: a finished
+  // workspace that never merged.
+  optional FoundWorkspaceRoster roster = 11;
+  // TRUE for the record of the workspace the request names as its caller
+  // (FindWorkspacesRequest.caller), false for every other record and for every
+  // record of a request naming no caller.
+  bool calling = 12;
+  // Tag 13 (`merge`, the mark of a hidden merge workspace) is RETIRED with
+  // the async merge: a workspace that lands other work is an ordinary child,
+  // found by its parent.
+  reserved 13;
+  reserved "merge";
+  // The Claude config dir the workspace's session runs under, as its session
+  // last came up. UNSET for a workspace whose session never came up. It is a
+  // fact of the session, not what FindWorkspacesRequest.login matches: the
+  // login filter matches by the routing of the workspace's repository, and
+  // by its parent's for a child.
+  optional string config_dir = 14;
+  // When the workspace's last AGENT TURN started, unix milliseconds: the
+  // instant FindWorkspacesTurnWindow is matched against. An agent turn is one
+  // that set the agent working: a prompt the user sent (from the editor, the
+  // webapp or claude.ai), a prompt another workspace's agent sent, a daemon
+  // brief or notice, or a turn the vendor started on its own. A compaction or
+  // a /clear, any other session command the daemon acts on itself, and the
+  // re-drive of a turn a restart interrupted are not agent turns, and neither
+  // is anything that is no turn at all (a gate answer, a rename, a status
+  // change). UNSET for a workspace that never took an agent turn.
+  optional int64 last_turn_at_ms = 15;
+}
+
+
+// A found workspace as the sidebar roster draws it right now: which section
+// carries its row, and that row's status. An open or backlogged workspace's are
+// read off the workspaces stream the daemon publishes (frontend.v1
+// WorkspaceRoster), and a merged one's off the row the recently merged band's
+// pages resolve for it (ListMergedWorkspaces), so the answer agrees with what
+// the user sees in the sidebar at the moment of the call.
+message FoundWorkspaceRoster {
+  // The roster section the workspace's row is drawn in.
+  FoundWorkspaceRosterSection section = 1;
+  // The live status the row draws.
+  FoundWorkspaceRosterStatus status = 2;
+}
+
+// Which roster section draws a found workspace's row. THE ARM IS THE
+// SECTION, and exactly one holds: the roster draws each workspace once.
+message FoundWorkspaceRosterSection {
+  oneof section {
+    // The open section (frontend.v1.WorkspaceRoster.repository): an open,
+    // shown workspace, child rows included.
+    FoundWorkspaceRosterSectionOpen open = 1;
+    // The backlog (frontend.v1.WorkspaceRoster.backlog): open but
+    // backlogged by the user.
+    FoundWorkspaceRosterSectionBacklog backlog = 2;
+    // The recently merged band (frontend.v1.RosterPush.recently_merged):
+    // landed and finished. The band draws every such workspace, paged on
+    // demand (ListMergedWorkspaces), so the registry answers it: no stream
+    // carries a merged row.
+    FoundWorkspaceRosterSectionMerged merged = 3;
+  }
+}
+// Drawn in the open section. No fields.
+message FoundWorkspaceRosterSectionOpen {}
+// Drawn in the backlog. No fields.
+message FoundWorkspaceRosterSectionBacklog {}
+// Drawn in the recently merged band. No fields.
+message FoundWorkspaceRosterSectionMerged {}
+
+// The live status a found workspace's roster row draws: its lifecycle dot
+// (thinking, done, ready, cold_gate, ...).
+message FoundWorkspaceRosterStatus {
+  // The proto field name of the row's frontend.v1.RosterRow.status arm, as
+  // the roster resolved it (for example "thinking", "cold_gate", "ready").
+  // It NAMES the one vocabulary frontend.v1.RosterRow.status declares rather
+  // than re-declaring it as a second oneof, so a status arm the roster gains
+  // is answered here with no change to this message. The daemon only ever
+  // answers an arm the row actually set; a row with no status arm is a
+  // roster contract breach and fails the call rather than answering a blank.
+  string arm = 1;
+}
+
+// Whether a found workspace is open, finished, or landed. THE ARM IS THE
+// STANDING, and exactly one holds: a landed workspace is answered as landed,
+// never also as finished.
+message FoundWorkspaceStanding {
+  oneof standing {
+    FoundWorkspaceStandingOpen open = 1;
+    FoundWorkspaceStandingFinished finished = 2;
+    FoundWorkspaceStandingLanded landed = 3;
+  }
+}
+// Open now. No fields.
+message FoundWorkspaceStandingOpen {}
+// Finished without its branch landing.
+message FoundWorkspaceStandingFinished {
+  // Tag 2 (`how`: closed, killed, nuked) is RETIRED: a workspace ends only by
+  // finishing, and `outcome` says how its work ended.
+  reserved 2;
+  reserved "how";
+  // When it finished, unix milliseconds. UNSET for a workspace whose finish
+  // predates the daemon recording finish instants.
+  optional int64 finished_at_ms = 1;
+  // How its work ended. UNSET for a workspace whose finish predates the daemon
+  // recording outcomes: nothing says how it ended.
+  optional FoundWorkspaceFinishOutcome outcome = 3;
+}
+
+// How a finished workspace that never landed ended. THE ARM IS THE OUTCOME,
+// and exactly one holds; a landed workspace is answered as
+// FoundWorkspaceStandingLanded instead.
+message FoundWorkspaceFinishOutcome {
+  oneof outcome {
+    // Its work was delivered with nothing to land
+    // (FinishWorkspaceDelivered).
+    FoundWorkspaceFinishOutcomeDelivered delivered = 1;
+    // Its work was given up (FinishWorkspaceAbandoned).
+    FoundWorkspaceFinishOutcomeAbandoned abandoned = 2;
+    // Folded into another child of its repository lead, which took over its
+    // work (UpdateProductionCheck's fold).
+    FoundWorkspaceFinishOutcomeFolded folded = 3;
+  }
+}
+// Delivered. No fields.
+message FoundWorkspaceFinishOutcomeDelivered {}
+// Abandoned. No fields.
+message FoundWorkspaceFinishOutcomeAbandoned {}
+// Folded into another child.
+message FoundWorkspaceFinishOutcomeFolded {
+  // The child it was folded into. UNSET when the registry no longer holds
+  // that workspace: the fold records it by id alone.
+  optional workspace.v1.WorkspaceRef into = 1;
+}
+// Its branch landed, and the workspace is finished.
+message FoundWorkspaceStandingLanded {
+  // When its merge landed, unix milliseconds.
+  int64 landed_at_ms = 1;
+}
+
+// Validation failures (a blank text or account root, a zero limit, a
+// reversed window or turn window, a malformed parent ref) are Connect
+// InvalidArgument, never an arm.
+message FindWorkspacesError {
+  oneof cause {
+    // `repository` names a RepositoryRef the daemon's registry does not hold.
+    FindWorkspacesUnknownRepository unknown_repository = 1;
+    // `created_by` names a workspace the daemon's registry does not hold.
+    FindWorkspacesUnknownCreator unknown_creator = 2;
+    // `caller` names a workspace the daemon's registry does not hold.
+    FindWorkspacesUnknownCaller unknown_caller = 3;
+    // `login.of_workspace` names a workspace the daemon's registry does not
+    // hold.
+    FindWorkspacesUnknownLoginWorkspace unknown_login_workspace = 4;
+    // `login.account_root` names an account root the daemon does not know.
+    FindWorkspacesUnknownLoginRoot unknown_login_root = 5;
+    // `parent` names a workspace the daemon's registry does not hold.
+    FindWorkspacesUnknownParent unknown_parent = 6;
+  }
+}
+// Empty: the echoed ref is the only identity involved.
+message FindWorkspacesUnknownRepository {}
+// Empty: the echoed ref is the only identity involved.
+message FindWorkspacesUnknownCreator {}
+// Empty: the echoed ref is the only identity involved.
+message FindWorkspacesUnknownCaller {}
+// Empty: the echoed ref is the only identity involved.
+message FindWorkspacesUnknownLoginWorkspace {}
+// Empty: the echoed ref is the only identity involved.
+message FindWorkspacesUnknownParent {}
+// The account roots the daemon does know, so the caller can say which one it
+// meant.
+message FindWorkspacesUnknownLoginRoot {
+  repeated string known = 1;
+}

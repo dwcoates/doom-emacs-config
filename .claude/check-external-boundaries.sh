@@ -4,14 +4,14 @@
 #
 # Implements the static half of AGENTS.md "No External Processes or
 # External State in Tests".  The runtime half (per-test guards) lives
-# in `modules/app/agent-repl/lisp/test-helpers.el'.
+# in `modules/app/zettel/lisp/test-helpers.el'.
 #
 # Rule:
-#   Production code (modules/app/agent-repl/lisp/*.el plus the three root
+#   Production code (modules/app/zettel/lisp/*.el plus the three root
 #   files Doom resolves by name, excluding test-*.el
 #   and the wrapper-defining `core.el') may invoke external binaries
 #   ONLY through a function listed in
-#   `agent-repl--external-boundary-functions' (the registry in
+#   `zettel-workspace--external-boundary-functions' (the registry in
 #   core.el).  Any other code path that names an external CLI as an
 #   argument to `call-process', `shell-command(-to-string)',
 #   `start-process', `make-process', `process-file', or their
@@ -28,7 +28,7 @@
 #   - Binary list: git, gh, docker, claude, osascript, pbcopy,
 #     pbpaste, curl, terminal-notifier.  Add new ones here as new
 #     wrappers land (and remember to extend the registry in
-#     `agent-repl--external-boundary-functions').
+#     `zettel-workspace--external-boundary-functions').
 #   - Match requires the binary name to be followed by a quote,
 #     whitespace, or `/' so `"github"' / `"gitea-cli"' don't fire.
 #
@@ -45,17 +45,17 @@
 
 set -euo pipefail
 # shellcheck source=/dev/null
-. "$(dirname "${BASH_SOURCE[0]}")/../modules/app/agent-repl/bin/lib-grep-in.sh"
+. "$(dirname "${BASH_SOURCE[0]}")/../modules/app/zettel/bin/lib-grep-in.sh"
 
 REPO_ROOT="$(git rev-parse --show-toplevel)"
-MODULE_DIR="$REPO_ROOT/modules/app/agent-repl"
+MODULE_DIR="$REPO_ROOT/modules/app/zettel"
 # The elisp sources and suites live in lisp/; only the three files Doom's
 # module loader resolves by exact path (config.el, packages.el, doctor.el)
 # remain at the module root.  Both directories carry production code, so
 # both are scanned.
 LISP_DIR="$MODULE_DIR/lisp"
 
-# core.el holds the canonical wrapper family (`agent-repl--git-string',
+# core.el holds the canonical wrapper family (`zettel-workspace--git-string',
 # etc.) — every external invocation in that file IS a wrapper definition,
 # so whole-file exempt.  Per-line ALLOW-EXTERNAL-BOUNDARY covers wrappers
 # that live elsewhere.
@@ -134,9 +134,9 @@ if [ "$violations" -gt 0 ]; then
   echo "" >&2
   echo "[check-external-boundaries] $violations violation(s)." >&2
   echo "[check-external-boundaries] Fix: route each call through a wrapper named" >&2
-  echo "    agent-repl--<resource>-* (e.g. agent-repl--git-string, agent-repl--gh-string-quiet)" >&2
+  echo "    zettel-workspace--<resource>-* (e.g. zettel-workspace--git-string, zettel-workspace--gh-string-quiet)" >&2
   echo "[check-external-boundaries] then add the new wrapper symbol to" >&2
-  echo "    \`agent-repl--external-boundary-functions' in core.el so the test-time guards see it." >&2
+  echo "    \`zettel-workspace--external-boundary-functions' in core.el so the test-time guards see it." >&2
   echo "[check-external-boundaries] If the source line legitimately IS the wrapper definition," >&2
   echo "    append \`;; ALLOW-EXTERNAL-BOUNDARY' to that line so the lint exempts it." >&2
   echo "[check-external-boundaries] See AGENTS.md \"No External Processes or External State in Tests\"." >&2

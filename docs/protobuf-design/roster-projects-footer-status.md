@@ -4,7 +4,7 @@ The footer strip and the roster row (the webapp rail, which the Emacs tab bar
 paints) each walk the status ladder over their own facts. A fact fed to only
 one of them moves that surface alone, so the two can make different coarse
 claims about one workspace. The owner's report (2026-10-08): the doom
-workspace's footer read `agent repl fault` (blue) while its rail and tab read
+workspace's footer read `Zettel fault` (blue) while its rail and tab read
 `thinking` (red), because a standing `watch_open_refused` fault reaches only
 the footer. The owner's requirement is that the footer and the
 sidebar/tab-bar status are structurally the same, never the same by
@@ -25,7 +25,7 @@ roster arm to project onto, so the roster's status `oneof` needs new arms.
   always be the same, structurally. With the roster projecting the footer's
   resolved status, every footer status needs a roster arm making the same
   coarse claim. Three had none: a refused close (the `closing` rung), the
-  daemon itself impaired (`agent_repl_fault · daemon_impaired`) and a wait
+  daemon itself impaired (`zettel_fault · daemon_impaired`) and a wait
   that is not a tool permission (`waiting` in its `question`, `cold_gate`
   and `interrupting` substatuses). Agreed by the owner on 2026-10-08 ("go for
   it").
@@ -34,7 +34,7 @@ roster arm to project onto, so the roster's status `oneof` needs new arms.
     blue, `daemon_impaired` blue, `waiting` green. These are the colors of
     the footer arms they project.
   - `ladder.RosterArmClaim` places them: `closing` on Closing,
-    `daemon_impaired` on AgentReplFault, `waiting` on Waiting.
+    `daemon_impaired` on ZettelFault, `waiting` on Waiting.
   - Every roster consumer that switches on the arm (the webapp's
     `vocab.ts`, the editor's `wire-roster.el`) gains the three arms.
   - The roster resolver's status is no longer resolved from its own facts:
@@ -47,7 +47,7 @@ roster arm to project onto, so the roster's status `oneof` needs new arms.
     shim's turn ack (`footer.Resolver.AckTurn`, told beside the roster's from
     the prompt queue's one `ackTurn`) ends `working · submitting`, and the
     bring-up under way (`footer.Resolver.SetBringingUp`, told beside the
-    roster's from one closure in `cmd/agent-repld/graph.go`) is the
+    roster's from one closure in `cmd/zettel/graph.go`) is the
     bring-up window of a route never seen (`ladder.AwaitingBringUp`). The
     roster's old `init` window read from the durable session record alone is
     gone: a record with no bring-up running reads idle.

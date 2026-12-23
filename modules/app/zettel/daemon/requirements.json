@@ -1,0 +1,433 @@
+{
+  "system": "daemon",
+  "requirements": [
+    {
+      "id": "socket-holder-daemon",
+      "kind": "socket_holder",
+      "why": "keeps the daemon's one shared address open across every daemon, so a call made during a handover queues for the daemon that accepts next instead of being refused (docs/investigations/2026-11-18-stable-sockets-design.md)",
+      "profile": "run",
+      "platforms": [
+        "darwin",
+        "linux"
+      ],
+      "label": "com.zettel.sockethold.daemon",
+      "control": "~/.cache/zettel/sock/daemon-holder.sock",
+      "sockets": [
+        {
+          "name": "daemon",
+          "tcp": "127.0.0.1"
+        }
+      ],
+      "log": "sockethold-daemon.log"
+    },
+    {
+      "id": "socket-holder-persistent-wifi",
+      "kind": "socket_holder",
+      "why": "keeps the persistent-wifi service's socket open across every restart of the service, so the daemon's connect queues instead of failing while no service accepts (docs/investigations/2026-11-18-stable-sockets-design.md)",
+      "profile": "run",
+      "platforms": [
+        "darwin",
+        "linux"
+      ],
+      "label": "com.zettel.sockethold.persistent-wifi",
+      "control": "~/.cache/zettel/sock/persistent-wifi-holder.sock",
+      "sockets": [
+        {
+          "name": "persistent-wifi",
+          "unix": "~/.cache/zettel/sock/persistent-wifi.sock"
+        }
+      ],
+      "log": "sockethold-persistent-wifi.log"
+    },
+    {
+      "id": "socket-holder-watcher",
+      "kind": "socket_holder",
+      "why": "keeps the Watcher service's socket open across every restart of the service, so the daemon's calls queue instead of failing while no service accepts (docs/investigations/2026-11-18-stable-sockets-design.md)",
+      "profile": "run",
+      "platforms": [
+        "darwin",
+        "linux"
+      ],
+      "label": "com.zettel.sockethold.watcher",
+      "control": "~/.cache/zettel/sock/watcher-holder.sock",
+      "sockets": [
+        {
+          "name": "watcher",
+          "unix": "~/.cache/zettel/sock/watcher.sock"
+        }
+      ],
+      "log": "sockethold-watcher.log"
+    },
+    {
+      "id": "service-persistent-wifi",
+      "kind": "service",
+      "why": "the persistent-wifi service, which holds the mode, the power settings and the hotspot joins, kept running by the platform's service manager so a daemon deploy never interrupts them",
+      "profile": "run",
+      "platforms": [
+        "darwin",
+        "linux"
+      ],
+      "label": "com.zettel.persistent-wifi",
+      "args": [
+        "--socket",
+        "~/.cache/zettel/sock/persistent-wifi.sock",
+        "--holder",
+        "~/.cache/zettel/sock/persistent-wifi-holder.sock",
+        "--state-dir",
+        "~/.claude-emacs",
+        "--metrics-root",
+        "~/.cache/zettel/metrics"
+      ],
+      "log": {
+        "stdout": "persistent-wifi.out.log",
+        "stderr": "persistent-wifi.err.log"
+      },
+      "env_passthrough": [
+        "ZETTEL_PERSISTENT_WIFI_HOTSPOT",
+        "ZETTEL_PERSISTENT_WIFI_FREEZE_APPS",
+        "ZETTEL_PERSISTENT_WIFI_PAUSE_WARP"
+      ],
+      "build_target": "persistent-wifi",
+      "binary": "zettel-wifi"
+    },
+    {
+      "id": "persistent-wifi-freeze-apps",
+      "kind": "freeze_apps",
+      "why": "names the applications persistent wifi freezes while the lid is closed; unset keeps the default list, and none freezes nothing",
+      "profile": "run",
+      "optional": true,
+      "platforms": [
+        "darwin",
+        "linux"
+      ],
+      "name": "ZETTEL_PERSISTENT_WIFI_FREEZE_APPS",
+      "binary": "zettel-wifi",
+      "doc": "docs/USER-GUIDE.md#setup"
+    },
+    {
+      "id": "persistent-wifi-hotspot-low-data",
+      "kind": "hotspot_low_data",
+      "why": "marks the phone hotspot low-data so the machine sends less over it: macOS's per-network Low Data Mode (switched by the owner, which cannot be read or set unattended) or NetworkManager's metered flag on Linux",
+      "profile": "run",
+      "optional": true,
+      "platforms": [
+        "darwin",
+        "linux"
+      ],
+      "name": "ZETTEL_PERSISTENT_WIFI_HOTSPOT",
+      "binary": "zettel-wifi",
+      "doc": "docs/USER-GUIDE.md#setup"
+    },
+    {
+      "id": "service-watcher",
+      "kind": "service",
+      "why": "the Watcher service, which follows pull requests, GitHub merge queues and workflow runs, and Slack threads for the workspaces, kept running by the platform's service manager so a daemon deploy never interrupts a follow (docs/protobuf-design/watcher.md)",
+      "profile": "run",
+      "platforms": [
+        "darwin",
+        "linux"
+      ],
+      "env_passthrough": [
+        "ZETTEL_SLACK"
+      ],
+      "label": "com.zettel.watcher",
+      "args": [
+        "--socket",
+        "~/.cache/zettel/sock/watcher.sock",
+        "--holder",
+        "~/.cache/zettel/sock/watcher-holder.sock",
+        "--state-dir",
+        "~/.claude-emacs",
+        "--prompts-dir",
+        "{module}/prompts",
+        "--metrics-root",
+        "~/.cache/zettel/metrics"
+      ],
+      "log": {
+        "stdout": "watcher.out.log",
+        "stderr": "watcher.err.log"
+      },
+      "build_target": "watcher",
+      "binary": "zettel-watcher"
+    },
+    {
+      "id": "socket-holder-login",
+      "kind": "socket_holder",
+      "why": "keeps the Login service's socket open across every restart of the service, so the daemon's connect queues instead of failing while no service accepts (docs/investigations/2026-11-18-stable-sockets-design.md)",
+      "profile": "run",
+      "platforms": [
+        "darwin",
+        "linux"
+      ],
+      "label": "com.zettel.sockethold.login",
+      "control": "~/.cache/zettel/sock/login-holder.sock",
+      "sockets": [
+        {
+          "name": "login",
+          "unix": "~/.cache/zettel/sock/login.sock"
+        }
+      ],
+      "log": "sockethold-login.log"
+    },
+    {
+      "id": "socket-holder-news-digest",
+      "kind": "socket_holder",
+      "why": "keeps the news digest service's socket open across every restart of the service, so the daemon's connect queues instead of failing while no service accepts (docs/investigations/2026-11-18-stable-sockets-design.md)",
+      "profile": "run",
+      "platforms": [
+        "darwin",
+        "linux"
+      ],
+      "label": "com.zettel.sockethold.news-digest",
+      "control": "~/.cache/zettel/sock/news-digest-holder.sock",
+      "sockets": [
+        {
+          "name": "news-digest",
+          "unix": "~/.cache/zettel/sock/news-digest.sock"
+        }
+      ],
+      "log": "sockethold-news-digest.log"
+    },
+    {
+      "id": "service-login",
+      "kind": "service",
+      "why": "the Login service, which holds the vendor's login terminal per account root, kept running by the platform's service manager so a daemon deploy never ends a login in progress",
+      "profile": "run",
+      "platforms": [
+        "darwin",
+        "linux"
+      ],
+      "label": "com.zettel.login",
+      "args": [
+        "--socket",
+        "~/.cache/zettel/sock/login.sock",
+        "--holder",
+        "~/.cache/zettel/sock/login-holder.sock",
+        "--state-dir",
+        "~/.claude-emacs",
+        "--metrics-root",
+        "~/.cache/zettel/metrics"
+      ],
+      "log": {
+        "stdout": "login.out.log",
+        "stderr": "login.err.log"
+      },
+      "env_passthrough": [
+        "PATH"
+      ],
+      "build_target": "login",
+      "binary": "zettel-login"
+    },
+    {
+      "id": "socket-holder-chessboard",
+      "enabled_by": ["chesscom"],
+      "kind": "socket_holder",
+      "why": "keeps the chess board service's socket open across every restart of the service, so the daemon's connect queues instead of failing while no service accepts (docs/investigations/2026-11-18-stable-sockets-design.md)",
+      "profile": "run",
+      "platforms": [
+        "darwin",
+        "linux"
+      ],
+      "label": "com.zettel.sockethold.chessboard",
+      "control": "~/.cache/zettel/sock/chessboard-holder.sock",
+      "sockets": [
+        {
+          "name": "chessboard",
+          "unix": "~/.cache/zettel/sock/chessboard.sock"
+        }
+      ],
+      "log": "sockethold-chessboard.log"
+    },
+    {
+      "id": "service-chessboard",
+      "enabled_by": ["chesscom"],
+      "kind": "service",
+      "why": "the chess board service, which builds and runs the CEE CLI webapp and keeps each feed chess board's state, kept running by the platform's service manager so a daemon deploy never interrupts it",
+      "profile": "run",
+      "platforms": [
+        "darwin",
+        "linux"
+      ],
+      "label": "com.zettel.chessboard",
+      "args": [
+        "--socket",
+        "~/.cache/zettel/sock/chessboard.sock",
+        "--holder",
+        "~/.cache/zettel/sock/chessboard-holder.sock",
+        "--state-dir",
+        "~/.claude-emacs",
+        "--metrics-root",
+        "~/.cache/zettel/metrics"
+      ],
+      "log": {
+        "stdout": "chessboard.out.log",
+        "stderr": "chessboard.err.log"
+      },
+      "env_passthrough": [
+        "PATH",
+        "CEE_AGENT_EXPLANATION_ENGINE_DIR",
+        "MULTI_REPO_ROOT"
+      ],
+      "build_target": "chessboard",
+      "binary": "zettel-chessboard"
+    },
+    {
+      "id": "service-news-digest",
+      "kind": "service",
+      "why": "the news digest service, which makes and stands the daily Claude news digest and keeps its cadence, kept running by the platform's service manager so a daemon deploy never interrupts a run",
+      "profile": "run",
+      "platforms": [
+        "darwin",
+        "linux"
+      ],
+      "label": "com.zettel.news-digest",
+      "args": [
+        "--socket",
+        "~/.cache/zettel/sock/news-digest.sock",
+        "--holder",
+        "~/.cache/zettel/sock/news-digest-holder.sock",
+        "--state-dir",
+        "~/.claude-emacs",
+        "--prompts-dir",
+        "{module}/prompts",
+        "--metrics-root",
+        "~/.cache/zettel/metrics"
+      ],
+      "log": {
+        "stdout": "news-digest.out.log",
+        "stderr": "news-digest.err.log"
+      },
+      "env_passthrough": [
+        "CLAUDE_CONFIG_DIR"
+      ],
+      "build_target": "news-digest",
+      "binary": "zettel-newsdigest"
+    },
+    {
+      "id": "socket-holder-resources",
+      "kind": "socket_holder",
+      "why": "keeps the Resource Manager service's socket open across every restart of the service, so the daemon's connect queues instead of failing while no service accepts (docs/investigations/2026-11-18-stable-sockets-design.md)",
+      "profile": "run",
+      "platforms": [
+        "darwin",
+        "linux"
+      ],
+      "label": "com.zettel.sockethold.resources",
+      "control": "~/.cache/zettel/sock/resources-holder.sock",
+      "sockets": [
+        {
+          "name": "resources",
+          "unix": "~/.cache/zettel/sock/resources.sock"
+        }
+      ],
+      "log": "sockethold-resources.log"
+    },
+    {
+      "id": "service-resources",
+      "kind": "service",
+      "why": "the Resource Manager service, which measures every Zettel process and runs the daily storage sweep and landed-worktree reaper, kept running by the platform's service manager so a daemon deploy never interrupts them",
+      "profile": "run",
+      "platforms": [
+        "darwin",
+        "linux"
+      ],
+      "label": "com.zettel.resources",
+      "args": [
+        "--socket",
+        "~/.cache/zettel/sock/resources.sock",
+        "--holder",
+        "~/.cache/zettel/sock/resources-holder.sock",
+        "--state-dir",
+        "~/.claude-emacs",
+        "--metrics-root",
+        "~/.cache/zettel/metrics"
+      ],
+      "log": {
+        "stdout": "resources.out.log",
+        "stderr": "resources.err.log"
+      },
+      "build_target": "resources",
+      "binary": "zettel-resources"
+    },
+    {
+      "id": "go",
+      "kind": "program",
+      "why": "builds the Go systems (daemon, store, sidecar, shim-lock, vendor-holder); Emacs cold start and every deploy run bin/build-frontend.sh",
+      "profile": "run",
+      "platforms": [
+        "darwin",
+        "linux"
+      ],
+      "command": "go",
+      "version": {
+        "args": [
+          "version"
+        ],
+        "min": "1.24"
+      },
+      "install": {
+        "brew": "go",
+        "apt": "golang-go",
+        "dnf": "golang",
+        "pacman": "go",
+        "zypper": "go"
+      }
+    },
+    {
+      "id": "pmset-sudo-grant",
+      "kind": "sudo_grant",
+      "why": "the persistent-wifi service (com.zettel.persistent-wifi) runs each pmset change as `sudo -n`: the sleep lines turn the mode on and off, and the powermode lines move the energy mode with the lid and the power source",
+      "profile": "run",
+      "platforms": [
+        "darwin"
+      ],
+      "command": "/usr/bin/pmset",
+      "invocations": [
+        "-a disablesleep 1",
+        "-a disablesleep 0",
+        "-a networkoversleep 1",
+        "-a networkoversleep 0",
+        "-a womp 1",
+        "-a womp 0",
+        "-a powermode 0",
+        "-a powermode 1",
+        "-a powermode 2"
+      ],
+      "file": "zettel-pmset"
+    },
+    {
+      "id": "gh",
+      "kind": "program",
+      "why": "the daemon follows pull requests and GitHub merge queues, and posts pull-request comments, through the user's own gh login (internal/ghclient); without it those verbs answer GitHub unreachable and nothing else is affected",
+      "profile": "run",
+      "optional": true,
+      "platforms": [
+        "darwin",
+        "linux"
+      ],
+      "command": "gh",
+      "install": {
+        "brew": "gh",
+        "apt": "gh",
+        "dnf": "gh",
+        "pacman": "github-cli",
+        "zypper": "gh"
+      }
+    },
+    {
+      "id": "gns",
+      "enabled_by": ["slack"],
+      "kind": "program",
+      "why": "the Slack features read and follow Slack, and run the Slack reaction initiator, through the user's own gns command line (internal/gnsclient)",
+      "profile": "run",
+      "platforms": [
+        "darwin",
+        "linux"
+      ],
+      "command": "gns",
+      "install": {
+        "manual": "Install the GNS command line, then sign in with `gns auth login` (the /gns-auth-renew skill signs in through the work account's Chrome profile)."
+      }
+    }
+  ]
+}

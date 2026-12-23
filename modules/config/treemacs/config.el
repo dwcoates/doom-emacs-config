@@ -6,7 +6,7 @@
         treemacs-collapse-dirs 3
         treemacs-deferred-git-apply-delay 0.5
         treemacs-display-in-side-window t
-        ;; agent-repl gives every workspace its own perspective, and the
+        ;; Zettel gives every workspace its own perspective, and the
         ;; treemacs-per-perspective scope persists a project pointing at that
         ;; workspace's git worktree.  Merging/closing a workspace removes the
         ;; worktree but leaves the persisted treemacs project behind, so on the

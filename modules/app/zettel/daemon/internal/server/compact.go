@@ -1,0 +1,103 @@
+package server
+
+import (
+	"context"
+	"errors"
+
+	"connectrpc.com/connect"
+
+	conversationv1 "zettel/proto/conversation/v1"
+	zettelv1 "zettel/proto/zettel/v1"
+
+	"zettel/daemon/internal/agentverbs"
+	"zettel/daemon/internal/dlog"
+	"zettel/daemon/internal/holdfold"
+	"zettel/daemon/internal/prompthandler"
+	"zettel/daemon/internal/sessioncommand"
+	"zettel/daemon/internal/workspace"
+)
+
+// CompactWorkspace submits the vendor's compaction to a workspace's prompt
+// queue, deferred behind its running turn: the one act on a conversation an
+// agent may perform besides prompting it.
+func (s *server) CompactWorkspace(
+	ctx context.Context,
+	req *connect.Request[zettelv1.CompactWorkspaceRequest],
+) (*connect.Response[zettelv1.CompactWorkspaceResponse], error) {
+	const rpc = "CompactWorkspace"
+	if err := validateCompactWorkspaceRequest(req.Msg); err != nil {
+		return nil, err
+	}
+	resp := &zettelv1.CompactWorkspaceResponse{}
+	subject, cerr, done := s.subjectFor(ctx, rpc, req.Msg.GetWorkspace(), resp)
+	if done {
+		return answer(resp, cerr)
+	}
+	outcome, refused, err := s.submitCompaction(ctx, subject, req.Msg.GetInstructions())
+	if err != nil {
+		return nil, fail(subject.Log, rpc, err)
+	}
+	if refused != nil {
+		return answer(resp, s.answerRefusal(subject.Log, rpc, resp, refused, nil))
+	}
+	asker, by := askerOf(req.Msg.GetRequester())
+	subject.Log.Info("daemon.server.compact_workspace", "submitted a compaction to the workspace's prompt queue", dlog.Context{
+		"requested_by": asker.String(), "requester": string(by), "instructions": req.Msg.Instructions != nil, "turn": string(outcome.Turn)})
+	resp.Result = &zettelv1.CompactWorkspaceResponse_Success{Success: &zettelv1.CompactWorkspaceSuccess{}}
+	return connect.NewResponse(resp), nil
+}
+
+// submitCompaction submits the compaction of the resolved workspace to its
+// prompt queue, deferred behind its running turn: the ONE submission both
+// CompactWorkspace and SetWorkspaceModel make, so the two compact a workspace
+// the same way. A closed workspace or the queue's refusal answers REFUSED,
+// which the caller renders on its own rpc's error arms (closed, no_session and
+// cold_gate are spelled alike on both); any other failure answers err.
+func (s *server) submitCompaction(
+	ctx context.Context,
+	subject resolved,
+	instructions *zettelv1.CompactWorkspaceInstructions,
+) (outcome prompthandler.Outcome, refused error, err error) {
+	if subject.Record.Closed {
+		return prompthandler.Outcome{}, &workspace.Refusal{Arm: "finished", Reason: "a finished workspace runs no session to compact"}, nil
+	}
+	outcome, err = prompthandler.SubmitCompaction(ctx, s.deps.Prompts, subject.Record.ID, instructions.GetText(),
+		conversationv1.PromptOrigin_PROMPT_ORIGIN_WORKSPACE_COMPACT, prompthandler.MintKey, "workspace-compact")
+	if errors.Is(err, prompthandler.ErrCompactionKey) {
+		return prompthandler.Outcome{}, nil, err
+	}
+	if err != nil {
+		return prompthandler.Outcome{}, err, nil
+	}
+	return outcome, nil, nil
+}
+
+// CompactionPrompt is the compaction a CompactWorkspace request submits: the
+// vendor's command, followed by the summary's instructions when it names any
+// (prompthandler.CompactionText).
+func CompactionPrompt(instructions *zettelv1.CompactWorkspaceInstructions) string {
+	return prompthandler.CompactionText(instructions.GetText())
+}
+
+// agentSlashCommand answers the slash command an agent-sent prompt begins
+// with, false for any other prompt. An agent never sends a slash command as a
+// prompt: the acts it may perform on a conversation are the ones the service
+// names (CompactWorkspace and SetWorkspaceModel), so clearing stays the
+// user's.
+func agentSlashCommand(origin conversationv1.PromptOrigin, said *conversationv1.UserSaid) (string, bool) {
+	if origin != conversationv1.PromptOrigin_PROMPT_ORIGIN_AGENT_SENT {
+		return "", false
+	}
+	parsed := sessioncommand.Parse(holdfold.SaidText(said))
+	return parsed.Name, parsed.Slash
+}
+
+// agentSlashRefusal is SubmitPrompt's slash_command_from_agent refusal for
+// COMMAND: the one sentence the CLI says too (agentverbs.SlashCommandRefusal).
+func (s *server) agentSlashRefusal(command string) refusal {
+	return submitRefusal(s.fill(refusal{
+		Arm:    "slash_command_from_agent",
+		Reason: agentverbs.SlashCommandRefusal(command),
+		Fields: map[string]any{"command": command},
+	}))
+}

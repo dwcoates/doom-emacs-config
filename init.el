@@ -193,10 +193,10 @@
 
        :app
        chess
-       ;; agent-repl is loaded from config.el via `doom-after-modules-config-hook'
+       ;; Zettel is loaded from config.el via `doom-after-modules-config-hook'
        ;; so its keybindings land AFTER `:config default'+evil-bindings.el (which
        ;; otherwise re-binds `SPC TAB n' to `+workspace/new', shadowing ours).
-       ;;agent-repl
+       ;;zettel
        ;;calendar
        ;;emms
        ;;everywhere        ; *leave* Emacs!? You must be joking

@@ -1,0 +1,121 @@
+// endpoint_set_workspace_one_shot.proto — SetWorkspaceOneShot: mark a
+// workspace a one-shot after its creation, or unmark it. AGENT API section.
+//
+// A ONE-SHOT LANDS ITSELF WHEN ITS WORK IS DONE. A workspace created as one is
+// told so in its first message (the repository's completion directive); an
+// ordinary workspace whose agent commits to finishing the rest of its work
+// unattended marks itself one here, and the answer carries the same
+// directive, so a workspace that became a one-shot is told exactly what one
+// created as one was told. The mark is what every surface draws a one-shot
+// from (the roster's one-shot mark, WorkspaceStatus.one_shot); the daemon
+// performs nothing on the agent's behalf: the agent carries the directive
+// out.
+//
+// THE USER TAKING THE WORKSPACE BACK CLEARS THE MARK, with no ask: a prompt
+// the user submits from the editor or the webapp clears it before the prompt
+// is delivered, and so does reopening a closed one-shot (OpenWorkspace). A
+// prompt another workspace's agent sent, or one the daemon submits, leaves
+// it. The clear is this verb's unmark, asked by the user.
+//
+// THE MARK NEVER MOVES THE WORKSPACE IN THE SIDEBAR (owner request,
+// 2026-11-03). A one-shot files itself into its repository's subsections like
+// any other workspace, so marking or unmarking it leaves it where it is
+// arranged, and an unmark asks it to file nothing.
+//
+// ANY CREATED WORKSPACE MAY BE MARKED, a child included. The mark decides only
+// whether the workspace finishes unattended, never who may land it: every
+// workspace may land itself, marked or not.
+//
+// A REPOSITORY'S MAIN WORKSPACE IS NEVER A ONE-SHOT: the workspace on the
+// repository's main checkout sits on the main branch, lands nothing itself and
+// splits its work off into created workspaces, so there is nothing for it to
+// finish unattended. Marking one is refused (`main_workspace`) before anything
+// else is decided about the mark. No create can make one: every created
+// workspace is a new linked worktree, never the main checkout.
+
+syntax = "proto3";
+
+package zettel.v1;
+
+import "zettel/v1/workspace_topology.proto";
+import "workspace/v1/workspace.proto";
+
+option go_package = "zettel/proto/zettel/v1;zettelv1";
+
+message SetWorkspaceOneShotRequest {
+  // The workspace marked or unmarked.
+  workspace.v1.WorkspaceRef workspace = 1;
+  // Who asked: the workspace itself, its owner, or the user. Any other
+  // workspace is refused (`requester_may_not_set`). REQUIRED.
+  WorkspaceRequester requester = 2;
+  // TRUE marks the workspace a one-shot; FALSE unmarks it. Marking a
+  // one-shot, or unmarking a workspace that is none, is no change and
+  // succeeds.
+  bool one_shot = 3;
+}
+
+// THE ARM IS THE OUTCOME.
+message SetWorkspaceOneShotResponse {
+  oneof result {
+    SetWorkspaceOneShotSuccess success = 1;
+    SetWorkspaceOneShotError error = 2;
+  }
+}
+
+// The mark stands as asked.
+message SetWorkspaceOneShotSuccess {
+  // When marked: the repository's completion directive, behind the framing
+  // sentence a one-shot's first message carries -- what the agent does when
+  // its work is done. UNSET when unmarked.
+  optional string completion_directive = 1;
+  // The revision of the roster the daemon resolved after the change
+  // (frontend.v1.RosterPush.revision): every roster at or above it draws
+  // the workspace's row with its one-shot mark as asked
+  // (frontend.v1.RosterRowOneShot). 0 when the daemon has resolved no roster
+  // yet.
+  uint64 roster_revision = 2;
+}
+
+// Validation failures (unset field, blank string) are Connect InvalidArgument,
+// never an arm.
+message SetWorkspaceOneShotError {
+  oneof cause {
+    // The workspace id is not in the daemon's registry.
+    SetWorkspaceOneShotUnknownWorkspace unknown_workspace = 1;
+    // The echoed dir disagrees with the registry's dir for this id.
+    SetWorkspaceOneShotWorkspaceRefMismatch workspace_ref_mismatch = 2;
+    // The workspace is finished.
+    SetWorkspaceOneShotFinished finished = 3;
+    // The workspace records no creation job to mark: the editor registered
+    // it, or its create was cut short. Restating where it lands
+    // (SetWorkspaceParentRequest.landing_target) records one, after which
+    // the mark is taken. A repository's main workspace is answered
+    // `main_workspace` instead, which says why it can never be marked.
+    SetWorkspaceOneShotNoCreationJob no_creation_job = 4;
+    // The requester is neither the workspace, nor its owner, nor the user.
+    SetWorkspaceOneShotRequesterMayNotSet requester_may_not_set = 6;
+    // The workspace is its repository's main workspace, which is never a
+    // one-shot. Answered only to a mark (one_shot = true); an unmark is
+    // answered as for any registered workspace. Nothing was changed.
+    SetWorkspaceOneShotMainWorkspace main_workspace = 8;
+  }
+  // Tag 7 (`policy_missing`) is RETIRED: the completion directive a marked
+  // workspace is told is the daemon's own, the same for every repository.
+  reserved 7;
+  reserved "policy_missing";
+  // Tag 5 (`owner_lands`) is RETIRED: a one-shot always lands itself, so a
+  // child whose parent would otherwise land it is marked like any other.
+  reserved 5;
+  reserved "owner_lands";
+}
+message SetWorkspaceOneShotUnknownWorkspace {}
+message SetWorkspaceOneShotWorkspaceRefMismatch {
+  // The dir the registry holds for this id.
+  string registry_dir = 1;
+}
+message SetWorkspaceOneShotFinished {}
+message SetWorkspaceOneShotNoCreationJob {}
+message SetWorkspaceOneShotRequesterMayNotSet {}
+// A mark on a repository's main workspace. Empty: the arm is the whole
+// answer, and the workspace it names is the request's own.
+message SetWorkspaceOneShotMainWorkspace {}

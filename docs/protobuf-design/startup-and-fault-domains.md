@@ -5,7 +5,7 @@
 1. On Emacs startup EVERY workspace is brought up without the user switching
    to it: daemon built/started/linked, every workspace's session woken
    (including hibernated ones), its webview created and its page drawn.
-2. A workspace's tab is NOT opened until agent-repl's own services serve it
+2. A workspace's tab is NOT opened until Zettel's own services serve it
    (daemon, shim, store, sidecar; plus its page drawn) — the vendor/SDK and the
    network never gate opening. A workspace whose service-level bring-up FAILS
    still opens (showing the failure) as long as the daemon is available.
@@ -14,19 +14,19 @@
 4. Every step a user cares about is one minibuffer line (and *Messages*):
    intermediate steps end in "…", final ones in ".". The daemon-side steps
    stream over WatchDaemon. List (owner-accepted):
-   - agent-repl: building the daemon… / daemon built. / starting the daemon…
+   - Zettel: building the daemon… / daemon built. / starting the daemon…
      / found a running daemon. / connecting to the daemon… / connected to the
      daemon. / opening N workspaces…
-   - agent-repl: WS: starting session… / waking from sleep… / resuming the
+   - Zettel: WS: starting session… / waking from sleep… / resuming the
      conversation… / Claude did not start, retrying (attempt N)… / loading
      the page… / ready, waiting for AHEAD to open first… / ready.
-   - agent-repl: WS: Claude refused to start: CAUSE. / Claude failed to start
+   - Zettel: WS: Claude refused to start: CAUSE. / Claude failed to start
      after 10 minutes. / needs your answer to resume (large context). /
      offline, waiting for the network… / session failed to start: REASON.
-   - agent-repl: all N workspaces ready. / agent-repl: K of N workspaces
+   - Zettel: all N workspaces ready. / Zettel: K of N workspaces
      ready; WS failed to start.
-5. Status by FAULT DOMAIN, precedence agent-repl > network > vendor:
-   - agent_repl_fault — BLUE, composer closed: agent-repl's own services
+5. Status by FAULT DOMAIN, precedence Zettel > network > vendor:
+   - zettel_fault — BLUE, composer closed: Zettel's own services
      (starting, severed, dead, start_failed, daemon_impaired).
    - network_fault — BLUE: this machine is offline; the shim tells an
      unreachable network apart from a vendor answer.
@@ -34,7 +34,7 @@
      reconnect": everything vendor-specific (auth, usage limit, billing,
      vendor error, api retrying, query died, vendor start retry / rejection /
      failed).
-6. Terminology to codify in agent-repl AGENTS.md: "WatchDaemon", "daemon
+6. Terminology to codify in Zettel AGENTS.md: "WatchDaemon", "daemon
    watching in Emacs" and "the editor stream" all name Emacs's WatchDaemon
    subscription (WatchDaemonRequest.client = emacs).
 
@@ -43,8 +43,8 @@
 - frontend.v1 FooterStatus: `blocked` (7) RENAMED `vendor_fault`
   (FooterStatusVendorFault*), gaining the three vendor-start substatuses
   (9–11) and the `vendor_start` salient line (10), losing `daemon_impaired`
-  (reserved 7). `disconnected` (9) RENAMED `agent_repl_fault`
-  (FooterStatusAgentReplFault*), gaining `daemon_impaired` (10), losing the
+  (reserved 7). `disconnected` (9) RENAMED `zettel_fault`
+  (FooterStatusZettelFault*), gaining `daemon_impaired` (10), losing the
   vendor-start substatuses (reserved 7–9) and `vendor_start` salient (reserved
   8). NEW `network_fault` (17) = FooterStatusNetworkFault {offline} with its
   own activity/salient (`FooterStatusActivityNetworkOffline`). Fault partition
@@ -57,7 +57,7 @@
   that reaches the vendor.
 - shim.v1 StartSessionVendorStartRetryable: NEW `oneof cause { network;
   vendor; }`.
-- agentrepl.v1 WatchDaemonResponse: NEW `startup` (10) = DaemonStartupEvent
+- zettel.v1 WatchDaemonResponse: NEW `startup` (10) = DaemonStartupEvent
   {opening | workspace_step | workspace_open | finished}, Emacs streams only,
   events not replayed. `workspace_open` is the per-workspace go-ahead in
   registry order, gated on service-level availability (or settled failure).

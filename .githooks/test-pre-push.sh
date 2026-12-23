@@ -12,21 +12,21 @@
 # are bin/fake-git.sh repositories, and the fake is the only `git` on PATH.
 
 # Tests run only at background priority: re-exec once through bin/background.sh.
-[[ -n ${AGENT_REPL_BACKGROUND_PRIORITY:-} ]] || exec "$(dirname "${BASH_SOURCE[0]}")/../modules/app/agent-repl/bin/background.sh" bash "${BASH_SOURCE[0]}" "$@"
+[[ -n ${ZETTEL_BACKGROUND_PRIORITY:-} ]] || exec "$(dirname "${BASH_SOURCE[0]}")/../modules/app/zettel/bin/background.sh" bash "${BASH_SOURCE[0]}" "$@"
 
 set -euo pipefail
 # shellcheck source=/dev/null
-. "$(dirname "${BASH_SOURCE[0]}")/../modules/app/agent-repl/bin/lib-grep-in.sh"
+. "$(dirname "${BASH_SOURCE[0]}")/../modules/app/zettel/bin/lib-grep-in.sh"
 # shellcheck source=/dev/null
-. "$(dirname "${BASH_SOURCE[0]}")/../modules/app/agent-repl/bin/lib-fake-git-fixture.sh"
+. "$(dirname "${BASH_SOURCE[0]}")/../modules/app/zettel/bin/lib-fake-git-fixture.sh"
 clear_live_git_bindings
 
 THIS_DIR="$(cd "$(dirname "$0")" && pwd)"
-FAKE_GIT="$THIS_DIR/../modules/app/agent-repl/bin/fake-git.sh"
+FAKE_GIT="$THIS_DIR/../modules/app/zettel/bin/fake-git.sh"
 PASS=0
 FAIL=0
 
-TMP="$(mktemp -d "${TMPDIR:-/tmp}/agent-repl-prepush-test.XXXXXX")"
+TMP="$(mktemp -d "${TMPDIR:-/tmp}/zettel-prepush-test.XXXXXX")"
 trap 'rm -rf "$TMP"' EXIT
 
 # The only `git` any fixture or the hook can reach.
@@ -77,7 +77,7 @@ expect_refused() {
   if [ "$RUN_RC" -ne 0 ] &&
     grep_in "$RUN_OUT" -qF "REFUSED push to origin" &&
     grep_in "$RUN_OUT" -qF "$why" &&
-    grep_in "$RUN_OUT" -qF "modules/app/agent-repl/bin/push-release.sh"; then
+    grep_in "$RUN_OUT" -qF "modules/app/zettel/bin/push-release.sh"; then
     pass "$name"
   else
     fail "$name" "exit=$RUN_RC" "$RUN_OUT"
@@ -98,7 +98,7 @@ test_master_with_its_release_tag_goes() {
 test_tags_that_are_not_version_labels_are_ignored() {
   mkrepo
   label 0.2.0 "$SECOND"
-  label agent-repl-test-checkpoint-1 "$SECOND"
+  label zettel-test-checkpoint-1 "$SECOND"
   label 0.2 "$SECOND"
   push "$(master_line "$SECOND")" "$(release_line 0.2.0 "$SECOND")"
   if [ "$RUN_RC" -eq 0 ]; then

@@ -1,0 +1,45 @@
+// endpoint_reply_to_sidebar_popup.proto — ReplyToSidebarPopup: a page hands
+// what the reader did on its copy of a sidebar popup back to the daemon, which
+// pushes it to the sidebar that drew the copy. WEB section. Why the relay
+// exists is sidebar_popup_relay.proto's account.
+
+syntax = "proto3";
+
+package zettel.v1;
+
+import "zettel/v1/sidebar_popup_relay.proto";
+
+option go_package = "zettel/proto/zettel/v1;zettelv1";
+
+message ReplyToSidebarPopupRequest {
+  // The sidebar the copy came from: echoed unchanged from the copy's
+  // SidebarPopupShow.sidebar. Required.
+  SidebarPopupSidebar sidebar = 1;
+  // The gesture. Required: an unset gesture is a malformed request (Connect
+  // InvalidArgument).
+  SidebarPopupToSidebar gesture = 2;
+}
+
+// THE ARM IS THE OUTCOME.
+message ReplyToSidebarPopupResponse {
+  oneof result {
+    ReplyToSidebarPopupSuccess success = 1;
+  }
+}
+
+// The relay ran; what it reached is the outcome. Validation failures are
+// Connect InvalidArgument, never an arm.
+message ReplyToSidebarPopupSuccess {
+  // What the gesture reached. The set arm IS the outcome.
+  oneof outcome {
+    ReplyToSidebarPopupDelivered delivered = 1;
+    ReplyToSidebarPopupNoSidebar no_sidebar = 2;
+  }
+}
+
+// The gesture was queued on the sidebar's reply subscription.
+message ReplyToSidebarPopupDelivered {}
+
+// The named sidebar holds no reply subscription here: it reloaded or went
+// away since it drew the copy. The page drops its copy.
+message ReplyToSidebarPopupNoSidebar {}

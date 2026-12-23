@@ -1,0 +1,137 @@
+package main
+
+import (
+	"testing"
+
+	zettelv1 "zettel/proto/zettel/v1"
+
+	"google.golang.org/protobuf/proto"
+)
+
+// queueRefusals is each merge-queue verb's describer with its cases.
+var queueRefusals = func() []describedRefusal {
+	status := &zettelv1.GetMergeQueueStatusError{}
+	requeue := &zettelv1.RequeueMergeError{}
+	discard := &zettelv1.DiscardMergeError{}
+	update := &zettelv1.UpdateMergeQueueError{}
+	subscribe := &zettelv1.SubscribeMergeQueueError{}
+	unsubscribe := &zettelv1.UnsubscribeMergeQueueError{}
+	landings := &zettelv1.ListMergeLandingsError{}
+	record := &zettelv1.RecordDirectLandingError{}
+	summary := &zettelv1.GetMergeQueueSummaryError{}
+	return []describedRefusal{
+		{name: "summary", empty: summary, oneof: "cause",
+			cases: []refusalCase{{name: "unknown_repository", err: armed(summary, "unknown_repository", nil), want: "the daemon has no repository by the one -repository named"}},
+			describe: func(e proto.Message) (string, error) {
+				return describeQueueSummaryRefusal(e.(*zettelv1.GetMergeQueueSummaryError))
+			}},
+		{name: "landings", empty: landings, oneof: "cause",
+			cases: []refusalCase{{name: "unknown_repository", err: armed(landings, "unknown_repository", nil), want: "the daemon has no repository by the one -repository named"}},
+			describe: func(e proto.Message) (string, error) {
+				return describeLandingsRefusal(e.(*zettelv1.ListMergeLandingsError))
+			}},
+		{name: "record-landing", empty: record, oneof: "cause",
+			cases: []refusalCase{
+				{name: "unknown_repository", err: armed(record, "unknown_repository", nil), want: "the daemon has no repository by the one -repository named"},
+				{name: "unknown_caller", err: armed(record, "unknown_caller", nil),
+					want: "the workspace this command runs in was closed since it was located, so the landing cannot name it"}},
+			describe: func(e proto.Message) (string, error) {
+				return describeRecordLandingRefusal(e.(*zettelv1.RecordDirectLandingError))
+			}},
+		{name: "status", empty: status, oneof: "cause",
+			cases: []refusalCase{{name: "unknown_repository", err: armed(status, "unknown_repository", nil), want: "the daemon has no repository by the one -repository named"}},
+			describe: func(e proto.Message) (string, error) {
+				return describeQueueStatusRefusal(e.(*zettelv1.GetMergeQueueStatusError))
+			}},
+		{name: "requeue", empty: requeue, oneof: "cause",
+			cases: append(sharedWorkspaceCases(requeue, "", "unknown_workspace", "workspace_ref_mismatch"),
+				refusalCase{name: "unknown_merge", err: armed(requeue, "unknown_merge", nil),
+					want: "ws holds no merge request: none off its queue, none in line, and it never landed one"},
+				refusalCase{name: "still_queued", err: armed(requeue, "still_queued", nil), want: "ws's merge stands in line already, so there is nothing to put back"},
+				refusalCase{name: "branch_gone", err: armedWith(requeue, "branch_gone", map[string]any{"branch": "b"}),
+					want: "the branch b that ws's merge lands no longer exists, so the merge could never run; end it with `zettel merge-queue discard ws`"},
+				refusalCase{name: "already_landed", err: armed(requeue, "already_landed", nil), want: "ws's merge already landed, which ended its request and closed its workspace"},
+				refusalCase{name: "placement_behind_not_in_line", err: armedWith(requeue, "placement_behind_not_in_line", map[string]any{"behind": "other"}),
+					want: "the merge other that ws was to go behind is not in its queue"},
+				refusalCase{name: "workspace_finished", err: armed(requeue, "workspace_finished", nil),
+					want: "ws was closed since it was named, and a merge request never outlives its workspace's close"},
+				refusalCase{name: "not_in_catalog", err: armed(requeue, "not_in_catalog", nil),
+					want: "-model names a model not in the catalog ws's login last served, or the login has served none"},
+				refusalCase{name: "cold_gated", err: armed(requeue, "cold_gated", nil),
+					want: "ws is parked at its cold gate, which takes its merge off the queue; the user answers the gate before it can be requeued"}),
+			describe: func(e proto.Message) (string, error) {
+				return describeRequeueRefusal("ws", e.(*zettelv1.RequeueMergeError))
+			}},
+		{name: "discard", empty: discard, oneof: "cause",
+			cases: append(sharedWorkspaceCases(discard, "", "unknown_workspace", "workspace_ref_mismatch"),
+				refusalCase{name: "unknown_merge", err: armed(discard, "unknown_merge", nil), want: "no request of ws's merge stands off its queue"},
+				refusalCase{name: "still_queued", err: armed(discard, "still_queued", nil),
+					want: "ws's merge stands in line; take it off with `zettel merge-queue dequeue ws` first"}),
+			describe: func(e proto.Message) (string, error) {
+				return describeDiscardRefusal("ws", e.(*zettelv1.DiscardMergeError))
+			}},
+		{name: "update", empty: update, oneof: "cause",
+			cases: append(sharedWorkspaceCases(update, "ask again", theFourWorkspaceArms...),
+				refusalCase{name: "already_paused", err: armed(update, "already_paused", nil), want: "the queue is already paused"},
+				refusalCase{name: "not_paused", err: armed(update, "not_paused", nil), want: "the queue is not paused"},
+				refusalCase{name: "no_such_queued_merge", err: armed(update, "no_such_queued_merge", nil), want: "no merge of ws is queued"},
+				refusalCase{name: "unknown_repository", err: armed(update, "unknown_repository", nil), want: "the daemon has no repository by the one -repository named"},
+				refusalCase{name: "not_merge_queue_lead", err: armed(update, "not_merge_queue_lead", nil), want: "ws is no repository's merge queue lead, so it makes no deploy check decision"},
+				refusalCase{name: "no_deploy_check_owed", err: armed(update, "no_deploy_check_owed", nil), want: "the lead's repository owes no deploy check now"},
+				refusalCase{name: "remediation_bound_reached",
+					err:  armed(update, "remediation_bound_reached", &zettelv1.UpdateMergeQueueRemediationBoundReached{RemediationsBeforeEscalation: 3}),
+					want: "the chain has deployed 3 remediations in a row, its repository's bound, so only an escalation is accepted now"},
+				refusalCase{name: "problems_unowned",
+					err:  armed(update, "problems_unowned", &zettelv1.UpdateMergeQueueProblemsUnowned{Groups: []string{"a: b (new)", "c: d (unowned)"}}),
+					want: "the check's window holds problems no one owns, so it cannot be approved; dispatch or escalate them instead: a: b (new); c: d (unowned)"},
+				refusalCase{name: "problems_recurring",
+					err:  armed(update, "problems_recurring", &zettelv1.UpdateMergeQueueProblemsRecurring{Groups: []string{"a: b (3 fixes)"}}),
+					want: "the check's window holds problems that came back after more than five of their fixes deployed, so only an escalation is accepted: a: b (3 fixes)"},
+				refusalCase{name: "unknown_race_finding",
+					err:  armed(update, "unknown_race_finding", &zettelv1.UpdateMergeQueueUnknownRaceFinding{Finding: &zettelv1.QueueRaceFindingRef{Suite: "e2e", Test: "TestLanding"}}),
+					want: "the repository holds no race finding e2e/TestLanding, so nothing was decided; name a finding as the deploy check's brief lists it"},
+				refusalCase{name: "no_escalation_held", err: armed(update, "no_escalation_held", nil),
+					want: "no escalation holds the repository's queue, so there is no hold to release"},
+				refusalCase{name: "no_repair_turn", err: armed(update, "no_repair_turn", nil),
+					want: "ws runs no repair turn of its merge (a conflict resolution or a fixing attempt), so it has no merge to give up"},
+				refusalCase{name: "placement_behind_not_in_line", err: armedWith(update, "placement_behind_not_in_line", map[string]any{"behind": "other"}),
+					want: "the merge other that ws was to go behind is not in its queue"},
+				refusalCase{name: "index_out_of_range", err: armed(update, "index_out_of_range", &zettelv1.UpdateMergeQueueIndexOutOfRange{Index: 3, Waiting: 2}),
+					want: "waiting place 3 is past the last of the 2 merges waiting on ws's queue, counted from 0"},
+				refusalCase{name: "move_blocked/not_waiting", err: armed(update, "move_blocked", &zettelv1.UpdateMergeQueueMoveBlocked{
+					Cause: &zettelv1.UpdateMergeQueueMoveBlocked_NotWaiting{NotWaiting: &zettelv1.UpdateMergeQueueMoveBlockedNotWaiting{}}}),
+					want: "the merge of ws is not waiting in line (it runs, is only requested, or is out of line for a repair), so it does not move"},
+				refusalCase{name: "move_blocked/at_edge", err: armed(update, "move_blocked", &zettelv1.UpdateMergeQueueMoveBlocked{
+					Cause: &zettelv1.UpdateMergeQueueMoveBlocked_AtEdge{AtEdge: &zettelv1.UpdateMergeQueueMoveBlockedAtEdge{}}}),
+					want: "no merge stands in line on that side of ws, so it does not move"},
+				refusalCase{name: "move_blocked/admitted", err: armed(update, "move_blocked", &zettelv1.UpdateMergeQueueMoveBlocked{
+					Cause: &zettelv1.UpdateMergeQueueMoveBlocked_Admitted{Admitted: &zettelv1.UpdateMergeQueueMoveBlockedByAdmitted{
+						Blocker: &zettelv1.UpdateMergeQueueMoveBlocker{Name: "pr-status-link-badges"}}}}),
+					want: "every merge on that side of ws is admitted, the nearest pr-status-link-badges, and a move does not pass an admitted merge, so it does not move"}),
+			describe: func(e proto.Message) (string, error) {
+				return describeUpdateQueueRefusal("ws", e.(*zettelv1.UpdateMergeQueueError))
+			}},
+		{name: "subscribe", empty: subscribe, oneof: "cause",
+			cases: []refusalCase{
+				{name: "unknown_subscriber", err: armed(subscribe, "unknown_subscriber", nil), want: "the daemon has no workspace ws"},
+				{name: "unknown_repository", err: armed(subscribe, "unknown_repository", nil), want: "the daemon has no repository by the one -repository named"},
+				{name: "subscriber_finished", err: armed(subscribe, "subscriber_finished", nil),
+					want: "ws is closed: it runs no agent to tell, and a subscription taken while closed would never end"},
+			},
+			describe: func(e proto.Message) (string, error) {
+				return describeQueueSubscribeRefusal("ws", e.(*zettelv1.SubscribeMergeQueueError))
+			}},
+		{name: "unsubscribe", empty: unsubscribe, oneof: "cause",
+			cases: []refusalCase{
+				{name: "unknown_subscriber", err: armed(unsubscribe, "unknown_subscriber", nil), want: "the daemon has no workspace ws"},
+				{name: "unknown_repository", err: armed(unsubscribe, "unknown_repository", nil), want: "the daemon has no repository by the one -repository named"},
+			},
+			describe: func(e proto.Message) (string, error) {
+				return describeQueueUnsubscribeRefusal("ws", e.(*zettelv1.UnsubscribeMergeQueueError))
+			}},
+	}
+}()
+
+func TestDescribeQueueRefusals(t *testing.T) {
+	testDescribedRefusals(t, queueRefusals)
+}

@@ -1,0 +1,910 @@
+//go:build integration
+
+package integration
+
+import (
+	"database/sql"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	conversationv1 "zettel/proto/conversation/v1"
+	frontendv1 "zettel/proto/frontend/v1"
+	shimv1 "zettel/proto/shim/v1"
+	workspacev1 "zettel/proto/workspace/v1"
+	zettelv1 "zettel/proto/zettel/v1"
+
+	"zettel/daemon/integration/harness"
+
+	"connectrpc.com/connect"
+)
+
+// merge_test.go exercises FinishWorkspace, UpdateMergeQueue, AnswerMergeQueueOffer
+// and the deploy queue's visible effects (feed sub-feed, footer, roster, host
+// composer) against repositories whose `.zettel/lifecycle.yaml` the harness
+// writes (Repo.DeploysAsZettel for Zettel's own), with a FAKE bin/test-all.sh
+// (Repo.TestAllScript) checked in to the repository, so the gate runs it from
+// the tree it tests, and the deploy's fake build at d.Deploy. Conflicts are
+// scripted with repo.ScriptConflict; there is no real git anywhere.
+//
+// A workspace registered by RegisterWorkspace alone carries no creation job,
+// so every fixture here that needs layout facts goes through CreateWorkspace
+// for real, exactly as the contract requires (internal/merge's layoutFor
+// refuses a merge with no recorded creation job).
+
+// ---------------------------------------------------------------------------
+// Pre-state refusal
+// ---------------------------------------------------------------------------
+
+// ---------------------------------------------------------------------------
+// Enqueue: the queue tab, the footer's queued substatus, the roster arm, and
+// a second workspace in the same repo queuing behind the first.
+// ---------------------------------------------------------------------------
+
+// mergeBlockedQueueFixture builds a self-repo with two child workspaces
+// targeting it: the first is admitted to the front, stopped in a configured
+// before-merge prompt nobody answers, so its run HOLDS the repository's one
+// testing slot and the second workspace stays genuinely, observably QUEUED
+// for the test's duration. (A PARKED front no longer pins the queue: a
+// parked merge yields its slot, owner ruling 2026-09-28.)
+func mergeBlockedQueueFixture(t *testing.T) (front, behind *fixture, repo *harness.Repo, d *harness.Daemon) {
+	t.Helper()
+	repo = harness.NewRepo(t)
+	repo.DeploysAsZettel()
+	d = harness.StartDaemon(t, harness.Opts{DurableState: true})
+	repoRef := mergeRepositoryRef(t, d, repo)
+
+	front = mergeCreateChild(t, d, repoRef, "front", "front work",
+		harness.PreDeployPrompts("hold the queue open"))
+	behind = mergeCreateChild(t, d, repoRef, "behind", "behind work", nil)
+
+	harness.CommitWork(t, front.ws.GetDir())
+	if _, err := d.Client().FinishWorkspace(d.Ctx(), connect.NewRequest(harness.FinishRequest(front.ws))); err != nil {
+		t.Fatalf("FinishWorkspace(front) = error %v, want the merge enqueued", err)
+	}
+	// The pre-prompt's turn is started and NEVER answered: the run sits in it
+	// holding the repository's slot.
+	front.shim.ExpectStartTurn()
+
+	harness.CommitWork(t, behind.ws.GetDir())
+	if _, err := d.Client().FinishWorkspace(d.Ctx(), connect.NewRequest(harness.FinishRequest(behind.ws))); err != nil {
+		t.Fatalf("FinishWorkspace(behind) = error %v, want the merge enqueued", err)
+	}
+	return front, behind, repo, d
+}
+
+// ---------------------------------------------------------------------------
+// UpdateMergeQueue: pause, resume, evict.
+// ---------------------------------------------------------------------------
+
+func TestUpdateMergeQueueEvictRemovesOneWorkspacesQueuedMerge(t *testing.T) {
+	t.Parallel()
+	// Arrange
+	_, behind, _, _ := mergeBlockedQueueFixture(t)
+	// The sweep covers every test; the declared records are evidence of the merge conflict the test stages, the queued merge the test abandons.
+	behind.d.ExpectWarnings("daemon.gitclient.merge_no_ff", "daemon.merge.drop_queued", "daemon.merge.merge_tab")
+	roster := behind.d.WatchRoster()
+	awaitRoster(t, behind.d, roster, "the behind workspace queued", func(r *frontendv1.RosterPush) bool {
+		return rosterRow(r, behind.ws.GetId()).GetMergeQueued() != nil
+	})
+
+	// Act
+	resp, err := behind.d.Client().UpdateMergeQueue(behind.d.Ctx(), connect.NewRequest(&zettelv1.UpdateMergeQueueRequest{Requester: harness.User(),
+		Action: &zettelv1.UpdateMergeQueueRequest_Evict{Evict: &zettelv1.UpdateMergeQueueEvict{Workspace: behind.ws}},
+	}))
+	requireRPCSuccess(t, "UpdateMergeQueue(evict)", resp, err)
+
+	// Assert: the roster no longer shows it queued.
+	got := awaitRoster(t, behind.d, roster, "the evicted workspace off the queue", func(r *frontendv1.RosterPush) bool {
+		return rosterRow(r, behind.ws.GetId()).GetMergeQueued() == nil
+	})
+	if row := rosterRow(got, behind.ws.GetId()); row.GetMergeQueued() != nil {
+		t.Fatalf("evicted workspace roster status = %v, want no longer merge_queued", row)
+	}
+
+	// Act / Assert: evicting again finds nothing queued.
+	resp2, err := behind.d.Client().UpdateMergeQueue(behind.d.Ctx(), connect.NewRequest(&zettelv1.UpdateMergeQueueRequest{Requester: harness.User(),
+		Action: &zettelv1.UpdateMergeQueueRequest_Evict{Evict: &zettelv1.UpdateMergeQueueEvict{Workspace: behind.ws}},
+	}))
+	if err != nil {
+		t.Fatalf("UpdateMergeQueue(evict again) = error %v, want a success carrying no_such_queued_merge", err)
+	}
+	if resp2.Msg.GetError().GetNoSuchQueuedMerge() == nil {
+		t.Fatalf("UpdateMergeQueue(evict again) = %v, want UpdateMergeQueueError.no_such_queued_merge", resp2.Msg)
+	}
+}
+
+// ---------------------------------------------------------------------------
+// Interrupt on a queued merge raises the merge-queue question in the pinned
+// bubble; AnswerMergeQueueOffer evicts, prioritizes or cancels.
+// ---------------------------------------------------------------------------
+
+// durableQueueOrder stops D and answers every workspace on its merge queue,
+// in queue order. The daemon holds the sole writing handle on its store while
+// it runs, so the queue is read after its orderly exit; the queue is durable
+// across it.
+func durableQueueOrder(t *testing.T, d *harness.Daemon) []string {
+	t.Helper()
+	d.Stop()
+	order := []string{}
+	d.WithDB(func(db *sql.DB) {
+		rows, err := db.Query(`SELECT workspace_id FROM merge_queue ORDER BY seq`)
+		if err != nil {
+			t.Fatalf("read the merge queue: %v", err)
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var id string
+			if err := rows.Scan(&id); err != nil {
+				t.Fatalf("scan the merge queue: %v", err)
+			}
+			order = append(order, id)
+		}
+		if err := rows.Err(); err != nil {
+			t.Fatalf("read the merge queue: %v", err)
+		}
+	})
+	return order
+}
+
+// ---------------------------------------------------------------------------
+// The FOUR DISTINCT ENDS a queued merge can meet before it ever runs: the
+// user's own evict, the user's release of the dequeue offer, the workspace
+// being killed or nuked under it, and a restart that cannot put it back on its
+// queue.
+//
+// frontend/v1/feed.proto's FeedMergeError carries only `failed` and
+// `abandoned` -- no per-cause arm -- so the four are NOT distinguishable by
+// arm. Landing 7's `FeedMergeAbandoned.summary` is where the cause lives
+// instead: one resolved sentence per cause, composed in internal/merge from
+// the AbandonCause the dropping site names, drawn as the collapsed line
+// exactly as `FeedMergeFailed.summary` is. These tests assert the arm and the
+// surfaces here, and the sentence itself where the cause is the point; the
+// per-cause sentences are pinned as a set in internal/merge's own suite.
+// ---------------------------------------------------------------------------
+
+// ---------------------------------------------------------------------------
+// The Emacs-repo method: a conflicting branch opens a conflict section on its commit, briefs
+// the agent once with the spliced brief, then parks.
+// ---------------------------------------------------------------------------
+
+// ---------------------------------------------------------------------------
+// The test gate: pass settles the run; failure opens a fixing attempt with the
+// brief and parks on escalation; no automatic re-run.
+// ---------------------------------------------------------------------------
+
+// mergeCleanRepo builds a self-repo with a scripted bin/test-all.sh and one
+// child workspace, whose merge lands with no conflict (the merge tab always
+// succeeds cleanly absent a scripted conflict).
+func mergeCleanRepo(t *testing.T) (f *fixture, d *harness.Daemon, repo *harness.Repo, script *harness.Recorder) {
+	t.Helper()
+	repo = harness.NewRepo(t)
+	script = repo.TestAllScript()
+	repo.DeploysAsZettel()
+	// A merge-spanning wait chains dozens of subprocesses; see harness.MergeChainTimeout.
+	d = harness.StartDaemon(t, harness.Opts{DurableState: true, Timeout: harness.MergeChainTimeout})
+	repoRef := mergeRepositoryRef(t, d, repo)
+	f = mergeCreateChild(t, d, repoRef, "clean", "do the clean thing", nil)
+	return f, d, repo, script
+}
+
+// ---------------------------------------------------------------------------
+// Landed: success, footer, roster, worktree removal, and the self-repo
+// landing's one deploy.
+// ---------------------------------------------------------------------------
+
+// TestALandedMergeIsSeenByEveryObserver lands one clean one-shot merge and
+// reads it from every place a landing shows: the feed's success row, the
+// footer, the roster, the absence of a desktop banner and the removed worktree.
+//
+// ONE ACT, SEVERAL OBSERVERS (AGENTS.md "A case may share an expensive
+// fixture, never a slice another case reads"): each observation is its own
+// named case, so one that fails reports without hiding the others. The waits
+// bound to the daemon (the landing's deploy, the banner settling, the
+// worktree's removal) run in the test itself, around the observers.
+func TestALandedMergeIsSeenByEveryObserver(t *testing.T) {
+	t.Parallel()
+	// Arrange
+	f, d, _, script := mergeCleanRepo(t)
+	script.SetExitCode(0)
+	script.SetStdout("daemon: passed in 1s\n")
+	dir := f.ws.GetDir()
+	// EVERY STREAM THIS TEST READS IS OPENED BEFORE THE MERGE IS ENQUEUED.
+	// The footer's merged substatus is a momentary status the daemon's own
+	// successor push retires after footer.DefaultMomentaryDwell, and the
+	// merged roster row is closed out right behind it — so a watch opened
+	// after the terminal feed row has already arrived is a watch that opens
+	// on the state AFTER the one it is waiting for.
+	//
+	// THE TEARDOWN'S ORDER IS NOT ASSERTED FROM HERE. Publishing the terminal
+	// row and removing the worktree are both the daemon's, in that order, and
+	// internal/merge's TestTerminalIsPublishedBeforeTheWorktreeIsRemoved holds
+	// that ordering deterministically.
+	root := f.watchRootFeed()
+	footer := f.d.WatchFooter(f.ws)
+	roster := f.d.WatchRoster()
+
+	// Act
+	harness.CommitWork(t, f.ws.GetDir())
+	if _, err := d.Client().FinishWorkspace(d.Ctx(), connect.NewRequest(harness.FinishRequest(f.ws))); err != nil {
+		t.Fatalf("FinishWorkspace = error %v, want the deploy enqueued", err)
+	}
+	mergeRow := awaitRow(t, f, root, "the merge's success", func(row *frontendv1.FeedRow) bool {
+		return row.GetActivity().GetMerge().GetSuccess() != nil
+	})
+	d.AwaitLandingDeployed()
+	d.AwaitLogRecord(d.RunLogPath(), "the landed merge's resolution, which raises no banner", func(r harness.LogRecord) bool {
+		return r.Operation == "daemon.desktopnotify.merge_banner" && r.Message == "a landed merge raises no desktop banner"
+	})
+
+	// Assert
+	t.Run("the feed's success row carries the landed commit", func(t *testing.T) {
+		if mergeRow.GetActivity().GetMerge().GetSuccess().GetCommit() == "" {
+			t.Errorf("FeedMergeSuccess = %v, want a landed commit", mergeRow.GetActivity().GetMerge().GetSuccess())
+		}
+	})
+	t.Run("the footer reads merged", func(t *testing.T) {
+		awaitFooter(t, f, footer, "the footer's merged status", func(v *frontendv1.FooterView) bool {
+			return v.GetStrip().GetStatus().GetMerged() != nil
+		})
+	})
+	t.Run("the roster lists it under recently merged, its page row merged or settled", func(t *testing.T) {
+		// A MERGED ROW IS IN NO STREAM: the push takes the workspace out of the
+		// workspaces stream into the summary, and its page draws the arm the
+		// roster last derived, which is MERGED until the session ends and
+		// INACTIVE after. A merged workspace's arm move publishes no push, so
+		// the page is read once the push has moved it.
+		awaitRoster(t, f.d, roster, "the merged workspace under recently_merged", func(r *frontendv1.RosterPush) bool {
+			return leftForMerged(t, f.d, r, f.ws.GetId(), func(row *frontendv1.RosterRow) bool {
+				return row.GetMerged() != nil || row.GetInactive() != nil
+			})
+		})
+	})
+	t.Run("no merge banner rose", func(t *testing.T) {
+		var merges [][]string
+		for _, words := range f.d.PostedBanners() {
+			banner := [][]string{words}
+			if bannerCarrying(banner, "🔀") || bannerCarrying(banner, "🎉") ||
+				bannerCarrying(banner, "❌") || bannerCarrying(banner, "⛔") {
+				merges = append(merges, words)
+			}
+		}
+		if len(merges) != 0 {
+			t.Errorf("merge banners %q, want none: a landed merge raises no banner", merges)
+		}
+	})
+
+	// Assert: the worktree is removed once the terminal state has settled.
+	d.AwaitFileGone(dir)
+}
+
+// holdDeploys asks d to hold, or (release) to release, REPOSITORY's deploy
+// stage.
+func holdDeploys(t *testing.T, d *harness.Daemon, repository *workspacev1.RepositoryRef, release bool) *zettelv1.UpdateDeployHoldResponse {
+	t.Helper()
+	req := &zettelv1.UpdateDeployHoldRequest{Repository: repository,
+		Action: &zettelv1.UpdateDeployHoldRequest_Hold{Hold: &zettelv1.UpdateDeployHoldHold{}}}
+	if release {
+		req.Action = &zettelv1.UpdateDeployHoldRequest_Release{Release: &zettelv1.UpdateDeployHoldRelease{}}
+	}
+	resp, err := d.Client().UpdateDeployHold(d.Ctx(), connect.NewRequest(req))
+	if err != nil {
+		t.Fatalf("UpdateDeployHold(%v) = error %v, want an answer", req.GetAction(), err)
+	}
+	return resp.Msg
+}
+
+// TestAHoldTakenBeforeARestartKeepsTheSuccessorsLandingFromDeploying covers
+// the hold end to end: taken on one daemon, it survives that daemon's stop,
+// and the deploy the next daemon lands on main skips its deploy hook.
+func TestAHoldTakenBeforeARestartKeepsTheSuccessorsLandingFromDeploying(t *testing.T) {
+	t.Parallel()
+	// Arrange, Act
+	d2, _ := heldLanding(t)
+
+	// Assert: the skipped deploy hook is recorded, and the deploy never built.
+	// The deploy records the skip in its workspace's own log, which outlives
+	// the landed workspace's worktree in the state root.
+	d2.AwaitWorkspaceLogRecordInState("the held deploy", func(r harness.LogRecord) bool {
+		return r.Operation == "daemon.merge.deploy_stage" && r.Message == "the repository's deploy stage is held; the deploy hook is skipped"
+	})
+	if got := len(d2.Deploy.Invocations()); got != 0 {
+		t.Fatalf("deploy builds = %d, want none while the repository is held", got)
+	}
+}
+
+// heldLanding holds the repository's deploys, stops the daemon that took the
+// hold, and lands a deploy on main under its successor, answering the
+// successor and the repository's ref.
+func heldLanding(t *testing.T) (*harness.Daemon, *workspacev1.RepositoryRef) {
+	t.Helper()
+	repo := harness.NewRepo(t)
+	script := repo.TestAllScript()
+	script.SetExitCode(0)
+	script.SetStdout("daemon: passed in 1s\n")
+	repo.DeploysAsZettel()
+	d1 := harness.StartDaemon(t, harness.Opts{DurableState: true, Timeout: harness.MergeChainTimeout})
+	if resp := holdDeploys(t, d1, mergeRepositoryRef(t, d1, repo), false); resp.GetSuccess().GetHeld() == nil {
+		t.Fatalf("hold = %v, want held", resp)
+	}
+	d1.Stop()
+	d2 := harness.StartDaemon(t, harness.Opts{StateDir: d1.StateDir, Timeout: harness.MergeChainTimeout,
+		ExtraEnv: []string{"ZETTEL_LOCK_DIR=" + d1.LockDir}})
+	inherited := d2.AwaitLogRecord(d2.RunLogPath(), "the inherited hold", func(r harness.LogRecord) bool {
+		return r.Operation == "daemon.merge.recover" && strings.HasPrefix(r.Message, "a repository's deploy stage is held")
+	})
+	if inherited.Level != "info" || inherited.Context["held_since"] == nil {
+		t.Fatalf("the successor's boot record = %+v, want the inherited hold stated at INFO with its start", inherited)
+	}
+	repoRef := mergeRepositoryRef(t, d2, repo)
+	f := mergeCreateChild(t, d2, repoRef, "held", "do the held thing", nil)
+	writeCommit(t, repo, f.ws.GetDir(), "modules/app/zettel/daemon/cmd/zettel/main.go", "landed while held\n")
+	root := f.watchRootFeed()
+	if _, err := d2.Client().FinishWorkspace(d2.Ctx(), connect.NewRequest(harness.FinishRequest(f.ws))); err != nil {
+		t.Fatalf("FinishWorkspace = error %v, want the deploy enqueued", err)
+	}
+	awaitRow(t, f, root, "the deploy's success", func(row *frontendv1.FeedRow) bool {
+		return row.GetActivity().GetMerge().GetSuccess() != nil
+	})
+	return d2, repoRef
+}
+
+// ---------------------------------------------------------------------------
+// The rollout runs only where the repository's deploy config asks for it:
+// Zettel's deploy hook runs for landings on main alone (runs_for: main),
+// and a repository whose config names no deploy hook never rolls out. The two
+// tests below are the two ways of being "half right": Zettel's local merge
+// landing in a parent workspace's worktree, and a deploy of hooks alone.
+// ---------------------------------------------------------------------------
+
+// ---------------------------------------------------------------------------
+// The non-Emacs-repo method: only pre/post prompts, never the Emacs-only
+// rebasing and tests tabs.
+// ---------------------------------------------------------------------------
+
+// ---------------------------------------------------------------------------
+// Boot recovery: a merge in flight across a restart is resumed or loudly
+// failed, never left stuck.
+// ---------------------------------------------------------------------------
+
+// ---------------------------------------------------------------------------
+// A missing brief file fails the step loudly.
+// ---------------------------------------------------------------------------
+
+// ---------------------------------------------------------------------------
+// The pre-prompt and post-prompt tabs: agentic, output-address parented, and
+// the post-prompt's failure never fails the run.
+// ---------------------------------------------------------------------------
+
+func TestPrePromptTabRunsUnderTheLeaseAndParentsItsRowsToItsTabNotTheRoot(t *testing.T) {
+	t.Parallel()
+	// Arrange: a configured before-merge prompt. THE MERGE RUNS TO ITS END
+	// INSIDE THE TEST: after the pre-prompt the merge goes on to its test gate,
+	// so the gate is a scripted pass and the test awaits the landing below.
+	// Ending at the pre-prompt left that work racing the test's teardown, and a
+	// gate with no script to run logged its refusal whenever it won the race.
+	repo := harness.NewRepo(t)
+	script := repo.TestAllScript()
+	script.SetExitCode(0)
+	script.SetStdout("daemon: passed in 1s\n")
+	repo.DeploysAsZettel()
+	d := harness.StartDaemon(t, harness.Opts{Timeout: harness.MergeChainTimeout})
+	repoRef := mergeRepositoryRef(t, d, repo)
+	f := mergeCreateChild(t, d, repoRef, "prepromptrepo", "do the feature", harness.PreDeployPrompts("run the setup script"))
+	root := f.watchRootFeed()
+
+	// Act: enqueue and answer the pre-prompt's own turn.
+	harness.CommitWork(t, f.ws.GetDir())
+	if _, err := d.Client().FinishWorkspace(d.Ctx(), connect.NewRequest(harness.FinishRequest(f.ws))); err != nil {
+		t.Fatalf("FinishWorkspace = error %v, want the deploy enqueued", err)
+	}
+	req := f.shim.ExpectStartTurn()
+	if req.GetOrigin() != mergeBeforeActionOrigin {
+		t.Fatalf("pre-prompt StartTurn.origin = %v, want PROMPT_ORIGIN_MERGE_BEFORE_ACTION", req.GetOrigin())
+	}
+
+	mergeRow := f.awaitRowInFeed(nil, "the merge bubble's head", func(row *frontendv1.FeedRow) bool {
+		return row.GetActivity().GetMerge() != nil
+	})
+	preTab := f.awaitRowInFeed(mergeRow.GetId(), "the pre-deploy hook tab, live", func(row *frontendv1.FeedRow) bool {
+		return row.GetMergeTab().GetHookPrompt() != nil && row.GetMergeTab().GetLabel().GetText() == "pre-deploy"
+	})
+
+	// Act: conclude the pre-prompt's turn.
+	pushConcludedTurn(f.shim, mainAgent, "pre-prompt-done")
+
+	// Assert: the turn's own concluded row is parented to the pre-deploy hook tab —
+	// the OUTPUT ADDRESS the lease's session was stamped with — never to root.
+	// The tab's content is the merge sub-feed's rows PARENTED to the tab row
+	// (feed.proto: "Content: sub-feed rows parented to this row") — a tab row
+	// is not itself a feed, so the concluded row is looked up on the bubble's
+	// sub-feed and its parent is what places it on the tab.
+	concluded := f.awaitRowInFeed(mergeRow.GetId(), "the pre-prompt turn's concluded row", func(row *frontendv1.FeedRow) bool {
+		return row.GetTurnEnded().GetConcluded() != nil
+	})
+	if concluded.GetParent().GetRow().GetValue() != preTab.GetId().GetValue() {
+		t.Fatalf("the pre-prompt turn's concluded row parent = %v, want the pre-deploy hook tab %v",
+			concluded.GetParent().GetRow(), preTab.GetId())
+	}
+	// Assert: THAT turn's terminal never rode the root feed. The workspace's
+	// own creation turn ended on root before the merge was ever enqueued, so
+	// the check is scoped to the pre-prompt turn's id rather than to every
+	// turn_ended row.
+	page, _ := f.openFeed(nil)
+	for _, row := range page.GetSuccess().GetRows() {
+		if row.GetTurnEnded() != nil && row.GetTurn().GetValue() == concluded.GetTurn().GetValue() {
+			t.Fatalf("the pre-prompt turn's concluded row rode the ROOT feed: %v, want it parented to the pre-deploy hook tab only", row)
+		}
+	}
+
+	// Assert: the tab itself settles.
+	settled := f.awaitRowInFeed(mergeRow.GetId(), "the pre-deploy hook tab, settled", func(row *frontendv1.FeedRow) bool {
+		return row.GetMergeTab().GetHookPrompt().GetSettled() != nil
+	})
+	if settled.GetMergeTab().GetHookPrompt().GetSettled().GetSucceeded() == nil {
+		t.Fatalf("pre-deploy hook tab settled = %v, want succeeded", settled.GetMergeTab().GetHookPrompt())
+	}
+
+	// Assert: the merge lands, so none of its work outlives the test.
+	awaitRow(t, f, root, "the merge's terminal push", isMergeTerminal)
+	d.AwaitLandingDeployed()
+}
+
+// ---------------------------------------------------------------------------
+// The displaced user turn: captured once at admission, resubmitted exactly
+// once at release, never resubmitted across a restart mid-merge.
+//
+// UNEXPRESSIBLE WITHOUT A HARNESS/PRODUCTION HOOK — see this suite's report.
+// Tracing internal/promptqueue/submit.go: a merge's own submission bypasses
+// the LEASE refusal for merge origins (applyLeasePolicy's mergeOrigin
+// special-case), but EVERY submission — the merge's own included, and
+// resubmitDisplaced's own Queue.Submit at release — still falls through to
+// the UNCONDITIONAL watcher.TurnInFlight() check just below it. So as long as
+// the displaced turn's own terminal frame was never pushed (which is what
+// keeps its DB row "open" for resubmitDisplaced's OpenTurns lookup to find),
+// every later Queue.Submit on that workspace — the conflict/tests-repair
+// brief, a configured pre/post prompt, AND resubmitDisplaced's own call — is
+// HELD behind it instead of dispatched, because TurnInFlight() is gated
+// unconditionally, with no merge-origin bypass. Pushing the turn's terminal
+// frame to unblock that clears TurnInFlight() but ALSO closes the turn's DB
+// row through the ordinary conclusion pipeline, removing it from OpenTurns —
+// so resubmitDisplaced then finds nothing to resubmit. The only state that is
+// simultaneously "open in the DB" (so OpenTurns finds it) and "not in flight"
+// (so Queue.Submit does not hold on it) is what a daemon CRASH produces: the
+// in-memory watcher is rebuilt empty on the new process while the turn's
+// durable row is left open — exactly what resubmitDisplaced's own doc comment
+// ("resubmitted EXACTLY ONCE... even across a daemon bounce") describes.
+//
+// Landing a crash deterministically inside the narrow window between
+// CaptureDisplaced and either (a) the merge's own next Queue.Submit or (b) a
+// CLEAN (no-conflict) run's near-instant finish() needs a pause point this
+// suite has no hook for — there is no test knob to freeze a merge run
+// mid-method, and a scripted conflict is the only park point this harness
+// offers, but reaching it requires the conflict brief's OWN Queue.Submit to
+// go through, which is exactly the call this scenario would leave held.
+// SECOND FINDING, 2026-09-02: the missing hook is NOT the only thing standing
+// in the way, and it is not the deeper one. THE BOUNCE-CROSSING RESUBMISSION
+// HAS NO PRODUCER. `wsm.Turn.Displaced` is WRITTEN by
+// internal/workspace/fleet_rollout.go's CaptureDisplaced and is read back by
+// NOTHING: grep the tree and the only non-test readers of the column are
+// wsm/turns.go's own scan and insert. internal/merge/recover.go re-enqueues an
+// interrupted merge and runs it again, but the second run's CaptureDisplaced
+// finds nothing in flight (the first run already KILLED the turn), so its
+// `r.displaced` is nil and terminal.go's resubmitDisplaced returns
+// immediately. A turn displaced by a merge that then crashes is marked
+// displaced in the database forever and is never put back.
+//
+// So a pause hook alone would only make the gap OBSERVABLE. Un-skipping this
+// test needs a PRODUCTION behavior first: a boot-time recovery that finds the
+// turns still marked displaced on a workspace whose merge lease did not
+// survive, resubmits each exactly once with
+// PROMPT_ORIGIN_MERGE_DISPLACED_TURN_RESUME, and clears the mark in the same
+// step so a second boot cannot double it. That is a behavior question for the
+// project lead, not something a test hook can paper over.
+//
+// BOTH BLOCKERS ARE GONE (2026-09-02). The behavior exists:
+// internal/merge/recover.go's recoverDisplaced sweeps every turn still marked
+// displaced at boot and puts it back exactly once, claiming each record
+// through wsm's conditional ClaimDisplacedTurn so the merge's own release and
+// the sweep can never both submit one turn. The hook exists too:
+// merge.Deps.PauseAfterCapture, nil in production, wired only from
+// ZETTEL_MERGE_PAUSE_AFTER_CAPTURE, holds a run in exactly the window a
+// crash has to land in.
+func TestADisplacedUserTurnIsResubmittedExactlyOnceAcrossADaemonBounce(t *testing.T) {
+	t.Parallel()
+	// Arrange / Act: displace a turn, crash inside the capture window, and
+	// bring a fresh daemon up on the same state root.
+	f, _, resubmit := displacedTurnAcrossABounce(t)
+
+	// Assert: the turn came back with the user's own words, under the resume
+	// origin, on a turn id of its own.
+	if got := text(resubmit.GetSaid()); got != displacedBounceText {
+		t.Fatalf("the resubmitted turn's StartTurn.said = %q, want the displaced turn's own text %q", got, displacedBounceText)
+	}
+	if resubmit.GetOrigin() != mergeDisplacedResumeOrigin {
+		t.Fatalf("the resubmitted turn's StartTurn.origin = %v, want PROMPT_ORIGIN_MERGE_DISPLACED_TURN_RESUME (%d)", resubmit.GetOrigin(), mergeDisplacedResumeOrigin)
+	}
+	// Assert: the mark is DOWN. A record still marked is one the next boot
+	// would put back a second time.
+	if n := f.d.DisplacedTurnCount(); n != 0 {
+		t.Fatalf("turns still marked displaced after the recovery = %d, want none", n)
+	}
+}
+
+// displacedBounceWarnings declares the records every daemon in this scenario
+// legitimately writes: see the call site in displacedTurnAcrossABounce.
+func displacedBounceWarnings(d *harness.Daemon) {
+	d.ExpectWarnings("daemon.merge.recover", "daemon.promptqueue.restore_holds")
+}
+
+// displacedBounceText is the user's own words, asserted end to end.
+const displacedBounceText = "keep going"
+
+// displacedTurnAcrossABounce stages the whole scenario: a user turn in flight
+// when a merge admits, a daemon killed inside the window between the capture
+// and everything that would close it, and a fresh daemon on the same state
+// root. It answers the fixture (rebound to the new daemon), that daemon, and
+// the resubmission's own StartTurn.
+//
+// THE CRASH LANDS BEFORE THE MERGE'S FIRST PROGRESS RECORD (the capture
+// precedes it), so the restart has no step to resume the merge at: it runs
+// again from the queue, and the displaced record -- which no resumed merge
+// owns -- is the boot sweep's to put back.
+func displacedTurnAcrossABounce(t *testing.T) (*fixture, *harness.Daemon, *shimv1.StartTurnRequest) {
+	t.Helper()
+	repo := harness.NewRepo(t)
+	script := repo.TestAllScript()
+	script.SetExitCode(0)
+	script.SetStdout("daemon: passed in 1s\n")
+	rendezvous := filepath.Join(t.TempDir(), "capture.rendezvous")
+	repo.DeploysAsZettel()
+	// A merge-spanning wait chains dozens of subprocesses; see harness.MergeChainTimeout.
+	d := harness.StartDaemon(t, harness.Opts{DurableState: true, Timeout: harness.MergeChainTimeout, ExtraEnv: []string{
+		"ZETTEL_MERGE_PAUSE_AFTER_CAPTURE=" + rendezvous,
+	}})
+	// The sweep covers every test; these declared records are evidence of the
+	// crash this test stages. A turn left in flight by a killed daemon is
+	// closed by the next boot (daemon.promptqueue.restore_holds) -- which is
+	// what the RESUBMITTED turn becomes when this test kills the daemon that
+	// received it -- and a daemon killed mid-merge leaves a merge the next
+	// boot recovers (daemon.merge.recover).
+	displacedBounceWarnings(d)
+	repoRef := mergeRepositoryRef(t, d, repo)
+	f := mergeCreateChild(t, d, repoRef, "displaced", "do the clean thing", nil)
+	f.submit(displacedBounceText, "k-displace-bounce", origin)
+	// No terminal frame is ever pushed for it: it is the workspace's in-flight
+	// turn when the merge admits, which is what CaptureDisplaced reads.
+	f.shim.ExpectStartTurn()
+	harness.CommitWork(t, f.ws.GetDir())
+	if _, err := d.Client().FinishWorkspace(d.Ctx(), connect.NewRequest(harness.FinishRequest(f.ws))); err != nil {
+		t.Fatalf("FinishWorkspace = error %v, want the deploy enqueued", err)
+	}
+	d.AwaitFileExists(rendezvous)
+	d.Kill()
+
+	repo.DeploysAsZettel()
+	// A merge-spanning wait chains dozens of subprocesses; see harness.MergeChainTimeout.
+	d2 := harness.StartDaemon(t, harness.Opts{StateDir: d.StateDir, Timeout: harness.MergeChainTimeout, ExtraEnv: []string{
+		"ZETTEL_LOCK_DIR=" + d.LockDir,
+	}})
+	displacedBounceWarnings(d2)
+	f.d = d2
+	// ExpectStartTurn BLOCKS for the next request, so this is the
+	// resubmission's own arrival rather than a race against the boot.
+	return f, d2, f.shim.ExpectStartTurn()
+}
+
+// ---------------------------------------------------------------------------
+// Conflicts: briefed exactly once per conflict commit; parked guidance lands
+// on the conflicted commit's subtab, never as a root-feed row.
+// ---------------------------------------------------------------------------
+
+// ---------------------------------------------------------------------------
+// UpdateMergeQueue: an unset repository means every repository; an unknown
+// one is refused.
+// ---------------------------------------------------------------------------
+
+// ---------------------------------------------------------------------------
+// The test gate: blast-radius suite selection and ANSI-painted output.
+// ---------------------------------------------------------------------------
+
+func TestTheTestsTabPaintsANSISpansFromTheScriptedOutput(t *testing.T) {
+	t.Parallel()
+	// Arrange: a daemon change, with a green ANSI escape in the scripted
+	// run's own output. Which suites the change's blast radius selects is
+	// incidental to what this test asserts (ANSI parsing, not suite
+	// selection) — internal/merge/suiteselect.go's rule table widening a
+	// daemon path to more than one suite must not break it.
+	f, d, repo, script := mergeCleanRepo(t)
+	script.SetExitCode(0)
+	script.SetStdout("\x1b[32mall green\x1b[0m\ndaemon: passed in 1s\n")
+	writeCommit(t, repo, f.ws.GetDir(), "modules/app/zettel/daemon/internal/merge/paint.go", "touched\n")
+
+	// THE FEED IS SUBSCRIBED BEFORE THE MERGE IS ENQUEUED. A landing tears the
+	// merged workspace's worktree down, and the feed resolves its log sink by
+	// stat-ing that directory -- so a subscription opened after the enqueue
+	// races the teardown and intermittently finds no such workspace to watch.
+	// Opening first is the rendezvous the assertion actually needs.
+	root := f.watchRootFeed()
+
+	// Act
+	if _, err := d.Client().FinishWorkspace(d.Ctx(), connect.NewRequest(harness.FinishRequest(f.ws))); err != nil {
+		t.Fatalf("FinishWorkspace = error %v, want the deploy enqueued", err)
+	}
+	mergeRow := awaitRow(t, f, root, "the merge's success", func(row *frontendv1.FeedRow) bool {
+		return row.GetActivity().GetMerge().GetSuccess() != nil
+	})
+	d.AwaitLandingDeployed()
+
+	// Assert: the settled tests tab carries the scripted run's output as
+	// DAEMON-PARSED paint spans — the client never sees the raw escape. This
+	// searches every selected suite's output rather than assuming a single
+	// suite named "daemon": how many suites the blast radius selects is not
+	// this test's concern, only that the ANSI escape was parsed into a span
+	// wherever it landed, and that no raw escape reached the wire on any of
+	// them.
+	// The gate runs the rule suites before the rest, both in one run, which
+	// settles once: the settled run whose suites hold a green span carries the
+	// scripted output.
+	carriesGreen := func(row *frontendv1.FeedRow) bool {
+		if row.GetMergeTab().GetTestsRun().GetSettled() == nil {
+			return false
+		}
+		for _, suite := range row.GetMergeTab().GetTestsRun().GetOutput().GetSuites() {
+			for _, span := range suite.GetOutput() {
+				if span.GetPaintClass() == "ansi-fg-green" && strings.Contains(span.GetText(), "all green") {
+					return true
+				}
+			}
+		}
+		return false
+	}
+	runRow := f.awaitRowInFeed(mergeRow.GetId(), "the settled run carrying the green span", carriesGreen)
+	for _, suite := range runRow.GetMergeTab().GetTestsRun().GetOutput().GetSuites() {
+		for _, span := range suite.GetOutput() {
+			if strings.ContainsAny(span.GetText(), "\x1b") {
+				t.Fatalf("a raw ANSI escape reached the wire: span = %+v, want the daemon to have parsed it", span)
+			}
+		}
+	}
+}
+
+// ---------------------------------------------------------------------------
+// The merge tab's narration is asserted by content.
+// ---------------------------------------------------------------------------
+
+// ---------------------------------------------------------------------------
+// The merge ledger holds the tab intervals. NO rpc serves it (grepped
+// modules/app/zettel/proto and internal/wsm/mergeledger.go); it is
+// persisted only in the workspace state database's merge_tab_intervals table,
+// so this test reads it directly with harness.WithDB, ONLY AFTER stopping the
+// daemon, per that helper's own documented contract.
+// ---------------------------------------------------------------------------
+
+// ---------------------------------------------------------------------------
+// merge-prefixed helpers (this suite's own; never shared).
+// ---------------------------------------------------------------------------
+
+// mergeConflictRepairOrigin and mergeTestRepairOrigin are the two merge
+// briefing origins conversation/v1/prompt_origin.proto names.
+const (
+	mergeConflictRepairOrigin  = 22 // PROMPT_ORIGIN_MERGE_CONFLICT_REPAIR
+	mergeTestRepairOrigin      = 23 // PROMPT_ORIGIN_MERGE_TEST_REPAIR
+	mergeBeforeActionOrigin    = 24 // PROMPT_ORIGIN_MERGE_BEFORE_ACTION
+	mergeAfterActionOrigin     = 25 // PROMPT_ORIGIN_MERGE_AFTER_ACTION
+	mergeDisplacedResumeOrigin = 26 // PROMPT_ORIGIN_MERGE_DISPLACED_TURN_RESUME
+)
+
+// mergeRepositoryRef registers a repository's main worktree and reads back
+// the daemon-minted RepositoryRef from the roster — the echo token
+// CreateWorkspace takes back.
+func mergeRepositoryRef(t *testing.T, d *harness.Daemon, repo *harness.Repo) *workspacev1.RepositoryRef {
+	t.Helper()
+	harness.Register(t, d, repo.Dir)
+	roster := d.WatchRoster()
+	got := awaitRoster(t, d, roster, "the repository's roster section", func(r *frontendv1.RosterPush) bool {
+		return mergeFindRepoKey(r, repo.Dir) != nil
+	})
+	ref := mergeFindRepoKey(got, repo.Dir)
+	if ref == nil {
+		t.Fatalf("no roster repository section for %s", repo.Dir)
+	}
+	return ref
+}
+
+// mergeFindRepoKey finds a repository section by its worktree.
+//
+// A repository is keyed by its COMMON DIR -- registration derives it from git
+// and it is `<worktree>/.git` for an ordinary checkout -- so a worktree's
+// section is found under either spelling rather than the worktree's alone.
+func mergeFindRepoKey(r *frontendv1.RosterPush, dir string) *workspacev1.RepositoryRef {
+	for _, s := range r.GetWorkspaces().GetRepository().GetSpaces() {
+		switch spaceKey(s).GetDir() {
+		case dir, filepath.Join(dir, ".git"):
+			return spaceKey(s)
+		}
+	}
+	return nil
+}
+
+// mergeCreateChild creates a top-level child workspace in a repository via
+// CreateWorkspace (recording real layout facts), waits for its fake shim to
+// spawn, and concludes its initial turn so the workspace starts idle.
+func mergeCreateChild(t *testing.T, d *harness.Daemon, repoRef *workspacev1.RepositoryRef, name, prompt string, hooks *zettelv1.CreateWorkspaceDeployHooks) *fixture {
+	t.Helper()
+	resp, err := d.Client().CreateWorkspace(d.Ctx(), connect.NewRequest(&zettelv1.CreateWorkspaceRequest{
+		Originator:    &zettelv1.WorkspaceOriginator{Originator: &zettelv1.WorkspaceOriginator_UserOrWorkspace{UserOrWorkspace: &zettelv1.WorkspaceOriginatorUserOrWorkspace{}}},
+		Repository:    repoRef,
+		Requester:     harness.User(),
+		ContextOrigin: harness.Fresh(),
+		Form: &zettelv1.CreateWorkspaceRequest_Standard{Standard: &zettelv1.CreateWorkspaceStandard{
+			Relationship:  harness.Peer(),
+			InitialPrompt: said(prompt),
+			Name:          strPtr(name),
+			DeployHooks:   hooks,
+		}},
+	}))
+	if err != nil {
+		t.Fatalf("CreateWorkspace(%s) = error %v, want a success", name, err)
+	}
+	ws := resp.Msg.GetSuccess().GetWorkspace()
+	if ws.GetId() == "" {
+		t.Fatalf("CreateWorkspace(%s) = %v, want a success carrying a workspace ref", name, resp.Msg)
+	}
+	shim := d.Shim(ws)
+	shim.ExpectStartSession()
+	shim.ExpectStartTurn()
+	// The fake records StartTurn on ARRIVAL; the terminal frame must not be
+	// pushed until the daemon has the turn OPEN, or the terminal names no turn
+	// and everything waiting on that turn's end waits forever.
+	d.AwaitWorkspaceLogOperationCount(ws.GetDir(), harness.OpTurnOpened, 1)
+	pushConcludedTurn(shim, mainAgent, name+"-initial")
+	// The initial prompt asked the new workspace's agent for its summary, and
+	// the agent sets it as it answers, so the prompts a test sends next carry
+	// only their own words.
+	harness.SetSummary(t, d, ws, harness.SeededLongSummary, harness.SeededShortSummary)
+	// A created workspace is an OPENED one, so all three connectivity hops are
+	// up (daemon.md invariant 11): without the two client streams its footer
+	// reads disconnected, which outranks every merge substatus.
+	return &fixture{d: d, ws: ws, shim: shim, t: t,
+		host: d.WatchHost(ws), web: d.WatchWeb(ws)}
+}
+
+// mergeBranchOf is the branch a mergeCreateChild workspace checked out —
+// its directory's basename, since Name was passed as the branch name.
+func mergeBranchOf(t *testing.T, ws *workspacev1.WorkspaceRef) string {
+	t.Helper()
+	return filepath.Base(ws.GetDir())
+}
+
+// TestAMergeOverATurnWithDetachedWorkEndsOnlyTheTurnAndWaitsForTheWork covers
+// the rule that an interrupt ends only the synchronous turn, at the merge's
+// admission. The displaced turn has a background subagent running: the merge
+// ends the turn with an UNFORCED KillTurn, stops nothing detached, and waits
+// for the workspace to fall free before it drives the session. Only once the
+// subagent settles does the merge proceed, land, and put the displaced turn
+// back exactly once.
+func TestAMergeOverATurnWithDetachedWorkEndsOnlyTheTurnAndWaitsForTheWork(t *testing.T) {
+	t.Parallel()
+	// Arrange: a clean self-repo merge target whose running turn spawned a
+	// background subagent that is still live.
+	f, d, _, script := mergeCleanRepo(t)
+	script.SetExitCode(0)
+	script.SetStdout("daemon: passed in 1s\n")
+	workspaceLog := harness.WorkspaceLogPath(f.ws.GetDir(), "daemon")
+	f.submit("keep going", "k-displace-detached", origin)
+	f.shim.ExpectStartTurn()
+	f.shim.PushAgentFrame(mainAgent, activityFrame(mainAgent, ftSubagentSpawn("toolu-1", "toolu-1", "sweep the tree")))
+	f.shim.PushAgentFrame(mainAgent, detachedWorkFrame(mainAgent, movedSubagent("toolu-1")))
+	d.AwaitLogRecord(workspaceLog, "the live subagent", func(r harness.LogRecord) bool {
+		agents, ok := r.Context["agents"].(float64)
+		return r.Operation == "daemon.sessionwatcher.live_work" && ok && agents == 1
+	})
+	beforeMerge := f.shim.Count(harness.RPCStartTurn)
+
+	// Act: the merge admits over the running turn, and is seen waiting on the
+	// live subagent before the subagent settles.
+	harness.CommitWork(t, f.ws.GetDir())
+	if _, err := d.Client().FinishWorkspace(d.Ctx(), connect.NewRequest(harness.FinishRequest(f.ws))); err != nil {
+		t.Fatalf("FinishWorkspace = error %v, want the deploy enqueued", err)
+	}
+	killReq := f.shim.ExpectKillTurn()
+	d.AwaitLogRecord(workspaceLog, "the merge waiting for the workspace to fall free", func(r harness.LogRecord) bool {
+		return r.Operation == "daemon.merge.await_free" && strings.HasPrefix(r.Message, "the merge waits")
+	})
+	stopsWhileWaiting := f.shim.Count(harness.RPCStopBash) + f.shim.Count(harness.RPCUpdateAgent)
+	startsWhileWaiting := f.shim.Count(harness.RPCStartTurn)
+	f.shim.PushAgentFrame("toolu-1", activityFrame("toolu-1", ftSubagentSettled("sub-unit-9", "toolu-1")))
+	resubmit, turns := f.shim.ExpectStartTurnWithCount()
+
+	// Assert
+	if killReq.GetForce() {
+		t.Fatal("the displaced turn's KillTurn was forced, want an unforced kill that spares its detached work")
+	}
+	if stopsWhileWaiting != 0 {
+		t.Fatalf("the merge issued %d stop(s) to detached work, want none", stopsWhileWaiting)
+	}
+	if startsWhileWaiting != beforeMerge {
+		t.Fatalf("StartTurns while the merge waited = %d, want %d: nothing drives the session until it falls free", startsWhileWaiting, beforeMerge)
+	}
+	if turns != beforeMerge+1 {
+		t.Fatalf("StartTurn count once the resubmission arrived = %d, want exactly %d", turns, beforeMerge+1)
+	}
+	if got := text(resubmit.GetSaid()); got != "keep going" {
+		t.Fatalf("the resubmitted turn's StartTurn.said = %q, want the displaced turn's own text %q", got, "keep going")
+	}
+	if resubmit.GetOrigin() != mergeDisplacedResumeOrigin {
+		t.Fatalf("the resubmitted turn's StartTurn.origin = %v, want PROMPT_ORIGIN_MERGE_DISPLACED_TURN_RESUME", resubmit.GetOrigin())
+	}
+}
+
+// ---------------------------------------------------------------------------
+// The prompt-bubble-height sequence (2026-09-28, lease c8a3a664006f46c1): a
+// gate that cannot run, the park it answers with at once, a user prompt the
+// parked merge delivers and answers, the dequeue that releases everything,
+// and the next merge in the repository landing. Before the fix the park
+// swallowed the first prompt, left nothing to receive the second, and held
+// the repository's queue until the daemon restarted.
+// ---------------------------------------------------------------------------
+
+// TestAQueuedMergeWhoseSessionParksAtItsColdGateKeepsItsPlaceInTheQueue pins
+// the cold gate's keeping of a queued merge: a merge whose session went cold
+// stays in the queue at its place, skipped until the gate is passed, rather
+// than leaving it.
+func TestAQueuedMergeWhoseSessionParksAtItsColdGateKeepsItsPlaceInTheQueue(t *testing.T) {
+	t.Parallel()
+	// Arrange: behind waits in line; the daemon restarts, and behind's
+	// resume is scripted cold.
+	_, behind, _, d := mergeBlockedQueueFixture(t)
+	// The sweep covers every test; the declared records are evidence of the restart under test.
+	expectSessionKillRecords(d)
+	// PAUSED, so nothing the restart cuts can let behind run before its
+	// session comes up: a paused queue advances nothing.
+	if resp, err := d.Client().UpdateMergeQueue(d.Ctx(), connect.NewRequest(&zettelv1.UpdateMergeQueueRequest{Requester: harness.User(),
+		Action: &zettelv1.UpdateMergeQueueRequest_Pause{Pause: &zettelv1.UpdateMergeQueuePause{}},
+	})); err != nil || resp.Msg.GetError() != nil {
+		t.Fatalf("UpdateMergeQueue(pause) = %v, %v, want the queue paused", resp, err)
+	}
+	if _, err := d.Client().UpdateShutdownSchedule(d.Ctx(), connect.NewRequest(&zettelv1.UpdateShutdownScheduleRequest{
+		Action: &zettelv1.UpdateShutdownScheduleRequest_Now{Now: &zettelv1.UpdateShutdownScheduleNow{
+			Reason: drainReasonOperator("the restart under test"),
+		}},
+	})); err != nil {
+		t.Fatalf("UpdateShutdownSchedule{now} = %v, want the immediate shutdown accepted", err)
+	}
+	d.AwaitExit()
+	d.WriteShimProfile(behind.ws.GetDir(), harness.ShimProfile{ColdOnResume: &harness.ShimColdFacts{
+		ContextTokens: 160210, LastRequestAtMS: 1_700_000_000_000, RequestedModel: "opus", CacheTTLMS: 300_000,
+	}})
+
+	// Act: the successor boots, and a prompt revives behind's session, which
+	// the daemon parked when its merge was queued; the session comes up
+	// parked at its cold gate. The prompt is a question, because an imperative
+	// prompt steps the waiting merge off its queue (CausePromptStepAside),
+	// which is not the place-keeping under test.
+	d2 := harness.StartDaemon(t, d.SuccessorOpts())
+	d2.DefaultConfigDir = d.DefaultConfigDir
+	roster := d2.WatchRoster()
+	(&fixture{d: d2, ws: behind.ws, t: t}).submit("are you awake?", "wake-behind", conversationv1.PromptOrigin_PROMPT_ORIGIN_WEBAPP_USER_SENT)
+
+	// Assert: the merge kept its place in the queue, and the keeping is
+	// recorded at INFO.
+	d2.AwaitWorkspaceLogRecordInState("the cold gate keeping the merge's place", func(r harness.LogRecord) bool {
+		return r.Level == "info" && r.Operation == "daemon.merge.cold_gate" && r.Context["workspace"] == behind.ws.GetId()
+	})
+	awaitRoster(t, d2, roster, "the cold workspace still in the queue", func(r *frontendv1.RosterPush) bool {
+		row := rosterRow(r, behind.ws.GetId())
+		return row != nil && row.GetMergeQueued() != nil
+	})
+}
+
+// leftForMerged reports whether PUSH has taken WS out of its streams into
+// the Recently Merged summary, and its merged page draws it as OK says.
+func leftForMerged(t *testing.T, d *harness.Daemon, push *frontendv1.RosterPush, ws string, ok func(*frontendv1.RosterRow) bool) bool {
+	t.Helper()
+	if rosterRow(push, ws) != nil || push.GetRecentlyMerged().GetHeader().GetCount().GetWorkspaces() == 0 {
+		return false
+	}
+	row := mergedRowOf(t, d, ws)
+	return row != nil && ok(row)
+}

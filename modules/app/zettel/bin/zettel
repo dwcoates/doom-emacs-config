@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# zettel — the agent API's front door: the serving daemon's CLI.
+#
+# Every Zettel skill that calls the agent API carries a relative symlink
+# to this file (`skills/<skill>/zettel`), and the skill names the INSTALLED
+# link (`~/.claude/skills/<skill>/zettel`). The installed skill links into
+# the main checkout, so the call always runs the main checkout's build of the
+# daemon, never a worktree's older one.
+#
+# ZETTEL_ZETTELD names another binary (the tests' fake).
+set -uo pipefail
+
+MODULE_DIR="$(cd "$(dirname "$(realpath "${BASH_SOURCE[0]}")")/.." && pwd -P)"
+BIN="${ZETTEL_ZETTELD:-$MODULE_DIR/daemon/bin/zettel}"
+
+if [ ! -x "$BIN" ]; then
+    echo "zettel: $BIN is not built; build it with /zettel-runtime build" >&2
+    exit 2
+fi
+exec "$BIN" "$@"

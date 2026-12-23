@@ -1,0 +1,53 @@
+/* The sidebar page (host/sidebar-page.ts): the workspaces rail filling a web
+   view of its own, in an Emacs window at the frame's left edge that runs the
+   frame's whole height. The page is the webapp's own bundle at `?sidebar=1`,
+   so the workspace page's stylesheet applies here too; these rules, under the
+   page's root class, put its page-level layout back to a plain full-window
+   box and make the rail fill it.
+
+   THE RAIL FILLS ITS WINDOW (owner, 2026-10-31): it no longer floats over a
+   feed, so it has no inset, rounding or lift of its own. The Emacs window's
+   edge is its edge. */
+html.zettel-sidebar,
+html.zettel-sidebar body {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--sidebar-ground);
+}
+
+html.zettel-sidebar body {
+  display: block;
+}
+
+html.zettel-sidebar #ws-sidebar {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+/* THE VERSION'S TINT (sidebar/notices.ts): what the sidebar recorded since it
+   started, in a subtle shade of the theme's own status colors, mixed most of
+   the way into the rail's ground as the untinted version is. */
+html.zettel-sidebar #ws-sidebar .sb-version.notices-ok {
+  color: color-mix(in srgb, var(--ok) 45%, var(--sidebar-base));
+}
+html.zettel-sidebar #ws-sidebar .sb-version.notices-warn {
+  color: color-mix(in srgb, var(--async) 55%, var(--sidebar-base));
+}
+html.zettel-sidebar #ws-sidebar .sb-version.notices-error {
+  color: color-mix(in srgb, var(--err) 55%, var(--sidebar-base));
+}
+
+/* AN OPEN ROW'S PANEL, ITS VERB MENU AND THE VERSION'S MEMORY POPUP ARE DRAWN OVER THE
+   FEED, by the shown page (host/sidebar-popups.ts): this window ends at the feed's
+   edge, so the rail's own copy stays undrawn and only hands its contents
+   over. */
+html.zettel-sidebar #ws-sidebar .ws.open > .detail,
+html.zettel-sidebar #ws-sidebar .detail.sb-memory.open,
+html.zettel-sidebar #ws-sidebar .ws > .sb-menu {
+  display: none;
+}

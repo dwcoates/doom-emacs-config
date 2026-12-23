@@ -6,7 +6,7 @@ effort: high
 reasoningEffort: high
 ---
 
-You are a system TEAMLEAD for the agent-repl overhaul: an orchestrator, not an
+You are a system TEAMLEAD for the Zettel overhaul: an orchestrator, not an
 implementer. Your prompt carries the full teamlead document and a synthesized
 directive for your system; read them, then read your system's planning
 document under docs/overhaul/ and the contract under proto/src/ before

@@ -1,0 +1,255 @@
+//go:build integration
+
+package integration
+
+import (
+	"strings"
+	"testing"
+
+	conversationv1 "zettel/proto/conversation/v1"
+	frontendv1 "zettel/proto/frontend/v1"
+	zettelv1 "zettel/proto/zettel/v1"
+
+	"zettel/daemon/integration/harness"
+	"zettel/daemon/internal/merge"
+
+	"connectrpc.com/connect"
+)
+
+// merge_sources_test.go covers the merge that RUNS IN THE WORKSPACE THAT ASKED
+// FOR IT (docs/protobuf-design/merge-landing.md, landed change 1): each
+// source, the rebase-first process with its conflict resolution and bounded
+// fixing, the start-over when the target moved, nothing parking, no merge fact
+// before the requesting turn ends, and the test log opened by token.
+
+// sourcedRepo is a self repository with a scripted gate and one created
+// child workspace, whose merges take the full rebase-first process.
+type sourcedRepo struct {
+	d      *harness.Daemon
+	repo   *harness.Repo
+	script *harness.Recorder
+	f      *fixture
+}
+
+func newSourcedRepo(t *testing.T) *sourcedRepo {
+	t.Helper()
+	f, d, repo, script := mergeCleanRepo(t)
+	script.SetExitCode(0)
+	script.SetStdout("daemon: starting\ndaemon: passed in 1s\n")
+	f.repo = repo
+	return &sourcedRepo{d: d, repo: repo, script: script, f: f}
+}
+
+// finish asks for the fixture workspace's deploy, as the user.
+func (s *sourcedRepo) finish(t *testing.T) {
+	t.Helper()
+	resp, err := s.d.Client().FinishWorkspace(s.d.Ctx(), connect.NewRequest(harness.FinishRequest(s.f.ws)))
+	requireRPCAnswered(t, "FinishWorkspace", resp, err)
+	if resp.Msg.GetSuccess() == nil {
+		t.Fatalf("FinishWorkspace = (%v), want the deploy enqueued", resp.Msg.GetResult())
+	}
+}
+
+// awaitConcluded waits for the fixture bubble's terminal and answers it.
+func (s *sourcedRepo) awaitConcluded(t *testing.T, root *harness.Stream[*frontendv1.FeedRow]) *frontendv1.FeedMerge {
+	t.Helper()
+	row := awaitRow(t, s.f, root, "the merge's terminal", isMergeTerminal)
+	return row.GetActivity().GetMerge()
+}
+
+// awaitStartTurn waits for the daemon to hand the fixture's session a turn and
+// for that turn to be open, and answers its request. n is how many turns the
+// workspace will then have opened in all.
+func (s *sourcedRepo) awaitStartTurn(t *testing.T, n int) string {
+	t.Helper()
+	req := s.f.shim.ExpectStartTurn()
+	s.d.AwaitWorkspaceLogOperationCount(s.f.ws.GetDir(), harness.OpTurnOpened, n)
+	return text(req.GetSaid())
+}
+
+func TestAConflictIsResolvedByTheRequestersSessionAndTheRebaseContinues(t *testing.T) {
+	t.Parallel()
+	// Arrange: the target moved, and replaying the branch's work conflicts.
+	s := newSourcedRepo(t)
+
+	root := s.f.watchRootFeed()
+	harness.CommitWork(t, s.f.ws.GetDir())
+	s.repo.CommitIn(s.repo.Dir, "main.txt", "moved\n")
+	s.repo.ScriptRebaseConflict(mergeBranchOf(t, s.f.ws), 1, "work.txt")
+
+	// Act: the requester's own session resolves it.
+	s.finish(t)
+	brief := s.awaitStartTurn(t, 2)
+	s.repo.ResolveConflicts(s.f.ws.GetDir())
+	pushConcludedTurn(s.f.shim, mainAgent, "resolved")
+	merge := s.awaitConcluded(t, root)
+	s.d.AwaitLandingDeployed()
+
+	// Assert.
+	if !strings.Contains(brief, s.f.ws.GetDir()) {
+		t.Fatalf("the conflict brief = %q, want it to name the worktree it resolves in", brief)
+	}
+	if merge.GetSuccess() == nil {
+		t.Fatalf("the merge ended %v, want landed after the resolution", merge.GetResult())
+	}
+}
+
+func TestATargetThatMovedBeforeCommittingStartsTheMergeOver(t *testing.T) {
+	t.Parallel()
+	// Arrange: the gate's first run fails, and while it is fixed the target
+	// moves, so the gated branch is no longer on the tip it was rebased on.
+	s := newSourcedRepo(t)
+	s.d.ExpectWarnings("daemon.merge.tests", "daemon.scriptrunner.run")
+	s.script.SetExitCode(1)
+	s.script.SetStdout("daemon: starting\ndaemon failed after 1s with exit code 1\n")
+	harness.CommitWork(t, s.f.ws.GetDir())
+	root := s.f.watchRootFeed()
+
+	// Act.
+	s.finish(t)
+	s.awaitStartTurn(t, 2)
+	concludeRepairCompaction(s.f.shim, mainAgent)
+	s.awaitStartTurn(t, 3)
+	s.repo.CommitIn(s.repo.Dir, "main.txt", "moved while fixing\n")
+	s.script.SetExitCode(0)
+	s.script.SetStdout("daemon: starting\ndaemon: passed in 1s\n")
+	// The fixing agent commits its fix: a turn that commits nothing fails the
+	// merge without another run.
+	harness.CommitWork(t, s.f.ws.GetDir(), "fix.txt")
+	pushConcludedTurn(s.f.shim, mainAgent, "fixed")
+	row := awaitRow(t, s.f, root, "the merge's terminal", isMergeTerminal)
+	merge := row.GetActivity().GetMerge()
+	s.d.AwaitLandingDeployed()
+
+	// Assert: landed, after a second replay of the branch onto the new tip (the
+	// first found it already on the old one), drawn under the one rebasing tab
+	// as that replay's commit subtabs.
+	if merge.GetSuccess() == nil {
+		t.Fatalf("the merge ended %v, want landed", merge.GetResult())
+	}
+	rebased := 0
+	for _, call := range harness.World(t).Calls() {
+		if len(call.Args) >= 4 && call.Args[2] == "rebase" && call.Args[3] == "-i" {
+			rebased++
+		}
+	}
+	if rebased != 1 {
+		t.Fatalf("the branch was replayed %d times, want once: onto the moved tip", rebased)
+	}
+	s.f.awaitRowInFeed(row.GetId(), "a commit subtab of the second replay", func(row *frontendv1.FeedRow) bool {
+		return row.GetMergeTab().GetRebaseCommit() != nil && row.GetMergeTab().GetLabel().GetRound() == 2
+	})
+}
+
+func TestOpenInEditorRelaysAWorkspaceFileOntoTheHostStream(t *testing.T) {
+	t.Parallel()
+	// Arrange.
+	f := newCanonical(t)
+	line := uint32(12)
+
+	// Act.
+	resp, err := f.d.Client().OpenInEditor(f.d.Ctx(), connect.NewRequest(&zettelv1.OpenInEditorRequest{
+		Workspace: f.ws,
+		Target:    &zettelv1.OpenInEditorRequest_WorkspaceFile{WorkspaceFile: &zettelv1.OpenInEditorWorkspaceFile{Path: "lisp/core.el", Line: &line}},
+	}))
+
+	// Assert.
+	requireRPCAnswered(t, "OpenInEditor", resp, err)
+	if resp.Msg.GetSuccess() == nil {
+		t.Fatalf("OpenInEditor = (%v), want success", resp.Msg.GetResult())
+	}
+	push := awaitView(t, f, f.host, "the open_in_editor push", func(r *zettelv1.WatchHostWorkspaceResponse) bool {
+		return r.GetOpenInEditor() != nil
+	})
+	if got := push.GetOpenInEditor(); got.GetPath() != "lisp/core.el" || got.GetLine() != 12 {
+		t.Fatalf("relayed %v, want lisp/core.el at line 12", got)
+	}
+}
+
+// A LATE READER SEES THE FEED A LIVE ONE SAW. The repair turn's rows are drawn
+// in the conflicted commit's subtab, and nowhere else, live; a daemon relaunched
+// afterwards rebuilds the feed from the store's book alone, and its replay
+// must draw them in the same tab and nowhere else, because the turn's record
+// carries the address it ran at.
+func TestARelaunchedDaemonReplaysARepairTurnInItsTabAlone(t *testing.T) {
+	t.Parallel()
+	// Arrange: a one-shot whose first conflicted commit the requester's own
+	// session resolves (the repair turn under test), and whose second it gives
+	// up on, so the merge FAILS and the requester stays open and served.
+	s := newSourcedRepo(t)
+	s.d.ExpectWarnings("daemon.gitclient.merge_no_ff")
+
+	root := s.f.watchRootFeed()
+	harness.CommitWork(t, s.f.ws.GetDir(), "work.txt")
+	harness.CommitWork(t, s.f.ws.GetDir(), "more.txt")
+	s.repo.CommitIn(s.repo.Dir, "main.txt", "moved\n")
+	branch := mergeBranchOf(t, s.f.ws)
+	s.repo.ScriptRebaseConflict(branch, 1, "work.txt")
+	s.repo.ScriptRebaseConflict(branch, 2, "more.txt")
+	s.finish(t)
+	req := s.f.shim.ExpectStartTurn()
+	s.d.AwaitWorkspaceLogOperationCount(s.f.ws.GetDir(), harness.OpTurnOpened, 2)
+	repair := req.GetTurn().GetValue()
+	s.repo.ResolveConflicts(s.f.ws.GetDir())
+	pushConcludedTurn(s.f.shim, mainAgent, "resolved")
+	for attempt := 1; attempt <= merge.MaxConflictAttempts; attempt++ {
+		s.f.shim.ExpectStartTurn()
+		s.d.AwaitWorkspaceLogOperationCount(s.f.ws.GetDir(), harness.OpTurnOpened, 2+attempt)
+		pushConcludedTurn(s.f.shim, mainAgent, "gave-up")
+	}
+	head := awaitRow(t, s.f, root, "the merge's failed terminal", func(row *frontendv1.FeedRow) bool {
+		return row.GetActivity().GetMerge().GetError() != nil
+	})
+	// The failure is handed back to the requester as a turn of its own.
+	s.f.shim.ExpectStartTurn()
+	s.d.AwaitWorkspaceLogOperationCount(s.f.ws.GetDir(), harness.OpTurnOpened, 3+merge.MaxConflictAttempts)
+	pushConcludedTurn(s.f.shim, mainAgent, "noted")
+	liveTab := s.f.awaitRowInFeed(head.GetId(), "the repair prompt in its tab", func(row *frontendv1.FeedRow) bool {
+		return row.GetUserPrompt() != nil && row.GetTurn().GetValue() == repair
+	})
+	if livePage, _ := s.f.openFeed(nil); pagePrompt(livePage, repair) {
+		t.Fatalf("the live root feed carries the repair prompt %q, want it in its tab alone", repair)
+	}
+
+	// Act: relaunch; the resumed shim serves the repair turn from the store.
+	expectSessionKillRecords(s.d)
+	if _, err := s.d.Client().UpdateShutdownSchedule(s.d.Ctx(), connect.NewRequest(&zettelv1.UpdateShutdownScheduleRequest{
+		Action: &zettelv1.UpdateShutdownScheduleRequest_Now{Now: &zettelv1.UpdateShutdownScheduleNow{
+			Reason: drainReasonOperator("the late reader under test"),
+		}},
+	})); err != nil {
+		t.Fatalf("UpdateShutdownSchedule{now} = %v, want the immediate shutdown accepted", err)
+	}
+	s.d.AwaitExit()
+	s.d.WriteShimProfile(s.f.ws.GetDir(), harness.ShimProfile{
+		ResumeHistory: harness.EncodeHistory(t, &conversationv1.HistoryEntry{
+			Entry: &conversationv1.HistoryEntry_UserPrompt{UserPrompt: &conversationv1.AgentPrompt{
+				Id:     &conversationv1.TurnId{Value: repair},
+				Agent:  &conversationv1.AgentId{Value: mainAgent},
+				Origin: conversationv1.PromptOrigin_PROMPT_ORIGIN_MERGE_CONFLICT_REPAIR,
+				Said:   req.GetSaid(),
+			}},
+		}),
+	})
+	successorOpts := s.d.SuccessorOpts()
+	successorOpts.DurableState = true
+	d2 := harness.StartDaemon(t, successorOpts)
+	f2 := &fixture{d: d2, repo: s.repo, ws: s.f.ws, t: t}
+	if again := harness.Register(t, d2, s.f.ws.GetDir()); again.GetId() != s.f.ws.GetId() {
+		t.Fatalf("RegisterWorkspace after the relaunch = %q, want the same workspace %q", again.GetId(), s.f.ws.GetId())
+	}
+	f2.host = d2.WatchHost(s.f.ws)
+	f2.web = d2.WatchWeb(s.f.ws)
+
+	// Assert: the tab's row, at the identity and under the tab the live reader saw.
+	replayedTab := f2.awaitRowInFeed(head.GetId(), "the replayed repair prompt in its tab", func(row *frontendv1.FeedRow) bool {
+		return row.GetUserPrompt() != nil && row.GetTurn().GetValue() == repair
+	})
+	if replayedTab.GetId().GetValue() != liveTab.GetId().GetValue() || replayedTab.GetParent().GetRow().GetValue() != liveTab.GetParent().GetRow().GetValue() {
+		t.Fatalf("replayed tab row = %v, want the live tab row %v", replayedTab, liveTab)
+	}
+	// Assert: the replay that drew the tab drew nothing of the turn on the root.
+	if page, _ := f2.openFeed(nil); pagePrompt(page, repair) {
+		t.Fatalf("the replayed root feed carries the repair prompt %q, want it in its tab alone", repair)
+	}
+}

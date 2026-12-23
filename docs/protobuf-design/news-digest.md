@@ -4,7 +4,7 @@
 
 A daily digest of Claude news and announcements — new features, and
 especially announced deprecations and changes to the Claude Agent SDK that
-agent-repl's backend runs on (e.g. removed support, or a move from
+Zettel's backend runs on (e.g. removed support, or a move from
 subscription to API-only billing) — made by the daemon on a reliable daily
 cadence that survives restarts and crashes, condensed by a Sonnet model, and
 drawn as a large, sleek overlay over the feed in every webview until it is
@@ -35,7 +35,7 @@ changed text is condensed):
   policy / feature / release / incident — backend ranked first and drawn as
   a warning), items (title, summary, optional effective date, links), and
   the per-source read outcome.
-- `agentrepl.v1.WatchDaemonResponse.news_digest = 9` →
+- `zettel.v1.WatchDaemonResponse.news_digest = 9` →
   `NewsDigestStanding { shown | none }`, standing state replayed to late
   subscribers, webview streams only.
 - `DismissNewsDigest(id)` → takes it down in every webview;
@@ -60,7 +60,7 @@ changed text is condensed):
 ## Addendum: "Since last week" (owner, 2026-10-06)
 
 Problem: a digest of the past seven days' digests holding ONLY what changed,
-or was announced to change, that could regress agent-repl (API/SDK breaking
+or was announced to change, that could regress Zettel (API/SDK breaking
 changes, deprecations, removals, changed defaults or behavior of the Agent
 SDK, Claude Code CLI or Messages API; pricing, billing, plan, usage-limit or
 rate-limit changes; auth, login or account changes; model retirements or
@@ -76,7 +76,7 @@ Landed contract (`news_digest.proto`):
   `NewsDigestRiskItem { NewsDigestItem item; NewsDigestRiskReason reason }`
   — the item is drawn as any section's item (its `effective` carries an
   announced future date), the reason is the one-line why, naming what in
-  agent-repl it touches.
+  Zettel it touches.
 - `NewsDigestWeekQuiet { text }`: nothing regressive is TOLD, never left to
   silence. The daemon composes the text, and names the span it covers when
   its record of digests began inside the week.
@@ -87,7 +87,7 @@ Landed contract (`news_digest.proto`):
 Decisions:
 
 - Classification at the source: the condensing call marks each item that
-  could regress agent-repl with a one-line `risk` reason; the per-run
+  could regress Zettel with a one-line `risk` reason; the per-run
   sections on the wire are unchanged.
 - Retention: every run's items are kept in wsm with their run's end and
   their mark; rows older than 14 days are pruned by each run that keeps

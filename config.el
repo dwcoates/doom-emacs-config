@@ -218,7 +218,7 @@
   (add-to-list 'hl-todo-keyword-faces '("PRREVIEW" . "#7cb8bb")))
 
 (after! vterm
-  ;; `:actions' points at the agent-repl sibling-popup display fn so
+  ;; `:actions' points at the zettel sibling-popup display fn so
   ;; the bottom vterm popup opens under the composer, never under the
   ;; sidebar, when the agent panels are open; when they are closed the
   ;; fn falls back to the standard `:side 'bottom' frame-wide popup.
@@ -370,23 +370,23 @@
   (advice-add '+ivy/project-compile :after #'DWC--add-command-to-projectile-history))
 
 ;; Workspace/persp policy configuration (+workspaces-switch-project-function
-;; and the persp-mode session/buffer settings) moved into the agent-repl
+;; and the persp-mode session/buffer settings) moved into the Zettel
 ;; module's workspace.el, which owns the persp boundary.
 
 ;; Meta+<numeral> workspace switching lives in
-;; `modules/app/agent-repl/lisp/keybindings.el': `M-1' .. `M-9' are bound on
-;; `agent-repl-workspace-numerals-mode-map' to the
-;; `agent-repl-switch-to-workspace-N' commands, which index the DRAWN TAB BAR
-;; (`agent-repl-roster-tab-order') rather than persp-mode's perspective list
+;; `modules/app/zettel/lisp/keybindings.el': `M-1' .. `M-9' are bound on
+;; `zettel-workspace-workspace-numerals-mode-map' to the
+;; `zettel-workspace-switch-to-workspace-N' commands, which index the DRAWN TAB BAR
+;; (`zettel-workspace-roster-tab-order') rather than persp-mode's perspective list
 ;; the way Doom's own `+workspace/switch-to-N' does.  `M-0' switches to the
-;; LAST tab on that drawn bar (`agent-repl-switch-to-last-workspace').
+;; LAST tab on that drawn bar (`zettel-workspace-switch-to-last-workspace').
 ;; `s-{' / `s-}' walk that same drawn order left and right.  All of it is in
-;; the module, so the merge-sentinel reload (which only reloads the agent-repl
+;; the module, so the merge-sentinel reload (which only reloads the Zettel
 ;; module's `config.el') picks it up automatically.
 
-;; Open-most-recent-workspace moved into the agent-repl module
-;; (`agent-repl-open-most-recent-workspace' in commands.el, with
-;; `agent-repl--workspace-history' / `agent-repl--opened-recent-workspaces'
+;; Open-most-recent-workspace moved into the Zettel module
+;; (`zettel-workspace-open-most-recent-workspace' in commands.el, with
+;; `zettel-workspace--workspace-history' / `zettel-workspace--opened-recent-workspaces'
 ;; state and the history-recording hook in workspace.el).
 
 (unless (display-graphic-p)
@@ -626,7 +626,7 @@ If found, the class name is returned, otherwise STR is returned"
 (defun +dwc/switch-to-project-buffer ()
   "Switch to a project buffer, with file paths searchable in Ivy."
   (interactive)
-  (let* ((buffers (agent-repl--non-agent-buffers (projectile-project-buffer-names)))
+  (let* ((buffers (zettel-workspace--non-agent-buffers (projectile-project-buffer-names)))
          (candidates
           (mapcar (lambda (name)
                     (let* ((buf (get-buffer name))
@@ -729,9 +729,9 @@ If found, the class name is returned, otherwise STR is returned"
   )
 
 (defun +dwc/toggle-last-buffer ()
-  "Toggle between the last two buffers, excluding Agent REPL and minibuffers."
+  "Toggle between the last two buffers, excluding Zettel and minibuffers."
   (interactive)
-  (let ((buf (car (agent-repl--non-agent-buffers
+  (let ((buf (car (zettel-workspace--non-agent-buffers
                    (cl-remove (current-buffer) (buffer-list))))))
     (when buf (switch-to-buffer buf))))
 
@@ -831,13 +831,13 @@ If found, the class name is returned, otherwise STR is returned"
   (add-to-list 'undo-fu-session-incompatible-files
                (concat "\\`" (regexp-quote (expand-file-name "~/.config/doom/")))))
 
-;; Load agent-repl directly here rather than via `:app agent-repl' in
+;; Load Zettel directly here rather than via `:app zettel' in
 ;; init.el OR `doom-after-modules-config-hook'.
 ;;
-;; `:app agent-repl' loaded the module during the :app phase, BEFORE
+;; `:app zettel' loaded the module during the :app phase, BEFORE
 ;; `:config default'+evil-bindings.el ran -- which then rebound
-;; `SPC TAB n' to `+workspace/new', shadowing agent-repl's own binding
-;; to `agent-repl-create-worktree-workspace'.
+;; `SPC TAB n' to `+workspace/new', shadowing Zettel's own binding
+;; to `zettel-workspace-create-worktree-workspace'.
 ;;
 ;; `doom-after-modules-config-hook' looked like the right home for the
 ;; load, but Doom's startup order is: ALL module config.el files (which
@@ -845,20 +845,20 @@ If found, the class name is returned, otherwise STR is returned"
 ;; → load $DOOMDIR/config.el (this file).  So `add-hook' from this file
 ;; is dead code on cold boot — the hook has already fired by the time
 ;; we get here and won't fire again until `M-x doom/reload', which is
-;; why agent-repl came up only partially after a fresh start: the
+;; why Zettel came up only partially after a fresh start: the
 ;; module never loaded, so `keybindings.el' never ran and `SPC TAB n'
 ;; kept the default `+workspace/new' binding.
 ;;
 ;; $DOOMDIR/config.el runs AFTER every module's config.el, so loading
-;; the module here is the simplest way to make agent-repl's `map!'
+;; the module here is the simplest way to make Zettel's `map!'
 ;; calls land last and win.
-(unless (featurep 'agent-repl)
-  (load! "modules/app/agent-repl/config"))
+(unless (featurep 'zettel-workspace)
+  (load! "modules/app/zettel/config"))
 
 ;; Per-repo initial buffers for new worktree workspaces.
-(after! agent-repl
-  (add-to-list 'agent-repl-workspace-initial-buffers
-               '("open-claude-config" . ("modules/app/agent-repl/config.el"))))
+(after! zettel-workspace
+  (add-to-list 'zettel-workspace-workspace-initial-buffers
+               '("open-claude-config" . ("modules/app/zettel/config.el"))))
 
 ;; Read-only, face-based rich rendering of markdown buffers.  Loads
 ;; `+markdown-rich-render-buffer' (one-shot) and `+markdown-rich-mode'

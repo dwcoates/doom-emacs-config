@@ -25,7 +25,7 @@ fork's outcome comes back into the main conversation.
   bubble head, sidebar row, handback badge), the Emacs editor lisp and the
   merge-queue skill (the merge request), and the shim only through the
   existing fork path.
-- Non-additive changes: `agentrepl.v1.MergeWorkspaceSourceOwnBranch.keep_open`
+- Non-additive changes: `zettel.v1.MergeWorkspaceSourceOwnBranch.keep_open`
   moves into the in-place run arm, so every caller of the own-branch merge
   changes (editor lisp, the merge-queue skill's `run.sh`, the webapp if it
   sends one, and tests).
@@ -63,7 +63,7 @@ fork's outcome comes back into the main conversation.
   there on a detached merge's bubble ("it's invariant").
 - Consequences: `frontend.v1.FeedMergeHead` gains one element, present for the
   whole life of a detached merge's bubble. Its click is the existing
-  `agentrepl.v1.SelectWorkspace`, which already revives a closed workspace,
+  `zettel.v1.SelectWorkspace`, which already revives a closed workspace,
   so a landed (closed) merge workspace is re-opened by the same call. No new
   verb.
 - What it does not claim: pinning, tabs, folding, durations and the test gate
@@ -115,7 +115,7 @@ increment.
 
 ### 1. The own-branch merge chooses where its agentic work runs
 
-- What changed: `agentrepl.v1.MergeWorkspaceSourceOwnBranch` holds a `run`
+- What changed: `zettel.v1.MergeWorkspaceSourceOwnBranch` holds a `run`
   oneof with two arms, `in_place` (today's behavior, carrying `keep_open`) and
   `detached` (a merge workspace carries the merge). Tag 1 (`keep_open`) is
   reserved on the source message. The file's header comment describes both

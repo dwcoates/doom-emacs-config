@@ -26,8 +26,8 @@
   (setq pygn-mode-python-executable "python3")
   :config
   (setq pygn-mode-script-directory (expand-file-name "~/workspace/pygn-mode"))
-  (when (boundp 'agent-repl-log-file-name)
-    (setq pygn-mode-log-file agent-repl-log-file-name))
+  (when (boundp 'zettel-workspace-log-file-name)
+    (setq pygn-mode-log-file zettel-workspace-log-file-name))
   (map! :map pygn-mode-map
         :nig "h" #'pygn-mode-previous-move
         :nig "H" #'pygn-mode-previous-move-follow-board

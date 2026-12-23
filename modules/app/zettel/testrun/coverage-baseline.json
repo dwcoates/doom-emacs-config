@@ -1,0 +1,56 @@
+{
+  "Commit": "9e2f7e48747bf2097391bf451e5cfcaf263984f2",
+  "Measured": "2026-10-15T05:52:25Z",
+  "Systems": {
+    "zettel/daemon": {
+      "Percent": 87.85222732632839,
+      "Statements": 56817,
+      "Floor": 82.85222732632839,
+      "Tiers": "go: unit, integration and e2e, spawned systems included"
+    },
+    "zettel/logging": {
+      "Percent": 80.67484662576688,
+      "Statements": 326,
+      "Floor": 75.67484662576688,
+      "Tiers": "go: unit, integration and e2e, spawned systems included"
+    },
+    "zettel/protohelpers": {
+      "Percent": 100,
+      "Statements": 76,
+      "Floor": 95,
+      "Tiers": "go: unit, integration and e2e, spawned systems included"
+    },
+    "zettel/shim-claude-sidecar": {
+      "Percent": 93.0909090909091,
+      "Statements": 5775,
+      "Floor": 88.0909090909091,
+      "Tiers": "go: unit, integration and e2e, spawned systems included"
+    },
+    "zettel/shim-lock": {
+      "Percent": 90,
+      "Statements": 50,
+      "Floor": 85,
+      "Tiers": "go: unit, integration and e2e, spawned systems included"
+    },
+    "zettel/shim-store": {
+      "Percent": 90.26864035087719,
+      "Statements": 3648,
+      "Floor": 85.26864035087719,
+      "Tiers": "go: unit, integration and e2e, spawned systems included"
+    },
+    "shim": {
+      "Percent": 96.89339437540876,
+      "Statements": 12232,
+      "Floor": 91.89339437540876,
+      "Tiers": "vitest: unit, integration, merged by statement (measured at 2901562592, 2026-10-17)",
+      "Provisional": true,
+      "Reason": "the shim's e2e reach (its bundle, spawned by the e2e suite) is not merged"
+    },
+    "webapp": {
+      "Percent": 85.17051986205135,
+      "Statements": 15658,
+      "Floor": 80.17051986205135,
+      "Tiers": "vitest: unit, e2e webapp layer, integration, merged by statement (measured at 2901562592, 2026-10-17)"
+    }
+  }
+}

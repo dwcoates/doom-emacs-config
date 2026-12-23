@@ -1,0 +1,130 @@
+// endpoint_open_agent_session.proto — OpenAgentSession: the unary OPEN that
+// answers with the first page and the watch token.
+
+syntax = "proto3";
+
+package store.v1;
+
+import "conversation/v1/agent_activity.proto";
+import "store/v1/store.proto";
+
+option go_package = "zettel/proto/store/v1;storev1";
+
+// Open one agent's reading session: the first page, and the address of the
+// tail that follows it.
+message OpenAgentSessionRequest {
+  // The agent whose lines are wanted.
+  conversation.v1.AgentId agent = 1;
+  // Tag 2 (`page_size`) is RETIRED: a page is the store's page — ONE size for
+  // the whole stack (50 items), owned by the store and stated nowhere else, so
+  // no caller picks a budget.
+  reserved 2;
+  reserved "page_size";
+  // What the opening page carries. UNSET = repaint: the newest page, in
+  // descending conversation place.
+  oneof opening {
+    // The newest item the caller already holds: catch-up. The page carries
+    // only items FIRST WRITTEN AFTER this one — catch-up is about what was
+    // written since, never about place, so a late-written item placed earlier
+    // in the conversation is delivered rather than skipped — ordered by
+    // descending place. An item delivered twice is absorbed by its identity.
+    // The store tracks nothing about what it previously served — the caller
+    // states its own high-water mark.
+    StoreItemPointer known_through = 3;
+    // No history at all: the opening page carries no items and the tail
+    // begins after the newest item as of this open. For a caller that holds
+    // nothing and loads history only when a reader asks for it (newest page
+    // via a repaint read, older pages via ReadAgentPage). An item the caller
+    // later reads and also receives on the tail is absorbed by its identity.
+    AgentSessionTailOnly tail_only = 5;
+  }
+  // Whether the caller will FOLLOW this open with a watch. UNSET/false = a
+  // watch is coming: the store mints a token and pins the tail (the ordinary
+  // open). SET = a one-shot read: the caller wants the page and nothing more,
+  // no token is minted, `watch` in the success is UNSET, and a watch cannot
+  // be opened from this page. Stated by the caller because the store has no
+  // other way to learn a page was abandoned — OpenAgentSession is unary and
+  // there is no close — and every unclaimed token minted for a read that
+  // never watched lived for the store's whole process lifetime (measured:
+  // two per turn, 2026-09-10).
+  bool page_only = 4;
+  // Whether the caller is the producer that announced this agent and vouches
+  // that it is real. UNSET/false = an absent book is refused `unknown_agent`.
+  // SET = an absent book is one nothing has been written to yet, and it is
+  // served as the empty book it is: an empty page at its floor, `newest`
+  // UNSET, and (unless `page_only`) a watch token whose tail begins at the
+  // book's first item, whichever producer writes it. A `known_through` naming
+  // no line of the book is still refused `stale_pointer`.
+  //
+  // THE STORE IS THE ONE PARTY THAT SEES EVERY WRITE. The book's first row may
+  // come from either plane (the shim's stream, or the sidecar's copy of the
+  // vendor's transcript), so only the store can tell a waiting reader the
+  // moment it lands. A producer that was refused and re-asked on a timer
+  // instead polled the store for as long as the book stayed empty, which for
+  // an idle forked conversation was forever.
+  bool vouched = 6;
+}
+
+// The page, or why it could not be served.
+message OpenAgentSessionResponse {
+  oneof result {
+    OpenAgentSessionSuccess success = 1;
+    OpenAgentSessionFailure failure = 2;
+  }
+}
+
+// Where the caller now is, and how to follow along.
+message OpenAgentSessionSuccess {
+  // The first page, newest first (bounded by known_through when given). When
+  // the gap since known_through exceeds page_size, the page holds the newest
+  // page_size items and `more` points into the gap — the caller walks older
+  // via ReadAgentPage until it meets its own mark.
+  AgentSessionPage page = 1;
+  // The watch address: opaque, store-minted at THIS open, pinning the tail to
+  // begin exactly after this page's newest item — nothing is missed or
+  // doubled between page and stream. A caller cannot watch an agent it did
+  // not open. UNSET when the request said `page_only`: no token was minted.
+  AgentSessionToken watch = 2;
+  // The book's NEWEST item as of this open, whatever the opening asked for.
+  // UNSET = the book holds no items yet. It is what a `tail_only` open
+  // anchors to without reading a page nobody asked for: the tail begins
+  // strictly after it, a later lossless re-open passes it as `known_through`,
+  // and its absence says the book is empty (a `tail_only` page is always
+  // empty, so the page cannot say that itself). A reader that later wants
+  // history still starts with a repaint and walks older from that page.
+  optional StoreItemPointer newest = 3;
+}
+
+// The open could not be served. THE ARM IS WHY.
+message OpenAgentSessionFailure {
+  // The store's account, for a human and for logs; never switched on.
+  string detail = 1;
+  oneof kind {
+    // Empty agent id, or a known_through that is empty or
+    // not store-minted.
+    OpenAgentSessionInvalidRequest invalid_request = 2;
+    // A well-formed known_through naming no line of THIS book.
+    OpenAgentSessionStalePointer stale_pointer = 3;
+    OpenAgentSessionStorageFailure storage_failure = 4;
+    // A well-formed agent id naming NO book of this store: refused rather
+    // than served empty, so a stale or mistyped target is distinguishable
+    // from a real agent that has said nothing yet. The shim maps it to
+    // NotFound. (Landing 7, 2026-09-02; cross-plane, store lead agreed.)
+    OpenAgentSessionUnknownAgent unknown_agent = 5;
+  }
+}
+message OpenAgentSessionUnknownAgent {}
+// The request was malformed or violated the validation invariant.
+message OpenAgentSessionInvalidRequest {
+  // Which field (with the offending entry's index where one applies), as
+  // the store names it — for the producer's logs, never switched on.
+  string field = 1;
+}
+// The database failed; `detail` carries the driver's text.
+message OpenAgentSessionStorageFailure {}
+// The pointer names no line of the addressed book.
+message OpenAgentSessionStalePointer {}
+
+// Open the tail only: no opening items. DELIBERATELY EMPTY: the arm's presence
+// is the whole instruction.
+message AgentSessionTailOnly {}

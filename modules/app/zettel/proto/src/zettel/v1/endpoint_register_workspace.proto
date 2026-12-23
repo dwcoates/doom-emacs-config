@@ -1,0 +1,81 @@
+// endpoint_register_workspace.proto — RegisterWorkspace: Emacs announces a
+// workspace exists. HOST section. IDEMPOTENT BY DIR: re-registering after a
+// reconnect or daemon restart is the normal path, never an error — the
+// daemon's registry is durable, and registration reconciles rather than
+// duplicates. Everything about the workspace beyond its address (parentage,
+// branch, repo) the daemon derives itself from the dir.
+
+syntax = "proto3";
+
+package zettel.v1;
+
+import "zettel/v1/family.proto";
+import "workspace/v1/workspace.proto";
+
+option go_package = "zettel/proto/zettel/v1;zettelv1";
+
+message RegisterWorkspaceRequest {
+  // The worktree's path, in whatever spelling the host has. A PATH, not an
+  // identity: the daemon normalizes it and MINTS the identity, which the
+  // response returns.
+  string dir = 1;
+}
+
+// THE ARM IS THE OUTCOME.
+message RegisterWorkspaceResponse {
+  oneof result {
+    RegisterWorkspaceSuccess success = 1;
+    RegisterWorkspaceError error = 2;
+  }
+}
+// Registered (or already was — idempotence makes the two one answer).
+message RegisterWorkspaceSuccess {
+  // The workspace's daemon-minted identity — what every later call and every
+  // view uses; the path the host sent is never the identity.
+  workspace.v1.WorkspaceRef workspace = 1;
+  // Field 2 (`last_known_page`) is RETIRED: a page is loaded exactly while
+  // its workspace is visible (frontend.v1.RosterRowVisibility), which the
+  // daemon keeps across restarts.
+  reserved 2;
+  reserved "last_known_page";
+}
+// Arms derived from the daemon's refusal sites (landing 4, 2026-08-29).
+// Validation failures (unset field, UNSPECIFIED enum, blank string) are Connect InvalidArgument, never an arm.
+message RegisterWorkspaceError {
+  oneof cause {
+    // The dir exists but is not a git worktree the daemon can adopt.
+    RegisterWorkspaceNotAWorktree not_a_worktree = 1;
+    // The dir lies inside a temporary directory.
+    RegisterWorkspaceInsideTemporaryDirectory inside_temporary_directory = 2;
+    // The dir is a closed workspace's, and announcing it would re-open it as
+    // the open child of a parent that is not open (zettel.v1 family.proto).
+    // The workspace stays closed; the user opens its parent first.
+    WorkspaceParentNotOpen parent_not_open = 3;
+    // The dir is a workspace this daemon handed to its successor during a
+    // handover, so it registers there and nowhere else; dial `address`.
+    RegisterWorkspaceTransferringAway transferring_away = 4;
+  }
+}
+message RegisterWorkspaceNotAWorktree {}
+// A registration of a workspace this daemon has transferred to its successor.
+// It is REFUSED BEFORE ANYTHING IS WRITTEN: the row is not re-opened, no
+// serving ownership is claimed and no resolver is bound here, so the
+// successor stays the workspace's one server. It is handover news, not a
+// failure: the client re-registers the workspace at `address` and views it
+// there. Answered both by RegisterWorkspace and, per dir, by
+// RegisterWorkspaces' `refused` arm.
+message RegisterWorkspaceTransferringAway {
+  // The successor's `127.0.0.1:<port>`, where the workspace registers.
+  string address = 1;
+}
+// The directory lies inside a temporary directory (owner ruling,
+// 2026-10-06): Zettel does not register temporary folders. A temporary
+// folder is scratch space the OS or a test run purges, so a roster row for
+// it names a directory about to vanish.
+message RegisterWorkspaceInsideTemporaryDirectory {
+  // The refused directory, canonical (symlinks resolved, on-disk case).
+  string dir = 1;
+  // The canonical temporary root `dir` lies inside: the process's own
+  // temporary directory, `/tmp`, `/var/tmp` or `/var/folders`.
+  string temporary_root = 2;
+}

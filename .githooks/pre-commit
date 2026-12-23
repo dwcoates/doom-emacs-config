@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # pre-commit — refuse any commit not made under the user's global git identity,
-# and enforce the CHEAP static external-boundary lint whenever agent-repl
+# and enforce the CHEAP static external-boundary lint whenever Zettel
 # source, test, protocol, or local verification files are staged.
 #
 # THE TEST SUITE IS NO LONGER RUN HERE.  It used to be: every commit that
-# staged an agent-repl file ran the whole unified suite
-# (modules/app/agent-repl/bin/test-all.sh) before the commit was allowed.
+# staged a Zettel file ran the whole unified suite
+# (modules/app/zettel/bin/test-all.sh) before the commit was allowed.
 # That gate now lives in the WORKSPACE-MERGE machinery instead —
 # daemon/internal/workspace/merge (merge.Driver's per-commit pick loop and
 # merge.SuiteRunner) runs the target repository's suite after EVERY
@@ -27,9 +27,9 @@
 # marker string below lets install/uninstall recognize this script as
 # managed (so it can be refreshed or removed without touching foreign
 # pre-commit hooks).  Don't edit the marker.
-# AGENT_REPL_MANAGED_HOOK: agent-repl-precommit
+# ZETTEL_MANAGED_HOOK: zettel-precommit
 # Legacy marker kept alongside the current one during the
-# claude-repl -> agent-repl transition: the installed hook is SHARED
+# claude-repl -> Zettel transition: the installed hook is SHARED
 # across worktrees via core.hooksPath, so a pre-rename install.sh (on a
 # sibling worktree) must still recognize this copy as managed.
 # CLAUDE_REPL_MANAGED_HOOK: claude-repl-precommit
@@ -145,16 +145,14 @@ fi
 # cherry-picks to land that exact commit — a hook that refused one of them
 # would wedge a merge the daemon has no path to un-wedge.
 if [ -f "$GIT_DIR_PATH/CHERRY_PICK_HEAD" ]; then
-  echo "[pre-commit] Cherry-pick detected — skipping the agent-repl boundary lint."
+  echo "[pre-commit] Cherry-pick detected — skipping the Zettel boundary lint."
   exit 0
 fi
 
-# Gate every authored runtime and its local verification infrastructure.  The
-# module-name alternation keeps the shared hook valid in older sibling
-# worktrees that still carry the pre-rename path.
+# Gate every authored runtime and its local verification infrastructure.
 STAGED_FILES="$(git diff --cached --name-only)"
 if ! printf '%s\n' "$STAGED_FILES" | grep -qE \
-  '^(modules/app/(agent|claude)-repl/(.*\.(el|go|ts|tsx|proto)|(.*/)?(go\.(mod|sum)|package(-lock)?\.json|tsconfig[^/]*\.json|Makefile)|bin/(test-[^/]+|report-logging-density)\.sh)|\.githooks/(pre-commit|test-pre-commit\.sh))$'; then
+  '^(modules/app/zettel/(.*\.(el|go|ts|tsx|proto)|(.*/)?(go\.(mod|sum)|package(-lock)?\.json|tsconfig[^/]*\.json|Makefile)|bin/(test-[^/]+|report-logging-density)\.sh)|\.githooks/(pre-commit|test-pre-commit\.sh))$'; then
   exit 0
 fi
 
@@ -178,4 +176,4 @@ if ! "$BOUNDARY_LINT"; then
   exit 1
 fi
 
-echo "[pre-commit] ✓ agent-repl external-boundary lint passes (the test suite gates at workspace-merge time, not here)."
+echo "[pre-commit] ✓ Zettel external-boundary lint passes (the test suite gates at workspace-merge time, not here)."

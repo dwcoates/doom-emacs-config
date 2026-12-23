@@ -1,0 +1,204 @@
+// service.proto — shim.v1: every rpc signature, sectioned by suite. Each
+// rpc's request and response live in endpoint_<rpc>.proto; shared vocabulary
+// lives in its own file only when more than one endpoint needs it.
+//
+// NO PAINT ATTESTATION: a response never claims anything was rendered.
+
+syntax = "proto3";
+
+package shim.v1;
+
+import "shim/v1/endpoint_describe_carry.proto";
+import "shim/v1/endpoint_detach_foreground.proto";
+import "shim/v1/endpoint_detach_session.proto";
+import "shim/v1/endpoint_retry_vendor_error_now.proto";
+import "shim/v1/endpoint_network_changed.proto";
+import "shim/v1/endpoint_fork_session.proto";
+import "shim/v1/endpoint_get_fork_point.proto";
+import "shim/v1/endpoint_hibernate.proto";
+import "shim/v1/endpoint_kill_session.proto";
+import "shim/v1/endpoint_kill_turn.proto";
+import "shim/v1/endpoint_roll_back_session.proto";
+import "shim/v1/endpoint_read_transcripts.proto";
+import "shim/v1/endpoint_resolve_peer_delivery.proto";
+import "shim/v1/endpoint_resolve_vendor_task.proto";
+import "shim/v1/endpoint_revise_response.proto";
+import "shim/v1/endpoint_set_session_model.proto";
+import "shim/v1/endpoint_set_session_effort.proto";
+import "shim/v1/endpoint_set_session_remote_control.proto";
+import "shim/v1/endpoint_set_session_auto_compaction.proto";
+import "shim/v1/endpoint_set_session_permission_mode.proto";
+import "shim/v1/endpoint_send_keepalive.proto";
+import "shim/v1/endpoint_start_session.proto";
+import "shim/v1/endpoint_start_turn.proto";
+import "shim/v1/endpoint_stop_bash.proto";
+import "shim/v1/endpoint_summarize_conversation.proto";
+import "shim/v1/endpoint_watch_agent.proto";
+import "shim/v1/endpoint_update_agent.proto";
+import "shim/v1/endpoint_get_workflow.proto";
+import "shim/v1/endpoint_stop_workflow.proto";
+import "shim/v1/endpoint_watch_bash.proto";
+import "shim/v1/endpoint_watch_session.proto";
+import "shim/v1/endpoint_watch_workflow.proto";
+
+option go_package = "zettel/proto/shim/v1;shimv1";
+
+// The shim: the vendor adapter the daemon drives, one per session. Sessions
+// and turns OUTLIVE the daemon, so for each the three acts are decoupled:
+// SPAWN it (unary, returns an identity the daemon persists), ATTACH to it (a
+// Watch stream that creates nothing and ends nothing — a consumer closing it
+// leaves the work running; a daemon shutting down closes its Watches
+// gracefully and the shim tolerates an abrupt close the same way), and END it
+// (a Kill, which refuses while work is live unless forced).
+service Shim {
+  // ---- Session: spawn, attach, condition, inspect, end ----
+
+  // SPAWN: bind to a vendor session and bring it to the point where a prompt
+  // can be accepted. A cold context is REFUSED with its cost until a
+  // remediation is named; the shim begins its keep-alive cadence before
+  // answering.
+  rpc StartSession(StartSessionRequest) returns (StartSessionResponse);
+  // SUMMARIZE, before the start: compact the conversation the next
+  // StartSession resumes, or summarize another conversation for the daemon to
+  // carry into it. Its own call, so the start's bound never covers a
+  // summarizer whose time grows with the conversation it reads.
+  rpc SummarizeConversation(SummarizeConversationRequest) returns (SummarizeConversationResponse);
+  // ATTACH: the standing stream of session-level facts as they manifest
+  // upstream. The facts fixed at start are StartSession's. The shim's own
+  // health and the session's context usage RIDE THIS STREAM as pushed arms
+  // (SessionUpdate.diagnostics, SessionUpdate.context_usage) — no pull
+  // verbs exist for them.
+  rpc WatchSession(WatchSessionRequest) returns (stream WatchSessionResponse);
+  // Change the model from the next turn on. Resolves after the current turn
+  // ends; refused IMMEDIATELY with the cold cost when the context exceeds the
+  // request's threshold and no remediation is named.
+  rpc SetSessionModel(SetSessionModelRequest) returns (SetSessionModelResponse);
+  // Change the reasoning effort from the next turn on. Resolves after the
+  // current turn ends; never cold-gated.
+  rpc SetSessionEffort(SetSessionEffortRequest) returns (SetSessionEffortResponse);
+  // Change the session's permission mode for every gate from now on.
+  rpc SetSessionPermissionMode(SetSessionPermissionModeRequest) returns (SetSessionPermissionModeResponse);
+  // Turn the session's Remote Control bridge (claude.ai) on or off. Holds for
+  // every vendor process the shim opens from now on. See
+  // endpoint_set_session_remote_control.proto.
+  rpc SetSessionRemoteControl(SetSessionRemoteControlRequest) returns (SetSessionRemoteControlResponse);
+  // Turn the vendor's own compaction of a full context on or off, from now
+  // on. See endpoint_set_session_auto_compaction.proto.
+  rpc SetSessionAutoCompaction(SetSessionAutoCompactionRequest) returns (SetSessionAutoCompactionResponse);
+
+  // The pre-hibernation directive: the shim compacts, then acks; the daemon
+  // stands the shim down only after the ack. See endpoint_hibernate.proto.
+  rpc Hibernate(HibernateRequest) returns (HibernateResponse);
+
+  // Send one keep-alive now. THE DAEMON DRIVES EVERY KEEP-ALIVE through this
+  // call (2026-10-26): the shim runs no cadence of its own, and the retired
+  // SetKeepalive that held or ran one is gone. See
+  // endpoint_send_keepalive.proto.
+  rpc SendKeepalive(SendKeepaliveRequest) returns (SendKeepaliveResponse);
+  // Make the scheduled vendor-error retry at once (the user pressed RET in an
+  // empty composer). See endpoint_retry_vendor_error_now.proto.
+  rpc RetryVendorErrorNow(RetryVendorErrorNowRequest) returns (RetryVendorErrorNowResponse);
+  // This machine's network changed: probe the API now if anything waits on
+  // it, instead of at the next beat. See endpoint_network_changed.proto.
+  rpc NetworkChanged(NetworkChangedRequest) returns (NetworkChangedResponse);
+
+  // END: the session and EVERYTHING live in it — the turn if one is open and
+  // every live task, whichever turn spawned it. Refuses while anything is
+  // live unless forced; names what it killed.
+  rpc KillSession(KillSessionRequest) returns (KillSessionResponse);
+
+  // The shape of session state this build attaches with. Asked of a fresh
+  // shim before the shim it replaces is asked to detach.
+  rpc DescribeCarry(DescribeCarryRequest) returns (DescribeCarryResponse);
+
+  // LET GO: the opposite of END. The vendor child, its open turn and its live
+  // tasks run on, held for the shim that attaches next (StartSession's
+  // `attach` source), and this shim exits. A refusal changes nothing.
+  rpc DetachSession(DetachSessionRequest) returns (DetachSessionResponse);
+
+  // ---- Agent: start a turn on any agent, watch any agent, speak to it ----
+
+  // SPAWN the session's turn — the main agent's verb only. Unary: returns
+  // once the prompt is accepted, WITH the first page; `prompt.agent` is the
+  // WatchAgent address. An existing agent is prompted with UpdateAgent.
+  rpc StartTurn(StartTurnRequest) returns (StartTurnResponse);
+
+  // ONE stream for any agent: opens with a page (full, or the gap above the
+  // caller's own mark), then tails. Ends nothing; close it freely.
+  rpc WatchAgent(WatchAgentRequest) returns (stream WatchAgentResponse);
+
+  // Speak to an existing agent: stop it, answer its open ask, or prompt it
+  // (a subagent, a workflow agent — never the session's own turn).
+  rpc UpdateAgent(UpdateAgentRequest) returns (UpdateAgentResponse);
+
+  // END the turn. Unforced, the synchronous turn only: detached work runs on.
+  // Forced, the agent and everything THIS turn spawned, transitively.
+  rpc KillTurn(KillTurnRequest) returns (KillTurnResponse);
+
+  // REWIND the main agent's vendor conversation to just before one of its
+  // prompts: interrupt the open turn, optionally stop the dropped turns'
+  // detached work and restore the files, then resume the vendor session at
+  // the last entry before the prompt. See endpoint_roll_back_session.proto.
+  rpc RollBackSession(RollBackSessionRequest) returns (RollBackSessionResponse);
+
+  // REWRITE one settled response of the main agent whole, on a side query
+  // over a throwaway fork that persists nothing, and write the answer as the
+  // response_revision page line. Runs beside a turn in flight. See
+  // endpoint_revise_response.proto.
+  rpc ReviseResponse(ReviseResponseRequest) returns (ReviseResponseResponse);
+
+  // ---- Detached work: one stream per live item, and the writes each kind accepts ----
+
+  // Follow a backgrounded shell command: the bash unit itself.
+  rpc WatchBash(WatchBashRequest) returns (stream WatchBashResponse);
+  // Kill a backgrounded shell command — the only input a process takes.
+  rpc StopBash(StopBashRequest) returns (StopBashResponse);
+
+  // The unary open of a run: its description, and either the watch token or
+  // how it ended.
+  rpc GetWorkflow(GetWorkflowRequest) returns (GetWorkflowResponse);
+
+  // The tail of one gotten run: subagent levels, then the terminal frame.
+  rpc WatchWorkflow(WatchWorkflowRequest) returns (stream WatchWorkflowResponse);
+
+  // End a run. Its agents are addressed individually; the run's only
+  // addressable act is stopping it.
+  rpc StopWorkflow(StopWorkflowRequest) returns (StopWorkflowResponse);
+
+  // Move in-flight turn work onto its own stream (Ctrl-B). The turn then
+  // announces it as detached, and the consumer opens the matching Watch.
+  rpc DetachForeground(DetachForegroundRequest) returns (DetachForegroundResponse);
+
+  // ---- History ----
+
+  // RETIRED 2026-10-28: `ReadHistory`. The daemon reads every agent's history
+  // from the store's read-only face (storeread.v1.StoreRead.ReadHistoryPage),
+  // never through a shim, so a conversation shows with no shim up.
+
+  // Every conversation filed under this shim's working directory, read off
+  // the transcripts themselves. Spends nothing; see
+  // endpoint_read_transcripts.proto.
+  rpc ReadTranscripts(ReadTranscriptsRequest) returns (ReadTranscriptsResponse);
+
+  // Which sessions are the two ends of one cross-session message, by its
+  // delivery id. Read from the host's one store, so any running shim answers
+  // for any session. See endpoint_resolve_peer_delivery.proto.
+  rpc ResolvePeerDelivery(ResolvePeerDeliveryRequest) returns (ResolvePeerDeliveryResponse);
+
+  // Which agent of a session one vendor task id names, and the name its spawn
+  // gave it, so a message one agent of the session sent another is headed by
+  // its sender. See endpoint_resolve_vendor_task.proto.
+  rpc ResolveVendorTask(ResolveVendorTaskRequest) returns (ResolveVendorTaskResponse);
+
+  // ---- Fork: one conversation continued in another workspace ----
+
+  // Where a fork of this shim's conversation would end if taken now, and which
+  // of its stored rows the fork carries. Asked of the PARENT's shim under the
+  // parent's delivery lock; spends nothing. See endpoint_get_fork_point.proto.
+  rpc GetForkPoint(GetForkPointRequest) returns (GetForkPointResponse);
+
+  // Make this shim's conversation a vendor fork of another, cut at a fork
+  // point, before any session starts. Asked of the CHILD's shim. See
+  // endpoint_fork_session.proto.
+  rpc ForkSession(ForkSessionRequest) returns (ForkSessionResponse);
+}

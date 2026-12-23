@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# safe-test-run.sh — run the agent-repl ERT suite with a git-state safety net.
+# safe-test-run.sh — run the Zettel ERT suite with a git-state safety net.
 #
 # Notes HEAD before invoking the suite.  Every ref the run's OWN git
 # processes move, anywhere in the repository, HEAD included, is drift: the
@@ -14,7 +14,7 @@
 # (2026-11-28).  The canary is a transaction prepared and aborted, and the
 # checkpoint tag is made only for a run that drifted.
 #
-# Why this exists: the agent-repl runtime guards catch unmocked-WRAPPER
+# Why this exists: the Zettel runtime guards catch unmocked-WRAPPER
 # call paths, but a raw `(shell-command-to-string "git ...")` in
 # production code that bypasses the registered wrappers entirely is NOT
 # automatically detected — see AGENTS.md "How the rule is enforced".
@@ -28,7 +28,7 @@
 # such a comparison ever reported was that, or another false alarm, and
 # never a test (owner ruling 2026-11-17).  A test that runs real git is
 # fixed to use mocked git instead, wherever it is found (the
-# agent-repl-tests skill); what a run's own git does to refs is journaled
+# zettel-tests skill); what a run's own git does to refs is journaled
 # and attributed exactly.
 #
 # Usage:
@@ -36,7 +36,7 @@
 #   .claude/safe-test-run.sh -- COMMAND [ARGS...]
 #
 # SELECTOR is an optional ERT selector (a regex matching test names).
-# Defaults to running the full suite via test-agent-repl.el.
+# Defaults to running the full suite via test-zettel.el.
 #
 # `--` wraps an arbitrary COMMAND in the same before/after git-state check
 # instead of the ERT suite.  bin/test-all.sh runs its whole parallel run
@@ -53,7 +53,7 @@
 # prompts.
 
 # Tests run only at background priority: re-exec once through bin/background.sh.
-[[ -n ${AGENT_REPL_BACKGROUND_PRIORITY:-} ]] || exec "$(dirname "${BASH_SOURCE[0]}")/../modules/app/agent-repl/bin/background.sh" bash "${BASH_SOURCE[0]}" "$@"
+[[ -n ${ZETTEL_BACKGROUND_PRIORITY:-} ]] || exec "$(dirname "${BASH_SOURCE[0]}")/../modules/app/zettel/bin/background.sh" bash "${BASH_SOURCE[0]}" "$@"
 
 set -euo pipefail
 
@@ -64,7 +64,7 @@ if [ -z "$REPO_ROOT" ]; then
 fi
 cd "$REPO_ROOT"
 
-TEST_FILE="modules/app/agent-repl/lisp/test-agent-repl.el"
+TEST_FILE="modules/app/zettel/lisp/test-zettel.el"
 if [ ! -f "$TEST_FILE" ]; then
   echo "[safe-test-run] FATAL: $TEST_FILE not found" >&2
   exit 3
@@ -91,7 +91,7 @@ fi
 # journals them in its committed phase. The run registers itself as
 # REGISTRY/RUN_ID, one mkdir, where RUN_ID ends in this script's pid, before
 # anything else; the hook journals a ref there only for a git that carries
-# AGENT_REPL_SAFE_TEST_RUN=RUN_ID (exported to the wrapped command) or descends
+# ZETTEL_SAFE_TEST_RUN=RUN_ID (exported to the wrapped command) or descends
 # from that pid. Another session's git is neither, so its activity can never
 # fail a run, while a ref the run moves is caught whatever its name. A canary
 # ref the run prepares and aborts itself, which the hook journals to the run's
@@ -100,11 +100,11 @@ fi
 # never a blind pass.
 
 GIT_COMMON_DIR="$(git rev-parse --path-format=absolute --git-common-dir)"
-REGISTRY="$GIT_COMMON_DIR/agent-repl-safe-test-runs"
+REGISTRY="$GIT_COMMON_DIR/zettel-safe-test-runs"
 RUN_ID="$(date +%Y%m%d-%H%M%S)-$$"
 RUN_DIR="$REGISTRY/$RUN_ID"
-CANARY_REF="refs/agent-repl-safe-test-run-canary/$RUN_ID"
-CHECKPOINT_TAG="agent-repl-test-checkpoint-$RUN_ID"
+CANARY_REF="refs/zettel-safe-test-run-canary/$RUN_ID"
+CHECKPOINT_TAG="zettel-test-checkpoint-$RUN_ID"
 
 # prune_gone_runs removes the registration of every run whose script is no
 # longer alive (killed before its exit trap ran), so the hook stops scanning
@@ -131,12 +131,12 @@ prove_journal() {
   local head journaled
   head="$(git rev-parse HEAD)"
   printf 'start\ncreate %s %s\nprepare\nabort\n' "$CANARY_REF" "$head" \
-    | AGENT_REPL_SAFE_TEST_RUN="$RUN_ID" git update-ref --stdin >/dev/null
+    | ZETTEL_SAFE_TEST_RUN="$RUN_ID" git update-ref --stdin >/dev/null
   journaled="$(awk -v ref="$CANARY_REF" '$3 == ref' "$RUN_DIR/aborted")"
   if [ -z "$journaled" ]; then
     echo "[safe-test-run] FATAL: the reference-transaction hook did not journal this run's canary ref $CANARY_REF," >&2
     echo "[safe-test-run] so no ref the run moves could be attributed to it. Install .githooks/reference-transaction:" >&2
-    echo "[safe-test-run] core.hooksPath set to .githooks, or modules/app/agent-repl/bin/requirements.sh (requirement reference-transaction-hook)." >&2
+    echo "[safe-test-run] core.hooksPath set to .githooks, or modules/app/zettel/bin/requirements.sh (requirement reference-transaction-hook)." >&2
     exit 3
   fi
 }
@@ -182,7 +182,7 @@ echo "[safe-test-run] Running: ${EMACS_INVOKE[*]}"
 echo ""
 
 set +e
-AGENT_REPL_SAFE_TEST_RUN="$RUN_ID" "${EMACS_INVOKE[@]}"
+ZETTEL_SAFE_TEST_RUN="$RUN_ID" "${EMACS_INVOKE[@]}"
 TEST_RC=$?
 set -e
 

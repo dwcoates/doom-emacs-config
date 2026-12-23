@@ -222,12 +222,12 @@ in order as (NAME . ARGS)."
     (should (eq (plist-get plist :side) 'bottom))))
 
 (ert-deftest test-personal-bindings-vterm-popup-rule-uses-sibling-popup-action ()
-  "The vterm popup rule keeps the agent-repl sibling-popup display action."
+  "The vterm popup rule keeps the Zettel sibling-popup display action."
   ;; Arrange / Act
   (let ((plist (cdr +dwc/vterm-popup-rule)))
     ;; Assert
     (should (equal (plist-get plist :actions)
-                   '(agent-repl-sibling-popup-display-fn)))))
+                   '(zettel-workspace-sibling-popup-display-fn)))))
 
 (ert-deftest test-personal-bindings-vterm-popup-rule-takes-a-fifth-of-the-frame ()
   "The vterm popup rule sizes the terminal at 0.2 of the frame height."

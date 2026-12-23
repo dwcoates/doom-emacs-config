@@ -1,0 +1,646 @@
+//go:build integration
+
+package integration
+
+import (
+	"database/sql"
+	"os"
+	"strings"
+	"testing"
+	"time"
+
+	frontendv1 "zettel/proto/frontend/v1"
+	workspacev1 "zettel/proto/workspace/v1"
+	zettelv1 "zettel/proto/zettel/v1"
+
+	"zettel/daemon/integration/grantedclock"
+	"zettel/daemon/integration/harness"
+	"zettel/daemon/internal/rollout"
+
+	"connectrpc.com/connect"
+)
+
+func TestBootWritesAndRemovesTheAddressFile(t *testing.T) {
+	t.Parallel()
+	// Arrange
+	d := newDaemon(t, harness.Opts{})
+
+	// Act: StartDaemon already waited for the file; assert its shape, then stop.
+	raw, err := os.ReadFile(d.AddrFile())
+	if err != nil {
+		t.Fatalf("read daemon.addr = error %v, want the bound address", err)
+	}
+
+	// Assert
+	if !strings.HasPrefix(string(raw), "127.0.0.1:") || !strings.HasSuffix(string(raw), "\n") {
+		t.Fatalf("daemon.addr = %q, want \"127.0.0.1:<port>\\n\"", raw)
+	}
+	d.Stop()
+	if _, err := os.Stat(d.AddrFile()); !os.IsNotExist(err) {
+		t.Fatalf("daemon.addr after SIGTERM: stat err = %v, want it removed on an orderly exit", err)
+	}
+}
+
+func TestSecondDaemonOnTheSameStateRootRefusesToBoot(t *testing.T) {
+	t.Parallel()
+	// Arrange
+	incumbent := newDaemon(t, harness.Opts{DurableState: true})
+	// The run log is a symlink each runtime relinks onto its own file, so this
+	// daemon's sweep reads the SUCCESSOR's records; it declares the same list.
+	incumbent.ExpectWarnings("daemon.cmd.claim")
+	before, err := os.ReadFile(incumbent.AddrFile())
+	if err != nil {
+		t.Fatalf("read the incumbent's daemon.addr: %v", err)
+	}
+
+	// Act
+	// The incumbent holds daemon.serving, so the refusal is decided at once
+	// by the serving probe, inside the default wait bound; it no longer
+	// waits out daemonaddr.ClaimWaitBound.
+	// The sweep covers every test; the declared records are evidence of the second daemon the test boots.
+	second := harness.StartDaemon(t, harness.Opts{ExpectWarnings: []string{"daemon.cmd.claim"}, StateDir: incumbent.StateDir, ExpectEarlyExit: true})
+	code := second.AwaitExit()
+
+	// Assert
+	if code == 0 {
+		t.Fatalf("the second daemon exited 0, want a non-zero refusal\nstderr:\n%s", second.Stderr())
+	}
+	after, err := os.ReadFile(incumbent.AddrFile())
+	if err != nil {
+		t.Fatalf("read the incumbent's daemon.addr after the refusal: %v", err)
+	}
+	if string(after) != string(before) {
+		t.Fatalf("daemon.addr = %q after a refused second daemon, want the incumbent's %q untouched", after, before)
+	}
+	if _, err := incumbent.Client().DaemonHealth(incumbent.Ctx(), healthRequest()); err != nil {
+		t.Fatalf("the incumbent stopped serving after a refused second daemon: %v", err)
+	}
+	// Assert: the refusal was the serving probe's, not a waited-out bound.
+	refusal := second.AwaitLogRecord(second.RunLogPath(), "the refusal's claim record", func(r harness.LogRecord) bool {
+		return r.Operation == "daemon.cmd.claim" && r.Message == "another daemon holds the boot claim; exiting without disturbing it"
+	})
+	if got := refusal.Context["verdict"]; got != "incumbent_serving" {
+		t.Fatalf("the refusal's verdict = %v, want incumbent_serving: a serving incumbent is refused at once", got)
+	}
+}
+
+func TestJoiningDaemonDoesNotClaimTheAddressFile(t *testing.T) {
+	t.Parallel()
+	// Arrange
+	incumbent := newDaemon(t, harness.Opts{DurableState: true})
+	before, err := os.ReadFile(incumbent.AddrFile())
+	if err != nil {
+		t.Fatalf("read the incumbent's daemon.addr: %v", err)
+	}
+
+	// Act
+	joining := harness.StartDaemon(t, harness.Opts{StateDir: incumbent.StateDir, Joining: incumbent.Addr})
+	joining.ExpectFileUnchanged(incumbent.AddrFile(), string(before))
+
+	// Assert
+	after, err := os.ReadFile(incumbent.AddrFile())
+	if err != nil {
+		t.Fatalf("read daemon.addr while a joining daemon owns no workspace: %v", err)
+	}
+	if string(after) != string(before) {
+		t.Fatalf("daemon.addr = %q, want the incumbent's %q: a joining daemon writes it only once it owns every workspace", after, before)
+	}
+	if joining.Exited() {
+		t.Fatalf("the joining daemon exited instead of binding its own port\nstderr:\n%s", joining.Stderr())
+	}
+
+	// Assert: the joining daemon really serves, off the port it reported in
+	// joining.addr (internal/rollout/spawn.go: ReportJoiningAddr) rather than
+	// daemon.addr, which it deliberately left untouched above.
+	joining.AwaitFileExists(rollout.JoiningAddrPath(joining.StateDir))
+	raw, err := os.ReadFile(rollout.JoiningAddrPath(joining.StateDir))
+	if err != nil {
+		t.Fatalf("read the joining daemon's own reported address: %v", err)
+	}
+	addr := strings.TrimSuffix(string(raw), "\n")
+	if _, err := harness.DialAt(t, addr).DaemonHealth(joining.Ctx(), healthRequest()); err != nil {
+		t.Fatalf("DaemonHealth against the joining daemon's OWN reported address %q = error %v, want a success: a joining daemon owns no workspace yet but must already be serving", addr, err)
+	}
+}
+
+func TestRunLogIsJSONLPerTheLoggingContract(t *testing.T) {
+	t.Parallel()
+	// Arrange: a daemon of its own, because the contract read here is a
+	// fresh boot's whole run log, which the shared daemon's other cases'
+	// requests would fill.
+	d := newDaemon(t, harness.Opts{})
+	d.AwaitRunLogOperation("daemon.pprof.disabled")
+
+	// Act
+	records := d.RunLog()
+
+	// Assert
+	if len(records) == 0 {
+		t.Fatal("the run log holds no records, want the boot sequence recorded")
+	}
+	for _, r := range records {
+		if !harness.TimestampPattern.MatchString(r.Timestamp) {
+			t.Fatalf("record %q timestamp = %q, want the contracted pattern", r.Operation, r.Timestamp)
+		}
+		if r.Runtime != "daemon" {
+			t.Fatalf("record %q runtime = %q, want \"daemon\"", r.Operation, r.Runtime)
+		}
+		if r.PID != d.PID() {
+			t.Fatalf("record %q pid = %d, want the daemon's pid %d", r.Operation, r.PID, d.PID())
+		}
+		if r.Operation == "" {
+			t.Fatalf("record %q has no operation, want daemon.<package>.<verb>", r.Raw)
+		}
+		if !strings.HasPrefix(r.Operation, "daemon.") {
+			t.Fatalf("record operation = %q, want the daemon.<package>.<verb> form", r.Operation)
+		}
+		if r.Context == nil {
+			t.Fatalf("record %q has no context object, want structured context", r.Operation)
+		}
+	}
+	// A fresh boot with pprof disabled and no workspace ever touched produces
+	// no WARN/ERROR record at all: pprof.disabled is logged at DEBUG
+	// (internal/pprofsurface/surface.go), and nothing else runs.
+}
+
+// TestJSONCodecServesRegisterAndAPerWorkspaceVerb proves the daemon serves
+// BOTH codecs off the same listener: a full rpc round trip — a registration
+// and a per-workspace verb — dialed with the JSON codec instead of the
+// default binary one.
+func TestJSONCodecServesRegisterAndAPerWorkspaceVerb(t *testing.T) {
+	t.Parallel()
+	// Arrange
+	d := harness.StartDaemon(t, harness.Opts{JSONCodec: true})
+	repo := harness.NewRepo(t)
+
+	// Act: RegisterWorkspace over the JSON-codec client.
+	ws := harness.Register(t, d, repo.Dir)
+
+	// Assert: a per-workspace verb round-trips too.
+	if _, err := d.Client().SelectWorkspace(d.Ctx(), connect.NewRequest(&zettelv1.SelectWorkspaceRequest{Workspace: ws})); err != nil {
+		t.Fatalf("SelectWorkspace over the JSON codec = error %v, want a success", err)
+	}
+
+	// Assert: the SERVER-STREAM path over the JSON codec too — a late
+	// subscriber's roster stream delivers the latest view first, exactly as
+	// the binary codec does (TestRosterDeliversTheLatestViewToALateSubscriber).
+	roster := d.WatchRosterOn(d.Client())
+	first := harness.AwaitNext(t, d.Ctx(), roster, "the roster a JSON-codec subscriber opens with")
+	if rosterRow(first, ws.GetId()) == nil {
+		t.Fatalf("the first roster push over the JSON codec has no row for %s, want the latest-first roster", ws.GetId())
+	}
+}
+
+// ---- audit-3 critique 9: layout-version and corrupt-row boot refusals ----
+
+// TestBootRefusesACorruptTaskRow pins that a corrupt row of `tasks` fails the
+// boot, not just an rpc: cmd/zettel/run.go's Prime step runs
+// verbs.PublishRegistry BEFORE the server ever serves (internal/workspace/
+// register.go: "a daemon that has just booted... would leave
+// WatchWorkspaceRoster with no value to deliver"), and PublishRegistry reads
+// DB.Tasks whole-or-nothing. A task row whose `done` column cannot scan as a
+// bool therefore refuses the WHOLE boot, at wsm's own daemon.wsm.tasks
+// operation as well as the top-level daemon.cmd.serve wrapper.
+func TestBootRefusesACorruptTaskRow(t *testing.T) {
+	t.Parallel()
+	// Arrange
+	d := newDaemon(t, harness.Opts{DurableState: true})
+	// The run log is a symlink each runtime relinks onto its own file, so this
+	// daemon's sweep reads the SUCCESSOR's records; it declares the same list.
+	d.ExpectWarnings("daemon.cmd.serve", "daemon.workspace.register", "daemon.wsm.tasks")
+	created, err := d.Client().CreateTask(d.Ctx(), connect.NewRequest(&zettelv1.CreateTaskRequest{Title: "land the rebuild"}))
+	if err != nil {
+		t.Fatalf("CreateTask = error %v, want a task ref", err)
+	}
+	taskID := created.Msg.GetSuccess().GetTask().GetId()
+	if taskID == "" {
+		t.Fatalf("CreateTask = %v, want a minted task id", created.Msg)
+	}
+	d.Stop()
+	d.CorruptRow("tasks", "done", "id", taskID, "not-a-bool")
+
+	// Act: restart on the same state root.
+	// The sweep covers every test; the declared records are evidence of a state read the test corrupts, the state row the test corrupts.
+	nd := harness.StartDaemon(t, harness.Opts{ExpectWarnings: []string{"daemon.cmd.serve", "daemon.workspace.register", "daemon.wsm.tasks"}, StateDir: d.StateDir, ExpectEarlyExit: true})
+	code := nd.AwaitExit()
+
+	// Assert
+	if code == 0 {
+		t.Fatalf("boot with a corrupted tasks row exited 0, want a loud non-zero refusal")
+	}
+	stderr := nd.Stderr()
+	if got := strings.Count(stderr, "daemon.wsm.tasks"); got != 1 {
+		t.Fatalf("daemon.wsm.tasks records in stderr = %d, want exactly 1\nstderr:\n%s", got, stderr)
+	}
+	if !strings.Contains(stderr, "publish the opening views") {
+		t.Fatalf("stderr = %q, want the Prime/PublishRegistry wrapper naming the failed boot step", stderr)
+	}
+	if !strings.Contains(stderr, `"level":"error"`) {
+		t.Fatalf("stderr = %q, want an ERROR-level record for the failed task read", stderr)
+	}
+}
+
+// TestBootRefusesACorruptSessionRowOfAnAdoptedWorkspace pins that a corrupt
+// row of `sessions` fails the boot of a crash-restart that must ADOPT a
+// surviving shim: boot/sequence.go's adopt() calls the Adopted callback
+// (internal/workspace/fleet_rollout.go: Fleet.Install), which opens the
+// adopted shim's watches from the session's durable record
+// (watchInstalled -> DB.Session). A session row whose recorded shim_pid is
+// not positive is refused as a *wsm.DecodeError (internal/wsm/sessions.go:
+// scanSession), which propagates all the way to boot.Sequence.Run and fails
+// the whole boot rather than adopting the shim with the row silently
+// dropped.
+func TestBootRefusesACorruptSessionRowOfAnAdoptedWorkspace(t *testing.T) {
+	t.Parallel()
+	// Arrange: an opened workspace has a `sessions` row (PutSession on the
+	// shim's successful bring-up). Killing only the daemon (never the shim,
+	// which SysProcAttr.Setpgid puts in its own process group) leaves the
+	// shim holding its kernel lock, which is what selects the ADOPT path on
+	// restart rather than a fresh spawn.
+	f := newOpened(t, harness.Opts{DurableState: true})
+	// The sweep covers every test; the declared records are evidence of the state row the test corrupts.
+	f.d.ExpectWarnings("daemon.boot.adopt", "daemon.wsm.session")
+	f.d.Kill()
+	f.d.CorruptRow("sessions", "shim_pid", "workspace_id", f.ws.GetId(), -1)
+
+	// Act: restart on the same state root, with the same redirected lock
+	// directory so the probe finds the surviving shim's lock still held.
+	// The sweep covers every test; the declared records are evidence of the state row the test corrupts.
+	// The crash-restart's own stale daemon.addr is reported by the boot that
+	// overwrites it; TestAStaleAddressFileIsReportedAndOverwritten is where
+	// that record is the subject.
+	nd := harness.StartDaemon(t, harness.Opts{ExpectWarnings: []string{"daemon.boot.adopt", "daemon.wsm.session", "daemon.cmd.claim"}, StateDir: f.d.StateDir, ExtraEnv: []string{"ZETTEL_LOCK_DIR=" + f.d.LockDir}, ExpectEarlyExit: true})
+	code := nd.AwaitExit()
+
+	// Assert
+	if code == 0 {
+		t.Fatalf("boot adopting a shim whose session row is corrupt exited 0, want a loud non-zero refusal")
+	}
+	stderr := nd.Stderr()
+	if got := strings.Count(stderr, "daemon.boot.adopt"); got != 1 {
+		t.Fatalf("daemon.boot.adopt records in stderr = %d, want exactly 1\nstderr:\n%s", got, stderr)
+	}
+	if !strings.Contains(stderr, "shim_pid") {
+		t.Fatalf("stderr = %q, want it to name the corrupt shim_pid field (*wsm.DecodeError)", stderr)
+	}
+	if !strings.Contains(stderr, `"level":"error"`) {
+		t.Fatalf("stderr = %q, want an ERROR-level record for the failed adoption", stderr)
+	}
+}
+
+// TestBootRefusesACorruptCreationJobOfAnAdmittedMerge asserts critique 9's
+// contract for `creation_jobs`: a half-written row is a CORRUPTION, and the
+// boot refuses it loudly rather than coming up with the row dropped.
+//
+// The only boot path that reads a workspace's creation job is the in-flight
+// merge recovery (internal/boot/sequence.go: recoverMerges ->
+// internal/merge/recover.go: Recover -> recoverAdmitted -> recoverTarget ->
+// DB.CreationJob). recoverAdmitted refuses a *wsm.DecodeError there, at ERROR
+// in the run log, before anything else folds the error into "the workspace's
+// merge geometry is gone"; internal/merge/recover_test.go pins the branch.
+func TestBootRefusesACorruptCreationJobOfAnAdmittedMerge(t *testing.T) {
+	t.Parallel()
+	// Arrange: register a workspace, then seed its merge geometry and an
+	// ADMITTED queue entry directly (raw SQL, daemon stopped): the boot's
+	// merge recovery reads both without going through the ordinary merge rpc
+	// flow, and CreationJob's own scan validates pre_deploy_hooks/post_deploy_hooks
+	// as JSON regardless of how the row was written.
+	f := newRegistered(t, harness.Opts{DurableState: true})
+	// The run log is a symlink each runtime relinks onto its own file, so this
+	// daemon's sweep reads the SUCCESSOR's records; it declares the same list.
+	f.d.ExpectWarnings("daemon.boot.recover_merges", "daemon.merge.recover", "daemon.wsm.creation_job")
+	f.d.Stop()
+	f.d.WithDB(func(db *sql.DB) {
+		now := time.Now().UnixNano()
+		if _, err := db.Exec(
+			`INSERT INTO creation_jobs (workspace_id, source_branch, source_dir, target_dir, layout_origin, pre_deploy_hooks, post_deploy_hooks, base_ref, materialized, one_shot, initial_prompt, consented_ungated_mode, created_at)
+			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			f.ws.GetId(), "feature/x", f.ws.GetDir(), f.ws.GetDir(), "create", "[]", "[]", "main", 1, 0, "", "", now); err != nil {
+			t.Fatalf("seed a creation_jobs row: %v", err)
+		}
+		if _, err := db.Exec(
+			`INSERT INTO merge_queue (repo_key, workspace_id, seq, state, enqueued_at) VALUES (?, ?, ?, ?, ?)`,
+			"repo1", f.ws.GetId(), 1, 1 /* wsm.MergeAdmitted */, now); err != nil {
+			t.Fatalf("seed an admitted merge_queue row: %v", err)
+		}
+	})
+	f.d.CorruptRow("creation_jobs", "pre_deploy_hooks", "workspace_id", f.ws.GetId(), "not valid json")
+
+	// Act: restart on the same state root.
+	// The sweep covers every test; the declared records are evidence of the state row the test corrupts, the unfinished merge a restart leaves.
+	nd := harness.StartDaemon(t, harness.Opts{ExpectWarnings: []string{"daemon.boot.recover_merges", "daemon.merge.recover", "daemon.wsm.creation_job"}, StateDir: f.d.StateDir, ExpectEarlyExit: true})
+	code := nd.AwaitExit()
+
+	// Assert: an undecodable row refuses the boot, non-zero and loud.
+	if code == 0 {
+		t.Fatalf("boot over a corrupt creation_jobs row exited 0, want a loud non-zero refusal\nstderr:\n%s", nd.Stderr())
+	}
+	// The recovery OPENS with an INFO record under the same operation ("this
+	// boot reconciled the merge queues"), so the refusal is awaited by level
+	// rather than by first match on the operation alone.
+	nd.AwaitLogRecord(nd.RunLogPath(), "the merge recovery's ERROR refusal", func(r harness.LogRecord) bool {
+		return r.Operation == "daemon.merge.recover" && strings.EqualFold(r.Level, "error")
+	})
+}
+
+// ---- audit-3 critique 10: socket-path budget boot refusal ----
+
+// ---- audit-3 critique 25: address-file temp sibling, pprof unix socket ----
+
+// TestBootRefusesWithoutAnAccountRoot is the cross-system guard for the
+// launcher's argv. The account is DETERMINED by the workspace's path, so both
+// config roots must have an answer; a daemon spawned without one exits before
+// it serves, and the reason has to be in its stderr rather than only implied
+// by a client's boot timeout. The refusal comes before the boot claim, so it
+// writes no record at all: a misconfigured launch never takes the claim from
+// a deploy's handover (2026-11-15).
+func TestBootRefusesWithoutAnAccountRoot(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name string
+		omit string
+		want string
+	}{
+		{name: "no default config dir", omit: "--default-config-dir", want: "Roots.Default is required"},
+		{name: "no multi-repo config dir", omit: "--multi-repo-config-dir", want: "Roots.MultiRepo is required"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			// Arrange / Act
+			d := harness.StartDaemon(t, harness.Opts{OmitArgs: []string{tc.omit}, ExpectEarlyExit: true})
+			code := d.AwaitExit()
+
+			// Assert
+			if code == 0 {
+				t.Fatalf("boot without %s exited 0, want a refusal before it served", tc.omit)
+			}
+			if !strings.Contains(d.Stderr(), tc.want) {
+				t.Fatalf("boot stderr = %q, want it to name %q", d.Stderr(), tc.want)
+			}
+		})
+	}
+}
+
+// TestBootServesThoughASurvivingShimIsUnreachable is the ten-hour accept wedge
+// in one test.
+//
+// The daemon binds its listener and publishes daemon.addr at boot steps 5 and
+// 6 and does not reach `http.Server.Serve` until the reconciliation has
+// finished, so a reconciliation that blocks is a daemon that listens and
+// accepts nothing: pid 31984 held its accept queue at 128/128 for ten hours
+// with four clients in SYN_SENT while Emacs and curl timed out on connect, and
+// its run log carried nothing but the redial ladder's own lock probe.
+//
+// The arrangement is exactly that state. The shim outlives the SIGKILLed
+// daemon and keeps its workspace lock, so the boot takes the ADOPT path; its
+// socket PATH is then unlinked, which is what a relaunch's rolled generation
+// does to a base path, so the dial can never succeed while the lock says a
+// living process owns the conversation. `shimclient.bringUp` redials that
+// forever by design, so the bound is the only thing that lets the daemon
+// serve.
+func TestBootServesThoughASurvivingShimIsUnreachable(t *testing.T) {
+	t.Parallel()
+	// Arrange: a live session, then the daemon alone is killed. SysProcAttr
+	// puts the shim in its own process group, so it survives holding the lock.
+	f := newOpened(t, harness.Opts{DurableState: true})
+	socket := f.d.SocketPath(f.ws)
+	f.d.Kill()
+	if err := os.Remove(socket); err != nil {
+		t.Fatalf("unlink the surviving shim's socket path %s: %v", socket, err)
+	}
+
+	// Act: restart on the same state root and the same redirected lock
+	// directory, so the probe finds the survivor's lock held and the dial finds
+	// nothing at the path.
+	// The sweep covers every test; the declared records are the overrun
+	// adoption this test arranges, reported by the supervisor and by the boot,
+	// and the bounce accounting's bounce_unknown for the session nobody could
+	// adopt.
+	nd := harness.StartDaemon(t, harness.Opts{
+		StateDir: f.d.StateDir,
+		ExtraEnv: []string{
+			"ZETTEL_LOCK_DIR=" + f.d.LockDir,
+			"ZETTEL_BOOT_ADOPT_BOUND=300ms",
+		},
+		ExpectWarnings: []string{"daemon.boot.adopt", "daemon.shimclient.adopt", "daemon.rollout.reconcile"},
+	})
+
+	// Assert: the daemon answers. StartDaemon already waited for the serving
+	// record, and this is the socket actually accepting a connection.
+	if _, err := nd.Client().DaemonHealth(nd.Ctx(), healthRequest()); err != nil {
+		t.Fatalf("DaemonHealth = error %v, want a success: one unreachable survivor must not stop the daemon accepting connections", err)
+	}
+}
+
+// TestAnUnhealthySurvivorIsAdoptedWithinTheBound pins the realtest-1 finding.
+// A surviving shim standing on a fault it never clears ANSWERS bring-up in
+// milliseconds; the daemon used to treat that answer as silence and burn the
+// whole adoption bound on it, then serve with the workspace undetermined and
+// no client at all.
+//
+// The bound here is set FAR ABOVE the harness's own serving wait, so a boot
+// that waited it out could not reach the serving record StartDaemon blocks on:
+// the arrangement itself is the assertion that the adoption did not wait.
+func TestAnUnhealthySurvivorIsAdoptedWithinTheBound(t *testing.T) {
+	t.Parallel()
+	// Arrange: the shim answers every stream unhealthy, and the daemon alone
+	// is killed so the shim survives holding the workspace lock.
+	f := newRegistered(t, harness.Opts{DurableState: true})
+	f.d.ExpectWarnings("daemon.shimclient.ready", "daemon.health.open_fault", "daemon.health.session")
+	f.d.WriteShimProfile(f.ws.GetDir(), harness.ShimProfile{OpeningFault: "the store is unreachable"})
+	f.open()
+	f.d.Kill()
+
+	// Act.
+	nd := harness.StartDaemon(t, harness.Opts{
+		StateDir: f.d.StateDir,
+		ExtraEnv: []string{
+			"ZETTEL_LOCK_DIR=" + f.d.LockDir,
+			"ZETTEL_BOOT_ADOPT_BOUND=60s",
+		},
+		ExpectWarnings: []string{"daemon.shimclient.ready", "daemon.health.open_fault", "daemon.health.session", "daemon.boot.adopt", "daemon.shimclient.adopt"},
+	})
+
+	// Assert: the survivor was adopted, and the fault it is standing on
+	// reached the workspace health path rather than being a boot blocker.
+	// The adoption record is WORKSPACE-BOUND, as every record an adopted
+	// client writes is.
+	nd.AwaitLogRecord(harness.WorkspaceLogPath(f.ws.GetDir(), "daemon"), "the adopted unhealthy shim's record", func(r harness.LogRecord) bool {
+		return r.Operation == "daemon.shimclient.ready" &&
+			strings.Contains(r.Message, "adopted an unhealthy shim")
+	})
+	awaitSessionFault(t, nd, f.ws, f.ws.GetDir())
+}
+
+// awaitSessionFault asserts that SessionHealth answers with a shim-reported
+// fault for the workspace. The fold from the adopted shim's opening
+// diagnostics runs on the session watcher's own goroutine, which records once
+// every view the update reaches has taken it: the health read follows that
+// record, and is read once.
+func awaitSessionFault(t *testing.T, d *harness.Daemon, ws *workspacev1.WorkspaceRef, workspaceDir string) {
+	t.Helper()
+	d.AwaitWorkspaceLogRecord(workspaceDir, "the adopted shim's opening diagnostics routed", func(r harness.LogRecord) bool {
+		return r.PID == d.PID() && r.Operation == "daemon.sessionwatcher.session_update_routed" && r.Context["arm"] == "diagnostics"
+	})
+	resp, err := d.Client().SessionHealth(d.Ctx(), connect.NewRequest(&zettelv1.SessionHealthRequest{Workspace: ws}))
+	if err != nil {
+		t.Fatalf("SessionHealth = error %v, want an answer carrying the adopted shim's fault", err)
+	}
+	for _, fault := range resp.Msg.GetSuccess().GetUnhealthy().GetFaults() {
+		if fault.GetShimReported() != nil {
+			return
+		}
+	}
+	t.Fatalf("SessionHealth = %v, want the adopted shim's reported fault", resp.Msg)
+}
+
+// TestBootClosesAWorkspaceWhoseDirectoryIsGone pins the owner's ruling. The
+// live example was workspace 6e32a50ef5fc47ef, whose worktree under a swept
+// temporary directory had been removed while its registry row stayed open, so
+// Emacs read a live roster row and opened a tab on a path that is not there.
+//
+// Since the 2026-10-06 ruling only a workspace with NOTHING TO RESTORE FROM is
+// closed, so its branch is deleted too.
+func TestBootClosesAWorkspaceWhoseDirectoryAndBranchAreGone(t *testing.T) {
+	t.Parallel()
+	// Arrange: a registered workspace on a WORKTREE -- a workspace at the
+	// repository root is one whose removal takes the repository with it -- then
+	// the daemon is stopped and the directory and its branch removed under it.
+	d := newDaemon(t, harness.Opts{DurableState: true})
+	repo := harness.NewRepo(t)
+	dir := worktreeOf(t, repo, "swept")
+	ws := harness.Register(t, d, dir)
+	d.Stop()
+	if err := os.RemoveAll(dir); err != nil {
+		t.Fatalf("remove the workspace directory: %v", err)
+	}
+	repo.RemoveBranch("swept")
+
+	// Act: the next boot reconciles the row.
+	nd := harness.StartDaemon(t, harness.Opts{ExpectWarnings: []string{"daemon.cmd.claim", "daemon.boot.close_missing_dir", "daemon.workspace.register"}, StateDir: d.StateDir, KeepStaleAddr: true})
+
+	// Assert: the boot recorded the close with the workspace, the directory
+	// and the stat error.
+	nd.AwaitLogRecord(nd.RunLogPath(), "the missing-directory close record", func(r harness.LogRecord) bool {
+		return r.Operation == "daemon.boot.close_missing_dir" &&
+			strings.ToLower(r.Level) == "info" &&
+			r.WorkspaceID == ws.GetId() &&
+			r.WorkspaceDir == ws.GetDir() &&
+			r.Context["error"] != nil
+	})
+
+	// Assert: and the roster Emacs receives carries the row as finished, so no
+	// tab is opened for it.
+	roster := nd.WatchRoster()
+	got := awaitRoster(t, nd, roster, "the missing-directory row receded", func(r *frontendv1.RosterPush) bool {
+		row := rosterRow(r, ws.GetId())
+		return row != nil && row.GetFinished().GetFinished()
+	})
+	if row := rosterRow(got, ws.GetId()); row == nil || !row.GetFinished().GetFinished() {
+		t.Fatalf("the row for %s = %v, want it carried as finished", ws.GetId(), row)
+	}
+}
+
+// healthAnswerBound is how long the EDITOR gives a replacement daemon to say
+// who it is. lisp/services.el dials DaemonHealth under a 3s bound and reports
+// `runtime-await-failed` when it expires, and that bound is not lengthened:
+// the daemon answers within it or the deploy declares the replacement
+// unobserved. The test asserts the daemon's side of exactly that number.
+const healthAnswerBound = 3 * time.Second
+
+// TestBootAnswersHealthWhileTheOpenWorkspacesSessionsComeUp is the
+// 2026-09-13 deploy regression, end to end.
+//
+// The boot brings every open workspace's session up, and while that ran INSIDE
+// the reconciliation the daemon answered nothing: the listener is bound and
+// daemon.addr published before the reconciliation, and `http.Server.Serve` is
+// not reached until after it. The replacement came up and started both its
+// sessions, and `bin/deploy-all.sh` still reported `replacement identity was
+// not observed: DaemonHealth timed out after 3.0s`.
+//
+// The successor's shim here WITHHOLDS its readiness, so its bring-up is still
+// in flight — provably, by its summary not having landed — at the instant the
+// identity query is answered.
+func TestBootAnswersHealthWhileTheOpenWorkspacesSessionsComeUp(t *testing.T) {
+	t.Parallel()
+	// Arrange: one open workspace, then the daemon that served it stands down.
+	f := newOpened(t, harness.Opts{DurableState: true})
+	expectSessionKillRecords(f.d)
+	if _, err := f.d.Client().UpdateShutdownSchedule(f.d.Ctx(), connect.NewRequest(&zettelv1.UpdateShutdownScheduleRequest{
+		Action: &zettelv1.UpdateShutdownScheduleRequest_Now{Now: &zettelv1.UpdateShutdownScheduleNow{
+			Reason: drainReasonOperator("the replacement under test"),
+		}},
+	})); err != nil {
+		t.Fatalf("UpdateShutdownSchedule{now} = %v, want the immediate shutdown accepted", err)
+	}
+	f.d.AwaitExit()
+
+	// Arrange: the successor's shim withholds its opening diagnostics, so the
+	// session start its boot runs does not finish on its own. The profile is
+	// written BEFORE the successor starts, because the successor's own boot is
+	// what spawns the shim that reads it.
+	f.d.WriteShimProfile(f.ws.GetDir(), harness.ShimProfile{DelayDiagnostics: true})
+	d2 := harness.StartDaemon(t, f.d.SuccessorOpts())
+
+	// Act: the identity query Emacs recognizes a replacement by, under the
+	// bound Emacs gives it.
+	ctx, cancel := grantedclock.WithBound(d2.Ctx(), healthAnswerBound)
+	defer cancel()
+	if _, err := d2.Client().DaemonHealth(ctx, healthRequest()); err != nil {
+		t.Fatalf("DaemonHealth within %s = %v, want the replacement to answer while its sessions come up", healthAnswerBound, err)
+	}
+
+	// Assert: the bring-up had NOT finished when that answer was given, which
+	// is what makes the answer evidence of the split rather than of a fast
+	// machine.
+	if rec, found := bringUpSummary(d2); found {
+		t.Fatalf("the bring-up summary %v had already landed, want the health answer to have overtaken a bring-up still in flight", rec)
+	}
+
+	// Assert: and the bring-up still lands its summary once the shim reports
+	// itself healthy.
+	d2.Shim(f.ws).PushHealthyWhenSubscribed()
+	d2.AwaitLogRecord(d2.RunLogPath(), "the boot's bring-up summary", func(r harness.LogRecord) bool {
+		return r.Operation == "daemon.boot.bring_up" && r.Level == "info"
+	})
+}
+
+// bringUpSummary answers the boot's one INFO bring-up summary if it has landed.
+func bringUpSummary(d *harness.Daemon) (harness.LogRecord, bool) {
+	for _, r := range d.RunLog() {
+		if r.Operation == "daemon.boot.bring_up" && r.Level == "info" {
+			return r, true
+		}
+	}
+	return harness.LogRecord{}, false
+}
+
+func TestATestDaemonRunsTheMockedGitItWasLinkedTo(t *testing.T) {
+	t.Parallel()
+	// Arrange, Act.
+	d := canonicalView(t)
+
+	// Assert: the boot record names the mocked git, never the host's.
+	boot := d.AwaitUnscopedRunLogRecord("the boot record", func(r harness.LogRecord) bool {
+		return r.Operation == "daemon.cmd.boot" && r.Message == "the daemon boot started"
+	})
+	// The same file, not the same spelling: the run's programs directory is
+	// named /tmp/artr-<pid>/... at link time and /private/tmp/... once resolved.
+	got, ok := boot.Context["git_binary"].(string)
+	if !ok {
+		t.Fatalf("git_binary = %#v, want a path", boot.Context["git_binary"])
+	}
+	want := harness.MockedGitBinary(t)
+	gotInfo, err := os.Stat(got)
+	if err != nil {
+		t.Fatalf("git_binary = %s, which does not exist: %v", got, err)
+	}
+	wantInfo, err := os.Stat(want)
+	if err != nil {
+		t.Fatalf("the mocked git %s does not exist: %v", want, err)
+	}
+	if !os.SameFile(gotInfo, wantInfo) {
+		t.Fatalf("git_binary = %s, want the mocked git %s", got, want)
+	}
+}

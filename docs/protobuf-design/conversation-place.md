@@ -33,13 +33,13 @@ the proto decisions to the lead.
 - **Store migration (lead's decision, under the owner's delegation):** a
   one-time IN-PLACE column add (place columns filled from
   first_inserted_at_ms, recorded=0, plus the place index), NOT a schema-version
-  nuke — a nuke loses stream-only rows (agent-repl's own prompts, asks,
+  nuke — a nuke loses stream-only rows (Zettel's own prompts, asks,
   stream-only frames) that no producer can rebuild. Old rows are served as
   `received_place` until the conversion-version heal re-derives them; that heal
   must mint NEW write ids for re-derived writes or ledger absorption swallows
   them.
 - **Copied-prefix marker (lead's decision):** a sidecar-side manifest file
-  (`<session>.agent-repl-fork.json` naming the parent session and the copied
+  (`<session>.zettel-fork.json` naming the parent session and the copied
   prefix's byte length), written before the forked transcript is renamed into
   place — NOT a field injected into vendor transcript records, so the vendor's
   own file format is never altered and resume needs no proof that the CLI

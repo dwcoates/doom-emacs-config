@@ -1,0 +1,92 @@
+/* The webhost's chrome view (host/host.ts): what stands in a workspace's
+   view window while it has no page loaded, its cold gate and a held-back
+   page's load button. Each workspace page is a web view of its own
+   (host/protocol.ts). The chrome view is the webapp's own page at `?host=1`,
+   so the workspace page's stylesheet applies here too; these rules, under
+   the host's root class, put its page-level layout back to a plain
+   full-window box. */
+html.zettel-workspace-host,
+html.zettel-workspace-host body {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
+html.zettel-workspace-host body {
+  display: block;
+  position: relative;
+}
+
+/* THE COLD GATE OF A WORKSPACE WITH NO PAGE LOADED (host/gate.ts), a
+   full-width band at the window's bottom, in the slot the hidden input window gave up: its card is
+   the bordered composer's height Emacs told (--gate-dock-height; the band is
+   drawn only once Emacs hides that workspace's input), growing
+   to fit a selection such as the compact submenu and shrinking back, never
+   scrolling (owner, 2026-10-29). The load button ends above it, so it
+   covers nothing. One pixel of lift, outside the card's height, keeps the card's bottom border on
+   screen (owner, 2026-10-06). */
+html.zettel-workspace-host #webhost-gate {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 1;
+  min-height: calc(var(--gate-dock-height) + 1px);
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  padding-bottom: 1px;
+  overflow: visible;
+  background: var(--bg);
+}
+html.zettel-workspace-host #webhost-gate[hidden] { display: none; }
+
+/* A HELD-BACK PAGE'S LOAD BUTTON (host/load-button.ts): a cold-gated
+   workspace's page is not loaded on its show, and a subtle button stands at
+   the centre of where the page would be, above the gate's band (owner
+   request, 2026-10-30). */
+html.zettel-workspace-host #webhost-load {
+  position: fixed;
+  top: var(--topbar-h);
+  left: 0;
+  right: 0;
+  bottom: var(--webhost-gate-band, 0px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg);
+}
+html.zettel-workspace-host #webhost-load[hidden] { display: none; }
+html.zettel-workspace-host .webhost-load-button {
+  font: inherit;
+  font-size: 0.9rem;
+  color: var(--muted);
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 0.4rem 1rem;
+  cursor: pointer;
+  opacity: 0.8;
+}
+html.zettel-workspace-host .webhost-load-button:hover:not([aria-disabled="true"]) {
+  opacity: 1;
+  border-color: var(--muted);
+}
+html.zettel-workspace-host .webhost-load-button[aria-disabled="true"] {
+  cursor: default;
+  opacity: 0.5;
+}
+
+
+/* A HELD-BACK PAGE'S TOPBAR (host/topbar.ts): the workspace page's own strip,
+   fixed to the top of the view where the page's would stand, above the load
+   button. Its look is styles.css's `#topbar`. */
+html.zettel-workspace-host #topbar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 2;
+}
+html.zettel-workspace-host #topbar[hidden] { display: none; }

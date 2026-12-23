@@ -1,6 +1,6 @@
 # Slack channel completion — `#` in the Emacs composer
 
-The owner asked (2026-11-19) that agent-repl know every Slack channel the user
+The owner asked (2026-11-19) that Zettel know every Slack channel the user
 is subscribed to on their work account, and that the Emacs composer complete
 those channels when a word starts with `#`.
 
@@ -12,15 +12,15 @@ and ruling below was settled by the orchestrator and is recorded for review.
 - **Objective**: typing `#gen` in the composer offers `#general` and every other
   channel the user is a member of.
 - **Source of truth**: the work Slack is reached through the GNS CLI, which is
-  already how agent-repl touches Slack (`bin/hooks/slack-merged-reaction.sh`
+  already how Zettel touches Slack (`bin/hooks/slack-merged-reaction.sh`
   runs `gns slack react`; the chess board runs `gns cee`). `gns slack channel
   list-mine --all --json` answers every public and private channel the GNS
   login's user is a member of. Evidence tier: OBSERVED — run on 2026-11-19 it
   answered 520 channels (54 private, 0 archived) in 13.0s, 15.4s and 13.1s.
 - **"Work account"** is the GNS login: GNS is the work org's tool, so its token
-  is the work Slack's. agent-repl's personal/work Claude account split
+  is the work Slack's. Zettel's personal/work Claude account split
   (`~/.claude` versus `~/.claude-chesscom`) plays no part.
-- **Systems**: the proto (`agentrepl.v1`), the daemon (owns the list and its
+- **Systems**: the proto (`zettel.v1`), the daemon (owns the list and its
   reads), the Emacs lisp (wire codec, rpc table, the composer capf), and the
   lisp tests' fake daemon. No webapp, shim, store or sidecar change.
 - **Non-additive changes**: none.
@@ -34,12 +34,12 @@ error }`) → the one endpoint's shapes.
 
 ## Landed changes
 
-### 1. `agentrepl.v1.ListSlackChannels` (endpoint_list_slack_channels.proto)
+### 1. `zettel.v1.ListSlackChannels` (endpoint_list_slack_channels.proto)
 
 - WHAT: an empty request; a response whose success arm is `listed` (the
   channels) or `pending` (the first read is under way), and whose error arm's
   one cause is `read_failed` (no list is held because the last read failed and
-  none ever succeeded). Each `agentrepl.v1.SlackChannel` carries Slack's id,
+  none ever succeeded). Each `zettel.v1.SlackChannel` carries Slack's id,
   the bare name, a `visibility` oneof (`public_channel` / `private_channel`)
   and an optional purpose.
 - WHY the request names no workspace: channel membership is the person's, so

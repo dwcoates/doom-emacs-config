@@ -1,0 +1,22 @@
+# Build output of `go build -o bin/zettel` (produced by
+# ../bin/build-frontend.sh). A platform-specific binary, never committed.
+bin/
+
+# Build output of a bare `go build ./cmd/zettel` run from this
+# directory, which drops the binary here rather than in bin/, and of the
+# auxiliary services' (./cmd/zettel-wifi, ./cmd/zettel-watcher). Same
+# platform-specific artifacts, equally never committed.
+/zettel
+/zettel-wifi
+/zettel-watcher
+
+# Build output of a bare `go build` run inside a package directory, which
+# names the binary after that directory and drops it there: the daemon from
+# cmd/zettel, and the fake shim from here or integration/fakeshim (the
+# integration harness builds its own into a temporary directory). All
+# platform-specific artifacts, never committed.
+/cmd/zettel/zettel
+/cmd/zettel-wifi/zettel-wifi
+/cmd/zettel-watcher/zettel-watcher
+/fakeshim
+/integration/fakeshim/fakeshim
