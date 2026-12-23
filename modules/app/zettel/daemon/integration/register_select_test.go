@@ -102,21 +102,14 @@ func TestSwitchingWorkspacesIsOneRosterPush(t *testing.T) {
 // answers from the registry rather than from a session start.
 func TestRegisterWorkspaceAnswersWhileTheBootsOwnBringUpIsStuck(t *testing.T) {
 	t.Parallel()
-	// Arrange: open a workspace to mint a vendor session, then force-kill it.
-	// The workspace stays OPEN with a recorded conversation and no live shim
-	// -- exactly what the boot's own reconciliation hands BringUp as
-	// "pending bring-up" on the next boot.
+	// Arrange: open a workspace to mint a vendor session, then stand its
+	// daemon down. The workspace stays OPEN with a recorded conversation and
+	// no live shim -- exactly what the next boot hands BringUp as "pending
+	// bring-up". A killed workspace would not do: a kill closes it, and a boot
+	// starts nothing in a closed workspace.
 	f := newOpened(t, harness.Opts{DurableState: true})
-	f.d.ExpectWarnings("daemon.shimclient.exit", "daemon.shimclient.kill_session",
-		"daemon.sessionwatcher.link_fault", "daemon.sessionwatcher.watch_session",
-		"daemon.sessionwatcher.watch_agent", "daemon.workspace.kill",
-		"daemon.shimclient.redial", "daemon.sessionwatcher.reopen")
-	f.shim.ExpectStartSession()
-	if _, err := f.d.Client().KillWorkspace(f.d.Ctx(), connect.NewRequest(&zettelv1.KillWorkspaceRequest{Workspace: f.ws})); err != nil {
-		t.Fatalf("KillWorkspace = error %v, want a success", err)
-	}
-	f.shim.AwaitGone()
-	f.d.Stop()
+	expectSessionKillRecords(f.d)
+	shutdownNow(t, f.d)
 
 	// A shim profile that never answers StartSession, filed BEFORE the
 	// successor starts: its own boot bring-up is what spawns the shim that
@@ -127,9 +120,12 @@ func TestRegisterWorkspaceAnswersWhileTheBootsOwnBringUpIsStuck(t *testing.T) {
 	successor := harness.StartDaemon(t, opts)
 	// NOTHING IS DECLARED FOR THE STUCK START. The boot's own bring-up and the
 	// register's detached revival both call Sessions.Start against a shim that
-	// never answers, and both settle only when this daemon's own teardown
-	// stands that shim down -- which is a teardown it ORDERED, and is recorded
-	// as such rather than as a fault. The cleanup sweep is what pins that.
+	// never answers, and both settle only when this daemon's own exit cuts
+	// them short -- which is recorded as such rather than as a fault. The
+	// cleanup sweep is what pins that.
+
+	// Arrange: the boot's own bring-up is in the StartSession nobody answers.
+	successor.Shim(f.ws).ExpectStartSession()
 
 	// Act: RegisterWorkspace re-announces the SAME workspace, on a context
 	// bounded by harness.DefaultTimeout -- the harness's ONE-WAIT failure
