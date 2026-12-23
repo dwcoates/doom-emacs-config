@@ -3166,6 +3166,11 @@ What Emacs mirrors of the page (`zettel-workspace-webhost-selection')."
   (should (eq (lookup-key zettel-workspace-frontend-webview-mode-map (kbd "C-="))
               #'zettel-workspace-feed-text-scale-increase)))
 
+(ert-deftest zettel-workspace-test-a-windows-body-size-is-its-inside-pixel-extent ()
+  "A window's body size is its inside pixel edges' width and height."
+  (cl-letf (((symbol-function 'window-inside-pixel-edges) (lambda (&optional _w) '(10 20 110 220))))
+    (should (equal (zettel-workspace--frontend-window-body-size 'win) '(100 200)))))
+
 (defmacro zettel-workspace-test--with-fitted-window (size &rest body)
   "Run BODY with a webview buffer in the selected window whose widget reports SIZE.
 Binds `resized' to the resize calls made, newest first."
@@ -3190,14 +3195,11 @@ Binds `resized' to the resize calls made, newest first."
     ;; Act
     (zettel-workspace--frontend-fit-webviews)
     ;; Assert
-    (let ((edges (window-inside-pixel-edges (selected-window))))
-      (should (equal resized (list (list 'xw (- (nth 2 edges) (nth 0 edges))
-                                         (- (nth 3 edges) (nth 1 edges)))))))))
+    (should (equal resized (list (cons 'xw (zettel-workspace--frontend-window-body-size (selected-window))))))))
 
 (ert-deftest zettel-workspace-test-a-webview-already-its-windows-size-is-left-alone ()
   "A webview that already fits its window is not resized again."
-  (let* ((edges (window-inside-pixel-edges (selected-window)))
-         (fit (list (- (nth 2 edges) (nth 0 edges)) (- (nth 3 edges) (nth 1 edges)))))
+  (let ((fit (zettel-workspace--frontend-window-body-size (selected-window))))
     (zettel-workspace-test--with-fitted-window fit
       ;; Act
       (zettel-workspace--frontend-fit-webviews)
@@ -3213,6 +3215,15 @@ Binds `resized' to the resize calls made, newest first."
     (zettel-workspace--frontend-fit-webviews)
     ;; Assert
     (should-not resized)))
+
+(ert-deftest zettel-workspace-test-a-fitted-web-view-takes-the-windows-body-size ()
+  "The fitter resizes a web view to the window body size the shared helper says."
+  (zettel-workspace-test--with-fitted-window '(10 10)
+    (cl-letf (((symbol-function 'zettel-workspace--frontend-window-body-size) (lambda (_w) '(7 9))))
+      ;; Act
+      (zettel-workspace--frontend-fit-webviews)
+      ;; Assert
+      (should (equal resized '((xw 7 9)))))))
 
 (ert-deftest zettel-workspace-test-a-workspace-slot-is-fitted-to-its-window ()
   "A workspace's slot, which displays another buffer's web view, is fitted."

@@ -444,16 +444,19 @@ That is how a web view's own buffer and a workspace's slot alike show one."
   (with-current-buffer buf
     (eq (car-safe (get-text-property (point-min) 'display)) 'xwidget)))
 
+(defun zettel-workspace--frontend-window-body-size (window)
+  "WINDOW's body size in pixels, as (WIDTH HEIGHT): the size a web view takes."
+  (let ((edges (window-inside-pixel-edges window)))
+    (list (- (nth 2 edges) (nth 0 edges)) (- (nth 3 edges) (nth 1 edges)))))
+
 (defun zettel-workspace--frontend-fit-webview-to-window (window)
   "Resize the web view WINDOW shows to WINDOW's body, when they differ.
 No-op for a window showing anything else, or a webview with no live widget."
   (let ((buf (window-buffer window)))
     (when (zettel-workspace--frontend-displays-webview-p buf)
       (when-let ((xw (zettel-workspace--frontend-webview-live-widget buf)))
-        (let* ((edges (window-inside-pixel-edges window))
-               (width (- (nth 2 edges) (nth 0 edges)))
-               (height (- (nth 3 edges) (nth 1 edges)))
-               (size (zettel-workspace--frontend-widget-size xw)))
+        (pcase-let ((`(,width ,height) (zettel-workspace--frontend-window-body-size window))
+                    (size (zettel-workspace--frontend-widget-size xw)))
           (unless (and (equal (car size) width) (equal (cadr size) height))
             (zettel-workspace--log '(:zettel-workspace-central "webview sizing walks every window of a frame")
                              "elisp.frontend.webview-fit buffer={buffer} from={from}x{size} to={to}x{height}"
