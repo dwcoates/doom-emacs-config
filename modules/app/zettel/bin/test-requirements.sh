@@ -1331,6 +1331,14 @@ test_a_listed_signing_identity_is_ok() {
   else fail "listed identity" "rc=$RC" "$OUT"; fi
 }
 
+test_a_missing_signing_identity_the_user_names_is_theirs_to_fix() {
+  new_case; manifest "[$SIGNING]"; signing_security no
+  EXTRA_ENV="ZETTEL_SIGNING_IDENTITY=mine" run install
+  if [ "$RC" -eq 1 ] && has 'no code-signing identity named "mine", which ZETTEL_SIGNING_IDENTITY names' && ! ran "security import"; then
+    pass "a missing signing identity the user names needs the user, and install makes none"
+  else fail "the user's missing identity" "rc=$RC" "$OUT"; fi
+}
+
 test_install_makes_a_missing_signing_identity_in_the_login_keychain() {
   new_case; manifest "[$SIGNING]"; signing_security no
   run install

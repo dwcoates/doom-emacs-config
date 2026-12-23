@@ -924,14 +924,19 @@ check_location_permission() {
 # check_signing_identity: the login keychain holds a code-signing identity
 # named NAME. It is self-signed, so macOS never calls it valid; a signature
 # made with it still names its certificate, which is what keeps a rebuilt
-# app's Location Services permission (wifi-helper/build.sh).
+# app's Location Services permission (wifi-helper/build.sh). An identity the
+# user names (ZETTEL_SIGNING_IDENTITY, lib-signing.sh) is theirs, so a missing
+# one is never made.
 check_signing_identity() {
   local e="$1" name listed
-  name="$(field "$e" .name)"
+  name="$(signing_identity_name "$(field "$e" .name)")"
   FIX="install makes it: a self-signed code-signing certificate named \"$name\" in the login keychain"
   listed="$(security find-identity -p codesigning </dev/null 2>/dev/null || true)"
   if grep -qF "\"$name\"" <<<"$listed"; then
     STATUS=ok; DETAIL="the login keychain signs code as \"$name\""
+  elif [ -n "${ZETTEL_SIGNING_IDENTITY:-}" ]; then
+    STATUS=needs-user; DETAIL="the login keychain holds no code-signing identity named \"$name\", which ZETTEL_SIGNING_IDENTITY names"
+    FIX="set ZETTEL_SIGNING_IDENTITY to an identity \`security find-identity -p codesigning\` lists, or unset it so install makes one"
   else
     STATUS=missing; DETAIL="the login keychain holds no code-signing identity named \"$name\""
   fi

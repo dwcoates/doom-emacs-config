@@ -28,6 +28,8 @@ export PATH="$TMP/bin:$PATH"
 
 # shellcheck source=lib-signing.sh
 . "$THIS_DIR/lib-signing.sh"
+# The cases set the user's own identity themselves.
+unset ZETTEL_SIGNING_IDENTITY
 # shellcheck source=lib-harness-report.sh
 . "$THIS_DIR/lib-harness-report.sh"
 
@@ -47,6 +49,22 @@ test_a_keychain_without_the_identity_fails_naming_it() {
   if [ "$rc" -ne 0 ] && [[ $out == *'no code-signing identity "case signing"; run bin/requirements.sh install'* ]]; then
     pass "a keychain without the identity fails, naming it and the install that makes it"
   else fail "missing identity" "rc=$rc" "$out"; fi
+}
+
+test_an_identity_the_user_names_is_used_instead() {
+  local got
+  printf '  1) AAAA "my own"\n  2) BBBB "case signing" (CSSMERR_TP_NOT_TRUSTED)\n     2 identities found\n' >"$TMP/identities"
+  got="$(ZETTEL_SIGNING_IDENTITY="my own" local_signing_identity "$TMP/module")"
+  if [ "$got" = AAAA ]; then pass "an identity ZETTEL_SIGNING_IDENTITY names is used instead of the manifest's"; else fail "the user's identity" "$got"; fi
+}
+
+test_a_missing_identity_the_user_names_fails_naming_the_setting() {
+  local out rc=0
+  printf '  1) BBBB "case signing" (CSSMERR_TP_NOT_TRUSTED)\n     1 identity found\n' >"$TMP/identities"
+  out="$(ZETTEL_SIGNING_IDENTITY="my own" local_signing_identity "$TMP/module" 2>&1)" || rc=$?
+  if [ "$rc" -ne 0 ] && [[ $out == *'no code-signing identity "my own", which ZETTEL_SIGNING_IDENTITY names'* ]]; then
+    pass "a missing identity the user names fails, naming the setting, and falls back to none"
+  else fail "the user's missing identity" "rc=$rc" "$out"; fi
 }
 
 test_a_manifest_without_the_entry_fails_naming_it() {

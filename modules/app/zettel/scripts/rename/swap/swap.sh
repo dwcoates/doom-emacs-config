@@ -41,6 +41,10 @@ while IFS='=' read -r name value; do
     [[ $name =~ ^$SETTINGS$ ]] && export "ZETTEL_${name#AGENT_REPL_}=$value"
 done < <(env | grep '^AGENT_REPL_' || true)
 for name in $(env | sed -n 's/^\(AGENT_REPL_[A-Z_]*\)=.*/\1/p'); do unset "$name"; done
+# The certificate this machine's apps are already signed with stays the one they
+# are signed with, so macOS keeps the permissions it gave them.
+export ZETTEL_SIGNING_IDENTITY="${ZETTEL_SIGNING_IDENTITY:-agent-repl local signing}"
+grep -qF "\"$ZETTEL_SIGNING_IDENTITY\"" <<<"$(security find-identity -p codesigning)" || die "the login keychain holds no \"$ZETTEL_SIGNING_IDENTITY\""
 PATH="$(printf '%s' "$PATH" | tr ':' '\n' | grep -v 'modules/app/agent-repl' | paste -sd: -)"
 export PATH
 
