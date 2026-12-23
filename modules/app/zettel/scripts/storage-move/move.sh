@@ -37,6 +37,8 @@ NEW="$(zettel_home)"
 [ "$(git -C "$CHECKOUT" rev-parse "$BRANCH")" = "$GATED" ] || die "$BRANCH is not at $GATED, which the full suite passed on"
 git -C "$CHECKOUT" merge-base --is-ancestor master "$BRANCH" || die "$BRANCH does not contain master"
 [ -z "$(git -C "$CHECKOUT" diff --cached --name-only)" ] || die "$CHECKOUT has staged changes"
+queue="$("$ZETTEL" merge-queue status -repository "$CHECKOUT")" || die "the merge queue's status could not be read"
+[ "$(jq '[.success.queues[].size | .[]?] | add // 0' <<<"$queue")" -eq 0 ] || die "the merge queue holds merges; let them land first"
 no_unsaved_files
 # The services are installed with the settings Doom's recorded environment
 # holds, which this shell may not.
@@ -48,10 +50,13 @@ done < <(jq -rRn '[inputs | capture("^ *\"(?<s>ZETTEL_[A-Z_]+=.*)\"\\)?$")? | "\
 
 # ---- 1. drain, then stop ----
 daemon_gone() { ! "$ZETTEL" call DaemonHealth '{}' >/dev/null 2>&1; }
+# The sidebar states of work under way (daemon/internal/resolve/ladder). What
+# else the drain waits for is the daemon's to say, by exiting.
+BUSY="submitting thinking vendor_silent awaiting_response clearing compacting api_retrying merging init finishing"
 at_rest() {
     local found
     found="$("$ZETTEL" workspace find 2>/dev/null)" || { daemon_gone; return; }
-    [ "$(jq '[.success[].workspaces[]? | select(.standing.open and .roster.status.arm == "thinking")] | length' <<<"$found")" -eq 0 ]
+    [ "$(jq --arg busy "$BUSY" '[.success[].workspaces[]? | select(.standing.open and (.roster.status.arm as $arm | $busy | split(" ") | index($arm)))] | length' <<<"$found")" -eq 0 ]
 }
 "$ZETTEL" call UpdateShutdownSchedule "{\"schedule\":{\"atMs\":\"$(date +%s)000\",\"reason\":{\"maintenance\":{}}}}"
 SCHEDULED=1
