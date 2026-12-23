@@ -618,3 +618,55 @@ func TestRunRecordsHowManyShimsARestartStarted(t *testing.T) {
 		})
 	}
 }
+
+// leavingMidStart arranges the daemon leaving while workspace a's start runs:
+// the start waits its context out and answers ERR.
+func leavingMidStart(f *fixture, err error) (context.Context, Deps) {
+	ctx, leave := context.WithCancel(context.Background())
+	deps := f.deps()
+	deps.StartSession = func(ctx context.Context, _ ids.WorkspaceID) error {
+		leave()
+		<-ctx.Done()
+		return err
+	}
+	return ctx, deps
+}
+
+func TestRunCutsAStartShortWhenTheDaemonLeaves(t *testing.T) {
+	tests := []struct {
+		name string
+		err  error
+	}{
+		{name: "a start that answers the cancellation", err: fmt.Errorf("start: %w", context.Canceled)},
+		{name: "a start whose typed refusal no longer names the cancellation", err: errors.New("spawn_failed: signal: killed")},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			f := newFixture()
+			ctx, deps := leavingMidStart(f, tt.err)
+
+			// Act: a start the exit could not reach would never return.
+			report := Run(ctx, deps, workspaces("a"))
+
+			// Assert
+			if !slices.Equal(report.StoodDown, []ids.WorkspaceID{"a"}) || len(report.Failed) != 0 {
+				t.Fatalf("report = %+v, want the cut start stood down and not failed", report)
+			}
+			if errs := f.recordsAt(dlog.LevelError); len(errs) != 0 {
+				t.Fatalf("error records = %+v, want none", errs)
+			}
+			record, ok := dlog.FindRecord(f.log.Records(), dlog.RecordQuery{Level: dlog.LevelInfo, Operation: testOp,
+				Message: "the daemon is leaving; this workspace's start was cut short, and the next daemon starts it"})
+			if !ok || record.Context["error"] != tt.err.Error() || record.Context[dlog.KeyWorkspaceDir] != "/tmp/a" {
+				t.Fatalf("records = %+v, want the cut start stated with its cause and directory", f.log.Records())
+			}
+			if got := f.restarts.Observations(); len(got) != 0 {
+				t.Fatalf("observations = %+v, want a cut start untimed", got)
+			}
+			if got := f.markerFor("a"); !slices.Equal(got, []string{"a:false"}) {
+				t.Fatalf("marker edges = %v, want the marker lowered", got)
+			}
+		})
+	}
+}

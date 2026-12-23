@@ -1064,3 +1064,40 @@ func TestHoldRemoteControlHoldsTheGateEveryChangeTakes(t *testing.T) {
 	}
 	gate.Unlock()
 }
+
+// exitProbe is a shim whose bridge call answers only when its context ends,
+// the daemon beginning its exit as the call is asked.
+type exitProbe struct {
+	*fakeClient
+	exit func()
+}
+
+func (p *exitProbe) SetSessionRemoteControl(ctx context.Context, _ *shimv1.SetSessionRemoteControlRequest) (*shimv1.SetSessionRemoteControlResponse, error) {
+	p.exit()
+	<-ctx.Done()
+	return nil, ctx.Err()
+}
+
+func TestTheDaemonsExitEndsARemoteControlPutBack(t *testing.T) {
+	// Arrange.
+	f, ws := startedFleet(t)
+	f.db.setRemote(ws.ID, wsm.RemoteControl{On: true})
+	var drained bool
+	probe := &exitProbe{fakeClient: f.client, exit: func() { drained = f.fleet.DrainStarts(time.Second) }}
+
+	// Act.
+	f.fleet.reapplyRemoteControl(context.Background(), f.log.logger, ws.ID, probe)
+
+	// Assert.
+	if !drained {
+		t.Fatal("DrainStarts = false, want the exit begun with no detached start in flight")
+	}
+	if records := recordsAt(f.log, opRemoteControl, "error"); len(records) != 0 {
+		t.Errorf("error records = %v, want none", records)
+	}
+	records := dlog.FilterRecords(f.log.logger.Records(), dlog.RecordQuery{Level: "info", Operation: opRemoteControl,
+		Message: "the daemon left before the new shim's bridge answered; the next bring-up puts it in force"})
+	if len(records) != 1 || records[0].Context["cause"] != context.Canceled.Error() {
+		t.Errorf("records = %+v, want the cut put-back stated once with its cause", records)
+	}
+}

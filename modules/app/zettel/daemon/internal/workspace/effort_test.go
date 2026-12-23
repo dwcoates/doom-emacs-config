@@ -663,3 +663,24 @@ func TestSwitchEffortNeverWaitsOnTheRunningTurn(t *testing.T) {
 		t.Fatalf("picked = %v, want low once the turn ended", f.picked)
 	}
 }
+
+func TestAPutBackItsCallerLeftIsNoFailure(t *testing.T) {
+	// Arrange.
+	f := newFleetFixture(t)
+	ws := f.workspace("w1")
+	f.picked = effortLow
+	f.client.effortErr = context.Canceled
+	ctx, leave := context.WithCancel(context.Background())
+	leave()
+
+	// Act.
+	f.fleet.reapplyEffort(ctx, f.log.logger, ws.ID, f.client)
+
+	// Assert.
+	if records := recordsAt(f.log, opSetEffort, "error"); len(records) != 0 {
+		t.Errorf("error records = %v, want none", records)
+	}
+	if records := recordsAt(f.log, opSetEffort, "info"); len(records) != 1 || records[0]["effort"] != effortLow.String() || records[0]["cause"] != context.Canceled.Error() {
+		t.Errorf("info records = %v, want the cut put-back stated with its level and cause", records)
+	}
+}

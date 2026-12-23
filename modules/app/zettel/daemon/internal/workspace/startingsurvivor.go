@@ -2,6 +2,7 @@ package workspace
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"zettel/daemon/internal/dlog"
@@ -98,7 +99,7 @@ func (f *Fleet) retireSpawnedShim(ctx context.Context, log dlog.Logger, ws ids.W
 // shim itself refuses the bind and dies, and the daemon is left having lost
 // the turn to a process nobody adopted.
 func (f *Fleet) awaitStartingSurvivor(ctx context.Context, log dlog.Logger, ws ids.WorkspaceID, udsPath string) (bool, string, error) {
-	record, err := f.deps.DB.Workspace(ctx, ws)
+	record, err := f.deps.DB.Workspace(context.WithoutCancel(ctx), ws)
 	if err != nil {
 		return false, "", fmt.Errorf("start session for %q: read the recorded spawn: %w", ws, err)
 	}
@@ -135,6 +136,11 @@ func (f *Fleet) awaitStartingSurvivor(ctx context.Context, log dlog.Logger, ws i
 		})
 		return false, "", nil
 	default:
+		if err := ctx.Err(); errors.Is(err, context.Canceled) {
+			// THE WAIT'S CALLER LEFT, so the bound was never spent; the
+			// caller records the cut (startCut).
+			return false, "", err
+		}
 		err := fmt.Errorf(
 			"start session for %q: the shim recorded as spawned (pid %d) is alive but did not bind %q within %s: the workspace is left undetermined rather than spawned onto",
 			ws, pid, udsPath, f.adoptBound)

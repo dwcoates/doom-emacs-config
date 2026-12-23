@@ -599,6 +599,39 @@ func TestBootAnswersHealthWhileTheOpenWorkspacesSessionsComeUp(t *testing.T) {
 	})
 }
 
+// TestAnExitDuringTheBootsBringUpLeavesNoStartBehind is the shutdown of
+// 2026-12-23 13:36:50: a daemon told to leave seconds after it booted tore
+// down under a bring-up whose StartSession nobody had answered. The exit now
+// ends that start.
+func TestAnExitDuringTheBootsBringUpLeavesNoStartBehind(t *testing.T) {
+	t.Parallel()
+	// Arrange: an open workspace whose daemon stood down, and a successor
+	// whose boot starts it on a shim that never answers.
+	f := newOpened(t, harness.Opts{DurableState: true})
+	expectSessionKillRecords(f.d)
+	shutdownNow(t, f.d)
+	f.d.WriteShimProfile(f.ws.GetDir(), harness.ShimProfile{HangStartSession: true})
+	d2 := harness.StartDaemon(t, f.d.SuccessorOpts())
+	d2.Shim(f.ws).ExpectStartSession()
+
+	// Act: the exit, with the start in flight.
+	d2.Stop()
+
+	// Assert: the start was cut short and said so, and no loop was left
+	// running for the teardown to report. The cleanup sweep fails any other
+	// error the exit wrote.
+	cut := false
+	for _, r := range d2.RunLog() {
+		if strings.Contains(r.Message, "outlived its serving context") {
+			t.Errorf("record %+v, want every loop joined before the teardown", r)
+		}
+		cut = cut || (r.Operation == "daemon.boot.bring_up" && r.Level == "info" && strings.Contains(r.Message, "start was cut short"))
+	}
+	if !cut {
+		t.Error("no record states the start the exit cut short")
+	}
+}
+
 // bringUpSummary answers the boot's one INFO bring-up summary if it has landed.
 func bringUpSummary(d *harness.Daemon) (harness.LogRecord, bool) {
 	for _, r := range d.RunLog() {

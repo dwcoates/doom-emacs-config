@@ -479,6 +479,8 @@ type fakeSupervisor struct {
 	// shim whose socket is gone under a lock that reads held: shimclient's own
 	// dial ladder redials that forever.
 	adoptBlocks bool
+	// onAdopt, when set, runs as each adoption is asked.
+	onAdopt func()
 	// adoptDeadline / adoptHadDeadline record the context the adoption was
 	// actually dialed under, so a test can assert the bound rather than wait
 	// it out.
@@ -540,6 +542,9 @@ func (s *fakeSupervisor) Spawn(_ context.Context, spec shimclient.Spec) (shimcli
 
 func (s *fakeSupervisor) Adopt(ctx context.Context, _ ids.WorkspaceID, _ string, uds string) (shimclient.Client, error) {
 	s.adoptDeadline, s.adoptHadDeadline = ctx.Deadline()
+	if s.onAdopt != nil {
+		s.onAdopt()
+	}
 	if s.adoptBlocks {
 		<-ctx.Done()
 		return nil, ctx.Err()
@@ -6003,4 +6008,161 @@ func (o *fakeOwedWorktrees) Wake() {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	o.woken++
+}
+
+// TestAStartItsCallerLeftIsCutShortAtEachWait pins, for each thing a start
+// waits on, that a caller leaving there (the daemon's exit) ends the start,
+// is stated once at INFO naming the wait, and files no fault. The caller's
+// end is each fake's own hook, so no case waits on time.
+func TestAStartItsCallerLeftIsCutShortAtEachWait(t *testing.T) {
+	tests := []struct {
+		name    string
+		during  string
+		arrange func(t *testing.T, f *fleetFixture, leave func()) ids.WorkspaceID
+	}{
+		{name: "before any shim is reached for", during: "the start's own decision",
+			arrange: func(_ *testing.T, f *fleetFixture, leave func()) ids.WorkspaceID {
+				leave()
+				return f.workspace("w1").ID
+			}},
+		{name: "the owed worktree", during: "the workspace's owed worktree",
+			arrange: func(_ *testing.T, f *fleetFixture, leave func()) ids.WorkspaceID {
+				ws := f.workspace("w1")
+				owed := time.Unix(5, 0)
+				ws.WorktreeOwedAt = &owed
+				f.db.with(ws)
+				f.owed.settle, f.owed.err = leave, context.Canceled
+				return ws.ID
+			}},
+		{name: "a starting survivor", during: "a starting survivor's announcement",
+			arrange: func(t *testing.T, f *fleetFixture, leave func()) ids.WorkspaceID {
+				f.probeState, f.socketState = sessionlock.StateFree, shimsocket.StateAbsent
+				f.shimAlive = func(ids.ProcessIdentity) bool { leave(); return true }
+				ws := f.workspace("w1")
+				spawn := fakeSpawn(4242)
+				if err := f.db.SetSpawnedShim(context.Background(), ws.ID, &spawn); err != nil {
+					t.Fatalf("SetSpawnedShim: %v", err)
+				}
+				return ws.ID
+			}},
+		{name: "an inert survivor", during: "an inert survivor's adoption",
+			arrange: func(_ *testing.T, f *fleetFixture, leave func()) ids.WorkspaceID {
+				f.probeState, f.socketState = sessionlock.StateFree, shimsocket.StateLive
+				f.supervisor.adoptBlocks, f.supervisor.onAdopt = true, leave
+				return f.workspace("w1").ID
+			}},
+		{name: "a surviving shim", during: "a surviving shim's adoption",
+			arrange: func(_ *testing.T, f *fleetFixture, leave func()) ids.WorkspaceID {
+				f.probeState, f.socketState = sessionlock.StateHeld, shimsocket.StateLive
+				f.supervisor.adoptBlocks, f.supervisor.onAdopt = true, leave
+				return f.workspace("w1").ID
+			}},
+		{name: "the workspace lock", during: "the workspace lock's release",
+			arrange: func(_ *testing.T, f *fleetFixture, leave func()) ids.WorkspaceID {
+				f.probeState, f.socketState = sessionlock.StateHeld, shimsocket.StateAbsent
+				f.fleet.awaitLock = func(ctx context.Context, _, _ string) (sessionlock.State, error) {
+					leave()
+					return sessionlock.StateHeld, ctx.Err()
+				}
+				return f.workspace("w1").ID
+			}},
+		{name: "the parent shim's fork point", during: "the parent shim's fork point",
+			arrange: func(t *testing.T, f *fleetFixture, leave func()) ids.WorkspaceID {
+				parent, child := pendingFork(f)
+				if err := f.fleet.Start(context.Background(), parent.ID); err != nil {
+					t.Fatalf("Start parent: %v", err)
+				}
+				f.client.onFork, f.client.forkPointErr = func(string) { leave() }, context.Canceled
+				return child.ID
+			}},
+		{name: "the child shim's fork", during: "the child shim's fork",
+			arrange: func(_ *testing.T, f *fleetFixture, leave func()) ids.WorkspaceID {
+				_, child := pendingFork(f)
+				f.client.onFork, f.client.forkSessionErr = func(string) { leave() }, context.Canceled
+				return child.ID
+			}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange.
+			f := newFleetFixture(t)
+			ctx, leave := context.WithCancel(context.Background())
+			defer leave()
+			ws := tt.arrange(t, f, leave)
+
+			// Act.
+			err := f.fleet.Start(ctx, ws)
+
+			// Assert.
+			if !errors.Is(err, context.Canceled) {
+				t.Fatalf("Start = %v, want the caller's cancellation answered", err)
+			}
+			cut := dlog.FilterRecords(f.log.logger.Records(), dlog.RecordQuery{Level: dlog.LevelInfo, Operation: opBringUp,
+				Message: "the start was cut short: its caller went away while it waited"})
+			if len(cut) != 1 || cut[0].Context["during"] != tt.during || cut[0].Context["cause"] == "" {
+				t.Fatalf("cut records = %+v, want one naming %q and its cause", cut, tt.during)
+			}
+			if errs := dlog.FilterRecords(f.log.logger.Records(), dlog.RecordQuery{Level: dlog.LevelError}); len(errs) != 0 {
+				t.Fatalf("error records = %+v, want none", errs)
+			}
+			if f.db.dbOpened != 0 {
+				t.Fatalf("faults opened = %+v, want none", f.db.dbFaults)
+			}
+		})
+	}
+}
+
+// TestStartCutLeavesAWaitsOwnFailureAlone pins the split: only a caller that
+// was CANCELLED cuts a start short.
+func TestStartCutLeavesAWaitsOwnFailureAlone(t *testing.T) {
+	cancelled, cancel := context.WithCancel(context.Background())
+	cancel()
+	expired, endExpired := context.WithDeadline(context.Background(), time.Unix(0, 0))
+	defer endExpired()
+	tests := []struct {
+		name string
+		ctx  context.Context
+		err  error
+	}{
+		{name: "a wait that failed under a waiting caller", ctx: context.Background(), err: errors.New("socket closed")},
+		{name: "a caller whose deadline passed", ctx: expired, err: context.DeadlineExceeded},
+		{name: "a wait that succeeded as its caller left", ctx: cancelled},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange.
+			log := dlog.NewTestLogger()
+
+			// Act.
+			err := startCut(tt.ctx, log, "a wait", tt.err)
+
+			// Assert.
+			if err != nil || len(log.Records()) != 0 {
+				t.Fatalf("startCut = %v with records %+v, want neither", err, log.Records())
+			}
+		})
+	}
+}
+
+// TestASessionThatStartedAsItsCallerLeftIsRecorded pins that the shim's answer
+// is settled whoever still waits: a started session whose row was cut would
+// be resumed as nothing by the next daemon.
+func TestASessionThatStartedAsItsCallerLeftIsRecorded(t *testing.T) {
+	// Arrange.
+	f := newFleetFixture(t)
+	ws := f.workspace("w1")
+	ctx, leave := context.WithCancel(context.Background())
+	f.client.onStart = leave
+	f.db.putSessionCtxErr = errors.New("PutSession was never asked")
+
+	// Act.
+	err := f.fleet.Start(ctx, ws.ID)
+
+	// Assert.
+	if err != nil {
+		t.Fatalf("Start = %v, want the answered session up", err)
+	}
+	if f.db.putSessionCtxErr != nil {
+		t.Fatalf("PutSession saw %v, want a write the caller cannot cut", f.db.putSessionCtxErr)
+	}
 }

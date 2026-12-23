@@ -115,6 +115,9 @@ func (f *Fleet) summarize(ctx context.Context, log dlog.Logger, ws ids.Workspace
 			log.Info(opSummarize, "the SummarizeConversation call ended in the handover of its shim to a successor", dlog.WithCause(fields, err))
 			return nil, fmt.Errorf("summarize before the start for %q: %w", ws, err)
 		}
+		if cut := startCut(ctx, log, "the summary the start is preceded by", err); cut != nil {
+			return nil, fmt.Errorf("summarize before the start for %q: %w", ws, cut)
+		}
 		log.Error(opSummarize, "the SummarizeConversation call failed", dlog.WithCause(fields, err))
 		return nil, fmt.Errorf("summarize before the start for %q: %w", ws, err)
 	}
