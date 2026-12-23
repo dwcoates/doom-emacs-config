@@ -286,7 +286,7 @@ func TestEveryRosterRevisionSuccessHoldsThatFieldAlone(t *testing.T) {
 		t.Fatalf("wire-common.el's roster-revision success decoder no longer checks a literal key list; teach this test its new shape")
 	}
 	keys := strings.Fields(string(list[1]))
-	files, err := filepath.Glob(filepath.Join(lispDir, "wire*.el"))
+	files, err := repofiles.Glob(filepath.Join(lispDir, "wire*.el"))
 	if err != nil {
 		t.Fatalf("list the wire files under %s: %v", lispDir, err)
 	}
