@@ -712,6 +712,9 @@ func run(ctx context.Context, opts options, h hooks) error {
 	// feed resolver's next workspace lookup read a closed database. Arming
 	// them here makes the failed boot tear down in exactly the order the
 	// orderly exit does.
+	if built.EndSpentSchedule != nil {
+		defer teardown.step("end_spent_schedule", func() { built.EndSpentSchedule(context.Background()) })
+	}
 	// The order among the watchers, the banners and the roster's writes is
 	// closeRosterChangers's.
 	defer closeRosterChangers(teardown, built)

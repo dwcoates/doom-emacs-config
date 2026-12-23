@@ -240,6 +240,10 @@ type graph struct {
 	// banners close, the last of what changes the roster, and BEFORE the
 	// state client closes, which the writes are made to.
 	CloseRosterWrites func()
+	// EndSpentSchedule clears the shutdown schedule this daemon is exiting for
+	// (drain.Controller.EndSpentSchedule). `run` calls it once nothing is
+	// served and BEFORE the state client closes.
+	EndSpentSchedule func(ctx context.Context)
 	// DrainQueue is the BOUNDED wait for the prompt queue's own background
 	// goroutines — the asynchronous classification verdicts and the background
 	// revivals. `run` calls it BEFORE the state client closes, for the reason
@@ -2434,6 +2438,7 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 		CloseBanners:      notifier.Close,
 		SettleRoster:      sidebarResolver.Settle,
 		CloseRosterWrites: rosterDurable.Close,
+		EndSpentSchedule:  drainController.EndSpentSchedule,
 		DrainQueue:        queue.Drain,
 		DrainStarts:       fleet.DrainStarts,
 		DrainLandings:     deployer.DrainLandings,

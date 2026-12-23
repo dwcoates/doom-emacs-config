@@ -1258,6 +1258,39 @@ func TestDrainScheduleSurvivesARestartAndTheStandingBannerReappears(t *testing.T
 	})
 }
 
+// TestADaemonStartedAfterAScheduledShutdownServes: the shutdown a schedule
+// asked for happens once, so the daemon started after it has none in force.
+func TestADaemonStartedAfterAScheduledShutdownServes(t *testing.T) {
+	t.Parallel()
+	// Arrange: a scheduled shutdown carried out to its exit.
+	d1 := newDaemon(t, harness.Opts{DurableState: true})
+	if _, err := d1.Client().UpdateShutdownSchedule(d1.Ctx(), connect.NewRequest(&zettelv1.UpdateShutdownScheduleRequest{
+		Action: &zettelv1.UpdateShutdownScheduleRequest_Schedule{Schedule: &zettelv1.UpdateShutdownScheduleSchedule{
+			AtMs: time.Now().UnixMilli(), Reason: drainReasonDeploy(),
+		}},
+	})); err != nil {
+		t.Fatalf("UpdateShutdownSchedule{schedule} = error %v, want a success", err)
+	}
+	if code := d1.AwaitExit(); code != 0 {
+		t.Fatalf("the scheduled shutdown's exit code = %d, want an orderly 0", code)
+	}
+
+	// Act
+	d2 := harness.StartDaemon(t, harness.Opts{StateDir: d1.StateDir})
+	d2.ExpectWarnings("daemon.drain.cancel")
+	resp, err := d2.Client().UpdateShutdownSchedule(d2.Ctx(), connect.NewRequest(&zettelv1.UpdateShutdownScheduleRequest{
+		Action: &zettelv1.UpdateShutdownScheduleRequest_Cancel{Cancel: &zettelv1.UpdateShutdownScheduleCancel{}},
+	}))
+
+	// Assert: there is nothing to cancel.
+	if err != nil {
+		t.Fatalf("UpdateShutdownSchedule{cancel}: %v", err)
+	}
+	if resp.Msg.GetError() == nil {
+		t.Fatalf("UpdateShutdownSchedule{cancel} = %v, want it refused: no schedule is in force", resp.Msg)
+	}
+}
+
 // ---- Asset origin ----
 
 // ---- drain/rollout helpers (prefixed drain* so they cannot collide) ----
