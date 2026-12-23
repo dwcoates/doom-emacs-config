@@ -45,7 +45,7 @@ What moved, and what it touched in the daemon before the move.
 ## 2. The service's own API (`resourcemanager.v1.ResourceManager`)
 
 The daemon is its only caller, over the unix socket a socket holder keeps
-(`~/.cache/zettel/sock/resources.sock`).
+(`$ZETTEL_HOME/sock/resources.sock`).
 
 - `Snapshot`: the latest process sample (each group's summed footprint, or
   the listing's failure) and the latest web-content reading. The memory

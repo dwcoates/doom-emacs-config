@@ -28,11 +28,8 @@ import (
 // (queue_race_finding_merges).
 
 // raceFindingsDDL is the layout-214 addition: the gate failures awaiting a
-// pass, the race findings, and the merges each failed in, seeded with the
-// races the merge queue showed from 2026-11-22 to 2026-11-25 in the
-// repository at ~/.config/doom, keyed by its common dir, the one whose
-// deploys are checked. IT IS ADDITIVE: three new tables the previous build
-// never names.
+// pass, the race findings, and the merges each failed in. IT IS
+// ADDITIVE: three new tables the previous build never names.
 const raceFindingsDDL = `
 CREATE TABLE queue_gate_failures (
   repo_key      TEXT NOT NULL CHECK (repo_key <> ''),
@@ -67,77 +64,6 @@ CREATE TABLE queue_race_finding_merges (
   failed_at  INTEGER NOT NULL CHECK (failed_at > 0),
   PRIMARY KEY (repo_key, suite, test, merge_name)
 );
-` + raceFindingSeedsDDL
-
-// raceFindingSeedsDDL seeds the races seen before the daemon detected them,
-// each in every merge it failed, into the repository whose key ends in
-// /.config/doom/.git. A store holding no such repository is seeded with nothing.
-const raceFindingSeedsDDL = `
-INSERT INTO queue_race_findings (repo_key, suite, test, first_seen, last_seen, recurrences, failure, artifacts)
-SELECT r.repo_key, s.suite, s.test, s.first_seen, s.last_seen, s.recurrences, s.failure, s.artifacts
-FROM merge_queue_repos r, (
-  SELECT 'daemon' AS suite, 'TestAdoptWebWorkspaceRefusesParticipantNotExpectedForAClientNotOpenAtAnnouncement' AS test,
-    1795375140000000000 AS first_seen, 1795459800000000000 AS last_seen, 6 AS recurrences,
-    'drain_rollout_test.go:1342: AdoptWebWorkspace for a client not open at announcement = error:{transferring_away:{address:"127.0.0.1:52348"}}, want error.participant_not_expected' AS failure,
-    '~/.claude-emacs/merge-logs/a962667c42db45af-tests-1.log' AS artifacts
-  UNION ALL SELECT 'e2e', 'TestLanding', 1795375140000000000, 1795625400000000000, 7,
-    'mergequeue_e2e_test.go:427: waiting for the merge-queued park of the finished workspace (TestLanding/DisplacedTurnCapturedEndedThenResubmittedExactlyOnce) ran out',
-    '~/.claude-emacs/merge-logs/dd0fb85a23e143b5-tests-1.log'
-  UNION ALL SELECT 'daemon', 'TestALateFactsRefusalIsOfferedAgainMidWork', 1795375140000000000, 1795558140000000000, 5,
-    'fault.go:198: harness: fault latch closed: the daemon wrote ERROR daemon.rollout.adopt: an unexpected daemon owns the workspace at the adoption boundary {cause=rollout: adopt: workspace is served by unexpected daemon}',
-    '~/.claude-emacs/merge-logs/6be282b3db2a4851-tests-1.log'
-  UNION ALL SELECT 'daemon', 'TestAMergeStoppedInItsTestGateResumesAfterARestartAndLands', 1795375140000000000, 1795452180000000000, 5,
-    'merge_shutdown_test.go:166: the resumed merge recorded an error: daemon.merge.progress: could not record the merge''s progress; the merge stops rather than take a step a restart could not resume {error=wsm: begin transaction: context canceled}',
-    '~/.claude-emacs/merge-logs/a3c6b7deba3a4121-tests-1.log'
-  UNION ALL SELECT 'daemon', 'TestQueryDiedDrawsTheTurnsTerminal', 1795380780000000000, 1795380780000000000, 1,
-    'harness: fault latch closed: the daemon wrote ERROR daemon.cachelapse.drive: could not record whether the workspace owes keep-alives {cause=wsm: workspace: wsm: not found edge=the workspace was closed or reopened} (wsm not found after a close)',
-    '~/.claude-emacs/merge-logs/62c406a30ad6479b-tests-3.log'
-  UNION ALL SELECT 'daemon', 'TestRosterRowIsTurnDiedWhenTheQueryDiesUnderATurn', 1795488180000000000, 1795488180000000000, 1,
-    'harness: fault latch closed: the daemon wrote ERROR daemon.rollout.relaunch: could not release the restart-pending hold {cause=wsm: lease: wsm: not found reason=query_died} (wsm not found after a close)',
-    '~/.claude-emacs/merge-logs/dd0fb85a23e143b5-tests-2.log'
-  UNION ALL SELECT 'daemon', 'TestAParentWithAnOpenChildIsNotKilled', 1795488300000000000, 1795488300000000000, 1,
-    'harness: fault latch closed: the daemon wrote ERROR daemon.promptqueue.submit: the revival failed; the submission cannot be delivered {cause=workspace: claim serving: wsm: workspace: wsm: not found} (wsm not found after a close)',
-    '~/.claude-emacs/merge-logs/7c67f6f4010b4b41-tests-2.log'
-  UNION ALL SELECT 'daemon', 'TestPromptsHeldBeforeAMergeLeaseStayHeld', 1795462560000000000, 1795462560000000000, 1,
-    'harness: fault latch closed: the daemon wrote ERROR daemon.merge.live_bubbles: could not read the merge queues; no live bubble is ended {cause=context canceled why=queue} (context canceled at shutdown logged at ERROR)',
-    '~/.claude-emacs/merge-logs/bda221fe33a8492b-tests-1.log'
-  UNION ALL SELECT 'daemon', 'TestARequiredWarningCountsAsStaleUntilItIsProduced', 1795437720000000000, 1795437720000000000, 1,
-    'harness: fault latch closed: the daemon wrote ERROR daemon.workspace.bring_up: the StartSession call failed {cause=canceled: context canceled} (context canceled at shutdown logged at ERROR)',
-    '~/.claude-emacs/merge-logs/0ef0af160162485b-tests-1.log'
-) s
-WHERE r.repo_key LIKE '%/.config/doom/.git';
-INSERT INTO queue_race_finding_merges (repo_key, suite, test, merge_name, failed_at)
-SELECT f.repo_key, f.suite, f.test, m.merge_name, f.last_seen
-FROM queue_race_findings f, (
-  SELECT 'TestAdoptWebWorkspaceRefusesParticipantNotExpectedForAClientNotOpenAtAnnouncement' AS test, 'withheld-standdown-remote-control' AS merge_name
-  UNION ALL SELECT 'TestAdoptWebWorkspaceRefusesParticipantNotExpectedForAClientNotOpenAtAnnouncement', 'land-coverage-impact-selection-3'
-  UNION ALL SELECT 'TestAdoptWebWorkspaceRefusesParticipantNotExpectedForAClientNotOpenAtAnnouncement', 'power-mode-lid-closed'
-  UNION ALL SELECT 'TestAdoptWebWorkspaceRefusesParticipantNotExpectedForAClientNotOpenAtAnnouncement', 'sidebar-duration-context-color'
-  UNION ALL SELECT 'TestAdoptWebWorkspaceRefusesParticipantNotExpectedForAClientNotOpenAtAnnouncement', 'deploy-build-reuse-unchanged'
-  UNION ALL SELECT 'TestAdoptWebWorkspaceRefusesParticipantNotExpectedForAClientNotOpenAtAnnouncement', 'oneshot-ack-status'
-  UNION ALL SELECT 'TestLanding', 'withheld-standdown-remote-control'
-  UNION ALL SELECT 'TestLanding', 'merge-compact-model-downgrade'
-  UNION ALL SELECT 'TestLanding', 'deploy-build-reuse-unchanged'
-  UNION ALL SELECT 'TestLanding', 'oneshot-ack-status'
-  UNION ALL SELECT 'TestLanding', 'deploy-exact-source-sets'
-  UNION ALL SELECT 'TestLanding', 'handover-page-single-attach'
-  UNION ALL SELECT 'TestLanding', 'visibility-allocation-rebased'
-  UNION ALL SELECT 'TestALateFactsRefusalIsOfferedAgainMidWork', 'withheld-standdown-remote-control'
-  UNION ALL SELECT 'TestALateFactsRefusalIsOfferedAgainMidWork', 'deploy-build-reuse-unchanged'
-  UNION ALL SELECT 'TestALateFactsRefusalIsOfferedAgainMidWork', 'oneshot-ack-status'
-  UNION ALL SELECT 'TestALateFactsRefusalIsOfferedAgainMidWork', 'visibility-page-load-metrics'
-  UNION ALL SELECT 'TestALateFactsRefusalIsOfferedAgainMidWork', 'land-deploy-check-admission-race-2'
-  UNION ALL SELECT 'TestAMergeStoppedInItsTestGateResumesAfterARestartAndLands', 'withheld-standdown-remote-control'
-  UNION ALL SELECT 'TestAMergeStoppedInItsTestGateResumesAfterARestartAndLands', 'merge-workspace-close-on-every-end'
-  UNION ALL SELECT 'TestAMergeStoppedInItsTestGateResumesAfterARestartAndLands', 'deploy-build-reuse-unchanged'
-  UNION ALL SELECT 'TestAMergeStoppedInItsTestGateResumesAfterARestartAndLands', 'oneshot-ack-status'
-  UNION ALL SELECT 'TestQueryDiedDrawsTheTurnsTerminal', 'land-handover-keeps-pages'
-  UNION ALL SELECT 'TestRosterRowIsTurnDiedWhenTheQueryDiesUnderATurn', 'handover-page-single-attach'
-  UNION ALL SELECT 'TestAParentWithAnOpenChildIsNotKilled', 'visibility-page-load-metrics'
-  UNION ALL SELECT 'TestPromptsHeldBeforeAMergeLeaseStayHeld', 'zettel-workspace-slack-threads'
-  UNION ALL SELECT 'TestARequiredWarningCountsAsStaleUntilItIsProduced', 'repository-lead-land-3'
-) m
-WHERE f.test = m.test;
 `
 
 // GateFailureKeep is how long a gate's failure waits for a pass under its

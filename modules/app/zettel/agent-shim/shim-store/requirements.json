@@ -48,15 +48,15 @@
         "linux"
       ],
       "label": "com.zettel.sockethold.store",
-      "control": "~/.cache/zettel/sock/store-holder.sock",
+      "control": "{zettel}/sock/store-holder.sock",
       "sockets": [
         {
           "name": "store",
-          "unix": "~/.cache/zettel/sock/store.sock"
+          "unix": "{zettel}/sock/store.sock"
         },
         {
           "name": "store-read",
-          "unix": "~/.cache/zettel/sock/store-read.sock"
+          "unix": "{zettel}/sock/store-read.sock"
         }
       ],
       "log": "sockethold-store.log"
@@ -73,13 +73,13 @@
       "label": "com.zettel.shim-store",
       "args": [
         "--socket",
-        "~/.cache/zettel/sock/store.sock",
+        "{zettel}/sock/store.sock",
         "--holder",
-        "~/.cache/zettel/sock/store-holder.sock",
+        "{zettel}/sock/store-holder.sock",
         "--db",
-        "~/.cache/zettel/store/events.db",
+        "{zettel}/store/events.db",
         "--metrics-root",
-        "~/.cache/zettel/metrics"
+        "{zettel}/metrics"
       ],
       "log": {
         "stdout": "shim-store.out.log",

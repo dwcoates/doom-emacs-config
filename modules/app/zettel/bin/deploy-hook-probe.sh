@@ -4,7 +4,7 @@
 # Name it as a request's -pre-deploy-script or -post-deploy-script (or a stage
 # hook in .zettel/lifecycle.yaml) to check a deploy's hook wiring without the
 # hook doing anything: it prints where and when it ran, which lands in the
-# hook's own log under ~/.claude-emacs/merge-logs/, and exits 0. Its sibling
+# hook's own log under $ZETTEL_HOME/state/merge-logs/, and exits 0. Its sibling
 # deploy-hook-probe-fails.sh runs it and then exits 1, for checking a deploy's
 # failed-hook path.
 set -euo pipefail

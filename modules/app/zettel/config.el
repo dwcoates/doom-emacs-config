@@ -276,6 +276,8 @@ returning the SHA string (or the sentinel \"unknown\" when undetermined)."
     version))
 
 (zettel-workspace--load-module "log-site")
+;; Every module after it asks where Zettel keeps its files.
+(zettel-workspace--load-module "home")
 (zettel-workspace--load-module "core")
 ;; WHY: stall-culprit.el times every timer, command and daemon connection
 ;; handler the command loop runs, so stall.el can name what held the loop.

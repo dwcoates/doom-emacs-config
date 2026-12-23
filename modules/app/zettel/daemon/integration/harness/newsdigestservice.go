@@ -15,7 +15,7 @@ import (
 )
 
 // EVERY DAEMON'S NEWS DIGEST RUNS ON A REAL NEWS DIGEST SERVICE OF ITS TEST,
-// never the owner's (~/.cache/zettel/sock/news-digest.sock): a test
+// never the owner's ($ZETTEL_HOME/sock/news-digest.sock): a test
 // daemon pointed at the owner's service would stand the owner's digest and
 // dismiss it. The service reads a test's own sources (a sources file named
 // through ExtraEnv) and calls the test's fake claude.
@@ -77,7 +77,7 @@ func ensureNewsDigestService(t testing.TB, d *Daemon, extraEnv []string) string 
 		"--prompts-dir", d.PromptsDir, "--listen-fd", "3")
 	cmd.ExtraFiles = []*os.File{file}
 	// Its build report goes to the daemons' lock directory, never the
-	// owner's ~/.cache/zettel/run.
+	// owner's $ZETTEL_HOME/run.
 	cmd.Env = append(cleanGitEnv(os.Environ()),
 		"ZETTEL_LOCK_DIR="+d.LockDir,
 		"ZETTEL_STATE_DIR="+d.StateDir,

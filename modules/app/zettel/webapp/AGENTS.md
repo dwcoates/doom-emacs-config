@@ -238,7 +238,7 @@ a cached bundle. `npm run build` alone leaves those stamps stale, and a missing
 ### Dependencies come from a SELF-HEALING shared store
 
 `node_modules` is a symlink into ONE shared store entry per lockfile hash,
-`$ZETTEL_NODE_STORE` (default `~/.cache/zettel/node-store`)
+`$ZETTEL_NODE_STORE` (default `$ZETTEL_HOME/node-store`)
 `/<name>-<lockhash>/node_modules`, made by `bin/build-frontend.sh deps` (and
 every build target). The `pre*` hook of every test, typecheck, lint and
 coverage script runs `bin/ensure-deps.sh` first. Nobody repairs an entry by

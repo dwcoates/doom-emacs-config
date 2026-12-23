@@ -4,8 +4,8 @@
 # NO REAL LAUNCHD AND NO REAL STORE. Every service action goes through a
 # launchctl stub on ZETTEL_LAUNCHCTL that records what it was asked to do
 # in a transcript file and keeps its own view of which labels are "running" as
-# files in a state directory. XDG_CACHE_HOME points the script at a fixture
-# store directory, so the live ~/.cache/zettel is never touched.
+# files in a state directory. ZETTEL_HOME points the script at a fixture
+# store directory, so the live Zettel home is never touched.
 
 # Tests run only at background priority: re-exec once through bin/background.sh.
 [[ -n ${ZETTEL_BACKGROUND_PRIORITY:-} ]] || exec "$(dirname "${BASH_SOURCE[0]}")/background.sh" bash "${BASH_SOURCE[0]}" "$@"
@@ -149,7 +149,7 @@ act() { # CASE-ROOT [ENV=VAL...] [-- FLAGS...]
         shift
     done
     env \
-        XDG_CACHE_HOME="$root/cache" \
+        ZETTEL_HOME="$root/cache/zettel" \
         ZETTEL_SERVICE_PLATFORM=darwin \
         ZETTEL_LAUNCHCTL="$STUB" \
         ZETTEL_LAUNCH_AGENTS_DIR="$root/LaunchAgents" \

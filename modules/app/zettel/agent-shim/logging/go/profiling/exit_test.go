@@ -109,7 +109,7 @@ func TestArmProfilesTheWholeLifeWhenAskedAndArmsNoSession(t *testing.T) {
 	rec := &recorder{}
 
 	// Act
-	stop, err := Arm("sidecar", &fakeLevel{}, rec.record, getenv, os.UserHomeDir)
+	stop, err := Arm("sidecar", &fakeLevel{}, rec.record, getenv)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -137,7 +137,7 @@ func TestArmFailsWhenTheWholeLifeProfileCannotStart(t *testing.T) {
 	rec := &recorder{}
 
 	// Act
-	_, err := Arm("daemon", &fakeLevel{}, rec.record, getenv, os.UserHomeDir)
+	_, err := Arm("daemon", &fakeLevel{}, rec.record, getenv)
 
 	// Assert
 	if err == nil || !strings.Contains(err.Error(), "start the whole-life profile") {

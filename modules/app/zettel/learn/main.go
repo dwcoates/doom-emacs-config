@@ -4,9 +4,9 @@
 //
 // Flags (every path is injectable, so a test can point it at a temp dir):
 //
-//	--socket  UDS path to serve on  (env ZETTEL_LEARN_SOCKET, else ~/.cache/zettel/sock/learn.sock)
-//	--db      graph database path   (~/zettel/learn.db — the user's data, beside their threads)
-//	--log     size-capped rotating log file (~/.cache/zettel/log/learn.log)
+//	--socket  UDS path to serve on  (env ZETTEL_LEARN_SOCKET, else $ZETTEL_HOME/sock/learn.sock)
+//	--db      graph database path   ($ZETTEL_HOME/library/learn.db — the user's data, beside their threads)
+//	--log     size-capped rotating log file ($ZETTEL_HOME/log/learn.log)
 package main
 
 import (
@@ -26,21 +26,21 @@ import (
 	"zettel/learn/internal/zlog"
 	"zettel/logging/buildreport"
 	"zettel/logging/recordlog"
+	"zettel/logging/zettelhome"
 )
 
 // shutdownGrace bounds the orderly drain of in-flight requests.
 const shutdownGrace = 5 * time.Second
 
 func main() {
-	home, err := os.UserHomeDir()
+	home, err := zettelhome.Resolve()
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "learn: resolving the home directory failed: %v\n", err)
+		fmt.Fprintf(os.Stderr, "learn: %v\n", err)
 		os.Exit(1)
 	}
-	cache := cacheDir(home)
-	socketPath := flag.String("socket", envOr(server.EnvSocket, filepath.Join(cache, "sock", "learn.sock")), "UDS path to serve learn.v1.Learn on")
-	dbPath := flag.String("db", filepath.Join(home, "zettel", "learn.db"), "graph database path")
-	logPath := flag.String("log", filepath.Join(cache, "log", "learn.log"), "log file path (size-capped, rotated)")
+	socketPath := flag.String("socket", envOr(server.EnvSocket, home.Socket("learn.sock")), "UDS path to serve learn.v1.Learn on")
+	dbPath := flag.String("db", filepath.Join(home.Library(), "learn.db"), "graph database path")
+	logPath := flag.String("log", filepath.Join(home.Log(), "learn.log"), "log file path (size-capped, rotated)")
 	flag.Parse()
 	if err := run(*socketPath, *dbPath, *logPath); err != nil {
 		os.Exit(1)
@@ -121,13 +121,6 @@ func openLog(path string) (*zlog.Logger, func(), error) {
 // whether it runs the fresh build (buildreport.Announce).
 func reportBuild(log *zlog.Logger) {
 	buildreport.Announce(buildreport.ServiceLearn, "learn.buildreport", log, os.Getenv)
-}
-
-func cacheDir(home string) string {
-	if d := os.Getenv("XDG_CACHE_HOME"); d != "" {
-		return filepath.Join(d, "zettel")
-	}
-	return filepath.Join(home, ".cache", "zettel")
 }
 
 func envOr(name, def string) string {

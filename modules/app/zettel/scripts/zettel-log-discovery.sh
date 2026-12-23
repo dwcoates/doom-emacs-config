@@ -37,7 +37,7 @@ Workspace runtimes: emacs, daemon, shim, webapp, sidecar
 Global runtimes:    emacs, daemon, store, sidecar
 
 The global Emacs default is <state>/logs/emacs.central.log, where <state> is
-ZETTEL_STATE_DIR or ~/.claude-emacs.  If zettel-workspace-log-file-name is
+ZETTEL_STATE_DIR or state in $ZETTEL_HOME.  If zettel-workspace-log-file-name is
 customized, set ZETTEL_EMACS_GLOBAL_LOG to that exact live path.
 
 Performance output format
@@ -212,8 +212,10 @@ else
   runtimes=("${allowed_runtimes[@]}")
 fi
 
-state_root="${ZETTEL_STATE_DIR:-$HOME/.claude-emacs}"
-cache_root="${XDG_CACHE_HOME:-$HOME/.cache}/zettel"
+# shellcheck source=../bin/lib-home.sh
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")/../bin" && pwd -P)/lib-home.sh"
+state_root="$(zettel_state_dir)"
+zettel_root="$(zettel_home)"
 emacs_global_log="${ZETTEL_EMACS_GLOBAL_LOG:-$state_root/logs/emacs.central.log}"
 
 runtime_path() {
@@ -225,8 +227,8 @@ runtime_path() {
   case "$runtime" in
     emacs) printf '%s' "$emacs_global_log" ;;
     daemon) printf '%s/logs/daemon.run.log' "$state_root" ;;
-    store) printf '%s/log/shim-store.log' "$cache_root" ;;
-    sidecar) printf '%s/log/shim-claude-sidecar.log' "$cache_root" ;;
+    store) printf '%s/log/shim-store.log' "$zettel_root" ;;
+    sidecar) printf '%s/log/shim-claude-sidecar.log' "$zettel_root" ;;
   esac
 }
 

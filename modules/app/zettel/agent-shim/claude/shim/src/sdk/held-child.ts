@@ -34,6 +34,7 @@ import path from "node:path";
 import { PassThrough, Writable } from "node:stream";
 import type { SpawnedProcess, SpawnOptions } from "@anthropic-ai/claude-agent-sdk";
 import { bindLog } from "../log.js";
+import { inZettelHome } from "../../../../logging/ts/home.js";
 
 const LOGGER = bindLog("shim.sdk.held-child", { component: "shim-held-child", operation: "shim.sdk.held-child" });
 
@@ -44,7 +45,7 @@ export const HOLDER_BIN_ENV = "ZETTEL_VENDOR_HOLDER_BIN";
 export function holderBinaryPath(): string {
   const override = process.env[HOLDER_BIN_ENV];
   if (override !== undefined && override !== "") return override;
-  return path.join(os.homedir(), ".cache", "zettel", "bin", "vendor-holder");
+  return inZettelHome("bin", "vendor-holder");
 }
 
 /**
@@ -61,9 +62,12 @@ export interface HolderPlace {
   readonly workspace: string;
 }
 
-/** Where the holders of WORKSPACE's children are, under the daemon's state root as its shims' sockets are. */
+/**
+ * Where the holders of WORKSPACE's children are, under the daemon's state root as its shims' sockets are.
+ * The names are short because a socket's whole path must fit 103 bytes (the daemon's stateroot.CheckSocketPathBudget).
+ */
 export function holderPlace(stateDir: string, workspace: string): HolderPlace {
-  return { dir: path.join(stateDir, "vendor"), workspace };
+  return { dir: path.join(stateDir, "vh"), workspace };
 }
 
 /**
@@ -422,7 +426,7 @@ export class HeldChild extends EventEmitter implements SpawnedProcess, HeldChild
   static spawn(options: SpawnOptions, { dir, workspace }: HolderPlace, record: (ref: HeldChildRef) => void): HeldChild {
     fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
     const base = path.join(dir, `${workspace}.${randomUUID().slice(0, 8)}`);
-    const files = { socket: `${base}.sock`, exitFile: `${base}.exit`, stderrFile: `${base}.err` };
+    const files = { socket: base, exitFile: `${base}.exit`, stderrFile: `${base}.err` };
     const refusal = unrunnable(options.command, options.env);
     if (refusal !== undefined) {
       const child = new HeldChild(files, options, undefined, undefined, refusal);

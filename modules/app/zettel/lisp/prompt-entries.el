@@ -31,6 +31,7 @@
 ;; Every log call is a log-site macro (log-site.el), needed where this
 ;; file is expanded; config.el loads it first.
 (require 'log-site)
+(require 'home)
 
 (require 'cl-lib)
 (require 'seq)
@@ -75,7 +76,7 @@ after it."
   "The grammar's C sources, in its `src' directory.")
 
 (defvar zettel-workspace-prompt-entries--library-dir
-  (expand-file-name ".cache/zettel/tree-sitter" "~")
+  (zettel-home "tree-sitter")
   "Where the built grammar library lives, Zettel's own.
 It is put on `treesit-extra-load-path', never the user's own grammar dir.")
 

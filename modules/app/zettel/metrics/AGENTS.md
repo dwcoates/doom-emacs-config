@@ -14,8 +14,8 @@ publisher's release pinned by sha256 in `metrics/requirements.json`
 for both machines, in one change.
 
 - `scrape.yml` is the scrape config, copied by `bin/requirements.sh` into
-  `~/.cache/zettel/metrics/scrape.yml`. Its only targets are the files
-  each runtime advertises under `~/.cache/zettel/metrics/targets/`
+  `$ZETTEL_HOME/metrics/scrape.yml`. Its only targets are the files
+  each runtime advertises under `$ZETTEL_HOME/metrics/targets/`
   (`zettel/logging/metrics`): no runtime has a fixed port.
 - `store.json` names the store's import endpoint and the scrape job, copied
   beside `scrape.yml`. Every runtime pushes its final values there when its

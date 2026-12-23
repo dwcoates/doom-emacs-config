@@ -173,7 +173,7 @@ func runSuite(m *testing.M) int {
 	// NO SIDECAR THIS SUITE STARTS REPORTS INTO THE OWNER'S RUN DIRECTORY. Every
 	// launcher passes its own ZETTEL_LOCK_DIR, and this is the floor under
 	// one that forgets: the ambient environment every launcher inherits names
-	// a throwaway directory, never ~/.cache/zettel/run, where a test's
+	// a throwaway directory, never $ZETTEL_HOME/run, where a test's
 	// build report made the next daemon boot restart the live sidecar.
 	if os.Getenv("ZETTEL_LOCK_DIR") == "" {
 		runDir, err := os.MkdirTemp("", "zettel-itest-run-")
@@ -888,7 +888,7 @@ func startSidecar(t *testing.T, opts sidecarOptions) *sidecarProc {
 		"ZETTEL_FORBID_VENDOR_CALLS=1",
 		// A private lock dir keeps the boot's build-report write
 		// (zettel/logging/buildreport) out of the owner's real
-		// ~/.cache/zettel/run.
+		// $ZETTEL_HOME/run.
 		// It is also where the sidecar probes the shims' WORKSPACE LOCKS, so a
 		// session the subject made live (helpers_live_test.go) is one this
 		// sidecar reads.

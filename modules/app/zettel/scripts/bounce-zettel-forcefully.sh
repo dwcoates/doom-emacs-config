@@ -8,7 +8,7 @@
 #   1. BUILDS everything in place in this checkout: the protobufs, then the
 #      shim, webapp, daemon, store, sidecar, lock and vendor-holder (`bin/build-frontend.sh
 #      --force`). The store, sidecar, lock and vendor-holder binaries are installed into
-#      ~/.cache/zettel/bin, where launchd runs the services from. The
+#      $ZETTEL_HOME/bin, where launchd runs the services from. The
 #      webapp is built and never "deployed": Emacs serves the checkout's dist,
 #      so every webview opened from now on loads the new one. A FAILED BUILD
 #      STOPS HERE, with nothing stopped.
@@ -47,9 +47,9 @@
 # Honored environment (the test's isolation; defaults are the live host):
 #   ZETTEL_BOUNCE_GRACE        seconds each graceful stop is given (default 20)
 #   ZETTEL_STATE_DIR           the state root whose daemon is asked to stand
-#                                  down (default: the daemon's own, ~/.claude-emacs)
+#                                  down (default: the daemon's own, state in $ZETTEL_HOME)
 #   ZETTEL_BOUNCE_BUILDER      one executable run in place of the build
-#   XDG_CACHE_HOME                 locates ~/.cache/zettel (default ~/.cache)
+#   ZETTEL_HOME                    locates the installed programs (default: Zettel's home)
 #
 # Exit status: 0 when the daemon and its shims are stood down onto the fresh
 # build; 1 when the build failed (nothing was stopped).
@@ -63,14 +63,16 @@ THIS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "$THIS_DIR/.." && pwd)"
 
 GRACE="${ZETTEL_BOUNCE_GRACE:-20}"
-CACHE_HOME="${XDG_CACHE_HOME:-$HOME/.cache}"
-CACHE_BIN="$CACHE_HOME/zettel/bin"
+# shellcheck source=../bin/lib-home.sh
+. "$ROOT/bin/lib-home.sh"
+ZETTEL_DIR="$(zettel_home)"
+CACHE_BIN="$ZETTEL_DIR/bin"
 
 DAEMON_BIN="$ROOT/daemon/bin/zettel"
 SHIM_MAIN="$ROOT/agent-shim/claude/shim/dist/main.js"
 # The state root whose daemon is stood down: the daemon's own default, which is
 # the one Emacs runs it with.
-STATE_ROOT="${ZETTEL_STATE_DIR:-$HOME/.claude-emacs}"
+STATE_ROOT="$(zettel_state_dir)"
 STATE_ROOT="${STATE_ROOT%/}"
 
 # ---- 1. build --------------------------------------------------------------

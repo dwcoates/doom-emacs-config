@@ -7,14 +7,11 @@ package stateroot
 
 import (
 	"fmt"
-	"os"
 	"path/filepath"
 	"strings"
-)
 
-// DefaultDirName is the state root's default location under the home
-// directory when neither the flag nor the environment names one.
-const DefaultDirName = ".claude-emacs"
+	"zettel/logging/zettelhome"
+)
 
 // maxSocketPathLen is the longest usable unix-domain socket path. macOS's
 // sockaddr_un.sun_path is 104 bytes including the terminating NUL, so 103
@@ -23,15 +20,16 @@ const DefaultDirName = ".claude-emacs"
 const maxSocketPathLen = 103
 
 // socketNameBudget is the longest per-workspace socket file name the layout
-// must accommodate: a 16-character workspace id plus the ".sock" suffix. The
+// must accommodate: a 16-character workspace id, the generation a replacement
+// shim listens under, and the ".sock" suffix. The
 // 16 is wsm.IDLength, which stateroot cannot import (wsm sits above it); the
 // two constants are documented on each other and move together or not at all.
-const socketNameBudget = 16 + len(".sock")
+const socketNameBudget = 16 + len(".n999") + len(".sock")
 
 // holderNameBudget is the longest socket file name in VendorHolderDir, which
-// the shim mints: the workspace id, a dot, eight hex characters and ".sock"
+// the shim mints: the workspace id, a dot and eight hex characters
 // (agent-shim/claude/shim/src/sdk/held-child.ts, HeldChild.spawn).
-const holderNameBudget = 16 + 1 + 8 + len(".sock")
+const holderNameBudget = 16 + 1 + 8
 
 // Layout names every path under one state root. It is a value; construct it
 // with Root and pass it down.
@@ -40,8 +38,8 @@ type Layout struct {
 }
 
 // Root resolves the state root. Precedence is the -state-dir flag (passed as
-// override), then $ZETTEL_STATE_DIR (passed as fromEnv), then
-// $HOME/.claude-emacs. The result is absolute and cleaned; resolving it is an
+// override), then $ZETTEL_STATE_DIR (passed as fromEnv), then the state
+// directory of Zettel's home (zettelhome). The result is absolute and cleaned; resolving it is an
 // error the caller surfaces rather than defaults away.
 func Root(override, fromEnv string) (Layout, error) {
 	dir := override
@@ -49,11 +47,11 @@ func Root(override, fromEnv string) (Layout, error) {
 		dir = fromEnv
 	}
 	if dir == "" {
-		home, err := os.UserHomeDir()
+		home, err := zettelhome.Resolve()
 		if err != nil {
-			return Layout{}, fmt.Errorf("resolve home directory for the default state root: %w", err)
+			return Layout{}, fmt.Errorf("resolve the default state root: %w", err)
 		}
-		dir = filepath.Join(home, DefaultDirName)
+		dir = home.State()
 	}
 	abs, err := filepath.Abs(dir)
 	if err != nil {
@@ -113,7 +111,7 @@ func (l Layout) HeldPromptDir() string { return filepath.Join(l.dir, "held-promp
 // VendorHolderDir holds the sockets and files of the processes that hold each
 // session's vendor child (agent-shim/vendor-holder), named for the workspace.
 // The shim makes it with the first child it starts.
-func (l Layout) VendorHolderDir() string { return filepath.Join(l.dir, "vendor") }
+func (l Layout) VendorHolderDir() string { return filepath.Join(l.dir, "vh") }
 
 // CheckSocketPathBudget reports whether SockDir and VendorHolderDir plus the
 // longest socket name in each still fit a unix-domain socket path. The daemon calls it at
@@ -126,8 +124,8 @@ func (l Layout) CheckSocketPathBudget() error {
 	} {
 		if len(longest) > maxSocketPathLen {
 			return fmt.Errorf(
-				"state root %q is too long for shim sockets: %q is %d bytes, the limit is %d",
-				l.dir, longest, len(longest), maxSocketPathLen)
+				"state root %q is too long for shim sockets: %q is %d bytes, the limit is %d; set %s to a shorter directory",
+				l.dir, longest, len(longest), maxSocketPathLen, zettelhome.Env)
 		}
 	}
 	return nil

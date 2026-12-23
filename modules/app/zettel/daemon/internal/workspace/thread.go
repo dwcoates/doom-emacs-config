@@ -28,9 +28,9 @@ const opCreateThread = "daemon.workspace.create_thread"
 // ArmCreationFailed is CreateThread's one refusal arm.
 const ArmCreationFailed = "creation_failed"
 
-// ThreadsDir is where every chat thread's directory lives: ~/zettel/threads,
-// fixed (owner ruling, 2026-10-24).
-func ThreadsDir(home string) string { return filepath.Join(home, "zettel", "threads") }
+// ThreadsDir is where every chat thread's directory lives, in LIBRARY,
+// the user's own documents (zettelhome.Home.Library).
+func ThreadsDir(library string) string { return filepath.Join(library, "threads") }
 
 // ChatSystemPrompt reads the chat system prompt from the corpus DIR, at use
 // time: what FleetDeps.ChatSystemPrompt is in production.
@@ -58,7 +58,7 @@ func ChatSystemPrompt(dir string) func() (string, error) {
 // vendor keeps its transcript under its path, so a rename that moved it
 // would strand both.
 func (v *verbs) CreateThread(ctx context.Context, question string) (wsm.Workspace, error) {
-	threads := ThreadsDir(v.deps.HomeDir)
+	threads := ThreadsDir(v.deps.LibraryDir)
 	global := v.deps.Log.Global().With(dlog.Context{"threads_dir": threads})
 	if strings.TrimSpace(question) == "" {
 		return wsm.Workspace{}, refuse(global, "CreateThread", ArmCreationFailed, "a thread starts from a question, and this one is blank", false)

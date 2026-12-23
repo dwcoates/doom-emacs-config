@@ -134,6 +134,7 @@ import (
 	"zettel/daemon/internal/wsedges"
 	"zettel/daemon/internal/wsm"
 	"zettel/daemon/internal/wssummary"
+	"zettel/logging/zettelhome"
 )
 
 // THE COMPOSITION ROOT.
@@ -644,7 +645,7 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 	// every window ListLogSites answers.
 	logSites := logsites.New(logsites.Options{
 		Store: p.DB, Log: log, PassBound: logsites.PassBound,
-		Dirs: []logsites.Dir{logsites.StateLogs(p.Layout.LogsDir()), logsites.CacheLogs(serviceLogsDir(os.Getenv, paths.Home))},
+		Dirs: []logsites.Dir{logsites.StateLogs(p.Layout.LogsDir()), logsites.CacheLogs(paths.Zettel.Log())},
 	})
 	p.Surfaces.BindBeforePrune(func(reason string) {
 		// A failed pass is recorded by Pass; the removal it precedes goes on.
@@ -1959,6 +1960,7 @@ func buildGraph(ctx context.Context, p process) (*graph, error) {
 		PromptsDir:        paths.PromptsDir,
 		CheckoutRoot:      paths.Checkout,
 		HomeDir:           paths.Home,
+		LibraryDir:        paths.Zettel.Library(),
 		MultiRepoRoot:     roots.MultiRepoRoot,
 		Log:               p.Surfaces,
 		Shim:              fleet.Shim,
@@ -2483,6 +2485,8 @@ type paths struct {
 	// expands to (dirpath.Absolute). A daemon that cannot name it does not
 	// boot.
 	Home string
+	// Zettel is where Zettel keeps everything it installs or stores.
+	Zettel zettelhome.Home
 	// RunDir is the absolute directory the shim-held kernel locks live in
 	// (sessionlock.ResolveRunDir), resolved once for the fleet, the boot
 	// sequence and the reaper alike.
@@ -2537,6 +2541,10 @@ func resolvePaths(opts options) (paths, error) {
 	if err != nil {
 		return paths{}, fmt.Errorf("zettel: resolve the home directory a producer's `~` expands to: %w", err)
 	}
+	zettel, err := zettelhome.Resolve()
+	if err != nil {
+		return paths{}, fmt.Errorf("zettel: %w", err)
+	}
 	runDir, err := sessionlock.ResolveRunDir()
 	if err != nil {
 		return paths{}, fmt.Errorf("zettel: resolve the kernel-lock directory: %w", err)
@@ -2551,6 +2559,7 @@ func resolvePaths(opts options) (paths, error) {
 		BuiltSHA:             filepath.Join(root, "daemon", "bin", ".built-sha"),
 		LifecycleSnapshot:    checkout.LifecycleSnapshot(root),
 		Home:                 home,
+		Zettel:               zettel,
 		RunDir:               runDir,
 	}
 	return out, nil
@@ -3253,16 +3262,6 @@ func gateEnv(path, emacsDir string) []string {
 		path = emacsDir + string(filepath.ListSeparator) + path
 	}
 	return []string{"PATH=" + path}
-}
-
-// serviceLogsDir is where Zettel's launchd services write their own logs:
-// the cache root's log directory, as each service resolves it
-// (agent-shim/shim-store main.go defaultCacheDir).
-func serviceLogsDir(getenv func(string) string, home string) string {
-	if d := getenv("XDG_CACHE_HOME"); d != "" {
-		return filepath.Join(d, "zettel", "log")
-	}
-	return filepath.Join(home, ".cache", "zettel", "log")
 }
 
 // chesscomWorkRoot answers WORKROOT, the work account's config root, as the

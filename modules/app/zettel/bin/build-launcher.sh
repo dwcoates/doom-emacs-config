@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # build-launcher.sh — build Zettel.app, the launcher, which opens Emacs and posts
 # every macOS desktop banner (launcher/), into a complete bundle, signed with the local identity, at OUT (default
-# ~/.cache/zettel/bin/Zettel.app.staged), then, unless --no-install, install it
+# $ZETTEL_HOME/bin/Zettel.app.staged), then, unless --no-install, install it
 # at ~/Applications/Zettel.app, register it with LaunchServices, and restart
 # its launchd agent (app.zettel.launcher) onto the new build.
 #
@@ -38,7 +38,10 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 LAUNCHER="$ROOT/launcher"
-OUT="${HOME}/.cache/zettel/bin/Zettel.app.staged"
+# shellcheck source=lib-home.sh
+. "$ROOT/bin/lib-home.sh"
+ZETTEL_DIR="$(zettel_home)"
+OUT="$ZETTEL_DIR/bin/Zettel.app.staged"
 INSTALL=1
 while [ $# -gt 0 ]; do
     case "$1" in

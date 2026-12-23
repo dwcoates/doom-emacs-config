@@ -45,6 +45,7 @@
 ;; Every log call is a log-site macro (log-site.el), needed where this
 ;; file is expanded; config.el loads it first.
 (require 'log-site)
+(require 'home)
 
 (require 'subr-x)
 (require 'profiler)
@@ -61,8 +62,8 @@
 (defconst zettel-workspace-profiling-root-env "ZETTEL_PROFILE_ROOT"
   "Environment variable overriding the profiles root.")
 
-(defconst zettel-workspace-profiling-default-root ".cache/zettel/profiles"
-  "The profiles root under the user's home.")
+(defconst zettel-workspace-profiling-default-root "profiles"
+  "The profiles root in Zettel's home.")
 
 (defconst zettel-workspace-profiling-active-file "active"
   "The file under the root that names the open session.")
@@ -102,7 +103,7 @@ log level, which the profile's stop closes.")
   (let ((override (getenv zettel-workspace-profiling-root-env)))
     (if (and override (not (string-empty-p override)))
         override
-      (expand-file-name zettel-workspace-profiling-default-root "~"))))
+      (zettel-home zettel-workspace-profiling-default-root))))
 
 (defun zettel-workspace-profiling--active-session ()
   "The session the active file names, nil when there is no active file.

@@ -41,7 +41,7 @@ All `path:line` anchors are relative to `modules/app/zettel/` unless absolute.
 
 Grounding for the SDK surface: `@anthropic-ai/claude-agent-sdk@0.1.77`, read from the
 resolved install at
-`~/.cache/zettel/node-store/shim-d871d1a51d2fab56/node_modules/@anthropic-ai/claude-agent-sdk/`
+`$ZETTEL_HOME/node-store/shim-d871d1a51d2fab56/node_modules/@anthropic-ai/claude-agent-sdk/`
 (the `agent-shim/claude/shim/` directory has no local `node_modules`;
 `agent-shim/claude/shim/package.json` declares `^0.1.0` and
 `agent-shim/claude/shim/package-lock.json` pins `0.1.77`). Transcript evidence is from ~60 real

@@ -76,6 +76,7 @@ import os from "node:os";
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { createHash } from "node:crypto";
 import { bindLog } from "./log.js";
+import { inZettelHome } from "../../../logging/ts/home.js";
 
 const COMPONENT = "shim-session-lock";
 const LOGGER = bindLog("shim.locks", { component: COMPONENT, operation: "shim.session-lock.lifecycle" });
@@ -132,7 +133,7 @@ export const LOCK_BIN_ENV = "ZETTEL_SHIM_LOCK_BIN";
 export function lockBinaryPath(): string {
   const override = process.env[LOCK_BIN_ENV];
   if (override !== undefined && override !== "") return override;
-  return path.join(os.homedir(), ".cache", "zettel", "bin", "shim-lock");
+  return inZettelHome("bin", "shim-lock");
 }
 
 /**
@@ -150,7 +151,7 @@ export const LOCK_DIR_ENV = "ZETTEL_LOCK_DIR";
 export function lockDir(): string {
   const override = process.env[LOCK_DIR_ENV];
   if (override !== undefined && override !== "") return override;
-  return path.join(os.homedir(), ".cache", "zettel", "run");
+  return inZettelHome("run");
 }
 
 /** The lock file for sessionId. */

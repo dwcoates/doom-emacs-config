@@ -25,6 +25,7 @@ import (
 	"zettel/daemon/internal/dlog"
 	"zettel/daemon/internal/features"
 	"zettel/daemon/internal/reqmanifest"
+	"zettel/logging/zettelhome"
 )
 
 // op is the operation every record of the ensure is filed under.
@@ -51,7 +52,7 @@ const InstallBound = 10 * time.Second
 const InstallMeasured = 3500 * time.Millisecond
 
 // Holder is one socket holder requirement: its id, its control socket, and
-// the unix sockets it holds, each with a leading ~ expanded.
+// the unix sockets it holds, each with its placeholders expanded.
 type Holder struct {
 	ID      string
 	Control string
@@ -81,10 +82,10 @@ type manifest struct {
 
 // Declared reads every socket holder the requirements manifests at the module
 // ROOT declare for this platform: the root manifest and each one it includes,
-// as bin/requirements.sh loads them. HOME expands a leading ~. A holder of a
+// as bin/requirements.sh loads them. HOME expands their placeholders. A holder of a
 // feature ON leaves off (`enabled_by`) is passed over, as the installer
 // removes it.
-func Declared(root, home string, on features.Set) ([]Holder, error) {
+func Declared(root string, home zettelhome.Home, on features.Set) ([]Holder, error) {
 	rootPath := filepath.Join(root, "requirements.json")
 	rootManifest, err := read(rootPath)
 	if err != nil {
@@ -115,7 +116,7 @@ func Declared(root, home string, on features.Set) ([]Holder, error) {
 			if !enabled {
 				continue
 			}
-			control, err := dirpath.Absolute(e.Control, home)
+			control, err := dirpath.Absolute(home.Expand(e.Control), "")
 			if err != nil {
 				return nil, fmt.Errorf("holderensure: the control socket of %s: %w", e.ID, err)
 			}
@@ -127,7 +128,7 @@ func Declared(root, home string, on features.Set) ([]Holder, error) {
 				if sock.Unix == "" {
 					continue
 				}
-				path, err := dirpath.Absolute(sock.Unix, home)
+				path, err := dirpath.Absolute(home.Expand(sock.Unix), "")
 				if err != nil {
 					return nil, fmt.Errorf("holderensure: a socket %s holds: %w", e.ID, err)
 				}

@@ -50,15 +50,15 @@
       "label": "com.zettel.shim-claude-sidecar",
       "args": [
         "--store-socket",
-        "~/.cache/zettel/sock/store.sock",
+        "{zettel}/sock/store.sock",
         "--config-roots",
         "{claude-config-roots}",
         "--spool-root",
         "/tmp",
         "--state-dir",
-        "~/.claude-emacs",
+        "{state}",
         "--metrics-root",
-        "~/.cache/zettel/metrics"
+        "{zettel}/metrics"
       ],
       "log": {
         "stdout": "shim-claude-sidecar.out.log",

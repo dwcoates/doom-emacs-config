@@ -5,7 +5,6 @@ package realtest
 import (
 	"context"
 	"os"
-	"path/filepath"
 	"testing"
 )
 
@@ -30,7 +29,7 @@ func TestOrderlyDaemonStop(t *testing.T) {
 	if err != nil {
 		t.Fatalf("resolve the owner's home directory: %v", err)
 	}
-	stateDir := filepath.Join(home, ".claude-emacs")
+	stateDir := ownerHome(home).State()
 	if err := StopDaemonOrderly(context.Background(), stateDir, func(line string) { t.Log(line) }); err != nil {
 		// THE FALLBACK IS THE CALLER'S, so this says what failed and stops.
 		// bin/realtest.sh reads the non-zero status as "the daemon did not

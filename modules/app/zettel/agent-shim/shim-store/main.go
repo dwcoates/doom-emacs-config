@@ -43,6 +43,7 @@ import (
 
 	sharedlogging "zettel/logging"
 	"zettel/logging/storesocket"
+	"zettel/logging/zettelhome"
 )
 
 // shutdownGrace bounds the orderly drain: standing watches are ended first, so
@@ -61,10 +62,14 @@ const shutdownGrace = 5 * time.Second
 const pprofBootFailureGrace = 5 * time.Second
 
 func main() {
-	base := defaultCacheDir()
-	socketPath := flag.String("socket", socketDefault(base), "UDS path to serve store.v1.ShimStore on; defaults to $"+server.EnvSocket+" when set")
-	dbPath := flag.String("db", filepath.Join(base, "store", "events.db"), "SQLite database path")
-	logPath := flag.String("log", filepath.Join(base, "log", "shim-store.log"), "log file path (size-capped, rotated into N generations)")
+	zettel, err := zettelhome.Resolve()
+	if err != nil {
+		reportFatal(bootstrapError{err}, os.Stderr)
+		os.Exit(1)
+	}
+	socketPath := flag.String("socket", socketDefault(zettel), "UDS path to serve store.v1.ShimStore on; defaults to $"+server.EnvSocket+" when set")
+	dbPath := flag.String("db", filepath.Join(zettel.Store(), "events.db"), "SQLite database path")
+	logPath := flag.String("log", filepath.Join(zettel.Log(), "shim-store.log"), "log file path (size-capped, rotated into N generations)")
 	pprofAddr := flag.String("pprof", envStr(pprofsurface.EnvAddr, ""), "OPT-IN Go profiling surface: a unix socket path, or an explicitly loopback host:port (127.0.0.1:6061). Empty = OFF, which is the default; there is no always-on listener. The resolved surface is named in the store.pprof.enabled record at startup")
 	metricsRoot := flag.String("metrics-root", "", "ALWAYS-ON metrics surface root: the store listens on an ephemeral loopback port and advertises it in targets/store.json under it. Empty = OFF; the launchd plist passes it")
 	watchBuffer := flag.Int("watch-buffer", server.DefaultWatchBuffer, "per-subscriber WatchAgentSession frame buffer; a subscriber that overflows it is ended and must re-open with known_through")
@@ -141,7 +146,7 @@ func runWithLogger(socketPath, readSocketPath, holderPath, dbPath, pprofAddr, me
 	defer closeMetrics()
 	// RUNTIME PROFILING is armed beside the surface: a session the collector
 	// opens (bin/profile-zettel.sh) starts it on SIGWINCH without a restart.
-	stopProfiling, err := startRuntimeProfiling(log, os.Getenv, os.UserHomeDir)
+	stopProfiling, err := startRuntimeProfiling(log, os.Getenv)
 	if err != nil {
 		return err
 	}
@@ -355,8 +360,8 @@ func holdPprofForDiagnosis(surface *pprofsurface.Surface, log *logging.Logger) {
 // AN EXPLICIT FLAG STILL BEATS THE ENVIRONMENT, because this only ever supplies
 // flag.String's default value. The variable exists so a test harness can point
 // every participant at a private store without editing a command line.
-func socketDefault(base string) string {
-	return envStr(server.EnvSocket, filepath.Join(base, "sock", "store.sock"))
+func socketDefault(home zettelhome.Home) string {
+	return envStr(server.EnvSocket, home.Socket("store.sock"))
 }
 
 // envStr returns the environment variable's value, or def when it is unset or
@@ -454,17 +459,4 @@ func (e bootstrapError) Error() string { return e.err.Error() }
 func isBootstrapError(err error) bool {
 	var target bootstrapError
 	return errors.As(err, &target)
-}
-
-// defaultCacheDir resolves the Zettel cache base (~/.cache/zettel,
-// honoring XDG_CACHE_HOME).
-func defaultCacheDir() string {
-	if d := os.Getenv("XDG_CACHE_HOME"); d != "" {
-		return filepath.Join(d, "zettel")
-	}
-	home, err := os.UserHomeDir()
-	if err != nil {
-		home = os.TempDir()
-	}
-	return filepath.Join(home, ".cache", "zettel")
 }

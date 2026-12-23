@@ -145,7 +145,6 @@ THIS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 MODULE_DIR="${ZETTEL_REQUIREMENTS_ROOT:-$(cd "$THIS_DIR/.." && pwd -P)}"
 ROOT_MANIFEST="$MODULE_DIR/requirements.json"
 BUILD_FRONTEND="${ZETTEL_REQUIREMENTS_BUILD:-$MODULE_DIR/bin/build-frontend.sh}"
-CACHE_ROOT="${XDG_CACHE_HOME:-$HOME/.cache}/zettel"
 # DEFAULT_CONFIG_ROOT is the Claude config root every session runs under unless
 # its workspace is routed to the work account's (claude_config_roots).
 DEFAULT_CONFIG_ROOT="$HOME/.claude"
@@ -209,6 +208,18 @@ platform() {
     *) err "platform: $(uname -s) is not a platform the manifests describe"; exit 2 ;;
   esac
 }
+
+# ZETTEL_DIR is Zettel's home, which every program, service and download the
+# manifests name is installed into, and STATE_DIR the daemon's state directory.
+# shellcheck source=lib-home.sh
+. "$THIS_DIR/lib-home.sh"
+ZETTEL_SERVICE_PLATFORM="$(platform)"
+ZETTEL_DIR="$(ZETTEL_SERVICE_PLATFORM="$ZETTEL_SERVICE_PLATFORM" zettel_home)"
+# NAMED_HOME is that home when it is not the platform's own, else empty: a
+# service definition states it, since no service manager would tell the program.
+NAMED_HOME=""
+[ "$ZETTEL_DIR" = "$(ZETTEL_SERVICE_PLATFORM="$ZETTEL_SERVICE_PLATFORM" zettel_home_default)" ] || NAMED_HOME="$ZETTEL_DIR"
+STATE_DIR="$(ZETTEL_SERVICE_PLATFORM="$ZETTEL_SERVICE_PLATFORM" zettel_state_dir)"
 
 # machine: this machine as a release names it, `<platform>-<arch>` with the
 # arch spelled the way Go and most publishers do (arm64, amd64).
@@ -792,7 +803,7 @@ built_or_needs_user() {
 check_freeze_apps() {
   local e="$1" name binary out rc
   name="$(field "$e" .name)"
-  binary="$CACHE_ROOT/bin/$(field "$e" .binary)"
+  binary="$ZETTEL_DIR/bin/$(field "$e" .binary)"
   FIX="set $name in your shell profile to the applications to freeze, comma-separated (see $(field "$e" .doc)); the install skill's survey (\`$(field "$e" .binary) freeze-survey\`) proposes high-energy applications"
   if ! built_or_needs_user "$binary" "$name"; then return; fi
   rc=0
@@ -813,7 +824,7 @@ install_freeze_apps() { return 1; }
 check_hotspot_low_data() {
   local e="$1" name binary out rc
   name="$(field "$e" .name)"
-  binary="$CACHE_ROOT/bin/$(field "$e" .binary)"
+  binary="$ZETTEL_DIR/bin/$(field "$e" .binary)"
   FIX="mark the hotspot named by $name low-data: on macOS open System Settings > Wi-Fi, click Details next to the hotspot, turn on Low data mode, then run \`$binary hotspot-data confirm\`; on Linux run \`nmcli connection modify <connection> connection.metered yes\` (see $(field "$e" .doc))"
   if ! built_or_needs_user "$binary" "the hotspot's low-data setting"; then return; fi
   rc=0
@@ -829,7 +840,7 @@ check_hotspot_low_data() {
 # allows; a refusal is the owner's, and the fix names what they do.
 install_hotspot_low_data() {
   local e="$1"
-  "$CACHE_ROOT/bin/$(field "$e" .binary)" hotspot-data set
+  "$ZETTEL_DIR/bin/$(field "$e" .binary)" hotspot-data set
 }
 
 # check_group: the user's groups, as the kernel holds them for this login
@@ -873,7 +884,7 @@ check_app_permission() {
 
 # app_path ENTRY: where an app_build or location_permission entry's app is
 # installed, in the cache.
-app_path() { printf '%s/%s\n' "$CACHE_ROOT" "$(field "$1" .app)"; }
+app_path() { printf '%s/%s\n' "$ZETTEL_DIR" "$(field "$1" .app)"; }
 
 # app_build_script ENTRY: the app_build entry's build script, in the module.
 app_build_script() { printf '%s/%s\n' "$MODULE_DIR" "$(field "$1" .build.module)"; }
@@ -1262,16 +1273,19 @@ rendered_service() {
     [ -n "${!name:-}" ] || continue
     passed="$(printf '%s\n' "$passed" | jq -c --arg k "$name" --arg v "${!name}" '.[$k] = $v')"
   done < <(printf '%s\n' "$entry" | jq -r '(.env_passthrough // [])[]')
-  printf '%s\n' "$entry" | jq -r --argjson passed "$passed" --arg home "$HOME" --arg platform "$(platform)" --arg cache "$CACHE_ROOT" \
+  if [ -n "$NAMED_HOME" ]; then
+    passed="$(printf '%s\n' "$passed" | jq -c --arg v "$NAMED_HOME" '.ZETTEL_HOME = $v')"
+  fi
+  printf '%s\n' "$entry" | jq -r --argjson passed "$passed" --arg home "$HOME" --arg platform "$(platform)" --arg zettel "$ZETTEL_DIR" \
     --arg path "$(command_service_path)" --arg restart "$SERVICE_RESTART_SECONDS" --arg stop "$SERVICE_STOP_SECONDS" '
-    def home: gsub("~/"; $home + "/");
+    def home: gsub("~/"; $home + "/") | gsub("\\{zettel\\}"; $zettel);
     def xml: gsub("&"; "&amp;") | gsub("<"; "&lt;") | gsub(">"; "&gt;");
     def unit: gsub("%"; "%%");
     def word: "\"" + (gsub("\\\\"; "\\\\") | gsub("\""; "\\\"") | gsub("\\$"; "$$") | unit) + "\"";
-    (if .command then .command elif .program then .program else $cache + "/bin/" + .binary end) as $program
+    (if .command then .command elif .program then .program else $zettel + "/bin/" + .binary end) as $program
     | (["/usr/bin/env", $program] + .args | map(home)) as $argv
     | ((if .command then {PATH: $path} else {} end) + ((.env // {}) | map_values(home)) + $passed) as $env
-    | ($cache + "/log/" + .log.stdout) as $out | ($cache + "/log/" + .log.stderr) as $err
+    | ($zettel + "/log/" + .log.stdout) as $out | ($zettel + "/log/" + .log.stderr) as $err
     | "Rendered by bin/requirements.sh from the \(.id) entry of its requirements.json; change that entry, never this file." as $note
     | if $platform == "darwin" then
         ["<?xml version=\"1.0\" encoding=\"UTF-8\"?>",
@@ -1317,20 +1331,23 @@ rendered_service() {
 # HOLDER_JQ is the jq every holder rendering shares, so launchd's job and
 # systemd's service run the one argv: `home` expands a leading ~/ against
 # $home, `holder_argv` is the sockethold command line of a holder ENTRY
-# under $cache, and `holder_sockets` is every socket it holds, its control
+# under $zettel, and `holder_sockets` is every socket it holds, its control
 # socket's first.
 HOLDER_JQ='
-    def home: gsub("~/"; $home + "/");
+    def home: gsub("~/"; $home + "/") | gsub("\\{zettel\\}"; $zettel);
     def holder_argv:
-      ["/usr/bin/env", $cache + "/bin/sockethold", "--control", "control"]
-        + ([.sockets[] | "--hold", .name]) + ["--log", $cache + "/log/" + .log];
+      ["/usr/bin/env"] + (if $named == "" then [] else ["ZETTEL_HOME=" + $named] end)
+        + [$zettel + "/bin/sockethold", "--control", "control"]
+        + ([.sockets[] | "--hold", .name]) + ["--log", $zettel + "/log/" + .log];
+    def unit: gsub("%"; "%%");
+    def word: "\"" + (gsub("\\\\"; "\\\\") | gsub("\""; "\\\"") | gsub("\\$"; "$$") | unit) + "\"";
     def holder_sockets: [{name: "control", unix: .control}] + .sockets;
 '
 
 # holder_plist ENTRY: the holder's launchd plist. Its Sockets are created by
 # launchd at load and kept while the job is loaded.
 holder_plist() {
-  printf '%s\n' "$1" | jq -r --arg home "$HOME" --arg cache "$CACHE_ROOT" "$HOLDER_JQ"'
+  printf '%s\n' "$1" | jq -r --arg home "$HOME" --arg zettel "$ZETTEL_DIR" --arg named "$NAMED_HOME" "$HOLDER_JQ"'
     def xml: gsub("&"; "&amp;") | gsub("<"; "&lt;") | gsub(">"; "&gt;");
     holder_argv as $argv
     | holder_sockets as $socks
@@ -1363,12 +1380,12 @@ holder_plist() {
 # holder_service_unit ENTRY: the holder's systemd service, which takes every
 # socket unit of the holder (holder_socket_unit).
 holder_service_unit() {
-  printf '%s\n' "$1" | jq -r --arg home "$HOME" --arg cache "$CACHE_ROOT" "$HOLDER_JQ"'
+  printf '%s\n' "$1" | jq -r --arg home "$HOME" --arg zettel "$ZETTEL_DIR" --arg named "$NAMED_HOME" "$HOLDER_JQ"'
     holder_argv as $argv
     | ["# Rendered by bin/requirements.sh holder_service_unit from the \(.id) entry; it never changes with the services.",
        "[Unit]", "Description=zettel socket holder \(.label)",
        "", "[Service]",
-       "ExecStart=\($argv | map(home) | join(" "))",
+       "ExecStart=\($argv | map(home | word) | join(" "))",
        "Sockets=\(([("control"), (.sockets[] | .name)] | map("\($ENV.HOLDER_LABEL)-" + . + ".socket")) | join(" "))",
        "Restart=always",
        "", "[Install]", "WantedBy=default.target"] | .[]'
@@ -1377,7 +1394,7 @@ holder_service_unit() {
 # holder_socket_unit ENTRY NAME: the systemd socket unit of the holder\'s socket
 # NAME ("control" for its control socket).
 holder_socket_unit() {
-  printf '%s\n' "$1" | jq -r --arg home "$HOME" --arg cache "$CACHE_ROOT" --arg name "$2" "$HOLDER_JQ"'
+  printf '%s\n' "$1" | jq -r --arg home "$HOME" --arg zettel "$ZETTEL_DIR" --arg named "$NAMED_HOME" --arg name "$2" "$HOLDER_JQ"'
     (holder_sockets | map(select(.name == $name)) | .[0]) as $s
     | ["# Rendered by bin/requirements.sh holder_socket_unit from the \(.id) entry; it never changes with the services.",
        "[Socket]",
@@ -1389,7 +1406,7 @@ holder_socket_unit() {
 }
 
 # holder_names ENTRY: the holder's socket names, its control socket's first.
-holder_names() { printf '%s\n' "$1" | jq -r --arg home "$HOME" --arg cache "$CACHE_ROOT" "$HOLDER_JQ"' holder_sockets[] | .name'; }
+holder_names() { printf '%s\n' "$1" | jq -r --arg home "$HOME" --arg zettel "$ZETTEL_DIR" --arg named "$NAMED_HOME" "$HOLDER_JQ"' holder_sockets[] | .name'; }
 
 # holder_definitions ENTRY: one "PATH<tab>NAME" line per definition file the
 # holder renders; NAME is empty for the plist or the service unit.
@@ -1418,8 +1435,8 @@ check_socket_holder() {
   while IFS=$'\t' read -r path name; do
     if [ ! -f "$path" ] || ! holder_render "$e" "$name" | cmp -s - "$path"; then stale="$stale $path"; fi
   done < <(holder_definitions "$e")
-  if [ ! -x "$CACHE_ROOT/bin/sockethold" ]; then
-    STATUS=missing; DETAIL="$CACHE_ROOT/bin/sockethold is not built"
+  if [ ! -x "$ZETTEL_DIR/bin/sockethold" ]; then
+    STATUS=missing; DETAIL="$ZETTEL_DIR/bin/sockethold is not built"
   elif [ -n "$stale" ]; then
     STATUS=outdated; DETAIL="the holder's definitions differ from the $(field "$e" .id) entry's rendering:$stale"
   elif ! service_held "$label"; then
@@ -1437,7 +1454,7 @@ install_socket_holder() {
     return 1
   fi
   # launchd and systemd create the held sockets, never the directory they sit in.
-  mkdir -p "$CACHE_ROOT/bin" "$CACHE_ROOT/log" "$CACHE_ROOT/sock"
+  mkdir -p "$ZETTEL_DIR/bin" "$ZETTEL_DIR/log" "$ZETTEL_DIR/sock"
   "$BUILD_FRONTEND" sockethold
   while IFS=$'\t' read -r path name; do
     mkdir -p "$(dirname "$path")"
@@ -1488,12 +1505,12 @@ check_service() {
   if [ -n "$command" ]; then
     FIX="install $command, install $dest, and start $label"
   else
-    binary="$CACHE_ROOT/bin/$(field "$e" .binary)"
+    binary="$ZETTEL_DIR/bin/$(field "$e" .binary)"
     FIX="build $(field "$e" .build_target) with bin/build-frontend.sh, install $dest, and start $label"
   fi
   while IFS=$'\t' read -r from to; do
     [ -n "$from" ] || continue
-    cmp -s "$MODULE_DIR/$from" "$CACHE_ROOT/$to" || stale="$stale $to"
+    cmp -s "$MODULE_DIR/$from" "$ZETTEL_DIR/$to" || stale="$stale $to"
   done < <(service_files "$e")
   if [ -n "$command" ] && ! find_program "$command" >/dev/null; then
     STATUS=missing; DETAIL="$command is not on PATH"
@@ -1513,7 +1530,7 @@ check_service() {
     differs="$(rendered_service "$e" | diff "$dest" - | grep -E '^[<>]' | sed -n '1,2p' | tr '\n' ' ' || true)"
     STATUS=outdated; DETAIL="$dest differs from the $(field "$e" .id) entry's rendering: ${differs% }"
   elif [ -n "$stale" ]; then
-    STATUS=outdated; DETAIL="$CACHE_ROOT lacks the module's copy of$stale"
+    STATUS=outdated; DETAIL="$ZETTEL_DIR lacks the module's copy of$stale"
   elif ! service_held "$label"; then
     STATUS=missing; DETAIL="$label is not running under the service manager"
   else
@@ -1522,7 +1539,7 @@ check_service() {
 }
 
 # download_dir ENTRY: the cache dir a download entry's files are unpacked into.
-download_dir() { printf '%s/%s\n' "$CACHE_ROOT" "$(field "$1" .dest)"; }
+download_dir() { printf '%s/%s\n' "$ZETTEL_DIR" "$(field "$1" .dest)"; }
 
 # download_files ENTRY: one "FROM<tab>TO<tab>SHA256" line per pinned file.
 download_files() { printf '%s\n' "$1" | jq -r '.files[] | "\(.from)\t\(.to)\t\(.sha256)"'; }
@@ -1729,7 +1746,8 @@ install_emacs() {
 
 # expand_placeholders ARG: ARG with its placeholders replaced, so a manifest
 # names a path or a version without naming a machine's: `{home}` is the home
-# directory, `{gcc-major}` the major version of the gcc on PATH, `{brew}`
+# directory, `{zettel}` Zettel's home and `{state}` its state directory,
+# `{gcc-major}` the major version of the gcc on PATH, `{brew}`
 # Homebrew's prefix, `{brew:FORMULA}` that formula's,
 # `{claude-config-roots}` every Claude config root, comma-separated
 # (claude_config_roots), and `{module}` this Zettel module's directory
@@ -1748,6 +1766,8 @@ expand_placeholders() {
     arg="${arg//\{gcc-major\}/${major%%.*}}"
   fi
   arg="${arg//\{home\}/$HOME}"
+  arg="${arg//\{zettel\}/$ZETTEL_DIR}"
+  arg="${arg//\{state\}/$STATE_DIR}"
   arg="${arg//\{module\}/$MODULE_DIR}"
   while [[ "$arg" == *"{brew"* ]]; do
     out="$out${arg%%\{brew*}"
@@ -1852,6 +1872,11 @@ brand_zettel_emacs_app() {
 # installs are pruned (the old Emacs.app, not verifiably ours, is left and
 # logged); on Linux `make install` installs into
 # the configure prefix only once `make` has built everything.
+#
+# IT BUILDS IN A DIRECTORY OF ITS OWN under the temporary directory, never in
+# Zettel's home: autoconf refuses a source path holding a space, which the
+# macOS home has. The directory goes once the build is installed, and stays when
+# a step fails, for its logs.
 install_emacs_source() {
   local e="$1" id repo revision dir built jobs plat app
   id="$(field "$e" .id)"
@@ -1859,17 +1884,17 @@ install_emacs_source() {
   repo="$(field "$e" .install.source.repo)"
   revision="$(field "$e" .revision)"
   app="$(field "$e" ".install.source.$plat.app")"
-  dir="$CACHE_ROOT/src/$(basename "$repo" .git)"
   install_source_deps "$e" "$id" || return 1
   local args=() a x
   while IFS= read -r a; do
     x="$(expand_placeholders "$a")" || return 1
     args+=("$x")
   done < <(printf '%s\n' "$e" | jq -r --arg p "$plat" '.install.source[$p].configure[]')
-  mkdir -p "$dir"
-  if [ ! -d "$dir/.git" ]; then
-    git -C "$dir" init -q || { err "install: $id: git init in $dir failed"; return 1; }
-  fi
+  dir="$(mktemp -d "${TMPDIR:-/tmp}/zettel-emacs.XXXXXX")" || { err "install: $id: no build directory could be made under ${TMPDIR:-/tmp}"; return 1; }
+  case "$dir" in
+    *[[:space:]]*) err "install: $id: Emacs does not build in a path holding a space, and the temporary directory gives $dir; set TMPDIR to one without"; rmdir "$dir"; return 1 ;;
+  esac
+  git -C "$dir" init -q || { err "install: $id: git init in $dir failed"; return 1; }
   git -C "$dir" fetch -q --depth 1 "$repo" "$revision" || { err "install: $id: fetching $revision from $repo failed"; return 1; }
   git -C "$dir" checkout -q --force "$revision" || { err "install: $id: checking out $revision in $dir failed"; return 1; }
   jobs="$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 4)"
@@ -1878,6 +1903,7 @@ install_emacs_source() {
   (cd "$dir" && make -j"$jobs") || { err "install: $id: make in $dir failed"; return 1; }
   (cd "$dir" && make install) || { err "install: $id: make install in $dir failed"; return 1; }
   if [ "$plat" != darwin ]; then
+    rm -rf "$dir"
     say "install: $id: installed Emacs built from $revision into its configure prefix; restart Emacs to run it"
     return 0
   fi
@@ -1889,6 +1915,7 @@ install_emacs_source() {
   brand_zettel_emacs_app "$app.new" "$id" || { rm -rf "$app.new"; return 1; }
   rm -rf "$app" || { err "install: $id: removing the previous $app failed"; return 1; }
   mv "$app.new" "$app" || { err "install: $id: moving $app.new to $app failed"; return 1; }
+  rm -rf "$dir"
   prune_zettel_emacs_backups "$(dirname "$app")" "$id" || return 1
   if [ -e "$(dirname "$app")/Emacs.app" ] && [ "$(dirname "$app")/Emacs.app" != "$app" ]; then
     say "install: $id: left $(dirname "$app")/Emacs.app alone: it is not verifiably a previous zettel-emacs build"
@@ -2022,11 +2049,11 @@ write_service_definition() {
   dest="$(service_definition "$e")"
   # No service manager creates these, and the services bind sockets and open
   # their logs and databases in them.
-  mkdir -p "$CACHE_ROOT/bin" "$CACHE_ROOT/log" "$CACHE_ROOT/sock" "$CACHE_ROOT/store" "$(dirname "$dest")"
+  mkdir -p "$ZETTEL_DIR/bin" "$ZETTEL_DIR/log" "$ZETTEL_DIR/sock" "$ZETTEL_DIR/store" "$(dirname "$dest")"
   while IFS=$'\t' read -r from to; do
     [ -n "$from" ] || continue
-    mkdir -p "$(dirname "$CACHE_ROOT/$to")"
-    cp "$MODULE_DIR/$from" "$CACHE_ROOT/$to"
+    mkdir -p "$(dirname "$ZETTEL_DIR/$to")"
+    cp "$MODULE_DIR/$from" "$ZETTEL_DIR/$to"
   done < <(service_files "$e")
   rendered_service "$e" >"$dest"
 }
@@ -2109,11 +2136,11 @@ cmd_ensure_service() {
     fi
     say "ensure-service: $label runs $(field "$e" .command), which is on PATH; nothing was built"
   else
-    binary="$CACHE_ROOT/bin/$(field "$e" .binary)"
+    binary="$ZETTEL_DIR/bin/$(field "$e" .binary)"
     if [ -e "$binary" ]; then
       say "ensure-service: $binary is installed; nothing was built"
     else
-      mkdir -p "$CACHE_ROOT/bin"
+      mkdir -p "$ZETTEL_DIR/bin"
       "$BUILD_FRONTEND" "$(field "$e" .build_target)" || { err "ensure-service: $(field "$e" .id): building $(field "$e" .build_target) failed"; return 1; }
       say "ensure-service: built $(field "$e" .build_target) into $binary"
     fi
@@ -2165,7 +2192,7 @@ install_service() {
       err "install: $(field "$e" .id): $(field "$e" .command) is not on PATH; install it first"; return 1
     fi
   else
-    mkdir -p "$CACHE_ROOT/bin"
+    mkdir -p "$ZETTEL_DIR/bin"
     "$BUILD_FRONTEND" "$(field "$e" .build_target)"
   fi
   write_service_definition "$e"
@@ -2255,12 +2282,12 @@ uninstall_entry() {
       fi
       if [ -f "$dest" ]; then rm -f "$dest"; say "uninstall: removed $dest"; fi
       service_forget || err "uninstall: $SERVICE_FAILED_STEP failed"
-      if [ -n "$(field "$e" .binary)" ] && [ -f "$CACHE_ROOT/bin/$(field "$e" .binary)" ]; then
-        rm -f "$CACHE_ROOT/bin/$(field "$e" .binary)"; say "uninstall: removed $CACHE_ROOT/bin/$(field "$e" .binary)"
+      if [ -n "$(field "$e" .binary)" ] && [ -f "$ZETTEL_DIR/bin/$(field "$e" .binary)" ]; then
+        rm -f "$ZETTEL_DIR/bin/$(field "$e" .binary)"; say "uninstall: removed $ZETTEL_DIR/bin/$(field "$e" .binary)"
       fi
       while IFS=$'\t' read -r from to; do
         [ -n "$from" ] || continue
-        if [ -f "$CACHE_ROOT/$to" ]; then rm -f "$CACHE_ROOT/$to"; say "uninstall: removed $CACHE_ROOT/$to"; fi
+        if [ -f "$ZETTEL_DIR/$to" ]; then rm -f "$ZETTEL_DIR/$to"; say "uninstall: removed $ZETTEL_DIR/$to"; fi
       done < <(service_files "$e") ;;
     sudo_grant)
       dest="$SUDOERS_DIR/$(field "$e" .file)"

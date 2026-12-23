@@ -6,7 +6,7 @@ import (
 )
 
 // Arm starts RUNTIME's runtime profiling the way every Go runtime does: it
-// resolves the profiles root (Root, from GETENV and HOME), builds the runtime's
+// resolves the profiles root (Root, from GETENV), builds the runtime's
 // Profiler with LEVEL as its live log threshold and EVENTS as its record, and
 // runs Watch on its own goroutine. Off, it costs that one parked goroutine.
 // The returned stop ends any running profile and waits for the watcher to
@@ -15,7 +15,7 @@ import (
 // A runtime started with ExitProfileEnvironment set profiles its whole life
 // into that directory instead (StartExitProfile), and the returned stop
 // writes the profile.
-func Arm(runtime string, level LevelWindow, events func(Event), getenv func(string) string, home func() (string, error)) (func(), error) {
+func Arm(runtime string, level LevelWindow, events func(Event), getenv func(string) string) (func(), error) {
 	if dir := getenv(ExitProfileEnvironment); dir != "" {
 		stop, err := StartExitProfile(runtime, dir, events)
 		if err != nil {
@@ -23,11 +23,7 @@ func Arm(runtime string, level LevelWindow, events func(Event), getenv func(stri
 		}
 		return stop, nil
 	}
-	dir, err := home()
-	if err != nil && getenv(RootEnvironment) == "" {
-		return nil, fmt.Errorf("the profiles root needs a home directory: %w", err)
-	}
-	root, err := Root(getenv, dir)
+	root, err := Root(getenv)
 	if err != nil {
 		return nil, fmt.Errorf("resolve the profiles root: %w", err)
 	}

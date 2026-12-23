@@ -131,24 +131,38 @@ func TestTheSocketDefaultHonorsTheStoresEnvironmentVariable(t *testing.T) {
 	t.Setenv(server.EnvSocket, "/tmp/a-private-store.sock")
 
 	// Act.
-	got := socketDefault()
+	got, err := socketDefault()
 
 	// Assert.
-	if got != "/tmp/a-private-store.sock" {
+	if err != nil || got != "/tmp/a-private-store.sock" {
 		t.Fatalf("socketDefault = %q, want the environment's socket", got)
 	}
 }
 
-func TestTheSocketDefaultFallsBackToTheCacheDirectory(t *testing.T) {
+func TestTheSocketDefaultFallsBackToZettelsHome(t *testing.T) {
 	// Arrange.
 	t.Setenv(server.EnvSocket, "")
-	t.Setenv("XDG_CACHE_HOME", "/tmp/cache")
+	t.Setenv("ZETTEL_HOME", "/tmp/home")
 
 	// Act.
-	got := socketDefault()
+	got, err := socketDefault()
 
 	// Assert.
-	if got != "/tmp/cache/zettel/sock/store.sock" {
-		t.Fatalf("socketDefault = %q, want the cache-dir path", got)
+	if err != nil || got != "/tmp/home/sock/store.sock" {
+		t.Fatalf("socketDefault = %q, want the home's", got)
+	}
+}
+
+func TestTheSocketDefaultRefusesARelativeHome(t *testing.T) {
+	// Arrange.
+	t.Setenv(server.EnvSocket, "")
+	t.Setenv("ZETTEL_HOME", "home")
+
+	// Act.
+	got, err := socketDefault()
+
+	// Assert.
+	if err == nil {
+		t.Fatalf("socketDefault = %q, want a refusal", got)
 	}
 }

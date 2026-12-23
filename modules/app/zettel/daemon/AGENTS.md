@@ -356,10 +356,10 @@ environment. Every flag is optional.
 
 | flag | meaning | default |
 | --- | --- | --- |
-| `--state-dir <dir>` | the state root | `$ZETTEL_STATE_DIR`, else `~/.claude-emacs` |
+| `--state-dir <dir>` | the state root | `$ZETTEL_STATE_DIR`, else `$ZETTEL_HOME/state` |
 | `--fake` | force the shim's offline scripted SDK (`--fake`) onto every session, and the `-fake` classifier | off |
 | `--joining <addr>` | start as the blue-green SUCCESSOR of the incumbent at `<addr>`: bind a fresh port, own no workspace, write `daemon.addr` only once every workspace is adopted | absent = incumbent |
-| `--store-socket <uds>` | the store socket passed to every shim | `$ZETTEL_STORE_SOCKET`, else `~/.cache/zettel/sock/store.sock` |
+| `--store-socket <uds>` | the store socket passed to every shim | `$ZETTEL_STORE_SOCKET`, else `$ZETTEL_HOME/sock/store.sock` |
 | `--shim-main <path>` | the shim entry (`agent-shim/claude/shim/dist/main.js`) | resolved from the checkout the binary was deployed from |
 | `--node <bin>` | the node binary that runs the shim | `node` on PATH |
 | `--webapp-dist <dir>` | the webapp's built assets to serve at `/` | `webapp/dist` in the checkout |
@@ -609,7 +609,7 @@ turn, is taken, or is dropped because the workspace was shown again).
 An ordinary boot's service step (`boot.Deps.EnsureServices`, the first thing
 the bring-up does) is `deploy.Restarter.EnsureCurrent`: launchd holds the
 store and the sidecar, and a RUNNING one whose build report is not the build
-installed in `~/.cache/zettel/bin` is restarted in the recorded safe
+installed in `$ZETTEL_HOME/bin` is restarted in the recorded safe
 order (a store restart takes the sidecar with it), judged by the one
 staleness check a deploy uses (`serviceStaleness`). A service the step just
 bootstrapped, or one launchd runs no process for, starts from the installed
@@ -661,7 +661,7 @@ ending row, live and on replay.
 | `ZETTEL_NEWS_DIGEST_SOURCES` | test only (read by the news digest service) | a JSON file of sources (`[{key, name, url, home, format}]`, format one of `atom`, `rss`, `npm`, `changelog`, `page`) that REPLACES the news digest's real sources; they are fetched unguarded, the real ones only when `ZETTEL_FORBID_VENDOR_CALLS` is unset. A missing or malformed file is a BOOT REFUSAL. See "The news digest" |
 | `ZETTEL_NEWS_DIGEST_START_DELAY` / `ZETTEL_NEWS_DIGEST_EVERY` / `ZETTEL_NEWS_DIGEST_RECHECK` | test only (read by the news digest service) | compress the news digest's schedule (defaults `2m` after start, `24h` from the previous run's end, a `15m` longest wait). A malformed or non-positive value is a BOOT REFUSAL |
 | `ZETTEL_INTEGRATION_ARTIFACTS` | test only (harness, not the daemon) | the directory a FAILING integration test copies its daemon's `<state root>/logs/*.log` into, one subdirectory per test (`integration/harness/artifacts.go`); unset, a failing test prints a bounded tail of each log instead, so a red in a full run never leaves only its failure line. The e2e layer's sibling is `ZETTEL_E2E_ARTIFACTS` |
-| `ZETTEL_LOCK_DIR` | test only | overrides `~/.cache/zettel/run` for the kernel-lock probes (the fake shim honors it too) |
+| `ZETTEL_LOCK_DIR` | test only | overrides `$ZETTEL_HOME/run` for the kernel-lock probes (the fake shim honors it too) |
 | `ZETTEL_BROWSER_CMD` | operator/test | the external browser launcher command for OpenExternal |
 | `ZETTEL_SLACK_TEAMS` | user | the Slack teams whose permalinks `OpenExternal` hands to the Slack app as `slack://` deep links instead of a browser, as `<subdomain>=<team-id>` pairs (`internal/externalbrowser/slack.go`; user guide Setup). When it names exactly one team, the feed links each `#<channel-name>` of the user's channels to its permalink on that subdomain (`internal/slackrefs`, `slackChannelSubdomain`). Applies before `ZETTEL_BROWSER_CMD`. A malformed value is a BOOT REFUSAL. The integration harness states it empty (`HostNeutralSlackEnv`) |
 | `ZETTEL_NOTIFIER_CMD` | operator/test | the Linux desktop banner program's binary (`internal/desktopnotify`); the platform's argv is unchanged, only the program it is handed to. Unset: `notify-send` on PATH, and a missing one is ERROR at boot and on every banner. macOS has no banner program: the launcher (Zettel.app) posts every banner, so this is ignored there. The integration harness and the Emacs e2e layer point it at a recorder, so no test raises a real banner |
@@ -675,7 +675,7 @@ ending row, live and on replay.
 | `ZETTEL_LAUNCH_AGENTS_DIR` | operator/test | where the services' plists are installed (default `~/Library/LaunchAgents`); a store restart bootstraps the sidecar back from it |
 | `ZETTEL_SYSTEMCTL` | operator/test | the systemctl a deploy's service restart drives on Linux (default: `systemctl` on PATH); the harness points it at a recorder so no test reaches systemd |
 | `ZETTEL_SYSTEMD_USER_DIR` | operator/test | where the services' units are installed on Linux (default `$XDG_CONFIG_HOME/systemd/user`, else `~/.config/systemd/user`); a store restart starts the sidecar back from it |
-| `ZETTEL_LAUNCHER_SOCKET` | operator/test | the unix socket the launcher accepts banner posts on (flag `-launcher-socket`; `internal/desktopnotify`, `Launcher`). Default `~/.cache/zettel/sock/launcher.sock`, the socket the launcher's holder owns. The integration harness points it at its `FakeLauncher`'s socket, so no test reaches the real launcher |
+| `ZETTEL_LAUNCHER_SOCKET` | operator/test | the unix socket the launcher accepts banner posts on (flag `-launcher-socket`; `internal/desktopnotify`, `Launcher`). Default `$ZETTEL_HOME/sock/launcher.sock`, the socket the launcher's holder owns. The integration harness points it at its `FakeLauncher`'s socket, so no test reaches the real launcher |
 | `ZETTEL_APPLICATIONS_DIR` / `ZETTEL_LSREGISTER` | operator/test | where a macOS deploy installs the launcher app (default `~/Applications`) and the `lsregister` its restart registers the bundle with (default LaunchServices' own); `bin/build-launcher.sh` honors both. The integration harness points them at a directory of the test's and a recorder, so no test reaches `~/Applications` or LaunchServices |
 | `ZETTEL_PROMPTS_DIR` | operator | the prompts directory (the `--prompts-dir` flag beats it) |
 | `SHIM_BUILD_SHA` | operator/test | the shim build stated for a checkout with NO bundle on disk. In production every spawn is stamped with the CONTENT HASH (sha256) of the installed bundle it runs, held from the hash to the shim's answer so an install cannot swap the bytes between them (`buildid.ShimBundle`); this variable answers only while no bundle exists at `--shim-main`. With neither, the SPAWN refuses (`spawn_failed`), naming both — an unstamped shim cannot be judged for staleness. It has no flag |
@@ -713,7 +713,7 @@ so it steers no later return to Emacs.
 - **On macOS the launcher posts every banner** (`launcher/`, `launcher/AGENTS.md`;
   `desktopnotify.Launcher`, `internal/desktopnotify/launcher.go`). Zettel.app, run
   resident by launchd as `app.zettel.launcher`, is the SERVER: it accepts on
-  `~/.cache/zettel/sock/launcher.sock` (flag `-launcher-socket`, env
+  `$ZETTEL_HOME/sock/launcher.sock` (flag `-launcher-socket`, env
   `ZETTEL_LAUNCHER_SOCKET`), a socket its holder owns for good, and the
   daemon DIALS it per banner, so a daemon standing down (a drain) or either
   daemon of a handover posts exactly like a serving one, and a dial made while the
@@ -960,7 +960,7 @@ every other prompt is `hold_for_turn_end`.
 
 ## Kernel locks (shim-held; the daemon only probes)
 
-`~/.cache/zettel/run/workspace-<md5hex(clean abs dir)[:8]>.lock` (probed
+`$ZETTEL_HOME/run/workspace-<md5hex(clean abs dir)[:8]>.lock` (probed
 with `open + flock(LOCK_EX|LOCK_NB)`, released at once) and
 `session-<vendor session id>.lock` (never probed by the daemon).
 
@@ -3432,9 +3432,9 @@ deadline any row allows and no more than the least any allows:
 A registry that cannot be read, or a row whose key cannot be derived, deletes
 no shim state that sweep (ERROR).
 
-**Aged caches.** `~/.cache/zettel/profiles` (`ZETTEL_PROFILE_ROOT`,
+**Aged caches.** `$ZETTEL_HOME/profiles` (`ZETTEL_PROFILE_ROOT`,
 keeping `active`, `armed` and the session `active` names) and
-`~/.cache/zettel/test-passes` (`ZETTEL_TEST_PASSES`): an entry whose
+`$ZETTEL_HOME/test-passes` (`ZETTEL_TEST_PASSES`): an entry whose
 own modification time is over 5 days old is deleted (`aged`).
 
 **Logs of untouched workspaces** (`logs.go`). The writers' retention removes

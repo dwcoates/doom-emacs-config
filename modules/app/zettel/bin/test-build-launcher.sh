@@ -28,7 +28,7 @@ trap 'rm -rf "$TMP"' EXIT
 case_root() {
   local root="$TMP/$1"
   mkdir -p "$root/bin" "$root/launcher/Bundle" "$root/stubs" "$root/home"
-  cp "$THIS_DIR/build-launcher.sh" "$THIS_DIR/lib-signing.sh" "$THIS_DIR/lib-service.sh" "$root/bin/"
+  cp "$THIS_DIR/build-launcher.sh" "$THIS_DIR/lib-signing.sh" "$THIS_DIR/lib-home.sh" "$THIS_DIR/lib-service.sh" "$root/bin/"
   printf '<?xml version="1.0" encoding="UTF-8"?>\n<plist version="1.0"><dict><key>CFBundleIdentifier</key><string>app.zettel</string></dict></plist>\n' >"$root/launcher/Bundle/Info.plist"
   printf '{"requirements": [{"id": "local-signing", "kind": "signing_identity", "name": "case signing"}, {"id": "emacs", "install": {"source": {"darwin": {"app": "/Applications/Case Emacs.app"}}}}]}\n' >"$root/requirements.json"
   cat >"$root/stubs/swift" <<'STUB'

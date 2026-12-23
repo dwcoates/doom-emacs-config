@@ -26,13 +26,13 @@ through `identity-correlation.md` before querying.
 The store database is:
 
 ```text
-~/.cache/zettel/store/events.db
+$ZETTEL_HOME/store/events.db
 ```
 
 Query it read-only:
 
 ```sh
-sqlite3 -readonly ~/.cache/zettel/store/events.db "SELECT 1;"
+sqlite3 -readonly $ZETTEL_HOME/store/events.db "SELECT 1;"
 ```
 
 Never write to it. Always scope by `book_agent_id` (or `run_id` / `owner_agent`
@@ -59,7 +59,7 @@ Set the book's owning agent id (a main agent or subagent id from
 `identity-correlation.md`):
 
 ```sh
-DB=~/.cache/zettel/store/events.db
+DB=$ZETTEL_HOME/store/events.db
 BOOK=<book_agent_id>
 ```
 

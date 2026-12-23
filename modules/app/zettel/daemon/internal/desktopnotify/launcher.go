@@ -25,12 +25,12 @@ const opLauncher = "daemon.desktopnotify.launcher"
 const LauncherProgram = "Zettel.app"
 
 // EnvLauncherSocket names the launcher's socket, overriding
-// DefaultLauncherSocket; the daemon's -launcher-socket flag beats it.
+// LauncherSocketFile; the daemon's -launcher-socket flag beats it.
 const EnvLauncherSocket = "ZETTEL_LAUNCHER_SOCKET"
 
-// DefaultLauncherSocket is the socket the launcher's socket holder keeps
+// LauncherSocketFile names, among Zettel's sockets, the one the launcher's socket holder keeps
 // (app.zettel.sockethold.launcher, launcher/requirements.json).
-const DefaultLauncherSocket = "~/.cache/zettel/sock/launcher.sock"
+const LauncherSocketFile = "launcher.sock"
 
 // LauncherPostBound bounds one post: the dial, the request, and the
 // launcher's answer, which it writes once macOS's notification center took

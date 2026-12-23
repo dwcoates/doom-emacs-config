@@ -98,7 +98,7 @@ turn:
 
 ## Where the binary lives
 
-`bin/build-frontend.sh vendor-holder` builds it to `~/.cache/zettel/bin/vendor-holder`.
+`bin/build-frontend.sh vendor-holder` builds it to `$ZETTEL_HOME/bin/vendor-holder`.
 
 ## Tests
 

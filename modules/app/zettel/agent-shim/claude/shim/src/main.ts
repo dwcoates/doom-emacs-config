@@ -112,6 +112,7 @@ import { ensureWorkspaceTrusted } from "./trust.js";
 import { randomUUID } from "node:crypto";
 import { shimRoutes } from "./service/routes.js";
 import { serve, type EndingRpc, type ShimServer } from "./service/server.js";
+import { zettelStateDir } from "../../../logging/ts/home.js";
 import { backgroundTimerWait } from "./engine/measurements.js";
 
 export {
@@ -248,9 +249,6 @@ export function requireServingArgs(
 // ---------------------------------------------------------------------------
 // environment
 // ---------------------------------------------------------------------------
-
-/** The default state root, shared with every other Zettel process. */
-export const DEFAULT_STATE_DIR_NAME = ".claude-emacs";
 
 /** The env var naming the store socket when `--store-socket` is absent. */
 export const STORE_SOCKET_ENV = "ZETTEL_STORE_SOCKET";
@@ -570,10 +568,7 @@ export function resolveEnvironment(
       `shim: the store socket is required; pass --store-socket <uds> or set ${STORE_SOCKET_ENV}`,
     );
   }
-  const stateDir =
-    env.ZETTEL_STATE_DIR === undefined || env.ZETTEL_STATE_DIR === ""
-      ? path.join(home, DEFAULT_STATE_DIR_NAME)
-      : env.ZETTEL_STATE_DIR;
+  const stateDir = zettelStateDir(env, process.platform, home);
   const zettelSessionId = env[SESSION_ID_ENV];
   return {
     claudeConfigDir,

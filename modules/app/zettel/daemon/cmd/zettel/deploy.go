@@ -26,6 +26,7 @@ import (
 	"zettel/daemon/internal/rollout"
 	"zettel/daemon/internal/testsclient"
 	"zettel/daemon/internal/wsm"
+	"zettel/logging/zettelhome"
 )
 
 // THE DAEMON'S OWN DEPLOY (internal/deploy), wired against the checkout this
@@ -196,7 +197,7 @@ type deployPaths struct {
 // wifiAppOn is where a deploy on GOOS installs the Wi-Fi helper app under
 // HOME: the failover's own (persistentwifi.WifiAppIn) on macOS, the one
 // platform the helper is built for, and nowhere elsewhere.
-func wifiAppOn(goos, home string) string {
+func wifiAppOn(goos string, home zettelhome.Home) string {
 	if goos != "darwin" {
 		return ""
 	}
@@ -209,17 +210,21 @@ func resolveDeployPaths(getenv func(string) string) (deployPaths, error) {
 	if err != nil {
 		return deployPaths{}, fmt.Errorf("zettel: resolve the home directory the services live under: %w", err)
 	}
+	zettel, err := zettelhome.ResolveWith(getenv)
+	if err != nil {
+		return deployPaths{}, fmt.Errorf("zettel: resolve the home the services run from: %w", err)
+	}
 	reportDir, err := buildreport.ResolveDir(getenv)
 	if err != nil {
 		return deployPaths{}, fmt.Errorf("zettel: resolve the services' build-report directory: %w", err)
 	}
 	return deployPaths{
-		cacheBin:     filepath.Join(home, ".cache", "zettel", "bin"),
+		cacheBin:     zettel.Bin(),
 		plistDir:     firstNonEmpty(getenv(envLaunchAgentsDir), filepath.Join(home, "Library", "LaunchAgents")),
 		unitDir:      firstNonEmpty(getenv(envSystemdUserDir), filepath.Join(firstNonEmpty(getenv("XDG_CONFIG_HOME"), filepath.Join(home, ".config")), "systemd", "user")),
-		storeLog:     filepath.Join(home, ".cache", "zettel", "log", "shim-store.err.log"),
+		storeLog:     filepath.Join(zettel.Log(), "shim-store.err.log"),
 		reportDir:    reportDir,
-		wifiApp:      wifiAppOn(runtime.GOOS, home),
+		wifiApp:      wifiAppOn(runtime.GOOS, zettel),
 		applications: firstNonEmpty(getenv(envApplicationsDir), filepath.Join(home, "Applications")),
 	}, nil
 }
@@ -286,9 +291,9 @@ func buildDeployer(ctx context.Context, p deployerParams) (*deploy.Deployer, *de
 		return nil, nil, err
 	}
 	requirements := deploy.ScriptRequirements{ModuleRoot: p.Checkout, WorkConfigRoot: p.WorkConfigRoot, Script: p.Getenv(envRequirementsScript), Runner: p.Runner}
-	home, err := os.UserHomeDir()
+	home, err := zettelhome.Resolve()
 	if err != nil {
-		return nil, nil, fmt.Errorf("zettel: the home directory a holder's control socket expands against: %w", err)
+		return nil, nil, fmt.Errorf("zettel: the home the socket holders' paths stand under: %w", err)
 	}
 	// THE BOOT-TIME READ NAMES THE HOLDERS OF THE SERVICES THIS BINARY RUNS
 	// (the store's, the launcher's, each standalone's). The deploy and the

@@ -15,7 +15,7 @@
 //	                (unset: -1); a test harness binds the socket itself, so a
 //	                client's connect queues until the service accepts
 //	--state-dir     the state root (default ZETTEL_STATE_DIR, else
-//	                ~/.claude-emacs): the run log lives under it
+//	                state under Zettel's home): the run log lives under it
 //	--metrics-root  the always-on metrics surface's root (empty = off)
 //	--vendor-bin    the vendor binary the login pty runs (empty: the
 //	                ZETTEL_CLAUDE_BIN knob, then `claude`)
@@ -39,6 +39,7 @@ import (
 	"zettel/daemon/internal/loginrpc"
 	"zettel/daemon/internal/servicemain"
 	"zettel/daemon/internal/stateroot"
+	"zettel/logging/zettelhome"
 )
 
 // holderSocketName is the name of the listener the service takes from its
@@ -46,15 +47,15 @@ import (
 const holderSocketName = "login"
 
 func main() {
-	home, err := os.UserHomeDir()
+	zettel, err := zettelhome.Resolve()
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "zettel-login: resolve the home directory: %v\n", err)
+		fmt.Fprintf(os.Stderr, "zettel-login: %v\n", err)
 		os.Exit(1)
 	}
-	socketPath := flag.String("socket", filepath.Join(home, ".cache", "zettel", "sock", "login.sock"), "UDS path to serve login.v1.Login on")
+	socketPath := flag.String("socket", zettel.Socket("login.sock"), "UDS path to serve login.v1.Login on")
 	holderPath := flag.String("holder", "", "the socket holder's control socket: the listener is taken from it instead of bound")
 	listenFD := flag.Int("listen-fd", -1, "serve on this inherited, already-listening unix socket instead of binding --socket")
-	stateDir := flag.String("state-dir", "", "the state root (default $ZETTEL_STATE_DIR, else ~/.claude-emacs)")
+	stateDir := flag.String("state-dir", "", "the state root (default $ZETTEL_STATE_DIR, else state under Zettel's home)")
 	metricsRoot := flag.String("metrics-root", "", "the always-on metrics surface's root; empty = off")
 	vendorBin := flag.String("vendor-bin", "", "the vendor binary the login pty runs (default $ZETTEL_CLAUDE_BIN, else claude)")
 	flag.Parse()

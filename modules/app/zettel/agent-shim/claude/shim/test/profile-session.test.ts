@@ -9,7 +9,7 @@ import { describe, expect, it } from "vitest";
 import {
   ACTIVE_FILE,
   ARMED_DIR,
-  DEFAULT_ROOT,
+  PROFILES_DIR,
   EXIT_PROFILE_ENV,
   LOG_LEVEL_FILE,
   MAX_SECONDS,
@@ -18,6 +18,7 @@ import {
   profilesRoot,
   validSession,
 } from "../../../logging/ts/profile-session.js";
+import { HOME_ENV } from "../../../logging/ts/home.js";
 
 interface SessionFixture {
   root_env: string;
@@ -38,7 +39,7 @@ const fixture = JSON.parse(
 describe("the shared profiling session contract", () => {
   it("names the fixture's root, files, signal and window", () => {
     // Act
-    const got = [ROOT_ENV, `~/${DEFAULT_ROOT}`, ACTIVE_FILE, ARMED_DIR, SIGNAL, MAX_SECONDS, LOG_LEVEL_FILE, EXIT_PROFILE_ENV];
+    const got = [ROOT_ENV, `{zettel}/${PROFILES_DIR}`, ACTIVE_FILE, ARMED_DIR, SIGNAL, MAX_SECONDS, LOG_LEVEL_FILE, EXIT_PROFILE_ENV];
 
     // Assert
     expect(got).toEqual([
@@ -63,25 +64,25 @@ describe("the shared profiling session contract", () => {
 
   it("prefers the override root", () => {
     // Act
-    const got = profilesRoot({ [ROOT_ENV]: "/override" }, "/home/u");
+    const got = profilesRoot({ [ROOT_ENV]: "/override" }, "darwin", "/home/u");
 
     // Assert
     expect(got).toBe("/override");
   });
 
-  it("puts the default root under home", () => {
+  it("puts the default root in Zettel's home", () => {
     // Act
-    const got = profilesRoot({}, "/home/u");
+    const got = profilesRoot({ [HOME_ENV]: "/h" }, "darwin", "/home/u");
 
     // Assert
-    expect(got).toBe("/home/u/.cache/zettel/profiles");
+    expect(got).toBe("/h/profiles");
   });
 
   it("refuses a missing home with no override", () => {
     // Act
-    const act = () => profilesRoot({}, "");
+    const act = () => profilesRoot({}, "darwin", "");
 
     // Assert
-    expect(act).toThrow(/no home directory/);
+    expect(act).toThrow(/no absolute path to put Zettel/);
   });
 });

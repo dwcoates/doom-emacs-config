@@ -25,6 +25,7 @@ import (
 	"zettel/daemon/internal/restarttiming/restarttimingtest"
 	"zettel/daemon/internal/rollout"
 	"zettel/daemon/internal/wsm"
+	"zettel/logging/zettelhome"
 )
 
 func envOf(values map[string]string) func(string) string {
@@ -38,9 +39,9 @@ func TestTheDeployPathsHonorTheOperatorOverrides(t *testing.T) {
 		wantPlistDir string
 		wantReport   string
 	}{
-		{name: "the plist directory override", env: map[string]string{envLaunchAgentsDir: "/agents", "ZETTEL_LOCK_DIR": "/run"},
+		{name: "the plist directory override", env: map[string]string{envLaunchAgentsDir: "/agents", "ZETTEL_LOCK_DIR": "/run", "ZETTEL_HOME": "/z"},
 			wantPlistDir: "/agents", wantReport: "/run"},
-		{name: "the default plist directory", env: map[string]string{"ZETTEL_LOCK_DIR": "/run"},
+		{name: "the default plist directory", env: map[string]string{"ZETTEL_LOCK_DIR": "/run", "ZETTEL_HOME": "/z"},
 			wantPlistDir: "Library/LaunchAgents", wantReport: "/run"},
 	}
 	for _, tc := range tests {
@@ -58,7 +59,7 @@ func TestTheDeployPathsHonorTheOperatorOverrides(t *testing.T) {
 			if got.reportDir != tc.wantReport {
 				t.Fatalf("report dir = %q, want %q", got.reportDir, tc.wantReport)
 			}
-			if !strings.HasSuffix(got.cacheBin, filepath.Join(".cache", "zettel", "bin")) {
+			if got.cacheBin != "/z/bin" {
 				t.Fatalf("cache bin = %q, want the services' install directory", got.cacheBin)
 			}
 		})
@@ -71,9 +72,9 @@ func TestTheUnitDirectoryHonorsTheOperatorOverrides(t *testing.T) {
 		env  map[string]string
 		want string
 	}{
-		{name: "the unit directory override", env: map[string]string{envSystemdUserDir: "/units", "ZETTEL_LOCK_DIR": "/run"}, want: "/units"},
-		{name: "XDG_CONFIG_HOME's systemd user directory", env: map[string]string{"XDG_CONFIG_HOME": "/xdg", "ZETTEL_LOCK_DIR": "/run"}, want: "/xdg/systemd/user"},
-		{name: "the default systemd user directory", env: map[string]string{"ZETTEL_LOCK_DIR": "/run"}, want: filepath.Join(".config", "systemd", "user")},
+		{name: "the unit directory override", env: map[string]string{envSystemdUserDir: "/units", "ZETTEL_LOCK_DIR": "/run", "ZETTEL_HOME": "/z"}, want: "/units"},
+		{name: "XDG_CONFIG_HOME's systemd user directory", env: map[string]string{"XDG_CONFIG_HOME": "/xdg", "ZETTEL_LOCK_DIR": "/run", "ZETTEL_HOME": "/z"}, want: "/xdg/systemd/user"},
+		{name: "the default systemd user directory", env: map[string]string{"ZETTEL_LOCK_DIR": "/run", "ZETTEL_HOME": "/z"}, want: filepath.Join(".config", "systemd", "user")},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -630,13 +631,13 @@ func TestTheWifiHelperIsInstalledOnlyWhereThePlatformHasOne(t *testing.T) {
 		goos string
 		want string
 	}{
-		{goos: "darwin", want: "/home/.cache/zettel/ZettelWifi.app"},
+		{goos: "darwin", want: "/z/ZettelWifi.app"},
 		{goos: "linux", want: ""},
 	}
 	for _, tc := range tests {
 		t.Run(tc.goos, func(t *testing.T) {
 			// Act
-			got := wifiAppOn(tc.goos, "/home")
+			got := wifiAppOn(tc.goos, zettelhome.At("/z"))
 
 			// Assert
 			if got != tc.want {

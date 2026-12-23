@@ -535,7 +535,7 @@ are deleted by the verbs agent once verbs.el replaces them.
 
 - Discovery: `(zettel-workspace-connect-daemon-addr-file)` = `<state
   dir>/daemon.addr` using core.el's existing state-dir resolver
-  (`$ZETTEL_STATE_DIR`, default `~/.claude-emacs`);
+  (`$ZETTEL_STATE_DIR`, default `$ZETTEL_HOME/state`);
   `(zettel-workspace-connect-read-daemon-addr)` → `"127.0.0.1:PORT"` or nil when
   the file is absent (the legal no-daemon state); malformed content signals
   `zettel-workspace-connect-error`.

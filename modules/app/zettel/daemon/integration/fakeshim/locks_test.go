@@ -3,6 +3,8 @@ package main
 import (
 	"path/filepath"
 	"testing"
+
+	"zettel/logging/zettelhome"
 )
 
 func TestLockDirPrefersTheTestOverride(t *testing.T) {
@@ -15,24 +17,29 @@ func TestLockDirPrefersTheTestOverride(t *testing.T) {
 	}
 
 	// Act
-	got := LockDir(env, "/Users/someone")
+	got, err := LockDir(env)
 
 	// Assert
-	if got != "/tmp/locks" {
+	if err != nil || got != "/tmp/locks" {
 		t.Fatalf("LockDir = %q, want the ZETTEL_LOCK_DIR override", got)
 	}
 }
 
-func TestLockDirFallsBackToTheContractedCacheDir(t *testing.T) {
+func TestLockDirFallsBackToZettelsHome(t *testing.T) {
 	// Arrange
-	env := func(string) string { return "" }
+	env := func(k string) string {
+		if k == zettelhome.Env {
+			return "/z"
+		}
+		return ""
+	}
 
 	// Act
-	got := LockDir(env, "/Users/someone")
+	got, err := LockDir(env)
 
 	// Assert
-	want := filepath.Join("/Users/someone", ".cache", "zettel", "run")
-	if got != want {
+	want := "/z/run"
+	if err != nil || got != want {
 		t.Fatalf("LockDir = %q, want %q", got, want)
 	}
 }

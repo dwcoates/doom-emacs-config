@@ -11,7 +11,7 @@ import (
 )
 
 // EVERY DAEMON'S CHESS BOARDS RUN ON A REAL CHESS BOARD SERVICE OF ITS TEST,
-// never the owner's (~/.cache/zettel/sock/chessboard.sock): the service
+// never the owner's ($ZETTEL_HOME/sock/chessboard.sock): the service
 // builds and runs the CEE CLI's widget backend from the explanation-engine
 // checkout it resolves, and one resolving the host's would run real npm, go
 // and gns. The service is given the daemon's host-neutral checkout

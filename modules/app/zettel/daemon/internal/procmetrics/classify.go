@@ -205,7 +205,7 @@ func socketWorkspace(argv []string, flag, dir string) (string, bool) {
 			continue
 		}
 		socket := argv[i+1]
-		if filepath.Dir(socket) != filepath.Clean(dir) || !strings.HasSuffix(socket, ".sock") {
+		if filepath.Dir(socket) != filepath.Clean(dir) {
 			return "", false
 		}
 		ws, _, _ := strings.Cut(filepath.Base(socket), ".")

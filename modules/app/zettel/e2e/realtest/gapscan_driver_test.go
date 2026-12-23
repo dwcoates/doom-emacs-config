@@ -161,7 +161,7 @@ func sweepEdgePaths(t *testing.T) (home, stateDir, runDir string) {
 	if err != nil {
 		t.Fatalf("resolve the owner's home directory: %v", err)
 	}
-	stateDir = filepath.Join(home, ".claude-emacs")
+	stateDir = ownerHome(home).State()
 	runDir = os.Getenv(outEnv)
 	if runDir == "" {
 		t.Fatalf("%s is not set; bin/realtest.sh exports the run directory and this writes into it", outEnv)

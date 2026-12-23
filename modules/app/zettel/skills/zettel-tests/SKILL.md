@@ -407,7 +407,7 @@ section holds the rest.
 ### Finding and fixing a flake
 
 - Gate history is the first evidence: every gate archive is under
-  `~/.claude-emacs/merge-logs/`; a test that failed across unrelated
+  `$ZETTEL_HOME/state/merge-logs/`; a test that failed across unrelated
   branches, or failed one round and passed the next, is a flake.
 - Reproduce with `zettel test run ... -runs N` on just that test; never
   under added load unless the user asks.
@@ -527,7 +527,7 @@ coverage impact (always none).
     - Coverage impact: none; a wait that fails sooner asserts the same thing.
 
 14. **A build unit per Go package, and a whole suite rerun for one package's change.**
-    - Evidence (merge gate, `~/.claude-emacs/merge-logs/abc9582429d943eb-tests-1.log`): 514 units, 960s wall, 1,785 CPU-s; the daemon suite alone planned 340 units, 167 of them `:build` units (230s of unit wall, 281 CPU-s), each a `go test -c` that re-linked what the others had just compiled. A change to any daemon file reran all of it.
+    - Evidence (merge gate, `$ZETTEL_HOME/state/merge-logs/abc9582429d943eb-tests-1.log`): 514 units, 960s wall, 1,785 CPU-s; the daemon suite alone planned 340 units, 167 of them `:build` units (230s of unit wall, 281 CPU-s), each a `go test -c` that re-linked what the others had just compiled. A change to any daemon file reran all of it.
     - Fix 1: one build command per module pass ("A Go module's test binaries are built by one command"). Measured (2026-11-11, full `-suite daemon` runs under the CPU governor): the daemon suite plans 175 units; its builds are two units, `daemon:build` 82.7-92.2 CPU-s (49-56s wall at `-p=2`) and `daemon:build[integration]` 4.7 CPU-s.
     - Fix 2: each daemon unit-test package is reused on its own green pass ("Every suite declares its inputs; reuse is per unit"), now every unit of every suite. Measured (2026-11-11): with a one-line change to `internal/runecap` (22 dependent test packages), 114 packages were reused and 61 units ran, 259 CPU-s against 792 CPU-s for the same suite with nothing reused; `daemon:build` built only the remaining packages, 26.4 CPU-s.
     - Coverage impact: none; every package's tests run as their own units against the same binaries, and a reused package's pass is of exactly its inputs.

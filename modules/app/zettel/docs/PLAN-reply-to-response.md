@@ -152,7 +152,7 @@ Receipt-backed diagnosis (subagent-bubble agent):
 
 ## Bug B — detached subagent bubble restores as "failed"
 
-Lead investigation of the store (`~/.cache/zettel/store/events.db`):
+Lead investigation of the store (`$ZETTEL_HOME/store/events.db`):
 - `detached_work` records ALL have a stored terminal; sampled terminals are
   `success` (kind=bash 737, kind=detached 19, all has_terminal=1).
 - So "failed" is NOT what's stored — the resume path isn't reading the stored

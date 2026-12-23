@@ -12,8 +12,8 @@ import (
 // profile into it and writes its heap profile beside it on the stop
 // (zettel/logging/profiling, Arm). The returned stop ends any running
 // profile and waits for the watcher to leave.
-func startRuntimeProfiling(log *logging.Logger, getenv func(string) string, home func() (string, error)) (func(), error) {
-	stop, err := profiling.Arm("store", log.LevelWindow(), func(e profiling.Event) { recordProfilingEvent(log, e) }, getenv, home)
+func startRuntimeProfiling(log *logging.Logger, getenv func(string) string) (func(), error) {
+	stop, err := profiling.Arm("store", log.LevelWindow(), func(e profiling.Event) { recordProfilingEvent(log, e) }, getenv)
 	if err != nil {
 		return nil, fmt.Errorf("shim-store: %w", err)
 	}

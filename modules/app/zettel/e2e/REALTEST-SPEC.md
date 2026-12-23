@@ -19,8 +19,8 @@ fake daemon, elisp-driven acts. A realtest has no fixture at all. It drives:
   realtest that "fails" because of the owner's own configuration has found
   something about the product, because that configuration is the product's
   actual deployment;
-- the real `~/.claude-emacs` state, the real store and sidecar under
-  `~/.cache/zettel`, the daemon and shim deployed from master, and the
+- the real `$ZETTEL_HOME/state` state, the real store and sidecar under
+  `$ZETTEL_HOME`, the daemon and shim deployed from master, and the
   owner's real `~/.claude` transcripts.
 
 The ONE substitution is the vendor. `ZETTEL_FORBID_VENDOR_CALLS=1` is set on
@@ -206,7 +206,7 @@ worse than not running:
 | a deployed system is not at this checkout's revision | a realtest against a stale daemon measures a build nobody has, and its findings send the owner after defects that were fixed days ago. `bin/readiness-report.sh` is the judge — the same `.source-tree` stamp comparison `bin/build-frontend.sh` rebuilds on, so a system this declines on is exactly a system a plain build will rebuild |
 | the plan would quit an editor the run did not start, and `ZETTEL_REALTEST_TAKEOVER=1` is not set | a cold start has to quit the standing editor, and that is the owner's editor with the owner's unsaved work in it. The script does not make that decision. The refusal states how many quits the plan holds, and that one answer covers all of them: an editor the run itself started is the run's own artifact, not the owner's session |
 | a daemon is running without the vendor guard in its environment, and `ZETTEL_REALTEST_STOP_DAEMON=1` is not set | Emacs ADOPTS an answering daemon and never kills one, so the new Emacs would inherit it and it would spawn shims with the real SDK reachable. The refusal names the pid and names the consent as the remedy. WITH that consent this is not a refusal at all: the run quits the standing editor first (under the takeover, so it cannot bring an unguarded daemon straight back up), then stops the daemon through its own door (`UpdateShutdownSchedule{now}`, SIGTERM only as a stated fallback) inside the same bound realtest 3's world uses, and says "the owner's unguarded daemon pid N was stopped under ZETTEL_REALTEST_STOP_DAEMON so the realtest's Emacs spawns a guarded one". This is the ordinary case: every sweep's handback leaves the owner a guard-free daemon, so every sweep opens against one |
-| a workspace row in the owner's registry names a directory under `~/.claude-emacs/realtest/` | it belongs to a PREVIOUS sweep, and while it stands the owner's editor reports a stale registry row every time that workspace is touched. See "The leftovers a sweep must not leave" below. The refusal lists every row and ends with the one-line remedy, `bin/realtest.sh --clean-leftovers` |
+| a workspace row in the owner's registry names a directory under `$ZETTEL_HOME/state/realtest/` | it belongs to a PREVIOUS sweep, and while it stands the owner's editor reports a stale registry row every time that workspace is touched. See "The leftovers a sweep must not leave" below. The refusal lists every row and ends with the one-line remedy, `bin/realtest.sh --clean-leftovers` |
 | a shim listening under the state directory's `sock/`, or a `shim-lock`, is running without the guard, and `ZETTEL_REALTEST_STOP_DAEMON=1` is not set | the daemon ADOPTS a shim that is already listening rather than spawning a fresh one, so the guard on the daemon never reaches it. Realtest 1's first run proved the hole: a shim spawned the day before by an unguarded daemon kept submitting a keepalive prompt to the real vendor every four minutes for the whole run. Every such process is enumerated (`pgrep -f` for the shim's `dist/main.js` and for `shim-lock`, then `ps -Eww` per pid) and the refusal names each pid and its socket, and names the consent as the remedy |
 | the same, WITH `ZETTEL_REALTEST_STOP_DAEMON=1` | not a refusal. A DAEMON'S SHIMS OUTLIVE IT BY DESIGN, so stopping the unguarded daemon leaves them listening and the run's own daemon would adopt them — which is why a sweep that had just stopped the daemon under consent still declined here, with the owner's editor already quit. The consent that stops the daemon stands its sessions down too: after the daemon is gone (nothing left to respawn a shim behind the stop) each listed shim and `shim-lock` gets SIGTERM — never SIGKILL — and is given the same bound the daemon stop uses to exit and for its socket to disappear. Each one is stated by pid and socket: "the owner's unguarded shim pid N listening on S was stopped under ZETTEL_REALTEST_STOP_DAEMON so the realtest's daemon spawns a guarded one". The table is then re-read from the kernel, and a shim that came back declines |
 
@@ -235,8 +235,8 @@ that did not come through the script.
 
 `bin/lib-realtest-backup.sh`, before anything is launched:
 
-- `~/.claude-emacs/wsm.db` with its `-wal` and `-shm` siblings;
-- `~/.cache/zettel/store/events.db` with the same siblings.
+- `$ZETTEL_HOME/state/wsm.db` with its `-wal` and `-shm` siblings;
+- `$ZETTEL_HOME/store/events.db` with the same siblings.
 
 Each goes to a `.realtest-bak-<stamp>` sibling and every path is printed and
 written to `backups.txt` in the run directory.
@@ -650,7 +650,7 @@ owner's registry come to disagree about it:
 
 | moment | what it does |
 |---|---|
-| the sweep's START, before the run directory exists | DECLINES when any row names a directory under `~/.claude-emacs/realtest/`. Every such row belongs to an earlier sweep by construction, and a run that piled its own rows on top of one would bury the evidence of which run made it |
+| the sweep's START, before the run directory exists | DECLINES when any row names a directory under `$ZETTEL_HOME/state/realtest/`. Every such row belongs to an earlier sweep by construction, and a run that piled its own rows on top of one would bury the evidence of which run made it |
 | the END of each act realtest | its own `t.Cleanup`, registered from `wsActScratchRepo` so `t.Cleanup`'s LIFO order puts it after every per-workspace nuke, close and forget. It removes what those did not and then FAILS the realtest for anything still standing. It is the one cleanup here that may fail a test: the rule that a cleanup runs after the verdict is about residues the PRODUCT cannot remove, and a row this run created and could have removed is not one |
 | the END of the sweep, through an EXIT trap | so a realtest that failed, a `go test` that panicked and an operator's interrupt all reach it. It closes and forgets every row under THIS run's directory and fails the sweep for any that survived |
 
@@ -684,7 +684,7 @@ any editor is quit (the buffers it reads belong to the editor the owner has
 been using, and the first cold-start realtest kills it):
 
 - **The window** is the previous sweep's end to now. Its start comes from
-  `~/.claude-emacs/realtest/last-sweep-end`, and when there is no usable mark,
+  `$ZETTEL_HOME/state/realtest/last-sweep-end`, and when there is no usable mark,
   from the newest `MANIFEST.md` under the realtest root — the manifest's mtime
   rather than the run directory's, because a directory is created when a sweep
   STARTS and a window opening there would re-report what that sweep already
@@ -913,14 +913,14 @@ The sources are the ones `logging-contract.md` names, and nothing else:
 | source | what |
 |---|---|
 | the five canonical per-workspace links | `<workspace>/.claude/emacs/{emacs,daemon,shim,webapp,sidecar}.log`, read through the LINK and never through a target path constructed by a reader |
-| the elisp global sink | `zettel-workspace-log-file-name` — `~/.claude-emacs/logs/emacs.central.log`, plus `.prev`. Both earlier defaults (`~/.claude-emacs/doom-zettel.log` and `$TMPDIR/doom-zettel-<uid>/doom-zettel.log`) are retired and hold only historical records; no run harvests them |
-| the daemon's global sink | `~/.claude-emacs/logs/daemon.run.log` and its rotation siblings |
-| the two services' global sinks | `~/.cache/zettel/log/shim-store.log`, `shim-claude-sidecar.log`, with rotation siblings |
-| the two services' stderr | `~/.cache/zettel/log/*.err.log` |
+| the elisp global sink | `zettel-workspace-log-file-name` — `$ZETTEL_HOME/state/logs/emacs.central.log`, plus `.prev`. Both earlier defaults (`$ZETTEL_HOME/state/doom-zettel.log` and `$TMPDIR/doom-zettel-<uid>/doom-zettel.log`) are retired and hold only historical records; no run harvests them |
+| the daemon's global sink | `$ZETTEL_HOME/state/logs/daemon.run.log` and its rotation siblings |
+| the two services' global sinks | `$ZETTEL_HOME/log/shim-store.log`, `shim-claude-sidecar.log`, with rotation siblings |
+| the two services' stderr | `$ZETTEL_HOME/log/*.err.log` |
 | Emacs's `*Messages*` | read through `emacsclient`; a cold start makes the whole buffer the run window |
 | Emacs's `*Warnings*` | read through the same probe, by the BETWEEN-SWEEPS scan only. A realtest's own window has no use for it — a cold start's editor has raised no warnings yet — but the gap between sweeps is exactly where the buffer the owner sees fills up |
 
-The per-workspace TARGETS under `~/.claude-emacs/logs` and the OS temporary
+The per-workspace TARGETS under `$ZETTEL_HOME/state/logs` and the OS temporary
 directory are deliberately NOT enumerated: every one of them is already
 reachable through the link that names it, and harvesting both would report every
 record twice.

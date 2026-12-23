@@ -2,7 +2,6 @@ package main
 
 import (
 	"errors"
-	"os"
 	"path/filepath"
 	"testing"
 
@@ -57,10 +56,10 @@ func TestAFailedProfilingEventCarriesItsCause(t *testing.T) {
 func TestStartRuntimeProfilingRefusesAMissingHome(t *testing.T) {
 	// Arrange
 	getenv := func(string) string { return "" }
-	home := func() (string, error) { return "", errors.New("no home") }
+	t.Setenv("HOME", "")
 
 	// Act
-	_, err := startRuntimeProfiling(dlog.NewTestLogger(), logging.FixedWindow(logging.LevelInfo), getenv, home)
+	_, err := startRuntimeProfiling(dlog.NewTestLogger(), logging.FixedWindow(logging.LevelInfo), getenv)
 
 	// Assert
 	if err == nil {
@@ -78,7 +77,7 @@ func TestStartRuntimeProfilingStopsCleanlyWithNoSession(t *testing.T) {
 		return ""
 	}
 	log := dlog.NewTestLogger()
-	stop, err := startRuntimeProfiling(log, logging.FixedWindow(logging.LevelInfo), getenv, os.UserHomeDir)
+	stop, err := startRuntimeProfiling(log, logging.FixedWindow(logging.LevelInfo), getenv)
 	if err != nil {
 		t.Fatalf("startRuntimeProfiling: %v", err)
 	}

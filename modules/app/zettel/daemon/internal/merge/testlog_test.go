@@ -276,7 +276,7 @@ func TestWriteLogWritesTheWholeBody(t *testing.T) {
 func TestATestLogLabelIsTheOneHomeSpelling(t *testing.T) {
 	// Arrange.
 	o := &orchestrator{deps: Deps{Home: "/home/u"}}
-	log := testLog{token: "lease/1", path: "/home/u/.claude-emacs/merge-logs/a.log"}
+	log := testLog{token: "lease/1", path: "/home/u/zettel-home/state/merge-logs/a.log"}
 
 	// Act.
 	got := o.testLogLink(log).GetLabel().GetText()

@@ -52,7 +52,7 @@ func startLearn(t testing.TB, socket, dbPath, logPath, lockDir string) *Learn {
 	t.Helper()
 	bin := requireLearnBinary(t)
 	if lockDir == "" {
-		t.Fatal("e2e: learn needs the world's lock dir; an empty one would write its build report over the owner's own in ~/.cache/zettel/run")
+		t.Fatal("e2e: learn needs the world's lock dir; an empty one would write its build report over the owner's own in $ZETTEL_HOME/run")
 	}
 	cmd := startService(t, "learn", "start", bin, []string{"--socket", socket, "--db", dbPath, "--log", logPath}, lockDir)
 	z := &Learn{

@@ -21,7 +21,7 @@
   `internal/identity` is their file-only reader: a rotated id answers from
   its link file, an id an `agent-id.json` names answers itself, and an id no
   record names keeps its own book (R9's resume rule). The state root arrives
-  as `--state-dir` (`$ZETTEL_STATE_DIR`, else `~/.claude-emacs` — the
+  as `--state-dir` (`$ZETTEL_STATE_DIR`, else `$ZETTEL_HOME/state` — the
   daemon's own precedence), and the workspace key is never derived: the
   reader holds only the vendor's lossy cwd slug, so it ENUMERATES
   `<state>/shim/*` and takes the key from the records themselves.
@@ -348,7 +348,7 @@ orchestration chain. Cross-cutting conventions are in
   <cwd-slug>/`.
 
 - CROSS-SYSTEM PROCESS CONTRACTS (project lead, kickoff): one state root
-  `$ZETTEL_STATE_DIR` (default ~/.claude-emacs); the daemon binds ONE
+  `$ZETTEL_STATE_DIR` (default $ZETTEL_HOME/state); the daemon binds ONE
   loopback TCP listener serving Connect (HTTP/1.1 + h2c, binary + JSON) and
   the webapp assets on one origin, writes `127.0.0.1:<port>` to
   `$ZETTEL_STATE_DIR/daemon.addr` (atomic replace; removed on orderly
@@ -360,9 +360,9 @@ orchestration chain. Cross-cutting conventions are in
   ZETTEL_STATE_DIR, SHIM_BUILD_SHA (tests add
   ZETTEL_FORBID_VENDOR_CALLS=1), cwd = the workspace; session facts
   travel only in StartSession; readiness = the first healthy `diagnostics`
-  push on WatchSession; the store serves on ~/.cache/zettel/sock/
+  push on WatchSession; the store serves on $ZETTEL_HOME/sock/
   store.sock (tests: env ZETTEL_STORE_SOCKET, a flag beats it); kernel
-  locks live in ~/.cache/zettel/run/ — `workspace-<md5hex(clean abs
+  locks live in $ZETTEL_HOME/run/ — `workspace-<md5hex(clean abs
   dir)[:8]>.lock` (shim-held from startup; the daemon probes ONLY this one,
   flock LOCK_EX|LOCK_NB) and `session-<vendor session id>.lock` (taken
   inside StartSession; pre-minted on a fresh start); proto/vocab/

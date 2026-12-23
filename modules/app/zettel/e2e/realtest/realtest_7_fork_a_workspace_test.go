@@ -49,7 +49,7 @@ import (
 //     (`wsm.ResolveFork`), and nothing else writes that row.
 //
 // `fork_lineage` is what this test asserts on, read read-only out of
-// `~/.claude-emacs/wsm.db`, together with the parent's recorded turns it
+// `$ZETTEL_HOME/state/wsm.db`, together with the parent's recorded turns it
 // bounds: a workspace has the row if and only if it was forked, and the
 // conversation it names — the parent's turns up to the fork point — is a
 // comparison of prompt TEXT against the parent's, not an inference.
@@ -173,7 +173,7 @@ func TestRealtestForkAWorkspace(t *testing.T) {
 	t.Logf("emacs server socket: %s", socket)
 	t.Logf("emacsclient: %s", EmacsClientPath)
 
-	stateDir := filepath.Join(home, ".claude-emacs")
+	stateDir := ownerHome(home).State()
 	dbPath := StateDBPath(stateDir)
 	openBefore, closedBefore, err := ReadWorkspaces(ctx, dbPath)
 	if err != nil {

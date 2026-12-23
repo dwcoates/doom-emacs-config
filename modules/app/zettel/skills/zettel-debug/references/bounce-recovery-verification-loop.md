@@ -136,8 +136,8 @@ Name the reason for what provoked it; it lands in the sweep's own records.
    before it. Resolve the paths through
    `modules/app/zettel/scripts/zettel-log-discovery.sh` per
    `structured-logs.md` rather than hardcoding them; today they resolve to the
-   daemon's `~/.claude-emacs/zettel.log` and the Emacs-side central
-   sink `~/.claude-emacs/logs/emacs.central.log`.
+   daemon's `$ZETTEL_HOME/state/zettel.log` and the Emacs-side central
+   sink `$ZETTEL_HOME/state/logs/emacs.central.log`.
 
    ```sh
    truncate -s 0 "$DAEMON_LOG" "$EMACS_LOG"

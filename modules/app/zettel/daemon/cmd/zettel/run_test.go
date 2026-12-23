@@ -2450,7 +2450,7 @@ func TestABootThatCannotListItsWorkspacesSaysWhy(t *testing.T) {
 func TestATestRunRefusesTheLiveMetricsRoot(t *testing.T) {
 	// Arrange.
 	root := shortRoot(t)
-	live := filepath.Join(string(filepath.Separator), "nonexistent-live-home", ".cache", "zettel", "metrics")
+	live := filepath.Join(string(filepath.Separator), "nonexistent-live-home", "metrics")
 
 	// Act.
 	err := runIn(t, root, func(o *options) { o.metricsRoot = live })

@@ -45,7 +45,7 @@ const (
 	// ITS MARKER IS `elisp.daemon.ensure-scheduled`, NOT
 	// `elisp.daemon.ensure-command`. The reader matched the latter for the
 	// whole life of this file and consequently never once observed this
-	// phase: across the 23 MANIFEST.md runs under ~/.claude-emacs/realtest/
+	// phase: across the 23 MANIFEST.md runs under $ZETTEL_HOME/state/realtest/
 	// there is not a single `ensure-command` record, because that record is
 	// written by `zettel-workspace-frontend-daemon-ensure` — the INTERACTIVE
 	// command, the retry a person invokes after a build failure — and a

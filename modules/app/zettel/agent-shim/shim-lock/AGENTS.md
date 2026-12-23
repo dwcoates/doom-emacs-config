@@ -60,7 +60,7 @@ There is no stale lock to reap and no PID-reuse hazard.
 
 ## Where the binary lives
 
-`bin/build-frontend.sh lock` builds it to `~/.cache/zettel/bin/shim-lock`,
+`bin/build-frontend.sh lock` builds it to `$ZETTEL_HOME/bin/shim-lock`,
 beside `shim-store` and `shim-claude-sidecar`, and `lock` is in the script's
 DEFAULT target set because the shim cannot start a session without it. The
 shim resolves it from `ZETTEL_SHIM_LOCK_BIN` when set, and from that cache

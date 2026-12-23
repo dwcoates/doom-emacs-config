@@ -78,7 +78,7 @@ Each entry says what was decided, why, and what it departs from.
   in a program's version output, and `victoria-metrics -version` begins with
   its build date (`victoria-metrics-20260925-134715-tags-v1.153.0`), so any
   minimum would always pass. A check that cannot fail is worse than none.
-- Its log goes to `~/.cache/zettel/log/victoriametrics.log` through
+- Its log goes to `$ZETTEL_HOME/log/victoriametrics.log` through
   launchd's standard out and error. launchd does not rotate it; VictoriaMetrics
   logs little at its default level, but the file is unbounded.
 - Verified against the real v1.153.0 binary (outside the repo, in a temporary

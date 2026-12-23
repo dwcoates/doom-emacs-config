@@ -2,7 +2,7 @@
 // test runner has run, so the next run can plan from what things actually
 // take on this machine.
 //
-// It is a cache, never a record: it lives in ~/.cache/zettel beside the
+// It is a cache, never a record: it lives in $ZETTEL_HOME beside the
 // module's other host caches, not in the repository, because every number in it is a property of the machine
 // that measured it. Every worktree on the host shares it, so a test measured
 // by one workspace's run is planned well by every other's.
@@ -24,6 +24,7 @@ import (
 	"strings"
 	"syscall"
 
+	"zettel/logging/zettelhome"
 	"zettel/testrun/internal/atomicfile"
 )
 
@@ -74,7 +75,7 @@ type Store struct {
 
 // DefaultPath is where the host's history of runs under conditions lives:
 // $ZETTEL_TEST_HISTORY when set, else
-// ~/.cache/zettel/test-history.<conditions>.json -- the module's one host
+// $ZETTEL_HOME/test-history.<conditions>.json -- the module's one host
 // cache directory on every platform (the daemon's binaries, locks and sockets
 // live there too), never the platform's own cache directory, which on macOS
 // is ~/Library/Caches.
@@ -92,11 +93,11 @@ func DefaultPath(conditions string) (string, error) {
 	if p := os.Getenv("ZETTEL_TEST_HISTORY"); p != "" {
 		return p, nil
 	}
-	home, err := os.UserHomeDir()
+	home, err := zettelhome.Resolve()
 	if err != nil {
-		return "", fmt.Errorf("history: resolve the home directory: %w", err)
+		return "", fmt.Errorf("history: %w", err)
 	}
-	return filepath.Join(home, ".cache", "zettel", "test-history."+conditions+".json"), nil
+	return home.Path("test-history." + conditions + ".json"), nil
 }
 
 // Load reads the history at path. A missing file is an empty history: the

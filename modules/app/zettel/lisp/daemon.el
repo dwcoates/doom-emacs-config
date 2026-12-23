@@ -95,6 +95,7 @@
 ;; Every log call is a log-site macro (log-site.el), needed where this
 ;; file is expanded; config.el loads it first.
 (require 'log-site)
+(require 'home)
 
 (require 'cl-lib)
 (require 'subr-x)
@@ -228,7 +229,7 @@ the only channel."
   :group 'zettel-workspace)
 
 (defcustom zettel-workspace-daemon-metrics-root
-  (expand-file-name ".cache/zettel/metrics" "~")
+  (zettel-home "metrics")
   "Root of the daemon\='s always-on metrics surface, or nil for none.
 Passed as `--metrics-root\=': the daemon listens on an ephemeral loopback
 port and advertises it in `targets/daemon.json\=' under this root, which
@@ -719,7 +720,7 @@ is worth starting at all.")
 
 (defconst zettel-workspace-daemon--build-target-specs
   (let ((root zettel-workspace--frontend-root)
-        (cache-bin (expand-file-name "~/.cache/zettel/bin")))
+        (cache-bin (zettel-home "bin")))
     (cl-flet ((at (relative) (expand-file-name relative root)))
       (list
        (list "shim"

@@ -26,7 +26,7 @@
 //	                (unset: -1); a test harness binds the socket itself, so a
 //	                client's connect queues until the service accepts
 //	--state-dir     the state root (default ZETTEL_STATE_DIR, else
-//	                ~/.claude-emacs): the daemon's database, its shim sockets,
+//	                state under Zettel's home): the daemon's database, its shim sockets,
 //	                the logs and the run log live under it
 //	--metrics-root  the always-on metrics surface's root (empty = off)
 package main
@@ -61,6 +61,7 @@ import (
 	"zettel/daemon/internal/stateroot"
 	"zettel/daemon/internal/webfootprint"
 	"zettel/daemon/internal/wsrecord"
+	"zettel/logging/zettelhome"
 )
 
 // holderSocketName is the name of the listener the service takes from its
@@ -93,15 +94,15 @@ const loopsGrace = 300 * time.Millisecond
 var resourcesService = servicemain.Service{Program: "zettel-resources", Op: "daemon.resources.service", HolderSocket: holderSocketName, Build: buildreport.ServiceResources, ProbeTimeout: servicemain.ProbeTimeout}
 
 func main() {
-	home, err := os.UserHomeDir()
+	zettel, err := zettelhome.Resolve()
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "zettel-resources: resolve the home directory: %v\n", err)
+		fmt.Fprintf(os.Stderr, "zettel-resources: %v\n", err)
 		os.Exit(1)
 	}
-	socketPath := flag.String("socket", filepath.Join(home, ".cache", "zettel", "sock", "resources.sock"), "UDS path to serve resourcemanager.v1.ResourceManager on")
+	socketPath := flag.String("socket", zettel.Socket("resources.sock"), "UDS path to serve resourcemanager.v1.ResourceManager on")
 	holderPath := flag.String("holder", "", "the socket holder's control socket: the listener is taken from it instead of bound")
 	listenFD := flag.Int("listen-fd", -1, "serve on this inherited, already-listening unix socket instead of binding --socket")
-	stateDir := flag.String("state-dir", "", "the state root (default $ZETTEL_STATE_DIR, else ~/.claude-emacs)")
+	stateDir := flag.String("state-dir", "", "the state root (default $ZETTEL_STATE_DIR, else state under Zettel's home)")
 	metricsRoot := flag.String("metrics-root", "", "the always-on metrics surface's root; empty = off")
 	flag.Parse()
 	layout, err := stateroot.Root(*stateDir, os.Getenv("ZETTEL_STATE_DIR"))

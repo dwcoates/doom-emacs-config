@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"zettel/daemon/internal/appfreeze"
+	"zettel/logging/zettelhome"
 )
 
 func TestConfigFromEnv(t *testing.T) {
@@ -170,7 +171,11 @@ func TestSameNetworkFoldsTheApostropheSpellings(t *testing.T) {
 // homeTools is the production layout for HOME /home/owner.
 func homeTools() Tools {
 	t := DefaultTools()
-	t.WifiApp = WifiAppIn("/home/owner")
+	home, err := zettelhome.From(func(string) string { return "" }, "darwin", "/home/owner")
+	if err != nil {
+		panic(err)
+	}
+	t.WifiApp = WifiAppIn(home)
 	return t
 }
 

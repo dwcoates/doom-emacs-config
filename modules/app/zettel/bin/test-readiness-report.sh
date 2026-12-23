@@ -122,10 +122,10 @@ make_repo() {
              "$root/agent-shim/claude/shim/dist" \
              "$root/agent-shim/claude/shim-sidecar" \
              "$root/agent-shim/shim-lock" "$root/agent-shim/vendor-holder" "$root/learn" "$root/launcher" \
-             "$root/webapp/dist" "$root/home/.cache/zettel/bin"
+             "$root/webapp/dist" "$root/home/Zettel Home/bin"
     cp "$SCRIPT_UNDER_TEST" "$root/bin/readiness-report.sh"
     cp "$LIB_UNDER_TEST" "$root/bin/lib-deploy-stamp.sh"
-    cp "$THIS_DIR/lib-stat.sh" "$root/bin/lib-stat.sh"
+    cp "$THIS_DIR/lib-stat.sh" "$THIS_DIR/lib-home.sh" "$root/bin/"
     cp "$THIS_DIR/source-files.mjs" "$root/bin/source-files.mjs"
 
     # Mirror the real repo, where every build output is ignored. Without this a
@@ -204,7 +204,7 @@ EOF
 run_report() { # ROOT -> stdout on $OUT, exit status in $RC
     local root="$1"
     set +e
-    HOME="$root/home" PATH="$root/stubs:$PATH" \
+    HOME="$root/home" ZETTEL_HOME="$root/home/Zettel Home" PATH="$root/stubs:$PATH" \
         bash "$root/bin/readiness-report.sh" >"$root/out.json" 2>"$root/err.txt"
     RC=$?
     set -e
@@ -214,7 +214,7 @@ run_report() { # ROOT -> stdout on $OUT, exit status in $RC
 run_required_report() { # ROOT SYSTEM -> stdout on $OUT, exit status in $RC
     local root="$1" system="$2"
     set +e
-    HOME="$root/home" PATH="$root/stubs:$PATH" \
+    HOME="$root/home" ZETTEL_HOME="$root/home/Zettel Home" PATH="$root/stubs:$PATH" \
         bash "$root/bin/readiness-report.sh" --require-ready "$system" >"$root/out.json" 2>"$root/err.txt"
     RC=$?
     set -e
@@ -253,8 +253,8 @@ tree_stamp_path() {
         shim)    printf '%s' "$1/agent-shim/claude/shim/dist/.source-tree" ;;
         webapp)  printf '%s' "$1/webapp/dist/.source-tree" ;;
         # The launcher's stamps are named for its bundle, Zettel.app.
-        launcher) printf '%s' "$1/home/.cache/zettel/bin/.Zettel.app.source-tree" ;;
-        *)       printf '%s' "$1/home/.cache/zettel/bin/.$2.source-tree" ;;
+        launcher) printf '%s' "$1/home/Zettel Home/bin/.Zettel.app.source-tree" ;;
+        *)       printf '%s' "$1/home/Zettel Home/bin/.$2.source-tree" ;;
     esac
 }
 
@@ -451,7 +451,7 @@ t_daemon_binary_newer_than_process_is_stale() {
     stamp "$root/daemon/bin/.built-sha" "$(head_sha "$root")"
     echo binary > "$root/daemon/bin/zettel"   # written just now
     set +e
-    HOME="$root/home" PATH="$root/stubs:$PATH" \
+    HOME="$root/home" ZETTEL_HOME="$root/home/Zettel Home" PATH="$root/stubs:$PATH" \
         FAKE_PROC_MATCH="zettel" FAKE_PROC_PID=999 FAKE_PROC_ETIME="10:00" \
         bash "$root/bin/readiness-report.sh" >"$root/out.json" 2>"$root/err.txt"
     RC=$?
@@ -476,7 +476,7 @@ t_daemon_started_after_binary_is_fresh() {
     echo binary > "$root/daemon/bin/zettel"
     touch -t 202001010000 "$root/daemon/bin/zettel"
     set +e
-    HOME="$root/home" PATH="$root/stubs:$PATH" \
+    HOME="$root/home" ZETTEL_HOME="$root/home/Zettel Home" PATH="$root/stubs:$PATH" \
         FAKE_PROC_MATCH="zettel" FAKE_PROC_PID=1001 FAKE_PROC_ETIME="00:05" \
         bash "$root/bin/readiness-report.sh" >"$root/out.json" 2>"$root/err.txt"
     RC=$?
@@ -505,13 +505,13 @@ write_service_report() {
 # installed: an install that restarted nothing.
 t_service_fingerprint_mismatch_is_stale() {
     local root cache; root="$(new_root)"
-    cache="$root/home/.cache/zettel/bin"
+    cache="$root/home/Zettel Home/bin"
     stamp "$cache/.shim-store.built-sha" "$(head_sha "$root")"
     printf 'installed-v2' > "$cache/shim-store"
-    write_service_report "$root/home/.cache/zettel/run/shim-store.build.json" \
+    write_service_report "$root/home/Zettel Home/run/shim-store.build.json" \
         "$$" "$(printf 'installed-v1' | shasum -a 256 | cut -d' ' -f1)"
     set +e
-    HOME="$root/home" PATH="$root/stubs:$PATH" \
+    HOME="$root/home" ZETTEL_HOME="$root/home/Zettel Home" PATH="$root/stubs:$PATH" \
         FAKE_PROC_MATCH="shim-store" FAKE_PROC_PID=555 \
         bash "$root/bin/readiness-report.sh" >"$root/out.json" 2>"$root/err.txt"
     RC=$?
@@ -534,7 +534,7 @@ t_launcher_is_reported_on_macos_from_its_stamps() {
         return
     fi
     local root cache; root="$(new_root)"
-    cache="$root/home/.cache/zettel/bin"
+    cache="$root/home/Zettel Home/bin"
     mkdir -p "$cache"
     stamp "$cache/.Zettel.app.built-sha" "$(head_sha "$root")"
     stamp_tree "$root" launcher
@@ -551,14 +551,14 @@ t_launcher_is_reported_on_macos_from_its_stamps() {
 # --- 11. a live service reporting the installed build is not stale ---------
 t_service_fingerprint_match_is_fresh() {
     local root cache; root="$(new_root)"
-    cache="$root/home/.cache/zettel/bin"
+    cache="$root/home/Zettel Home/bin"
     stamp "$cache/.shim-store.built-sha" "$(head_sha "$root")"
     stamp_tree "$root" shim-store
     printf 'installed-v2' > "$cache/shim-store"
-    write_service_report "$root/home/.cache/zettel/run/shim-store.build.json" \
+    write_service_report "$root/home/Zettel Home/run/shim-store.build.json" \
         "$$" "$(shasum -a 256 "$cache/shim-store" | cut -d' ' -f1)"
     set +e
-    HOME="$root/home" PATH="$root/stubs:$PATH" \
+    HOME="$root/home" ZETTEL_HOME="$root/home/Zettel Home" PATH="$root/stubs:$PATH" \
         FAKE_PROC_MATCH="shim-store" FAKE_PROC_PID=556 \
         bash "$root/bin/readiness-report.sh" >"$root/out.json" 2>"$root/err.txt"
     RC=$?
@@ -606,12 +606,12 @@ t_no_git_checkout_exits_nonzero() {
     mkdir -p "$root/bin" "$root/home"
     cp "$SCRIPT_UNDER_TEST" "$root/bin/readiness-report.sh"
     cp "$LIB_UNDER_TEST" "$root/bin/lib-deploy-stamp.sh"
-    cp "$THIS_DIR/lib-stat.sh" "$root/bin/lib-stat.sh"
+    cp "$THIS_DIR/lib-stat.sh" "$THIS_DIR/lib-home.sh" "$root/bin/"
     make_stubs "$root/stubs"
     # A temp dir can sit under an unrelated checkout on some machines; point
     # git at a ceiling so the probe is decided by THIS tree.
     set +e
-    HOME="$root/home" PATH="$root/stubs:$PATH" GIT_CEILING_DIRECTORIES="$root" \
+    HOME="$root/home" ZETTEL_HOME="$root/home/Zettel Home" PATH="$root/stubs:$PATH" GIT_CEILING_DIRECTORIES="$root" \
         bash "$root/bin/readiness-report.sh" >"$root/out.json" 2>"$root/err.txt"
     RC=$?
     set -e
@@ -628,7 +628,7 @@ t_no_git_checkout_exits_nonzero() {
 t_unknown_argument_exits_two() {
     local root; root="$(new_root)"
     set +e
-    HOME="$root/home" PATH="$root/stubs:$PATH" \
+    HOME="$root/home" ZETTEL_HOME="$root/home/Zettel Home" PATH="$root/stubs:$PATH" \
         bash "$root/bin/readiness-report.sh" --nope >"$root/out.json" 2>"$root/err.txt"
     RC=$?
     set -e

@@ -10,7 +10,7 @@
 ;; (`zettel-workspace--executable-find', `zettel-workspace--spell-flyspell-on' and
 ;; `zettel-workspace--spell-run-hunspell') are stubbed per case, and the
 ;; dictionary's files live in a temporary cache dir the case names through
-;; `XDG_CACHE_HOME'.  The harness turns `zettel-workspace-input-spellcheck' off for
+;; `ZETTEL_HOME'.  The harness turns `zettel-workspace-input-spellcheck' off for
 ;; every suite, so each case here that turns a composer on binds it back.
 
 ;;; Code:
@@ -66,10 +66,10 @@ and then signals, as the real one does."
                             (reverse zettel-workspace-test-spell--logged))))
 
 (defmacro zettel-workspace-test-spell--with-cache (var &rest body)
-  "Run BODY with a fresh `XDG_CACHE_HOME' bound to VAR, removed afterwards."
+  "Run BODY with a fresh `ZETTEL_HOME' bound to VAR, removed afterwards."
   (declare (indent 1))
   `(zettel-workspace-test--with-temp-dir ,var "zettel-workspace-test-spell-cache-"
-     (let ((process-environment (cons (concat "XDG_CACHE_HOME=" ,var) process-environment)))
+     (let ((process-environment (cons (concat "ZETTEL_HOME=" ,var) process-environment)))
        ,@body)))
 
 (defun zettel-workspace-test-spell--manifest (files)
@@ -87,28 +87,11 @@ FILES is a list of installed names (the entries' `to')."
 
 (defun zettel-workspace-test-spell--install (cache)
   "Create the real manifest's dictionary files under CACHE; return its dir."
-  (let ((dir (expand-file-name "zettel/dictionaries" cache)))
+  (let ((dir (expand-file-name "dictionaries" cache)))
     (make-directory dir t)
     (dolist (ext '(".aff" ".dic"))
       (with-temp-file (expand-file-name (concat "en_US-scowl80" ext) dir) (insert "x")))
     dir))
-
-;;;; ---- Tests: the cache root ----
-
-(ert-deftest zettel-workspace-test-spell-cache-root-follows-xdg-cache-home ()
-  "A set XDG_CACHE_HOME holds the cache, as the runner's CACHE_ROOT does."
-  (let ((process-environment (cons "XDG_CACHE_HOME=/tmp/xdg" process-environment)))
-    (should (equal (zettel-workspace--spell-cache-root) "/tmp/xdg/zettel"))))
-
-(ert-deftest zettel-workspace-test-spell-cache-root-defaults-to-dot-cache ()
-  "An unset XDG_CACHE_HOME means ~/.cache."
-  (let ((process-environment (cons "XDG_CACHE_HOME" process-environment)))
-    (should (equal (zettel-workspace--spell-cache-root) (expand-file-name "~/.cache/zettel")))))
-
-(ert-deftest zettel-workspace-test-spell-cache-root-treats-empty-xdg-as-unset ()
-  "An empty XDG_CACHE_HOME means ~/.cache, as the runner's ${VAR:-default} does."
-  (let ((process-environment (cons "XDG_CACHE_HOME=" process-environment)))
-    (should (equal (zettel-workspace--spell-cache-root) (expand-file-name "~/.cache/zettel")))))
 
 ;;;; ---- Tests: the dictionary, as the manifest declares it ----
 
@@ -118,7 +101,7 @@ FILES is a list of installed names (the entries' `to')."
     (let ((dictionary (zettel-workspace--spell-dictionary "ws")))
       (should (equal (plist-get dictionary :name) "en_US-scowl80"))
       (should (equal (plist-get dictionary :dir)
-                     (expand-file-name "zettel/dictionaries" cache)))
+                     (expand-file-name "dictionaries" cache)))
       (should (equal (sort (mapcar #'file-name-nondirectory (plist-get dictionary :files)) #'string<)
                      '("en_US-scowl80.aff" "en_US-scowl80.dic"))))))
 

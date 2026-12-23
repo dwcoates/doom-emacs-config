@@ -20,7 +20,7 @@
 # EVERY INSTALL IS BOUNDED (node_store_bounded), so a hung one fails loudly.
 #
 # WHY IT EXISTS. bin/build-frontend.sh links each checkout's node_modules into
-# ONE shared store entry per lockfile hash (~/.cache/zettel/node-store), so
+# ONE shared store entry per lockfile hash ($ZETTEL_HOME/node-store), so
 # every worktree with that lockfile shares one tree. The old script was
 # `npm ls --depth=0 || npm ci`, and `npm ci` deletes node_modules before it
 # installs -- THROUGH the symlink, so one worktree's failed `npm ls` emptied

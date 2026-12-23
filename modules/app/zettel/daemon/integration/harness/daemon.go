@@ -969,7 +969,7 @@ func StartDaemon(t testing.TB, opts Opts) *Daemon {
 		"--tests-socket", d.TestsSocket,
 		"--wifi-socket", d.WifiSocket,
 		// NO TEST DAEMON EVER DIALS THE OWNER'S WATCHER
-		// (~/.cache/zettel/sock/watcher.sock): its socket is a path of
+		// ($ZETTEL_HOME/sock/watcher.sock): its socket is a path of
 		// the state root's that no service serves, so a passed-through call
 		// is answered Unavailable, as a Watcher that is down is.
 		"--watcher-socket", WatcherSocketFor(d.StateDir),

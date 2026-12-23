@@ -181,10 +181,10 @@ describe("where the holder and its files are", () => {
     expect(holderBinaryPath()).toBe("/x/holder");
   });
   it("takes the installed binary when the environment names none", () => {
-    expect(holderBinaryPath()).toMatch(/\.cache\/zettel\/bin\/vendor-holder$/);
+    expect(holderBinaryPath()).toMatch(/\/bin\/vendor-holder$/);
   });
   it("names a holder's files for the workspace, under the state root", () => {
-    expect(holderPlace("/state", "aaaa000011112222")).toEqual({ dir: "/state/vendor", workspace: "aaaa000011112222" });
+    expect(holderPlace("/state", "aaaa000011112222")).toEqual({ dir: "/state/vh", workspace: "aaaa000011112222" });
   });
 });
 
@@ -605,7 +605,7 @@ describe("starting a child", () => {
     const mark = logSinkMark();
     const { child, recorded } = spawned();
     expect(await once(child, "exit")).toEqual([null, "SIGKILL"]);
-    expect(recorded.map((ref) => ref.socket.replace(/[0-9a-f]{8}\.sock$/, "ID.sock"))).toEqual([path.join(place.dir, "aaaa000011112222.ID.sock")]);
+    expect(recorded.map((ref) => ref.socket.replace(/[0-9a-f]{8}$/, "ID"))).toEqual([path.join(place.dir, "aaaa000011112222.ID")]);
     expect(kills).toEqual(["group:SIGKILL"]);
     const [failed] = await untilLogged(mark, (records) => records.some((record) => record.level === "error"));
     expect(JSON.stringify(failed)).toContain("cannot bind");

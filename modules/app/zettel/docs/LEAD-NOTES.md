@@ -148,7 +148,7 @@ Its brief names this file, and it is the lead's to write.
   the file plane's settled usage of the same unit looked like two reports.
   After the landing, a record of it means two SETTLED reports of one unit
   differ, which is a real producer defect: read the unit's write ledger
-  (`sqlite3 ~/.cache/zettel/store/events.db "select * from write_ledger
+  (`sqlite3 $ZETTEL_HOME/store/events.db "select * from write_ledger
   where upsert_key='activity:<unit>'"`) to see which producer wrote each.
   "it reports more thinking tokens than output tokens" with `taken: false`
   is a provisional report arriving after the settled one, not a change to the

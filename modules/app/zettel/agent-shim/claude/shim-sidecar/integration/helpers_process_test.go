@@ -56,7 +56,7 @@ type launchedSidecar struct {
 //
 // THE RUN DIRECTORY IS THE TEST'S OWN. A sidecar that boots writes its build
 // report there (zettel/logging/buildreport), and without one it wrote into
-// the owner's ~/.cache/zettel/run: the next daemon boot then read the live
+// the owner's $ZETTEL_HOME/run: the next daemon boot then read the live
 // sidecar as stale and restarted it (2026-10-12). `env` may still override it.
 func launchSidecar(t *testing.T, args []string, env ...string) *launchedSidecar {
 	t.Helper()

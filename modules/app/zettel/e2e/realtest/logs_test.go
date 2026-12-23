@@ -176,17 +176,19 @@ func TestRealEnvResolvesTheModuleLogToTheDurableCentralSink(t *testing.T) {
 	// Arrange: lisp/core.el's default is the state root's
 	// logs/emacs.central.log; both earlier defaults are RETIRED and hold only
 	// historical records.
+	t.Setenv("ZETTEL_HOME", "/z")
+	t.Setenv("ZETTEL_STATE_DIR", "")
 	env := RealEnv("/Users/someone", nil)
 
 	// Assert.
-	want := "/Users/someone/.claude-emacs/logs/emacs.central.log"
+	want := "/z/state/logs/emacs.central.log"
 	if env.ModuleLog != want {
 		t.Errorf("the module log resolved to %q, want %q", env.ModuleLog, want)
 	}
-	if env.StateDir != "/Users/someone/.claude-emacs" {
+	if env.StateDir != "/z/state" {
 		t.Errorf("the state root resolved to %q", env.StateDir)
 	}
-	if env.CacheLogDir != "/Users/someone/.cache/zettel/log" {
+	if env.CacheLogDir != "/z/log" {
 		t.Errorf("the service log directory resolved to %q", env.CacheLogDir)
 	}
 }

@@ -214,7 +214,7 @@ func TestStopDaemonOrderlyReportsATransportFailure(t *testing.T) {
 
 func TestDaemonAddrPathIsUnderTheStateRoot(t *testing.T) {
 	// Arrange.
-	stateDir := "/somewhere/.claude-emacs"
+	stateDir := "/somewhere/state"
 
 	// Act.
 	got := DaemonAddrPath(stateDir)

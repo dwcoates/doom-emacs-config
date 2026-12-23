@@ -46,7 +46,7 @@ modules/app/zettel/scripts/zettel-log-discovery.sh --global
 ```
 
 The resolver's default global Emacs sink is the durable
-`<state>/logs/emacs.central.log` (`~/.claude-emacs/logs/emacs.central.log`),
+`<state>/logs/emacs.central.log` (`$ZETTEL_HOME/state/logs/emacs.central.log`),
 which carries every `:zettel-workspace-central` record: creation, fork, kill,
 teardown and daemon administration. If
 `zettel-workspace-log-file-name` is customized, resolve its live value through

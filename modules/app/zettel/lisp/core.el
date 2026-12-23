@@ -16,6 +16,7 @@
 ;; macros must exist when this file is expanded: config.el loads log-site.el
 ;; before this file, and a standalone compile requires it here.
 (require 'log-site)
+(require 'home)
 
 ;; Special variables owned by other sources in this module, declared here
 ;; so the byte-compiler binds and reads them dynamically rather than
@@ -398,20 +399,10 @@ no-op while it is set:
 
 ;;;; Canonical state directory
 ;;
-;; Zettel's OWN persisted state and cross-process IPC live in a
-;; single, account-independent tree at `~/.claude-emacs' — a fixed
-;; sibling of the Claude CLI config dir (~/.claude), deliberately
-;; separate so account selection can never split it.
-;;
-;; The path is a plain hardcoded sibling rather than `doom-data-dir' so
-;; the managed out-of-process shell scripts (hooks/*.sh) can compute the
-;; IDENTICAL location
-;; as `$HOME/.claude-emacs' without replicating Doom/XDG internals.
-;;
-;; The `ZETTEL_STATE_DIR' environment variable overrides the root,
-;; honored identically by BOTH the elisp helper below and the shell
-;; scripts.  It exists so the test suite can isolate state to a temp dir;
-;; production leaves it unset and uses the `~/.claude-emacs' fallback.
+;; Zettel's OWN persisted state and cross-process IPC live in the state
+;; directory of Zettel's home (home.el), which every other process of the
+;; install resolves alike.  `ZETTEL_STATE_DIR' overrides it, so the test suite
+;; isolates its state in a temp dir.
 
 ;; ---- The shared vocabulary (proto/vocab/) ----
 ;;
@@ -440,16 +431,6 @@ broken contract and signals."
       (when (eq value 'zettel-workspace--vocab-missing)
         (error "zettel: %s has no member %S" file (reverse path))))))
 
-(defconst zettel-workspace--state-dir-env "ZETTEL_STATE_DIR"
-  "Name of the environment variable overriding
-`zettel-workspace--global-state-dir'.
-Honored identically by the managed shell scripts.  Unset in production;
-the test suite sets it to a temp dir to isolate state.")
-
-(defconst zettel-workspace--state-dir-default "~/.claude-emacs"
-  "Fallback root for Zettel state when `zettel-workspace--state-dir-env' is unset.
-A fixed sibling of the Claude CLI config dir (~/.claude).")
-
 (defun zettel-workspace--now ()
   "External-boundary wrapper: the host\='s wall clock now, in float seconds.
 The one seam a measurement reads its clock through, so a test steps the
@@ -464,14 +445,9 @@ here measures against theirs."
   (truncate (* 1000 (float-time))))
 
 (defun zettel-workspace--global-state-dir ()
-  "Return Zettel's canonical state directory (with trailing slash).
-Resolves the `zettel-workspace--state-dir-env' override, else
-`zettel-workspace--state-dir-default' (~/.claude-emacs).  See the commentary
-above for why this is a fixed sibling dir rather than `doom-data-dir'.
+  "Return Zettel's state directory (with trailing slash).
 Creates nothing."
-  (file-name-as-directory
-   (expand-file-name (or (getenv zettel-workspace--state-dir-env)
-                         zettel-workspace--state-dir-default))))
+  (file-name-as-directory (zettel-home-state-dir)))
 
 (defun zettel-workspace--global-state-file (relative)
   "Return the absolute path of RELATIVE under `zettel-workspace--global-state-dir'.
@@ -518,7 +494,7 @@ LEGACY-ABS is the old location under the Claude CLI config dir;
 NEW-RELATIVE is the fragment under `zettel-workspace--global-state-dir'.  The
 legacy `~/.claude/emacs' dir flattens onto the state-dir root (empty
 NEW-RELATIVE), so `~/.claude/emacs/workspaces.el' becomes
-`~/.claude-emacs/workspaces.el'.")
+`<state directory>/workspaces.el'.")
 
 (defun zettel-workspace--migrate-legacy-state ()
   "One-time move of Zettel state out of the legacy ~/.claude location.
@@ -775,7 +751,7 @@ daemon's own `daemon.run.log'.")
   "Default durable path for workspace-agnostic Zettel records.
 
 THE CENTRAL SINK LIVES BESIDE EVERY OTHER DURABLE TARGET (owner ruling,
-2026-09-27): `~/.claude-emacs/logs/emacs.central.log'.  Creation, fork,
+2026-09-27): `<state directory>/logs/emacs.central.log'.  Creation, fork,
 kill, teardown and daemon administration are recorded under the
 `:zettel-workspace-central' scope, and a record a person is asked to read must
 not sit where the operating system may sweep it or where a per-launcher
@@ -806,7 +782,7 @@ preserved.  No file is moved, copied, read, or deleted."
 (defcustom zettel-workspace-log-file-name zettel-workspace--default-log-file-name
   "Path to the workspace-agnostic Zettel log file.
 Defaults to `emacs.central.log' in the state root's `logs/' directory,
-normally ~/.claude-emacs/logs/emacs.central.log, beside the daemon's
+normally <state directory>/logs/emacs.central.log, beside the daemon's
 `daemon.run.log' and every workspace's log target.
 
 Workspace-owned records do not use this path.  They persist through the
@@ -2090,7 +2066,7 @@ Never logs: this runs inside the file sink (see
 
 (defun zettel-workspace--emacs-log-target-directory ()
   "Return Zettel's own durable directory for Emacs log targets.
-`~/.claude-emacs/logs/' — a STABLE directory, the same one the daemon keeps
+`<state directory>/logs/' — a STABLE directory, the same one the daemon keeps
 its targets in, never the OS temporary root.  A durable log a person is
 asked to read must not live where the operating system may sweep it, must
 not move with a per-launcher TMPDIR, and must not accumulate one orphan per

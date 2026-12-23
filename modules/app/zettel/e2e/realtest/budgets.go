@@ -55,7 +55,7 @@ type Budget struct {
 var budgets = []Budget{
 	// doom-boot: healthy max 2.627s, realtest-20260911-154945 (n=28 —
 	// every doom-boot observation across every MANIFEST.md under
-	// ~/.claude-emacs/realtest/ as of 2026-09-12, including the two
+	// $ZETTEL_HOME/state/realtest/ as of 2026-09-12, including the two
 	// locked-screen runs realtest-20260912-161209/164343: this is a
 	// pre-focus, spawn-to-boot phase, so it is real on those runs even
 	// though their focus-dependent rows are not). At n=28 the pack sits

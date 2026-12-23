@@ -13,6 +13,7 @@ import (
 
 	"zettel/daemon/internal/dlog"
 	"zettel/daemon/internal/features"
+	"zettel/logging/zettelhome"
 )
 
 // writeManifests writes the root manifest and its includes under a fresh
@@ -55,8 +56,8 @@ func TestDeclaredReadsEveryHolderTheManifestsDeclareForThisPlatform(t *testing.T
 		}, wantErr: true},
 		{name: "a holder in an included manifest is read with its control expanded", files: map[string]string{
 			"requirements.json":   `{"includes": ["d/requirements.json"], "requirements": []}`,
-			"d/requirements.json": `{"requirements": [{"id": "h", "kind": "socket_holder", "label": "com.x.h", "control": "~/c.sock", "sockets": [{"name": "s", "unix": "~/s.sock"}, {"name": "t", "tcp": "127.0.0.1"}]}]}`,
-		}, want: []Holder{{ID: "h", Control: "/home/me/c.sock", Sockets: []string{"/home/me/s.sock"}, Label: "com.x.h", Service: "sockethold-s"}}},
+			"d/requirements.json": `{"requirements": [{"id": "h", "kind": "socket_holder", "label": "com.x.h", "control": "{zettel}/c.sock", "sockets": [{"name": "s", "unix": "{zettel}/s.sock"}, {"name": "t", "tcp": "127.0.0.1"}]}]}`,
+		}, want: []Holder{{ID: "h", Control: "/z/c.sock", Sockets: []string{"/z/s.sock"}, Label: "com.x.h", Service: "sockethold-s"}}},
 		{name: "a holder in the root manifest is read", files: map[string]string{
 			"requirements.json": `{"requirements": [{"id": "h", "kind": "socket_holder", "platforms": ["` + runtime.GOOS + `"], "control": "/c.sock", "sockets": [{"name": "d", "tcp": "127.0.0.1"}]}]}`,
 		}, want: []Holder{{ID: "h", Control: "/c.sock", Service: "sockethold-d"}}},
@@ -85,7 +86,7 @@ func TestDeclaredReadsEveryHolderTheManifestsDeclareForThisPlatform(t *testing.T
 			root := writeManifests(t, tt.files)
 
 			// Act
-			got, err := Declared(root, "/home/me", tt.on)
+			got, err := Declared(root, zettelhome.At("/z"), tt.on)
 
 			// Assert
 			if (err != nil) != tt.wantErr || fmt.Sprint(got) != fmt.Sprint(tt.want) {
@@ -97,7 +98,7 @@ func TestDeclaredReadsEveryHolderTheManifestsDeclareForThisPlatform(t *testing.T
 
 func TestDeclaredReadsWithNoRootManifestIsAnError(t *testing.T) {
 	// Act
-	_, err := Declared(t.TempDir(), "/home/me", features.Set{})
+	_, err := Declared(t.TempDir(), zettelhome.At("/z"), features.Set{})
 
 	// Assert
 	if err == nil {

@@ -381,12 +381,12 @@ workspace's path, so every path must have an answer."
   (let ((zettel-workspace-daemon-command '("/bin/zettel"))
         (zettel-workspace-daemon-default-config-dir "/a")
         (zettel-workspace-daemon-multi-repo-config-dir "/b")
-        (zettel-workspace-daemon-metrics-root "~/.cache/zettel/metrics"))
+        (zettel-workspace-daemon-metrics-root "~/m/metrics"))
     ;; Act
     (let ((argv (zettel-workspace-daemon--argv)))
       ;; Assert
       (should (equal (cadr (member "--metrics-root" argv))
-                     (expand-file-name "~/.cache/zettel/metrics"))))))
+                     (expand-file-name "~/m/metrics"))))))
 
 (ert-deftest zettel-workspace-test-daemon-argv-passes-no-holder ()
   "The argv names no `--holder': the daemon takes its declared holder itself."
@@ -423,12 +423,12 @@ workspace's path, so every path must have an answer."
       ;; Assert
       (should-not (member "--metrics-root" argv)))))
 
-(ert-deftest zettel-workspace-test-daemon-metrics-root-defaults-to-the-cache ()
-  "The default metrics root sits beside the services\=' cache."
+(ert-deftest zettel-workspace-test-daemon-metrics-root-defaults-to-the-home ()
+  "The default metrics root is in Zettel's home."
   ;; Arrange / Act
   (let ((default (default-value 'zettel-workspace-daemon-metrics-root)))
     ;; Assert
-    (should (equal default (expand-file-name ".cache/zettel/metrics" "~")))))
+    (should (equal default (zettel-home "metrics")))))
 
 (ert-deftest zettel-workspace-test-daemon-argv-keeps-the-binary-first ()
   "The base argv leads: the flags are APPENDED, never interleaved."

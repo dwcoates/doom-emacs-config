@@ -9,7 +9,7 @@ import (
 
 // buildReportDeps seams reportBuild for tests: dir resolution, self-reporting
 // and writing are all injected, so a test never touches the real
-// ~/.cache/zettel/run and never overwrites the owner's own report.
+// $ZETTEL_HOME/run and never overwrites the owner's own report.
 type buildReportDeps struct {
 	getenv     func(string) string
 	resolveDir func(func(string) string) (string, error)

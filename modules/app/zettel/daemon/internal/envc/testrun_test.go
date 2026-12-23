@@ -45,10 +45,10 @@ func TestRequireTestMetricsRoot(t *testing.T) {
 		root      string
 		wantError bool
 	}{
-		{name: "a live daemon keeps any root", root: "/Users/someone/.cache/zettel/metrics"},
+		{name: "a live daemon keeps any root", root: "/Users/someone/zettel-home/metrics"},
 		{name: "a test run with no root", testRun: true},
 		{name: "a test run's root inside its temporary directory", testRun: true, root: "/tmp/run/T/metrics"},
-		{name: "a test run's root outside it", testRun: true, root: "/Users/someone/.cache/zettel/metrics", wantError: true},
+		{name: "a test run's root outside it", testRun: true, root: "/Users/someone/zettel-home/metrics", wantError: true},
 		{name: "a sibling that shares the prefix", testRun: true, root: "/tmp/run/Tother/metrics", wantError: true},
 	}
 	for _, tt := range tests {

@@ -835,7 +835,7 @@ func startStore(t testing.TB, socket, dbPath, logPath, lockDir string) *Store {
 		t.Fatalf("e2e: mkdir %s: %v", filepath.Dir(dbPath), err)
 	}
 	if lockDir == "" {
-		t.Fatal("e2e: the store needs the world's lock dir; an empty one would write its build report over the owner's own in ~/.cache/zettel/run")
+		t.Fatal("e2e: the store needs the world's lock dir; an empty one would write its build report over the owner's own in $ZETTEL_HOME/run")
 	}
 	// The store's --log lives under the daemon's state root, so its argv names
 	// the state directory a daemon's stray reap matches on: it is the test's.
@@ -1069,7 +1069,7 @@ type sidecarOpts struct {
 	// LockDir is the sidecar's ZETTEL_LOCK_DIR: where it writes its build
 	// report. It is the daemon's own lock dir, so the report is the one the
 	// daemon's deploy reads. Empty is refused, because the default is the
-	// owner's real ~/.cache/zettel/run.
+	// owner's real $ZETTEL_HOME/run.
 	LockDir string
 }
 
@@ -1081,12 +1081,12 @@ func startSidecar(t testing.TB, bin string, opts sidecarOpts) *Sidecar {
 	t.Helper()
 	if opts.StateDir == "" {
 		// An empty --state-dir resolves to $ZETTEL_STATE_DIR and then to
-		// $HOME/.claude-emacs: a test sidecar would read the DEVELOPER'S live
+		// $ZETTEL_HOME/state: a test sidecar would read the DEVELOPER'S live
 		// identity records. Refused rather than defaulted.
-		t.Fatal("e2e: the sidecar needs the world's state root; an empty --state-dir would point it at the developer's own ~/.claude-emacs")
+		t.Fatal("e2e: the sidecar needs the world's state root; an empty --state-dir would point it at the developer's own $ZETTEL_HOME/state")
 	}
 	if opts.LockDir == "" {
-		t.Fatal("e2e: the sidecar needs the world's lock dir; an empty one would write its build report over the owner's own in ~/.cache/zettel/run")
+		t.Fatal("e2e: the sidecar needs the world's lock dir; an empty one would write its build report over the owner's own in $ZETTEL_HOME/run")
 	}
 	args := []string{
 		"--store-socket", opts.StoreSocket,
@@ -1518,7 +1518,7 @@ func startService(t testing.TB, service, verb, bin string, args []string, lockDi
 		"ZETTEL_FORBID_VENDOR_CALLS=1",
 		// The world's lock dir keeps the boot's build-report write
 		// (zettel/logging/buildreport) out of the owner's real
-		// ~/.cache/zettel/run, and in the one the daemon's deploy reads.
+		// $ZETTEL_HOME/run, and in the one the daemon's deploy reads.
 		"ZETTEL_LOCK_DIR="+lockDir,
 	)
 	cmd.Env = append(cmd.Env, coverageEnv(t, coverageSystemOf(service))...)

@@ -8,7 +8,7 @@ func TestReadPath(t *testing.T) {
 		store string
 		want  string
 	}{
-		{name: "the live store's socket", store: "/Users/u/.cache/zettel/sock/store.sock", want: "/Users/u/.cache/zettel/sock/store-read.sock"},
+		{name: "the live store's socket", store: "/Users/u/zettel-home/sock/store.sock", want: "/Users/u/zettel-home/sock/store-read.sock"},
 		{name: "a test harness's private socket", store: "/tmp/run-7/s.sock", want: "/tmp/run-7/s-read.sock"},
 		{name: "a socket named without the suffix", store: "/tmp/run-7/store", want: "/tmp/run-7/store-read.sock"},
 	}

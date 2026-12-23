@@ -17,7 +17,6 @@ import { keepGeneratedProtosAcrossResets } from "./stateless-modules.js";
 import { LOCK_DIR_ENV, lockBinaryPath, lockDir } from "../src/locks.js";
 import { DEFAULT_RETRY_POLICY } from "../src/store/persistence.js";
 import {
-  DEFAULT_STATE_DIR_NAME,
   FAKE_STORE_BACKOFF_ENV,
   FAKE_WATCHER_CONCLUSION_BUDGET_ENV,
   FAKE_API_REACHABLE_GATE_ENV,
@@ -58,6 +57,7 @@ import { createFakeQuery } from "../src/fake/index.js";
 import { createRealInference, createRealQuery, denyEveryTool, type RealInferenceSpec } from "../src/sdk/real-query.js";
 import type { InferenceSpec, QuerySpec, SessionEngine } from "../src/engine/session.js";
 import type { QueryLike } from "../src/sdk/types.js";
+import { zettelStateDir } from "../../../logging/ts/home.js";
 
 // EVERY `main` TEST RE-IMPORTS `main.js` AFTER A MODULE RESET, so the generated
 // protobuf modules are pinned for the whole file rather than re-evaluated by
@@ -242,7 +242,7 @@ describe("resolveEnvironment", () => {
     // Assert.
     expect(environment).toEqual({
       claudeConfigDir: "/accounts/primary",
-      stateDir: `/home/dev/${DEFAULT_STATE_DIR_NAME}`,
+      stateDir: zettelStateDir({}, process.platform, "/home/dev"),
       shimBuildSha: "abc1234",
       storeSocket: "/tmp/store.sock",
     });
@@ -337,7 +337,7 @@ describe("resolveEnvironment", () => {
     const environment = resolveEnvironment(spawnEnv(), servingArgs(), "/home/dev");
 
     // Assert.
-    expect(environment.stateDir).toBe(`/home/dev/${DEFAULT_STATE_DIR_NAME}`);
+    expect(environment.stateDir).toBe(zettelStateDir({}, process.platform, "/home/dev"));
   });
 
   it("honors an explicit state root", () => {
@@ -359,7 +359,7 @@ describe("resolveEnvironment", () => {
     const environment = resolveEnvironment(env, servingArgs(), "/home/dev");
 
     // Assert.
-    expect(environment.stateDir).toBe(`/home/dev/${DEFAULT_STATE_DIR_NAME}`);
+    expect(environment.stateDir).toBe(zettelStateDir({}, process.platform, "/home/dev"));
   });
 });
 
@@ -373,7 +373,7 @@ describe("lockDir", () => {
     const resolved = lockDir();
 
     // Assert.
-    expect(resolved).toMatch(/\.cache\/zettel\/run$/);
+    expect(resolved).toMatch(/\/run$/);
     if (original !== undefined) process.env[LOCK_DIR_ENV] = original;
   });
 
@@ -400,7 +400,7 @@ describe("lockDir", () => {
     const resolved = lockDir();
 
     // Assert.
-    expect(resolved).toMatch(/\.cache\/zettel\/run$/);
+    expect(resolved).toMatch(/\/run$/);
     if (original === undefined) delete process.env[LOCK_DIR_ENV];
     else process.env[LOCK_DIR_ENV] = original;
   });
@@ -451,7 +451,7 @@ describe("workspaceIdFromListenSocket", () => {
   it("reads the id off a first-generation socket", () => {
     // Arrange, Act, Assert.
     expect(
-      workspaceIdFromListenSocket("/Users/x/.claude-emacs/sock/0100059cb65649bc.sock"),
+      workspaceIdFromListenSocket("/Users/x/state/sock/0100059cb65649bc.sock"),
     ).toBe("0100059cb65649bc");
   });
 
@@ -460,7 +460,7 @@ describe("workspaceIdFromListenSocket", () => {
   it("reads the same id off a rolled generation's socket", () => {
     // Arrange, Act, Assert.
     expect(
-      workspaceIdFromListenSocket("/Users/x/.claude-emacs/sock/0100059cb65649bc.n7.sock"),
+      workspaceIdFromListenSocket("/Users/x/state/sock/0100059cb65649bc.n7.sock"),
     ).toBe("0100059cb65649bc");
   });
 
@@ -1567,7 +1567,7 @@ describe("main", () => {
     await h.reached("startup_arguments_validated");
 
     // Assert.
-    expect(h.engineDeps()["holdVendorChild"]).toEqual({ dir: expect.stringMatching(/\/vendor$/) as unknown, workspace: expect.stringMatching(/^[0-9a-f]{16}$/) as unknown });
+    expect(h.engineDeps()["holdVendorChild"]).toEqual({ dir: expect.stringMatching(/\/vh$/) as unknown, workspace: expect.stringMatching(/^[0-9a-f]{16}$/) as unknown });
   });
 
   it("exits nonzero and at error when the kill left writes the store never acked", async () => {

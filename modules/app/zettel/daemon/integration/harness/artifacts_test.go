@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"zettel/logging/zettelhome"
 )
 
 // writeLogs makes a logs directory holding the named files.
@@ -211,11 +213,10 @@ func TestUseDefaultArtifactsLeavesANamedDirectoryAlone(t *testing.T) {
 	}
 }
 
-func TestUseDefaultArtifactsNamesAFreshRunUnderTheUserCache(t *testing.T) {
+func TestUseDefaultArtifactsNamesAFreshRunInZettelsHome(t *testing.T) {
 	// Arrange
 	home := t.TempDir()
-	t.Setenv("HOME", home)
-	t.Setenv("XDG_CACHE_HOME", filepath.Join(home, ".cache"))
+	t.Setenv(zettelhome.Env, home)
 	t.Setenv(ArtifactsEnv, "")
 
 	// Act
@@ -223,7 +224,7 @@ func TestUseDefaultArtifactsNamesAFreshRunUnderTheUserCache(t *testing.T) {
 
 	// Assert
 	got := os.Getenv(ArtifactsEnv)
-	if err != nil || !strings.HasPrefix(got, home) || !strings.Contains(got, filepath.Join("zettel", "integration-artifacts")) {
+	if err != nil || !strings.HasPrefix(got, home) || !strings.Contains(got, "integration-artifacts") {
 		t.Fatalf("useDefaultArtifacts = %v, env %q; want a run directory under %s", err, got, home)
 	}
 	if info, statErr := os.Stat(got); statErr != nil || !info.IsDir() {

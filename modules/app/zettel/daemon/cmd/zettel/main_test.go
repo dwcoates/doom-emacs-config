@@ -15,88 +15,71 @@ import (
 	"zettel/daemon/internal/audiooutput"
 	"zettel/daemon/internal/daemonaddr"
 	"zettel/daemon/internal/merge"
-	"zettel/daemon/internal/wifirpc"
 	"zettel/daemon/internal/wsm"
+	"zettel/logging/zettelhome"
 )
 
-// TestTheChessboardSocketPrecedence pins the chess board service's socket's
-// three-way precedence: the flag beats the environment (chessboardrpc.EnvSocket's
-// value), which beats the default, which is the socket the service's own
-// requirements entry and its socket holder serve.
-func TestTheChessboardSocketPrecedence(t *testing.T) {
-	// Arrange.
-	home := func() (string, error) { return "/home/tester", nil }
-	tests := []struct {
-		name      string
-		flagValue string
-		envValue  string
-		want      string
-	}{
-		{name: "the flag beats the environment", flagValue: "/run/flag.sock", envValue: "/run/env.sock", want: "/run/flag.sock"},
-		{name: "the environment beats the default", envValue: "/run/env.sock", want: "/run/env.sock"},
-		{name: "the default is the service's own socket", want: "/home/tester/.cache/zettel/sock/chessboard.sock"},
+// TestEveryServiceSocketsPrecedence pins every service socket's precedence: the
+// flag beats the environment, which beats the service's own socket in Zettel's
+// home. The store's ALWAYS rides argv to the shim, so whichever wins here is
+// what every session is told.
+func TestEveryServiceSocketsPrecedence(t *testing.T) {
+	zettel := func() (zettelhome.Home, error) { return zettelhome.At("/z"), nil }
+	user := func() (string, error) { return "/home/tester", nil }
+	files := map[string]string{
+		"store": "store.sock", "learn": "learn.sock", "launcher": "launcher.sock", "tests": "tests.sock",
+		"persistent-wifi": "persistent-wifi.sock", "watcher": "watcher.sock", "login": "login.sock",
+		"chessboard": "chessboard.sock", "news-digest": "news-digest.sock", "resources": "resources.sock",
 	}
-	for _, test := range tests {
-		t.Run(test.name, func(t *testing.T) {
-			// Act.
-			got, err := resolveSocket("chessboard", test.flagValue, test.envValue, defaultChessboardSocket, home)
+	if got := len(serviceSockets(&options{})); got != len(files) {
+		t.Fatalf("the daemon dials %d sockets, and this test names %d", got, len(files))
+	}
+	for _, test := range []struct{ name, flag, env, want string }{
+		{"the flag beats the environment", "/run/flag.sock", "/run/env.sock", "/run/flag.sock"},
+		{"the environment beats the default", "", "/run/env.sock", "/run/env.sock"},
+		{"the default is the service's own", "", "", "/z/sock/"},
+		{"a tilde override is expanded", "", "~/s/x.sock", "/home/tester/s/x.sock"},
+	} {
+		for _, sock := range serviceSockets(&options{}) {
+			t.Run(sock.service+": "+test.name, func(t *testing.T) {
+				// Arrange.
+				*sock.option = test.flag
+				getenv := func(name string) string {
+					if name == sock.env {
+						return test.env
+					}
+					return ""
+				}
+				want := test.want
+				if want == "/z/sock/" {
+					want += files[sock.service]
+				}
 
-			// Assert.
-			if err != nil || got != test.want {
-				t.Fatalf("resolveSocket(%q, %q) = (%q, %v), want %q", test.flagValue, test.envValue, got, err, test.want)
-			}
-		})
+				// Act.
+				got, err := resolveSocket(sock, getenv, zettel, user)
+
+				// Assert.
+				if err != nil || got != want {
+					t.Fatalf("resolveSocket = (%q, %v), want %q", got, err, want)
+				}
+			})
+		}
 	}
 }
 
-// TestTheStoreSocketPrecedence pins the store socket's three-way precedence:
-// the flag beats the environment, which beats the default under the home
-// directory. The socket ALWAYS rides argv to the shim, so whichever wins here
-// is what every session is told.
-func TestTheStoreSocketPrecedence(t *testing.T) {
-	// Arrange.
-	home := func() (string, error) { return "/home/tester", nil }
-	tests := []struct {
-		name      string
-		flagValue string
-		envValue  string
-		want      string
-	}{
-		{name: "the flag beats the environment", flagValue: "/run/flag.sock", envValue: "/run/env.sock", want: "/run/flag.sock"},
-		{name: "the environment beats the default", flagValue: "", envValue: "/run/env.sock", want: "/run/env.sock"},
-		{name: "the default is under the home directory", want: "/home/tester/.cache/zettel/sock/store.sock"},
-		{name: "a tilde override is expanded", envValue: "~/s/store.sock", want: "/home/tester/s/store.sock"},
-	}
-	for _, test := range tests {
+// TestSocketRefusals pins that a socket is never guessed: a relative one is
+// refused, and so is one whose home directory cannot be named.
+func TestSocketRefusals(t *testing.T) {
+	noZettel := func() (zettelhome.Home, error) { return zettelhome.Home{}, errors.New("no zettel home") }
+	noUser := func() (string, error) { return "", errors.New("$HOME is not defined") }
+	for _, test := range []struct{ name, flag, wantErr string }{
+		{"a relative flag is refused", "run/store.sock", "not an absolute path"},
+		{"an unnamed user home refuses a tilde", "~/store.sock", "$HOME is not defined"},
+		{"an unnamed Zettel home refuses the default", "", "no zettel home"},
+	} {
 		t.Run(test.name, func(t *testing.T) {
 			// Act.
-			got, err := resolveSocket("store", test.flagValue, test.envValue, defaultStoreSocket, home)
-
-			// Assert.
-			if err != nil || got != test.want {
-				t.Fatalf("resolveSocket(%q, %q) = (%q, %v), want %q", test.flagValue, test.envValue, got, err, test.want)
-			}
-		})
-	}
-}
-
-// TestTheStoreSocketRefusals pins that the socket is never guessed: a relative
-// one is refused, and so is a default whose home directory cannot be named,
-// which used to fall back to the bare relative default.
-func TestTheStoreSocketRefusals(t *testing.T) {
-	tests := []struct {
-		name      string
-		flagValue string
-		home      func() (string, error)
-		wantErr   string
-	}{
-		{name: "a relative flag is refused", flagValue: "run/store.sock", home: func() (string, error) { return "/home/tester", nil }, wantErr: "not an absolute path"},
-		{name: "an unnamed home refuses the default", home: func() (string, error) { return "", errors.New("$HOME is not defined") }, wantErr: "$HOME is not defined"},
-	}
-	for _, test := range tests {
-		t.Run(test.name, func(t *testing.T) {
-			// Act.
-			got, err := resolveSocket("store", test.flagValue, "", defaultStoreSocket, test.home)
+			got, err := resolveSocket(serviceSocket{service: "store", option: &test.flag, file: "store.sock"}, func(string) string { return "" }, noZettel, noUser)
 
 			// Assert.
 			if err == nil || !strings.Contains(err.Error(), test.wantErr) {
@@ -104,22 +87,17 @@ func TestTheStoreSocketRefusals(t *testing.T) {
 			}
 		})
 	}
-}
+	t.Run("an absolute flag asks for no home", func(t *testing.T) {
+		flag := "/run/flag.sock"
 
-// TestAnAbsoluteStoreSocketNeverAsksForHome pins that the home directory is
-// asked for only when the winning socket needs it.
-func TestAnAbsoluteStoreSocketNeverAsksForHome(t *testing.T) {
-	// Arrange.
-	asked := false
-	home := func() (string, error) { asked = true; return "", errors.New("unreachable") }
+		// Act.
+		got, err := resolveSocket(serviceSocket{service: "store", option: &flag, file: "store.sock"}, func(string) string { return "" }, noZettel, noUser)
 
-	// Act.
-	got, err := resolveSocket("store", "/run/flag.sock", "", defaultStoreSocket, home)
-
-	// Assert.
-	if err != nil || got != "/run/flag.sock" || asked {
-		t.Fatalf("resolveSocket() = (%q, %v), asked for home = %v, want the flag and no home lookup", got, err, asked)
-	}
+		// Assert.
+		if err != nil || got != flag {
+			t.Fatalf("resolveSocket() = (%q, %v), want the flag", got, err)
+		}
+	})
 }
 
 // TestNoArgvIsLegal pins the launch contract: Emacs starts the binary with NO
@@ -716,40 +694,6 @@ func TestAnswerMigrationKind(t *testing.T) {
 	}
 }
 
-// TestTheServiceSocketPrecedence pins the learn and test service sockets'
-// precedence, which is the store's: flag, then environment, then the
-// service's own default.
-func TestTheServiceSocketPrecedence(t *testing.T) {
-	// Arrange.
-	home := func() (string, error) { return "/home/tester", nil }
-	tests := []struct {
-		name      string
-		service   string
-		fallback  string
-		flagValue string
-		envValue  string
-		want      string
-	}{
-		{name: "learn's flag beats the environment", service: "learn", fallback: defaultLearnSocket, flagValue: "/run/flag.sock", envValue: "/run/env.sock", want: "/run/flag.sock"},
-		{name: "learn's environment beats the default", service: "learn", fallback: defaultLearnSocket, envValue: "/run/env.sock", want: "/run/env.sock"},
-		{name: "learn's default is the learn service's own", service: "learn", fallback: defaultLearnSocket, want: "/home/tester/.cache/zettel/sock/learn.sock"},
-		{name: "the test service's flag beats the environment", service: "tests", fallback: defaultTestsSocket, flagValue: "/run/flag.sock", envValue: "/run/env.sock", want: "/run/flag.sock"},
-		{name: "the test service's environment beats the default", service: "tests", fallback: defaultTestsSocket, envValue: "/run/env.sock", want: "/run/env.sock"},
-		{name: "the test service's default is its own", service: "tests", fallback: defaultTestsSocket, want: "/home/tester/.cache/zettel/sock/tests.sock"},
-	}
-	for _, test := range tests {
-		t.Run(test.name, func(t *testing.T) {
-			// Act.
-			got, err := resolveSocket(test.service, test.flagValue, test.envValue, test.fallback, home)
-
-			// Assert.
-			if err != nil || got != test.want {
-				t.Fatalf("resolveSocket(%q, %q) = (%q, %v), want %q", test.flagValue, test.envValue, got, err, test.want)
-			}
-		})
-	}
-}
-
 func TestResolveFamilyNotices(t *testing.T) {
 	tests := []struct {
 		name    string
@@ -778,17 +722,14 @@ func TestResolveFamilyNotices(t *testing.T) {
 // TestParseFlagsResolvesTheLauncherSocket: the flag beats the environment,
 // which beats the launcher's held socket.
 func TestParseFlagsResolvesTheLauncherSocket(t *testing.T) {
-	home, err := os.UserHomeDir()
-	if err != nil {
-		t.Fatal(err)
-	}
+	t.Setenv("ZETTEL_HOME", "/z")
 	tests := []struct {
 		name string
 		env  string
 		argv []string
 		want string
 	}{
-		{"neither names one: the held socket", "", nil, filepath.Join(home, ".cache/zettel/sock/launcher.sock")},
+		{"neither names one: the held socket", "", nil, "/z/sock/launcher.sock"},
 		{"the environment names one", "/run/env-launcher.sock", nil, "/run/env-launcher.sock"},
 		{"the flag beats the environment", "/run/env-launcher.sock", []string{"-launcher-socket=/run/flag-launcher.sock"}, "/run/flag-launcher.sock"},
 	}
@@ -811,15 +752,37 @@ func TestParseFlagsResolvesTheLauncherSocket(t *testing.T) {
 	}
 }
 
-// TestTheDaemonsWifiSocketIsTheServicesOwn holds the daemon's `~` default to
-// the one path the service serves and every follower dials
-// (wifirpc.SocketUnder), so the two spellings never drift apart.
-func TestTheDaemonsWifiSocketIsTheServicesOwn(t *testing.T) {
-	// Act
-	got := strings.Replace(defaultWifiSocket, "~", "/home/u", 1)
+func TestExportHomeStatesTheHomeForChildProcesses(t *testing.T) {
+	refused := errors.New("refused")
+	tests := []struct {
+		name       string
+		resolveErr error
+		setenvErr  error
+		want       string
+	}{
+		{name: "the home is stated", want: "ZETTEL_HOME=/z"},
+		{name: "a home that does not resolve is refused", resolveErr: refused},
+		{name: "an environment that takes nothing is refused", setenvErr: refused},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Arrange
+			got := ""
+			resolve := func() (zettelhome.Home, error) { return zettelhome.At("/z"), tt.resolveErr }
+			setenv := func(key, value string) error {
+				if tt.setenvErr == nil {
+					got = key + "=" + value
+				}
+				return tt.setenvErr
+			}
 
-	// Assert
-	if want := wifirpc.SocketUnder("/home/u"); got != want {
-		t.Fatalf("defaultWifiSocket names %q, want %q", got, want)
+			// Act
+			err := exportHome(resolve, setenv)
+
+			// Assert
+			if got != tt.want || (err != nil) != (tt.want == "") {
+				t.Fatalf("exportHome = %v, stated %q; want %q", err, got, tt.want)
+			}
+		})
 	}
 }

@@ -3,7 +3,7 @@
 // Package realtest drives the OWNER'S ACTUAL EDITOR.
 //
 // Everything in here runs against the real thing: the one Emacs.app process on
-// the owner's Mac, the real ~/.config/doom on master, the real ~/.claude-emacs
+// the owner's Mac, the real ~/.config/doom on master, the real $ZETTEL_HOME/state
 // state, the real store, sidecar, shim and daemon deployed from master, and the
 // owner's real ~/.claude transcripts. There is NO sandbox and NO image, and no
 // picture is ever taken. The single substitution is the vendor:

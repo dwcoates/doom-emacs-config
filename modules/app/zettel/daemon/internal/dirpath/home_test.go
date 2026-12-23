@@ -51,7 +51,7 @@ func TestTilde(t *testing.T) {
 	tests := []struct {
 		name, path, home, want string
 	}{
-		{"beneath home", "/home/u/.claude-emacs/merge-logs/a.log", "/home/u", "~/.claude-emacs/merge-logs/a.log"},
+		{"beneath home", "/home/u/zettel-home/state/merge-logs/a.log", "/home/u", "~/zettel-home/state/merge-logs/a.log"},
 		{"home itself", "/home/u", "/home/u", "~"},
 		{"sibling sharing a prefix", "/home/user2/a.log", "/home/u", "/home/user2/a.log"},
 		{"outside home", "/opt/a/SKILL.md", "/home/u", "/opt/a/SKILL.md"},

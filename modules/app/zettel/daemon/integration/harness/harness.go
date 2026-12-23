@@ -35,7 +35,7 @@
 //	ZETTEL_TEST_SQLITE_UNSYNCED=1     the state database skips SQLite's forced flushes
 //	ZETTEL_STORE_SOCKET               the store socket a flag beats
 //	MULTI_REPO_ROOT                       the tree whose workspaces use the multi-repo account
-//	ZETTEL_LOCK_DIR                   redirects ~/.cache/zettel/run for the kernel locks
+//	ZETTEL_LOCK_DIR                   redirects $ZETTEL_HOME/run for the kernel locks
 //	ZETTEL_HIBERNATE_IDLE_CUTOFF_MS   compresses the idle cutoff
 //	ZETTEL_BROWSER_CMD                the external browser launcher for OpenExternal
 //	ZETTEL_NOTIFIER_CMD               the desktop banner program (a recorder)

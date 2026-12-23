@@ -86,7 +86,10 @@ set -uo pipefail
 
 SELF_DIR="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)"
 STORE="${ZETTEL_METRICS_URL:-http://127.0.0.1:8428}"
-ROOT="${ZETTEL_METRICS_ROOT:-$HOME/.cache/zettel/metrics}"
+# shellcheck source=../../bin/lib-home.sh
+. "$SELF_DIR/../../bin/lib-home.sh"
+ROOT="${ZETTEL_METRICS_ROOT:-}"
+[ -n "$ROOT" ] || ROOT="$(zettel_home)/metrics" || exit 2
 VOCAB="$SELF_DIR/../../proto/vocab/latencies.json"
 WEIGHTS="$SELF_DIR/spend-weights.json"
 

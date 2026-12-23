@@ -152,7 +152,7 @@ waits for the answer (a bounded deadline answers `timed_out`).
     (zettel-workspace--ws-dir "<workspace-name>"))`.
   - Dump `*Messages*` to a file when its whole history matters:
     `(with-current-buffer "*Messages*" (write-region (point-min) (point-max)
-    "~/.claude-emacs/messages-dump.txt" nil 'silent))`.
+    "$ZETTEL_HOME/state/messages-dump.txt" nil 'silent))`.
 - **CRITICAL: Never evaluate elisp any other way** (no `emacs --batch`, no
   `emacsclient`). The running editor's one handler is the only evaluator.
 - **IMPORTANT: Send no mutation-heavy snippet without a clear user request.**

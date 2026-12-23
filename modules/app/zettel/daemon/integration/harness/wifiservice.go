@@ -12,7 +12,7 @@ import (
 
 // EVERY DAEMON'S PERSISTENT WIFI RUNS ON A REAL PERSISTENT-WIFI SERVICE OF ITS
 // TEST over the fake host, never the owner's
-// (~/.cache/zettel/sock/persistent-wifi.sock): a test daemon pointed at
+// ($ZETTEL_HOME/sock/persistent-wifi.sock): a test daemon pointed at
 // the owner's service would change the owner's power settings.
 //
 // The service is keyed to the STATE ROOT, as the test service is: sharing a
@@ -73,7 +73,7 @@ func ensureWifiService(t testing.TB, d *Daemon) string {
 		socket: socket,
 		args:   []string{"--state-dir", d.StateDir},
 		// Its build report goes to the daemons' lock directory, never the
-		// owner's ~/.cache/zettel/run.
+		// owner's $ZETTEL_HOME/run.
 		env: []string{
 			"ZETTEL_LOCK_DIR=" + d.LockDir,
 			"ZETTEL_STATE_DIR=" + d.StateDir,

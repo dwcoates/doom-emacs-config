@@ -78,6 +78,7 @@
 ;; Every log call is a log-site macro (log-site.el), needed where this
 ;; file is expanded; config.el loads it first.
 (require 'log-site)
+(require 'home)
 
 (require 'cl-lib)
 (require 'seq)
@@ -125,14 +126,6 @@ after it."
 
 ;;;; ---- The dictionary, as the manifest declares it ----------------------
 
-(defun zettel-workspace--spell-cache-root ()
-  "Return the cache dir `bin/requirements.sh' installs into.
-The runner's `CACHE_ROOT': `$XDG_CACHE_HOME/zettel', with an unset or
-empty `XDG_CACHE_HOME' meaning `~/.cache'."
-  (let ((xdg (getenv "XDG_CACHE_HOME")))
-    (expand-file-name "zettel"
-                      (if (and xdg (not (string-empty-p xdg))) xdg "~/.cache"))))
-
 (defun zettel-workspace--spell-manifest-entry (ws manifest)
   "Return the `spell-dictionary' entry of MANIFEST (a path) as a hash table.
 The entry is part of this module, so its absence is a broken checkout and
@@ -158,7 +151,7 @@ of every file it installs, and NAME the hunspell dictionary name, the one
 dictionary, which is a broken manifest and is signalled, on WS's log."
   (let* ((manifest (or manifest zettel-workspace--spell-manifest))
          (entry (zettel-workspace--spell-manifest-entry ws manifest))
-         (dir (expand-file-name (gethash "dest" entry) (zettel-workspace--spell-cache-root)))
+         (dir (zettel-home (gethash "dest" entry)))
          (names (mapcar (lambda (f) (gethash "to" f)) (gethash "files" entry)))
          (affixes (seq-filter (lambda (n) (string-suffix-p ".aff" n)) names)))
     (unless (= (length affixes) 1)

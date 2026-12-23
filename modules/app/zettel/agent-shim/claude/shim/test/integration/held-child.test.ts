@@ -91,7 +91,7 @@ describe("a vendor child held by the real holder", () => {
       command: process.execPath,
       args: [path.join(dir, "child.mjs")],
       // The holder's own log is its default one, moved under this case.
-      env: { ...process.env, XDG_CACHE_HOME: dir },
+      env: { ...process.env, ZETTEL_HOME: dir },
       signal: new AbortController().signal,
     };
   }

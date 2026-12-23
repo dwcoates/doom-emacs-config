@@ -5,11 +5,13 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"syscall"
 	"testing"
 	"time"
 
 	logging "zettel/logging"
+	"zettel/logging/zettelhome"
 )
 
 const fixturePath = "../../../../proto/vocab/profile-session.json"
@@ -156,8 +158,8 @@ func TestTheContractMatchesTheSharedFixture(t *testing.T) {
 	if f.ArmedDir != ArmedDir {
 		t.Fatalf("ArmedDir = %q, fixture %q", ArmedDir, f.ArmedDir)
 	}
-	if f.DefaultRoot != "~/"+DefaultRoot {
-		t.Fatalf("DefaultRoot = %q, fixture %q", DefaultRoot, f.DefaultRoot)
+	if root := zettelhome.At("/z").Profiles(); root != strings.Replace(f.DefaultRoot, "{zettel}", "/z", 1) {
+		t.Fatalf("default root = %q, fixture %q", root, f.DefaultRoot)
 	}
 	if f.Signal != "SIGWINCH" || sig != syscall.SIGWINCH {
 		t.Fatalf("Signal = %v, fixture %q", Signal, f.Signal)
@@ -181,27 +183,21 @@ func TestValidSessionJudgesEveryFixtureSession(t *testing.T) {
 func TestRoot(t *testing.T) {
 	tests := []struct {
 		name    string
-		env     string
-		home    string
+		env     map[string]string
 		want    string
 		wantErr bool
 	}{
-		{name: "the override wins", env: "/override", home: "/home/u", want: "/override"},
-		{name: "the default is under home", home: "/home/u", want: "/home/u/.cache/zettel/profiles"},
-		{name: "no home and no override is refused", wantErr: true},
+		{name: "the override wins", env: map[string]string{RootEnvironment: "/override", zettelhome.Env: "/h"}, want: "/override"},
+		{name: "the default is in Zettel's home", env: map[string]string{zettelhome.Env: "/h"}, want: "/h/profiles"},
+		{name: "a home that is no absolute path is refused", env: map[string]string{zettelhome.Env: "h"}, wantErr: true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			// Arrange
-			getenv := func(k string) string {
-				if k == RootEnvironment {
-					return tt.env
-				}
-				return ""
-			}
+			getenv := func(k string) string { return tt.env[k] }
 
 			// Act
-			got, err := Root(getenv, tt.home)
+			got, err := Root(getenv)
 
 			// Assert
 			if (err != nil) != tt.wantErr || got != tt.want {

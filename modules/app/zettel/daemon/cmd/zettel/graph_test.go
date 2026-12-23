@@ -1054,36 +1054,6 @@ func TestGateEnvRefusesADaemonWithNoPath(t *testing.T) {
 	gateEnv("", "")
 }
 
-func TestServiceLogsDirIsWhereTheServicesWriteTheirLogs(t *testing.T) {
-	tests := []struct {
-		name  string
-		cache string
-		want  string
-	}{
-		{name: "the cache home's Zettel log directory", cache: "/xdg", want: "/xdg/zettel/log"},
-		{name: "the home's .cache with no cache home set", want: "/home/u/.cache/zettel/log"},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			// Arrange
-			getenv := func(name string) string {
-				if name == "XDG_CACHE_HOME" {
-					return tt.cache
-				}
-				return ""
-			}
-
-			// Act
-			got := serviceLogsDir(getenv, "/home/u")
-
-			// Assert
-			if got != tt.want {
-				t.Fatalf("serviceLogsDir = %q, want %q", got, tt.want)
-			}
-		})
-	}
-}
-
 // onBothStatusSurfaces tells the footer first, then the roster, with the same
 // workspace and value: the roster projects the footer's status.
 func TestOnBothStatusSurfacesTellsTheFooterThenTheRoster(t *testing.T) {

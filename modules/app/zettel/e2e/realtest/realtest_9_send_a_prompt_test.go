@@ -105,7 +105,7 @@ import (
 //	submit      `elisp.input.send ws=… origin=:user-sent` — INFO, written by
 //	            `zettel-workspace--send`, the one body every production send site
 //	            shares (lisp/input.el).
-//	recorded    the `turns` row in `~/.claude-emacs/wsm.db` carrying the prompt
+//	recorded    the `turns` row in `$ZETTEL_HOME/state/wsm.db` carrying the prompt
 //	            text — the DAEMON'S OWN durable statement that the prompt
 //	            reached it, read read-only through the snapshot path state.go
 //	            owns.
@@ -405,7 +405,7 @@ func TestRealtestSendAPrompt(t *testing.T) {
 	t.Logf("emacs server socket: %s", socket)
 	t.Logf("emacsclient: %s", EmacsClientPath)
 
-	stateDir := filepath.Join(home, ".claude-emacs")
+	stateDir := ownerHome(home).State()
 	dbPath := StateDBPath(stateDir)
 	openBefore, closedBefore, err := ReadWorkspaces(ctx, dbPath)
 	if err != nil {

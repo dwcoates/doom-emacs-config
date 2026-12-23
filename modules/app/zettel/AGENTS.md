@@ -109,6 +109,17 @@ Owner rule, 2026-10-14. A table test runs the cases that reach distinct behavior
 - Which service process a case runs against is "Integration tests share one canonical process, each case on its own slice".
 - Removing a row from an existing table follows the coverage rule in `skills/zettel-tests/SKILL.md`: the remaining rows must kill every mutant the removed one killed.
 
+## Zettel keeps every file it writes in ONE home directory
+
+- Everything Zettel installs or stores outside the repository stands in its home, `$ZETTEL_HOME`: by default `Zettel` in the user's `Library/Application Support` on macOS, and `zettel` in `.local/share` on Linux.
+  - `state/` is the daemon's state directory, which `$ZETTEL_STATE_DIR` moves on its own.
+  - `library/` holds the user's own documents: the knowledge graph, the threads and the settings.
+  - `bin/`, `log/`, `sock/`, `run/`, `store/`, `metrics/` and `profiles/` are the services'.
+- The daemon sets `ZETTEL_HOME` for every process it starts, so a session's shell always has it.
+- `proto/vocab/home.json` is the contract, and each runtime has ONE resolver asserted against it: `zettelhome` (Go), `home.ts`, `lib-home.sh`, `home.el`, `Home.swift`. A manifest writes `{zettel}` and `{state}`.
+  - No other file spells a default path, which `bin/test-lib-home.sh` scans for.
+- The macOS default holds a space, so every shell expansion of a path is quoted.
+
 ## Elisp layout
 
 Every elisp source and every ERT suite lives in `lisp/`. Exactly three files
@@ -266,7 +277,7 @@ shared by every test run on the host (below), and the whole run is at
 background priority (`bin/background.sh`), so it always yields the CPU to
 the owner's live runtime, input handling and apps. A host too small to budget one whole core is refused. The planner chooses each suite's chunk count by simulating
 the run against EWMA unit timings in
-`~/.cache/zettel/test-history.<conditions>.json` (one history per set of
+`$ZETTEL_HOME/test-history.<conditions>.json` (one history per set of
 run conditions, e.g. `ramdisk-io-default`, so timings taken at another I/O
 tier never feed this one's plan), then assigns the longest remaining
 dependency chain first. Parallelism belongs to this scheduler:
@@ -420,7 +431,7 @@ unit".
   listed nowhere`) without stopping reuse.
 - **`testrun plan [--json] [--suites a,b] [--no-reuse]`** prints what a run
   would run and reuse, unit by unit, without running anything. The records
-  live in `~/.cache/zettel/test-passes/<suite>@<unit>/` (`/` spelled
+  live in `$ZETTEL_HOME/test-passes/<suite>@<unit>/` (`/` spelled
   `%`; `ZETTEL_TEST_PASSES` overrides it): a small pass record per key,
   the newest pass and the last outcome with their manifests, and at most the
   newest 32 passes per unit.
@@ -2698,10 +2709,10 @@ sinks can be read.
 | workspace shim | `<workspace>/.claude/emacs/shim.log`; canonical symlink to the daemon-owned target written through inherited file descriptor `3`, with target `.1` through `.5` | `claude-shim` | contract JSONL | the workspace recipe above with `--runtime shim` | `workspace_id`, `workspace_dir`, `zettel_session_id`, `claude_session_id`, `pid`, and `request_id` when known | `ZETTEL_LOG_LEVEL` |
 | workspace webapp | `<workspace>/.claude/emacs/webapp.log`; canonical symlink to its daemon-owned target, with target `.1` through `.5` | browser forwards; `zettel` persists | contract JSONL | the workspace recipe above with `--runtime webapp` | `workspace_id`, `workspace_dir`, `connection_id`, and session/request fields when known | `ZETTEL_LOG_LEVEL` |
 | workspace sidecar | `<workspace>/.claude/emacs/sidecar.log`; canonical symlink to its daemon-owned target, with target `.1` through `.5` | `shim-claude-sidecar` forwards; `zettel` persists | contract JSONL | the workspace recipe above with `--runtime sidecar` | `workspace_id`, `workspace_dir`, `claude_session_id`, `pid`, and file context | `ZETTEL_LOG_LEVEL` |
-| central Emacs | `~/.claude-emacs/logs/emacs.central.log` and `.1` through `.5`; `ZETTEL_EMACS_GLOBAL_LOG` names a customized live path | Emacs | contract JSONL | `bin/logs.sh --central --runtime emacs --since <RFC3339\|duration> --until <RFC3339>` | genuine global records have no workspace; `pid` and known session/request fields remain | `ZETTEL_LOG_LEVEL` |
-| central daemon run | `~/.claude-emacs/logs/daemon.run.log` and `.1` through `.5`; `$ZETTEL_STATE_DIR/logs/` replaces the default root | `zettel` | contract JSONL | the central recipe above with `--runtime daemon` | genuine global records have no workspace; `pid` and `request_id` remain when known | `ZETTEL_LOG_LEVEL` |
-| central store | `~/.cache/zettel/log/shim-store.log` and `.1` through `.5`; `$XDG_CACHE_HOME/zettel/log/` replaces the default root | `shim-store` | contract JSONL | the central recipe above with `--runtime store` | `pid`, `request_id`, `agent_id`, and book keys when known | `ZETTEL_LOG_LEVEL` |
-| central sidecar | `~/.cache/zettel/log/shim-claude-sidecar.log` and `.1` through `.5`; `$XDG_CACHE_HOME/zettel/log/` replaces the default root | `shim-claude-sidecar` | contract JSONL | the central recipe above with `--runtime sidecar` | genuine global records have no workspace; `pid`, agent, and file keys remain when known | `ZETTEL_LOG_LEVEL` |
+| central Emacs | `$ZETTEL_HOME/state/logs/emacs.central.log` and `.1` through `.5`; `ZETTEL_EMACS_GLOBAL_LOG` names a customized live path | Emacs | contract JSONL | `bin/logs.sh --central --runtime emacs --since <RFC3339\|duration> --until <RFC3339>` | genuine global records have no workspace; `pid` and known session/request fields remain | `ZETTEL_LOG_LEVEL` |
+| central daemon run | `$ZETTEL_HOME/state/logs/daemon.run.log` and `.1` through `.5`; `$ZETTEL_STATE_DIR/logs/` replaces the default root | `zettel` | contract JSONL | the central recipe above with `--runtime daemon` | genuine global records have no workspace; `pid` and `request_id` remain when known | `ZETTEL_LOG_LEVEL` |
+| central store | `$ZETTEL_HOME/log/shim-store.log` and `.1` through `.5` | `shim-store` | contract JSONL | the central recipe above with `--runtime store` | `pid`, `request_id`, `agent_id`, and book keys when known | `ZETTEL_LOG_LEVEL` |
+| central sidecar | `$ZETTEL_HOME/log/shim-claude-sidecar.log` and `.1` through `.5` | `shim-claude-sidecar` | contract JSONL | the central recipe above with `--runtime sidecar` | genuine global records have no workspace; `pid`, agent, and file keys remain when known | `ZETTEL_LOG_LEVEL` |
 
 The level switch is a five-minute WINDOW for anything but `info`: a level
 other than `info` holds only with `ZETTEL_LOG_LEVEL_UNTIL`, the Unix second
@@ -2723,12 +2734,12 @@ server socket under `$TMPDIR/emacs501/`:
   --eval '(with-current-buffer "*Messages*" (buffer-substring-no-properties (point-min) (point-max)))'
 ```
 
-Build stamps are evidence, not logs. `~/.cache/zettel/bin/` contains the
+Build stamps are evidence, not logs. `$ZETTEL_HOME/bin/` contains the
 installed `shim-store`, `shim-claude-sidecar`, `shim-lock` and `vendor-holder`
 binaries plus their `.<name>.built-sha` and `.<name>.source-tree` one-line stamps, written by
 `bin/build-frontend.sh` and installed beside each artifact by the daemon's
 deploy. The store's and the sidecar's own build reports (pid plus content
-hash, under `~/.cache/zettel/run/`) are what a deploy judges them by. None
+hash, under `$ZETTEL_HOME/run/`) are what a deploy judges them by. None
 of these have timestamps, rotations, workspace attribution, severity, or
 `ZETTEL_LOG_LEVEL` behavior; use `bin/readiness-report.sh` to compare them
 with the source tree and running artifacts. A `.source-tree` stamp is the id of
@@ -4147,7 +4158,7 @@ THE DEPLOY IS THE DAEMON'S, for every component alike — shim, webapp, daemon,
 store, sidecar and elisp, and on macOS the Wi-Fi helper app, which rides with
 the daemon and is replaced only when the source hash it carries changes, its
 replaced build's waiting Location Services asks stopped with it (see
-"A deploy never ends a turn unless it is FORCED" above). Nobody hand-builds into `~/.cache/zettel/bin`, hand-
+"A deploy never ends a turn unless it is FORCED" above). Nobody hand-builds into `$ZETTEL_HOME/bin`, hand-
 kickstarts a service or hand-loads elisp to deploy a change: those paths skip
 the staleness judgement and the recorded safe order, and they are how a
 service ends up running a binary no build report accounts for.
@@ -4171,7 +4182,7 @@ re-ingested).
 
 `KeepAlive` restarts a failing service forever, so a broken deploy presents as a
 service that is "running" while doing nothing. Read the tail of
-`~/.cache/zettel/log/shim-{store,claude-sidecar}.log` and confirm the steady
+`$ZETTEL_HOME/log/shim-{store,claude-sidecar}.log` and confirm the steady
 state — for the sidecar, `store link UP`, not a repeating `store link DOWN`.
 
 ## No real Claude/Anthropic calls from tests

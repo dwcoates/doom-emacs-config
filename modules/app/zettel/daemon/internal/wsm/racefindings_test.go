@@ -377,30 +377,19 @@ func TestIncompleteRaceRecordsAreRefusedAtError(t *testing.T) {
 	}
 }
 
-func TestTheRaceFindingsLayoutSeedsOnlyTheCheckedRepository(t *testing.T) {
-	tests := []struct {
-		name  string
-		query string
-		want  int
-	}{
-		{name: "the checked repository holds every seeded race", query: `SELECT count(*) FROM queue_race_findings WHERE repo_key = '/Users/x/.config/doom/.git'`, want: 9},
-		{name: "another repository holds none", query: `SELECT count(*) FROM queue_race_findings WHERE repo_key = '/tmp/other'`},
-		{name: "the adoption race names its six merges", query: `SELECT count(*) FROM queue_race_finding_merges WHERE test = 'TestAdoptWebWorkspaceRefusesParticipantNotExpectedForAClientNotOpenAtAnnouncement'`, want: 6},
-		{name: "every seed is open", query: `SELECT count(*) FROM queue_race_findings WHERE taken_on_at IS NOT NULL OR fixed_at IS NOT NULL`},
-		{name: "no candidate is seeded", query: `SELECT count(*) FROM queue_gate_failures`},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
+func TestTheRaceFindingsLayoutStartsEmpty(t *testing.T) {
+	for _, table := range []string{"queue_gate_failures", "queue_race_findings", "queue_race_finding_merges"} {
+		t.Run(table, func(t *testing.T) {
 			// Arrange
 			path := fixtureAt(t, 213)
-			execRaw(t, path, `INSERT INTO merge_queue_repos (repo_key, paused) VALUES ('/Users/x/.config/doom/.git', 0), ('/tmp/other', 0)`)
+			execRaw(t, path, `INSERT INTO merge_queue_repos (repo_key, paused) VALUES ('/repos/zettel/.git', 0)`)
 
 			// Act
 			execRaw(t, path, raceFindingsDDL)
 
 			// Assert
-			if got := rawScalar[int](t, path, tt.query); got != tt.want {
-				t.Fatalf("%s = %d, want %d", tt.query, got, tt.want)
+			if got := rawScalar[int](t, path, "SELECT count(*) FROM "+table); got != 0 {
+				t.Fatalf("%s holds %d rows, want none", table, got)
 			}
 		})
 	}

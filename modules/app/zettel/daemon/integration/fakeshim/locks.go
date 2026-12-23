@@ -8,20 +8,26 @@ import (
 	"os"
 	"path/filepath"
 	"syscall"
+
+	"zettel/logging/zettelhome"
 )
 
 // EnvLockDir redirects the kernel-lock directory so a test never touches the
-// real ~/.cache/zettel/run.
+// real run directory.
 const EnvLockDir = "ZETTEL_LOCK_DIR"
 
 // LockDir resolves the directory holding the shim's kernel locks: the
-// ZETTEL_LOCK_DIR override when set, else the contracted
-// ~/.cache/zettel/run.
-func LockDir(env func(string) string, home string) string {
+// ZETTEL_LOCK_DIR override when set, else the
+// run directory of Zettel's home.
+func LockDir(env func(string) string) (string, error) {
 	if d := env(EnvLockDir); d != "" {
-		return d
+		return d, nil
 	}
-	return filepath.Join(home, ".cache", "zettel", "run")
+	home, err := zettelhome.ResolveWith(env)
+	if err != nil {
+		return "", err
+	}
+	return home.Run(), nil
 }
 
 // WorkspaceLockPath derives the workspace lock's path from the workspace's

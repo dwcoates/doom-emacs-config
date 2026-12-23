@@ -281,7 +281,7 @@ already written rows — neither of which any surface named.
 
 ### Other daemon ERROR/WARN of the last day, and where each landed
 
-`~/.claude-emacs/logs/daemon.run.log`, 2026-09-12 22:56 → 2026-09-13 17:52.
+`$ZETTEL_HOME/state/logs/daemon.run.log`, 2026-09-12 22:56 → 2026-09-13 17:52.
 Rotated siblings are all 2026-09-10 or earlier.
 
 | level | operation | count | drawn anywhere? |

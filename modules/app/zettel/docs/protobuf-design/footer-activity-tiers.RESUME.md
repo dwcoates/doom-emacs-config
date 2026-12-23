@@ -208,7 +208,7 @@ Work uninterrupted, no questions, in-session (no implementation subagents).
    consolidation sweep first. On a parked, failed or refused merge, report
    the reason and stop.
 9. Bounce all systems: `bin/build-frontend.sh` + restart zettel; build
-   shim-store and shim-claude-sidecar into `~/.cache/zettel/bin` and
+   shim-store and shim-claude-sidecar into `$ZETTEL_HOME/bin` and
    `launchctl kickstart`; verify `bin/readiness-report.sh` and
    `scripts/agent-shim-doctor.sh`; hot-load touched `.el` (lisp/panels.el) into
    the main Emacs (never test-*.el).

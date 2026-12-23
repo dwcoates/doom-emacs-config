@@ -90,7 +90,7 @@ func startupRunDir(t *testing.T, home, slug string) string {
 	t.Helper()
 	dir := os.Getenv(outEnv)
 	if dir == "" {
-		dir = filepath.Join(home, ".claude-emacs", "realtest",
+		dir = filepath.Join(ownerHome(home).State(), "realtest",
 			fmt.Sprintf("%s-%s", slug, time.Now().Format("20060102-150405")))
 	}
 	if err := os.MkdirAll(dir, 0o755); err != nil {

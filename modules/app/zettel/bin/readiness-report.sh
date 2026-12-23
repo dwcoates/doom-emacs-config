@@ -157,7 +157,10 @@ REPO_HEAD="$(git -C "$REPO_ROOT" rev-parse HEAD 2>/dev/null)" || {
 # reads as "fully deployed".
 REL_ROOT="$(deploy_stamp_rel_root "$REPO_ROOT" "$ROOT")"
 
-CACHE_BIN="$HOME/.cache/zettel/bin"
+# shellcheck source=lib-home.sh
+. "$THIS_DIR/lib-home.sh"
+ZETTEL_DIR="$(zettel_home)"
+CACHE_BIN="$ZETTEL_DIR/bin"
 
 SYSTEMS=(daemon shim webapp shim-store shim-claude-sidecar shim-lock vendor-holder learn zettel-tests zettel-wifi zettel-watcher zettel-login zettel-chessboard zettel-newsdigest zettel-resources)
 # The launcher is macOS's alone: elsewhere a banner program posts.

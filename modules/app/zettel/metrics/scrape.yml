@@ -1,6 +1,6 @@
 # VictoriaMetrics scrape config for Zettel's always-on metrics
 # (docs/PLAN-runtime-metrics.md). Installed by bin/requirements.sh into
-# ~/.cache/zettel/metrics/scrape.yml (metrics/requirements.json `files`).
+# $ZETTEL_HOME/metrics/scrape.yml (metrics/requirements.json `files`).
 #
 # THE TARGETS ARE FILES, NOT PORTS. The daemon, the store and the sidecar each
 # listen on an ephemeral loopback port and advertise it in

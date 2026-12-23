@@ -74,18 +74,16 @@ func TestStorageAgedDirsHonorTheirWritersOverrides(t *testing.T) {
 	}
 }
 
-func TestStorageAgedDirsDefaultUnderTheCache(t *testing.T) {
+func TestStorageAgedDirsDefaultUnderZettelsHome(t *testing.T) {
 	// Arrange.
-	home := t.TempDir()
-	t.Setenv("HOME", home)
+	env := map[string]string{"ZETTEL_HOME": "/z"}
 
 	// Act.
-	dirs, err := storageAgedDirs(func(string) string { return "" })
+	dirs, err := storageAgedDirs(func(k string) string { return env[k] })
 
 	// Assert.
-	cache := filepath.Join(home, ".cache", "zettel")
-	if err != nil || dirs[0].Dir != filepath.Join(cache, "profiles") || dirs[1].Dir != filepath.Join(cache, "test-passes") {
-		t.Fatalf("storageAgedDirs = (%+v, %v), want both under %s", dirs, err, cache)
+	if err != nil || dirs[0].Dir != "/z/profiles" || dirs[1].Dir != "/z/test-passes" {
+		t.Fatalf("storageAgedDirs = (%+v, %v), want both under /z", dirs, err)
 	}
 }
 

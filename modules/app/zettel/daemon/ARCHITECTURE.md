@@ -158,7 +158,7 @@ client know no other daemon package. The prompt queue, merge orchestrator
 and drain controller never import each other; they meet at wsm (the
 lease) and at the shim client.
 
-## State root layout (`$ZETTEL_STATE_DIR`, default `~/.claude-emacs`)
+## State root layout (`$ZETTEL_STATE_DIR`, default `$ZETTEL_HOME/state`)
 
 - `daemon.addr` — `127.0.0.1:<port>\n`, written atomically after the
   listener is bound, removed on orderly exit. A joining daemon writes it only
@@ -167,9 +167,9 @@ lease) and at the shim client.
 - `logs/daemon.run.log` (+ rotated backups) — the restart-scoped run log.
 - `sock/<workspace-id>.sock` — per-workspace shim UDS. Keep the path short
   (macOS `sun_path` is 104 bytes): the state root may be long, so the daemon
-  refuses at boot if `sock/` plus a 16-char name, or `vendor/` plus a holder's
+  refuses at boot if `sock/` plus a 16-char name, or `vh/` plus a holder's
   name, would overflow, loudly.
-- `vendor/<workspace-id>.<8 hex>.*` — the socket, the exit file and the stderr
+- `vh/<workspace-id>.<8 hex>.*` — the socket, the exit file and the stderr
   of the `vendor-holder` process that holds a session's vendor child
   (`agent-shim/vendor-holder/AGENTS.md`). The shim makes and removes them. The
   state a session moves between two shims with is beside its identity instead,
@@ -188,7 +188,7 @@ lease) and at the shim client.
 
 ## Shim-held kernel locks (probe only)
 
-RULED (project lead, 2026-08-29). Directory `~/.cache/zettel/run/`.
+RULED (project lead, 2026-08-29). Directory `$ZETTEL_HOME/run/`.
 Workspace lock `workspace-<md5hex(filepath.Clean(absDir))[:8]>.lock`, taken
 by the shim at startup with flock(LOCK_EX). Session lock
 `session-<vendor-session-id>.lock`, taken inside StartSession (the shim
@@ -203,7 +203,7 @@ read as free.
 `node <module>/agent-shim/claude/shim/dist/main.js --listen <uds> --store-socket <store uds> --log-fd 3 [--fake]`
 (the store socket is ALWAYS passed explicitly: `-store-socket` flag beats
 env `ZETTEL_STORE_SOCKET` beats the default
-`~/.cache/zettel/sock/store.sock`),
+`$ZETTEL_HOME/sock/store.sock`),
 env = the daemon's OWN environment passed through (never an allowlist) with
 `CLAUDE_CONFIG_DIR=<account root>`, `ZETTEL_OWNED=1`,
 `ZETTEL_STATE_DIR`, `SHIM_BUILD_SHA`, `ZETTEL_SESSION_ID=<HostSessionId.value>`

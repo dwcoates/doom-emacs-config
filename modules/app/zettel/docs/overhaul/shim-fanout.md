@@ -95,7 +95,7 @@ TS for shim/v1, store/v1, conversation/v1). Tests move with their modules.
   `[--version]`. Nothing else. cwd is the workspace directory.
 - env read: `CLAUDE_CONFIG_DIR` (the account root; required),
   `ZETTEL_OWNED=1` (required; refuse otherwise), `ZETTEL_STATE_DIR`
-  (default `~/.claude-emacs`), `SHIM_BUILD_SHA` (required; reported on
+  (default `$ZETTEL_HOME/state`), `SHIM_BUILD_SHA` (required; reported on
   SessionStarted), `ZETTEL_FORBID_VENDOR_CALLS` (the guard),
   `ZETTEL_FAKE_TURN_GATE` / `ZETTEL_FAKE_TURN_GATE_TEXT` (fake only),
   `ZETTEL_FAKE_SPOOL_ROOT` (fake only; default `/tmp/claude-<uid>`),
@@ -106,7 +106,7 @@ TS for shim/v1, store/v1, conversation/v1). Tests move with their modules.
   StartSession (fresh: keyed by the pre-minted vendor session id; resume:
   keyed by the resume id), before the SDK is touched, and held for the
   process lifetime. Lock files live in `$ZETTEL_LOCK_DIR` (default
-  `~/.cache/zettel/run/`; the override exists so tests run private
+  `$ZETTEL_HOME/run/`; the override exists so tests run private
   locks) as `workspace-<md5-8>.lock` and `session-<vendor-session-id>.lock`,
   the convention the daemon probes.
 - SIGTERM = graceful stand-down (same path as KillSession{force:true} then
@@ -338,7 +338,7 @@ every UX or contract gap you surfaced instead of improvising.
 - VERSIONS: `@connectrpc/*` and `@bufbuild/protobuf` are pinned to exact
   versions in package.json.
 - LOCK DIR OVERRIDE: env `ZETTEL_LOCK_DIR` overrides the lock directory
-  (default `~/.cache/zettel/run/`); the real shim honors it.
+  (default `$ZETTEL_HOME/run/`); the real shim honors it.
 - STALE BINDINGS: the three stale generated files under proto/gen/ts/shim/v1
   are deleted on overhaul/integration; nothing depends on them.
 - FANOUT REGROUPED under the session-wide subagent cap (at most three

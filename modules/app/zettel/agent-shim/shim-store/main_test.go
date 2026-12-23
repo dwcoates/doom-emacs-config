@@ -12,6 +12,7 @@ import (
 	"zettel/shim-store/internal/testclose"
 
 	sharedlogging "zettel/logging"
+	"zettel/logging/zettelhome"
 	"zettel/shim-store/internal/db"
 	"zettel/shim-store/internal/logging"
 	"zettel/shim-store/internal/pprofsurface"
@@ -52,7 +53,7 @@ func TestSocketDefaultFallsBackToTheCacheDir(t *testing.T) {
 	t.Setenv(server.EnvSocket, "")
 
 	// Act.
-	got := socketDefault("/cache/zettel")
+	got := socketDefault(zettelhome.Home{})
 
 	// Assert.
 	if want := filepath.Join("/cache/zettel", "sock", "store.sock"); got != want {
@@ -66,24 +67,11 @@ func TestSocketDefaultPrefersTheEnvironment(t *testing.T) {
 	t.Setenv(server.EnvSocket, "/private/store.sock")
 
 	// Act.
-	got := socketDefault("/cache/zettel")
+	got := socketDefault(zettelhome.Home{})
 
 	// Assert.
 	if got != "/private/store.sock" {
 		t.Fatalf("socketDefault = %q, want the environment's value", got)
-	}
-}
-
-func TestDefaultCacheDirHonorsXdgCacheHome(t *testing.T) {
-	// Arrange.
-	t.Setenv("XDG_CACHE_HOME", "/xdg")
-
-	// Act.
-	got := defaultCacheDir()
-
-	// Assert.
-	if want := filepath.Join("/xdg", "zettel"); got != want {
-		t.Fatalf("defaultCacheDir = %q, want %q", got, want)
 	}
 }
 

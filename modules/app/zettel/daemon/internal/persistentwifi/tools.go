@@ -32,6 +32,7 @@ import (
 	"path/filepath"
 	"strings"
 	"zettel/daemon/internal/appfreeze"
+	"zettel/logging/zettelhome"
 )
 
 // EnvToolsDir replaces the directory EVERY host tool is resolved from: each
@@ -107,10 +108,10 @@ func DefaultTools() Tools {
 	}
 }
 
-// WifiAppIn is where Zettel installs its Wi-Fi helper app under HOME
+// WifiAppIn is where Zettel installs its Wi-Fi helper app in HOME
 // (wifi-helper/build.sh's default).
-func WifiAppIn(home string) string {
-	return filepath.Join(home, ".cache", "zettel", WifiAppName)
+func WifiAppIn(home zettelhome.Home) string {
+	return home.Path(WifiAppName)
 }
 
 // WifiAppName is the Wi-Fi helper app's bundle name, installed by the deploy
@@ -260,11 +261,9 @@ func toolsFromEnv(goos string, getenv func(string) string) (Tools, LinuxTools, e
 		return ToolsIn(dir), LinuxTools{}, nil
 	}
 	tools := DefaultTools()
-	// THE WI-FI HELPER IS INSTALLED UNDER HOME (WifiAppIn); a HOME that
-	// is not absolute would name it relative to the process's directory.
-	home := getenv("HOME")
-	if !filepath.IsAbs(home) {
-		return Tools{}, LinuxTools{}, fmt.Errorf("persistentwifi: HOME=%q is not an absolute path, so the Wi-Fi helper app cannot be found", home)
+	home, err := zettelhome.From(getenv, goos, getenv("HOME"))
+	if err != nil {
+		return Tools{}, LinuxTools{}, fmt.Errorf("persistentwifi: the Wi-Fi helper app cannot be found: %w", err)
 	}
 	tools.WifiApp = WifiAppIn(home)
 	return tools, LinuxTools{}, nil

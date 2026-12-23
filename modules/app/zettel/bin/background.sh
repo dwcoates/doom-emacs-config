@@ -172,7 +172,7 @@ priority_exec() {
 # sidecar and shim arms runtime profiling at boot and writes an armed marker
 # under the profiles root (proto/vocab/profile-session.json); left at the
 # default, every test-spawned runtime would mark itself in the operator's
-# ~/.cache/zettel/profiles, where bin/profile-zettel.sh would find and
+# $ZETTEL_HOME/profiles, where bin/profile-zettel.sh would find and
 # signal it. An explicit setting is kept.
 export ZETTEL_PROFILE_ROOT="${ZETTEL_PROFILE_ROOT:-${TMPDIR:-/tmp}/zettel-test-profiles}"
 

@@ -18,6 +18,7 @@ import {
   LOCK_DIR_ENV,
   type LockRelease,
 } from "../src/locks.js";
+import { HOME_ENV } from "../../../logging/ts/home.js";
 
 // The lock replaces the uniqueness bind() used to give away for free: while
 // each shim listened on its own path, a second shim for one session could not
@@ -36,17 +37,18 @@ const releases: Array<LockRelease> = [];
 const homes: string[] = [];
 const originalBin = process.env[LOCK_BIN_ENV];
 afterEach(async () => {
+  vi.unstubAllEnvs();
   for (const release of releases.splice(0)) await release();
   homes.splice(0).forEach((h) => fs.rmSync(h, { recursive: true, force: true }));
   if (originalBin === undefined) delete process.env[LOCK_BIN_ENV];
   else process.env[LOCK_BIN_ENV] = originalBin;
 });
 
-/** Point homedir at a temp dir so tests never touch the real lock directory. */
+/** Point Zettel's home at a temp dir so tests never touch the real lock directory. */
 function isolateHome(): string {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "shim-lock-"));
   homes.push(dir);
-  vi.spyOn(os, "homedir").mockReturnValue(dir);
+  vi.stubEnv(HOME_ENV, dir);
   return dir;
 }
 
@@ -96,7 +98,7 @@ describe("the lock holder binary", () => {
     const home = isolateHome();
     delete process.env[LOCK_BIN_ENV];
     // Act / Assert
-    expect(lockBinaryPath()).toBe(path.join(home, ".cache", "zettel", "bin", "shim-lock"));
+    expect(lockBinaryPath()).toBe(path.join(home, "bin", "shim-lock"));
   });
 
   it("honors the override, so a suite spawns the binary it built itself", () => {

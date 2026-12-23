@@ -107,7 +107,7 @@ permission. They carry the file plane for every live session.
 When the user authorizes restarting both:
 
 1. Restart the store.
-2. Wait until `~/.cache/zettel/sock/store.sock` exists.
+2. Wait until `$ZETTEL_HOME/sock/store.sock` exists.
 3. Restart the sidecar.
 4. Re-run the doctor.
 5. Confirm the sidecar reports an established store link.

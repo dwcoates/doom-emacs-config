@@ -12,7 +12,7 @@ const (
 	testService = 4321
 	testEmacs   = 100
 	testSock    = "/state/sock"
-	testHolders = "/state/vendor"
+	testHolders = "/state/vh"
 )
 
 // host builds an identity table from (pid, ppid, name, responsible) rows.
@@ -142,9 +142,9 @@ func TestClassify(t *testing.T) {
 			),
 			argv: map[int][]string{
 				30: {"node", "main.js", "--listen", "/state/sock/aaaa000011112222.sock"},
-				50: {"vendor-holder", "--socket", "/state/vendor/aaaa000011112222.01234567.sock", "--", "claude"},
-				60: {"vendor-holder", "--socket", "/state/vendor/bbbb000011112222.01234567.sock", "--", "claude"},
-				70: {"vendor-holder", "--socket", "/tmp/test/vendor/cccc.01234567.sock", "--", "claude"},
+				50: {"vendor-holder", "--socket", "/state/vh/aaaa000011112222.01234567", "--", "claude"},
+				60: {"vendor-holder", "--socket", "/state/vh/bbbb000011112222.01234567", "--", "claude"},
+				70: {"vendor-holder", "--socket", "/tmp/test/vendor/cccc.01234567", "--", "claude"},
 			},
 			want: map[int]Group{
 				testSelf: {Process: ProcessDaemon}, testEmacs: {Process: ProcessEmacs},

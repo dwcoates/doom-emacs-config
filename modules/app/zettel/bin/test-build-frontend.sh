@@ -100,7 +100,7 @@ make_tree() {
              "$root/daemon/cmd/zettel" "$root/daemon/cmd/zettel-wifi" "$root/daemon/cmd/zettel-watcher" "$root/daemon/cmd/zettel-login" "$root/daemon/cmd/zettel-chessboard" "$root/daemon/cmd/zettel-newsdigest" "$root/daemon/cmd/zettel-resources" "$root/daemon/bin"
     cp "$SCRIPT_UNDER_TEST" "$root/bin/build-frontend.sh"
     cp "$THIS_DIR/lib-deploy-stamp.sh" "$root/bin/lib-deploy-stamp.sh"
-    cp "$THIS_DIR/lib-node-store.sh" "$root/bin/lib-node-store.sh"
+    cp "$THIS_DIR/lib-node-store.sh" "$THIS_DIR/lib-home.sh" "$root/bin/"
     cp "$THIS_DIR/source-files.mjs" "$root/bin/source-files.mjs"
     cp "$THIS_DIR/lib-worktrees.sh" "$root/bin/lib-worktrees.sh"
 
@@ -200,7 +200,7 @@ tree_stamp_path() {
         shim)                printf '%s' "$1/agent-shim/claude/shim/dist/.source-tree" ;;
         webapp)              printf '%s' "$1/webapp/dist/.source-tree" ;;
         daemon)              printf '%s' "$1/daemon/bin/.source-tree" ;;
-        *)                   printf '%s' "$1/home/.cache/zettel/bin/.$2.source-tree" ;;
+        *)                   printf '%s' "$1/home/Zettel Home/bin/.$2.source-tree" ;;
     esac
 }
 
@@ -247,10 +247,10 @@ make_fresh_artifacts_files() {
     # The Go binaries are shaped as the go stub builds them (make_stubs): what
     # a build here links, so the stub's build leaves them untouched.
     fake_go_binary "$root" go1.0 "-w -X zettel/daemon/internal/checkout.builtFrom=$root" > "$root/daemon/bin/zettel"
-    mkdir -p "$root/home/.cache/zettel/bin"
+    mkdir -p "$root/home/Zettel Home/bin"
     local name
     for name in shim-store shim-claude-sidecar shim-lock vendor-holder; do
-        fake_go_binary "$root" go1.0 "-w" > "$root/home/.cache/zettel/bin/$name"
+        fake_go_binary "$root" go1.0 "-w" > "$root/home/Zettel Home/bin/$name"
     done
 }
 
@@ -430,7 +430,7 @@ run_script() {
         ZETTEL_NODE_STORE="${STORE:-$root/store}" \
         ZETTEL_WORKTREE_ROOTS="${WORKTREE_ROOTS:-}" \
         ZETTEL_NODE_STORE_GRACE_MINS="${GRACE_MINS:-60}" \
-        HOME="$root/home" \
+        HOME="$root/home" ZETTEL_HOME="$root/home/Zettel Home" \
         PATH="$root/stubs:$PATH" \
         bash "$root/bin/build-frontend.sh" "$@"
 }
@@ -1139,10 +1139,10 @@ t_shim_helper_installs_beside_shim_store() {
     local target="$1" name="$2" root; root="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXXXXXX")"
     make_tree "$root"; make_stubs "$root/stubs"
     run_script "$root" "$target" >/dev/null
-    if [ -f "$root/home/.cache/zettel/bin/$name" ]; then
-        pass "$target: installs into ~/.cache/zettel/bin, beside shim-store"
+    if [ -f "$root/home/Zettel Home/bin/$name" ]; then
+        pass "$target: installs into Zettel's home, beside shim-store"
     else
-        fail "$target: installs into ~/.cache/zettel/bin" \
+        fail "$target: installs into Zettel's home" \
              "stub.log: $(cat "$root/stub.log")"
     fi
     rm -rf "$root"
@@ -1491,7 +1491,7 @@ fake_source_tree() {
 live_files() {
     local root="$1" dir
     for dir in "$root/agent-shim/claude/shim/dist" "$root/webapp/dist" \
-               "$root/daemon/bin" "$root/home/.cache/zettel/bin"; do
+               "$root/daemon/bin" "$root/home/Zettel Home/bin"; do
         [ -d "$dir" ] && find "$dir" -type f
     done
     return 0
@@ -1591,7 +1591,7 @@ t_launcher_stages_without_installing_and_installs_in_place() {
            [ "$(cat "$bin/.Zettel.app.built-sha" 2>/dev/null)" = "$(staging_head "$root")" ] &&
            [ "$(cat "$bin/.Zettel.app.source-tree" 2>/dev/null)" = "$(fake_source_tree launcher)" ] &&
            [ "$staged" = "build-launcher --out $bin/Zettel.app --no-install" ] &&
-           [ "$inplace" = "build-launcher --out $root/home/.cache/zettel/bin/Zettel.app.staged" ]; then
+           [ "$inplace" = "build-launcher --out $root/home/Zettel Home/bin/Zettel.app.staged" ]; then
         pass "launcher: staged without installing, with its stamps; in place it installs"
     else
         fail "launcher: staged without installing, with its stamps; in place it installs" \
@@ -1648,7 +1648,7 @@ t_out_reuses_every_installed_artifact_of_an_unchanged_tree() {
     if ! grep -q '^npm run build' "$root/stub.log" && ! grep -q '^go build' "$root/stub.log" &&
            [ "$(cat "$out/agent-shim/claude/shim/dist/main.js")" = "$(cat "$root/agent-shim/claude/shim/dist/main.js")" ] &&
            cmp -s "$root/daemon/bin/zettel" "$out/daemon/bin/zettel" &&
-           cmp -s "$root/home/.cache/zettel/bin/shim-lock" "$out/cache-bin/shim-lock" &&
+           cmp -s "$root/home/Zettel Home/bin/shim-lock" "$out/cache-bin/shim-lock" &&
            [ "$(outcome_of "$log" shim)" = reused ] && [ "$(outcome_of "$log" daemon)" = reused ] &&
            [ "$(outcome_of "$log" shim-lock)" = reused ]; then
         pass "reuse: every installed artifact of an unchanged tree is copied, nothing builds"
@@ -1728,16 +1728,16 @@ reuse_declines_case() {
     rm -rf "$root"
 }
 setup_dirty_tree() { echo "// edit" >> "$1/daemon/cmd/zettel/main.go"; echo "// edit" >> "$1/agent-shim/shim-store/main.go"; }
-setup_missing_stamp() { rm -f "$1/daemon/bin/.source-tree" "$1/home/.cache/zettel/bin/.shim-store.source-tree"; }
+setup_missing_stamp() { rm -f "$1/daemon/bin/.source-tree" "$1/home/Zettel Home/bin/.shim-store.source-tree"; }
 setup_mismatched_stamp() {
     printf 'deadbeef\n' > "$1/daemon/bin/.source-tree"
-    printf 'deadbeef\n' > "$1/home/.cache/zettel/bin/.shim-store.source-tree"
+    printf 'deadbeef\n' > "$1/home/Zettel Home/bin/.shim-store.source-tree"
 }
-setup_missing_artifact() { rm -f "$1/daemon/bin/zettel" "$1/home/.cache/zettel/bin/shim-store"; }
+setup_missing_artifact() { rm -f "$1/daemon/bin/zettel" "$1/home/Zettel Home/bin/shim-store"; }
 setup_other_toolchain() { export FAKE_GO_TOOLCHAIN=go2.0; }
 setup_daemon_built_for_another_checkout() {
     fake_go_binary "$1" go1.0 "-w -X zettel/daemon/internal/checkout.builtFrom=/elsewhere" > "$1/daemon/bin/zettel"
-    rm -f "$1/home/.cache/zettel/bin/.shim-store.source-tree"
+    rm -f "$1/home/Zettel Home/bin/.shim-store.source-tree"
 }
 
 t_out_reuse_declines_a_dirty_tree() { reuse_declines_case "a dirty tree" setup_dirty_tree; }
@@ -1785,7 +1785,7 @@ t_out_reuse_asks_the_go_command_of_every_go_binary() {
 t_out_reuse_declines_a_service_linked_with_debug_information() {
     local root out log; root="$(new_staging_root)"; STAGING_ROOT="$root"
     make_fresh_artifacts "$root"
-    fake_go_binary "$root" go1.0 "" > "$root/home/.cache/zettel/bin/shim-store"
+    fake_go_binary "$root" go1.0 "" > "$root/home/Zettel Home/bin/shim-store"
     out="$root/staging"
     log="$(run_script "$root" --out "$out" store)"
     if [ "$(outcome_of "$log" shim-store)" = built ] &&
@@ -1801,7 +1801,7 @@ t_out_reuse_declines_a_service_linked_with_debug_information() {
 t_out_reuse_declines_a_binary_with_no_build_id() {
     local root out log; root="$(new_staging_root)"; STAGING_ROOT="$root"
     make_fresh_artifacts "$root"
-    printf 'not linked by go\n' > "$root/home/.cache/zettel/bin/shim-store"
+    printf 'not linked by go\n' > "$root/home/Zettel Home/bin/shim-store"
     out="$root/staging"
     log="$(run_script "$root" --out "$out" store)"
     if [ "$(outcome_of "$log" shim-store)" = built ] &&

@@ -65,6 +65,7 @@ import (
 	"time"
 
 	"zettel/logging/recordlog"
+	"zettel/logging/zettelhome"
 )
 
 // runtimeName is the runtime every holder record carries.
@@ -89,7 +90,12 @@ func main() {
 	flag.StringVar(&cfg.exitFile, "exit-file", "", "the file the child's exit is written to")
 	flag.StringVar(&cfg.stderr, "stderr", "", "the file the child's stderr is appended to")
 	flag.DurationVar(&cfg.detachBound, "detach-bound", 0, "how long a detached child waits for a client before its stdin is closed")
-	logPath := flag.String("log", defaultLog(), "log file path")
+	home, err := zettelhome.Resolve()
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "vendor-holder: %v\n", err)
+		os.Exit(1)
+	}
+	logPath := flag.String("log", filepath.Join(home.Log(), "vendor-holder.log"), "log file path")
 	flag.Parse()
 	cfg.argv = flag.Args()
 	log, closeLog, err := recordlog.Open(runtimeName, *logPath, os.Stderr, os.Getenv, time.Now)
@@ -414,12 +420,4 @@ func writeAtomically(path string, data []byte) error {
 		return err
 	}
 	return os.Rename(tmp, path)
-}
-
-func defaultLog() string {
-	if d := os.Getenv("XDG_CACHE_HOME"); d != "" {
-		return filepath.Join(d, "zettel", "log", "vendor-holder.log")
-	}
-	home, _ := os.UserHomeDir()
-	return filepath.Join(home, ".cache", "zettel", "log", "vendor-holder.log")
 }

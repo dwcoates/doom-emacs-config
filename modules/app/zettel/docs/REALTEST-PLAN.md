@@ -8,7 +8,7 @@ realtest; a realtest that is not in it does not run.
 A realtest drives the OWNER'S ACTUAL EDITOR: the one Emacs.app process on the
 owner's Mac, the real `~/.config/doom` on master (theme, treemacs, dashboard,
 personal bindings — the owner's environment is the fixture, never a debugging
-target), the real `~/.claude-emacs` state, the real store, sidecar, shim and
+target), the real `$ZETTEL_HOME/state` state, the real store, sidecar, shim and
 daemon deployed from master, and the owner's real `~/.claude` transcripts.
 There is NO sandbox and NO image. The one substitution is the vendor: the fake
 SDK answers every model call (`ZETTEL_FORBID_VENDOR_CALLS=1` on the Emacs
@@ -86,7 +86,7 @@ e2e and Emacs-layer suites stay.
 
 ## Before each run
 
-- Back up `~/.claude-emacs/wsm.db` (with `-wal`/`-shm`) and the store's
+- Back up `$ZETTEL_HOME/state/wsm.db` (with `-wal`/`-shm`) and the store's
   `events.db` to timestamped siblings and report the paths. ONCE PER RUN, not
   once per realtest: the copy is of the state as it was before the run began.
 - Refuse to run unless every deployed system is at master's HEAD (the
@@ -169,7 +169,7 @@ this; the runner is what gets out of their way.
 - **The leftovers.** A realtest that registers, creates or forks a workspace
   puts a row in the OWNER'S registry naming a directory under the run
   directory, and the row outlives the directory. A sweep therefore DECLINES at
-  its start when any row names a directory under `~/.claude-emacs/realtest/`
+  its start when any row names a directory under `$ZETTEL_HOME/state/realtest/`
   (listing them, with the one-line remedy `bin/realtest.sh --clean-leftovers`),
   each act realtest ends by removing its own rows through the daemon and FAILS
   for any that survive, and the sweep does the same over its whole run
@@ -275,7 +275,7 @@ Scale
 
 ## Status
 
-Sweeps are named by their run directory stamp under `~/.claude-emacs/realtest/`.
+Sweeps are named by their run directory stamp under `$ZETTEL_HOME/state/realtest/`.
 The three most recent are 2026-09-13 13:31 (rt-run21), 13:4x (rt-run22) and
 13:5x (rt-run23), all run under the once-per-sweep focus policy (owner ruling,
 landed 2026-09-13). Every sweep opens with the BETWEEN-SWEEPS GAP SCAN, which
@@ -398,7 +398,7 @@ This run predates the owner's 2026-09-11 ruling that a realtest starts Emacs
 once per test; it ran three cold starts, rotating between two launch methods to
 find one that left focus alone. All three failed the plan's own assertion: no
 tab was drawn for any of the three workspaces the state database holds. Run
-record: `~/.claude-emacs/realtest/realtest-20260911-121357/MANIFEST.md`.
+record: `$ZETTEL_HOME/state/realtest/realtest-20260911-121357/MANIFEST.md`.
 
 Phases measured (all three starts agreed to within half a second):
 

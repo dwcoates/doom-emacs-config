@@ -1,8 +1,6 @@
 package stateroot_test
 
 import (
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 
@@ -10,10 +8,8 @@ import (
 )
 
 func TestRootPrecedence(t *testing.T) {
-	home, err := os.UserHomeDir()
-	if err != nil {
-		t.Skipf("no home directory: %v", err)
-	}
+	t.Setenv("ZETTEL_HOME", "/z")
+	t.Setenv("ZETTEL_STATE_DIR", "")
 	tests := []struct {
 		name     string
 		override string
@@ -22,7 +18,7 @@ func TestRootPrecedence(t *testing.T) {
 	}{
 		{name: "override wins", override: "/a/flag", fromEnv: "/b/env", want: "/a/flag"},
 		{name: "environment when no override", fromEnv: "/b/env", want: "/b/env"},
-		{name: "default when neither", want: filepath.Join(home, stateroot.DefaultDirName)},
+		{name: "default when neither", want: "/z/state"},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -72,7 +68,7 @@ func TestLayoutPaths(t *testing.T) {
 		{name: "sock dir", got: l.SockDir(), want: "/state/sock"},
 		{name: "shim dir", got: l.ShimDir(), want: "/state/shim"},
 		{name: "shim socket", got: l.ShimSocket("abcdef0123456789"), want: "/state/sock/abcdef0123456789.sock"},
-		{name: "vendor holder dir", got: l.VendorHolderDir(), want: "/state/vendor"},
+		{name: "vendor holder dir", got: l.VendorHolderDir(), want: "/state/vh"},
 		{name: "intent dir", got: l.IntentDir(), want: "/state/intent"},
 		{name: "intent manifest", got: l.IntentManifest(), want: "/state/intent/manifest.json"},
 		{name: "held prompt dir", got: l.HeldPromptDir(), want: "/state/held-prompts"},
@@ -88,16 +84,17 @@ func TestLayoutPaths(t *testing.T) {
 }
 
 func TestCheckSocketPathBudget(t *testing.T) {
-	// The longest path under a root is "<root>/vendor/<30 characters>".
-	const longest = 103 - len("/vendor/") - 30
+	// The longest path under a root is "<root>/sock/<26 characters>".
+	const longest = 103 - len("/sock/") - 26
 	tests := []struct {
 		name    string
 		rootLen int
 		fits    bool
 	}{
 		{name: "a short root fits", rootLen: len("/state"), fits: true},
-		{name: "the longest root whose vendor holder sockets fit", rootLen: longest, fits: true},
-		{name: "one byte more overflows, though a shim socket would fit", rootLen: longest + 1},
+		{name: "the longest root whose shim sockets fit", rootLen: longest, fits: true},
+		{name: "one byte more overflows", rootLen: longest + 1},
+		{name: "the macOS default of a user with a 23 character name fits", rootLen: len("/Users//Library/Application Support/Zettel/state") + 23, fits: true},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {

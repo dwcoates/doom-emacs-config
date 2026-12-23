@@ -108,7 +108,7 @@ func TestProcfsIdentity(t *testing.T) {
 		{name: "the executable's base name names the process", proc: liveProc(), wantName: "node"},
 		{
 			name:     "a long executable name is whole, unlike stat's command",
-			proc:     fixtureProc{pid: 42, stat: strings.Replace(liveStat, "(node)", "(shim-claude-sid)", 1), exe: "/home/u/.cache/zettel/bin/shim-claude-sidecar"},
+			proc:     fixtureProc{pid: 42, stat: strings.Replace(liveStat, "(node)", "(shim-claude-sid)", 1), exe: "/home/u/zettel-home/bin/shim-claude-sidecar"},
 			wantName: "shim-claude-sidecar",
 		},
 		{
