@@ -548,8 +548,8 @@ func TestBuildExpectsTheCPUItsExpectedTimeAtItsExpectedCores(t *testing.T) {
 		est  estimates
 		want float64
 	}{
-		{"a unit with a measured width", estimates{UnitKey("a"): 10, CoresKey("a"): 1.5}, 15},
-		{"a unit never measured for cores takes the default a slot", estimates{UnitKey("a"): 10}, 10 * cores.ExpectedCores(1, 0, false)},
+		{"a unit with a measured width", estimates{UnitKey("a"): 100, CoresKey("a"): 1.5}, 150},
+		{"a unit never measured for cores takes the default a slot", estimates{UnitKey("a"): 100}, 100 * cores.ExpectedCores(1, 0, false)},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
