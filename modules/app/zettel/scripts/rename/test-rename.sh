@@ -72,6 +72,45 @@ refuses "apply: a missing worktree is refused" "is no directory" "$TMP/missing"
 refuses "apply: a tree with nothing to rename is refused" "holds no modules/app/agent-repl" "$TMP/none"
 refuses "apply: a tree already renamed is refused" "is already renamed" "$TMP/done"
 
+# bring-branch.sh, with a git that answers each case and records its calls.
+mkdir -p "$TMP/bin" "$TMP/branch"
+cat >"$TMP/bin/git" <<'STUB'
+#!/usr/bin/env bash
+echo "$*" >>"$GIT_CALLS"
+case "$1 ${2:-}" in
+    "rev-parse -q") [ -z "${NO_BASE:-}" ] ;;
+    "merge-base --is-ancestor") [ -z "${NOT_MERGED:-}" ] ;;
+    "merge-tree --write-tree") echo TREE; [ -z "${CONFLICTS:-}" ] || echo "$CONFLICTS"; exit "${MERGE_RC:-0}" ;;
+    "rev-parse --git-path") echo "$GIT_CALLS.merge-head" ;;
+    "rev-parse master") echo MASTER ;;
+esac
+STUB
+printf '#!/bin/sh\necho "applied $1" >>"$GIT_CALLS"\n' >"$TMP/bin/apply"
+chmod +x "$TMP/bin/git" "$TMP/bin/apply"
+# brings NAME WANT_RC WANT_OUTPUT WANT_LAST_CALL [VAR=VALUE...]
+brings() {
+    local name="$1" want_rc="$2" want="$3" last="$4" out rc=0
+    shift 4
+    : >"$TMP/calls"
+    out="$(env "$@" GIT_CALLS="$TMP/calls" ZETTEL_RENAME_APPLY="$TMP/bin/apply" PATH="$TMP/bin:$PATH" \
+        "$THIS_DIR/bring-branch.sh" "$TMP/branch" 2>&1)" || rc=$?
+    if [ "$rc" -eq "$want_rc" ] && grep -q "$want" <<<"$out" && [[ $(tail -n 1 "$TMP/calls") == $last* ]]; then
+        pass "$name"
+    else
+        fail "$name" "exit $rc: $out" "$(cat "$TMP/calls")"
+    fi
+}
+brings "bring-branch: a repository without the renamed base is refused" 2 "rename-base does not exist" "rev-parse -q" NO_BASE=1
+brings "bring-branch: a branch without the last old commit is refused before it is renamed" 2 "does not contain" "merge-base --is-ancestor" NOT_MERGED=1
+brings "bring-branch: a clean merge is committed" 0 "renamed and merged with master" "commit -q -m merge(master)"
+brings "bring-branch: conflicts are named and left for the author" 1 "lisp/a.el" "rev-parse master" CONFLICTS=lisp/a.el MERGE_RC=1
+brings "bring-branch: a merge git could not make changes nothing more" 128 "merge-tree failed (exit 128)" "merge-tree --write-tree" MERGE_RC=128
+if [ "$(cat "$TMP/calls.merge-head")" = MASTER ]; then
+    pass "bring-branch: the merge names master as its second parent"
+else
+    fail "bring-branch: the merge names master as its second parent"
+fi
+
 # The docstring rewrap's own cases.
 if OUT="$(emacs -batch -Q -l "$THIS_DIR/reflow-docstrings.el" -l "$THIS_DIR/test-reflow-docstrings.el" -f ert-run-tests-batch-and-exit 2>&1)"; then
     pass "the docstring rewrap's cases"
