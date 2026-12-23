@@ -415,7 +415,7 @@ func TestBuildBoundsEveryUnitAtBoundFactorTimesItsExpectedTime(t *testing.T) {
 		wantExpected time.Duration
 	}{
 		{"a measured unit is expected to take its peak", "a", secs(5)},
-		{"an unmeasured unit is expected to take the longest unit's time", "b", secs(5)},
+		{"an unmeasured unit beside quicker ones is expected to take UnknownUnit", "b", secs(UnknownUnit)},
 		{"a chunk is expected to take its overhead peak plus its items' peaks", "g#00", secs(2 + 4 + 6)},
 	}
 	units := []suites.Units{{Atomic: []run.Spec{atomic("a", "s"), atomic("b", "s")}, Splits: []suites.Split{split("g", "i", "j")}}}
@@ -439,9 +439,9 @@ func TestBuildBoundsEveryUnitAtBoundFactorTimesItsExpectedTime(t *testing.T) {
 }
 
 func TestBuildBoundsAChunkWithAnUnmeasuredItemAsUnmeasured(t *testing.T) {
-	// Arrange: the chunk's new item has no peak; the longest unit takes 40s.
+	// Arrange: the chunk's new item has no peak; the longest unit takes 90s.
 	est := peaked{
-		estimates: estimates{UnitKey("long"): 40, OverheadKey("g"): 1, ItemKey("g", "i"): 2},
+		estimates: estimates{UnitKey("long"): 90, OverheadKey("g"): 1, ItemKey("g", "i"): 2},
 		peaks:     map[string]float64{OverheadKey("g"): 2, ItemKey("g", "i"): 4},
 	}
 
@@ -452,14 +452,14 @@ func TestBuildBoundsAChunkWithAnUnmeasuredItemAsUnmeasured(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if s := specByID(p)["g#00"]; s.Expected != secs(40) {
-		t.Fatalf("expected = %v, want the longest unit's 40s", s.Expected)
+	if s := specByID(p)["g#00"]; s.Expected != secs(90) {
+		t.Fatalf("expected = %v, want the longest unit's 90s", s.Expected)
 	}
 }
 
 func TestBuildBoundsAnUnmeasuredUnitByItsOwnEstimateWhenLonger(t *testing.T) {
 	// Arrange: the chunk's estimate (overhead and items) passes every unit's.
-	est := estimates{UnitKey("short"): 1, OverheadKey("g"): 5, ItemKey("g", "i"): 30}
+	est := estimates{UnitKey("short"): 1, OverheadKey("g"): 5, ItemKey("g", "i"): 80}
 
 	// Act
 	p, err := Build(est, []suites.Units{{Splits: []suites.Split{split("g", "i")}}}, 1, false)
@@ -468,8 +468,8 @@ func TestBuildBoundsAnUnmeasuredUnitByItsOwnEstimateWhenLonger(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if s := specByID(p)["g#00"]; s.Expected != secs(35) {
-		t.Fatalf("expected = %v, want its own 35s estimate", s.Expected)
+	if s := specByID(p)["g#00"]; s.Expected != secs(85) {
+		t.Fatalf("expected = %v, want its own 85s estimate", s.Expected)
 	}
 }
 
@@ -487,8 +487,8 @@ func TestBuildBoundsOnAHostThatMeasuredNothingByUnknownUnit(t *testing.T) {
 }
 
 func TestBuildRemeasureBoundsAMeasuredUnitAsUnmeasured(t *testing.T) {
-	// Arrange: a's peak is 1s; the longest unit takes 40s.
-	est := peaked{estimates: estimates{UnitKey("a"): 1, UnitKey("long"): 40}, peaks: map[string]float64{UnitKey("a"): 1}}
+	// Arrange: a's peak is 1s; the longest unit takes 90s.
+	est := peaked{estimates: estimates{UnitKey("a"): 1, UnitKey("long"): 90}, peaks: map[string]float64{UnitKey("a"): 1}}
 
 	// Act
 	p, err := Build(est, []suites.Units{{Atomic: []run.Spec{atomic("a", "s")}}}, 1, true)
@@ -497,8 +497,8 @@ func TestBuildRemeasureBoundsAMeasuredUnitAsUnmeasured(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if s := specByID(p)["a"]; s.Expected != secs(40) {
-		t.Fatalf("expected = %v, want the longest unit's 40s, not a's own peak", s.Expected)
+	if s := specByID(p)["a"]; s.Expected != secs(90) {
+		t.Fatalf("expected = %v, want the longest unit's 90s, not a's own peak", s.Expected)
 	}
 }
 

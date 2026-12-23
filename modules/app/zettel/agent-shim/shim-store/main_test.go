@@ -48,15 +48,15 @@ func hasOperation(records []storeLogRecord, operation string) bool {
 	return false
 }
 
-func TestSocketDefaultFallsBackToTheCacheDir(t *testing.T) {
+func TestSocketDefaultFallsBackToTheHome(t *testing.T) {
 	// Arrange.
 	t.Setenv(server.EnvSocket, "")
 
 	// Act.
-	got := socketDefault(zettelhome.Home{})
+	got := socketDefault(zettelhome.At("/z"))
 
 	// Assert.
-	if want := filepath.Join("/cache/zettel", "sock", "store.sock"); got != want {
+	if want := "/z/sock/store.sock"; got != want {
 		t.Fatalf("socketDefault = %q, want %q", got, want)
 	}
 }

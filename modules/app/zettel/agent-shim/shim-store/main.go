@@ -355,7 +355,7 @@ func holdPprofForDiagnosis(surface *pprofsurface.Surface, log *logging.Logger) {
 }
 
 // socketDefault is the --socket flag's default: $ZETTEL_STORE_SOCKET when
-// it is set, else the cache-dir path.
+// it is set, else the path in Zettel's home.
 //
 // AN EXPLICIT FLAG STILL BEATS THE ENVIRONMENT, because this only ever supplies
 // flag.String's default value. The variable exists so a test harness can point
